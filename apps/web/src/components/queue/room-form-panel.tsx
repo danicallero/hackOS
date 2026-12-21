@@ -7,14 +7,15 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { FieldError } from "@/components/common/form-rows";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { Room, RoomAssignments } from "@/lib/queue";
@@ -122,7 +123,7 @@ export function RoomFormPanel({
         }}
       >
         {mode === "edit" && room && (
-          <div className="flex items-center justify-between gap-3 rounded-md bg-muted/40 px-3 py-2 text-sm">
+          <div className="flex items-center justify-between gap-3 rounded-control bg-muted/40 px-3 py-2 text-sm">
             <span className="text-muted-foreground">{t("statusColumn")}</span>
             <StatusBadge tone={room.status === "active" ? "success" : "warning"}>
               {room.status === "active" ? t("roomStatusActive") : t("roomStatusPaused")}
@@ -145,9 +146,9 @@ export function RoomFormPanel({
             }}
           />
           {nameError && (
-            <p id="room-form-name-error" className="text-destructive text-sm" role="alert">
+            <FieldError id="room-form-name-error" className="pb-0">
               {t("roomNameRequired")}
-            </p>
+            </FieldError>
           )}
         </div>
 
@@ -195,10 +196,9 @@ export function RoomFormPanel({
                 onClearEnterprise={onClearEnterprise}
               />
             ) : (
-              <div aria-busy="true" className="space-y-3">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-9 w-full" />
-              </div>
+              <SkeletonRegion>
+                <SkeletonForm fields={1} />
+              </SkeletonRegion>
             )}
           </div>
         )}

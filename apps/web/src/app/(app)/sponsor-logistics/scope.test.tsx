@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({
   rep: false,
+  soleSponsorEnterpriseId: 7 as number | null,
   held: [] as string[],
   companies: [{ id: 7, name: "Acme" }],
 }));
@@ -21,7 +22,12 @@ vi.mock("next/link", () => ({
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({
-    me: { id: 1, isSponsorRep: session.rep },
+    me: {
+      id: 1,
+      isSponsorRep: session.rep,
+      soleSponsorEnterpriseId: session.soleSponsorEnterpriseId,
+    },
+    can: (cap: string) => session.held.includes(cap),
     canAny: (...caps: string[]) => caps.some((cap) => session.held.includes(cap)),
   }),
 }));
@@ -38,9 +44,9 @@ vi.mock("../challenges/challenges-sheet", () => ({ ChallengesSheet: shown("chall
 vi.mock("./rsvp-tab", () => ({ RsvpTab: shown("rsvp") }));
 vi.mock("../schedule/sponsor-programme", () => ({ SponsorProgramme: shown("all-talks") }));
 vi.mock("../schedule/sponsor-slots-view", () => ({ SponsorScheduleTab: shown("own-talks") }));
+vi.mock("./companies-tab", () => ({ default: () => "company directory" }));
 
 import { resetServerStateForTests } from "@/lib/server-state";
-import ChallengesRedirect from "../challenges/page";
 import MerchRedirect from "../sponsor-merch/page";
 import SponsorLogisticsLayout from "./layout";
 import SponsorLogisticsPage from "./page";
@@ -65,6 +71,15 @@ async function open(search: string) {
     views: [...container.querySelectorAll("nav a, [role=navigation] a")].map((a) => a.textContent),
     content: container.querySelector("main")?.textContent,
     denied: container.textContent?.includes("noAccessTitle"),
+    tabBarBeforeContent: (() => {
+      const tabBar = container.querySelector('[data-slot="underline-nav"]');
+      const main = container.querySelector("main");
+      return (
+        tabBar !== null &&
+        main !== null &&
+        (tabBar.compareDocumentPosition(main) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+      );
+    })(),
     picker:
       container.querySelector('[role="combobox"][aria-label="colEnterprise"]')?.textContent ?? null,
   };
@@ -72,10 +87,32 @@ async function open(search: string) {
   return result;
 }
 
-const ALL = ["sponsorMerch", "challenges", "rsvpOverviewTitle", "sponsorScheduleTab"];
+/** Staff views stay in the portal when the corresponding capability is present. */
+async function redirectOf(search: string) {
+  navigation.search = search;
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<SponsorLogisticsLayout>{null}</SponsorLogisticsLayout>));
+    return null;
+  } catch (error) {
+    return (error as Error).message;
+  } finally {
+    act(() => root.unmount());
+  }
+}
+
+const ALL = [
+  "myEnterprise",
+  "sponsorMerch",
+  "challenges",
+  "rsvpOverviewTitle",
+  "sponsorScheduleTab",
+];
 
 beforeEach(() => {
   session.rep = false;
+  session.soleSponsorEnterpriseId = 7;
   session.held = [];
   session.companies = [{ id: 7, name: "Acme" }];
   navigation.replace.mockReset();
@@ -94,12 +131,29 @@ describe("whose data Logistics shows (H8, H55)", () => {
     expect(talks.picker).toBeNull();
   });
 
+  it("opens the company portal tab for representatives and staff", async () => {
+    session.rep = true;
+    expect(await open("tab=company")).toMatchObject({
+      views: ALL,
+      content: "company directory",
+    });
+
+    session.rep = false;
+    session.held = ["sponsors:manage"];
+    expect(await open("tab=company")).toMatchObject({
+      views: ["companies", "sponsorMerch", "challenges", "sponsorScheduleTab"],
+      content: "company directory",
+      tabBarBeforeContent: true,
+    });
+  });
+
   it("gives a member of several companies all of them, one view at a time for talks", async () => {
     session.rep = true;
     session.companies = [
       { id: 7, name: "Acme" },
       { id: 8, name: "Globex" },
     ];
+    session.soleSponsorEnterpriseId = null;
     const companies = JSON.stringify(session.companies);
     expect((await open("tab=rsvp")).content).toBe(`rsvp {"scope":{"companies":${companies}}}`);
     expect((await open("tab=challenges&company=8")).content).toBe(
@@ -115,19 +169,24 @@ describe("whose data Logistics shows (H8, H55)", () => {
     );
   });
 
-  it("shows staff every company, also when they belong to one", async () => {
+  it("keeps staff views in the portal and shows all companies' data", async () => {
     session.held = ["sponsors:manage", "logistics:stats"];
     for (const rep of [false, true]) {
       session.rep = rep;
-      expect(await open("tab=rsvp")).toMatchObject({
-        views: ALL,
-        content: 'rsvp {"scope":"all"}',
-      });
-      expect((await open("tab=schedule")).content).toBe("all-talks {}");
+      expect(await redirectOf("tab=rsvp")).toBeNull();
+      expect(await redirectOf("tab=schedule")).toBeNull();
+      expect(await redirectOf("tab=merch&company=4")).toBeNull();
+      expect(await redirectOf("tab=challenges&company=4")).toBeNull();
+      expect((await open("tab=merch&company=4")).content).toBe(
+        'merch {"scope":"all","companyId":4}',
+      );
+      expect((await open("tab=challenges&company=4")).content).toBe(
+        'challenges {"scope":"all","companyId":4}',
+      );
     }
   });
 
-  it("keeps a member's own view where they hold no capability", async () => {
+  it("keeps a member's own view where their capability does not apply", async () => {
     session.rep = true;
     session.held = ["queue:admin"];
     expect((await open("tab=challenges")).content).toBe('challenges {"scope":"all"}');
@@ -136,12 +195,11 @@ describe("whose data Logistics shows (H8, H55)", () => {
     );
   });
 
-  it("offers staff only the views their capabilities open", async () => {
+  it("shows staff the first view they can open", async () => {
     session.held = ["sponsors:manage"];
-    expect(await open("tab=rsvp")).toMatchObject({
-      views: ["sponsorMerch", "challenges", "sponsorScheduleTab"],
-      content: 'merch {"scope":"all"}',
-    });
+    const result = await open("tab=rsvp");
+    expect(result.views[0]).toBe("companies");
+    expect(result.views).toContain("sponsorMerch");
   });
 
   it("refuses everybody else", async () => {
@@ -152,27 +210,11 @@ describe("whose data Logistics shows (H8, H55)", () => {
 });
 
 describe("links into a view", () => {
-  it("applies the company once and drops it from the address", async () => {
-    session.held = ["sponsors:manage"];
-    expect((await open("tab=challenges&company=4")).content).toBe(
-      'challenges {"scope":"all","companyId":4}',
-    );
-    expect(navigation.replace).toHaveBeenCalledExactlyOnceWith(
-      "/sponsor-logistics?tab=challenges",
-      { scroll: false },
-    );
-    navigation.replace.mockReset();
-    await open("tab=challenges");
-    expect(navigation.replace).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [ChallengesRedirect, "challenges"],
-    [MerchRedirect, "merch"],
-  ])("keeps the old addresses, company included", async (Redirect, tab) => {
-    const visit = (company?: string) => Redirect({ searchParams: Promise.resolve({ company }) });
-    await expect(visit()).rejects.toThrow(new Error(`/sponsor-logistics?tab=${tab}`));
-    await expect(visit("4")).rejects.toThrow(new Error(`/sponsor-logistics?tab=${tab}&company=4`));
-    await expect(visit("x&y")).rejects.toThrow(new Error(`/sponsor-logistics?tab=${tab}`));
+  it("keeps the old merchandise address, company included", async () => {
+    const visit = (company?: string) =>
+      MerchRedirect({ searchParams: Promise.resolve({ company }) });
+    await expect(visit()).rejects.toThrow(new Error("/sponsor-logistics?tab=merch"));
+    await expect(visit("4")).rejects.toThrow(new Error("/sponsor-logistics?tab=merch&company=4"));
+    await expect(visit("x&y")).rejects.toThrow(new Error("/sponsor-logistics?tab=merch"));
   });
 });

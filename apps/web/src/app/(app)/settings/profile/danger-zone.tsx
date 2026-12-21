@@ -8,6 +8,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -205,14 +206,11 @@ export function DangerZone() {
         <div className="space-y-2">
           <p className="text-muted-foreground text-pretty text-sm">{t("deleteMyAccountDesc")}</p>
           {eligibility.requiresVenueExit && (
-            <p role="alert" className="text-destructive text-pretty text-sm">
-              {t("accountRemovalExitRequired")}
-            </p>
+            <FieldError className="pb-0 text-pretty">{t("accountRemovalExitRequired")}</FieldError>
           )}
           <Button
             type="button"
             variant="outline"
-            size="sm"
             className="text-destructive"
             onClick={() => setConfirmOpen(true)}
           >
@@ -225,19 +223,16 @@ export function DangerZone() {
             {t("accountAnonymizeDescription")}
           </p>
           {eligibility.activeEventConsequences && (
-            <p role="alert" className="text-destructive text-pretty text-sm">
-              {t("accountAnonymizeActiveEvent")}
-            </p>
+            <FieldError className="pb-0 text-pretty">{t("accountAnonymizeActiveEvent")}</FieldError>
           )}
           {eligibility.requiresVenueExit && (
-            <p role="alert" className="text-destructive text-pretty text-sm">
+            <FieldError className="pb-0 text-pretty">
               {t("accountAnonymizeExitRequired")}
-            </p>
+            </FieldError>
           )}
           <Button
             type="button"
             variant="outline"
-            size="sm"
             className="text-destructive"
             disabled={!canConfirm}
             onClick={() => setConfirmOpen(true)}
@@ -246,9 +241,7 @@ export function DangerZone() {
           </Button>
         </div>
       ) : (
-        <p role="alert" className="text-destructive text-pretty text-sm">
-          {t("removalEligibilityUnavailable")}
-        </p>
+        <FieldError className="pb-0 text-pretty">{t("removalEligibilityUnavailable")}</FieldError>
       )}
       {eligibility && (
         <AlertModal
@@ -313,13 +306,9 @@ export function DangerZone() {
                     value={reauthenticationPassword}
                   />
                   {reauthenticationError ? (
-                    <p
-                      id="account-removal-current-password-error"
-                      role="alert"
-                      className="text-destructive text-sm"
-                    >
+                    <FieldError id="account-removal-current-password-error" className="pb-0">
                       {reauthenticationError}
-                    </p>
+                    </FieldError>
                   ) : null}
                 </div>
               ) : (
@@ -354,13 +343,9 @@ export function DangerZone() {
                         value={securityPin}
                       />
                       {pinError ? (
-                        <p
-                          id="account-removal-security-pin-error"
-                          role="alert"
-                          className="text-destructive text-sm"
-                        >
+                        <FieldError id="account-removal-security-pin-error" className="pb-0">
                           {pinError}
-                        </p>
+                        </FieldError>
                       ) : null}
                     </div>
                   ) : null}

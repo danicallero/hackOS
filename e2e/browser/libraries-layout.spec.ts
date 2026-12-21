@@ -34,20 +34,22 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
     const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     await expect(cookies).toBeVisible();
     await cookies.locator("button").first().click();
-    const panel = page.getByRole("tabpanel");
+    const panel = page.getByRole("main");
     const search = panel.getByRole("searchbox");
-    const add = panel.getByRole("button", { name: /^Add (university|degree|intolerance)$/ });
+    const add = panel
+      .getByRole("button", { name: /^Add (university|degree|intolerance)$/ })
+      .first();
     await expect(panel.getByText("Alpha", { exact: true }).first()).toBeVisible();
-    const inputBounds = await search.boundingBox();
+    const searchBounds = await search.boundingBox();
     const addBounds = await add.boundingBox();
-    expect(inputBounds).not.toBeNull();
+    expect(searchBounds).not.toBeNull();
     expect(addBounds).not.toBeNull();
-    if (inputBounds && addBounds)
+    if (searchBounds && addBounds)
       expect(
-        Math.abs(inputBounds.y + inputBounds.height / 2 - addBounds.y - addBounds.height / 2),
+        Math.abs(searchBounds.y + searchBounds.height / 2 - addBounds.y - addBounds.height / 2),
       ).toBeLessThanOrEqual(1);
     if (test.info().project.name === "mobile-chromium")
-      expect((await add.innerText()).trim()).toBe("Add");
+      await expect(add.getByText("Add", { exact: true })).toBeVisible();
     await page.screenshot({
       path: `artifacts/settings/library-${tab}-${test.info().project.name}.png`,
       fullPage: true,
@@ -58,8 +60,13 @@ for (const tab of ["universities", "degrees", "intolerances"] as const) {
     await expect(search).toBeFocused();
     await expect(panel.getByText("Beta", { exact: true }).first()).toBeVisible();
     await add.click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    const isMobileIntolerances =
+      test.info().project.name === "mobile-chromium" && tab === "intolerances";
+    const creation = isMobileIntolerances
+      ? page.getByRole("dialog")
+      : panel.locator("[data-draft-row]");
+    await expect(creation).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(creation).toHaveCount(0);
   });
 }

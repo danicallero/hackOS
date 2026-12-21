@@ -8,7 +8,7 @@ import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
@@ -67,7 +67,13 @@ function statusLabel(status: InvitationStatus, t: Translate): string {
 }
 
 /** The persistent invitation workspace (#777): one composer, one list, one inspector. */
-export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boolean }) {
+export function InvitationsScreen({
+  sponsorOnly = false,
+  nav,
+}: {
+  sponsorOnly?: boolean;
+  nav?: React.ReactNode;
+}) {
   const { t, language } = useLocale();
   const isMobile = useIsMobile();
   const copy = useCopyToClipboard();
@@ -126,10 +132,12 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
     setOffset(0);
   };
   const counts = shown?.counts;
-  const recipientOf = (row: Record) => (row.source === "email" ? labelOf(row) : t("inviteLink"));
   const roleNamesOf = (row: Record) =>
     row.roleIds.map((roleId) => roleNames.get(roleId) ?? `#${roleId}`).join(", ");
   const grantsOf = (row: Record) => row.applicationName ?? row.enterpriseName ?? roleNamesOf(row);
+  // A link has no recipient: it is known by what it grants.
+  const recipientOf = (row: Record) =>
+    row.source === "email" ? labelOf(row) : grantsOf(row) || t("inviteLink");
   const usesOf = (row: Record) =>
     row.maxRedeems === null
       ? t("redeemedUnlimitedLabel", { used: row.redeemedCount })
@@ -142,15 +150,23 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       id: "recipient",
       header: t("recipient"),
       sortable: true,
-      className: "font-medium",
-      cell: recipientOf,
+      cell: (row) =>
+        row.source === "email" ? (
+          <span className="block truncate font-medium">{labelOf(row)}</span>
+        ) : (
+          <div className="min-w-0">
+            <span className="block truncate font-medium">{recipientOf(row)}</span>
+            <span {...ROW_META}>{t("inviteLink")}</span>
+          </div>
+        ),
     },
     {
       id: "grants",
       header: t("rolesTitle"),
       width: "w-[22%]",
       className: "whitespace-normal",
-      cell: (row) => grantsOf(row) || <span className="text-muted-foreground">—</span>,
+      attribute: grantsOf,
+      cell: grantsOf,
     },
     {
       id: "status",
@@ -167,8 +183,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
       width: "w-32",
       className: "tabular-nums @max-5xl:hidden",
       headerClassName: "@max-5xl:hidden",
-      cell: (row) =>
-        row.source === "email" ? <span className="text-muted-foreground">—</span> : usesOf(row),
+      cell: (row) => row.source !== "email" && usesOf(row),
     },
     {
       id: "expires",
@@ -224,9 +239,10 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("invitationManagement")}
+        title={t("workspacePeople")}
+        nav={nav}
         mobileAction={isMobile && inviteDialog}
-        actions={!isMobile && inviteDialog}
+        primaryAction={!isMobile && inviteDialog}
       />
       <ListToolbar
         search={{
@@ -253,26 +269,31 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
               {
                 value: "active",
                 label: t("linkStatusActive"),
-                tone: "success",
+                tone: STATUS_TONE.active,
                 count: counts?.active,
               },
               {
                 value: "expired",
                 label: t("linkStatusExpired"),
-                tone: "neutral",
+                tone: STATUS_TONE.expired,
                 count: counts?.expired,
               },
-              { value: "used", label: t("inviteStatusUsed"), tone: "info", count: counts?.used },
+              {
+                value: "used",
+                label: t("inviteStatusUsed"),
+                tone: STATUS_TONE.used,
+                count: counts?.used,
+              },
               {
                 value: "withdrawn",
                 label: t("linkStatusWithdrawn"),
-                tone: "neutral",
+                tone: STATUS_TONE.withdrawn,
                 count: counts?.withdrawn,
               },
               {
                 value: "exhausted",
                 label: t("linkStatusExhausted"),
-                tone: "warning",
+                tone: STATUS_TONE.exhausted,
                 count: counts?.exhausted,
               },
               { value: "all", label: t("allStatuses"), count: counts?.all },
@@ -281,7 +302,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         ]}
       />
       <DataTable
-        grid="invitation"
+        hideConstantColumns
         tableClassName="min-w-[48rem]"
         columns={columns}
         renderMobileRow={(row) => (
@@ -292,7 +313,6 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
               row.url && (
                 <IconButton
                   variant="ghost"
-                  size="icon-sm"
                   label={t("copyInviteLink")}
                   onClick={() => void copy(row.url as string)}
                 >
@@ -309,6 +329,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
             </span>
           </MobileLinkRow>
         )}
+        rowName={recipientOf}
         rowActions={(row) =>
           row.url
             ? [
@@ -316,6 +337,7 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
                   id: "copy",
                   label: t("copyInviteLink"),
                   icon: <CopyIcon aria-hidden="true" />,
+                  inline: true,
                   onSelect: () => void copy(row.url as string),
                 },
               ]
@@ -325,11 +347,11 @@ export function InvitationsScreen({ sponsorOnly = false }: { sponsorOnly?: boole
         sort={sort}
         onSortChange={changeSort}
         getRowId={(row) => `${row.source}:${row.id}`}
-        getRowLabel={recipientOf}
         onRowClick={setSelected}
+        skeletonMeta
         loading={loading && shown === null}
         error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
-        empty={{ title: t("noActiveInvitations") }}
+        empty={{ title: t("noActiveInvitations"), art: "envelope" }}
       />
       <RangePager
         offset={offset}

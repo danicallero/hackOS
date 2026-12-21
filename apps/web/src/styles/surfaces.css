@@ -2,7 +2,7 @@
 :root {
   --page-width-content: 80rem;
   --page-width-reading: 56rem;
-  --page-section-gap: 1.5rem;
+  --page-section-gap: 1rem;
   --editor-width: 32rem;
   --editor-width-wide: 42rem;
   --editor-width-expanded: 56rem;
@@ -48,10 +48,10 @@ body {
    still scroll, so a clipped table reads as scrollable (#1178). */
 .table-scroll-cue > [data-slot="table-container"] {
   background:
-    linear-gradient(to right, var(--card) 30%, transparent) left center / 1.5rem 100% no-repeat
-    local,
-    linear-gradient(to left, var(--card) 30%, transparent) right center / 1.5rem 100% no-repeat
-    local,
+    linear-gradient(to right, var(--color-shell) 30%, transparent) left center / 1.5rem 100%
+    no-repeat local,
+    linear-gradient(to left, var(--color-shell) 30%, transparent) right center / 1.5rem 100%
+    no-repeat local,
     radial-gradient(
       farthest-side at 0 50%,
       color-mix(in srgb, var(--foreground) 24%, transparent),
@@ -64,48 +64,25 @@ body {
       transparent
     )
     right center / 0.75rem 100% no-repeat scroll;
-  background-color: var(--card);
+  background-color: var(--color-shell);
 }
 
-/* Tinted heroes sit behind the floating sidebar too (H47, H48). */
+/* Tinted heroes reach under the sidebar too (H47, H48). */
 body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
   background-color: color-mix(in srgb, var(--sidebar) 78%, transparent);
   backdrop-filter: blur(24px);
 }
 
-/* Muted text cannot reach 4.5:1 over every photo under the veil (measured on
-   saturated, near-white and near-black images): over an ambient backdrop the
-   hero's secondary text (back link, headline, website) uses the foreground. */
-[data-hero-bleed]:has(> [data-hero-ambient]) > [data-hero-content] {
+/* Keep secondary text legible over full-bleed washes and images. */
+body:has([data-hero-bleed]) [data-slot="page-header"],
+[data-hero-bleed] > [data-hero-content] {
   --muted-foreground: var(--foreground);
   --color-muted-foreground: var(--foreground);
 }
 
-/* Hero links (back, website) hover with a foreground tint like `row-link`:
-   the opaque quiet-button fill reads as a gray slab over a tinted or image
-   backdrop (H48). */
+/* The opaque quiet-button fill reads as a gray slab over a tint (H48). */
 @media (hover: hover) and (pointer: fine) {
   [data-hero-content] .button-interaction:hover {
     background-color: color-mix(in srgb, var(--foreground) 10%, transparent);
-  }
-}
-
-/* On phones the back link shares the row with the floating sidebar button. */
-[data-hero-bleed] [data-back-link] {
-  min-height: 2.5rem;
-}
-@media (max-width: 767px) {
-  [data-app-main] [data-hero-bleed] {
-    padding-top: 0.75rem;
-  }
-  /* The hero's first row matches the floating button (`top-3`, compact control
-     height), so the title below starts clear of it (H48). */
-  [data-app-main] [data-hero-content] > :first-child {
-    min-height: var(--control-height-compact);
-    margin-block: 0;
-  }
-  [data-app-main] [data-hero-bleed] [data-back-link] {
-    /* Floating button (3rem incl. its inset) plus the related-item gap. */
-    padding-left: calc(3rem + var(--space-related));
   }
 }

@@ -44,6 +44,7 @@ export interface QueueGroupSummary {
   enterpriseLogoUrl: string | null;
   enterpriseLogoNegativeUrl: string | null;
   displayName: string;
+  maxInWaitingArea: number | null;
   challenges: Array<{ id: number; title: string }>;
   rooms: Array<{ id: number; name: string }>;
   criteria: Question[] | null;
@@ -68,7 +69,7 @@ const GROUP_SUMMARY_SQL = `
   SELECT qg.id, qg.enterprise_id, e.name AS enterprise_name,
          e.logo_url AS enterprise_logo_url,
          COALESCE(e.logo_negative_url, e.logo_url) AS enterprise_logo_negative_url,
-         qg.display_name, qg.judging_panel_criteria,
+         qg.display_name, qg.judging_panel_criteria, qg.max_in_waiting_area,
          COALESCE((SELECT jsonb_agg(jsonb_build_object('id', c.id, 'title', c.title) ORDER BY c.id)
                      FROM queue_group_challenges qgc
                      JOIN challenges c ON c.id = qgc.challenge_id
@@ -159,6 +160,7 @@ function toSummary(row: {
   enterprise_logo_negative_url: string | null;
   display_name: string;
   judging_panel_criteria: unknown;
+  max_in_waiting_area: number | null;
   challenges: Array<{ id: number; title: string }>;
   rooms: Array<{ id: number; name: string }>;
   teams: number;
@@ -171,6 +173,7 @@ function toSummary(row: {
     enterpriseLogoUrl: row.enterprise_logo_url,
     enterpriseLogoNegativeUrl: row.enterprise_logo_negative_url,
     displayName: row.display_name,
+    maxInWaitingArea: row.max_in_waiting_area == null ? null : Number(row.max_in_waiting_area),
     challenges: row.challenges ?? [],
     rooms: row.rooms ?? [],
     criteria: Array.isArray(row.judging_panel_criteria)
@@ -497,14 +500,16 @@ export async function splitQueueGroup(input: {
              FROM challenges c
             WHERE c.id = ANY($3::int[])
          ), created AS (
-           INSERT INTO queue_groups (id, enterprise_id, display_name, created_by) OVERRIDING SYSTEM VALUE
-           SELECT group_id, $1::int, title, $2::int FROM src
+           INSERT INTO queue_groups
+             (id, enterprise_id, display_name, created_by, max_in_waiting_area)
+           OVERRIDING SYSTEM VALUE
+           SELECT group_id, $1::int, title, $2::int, $4::int FROM src
          )
          UPDATE queue_group_challenges qgc
             SET queue_group_id = src.group_id
            FROM src
           WHERE qgc.challenge_id = src.challenge_id`,
-        [enterpriseId, actorId, moved],
+        [enterpriseId, actorId, moved, before.max_in_waiting_area],
       );
     }
     // The kept group is 1:1 again: its name follows its challenge's title and
@@ -586,10 +591,11 @@ export async function updateQueueGroup(input: {
   queueGroupId: number;
   displayName?: string;
   criteria?: Question[];
+  maxInWaitingArea?: number | null;
   actorId: number;
   request?: { ip?: string; userAgent?: string };
 }): Promise<QueueGroupSummary> {
-  const { queueGroupId, displayName, criteria, actorId } = input;
+  const { queueGroupId, displayName, criteria, maxInWaitingArea, actorId } = input;
 
   const result = await withTransaction(async (client) => {
     const locked = await client.query(`SELECT id FROM queue_groups WHERE id = $1 FOR UPDATE`, [
@@ -602,15 +608,47 @@ export async function updateQueueGroup(input: {
       .rows[0];
     if (!before) throw new NotFoundError("Queue group not found", { queueGroupId });
     assertGroupFormEditable(before, criteria, queueGroupId);
+    if (maxInWaitingArea !== undefined) {
+      const { rows } = await client.query(
+        `SELECT count(*)::int AS challenge_count
+           FROM queue_group_challenges
+          WHERE queue_group_id = $1`,
+        [queueGroupId],
+      );
+      if (Number(rows[0]?.challenge_count) < 2) {
+        throw new BadRequestError("Waiting-room limit requires a shared queue", {
+          queueGroupId,
+        });
+      }
+    }
     const beforeTopology = await captureQueueTopology(client, [queueGroupId]);
 
     await client.query(
       `UPDATE queue_groups
           SET display_name = COALESCE($1, display_name),
-              judging_panel_criteria = COALESCE($2::jsonb, judging_panel_criteria)
-        WHERE id = $3`,
-      [displayName ?? null, criteria ? JSON.stringify(criteria) : null, queueGroupId],
+              judging_panel_criteria = COALESCE($2::jsonb, judging_panel_criteria),
+              max_in_waiting_area = CASE WHEN $3::boolean
+                                         THEN $4::int
+                                         ELSE max_in_waiting_area
+                                    END
+        WHERE id = $5`,
+      [
+        displayName ?? null,
+        criteria ? JSON.stringify(criteria) : null,
+        maxInWaitingArea !== undefined,
+        maxInWaitingArea ?? null,
+        queueGroupId,
+      ],
     );
+    // H46: every challenge of the queue takes the value, so a later split keeps it.
+    if (maxInWaitingArea != null) {
+      await client.query(
+        `UPDATE challenges
+            SET max_in_waiting_area = $1
+          WHERE id IN (SELECT challenge_id FROM queue_group_challenges WHERE queue_group_id = $2)`,
+        [maxInWaitingArea, queueGroupId],
+      );
+    }
 
     const after = (await client.query(`${GROUP_SUMMARY_SQL} AND qg.id = $1`, [queueGroupId]))
       .rows[0];

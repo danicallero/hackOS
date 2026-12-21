@@ -1,6 +1,7 @@
+import type { Page } from "@playwright/test";
 import { expect, shellUser, test } from "./fixtures";
 
-// H12/H36: shared web page compositions and their synthetic playground.
+// H12/H36: the design system shows each v2 template (docs/ui-standard.md §1) with synthetic data.
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/me", (route) =>
@@ -9,16 +10,53 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/design-system");
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await cookies.isVisible()) await cookies.locator("button").first().click();
-  await expect(page.getByRole("heading", { name: "Page patterns" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Design system" })).toBeVisible();
 });
 
-test("list controls filter data and category tabs fit the viewport", async ({ page }) => {
-  await page.getByRole("tabpanel", { name: "Dense list" }).getByRole("searchbox").fill("Grace");
-  await expect(page.getByRole("tabpanel", { name: "Dense list" }).getByRole("row")).toHaveCount(7);
-  await expect(page.getByRole("tabpanel", { name: "Dense list" })).not.toContainText(
-    "Ada Lovelace",
-  );
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+const views = (page: Page) => page.getByRole("navigation", { name: "Design system" });
+
+test("every template view is a link and none overflows the viewport", async ({ page }) => {
+  for (const name of [
+    "Index",
+    "Record",
+    "Inbox",
+    "Settings",
+    "Dashboard",
+    "Live console",
+    "Colour",
+    "Button",
+    "Modal",
+    "Toast",
+  ]) {
+    await views(page).getByRole("link", { name, exact: true }).click();
+    await expect(views(page).getByRole("link", { name, exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+  }
+});
+
+test("the sidebar filters entries and the open page lists its sections", async ({ page }) => {
+  await page.goto("/design-system?view=button");
+  await expect(
+    page.getByRole("navigation", { name: "On this page" }).getByRole("link"),
+  ).not.toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Search" }).fill("switch");
+  await expect(views(page).getByRole("link")).toHaveText(["Switch"]);
+});
+
+test("the index searches its table and offers a way back from no results", async ({ page }) => {
+  await page.goto("/design-system?view=index");
+  const specimen = page.locator('[data-specimen="index"]');
+  await specimen.getByRole("searchbox").fill("Grace");
+  await expect(specimen).toContainText("Grace Hopper");
+  await expect(specimen).not.toContainText("Ada Lovelace");
+  await specimen.getByRole("searchbox").fill("nobody here");
+  await specimen.getByRole("button", { name: "Clear filters" }).click();
+  await expect(specimen).toContainText("Ada Lovelace");
   await page.screenshot({
     path: `artifacts/surfaces/list-${test.info().project.name}.png`,
     fullPage: true,
@@ -26,26 +64,24 @@ test("list controls filter data and category tabs fit the viewport", async ({ pa
   });
 });
 
-test("long editing shows dirty, loading, saved and persistent failed-save feedback", async ({
+test("settings show the save bar only with changes and keep input after a failed save", async ({
   page,
 }) => {
-  await page.getByRole("tab", { name: "Settings and editing" }).click();
-  const panel = page.getByRole("tabpanel", { name: "Settings and editing" });
-  const actions = panel.locator(".form-action-footer");
-  await expect(actions.getByRole("status")).toBeEmpty();
-  await panel.getByLabel("Name", { exact: true }).fill("Updated preview");
-  await expect(actions.getByRole("status")).toContainText("Unsaved changes");
-  const save = actions.getByRole("button", { name: "Save changes", exact: true });
+  await page.goto("/design-system?view=settings");
+  const specimen = page.locator('[data-specimen="settings"]');
+  const save = page.getByRole("button", { name: "Save changes", exact: true });
+  await expect(save).toHaveCount(0);
+  await specimen.getByLabel("Name", { exact: true }).fill("Updated preview");
+  await expect(save).toBeVisible();
+  await specimen.getByLabel("Simulate a save error").check();
   await save.click();
-  await expect(save).toHaveAttribute("aria-busy", "true");
-  await expect(actions.getByRole("status")).toContainText("Saved");
-  await panel.getByLabel("Simulate a save error").check();
+  await expect(specimen.getByRole("alert")).toContainText("Your changes are still here");
+  await expect(specimen.getByLabel("Name", { exact: true })).toHaveValue("Updated preview");
+  await specimen.getByLabel("Simulate a save error").uncheck();
   await save.click();
-  await expect(panel.getByRole("alert")).toContainText("Your changes are still here");
-  await expect(panel.getByLabel("Name", { exact: true })).toHaveValue("Updated preview");
-  await expect(actions.getByRole("status")).toContainText("Save error");
+  await expect(save).toHaveCount(0);
   await page.screenshot({
-    path: `artifacts/surfaces/save-error-${test.info().project.name}.png`,
+    path: `artifacts/surfaces/settings-${test.info().project.name}.png`,
     style: "nextjs-portal { visibility: hidden }",
   });
 });
@@ -53,6 +89,7 @@ test("long editing shows dirty, loading, saved and persistent failed-save feedba
 test("side editor keeps actions visible while its body scrolls and protects dirty input", async ({
   page,
 }) => {
+  await page.goto("/design-system?view=side-panel-editor");
   const trigger = page.getByRole("button", { name: "Open record editor", exact: true }).first();
   await trigger.click();
   const dialog = page.getByRole("dialog");
@@ -91,11 +128,13 @@ test("side editor keeps actions visible while its body scrolls and protects dirt
 });
 
 test("short decisions fit and actionable feedback is available without hover", async ({ page }) => {
+  await page.goto("/design-system?view=modal");
   await page.getByRole("button", { name: "Open short decision" }).click();
   const dialog = page.getByRole("dialog");
   const width = await dialog.evaluate((element) => element.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(384);
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.goto("/design-system?view=toast");
   await page.getByRole("button", { name: "Show feedback with an action" }).click();
   await expect(page.locator("[data-preview-notice]")).toHaveCount(0);
   const undo = page
@@ -106,52 +145,20 @@ test("short decisions fit and actionable feedback is available without hover", a
   await expect(page.locator("[data-preview-notice]")).toBeVisible();
 });
 
-test("segmented tabs distribute full width, hug content and preserve keyboard navigation", async ({
-  page,
-}) => {
-  const bar = page.getByRole("tablist", { name: "Page patterns" });
-  const geometry = () =>
-    bar.evaluate((element) => {
-      const rect = element.getBoundingClientRect();
-      return {
-        width: rect.width,
-        parentWidth: element.parentElement!.getBoundingClientRect().width,
-        overflows: element.scrollWidth > element.clientWidth,
-        left: rect.left,
-        firstLeft: element.firstElementChild!.getBoundingClientRect().left,
-        tabs: Array.from(element.children).map((child) => child.getBoundingClientRect().width),
-      };
-    });
-  const full = await geometry();
-  expect(Math.abs(full.width - full.parentWidth)).toBeLessThan(2);
-  if (!full.overflows) expect(Math.max(...full.tabs) - Math.min(...full.tabs)).toBeLessThan(2);
-  expect(full.firstLeft).toBeGreaterThanOrEqual(full.left);
-  await page.getByRole("button", { name: "Fit tabs", exact: true }).click();
-  await expect(bar).toHaveAttribute("data-width", "content");
-  const content = await geometry();
-  if (content.parentWidth > 600) expect(content.width).toBeLessThan(content.parentWidth);
-  expect(content.firstLeft).toBeGreaterThanOrEqual(content.left);
-  await bar.getByRole("tab", { name: "Dense list", exact: true }).focus();
-  await page.keyboard.press("ArrowRight");
-  await expect(bar.getByRole("tab", { name: "Settings and editing", exact: true })).toBeFocused();
-  await expect(page.getByRole("tabpanel", { name: "Settings and editing" })).toBeVisible();
-  await page.keyboard.press("End");
-  await expect(bar.getByRole("tab", { name: "Operational workspace", exact: true })).toBeFocused();
-});
-
 test("outside dismisses both a regular decision and an alert without confirming", async ({
   page,
 }) => {
+  await page.goto("/design-system?view=modal");
   await page.getByRole("button", { name: "Open short decision", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 2, y: 2 } });
   await expect(page.getByRole("dialog")).toBeHidden();
+  await page.goto("/design-system?view=alert-modal");
   const trigger = page.getByRole("button", { name: "Open confirmation", exact: true });
   await trigger.click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.mouse.click(2, 2);
   await expect(page.getByRole("alertdialog")).toBeHidden();
-  await expect(page.locator("[data-preview-notice]")).toBeVisible();
   await trigger.click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("alertdialog")).toBeHidden();

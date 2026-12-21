@@ -65,7 +65,9 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
 ```
 
 - **`queue_groups`** — `enterprise_id`, `display_name`, `created_by`,
-  timestamps (with the standard `set_updated_at` trigger).
+  optional `max_in_waiting_area`, timestamps (with the standard
+  `set_updated_at` trigger). A shared queue override applies to each serving
+  room; `NULL` keeps each room's own limit.
 - **`queue_group_challenges`** — `(queue_group_id, challenge_id)`, primary key
   on the pair, **`UNIQUE` on `challenge_id` alone**. That unique is the hard
   invariant: a challenge belongs to at most one group, ever — either its own
@@ -204,8 +206,9 @@ over queue, challenges, project, room and judges); `sort` takes comma-separated
 `key:asc|desc` terms (`challenge`, `room`, `project`, `status`, `nota`).
 `GET /api/queue/reviews/facets` lists the queues, challenges, rooms and judges
 available as filter choices inside the caller's scope. The CSV export is never
-paged and honours the same filters and `sort`. The web screen requests one page
-at a time (H46).
+paged and honours the same filters and `sort`. The web does not list these
+rows itself: the projects table shows the per-project aggregate
+(`docs/projects.md`) and links to `/queue/reviews/:entryId` (H46).
 
 ### Room assignment
 
@@ -328,9 +331,9 @@ rooms working one shared queue are a single card.
 ## Where this lives in the UI
 
 Per `docs/DESIGN.md` §7 (additive capability-gated workspaces, no new
-top-level areas) and §5 (sub-views are a `TabBar`, not another nav item),
+top-level areas) and §5 (sub-views are `UnderlineNav` views, not another nav item),
 queue management is **not** a new destination. Queue operations (`/queue`,
-Live judging workspace) carries a two-tab `TabBar` — two projections of one
+During the event workspace) carries a two-view `UnderlineNav` — two projections of one
 thing:
 
 - **Rooms** — the room-keyed cards that were already there: live queue,

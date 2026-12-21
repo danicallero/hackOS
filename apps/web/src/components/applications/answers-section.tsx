@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // The answers, staff notes and all-reviews panels shown inside the review modal.
 
 import { sponsorShareKey } from "@hackos/shared/applications";
@@ -147,15 +149,10 @@ export function AnswersSection({
             ))}
           {editing && (
             <div className="flex justify-end gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={savingEdit}
-                onClick={() => setEditing(false)}
-              >
+              <Button variant="outline" disabled={savingEdit} onClick={() => setEditing(false)}>
                 {t("cancel")}
               </Button>
-              <Button size="sm" disabled={savingEdit} onClick={saveEdit} loading={savingEdit}>
+              <Button disabled={savingEdit} onClick={saveEdit} loading={savingEdit}>
                 {t("saveAnswers")}
               </Button>
             </div>
@@ -173,7 +170,7 @@ export function AnswersSection({
           ))}
         </div>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("noAnswersRecorded")}</p>
+        <EmptyState art="document" inline title={t("noAnswersRecorded")} />
       )}
     </div>
   );
@@ -233,14 +230,14 @@ export function RejectionReasonCard({
   if (!editable) {
     return (
       <div className="space-y-1">
-        <p className="text-sm font-medium">{t("rejectionReason")}</p>
+        <p className="type-label">{t("rejectionReason")}</p>
         <p className="whitespace-pre-line text-sm text-muted-foreground">{reason}</p>
       </div>
     );
   }
   return (
     <div className="space-y-2">
-      <Label htmlFor="rejection-reason" className="text-sm font-medium">
+      <Label htmlFor="rejection-reason" className="type-label">
         {t("rejectionReason")}
       </Label>
       <Textarea
@@ -253,7 +250,6 @@ export function RejectionReasonCard({
       />
       <div className="flex justify-end">
         <Button
-          size="sm"
           variant="outline"
           disabled={saving || value.trim() === reason.trim()}
           onClick={() => onSave(value)}
@@ -280,7 +276,7 @@ export function StaffNotesCard({
   const { t } = useLocale();
   return (
     <div className="space-y-2">
-      <Label htmlFor="review-internal-notes" className="text-sm font-medium">
+      <Label htmlFor="review-internal-notes" className="type-label">
         {t("internalNotesLabel")}
       </Label>
       <Textarea
@@ -292,7 +288,6 @@ export function StaffNotesCard({
       />
       <div className="flex justify-end">
         <Button
-          size="sm"
           variant="outline"
           disabled={savingNotes}
           onClick={saveStaffNotes}
@@ -321,7 +316,7 @@ export function ReviewsPage({
     <section aria-labelledby="all-reviews-title" className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Button type="button" size="sm" variant="ghost" onClick={onBack}>
+          <Button type="button" variant="ghost" onClick={onBack}>
             <ArrowLeftIcon aria-hidden="true" />
             {t("backToApplication")}
           </Button>
@@ -341,7 +336,7 @@ export function ReviewsPage({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">{t("noReviewsYet")}</p>
+        <EmptyState art="list" inline title={t("noReviewsYet")} />
       )}
     </section>
   );
@@ -350,12 +345,12 @@ export function ReviewsPage({
 function ReviewBubble({ review }: { review: ReviewEntry }) {
   const { t, language } = useLocale();
   return (
-    <li className="border-border bg-muted/20 space-y-2 rounded-lg border p-4">
+    <li className="border-border bg-muted/20 space-y-2 rounded-surface border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">{review.author_name ?? t("unknownReviewer")}</p>
+        <p className="type-label">{review.author_name ?? t("unknownReviewer")}</p>
         <div className="flex items-center gap-2">
           {review.score != null && (
-            <span className="text-sm font-medium tabular-nums">{review.score}/5</span>
+            <span className="type-label tabular-nums">{review.score}/5</span>
           )}
           <span className="text-muted-foreground text-xs">
             {formatEventDate(review.updated_at, language, "date")}

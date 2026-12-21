@@ -12,8 +12,9 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { PlainButton } from "@/components/common/plain-button";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -32,7 +33,6 @@ import {
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -205,7 +205,12 @@ export function PublicProfileCard({
 
   if (!me) return null;
   if (!profile || !stored || !settings) {
-    if (!error && onboarding) return <Skeleton className="h-72 w-full" />;
+    if (!error && onboarding)
+      return (
+        <SkeletonRegion>
+          <SkeletonForm fields={5} />
+        </SkeletonRegion>
+      );
     if (!error || (error instanceof ApiError && error.status === 403)) return null;
     return (
       <ContextualError
@@ -351,21 +356,7 @@ export function PublicProfileCard({
   const _hasCv = profile.cv !== null;
   return (
     <form id={formId} className="@container min-w-0" onSubmit={onSubmit}>
-      <SectionCard
-        footerClassName="justify-start"
-        stickyFooter={!onboarding}
-        bodyClassName={onboarding && "pt-0"}
-        variant="plain"
-        footer={
-          onboarding ? undefined : (
-            <FormActions
-              pending={pending}
-              disabled={!dirty || photoBusy}
-              state={saveError ? "error" : dirty ? "unsaved" : "saved"}
-            />
-          )
-        }
-      >
+      <div className="space-y-(--space-within-section)">
         {saveError && <ContextualError message={saveError} />}
         {/* Locked while saving, so no edit is lost when the response lands. */}
         <fieldset disabled={pending} className="min-w-0 space-y-(--space-within-section)">
@@ -382,30 +373,9 @@ export function PublicProfileCard({
           )}
           {onboarding ? (
             !editing && (
-              <div className="space-y-5">
-                <JourneyPoints
-                  points={[
-                    {
-                      id: "scan",
-                      icon: ScanIcon,
-                      title: t("publicProfileWhy1Title"),
-                      body: t(participant ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest"),
-                    },
-                    {
-                      id: "choose",
-                      icon: ToggleRightIcon,
-                      title: t("publicProfileWhy2Title"),
-                      body: t(participant ? "publicProfileWhy2Body" : "publicProfileWhy2BodyGuest"),
-                    },
-                    {
-                      id: "screens",
-                      icon: MonitorIcon,
-                      title: t("publicProfileWhy3Title"),
-                      body: t("publicProfileWhy3Body"),
-                    },
-                  ]}
-                />
-                <section aria-labelledby="networking-question" className="space-y-3 pt-2">
+              // The question leads the column, as on every question step; why follows the answers.
+              <div className="space-y-6">
+                <section aria-labelledby="networking-question" className="space-y-3">
                   <h2
                     ref={partHeading}
                     tabIndex={-1}
@@ -442,6 +412,28 @@ export function PublicProfileCard({
                     }}
                   />
                 </section>
+                <JourneyPoints
+                  points={[
+                    {
+                      id: "scan",
+                      icon: ScanIcon,
+                      title: t("publicProfileWhy1Title"),
+                      body: t(participant ? "publicProfileWhy1Body" : "publicProfileWhy1BodyGuest"),
+                    },
+                    {
+                      id: "choose",
+                      icon: ToggleRightIcon,
+                      title: t("publicProfileWhy2Title"),
+                      body: t(participant ? "publicProfileWhy2Body" : "publicProfileWhy2BodyGuest"),
+                    },
+                    {
+                      id: "screens",
+                      icon: MonitorIcon,
+                      title: t("publicProfileWhy3Title"),
+                      body: t("publicProfileWhy3Body"),
+                    },
+                  ]}
+                />
               </div>
             )
           ) : (
@@ -464,6 +456,7 @@ export function PublicProfileCard({
               disabled={!fieldsOpen}
               className={cn(
                 "min-w-0 space-y-(--space-within-section) transition-opacity",
+                !onboarding && "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-10 @4xl:space-y-0",
                 !fieldsOpen && "opacity-55",
               )}
             >
@@ -535,7 +528,19 @@ export function PublicProfileCard({
             </fieldset>
           )}
         </fieldset>
-      </SectionCard>
+      </div>
+      {!onboarding && (
+        <ContextualSaveBar
+          dirty={dirty}
+          pending={pending}
+          disabled={photoBusy}
+          onDiscard={() => {
+            idempotencyKey.current = null;
+            setSaveError(null);
+            setEdits(null);
+          }}
+        />
+      )}
       {onboarding && phase === "shows" && (
         <JourneyDock
           onBack={onboarding.published ? undefined : () => setPhase("why")}
@@ -618,7 +623,7 @@ function CvField({
 
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
-      <span id={headingId} className="block text-sm font-medium">
+      <span id={headingId} className="block type-label">
         {t("publicProfileCv")}
       </span>
       {locked ? null : (
@@ -643,7 +648,7 @@ function CvField({
               name={ownerName}
               notFoundTitle={t("noFileUploadedPeriod")}
               trigger={
-                <button
+                <PlainButton
                   type="button"
                   className="button-interaction inline-flex min-h-(--target-min) min-w-0 max-w-full items-center gap-2 text-sm underline-offset-4 hover:underline"
                 >
@@ -652,7 +657,7 @@ function CvField({
                     className="text-muted-foreground size-4 shrink-0"
                   />
                   <span className="min-w-0 truncate">{cv.filename}</span>
-                </button>
+                </PlainButton>
               }
             />
             {locked ? null : (
@@ -660,7 +665,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   loading={busy === "upload"}
                   disabled={busy !== null}
                   aria-describedby={hintId}
@@ -672,7 +676,6 @@ function CvField({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
                   loading={busy === "remove"}
                   disabled={busy !== null}
                   onClick={remove}
@@ -687,7 +690,6 @@ function CvField({
           <Button
             type="button"
             variant="outline"
-            size="sm"
             loading={busy === "upload"}
             disabled={busy !== null}
             aria-describedby={hintId}

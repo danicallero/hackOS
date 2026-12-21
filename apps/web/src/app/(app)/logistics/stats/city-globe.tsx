@@ -300,7 +300,6 @@ export function CityGlobe({
             <IconButton
               label={t("globeZoomIn")}
               variant="outline"
-              size="icon-sm"
               disabled={zoom >= MAX_ZOOM}
               onClick={() => changeZoom(ZOOM_STEP)}
             >
@@ -309,7 +308,6 @@ export function CityGlobe({
             <IconButton
               label={t("globeZoomOut")}
               variant="outline"
-              size="icon-sm"
               disabled={zoom <= MIN_ZOOM}
               onClick={() => changeZoom(1 / ZOOM_STEP)}
             >
@@ -323,18 +321,14 @@ export function CityGlobe({
           {t("cityGlobeUnplaced", { count: placed.unplaced })}
         </p>
       )}
-      <details className="mt-2 text-sm">
-        <summary className="button-interaction cursor-pointer rounded px-1 py-1">
-          {t("statsChartData")}
-        </summary>
-        <ul aria-label={title} className="mt-3 space-y-1">
-          {data.map((row) => (
-            <li key={row.label} className="break-words">
-              {row.label}: {row.n}
-            </li>
-          ))}
-        </ul>
-      </details>
+      {/* The answers for assistive technology; the globe itself is an image. */}
+      <ul aria-label={title} className="sr-only">
+        {data.map((row) => (
+          <li key={row.label}>
+            {row.label}: {row.n}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

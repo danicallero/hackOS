@@ -75,7 +75,7 @@ async function setup(page: import("@playwright/test").Page, canManage: boolean) 
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
-  await page.getByRole("button", { name: "Calendar", exact: true }).click();
+  await page.getByRole("radio", { name: "Calendar", exact: true }).check({ force: true });
   return { items, updates };
 }
 
@@ -114,6 +114,8 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(2);
+  // The planner scrolls inside its own viewport; bring the moved block's bottom edge into it.
+  await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const resized = await second.boundingBox();
   if (!resized) throw new Error("Missing moved item");
   await page.mouse.move(resized.x + resized.width / 2, resized.y + resized.height - 2);
@@ -123,7 +125,7 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(3);
-  await page.getByRole("button", { name: "List", exact: true }).click();
+  await page.getByRole("radio", { name: "List", exact: true }).check({ force: true });
   await expect(page.getByRole("table")).toBeVisible();
   await page.screenshot({
     path: "artifacts/schedule-list.png",
@@ -139,10 +141,10 @@ test("dragging a free range prefills the creation form and clicking opens an act
   const track = page.locator("[data-calendar-track]").first();
   const box = await track.boundingBox();
   if (!box) throw new Error("Missing calendar track");
-  // The track starts at midnight, 96px an hour.
-  await page.mouse.move(box.x + box.width - 1, box.y + 9.5 * 96);
+  // Empty hours fold away (T7): the track starts an hour before the first activity, 96px an hour.
+  await page.mouse.move(box.x + box.width - 1, box.y + 0.5 * 96);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width - 1, box.y + 10.5 * 96, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 1, box.y + 1.5 * 96, { steps: 4 });
   await page.mouse.up();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator("#schedule-starts")).toHaveValue("2026-10-13");

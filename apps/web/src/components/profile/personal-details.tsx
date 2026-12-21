@@ -6,7 +6,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
@@ -75,15 +75,13 @@ function valuesFromMe(me: Me): Values {
  * silently clobbered back to "" by Radix's hidden native-select sync.
  */
 /** Onboarding shows the identity fields and the dietary answer as separate steps. */
-export type PersonalDetailsPart = "all" | "identity" | "dietary" | "account" | "preferences";
+export type PersonalDetailsPart = "all" | "identity" | "dietary";
 
 /** Which blocks a part shows: the photo and names, language and shirt size, the dietary answer. */
 const SHOWS = {
   all: { who: true, prefs: true, dietary: true },
   identity: { who: true, prefs: true, dietary: false },
   dietary: { who: false, prefs: false, dietary: true },
-  account: { who: true, prefs: false, dietary: false },
-  preferences: { who: false, prefs: true, dietary: true },
 } as const;
 
 export function PersonalDetails({
@@ -358,13 +356,14 @@ function PersonalDetailsForm({
             primary={{ label: submitLabel, form: formId, disabled: !ready }}
           />
         ) : (
-          <div className="mt-6">
-            <FormActions
-              pending={form.formState.isSubmitting}
-              disabled={!isDirty}
-              state={saveError ? "error" : isDirty ? "unsaved" : "saved"}
-            />
-          </div>
+          <ContextualSaveBar
+            dirty={isDirty}
+            pending={form.formState.isSubmitting}
+            onDiscard={() => {
+              setSaveError(null);
+              form.reset();
+            }}
+          />
         )}
       </form>
     </Form>

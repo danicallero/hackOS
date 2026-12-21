@@ -10,6 +10,7 @@ import { useId, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
+import { PageSection } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
@@ -17,8 +18,8 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { ApiError, api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { api } from "@/lib/api";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { fromLocalInput } from "@/lib/applications";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -147,15 +148,16 @@ export function LateGrantsTab({ id }: { id: number }) {
   ];
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="type-subheading">{t("lateGrantsTab")}</h2>
-        <Button onClick={() => setOpen(true)}>
+    <PageSection
+      prominent
+      title={t("lateGrantsTab")}
+      action={
+        <Button variant="outline" onClick={() => setOpen(true)}>
           <PlusIcon aria-hidden="true" className="size-4" />
           {t("lateGrantAllow")}
         </Button>
-      </div>
-
+      }
+    >
       <Modal
         open={open}
         onOpenChange={(next) => (next ? setOpen(true) : close())}
@@ -211,6 +213,7 @@ export function LateGrantsTab({ id }: { id: number }) {
         columns={columns}
         data={data?.grants ?? []}
         getRowId={(row) => String(row.user_id)}
+        rowName={(row) => [row.name, row.surname].filter(Boolean).join(" ") || row.email}
         rowActions={rowActions}
         renderMobileRow={(row) => (
           <div className="flex items-start justify-between gap-2.5 px-2 py-3">
@@ -229,17 +232,13 @@ export function LateGrantsTab({ id }: { id: number }) {
           error && !data
             ? {
                 message: apiErrorText(error, t, t("lateGrantCouldNotLoad")),
-                // A 4xx is deterministic, so retrying cannot help.
-                onRetry:
-                  error instanceof ApiError && error.status < 500 && error.status !== 429
-                    ? undefined
-                    : () => void refetch(),
+                onRetry: canRetry(error) ? () => void refetch() : undefined,
               }
             : undefined
         }
-        empty={{ title: t("lateGrantNone") }}
+        empty={{ title: t("lateGrantNone"), art: "list" }}
         pageSize={25}
       />
-    </section>
+    </PageSection>
   );
 }

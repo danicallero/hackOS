@@ -87,13 +87,7 @@ test("public sections have keyboard jump links and unobscured focus targets", as
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   const navigation = page.getByRole("navigation", { name: "On this page" });
-  for (const name of [
-    "Open applications",
-    "Schedule",
-    "Challenges and prizes",
-    "Project gallery",
-    "Sponsors",
-  ]) {
+  for (const name of ["Open applications", "Schedule", "Challenges and prizes", "Sponsors"]) {
     const link = navigation.getByRole("link", { name, exact: true });
     await tabTo(page, link);
     await page.keyboard.press("Enter");
@@ -109,27 +103,30 @@ test("public sections have keyboard jump links and unobscured focus targets", as
   await page.screenshot({ path: `/tmp/tetra-navigation-public-${info.project.name}.png` });
 });
 
-test("expanded and icon sidebar reach every Access and audit child with Tab", async ({
-  page,
-}, info) => {
+test("expanded and icon sidebar reach every Control child with Tab", async ({ page }, info) => {
   test.skip(info.project.name === "mobile-chromium", "Desktop rail coverage");
   await page.setViewportSize({ width: 1280, height: 600 });
   await fixture(page);
   await page.goto("/inbox");
-  const disclosure = page.getByRole("button", { name: "Access and audit", exact: true });
-  await tabTo(page, disclosure);
-  await page.keyboard.press("Enter");
+  // Every workspace starts open; its label folds it while no row in it is current.
+  const disclosure = page.getByRole("button", { name: "Control", exact: true });
   await expect(disclosure).toHaveAttribute("aria-expanded", "true");
-  for (const name of ["Users", "Permissions", "Reports", "Audit log"]) {
+  for (const name of ["Reports", "Audit log"]) {
     const link = page.getByRole("link", { name, exact: true });
     await tabTo(page, link);
     await expect(link).toBeInViewport();
   }
   await page.screenshot({ path: `/tmp/tetra-navigation-expanded-${info.project.name}.png` });
+  await tabTo(page, disclosure);
+  await page.keyboard.press("Enter");
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByRole("link", { name: "Reports", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
   const trigger = page.getByRole("button", { name: "Toggle sidebar", exact: true }).first();
   await tabTo(page, trigger);
   await page.keyboard.press("Enter");
-  for (const name of ["Users", "Permissions", "Reports", "Audit log"]) {
+  for (const name of ["Reports", "Audit log"]) {
     const link = page.getByRole("link", { name, exact: true });
     await tabTo(page, link);
     await expect(link).toBeInViewport();
@@ -137,7 +134,7 @@ test("expanded and icon sidebar reach every Access and audit child with Tab", as
   await page.screenshot({ path: `/tmp/tetra-navigation-rail-${info.project.name}.png` });
 });
 
-test("shell has one main, a skip link, route focus and a collapsible active workspace", async ({
+test("shell has one main, a skip link, route focus and an active workspace that stays open", async ({
   page,
 }, info) => {
   test.skip(info.project.name === "mobile-chromium", "Desktop disclosure coverage");
@@ -149,17 +146,14 @@ test("shell has one main, a skip link, route focus and a collapsible active work
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
-  const disclosure = page.getByRole("button", { name: "Access and audit", exact: true });
-  await tabTo(page, disclosure);
-  await page.keyboard.press("Space");
   await tabTo(page, page.getByRole("link", { name: "Audit log", exact: true }));
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/audit$/);
   await expect(page.getByRole("main")).toBeFocused();
-  await tabTo(page, disclosure);
-  await page.keyboard.press("Space");
-  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("link", { name: "Users", exact: true })).toHaveCount(0);
+  const disclosure = page.getByRole("button", { name: "Control", exact: true });
+  await expect(disclosure).toBeDisabled();
+  await expect(disclosure).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("link", { name: "Reports", exact: true })).toBeVisible();
 });
 
 test("320px sidebar sheet exposes all destinations and closes on keyboard navigation", async ({
@@ -184,10 +178,9 @@ test("320px sidebar sheet exposes all destinations and closes on keyboard naviga
   await expect(trigger).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Access and audit", exact: true })).toHaveCount(
-    0,
-  );
-  for (const name of ["Users", "Permissions", "Reports", "Audit log"]) {
+  // The sheet shows every row, so its workspace labels do not fold.
+  await expect(dialog.getByRole("button", { name: "Control", exact: true })).toBeDisabled();
+  for (const name of ["Reports", "Audit log"]) {
     const link = dialog.getByRole("link", { name, exact: true });
     await tabTo(page, link);
     await expect(link).toBeInViewport();

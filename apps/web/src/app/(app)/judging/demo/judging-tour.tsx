@@ -126,7 +126,7 @@ function TourRing({
     const region = REGIONS.has(target.getAttribute("data-judging-anchor") ?? "");
     const offset = region ? 6 : 2;
     const radius = region
-      ? "var(--radius-md)"
+      ? "var(--radius-control)"
       : `calc(${getComputedStyle(target).borderTopLeftRadius} + ${offset}px)`;
     const clips = clippingAncestors(target);
 
@@ -168,7 +168,7 @@ function TourRing({
       aria-hidden="true"
       data-judging-tour-ring=""
       data-gliding={gliding || undefined}
-      className="border-ring pointer-events-none fixed top-0 left-0 z-40 border-2 opacity-0 motion-safe:data-gliding:transition-[transform,width,height,border-radius] motion-safe:data-gliding:duration-300 motion-safe:data-gliding:ease-out"
+      className="border-ring pointer-events-none fixed top-0 left-0 z-nav border-2 opacity-0 motion-safe:data-gliding:transition-[transform,width,height,border-radius] motion-safe:data-gliding:duration-(--motion-base) motion-safe:data-gliding:ease-(--ease-out)"
     />,
     document.body,
   );
@@ -259,16 +259,12 @@ export function JudgingTour({
           </span>
           <div className="flex items-center gap-2">
             {!isLast && (
-              <Button type="button" size="sm" variant="ghost" onClick={onClose}>
+              <Button type="button" variant="ghost" onClick={onClose}>
                 {t("judgingTourSkip")}
               </Button>
             )}
             {!step.action && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => (isLast ? onClose() : setIndex(resolved + 1))}
-              >
+              <Button type="button" onClick={() => (isLast ? onClose() : setIndex(resolved + 1))}>
                 {t(isLast ? "done" : "next")}
               </Button>
             )}

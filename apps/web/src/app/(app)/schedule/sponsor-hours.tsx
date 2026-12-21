@@ -3,13 +3,18 @@
 import type { Language } from "@hackos/shared/locale";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { PlainButton } from "@/components/common/plain-button";
+import { TimeGrid, timeAxis, timeWindows } from "@/components/common/time-grid";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorReference, SponsorSlot } from "@/lib/sponsor-slots";
 import { cn } from "@/lib/utils";
-import { CalendarDay, hoursInUse } from "./calendar-day";
-import { calendarDays, calendarLanes } from "./calendar-model";
-import { scheduleTimeOfDay } from "./schedule-model";
+import { dayInstant } from "../help-desk/schedule";
+import { calendarDays, calendarLanes, clusterWidths } from "./calendar-model";
+import { scheduleDayLabel, scheduleTimeOfDay } from "./schedule-model";
+
+/** An hour fits a block's three lines: time, name and detail or place. */
+const HOUR_PX = 72;
 
 export function hourRange(
   item: { startsAt: string; endsAt: string },
@@ -57,28 +62,41 @@ export function SponsorHours({
   );
   const rows = calendarLanes<Entry>([...slots, ...onSlotDays], days, zone);
 
+  const { language } = useLocale();
+  // T7: one grid for every day of talks; hours with no talk on any day fold away.
+  const axis = timeAxis(timeWindows(rows.flat(), { pad: 0, minGap: 120 }), HOUR_PX);
+
   return (
-    <div className="space-y-8">
-      {days.map((day, row) => (
-        <CalendarDay
-          key={day}
-          day={day}
-          hours={hoursInUse(rows[row])}
-          pieces={rows[row]}
-          laneRem={7}
-          renderPiece={({ item, start, end }, style) => (
+    <TimeGrid
+      resources={days.map((day) => ({
+        key: day,
+        label: scheduleDayLabel(dayInstant(day, zone), language, zone),
+      }))}
+      axis={axis}
+      resourceProps={() => ({ "data-calendar-track": "" })}
+      renderResource={(_, row) => {
+        const widths = clusterWidths(rows[row]);
+        return rows[row].map(({ item, start, end, lane }) => {
+          const width = widths.get(item.id) ?? 1;
+          const { top, height } = axis.place(start, end) as { top: number; height: number };
+          return (
             <HourBlock
               key={item.id}
               entry={item}
               look={isSlot(item) ? look(item) : null}
               busy={busy}
               lines={linesFor(end - start)}
-              style={style}
+              style={{
+                top,
+                height: height - 2,
+                left: `calc(${(lane / width) * 100}% + 2px)`,
+                width: `calc(${100 / width}% - 4px)`,
+              }}
             />
-          )}
-        />
-      ))}
-    </div>
+          );
+        });
+      }}
+    />
   );
 }
 
@@ -122,7 +140,7 @@ function HourBlock({
   const detail = look?.detail;
   const label = [time, look?.action, look?.note, name, detail, place].filter(Boolean).join(", ");
   const className = cn(
-    "absolute flex overflow-hidden rounded px-2 text-left text-xs leading-tight",
+    "absolute flex overflow-hidden rounded-control px-2 text-left text-xs leading-tight",
     lines === 1 ? "items-center gap-2 py-0.5" : "flex-col justify-start gap-0.5 py-1.5",
     LOOKS[look?.state ?? "reference"],
     look?.onPress &&
@@ -162,7 +180,7 @@ function HourBlock({
 
   if (look?.onPress)
     return (
-      <button
+      <PlainButton
         type="button"
         aria-label={label}
         title={label}
@@ -172,7 +190,7 @@ function HourBlock({
         onClick={look.onPress}
       >
         {body}
-      </button>
+      </PlainButton>
     );
   return (
     <div role="img" aria-label={label} title={label} className={className} style={style}>

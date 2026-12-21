@@ -87,7 +87,15 @@ for (const entry of ["application", "user"] as const) {
         });
       } else if (url.pathname === "/api/users/22") {
         await route.fulfill({
-          json: { ...shellUser, ...response, id: 22, roles: [], tags: [], enterprises: [] },
+          json: {
+            ...shellUser,
+            ...response,
+            id: 22,
+            foodIntolerances: [],
+            roles: [],
+            tags: [],
+            enterprises: [],
+          },
         });
       } else if (url.pathname === "/api/users/22/applications") {
         await route.fulfill({
@@ -141,7 +149,10 @@ for (const entry of ["application", "user"] as const) {
     } else {
       await page.getByRole("button", { name: "Open", exact: true }).click();
     }
-    await page.getByRole("button", { name: "More actions", exact: true }).click();
+    await page
+      .getByRole("dialog", { name: "Avery Applicant" })
+      .getByRole("button", { name: "More actions", exact: true })
+      .click();
     await expect(page.getByRole("menuitem", { name: "Edit answers" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath("application-response-before-edit.png") });
 

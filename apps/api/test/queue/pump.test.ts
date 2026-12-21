@@ -106,6 +106,40 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(rows[2].status).toBe("waiting");
   });
 
+  it("uses the shared queue door buffer for each serving room", async () => {
+    const { challengeIds } = await createEnterpriseChallenges(2);
+    const queueGroupId = await mergeChallengesIntoOneGroup(challengeIds);
+    const room1 = await createRoom({ maxInWaitingArea: 3 });
+    const room2 = await createRoom({ maxInWaitingArea: 3 });
+    await assignQueueGroupToRoom(room1, queueGroupId);
+    await assignQueueGroupToRoom(room2, queueGroupId);
+    const { pool } = await import("../../src/db/pool.js");
+    await pool.query(`UPDATE queue_groups SET max_in_waiting_area = 1 WHERE id = $1`, [
+      queueGroupId,
+    ]);
+
+    const entries: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      const { repoId } = await createRepoWithTeam();
+      entries.push(await enqueueRepo(challengeIds[i % 2]!, repoId, i + 1));
+    }
+
+    await pump();
+
+    const { rows } = await pool.query(
+      `SELECT status, assigned_room_id
+         FROM queue_entries
+        WHERE id = ANY($1::int[])`,
+      [entries],
+    );
+    const called = rows.filter((row: { status: string }) => row.status === "called");
+    expect(called).toHaveLength(2);
+    expect(
+      new Set(called.map((row: { assigned_room_id: number }) => row.assigned_room_id)),
+    ).toEqual(new Set([room1, room2]));
+    expect(rows.filter((row: { status: string }) => row.status === "waiting")).toHaveLength(2);
+  });
+
   it("skips H35-paused rooms but fills an explicitly resumed room", async () => {
     const challengeId = await createChallenge();
     const pausedRoom = await createRoom({ isPaused: true });

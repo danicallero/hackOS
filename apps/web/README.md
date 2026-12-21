@@ -10,7 +10,7 @@ backend, one workstream at a time.
 > `deploy/docker-compose.yml`.
 
 Views that share one header (Home, Sponsor logistics) keep it in their route
-`layout.tsx` with `SectionNavigation`. To put a view's buttons on that title
+`layout.tsx` with an `UnderlineNav` in its `nav`. To put a view's buttons on that title
 row, wrap them in `HeaderActions`; a `PageHeader` rendered inside such a host
 does this for its own actions, and drops its `state` and `meta`.
 
@@ -66,8 +66,15 @@ New visitors follow the system appearance; saved light/dark/system preferences s
 For the next edition, update the theme and font assets/loaders rather than
 restyling pages. The source landing, token mapping and step-by-step edition
 workflow are in [`docs/DESIGN.md` §2](../../docs/DESIGN.md#edition-standard-hackudc-2027).
-`/design-system` previews real controls, status tones, a searchable/sortable
-sample table and a focus-managed dialog without requiring a signed-in account.
+`/design-system` is the reference site: Foundations (principles, colour, spacing, radius,
+shadow, layers, type, opacity, motion, empty-state art) read live from the
+stylesheet, one page per component with a fixed anatomy, and Patterns that
+build each v2 template (index, record, inbox, settings, dashboard, live
+console) from the shared primitives with synthetic data, without requiring a
+signed-in account. Entries are registered in `registry.ts` (components grouped by purpose) and
+deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
+allowlist reason in `design-system/coverage.test.ts`; docs render the real
+components and follow the Primer-style page anatomy in `docs/DESIGN.md`.
 Use its language/theme controls to check both schemes and all three locales.
 The shadcn CLI's zinc scaffolding preset in `components.json` does not own the
 active edition; preserve the shared token contract when installing primitives.
@@ -442,7 +449,11 @@ variations are previewed at `/design-system` in the running app.
 
 Person, company, activity and project pages are built from `page-section.tsx`
 (`PageSection`, `RowList`, `PageRow`, `LimitedSection`): flat sections and
-hairline rows, never cards (`docs/DESIGN.md` §12).
+hairline rows, never cards (`docs/DESIGN.md` §12). A record page (T2) wraps
+them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
+`UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
+the only place a single field is edited in place. `PageHeader` accepts `titleState` for state beside the heading. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
+`SplitView` (`split-view.tsx`).
 
 Date and time inputs (`DateTimeInput`) and every formatter in `lib/datetime.ts`
 work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
@@ -452,8 +463,12 @@ work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 `getHours()` on a typed value. When the browser sits in another zone,
 `DateTimeInput` and the schedule's time columns add a terse zone name.
 
-Key components: `PageHeader`, `SectionCard`, `StatCard`, `StatusBadge`,
-`EmptyState`, `DataTable`, `TabBar`, `Modal`, `AlertModal`, `Alert` (inline
+Which component a screen uses is fixed by [`docs/ui-standard.md`](../../docs/ui-standard.md)
+(the contract; `pnpm check:patterns` enforces its bans). Key components:
+`PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
+(`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
+`KpiStrip`, `ChartPanel`, `StatusBadge`, `CountChip`,
+`EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`, `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,
 `FullPageError`,
@@ -482,13 +497,20 @@ surfaces (sidebar account row, user tables) render it only when a photo exists;
 (896 px) for focused form/text workflows, and `workspace` only for genuinely
 wide operational data. Users, application management and user/enterprise detail
 use the 1280 px content canvas. Event settings and profile use the 1280 px content canvas; compact Libraries
-catalogs use the 896 px reading canvas. A full route does not
+catalogs use the 896 px reading canvas. The reading canvas starts on the content
+canvas's left edge; nothing is centred. A full route does not
 imply unlimited width. Mixed record pages keep their table tabs in this canvas;
 constrain only their text/form blocks when needed.
-Use one `PageHeader`, then optional `TabBar`, `PageToolbar`, and content.
-`ListToolbar` provides the Users composition: a broad `SearchField`, shared
-`FilterMenu`, trailing actions and a horizontally scrollable row of applied filter chips
-below search. `SearchField` owns
+Use one `PageHeader` (sibling views as `UnderlineNav` in its `nav`), then
+`ListToolbar` and content. `UnderlineNav` is the only view switcher: links for
+routes and `?tab=` views, or `value`/`onValueChange` inside a `Tabs` root for
+in-page panels.
+`PageHeader` takes `primaryAction` (the page's create action, never in the
+toolbar) and at most two `secondaryActions`, the rest in a `⋯` menu. A record's
+`BackLink` is its `context`; every destination reserves that row, so the `h1`
+sits at the same height on every page.
+`ListToolbar` provides the Users composition on one row: a 320–400 px `SearchField`,
+the labelled `FilterMenu` button with its applied chips, then trailing actions. `SearchField` owns
 its label, icon and clear control. Pages keep filtering and query semantics.
 Keyboard shortcuts (⌘K quick search, ⌘S save, `/` list search, ⌘B sidebar)
 live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
@@ -497,18 +519,24 @@ live only in `src/lib/shortcuts.ts` and are handled by `CommandPalette`;
 `ShortcutKbd` (the chip alone) from `components/common/shortcut-hint.tsx`,
 never a hand-written string. Rules: `docs/DESIGN.md` §9.
 `PageToolbar` is a labeled region for specialized search/filter/view controls.
-`TabBar`
-uses the same segmented style everywhere: `width="full"` stretches it and
-`width="content"` fits the tabs beside other controls. Preserve the specialized fixed judging
+`SegmentedControl` switches the representation of the same data (2–4 options,
+never navigation): `width="full"` stretches it and `width="content"` fits it
+beside other controls. Preserve the specialized fixed judging
 workspace and
 role tree/editor layout.
 
 Tabs that select client-rendered panels on the same route use `useUrlTab`.
 It updates `?tab=` through the browser History API, which Next synchronizes
 with `useSearchParams` without fetching a new server component payload.
+`UnderlineNav` links to a view of the same route (`hrefFor` from `useUrlTab`,
+an object's `?view=`) switch the same way, with `replace`: the title, the view
+row and the record stay mounted instead of falling back to the route's loading
+state. Links to another route navigate normally; modified clicks open a tab.
 
-Long page forms use `SectionCard stickyFooter` and `FormActions`, with one
-submit owner and `SaveStatus` for the actual request/dirty state. Panel footers
+Settings pages use `SettingsLayout` (section nav + one section) with
+`AnnotatedSection`s of `RowGroup` rows; a form saves through
+`ContextualSaveBar`, shown only while dirty. Other forms keep `FormActions`
+per save scope (`.form-action-footer` for a long one) and `SaveStatus`. Panel footers
 are fixed outside their scroll body; short forms remain in normal flow.
 Shared geometry is in `styles/surfaces.css`; the full decisions and exceptions
 are in `docs/DESIGN.md` §4b, with interactive examples in `/design-system`.
@@ -520,23 +548,19 @@ icons that merely decorate or repeat a heading are omitted.
 `StatusBadge` uses the shared `StatusDot` presentation: a quiet label with a
 semantic marker (the tone dot, or an `icon` in its place), without pill borders
 or tinted backgrounds. A state always keeps its marker. Static roles,
-identifiers and other metadata remain ordinary text.
+identifiers and other metadata remain ordinary text. A count beside a label
+(nav item, tab) is a `CountChip`.
 
-`SectionCard variant="plain"` keeps the shared section heading/actions without
-card chrome. Section headers use spacing rather than automatic dividers in both
-variants; retain row hairlines where they clarify ownership. Use it when page spacing and columns explain the structure; reserve
-the default bordered surface for genuinely bounded groups. Event settings use bounded category surfaces on the content canvas with a
-desktop category rail and narrow-screen tabs. Wallet separates Fields,
-Appearance, Images and Delivery by their distinct save/action owners. My profile
-uses the content canvas with bordered section surfaces (personal details beside
-roles, email and password on desktop; danger zone then terms/privacy links
-below), with save status at the leading edge and secondary actions then Save
-at the trailing edge of the owning form footer. Event settings omit
-headings already supplied by the active tab, pair save status with the submit
-action, and use the shared Sileo toast after saving. Inbox preferences
+`PageSection` is the only titled section (open heading, hairline rows);
+`Surface` is the only bordered box, for an independent object (a stat panel, a
+judging pane, a ticket). Prefer not to nest a box in a box (advice, not a hard
+rule; sometimes it helps). Wallet separates Fields,
+Appearance, Images and Delivery by their distinct save/action owners. Forms put
+save status at the leading edge and secondary actions then Save at the trailing
+edge of the owning footer, and use the shared Sileo toast after saving. Inbox preferences
 use category rows with channel menus; mandatory queue delivery stays read-only, with a lock in the menu-caret gutter.
 Password changes open a focused modal from the profile section. Static metadata is
-text, not a badge. See `docs/DESIGN.md` §3.
+text, not a badge.
 
 Settings → Libraries shares `LibraryTable` and `LibraryToolbar` (search and add in one
 row) across its catalogs. A name is renamed in place (`libraryNameColumn`); merge and
@@ -569,8 +593,9 @@ keep blocking confirmations in `Modal` and deep, bookmarkable workflows on a rou
 All six `Button` variants (`default`, `secondary`, `outline`, `ghost`,
 `destructive`, `link`) consume the interaction tokens in `styles/theme.css`
 through `styles/buttons.css`. The same styles cover `IconButton`,
-`SubmitButton`, and dialog header actions. `/design-system` includes the six
-states for each variant and icon-only actions, all sizes and live loading demos.
+`SubmitButton`, and dialog header actions. The `/design-system` Button page
+includes the six states for each variant and icon-only actions, all sizes and
+live loading demos.
 
 Use `loading={pending}` for requests: the primitive keeps the action label,
 shows a Phosphor spinner, exposes `aria-busy`, and blocks repeated activation.
@@ -586,9 +611,9 @@ sizes. Full rules and brand adaptations: [`docs/DESIGN.md`](../../docs/DESIGN.md
 ### Control sizing — one geometry contract
 
 Buttons, inputs, selects, command inputs, and tabs use the same token-backed
-scale: `sm` is compact (32 px), the default is 36 px, and `lg` is prominent
-(40 px). Icon buttons use the matching `icon-xs` (24 px), `icon-sm`, default,
-or `icon-lg` variants. Use the component's `size` prop; do not add `h-*`,
+scale: inline controls use 28 px, the default is 36 px, and `lg` is prominent
+(40 px) for auth and public pages. Icon buttons use `icon-xs` inside rows and
+chips and the default size elsewhere. Use the component's `size` prop; do not add `h-*`,
 `min-h-*`, `size-*`, or vertical padding to override a control's geometry.
 `Textarea` keeps its multiline minimum in the shared textarea token rather than
 using a control-height override.
@@ -775,9 +800,10 @@ list turns into a dumping ground and the guard stops meaning anything.
 - **Theme tokens only.** Style with semantic tokens (`bg-background`,
   `text-muted-foreground`, `border`, `text-destructive`, …) defined in
   `styles/theme.css` and mapped to Tailwind in `app/globals.css`. Never hardcode
-  hex/oklch in a component. Spacing, type scale, control sizes, and the `Surface`/`Section`/`Overlay` container
-  contract are specified in [`docs/DESIGN.md`](../../docs/DESIGN.md) — the
-  consolidated design/UX rulebook; read it before building screens.
+  hex/oklch in a component. Spacing, type scale and tokens are specified in
+  [`docs/DESIGN.md`](../../docs/DESIGN.md); components, sizes and motion in
+  [`docs/ui-standard.md`](../../docs/ui-standard.md) (the contract). Read both
+  before building screens.
 - **All copy through `lib/i18n.ts`'s `t()` (i18next), in all three locales.**
   Every user-facing string is a resource entry in
   `packages/shared/locales/{en,es,gl}/{common,web}.json` with `es`, `gl`, and
@@ -814,7 +840,7 @@ never overwrite newer edits; conflicts retain local answers and stop autosave.
 Required fields block submission, not draft persistence. Submitted projects
 remain editable until the server closes editing; resubmission snapshots answers.
 
-The project form editor (`/settings/event?tab=projects&view=form`; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
+The project form editor (`/projects/settings?tab=form`, behind the Projects gear; `/projects/form` redirects there) reuses the applications `QuestionsCard`, `TemplateField` and
 section model. `saveDefinition` supplies the project persistence endpoint and
 skips application-specific reserved-key nudges. `TemplateFieldControl` and
 `FileUploadField` accept the project-scoped upload path. Staff and participants
@@ -883,7 +909,7 @@ Person avatars use `UserAvatar` with the stable user id. Without a loaded photo,
 it renders the shared transparent HackUDC mascot and its deterministic background;
 the social-sharing canvas uses the same choice. See [default avatars](../../docs/directory.md#default-avatars-934-h55).
 
-The profile uses the content canvas with two equal columns from the `xl`
+The Account and Wallet sections use the workspace canvas; their supporting sections share two columns when space permits. The profile uses two equal columns from the `xl`
 breakpoint: personal details and their save footer beside email and password
 settings. Narrower viewports stack these sections. Assigned roles occupy a
 separate full-width section below the editable settings, so their count cannot
@@ -909,7 +935,7 @@ and public chrome for anonymous visitors.
 
 Home and landing sponsors use the shared `SponsorGrid`: ascending enterprise priority,
 theme-aware logos; a logo opens the company page (`/companies/:id`) for signed-in
-viewers and the external website in a new tab for anonymous visitors. `SponsorLogo`
+viewers and the external website in a new tab for anonymous visitors. The public sponsor grid gives every mark padding regardless of the file’s built-in whitespace. `SponsorLogo`
 draws artwork that runs into its own edges (no built-in margin, `useLogoBleed`) at
 82% so it never touches its tile; text-sized inline marks pass `inset={false}`. The calendar toolbar combines search,
 categorical FilterMenu, previous/next date arrows and day/week controls in one desktop
@@ -920,7 +946,13 @@ At narrow widths the Day view presents a chronological agenda with readable even
 metadata; desktop Day and Week keep the hour grid. Overlapping grid events expand
 into available lanes. Audience filtering offers "Everyone" (items without audience) and the named roles the viewer can see, once there are at least two.
 
-Gallery has a route-level loading boundary with skeleton cards. Gallery/challenge
+Loading placeholders are the `Skeleton*` primitives in `components/common/skeletons.tsx`
+(docs/DESIGN.md §4b): wrap them in one `SkeletonRegion`, take geometry from the real
+component's exported constants, and never put a bare `Spinner` where a page, tab or list
+will appear. `check:patterns` rejects raw `<Skeleton className="h-<n>">` elsewhere; the
+design-system Skeleton page renders every primitive.
+
+Gallery has a route-level loading boundary (`SkeletonCardGrid` in the catalogue's `GALLERY_GRID`). Gallery/challenge
 URLs live in the same app route group as My projects; the shared shell persists across
 sibling navigation while still exposing anonymous record views. My projects loads
 initial records on the server and keeps client reads for invitation mutation refreshes.
@@ -944,13 +976,10 @@ marks the live activity (red "Now") and the next one, offers a day strip, a
 company filter, search over speaker and company names, and opens
 `/timetable?activity=ID` (read once on mount, never written back). The company
 page (`/companies/:id`, `components/sponsors/company-profile.tsx`) reads
-`GET /api/enterprises/:id/profile`; its hero blurs the logo the tile shows
-behind the header (H44, H48: the negative logo in dark mode, from the same URLs
-and plain requests as `SponsorLogo`), with the veil and fade of `HeroBleed`
-`ambient`; without a logo it keeps the blue wash. The challenge page's hero
-still tints from the logo color (`useCompanyLogoColor` in `lib/company.ts`: the
-negative logo in dark mode, falling back to the positive logo's color when the
-negative is white or mono; cached per URL, neutral when the canvas is tainted). The description is the
+`GET /api/enterprises/:id/profile` and renders the T2 record
+(`CompanyRecordHeader`, H44); `useLogoBleed` in `lib/company.ts` tells whether a
+logo runs into its edges, so its tile adds a margin (cached per URL, no bleed
+when the canvas is tainted). The description is the
 viewer's language from `descriptionTranslations`, else `description`
 (`companyDescription`); the enterprise editor edits it with `MultilingualInput`. `/people/:userId` lists the person's companies and talks;
 the CV stays scan-only. Tolerates both the legacy single-company and the
@@ -962,7 +991,7 @@ The calendar retains a full 00:00–24:00 axis. The current event-local time app
 as a red time label in the gutter, a dot and line across today, and a quiet guide
 across other visible dates. It updates every 30 seconds; Today scrolls to it.
 
-Calendar Day/Week reuses the standard content-width TabBar; Today is a secondary
+Calendar Day/Week reuses the content-width `SegmentedControl`; Today is a secondary
 outlined action beside date navigation, rather than a third view toggle.
 
 Day navigation arrows sit at the left/right ends of the calendar day header, including
@@ -1083,27 +1112,30 @@ Tables that show one server page pass `sort`/`onSortChange` to DataTable so head
 report the next sort to the caller instead of reordering the loaded rows, and pair it
 with `ListToolbar`, `usePagedResource` and `RangePager` (see the certificate lists).
 
-### Management table (`DataTable grid`)
+### Management table (`DataTable`)
 
-Every management list is the one shared `DataTable` (`components/common/data-table.tsx`)
-with `grid="<prefix>"`: frameless, tinted header, arrow-key navigation. Do not build a
-per-screen table or row layout.
+Every management list is the one shared `DataTable` (`components/common/data-table.tsx`):
+frameless, 40 px header, rows of 40 px (one line) or 56 px (name over a `ROW_META`
+line). Rows only read (docs/ui-standard.md §3); a field changes in the record or a
+`SidePanelEditor`. `pnpm check:patterns` rejects chevrons, form controls and
+`editable: true` in `cell` outside the schedule, RSVP matrix and libraries grids. Do
+not build a per-screen table or row layout.
 
 | Need | API |
 | --- | --- |
-| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `editable` |
+| Columns | `columns: Column<T>[]`: `id`, `header`, `cell`, `sortValue`/`sortable`, `align`, `width`, `attribute` |
+| Hide what every row shares | `hideConstantColumns`; only `attribute` columns (type, group, location) hide, never a status or a live figure |
 | Totals row | `footer` on the columns; totals cover all of `data`, not the page. Not shown by `renderMobileRow` |
-| Rows | `data`, `getRowId`, `loading`, `error`, `empty`, `filteredEmpty` |
-| Open a record | `getRowHref` or `onRowClick`, with `getRowLabel` |
-| Inline editing | `editable: true` on the column; `InlineTextCell`/`InlineSelectCell` (`editable-cells`) with the same `grid` |
-| Row actions | `rowControl={{ width: EDITABLE_ROW_ACTIONS_WIDTH, cell }}` rendering `EditableRowActions` (omit `onEdit` without an editor), or `rowActions` (icons, up to three) |
-| Icons instead of "Edit" + "⋯" | `<EditableRowActions icons>` when a row has at most three actions and the menu would only hide them |
+| Rows | `data`, `getRowId`, `loading` (8 skeleton rows), `error`, `empty`, `filteredEmpty` |
+| Open a record | `getRowHref` (the first cell becomes a link) and/or `onRowClick` (a button) for rows without a page |
+| Row actions | `rowActions`: one `inline` or `showLabel` main task, the rest in a `⋯` shown on row hover or focus |
+| Bulk selection | `selectable`, with `ListToolbar` `selection` replacing the toolbar |
 | Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
 
 Change the look in those shared files, not in screens; spacing after a right-aligned
 column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
 layout at a time, because sortable rows register their id on mount. Manage schedule and
-the sponsor sheet are spreadsheets and do not use it.
+settings libraries are grids edited in place (`grid`, `editable`, `editable-cells`).
 
 DataTable reports `onVisibleRowsChange` only when the row objects or their order
 change. Parent components may store that sequence and recreate column definitions

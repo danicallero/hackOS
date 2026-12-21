@@ -8,6 +8,8 @@ import {
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { DateTimeInput } from "@/components/common/datetime-input";
+import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -74,23 +76,15 @@ export function EditionsTab() {
 
   if (error && !data) {
     return (
-      <p role="alert" className="text-destructive text-sm">
-        {apiErrorText(error, t, t("couldNotUpdateEdition"))}
-      </p>
+      <FieldError className="pb-0">{apiErrorText(error, t, t("couldNotUpdateEdition"))}</FieldError>
     );
   }
 
   const items = data?.items ?? [];
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-end">
-        <Button type="button" onClick={() => setCreating(true)}>
-          <PlusIcon aria-hidden="true" />
-          {t("editionCreate")}
-        </Button>
-      </div>
-      <ul className="divide-y">
+    <div className="space-y-2">
+      <ul className="divide-y divide-border/60 border-y border-border/60">
         {items.map((edition) => {
           const dates = [edition.startsAt, edition.endsAt]
             .filter((value): value is string => !!value)
@@ -100,7 +94,7 @@ export function EditionsTab() {
           return (
             <li key={edition.eventKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{edition.name}</p>
+                <p className="truncate type-label">{edition.name}</p>
                 <p className="text-muted-foreground truncate text-xs">
                   {[edition.eventKey, dates].filter(Boolean).join(", ")}
                 </p>
@@ -111,7 +105,6 @@ export function EditionsTab() {
               {edition.status === "draft" && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   loading={pending}
                   onClick={() => void transition(edition, "activate", t("editionMadeCurrent"))}
@@ -122,7 +115,6 @@ export function EditionsTab() {
               {edition.status === "active" && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   disabled={pending}
                   onClick={() => setClosing(edition)}
@@ -133,7 +125,6 @@ export function EditionsTab() {
               {edition.status === "closed" && (
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   loading={pending}
                   onClick={() => void transition(edition, "reopen", t("editionReopenedDone"))}
@@ -145,6 +136,11 @@ export function EditionsTab() {
           );
         })}
       </ul>
+      {/* docs/ui-standard.md §1 T4: an editable list grows from its end. */}
+      <Button type="button" variant="ghost" className="-ml-3" onClick={() => setCreating(true)}>
+        <PlusIcon aria-hidden="true" />
+        {t("editionCreate")}
+      </Button>
 
       <CreateEditionModal
         open={creating}
@@ -263,21 +259,23 @@ function CreateEditionModal({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-starts`}>{t("editionStartsAt")}</Label>
-            <Input
+            <DateTimeInput
               id={`${formId}-starts`}
               type="date"
+              clearable={false}
               value={startsAt}
-              onChange={(event) => setStartsAt(event.target.value)}
+              onChange={setStartsAt}
             />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={`${formId}-ends`}>{t("editionEndsAt")}</Label>
-            <Input
+            <DateTimeInput
               id={`${formId}-ends`}
               type="date"
+              clearable={false}
               value={endsAt}
               min={startsAt || undefined}
-              onChange={(event) => setEndsAt(event.target.value)}
+              onChange={setEndsAt}
             />
           </div>
         </div>

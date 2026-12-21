@@ -3,7 +3,6 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
-import { SectionCard } from "@/components/common/section-card";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,25 +79,19 @@ export function TrackTiming({
           label={t("judgingTrackTiming")}
           title={t("judgingTrackTiming")}
           variant="ghost"
-          size="icon-sm"
           onClick={() => setOpen(true)}
         >
           <PencilSimpleIcon aria-hidden="true" className="size-4" />
         </IconButton>
       ) : (
-        <Button
-          type="button"
-          ref={triggerRef}
-          variant="outline"
-          size="sm"
-          onClick={() => setOpen(true)}
-        >
+        <Button type="button" ref={triggerRef} variant="outline" onClick={() => setOpen(true)}>
           {t("judgingTrackTiming")}
         </Button>
       )}
       <SidePanelEditor
         open={open}
         onOpenChange={setOpen}
+        size="wide"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           triggerRef.current?.focus();
@@ -131,10 +124,15 @@ export function TrackTiming({
         }
       >
         <div className="space-y-6">
-          <p className="text-sm text-pretty">{t("judgingTimingShared")}</p>
-          <SectionCard title={t("judgingTimingGoal")}>
+          <section className="space-y-3">
+            <div>
+              <h3 className="type-label">{t("judgingConfiguredPace")}</h3>
+              <p className="text-muted-foreground text-sm text-pretty">
+                {t("judgingTimingShared")}
+              </p>
+            </div>
             <div className="grid items-start gap-4 sm:grid-cols-2">
-              <div className="row-span-2 grid grid-rows-subgrid gap-2">
+              <div className="space-y-2">
                 <label className="type-label" htmlFor="track-target">
                   {t("judgingTargetMinutes")}
                 </label>
@@ -148,7 +146,7 @@ export function TrackTiming({
                   onChange={(e) => setTarget(e.target.value)}
                 />
               </div>
-              <div className="row-span-2 grid grid-rows-subgrid gap-2">
+              <div className="space-y-2">
                 <label className="type-label" htmlFor="track-preparation">
                   {t("judgingPreparationMinutes")}
                 </label>
@@ -163,13 +161,14 @@ export function TrackTiming({
                 />
               </div>
             </div>
-          </SectionCard>
+          </section>
           {timing && (
-            <SectionCard title={t("judgingTimingObserved")}>
-              <dl className="grid items-start gap-4 sm:grid-cols-2 tabular-nums">
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingPresentationAverage")}</dt>
-                  <dd className="text-sm font-medium">
+            <section className="space-y-3 border-t pt-4">
+              <h3 className="type-label">{t("judgingMeasuredPace")}</h3>
+              <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>
+                  <dd className="font-medium tabular-nums">
                     {timing.observed_presentation_minutes === null
                       ? "—"
                       : t("judgingMinutes", {
@@ -177,9 +176,9 @@ export function TrackTiming({
                         })}
                   </dd>
                 </div>
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingPreparationAverage")}</dt>
-                  <dd className="text-sm font-medium">
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingObservedPreparation")}</dt>
+                  <dd className="font-medium tabular-nums">
                     {timing.observed_preparation_minutes === null
                       ? "—"
                       : t("judgingMinutes", {
@@ -187,23 +186,23 @@ export function TrackTiming({
                         })}
                   </dd>
                 </div>
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingCycleEstimate")}</dt>
-                  <dd className="text-sm font-medium">
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingCycleEstimate")}</dt>
+                  <dd className="font-medium tabular-nums">
                     {t("judgingMinutes", {
                       minutes: Number(timing.estimated_cycle_minutes).toFixed(1),
                     })}
                   </dd>
                 </div>
-                <div className="space-y-1">
-                  <dt className="type-meta">{t("judgingCompletedPresentations")}</dt>
-                  <dd className="text-sm font-medium">{Number(timing.sample_count)}</dd>
+                <div>
+                  <dt className="text-muted-foreground">{t("judgingCompletedPresentations")}</dt>
+                  <dd className="font-medium tabular-nums">{Number(timing.sample_count)}</dd>
                 </div>
               </dl>
-              <p className="text-sm text-muted-foreground text-pretty">
+              <p className="text-muted-foreground text-sm text-pretty">
                 {t("judgingPreparationMeasured")}
               </p>
-            </SectionCard>
+            </section>
           )}
           {error && <ContextualError message={error} onRetry={load} />}
         </div>

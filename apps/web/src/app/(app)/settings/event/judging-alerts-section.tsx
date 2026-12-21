@@ -4,11 +4,12 @@
 // has been called too long (H34, H38); QUEUE_ADMIN.
 
 import { RowGroup } from "@/components/common/form-rows";
+import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { getQueueSettings, type QueueSettings, updateQueueSettings } from "@/lib/queue";
 import { SettingsLoadState } from "./settings-load-state";
-import { SettingsSection } from "./settings-section";
 import { TimingField } from "./timing-field";
 import { useSettingsDraft } from "./use-settings-draft";
 
@@ -47,7 +48,7 @@ export function JudgingAlertsSection({ state }: { state: ReturnType<typeof useJu
   const { t } = useLocale();
   const { draft, update } = state;
   return (
-    <SettingsSection title={t("judgingAlertsTitle")}>
+    <AnnotatedSection title={t("judgingAlertsTitle")}>
       {draft ? (
         <RowGroup>
           <TimingField
@@ -72,8 +73,10 @@ export function JudgingAlertsSection({ state }: { state: ReturnType<typeof useJu
           error={state.error}
           errorKey="couldNotLoadJudgingAlerts"
           onRetry={state.reload}
-        />
+        >
+          <SkeletonRows rows={2} compact />
+        </SettingsLoadState>
       )}
-    </SettingsSection>
+    </AnnotatedSection>
   );
 }

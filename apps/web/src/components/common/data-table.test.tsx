@@ -2,7 +2,14 @@ import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Column, DataTable, nextSort, sortRows } from "./data-table";
+import {
+  type Column,
+  constantColumnIds,
+  DataTable,
+  emptyColumnIds,
+  nextSort,
+  sortRows,
+} from "./data-table";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -118,11 +125,11 @@ describe("DataTable accessibility and interactions", () => {
     );
     const totals = () =>
       [...container.querySelectorAll("tfoot td")].map((cell) => cell.textContent);
-    expect(totals()).toEqual(["", "Total", String(rows.length), ""]);
+    expect(totals()).toEqual(["", "Total", String(rows.length)]);
     act(() =>
       [...container.querySelectorAll("button")].find((b) => b.textContent === "Next")?.click(),
     );
-    expect(totals()).toEqual(["", "Total", String(rows.length), ""]);
+    expect(totals()).toEqual(["", "Total", String(rows.length)]);
   });
 
   it("marks the cells of an editable table and leaves Tab to a cell's own controls (H46)", async () => {
@@ -163,23 +170,18 @@ describe("DataTable accessibility and interactions", () => {
     ).toBe("1");
   });
 
-  it("spaces the column after a right-aligned one in editable tables (H46)", () => {
-    const table = (grid?: string) => (
+  it("spaces the column after a right-aligned one (H46)", () => {
+    render(
       <DataTable
-        grid={grid}
         columns={[{ id: "score", header: "Score", align: "right", cell: () => 7 }, ...columns]}
         data={rows}
         getRowId={(row) => row.id}
-      />
+      />,
     );
-    const spaced = () =>
-      [...document.querySelectorAll("th.pl-6, td.pl-6")].map((cell) => cell.textContent);
-
-    render(table("demo"));
-    expect(spaced()).toEqual(["Name", "Ada", "Grace"]);
-
-    render(table());
-    expect(spaced()).toEqual([]);
+    const spaced = [...document.querySelectorAll("th.pl-6, td.pl-6")].map(
+      (cell) => cell.textContent,
+    );
+    expect(spaced).toEqual(["Name", "Ada", "Grace"]);
   });
 
   it("settles sorted row notifications when a parent recreates columns (H13)", async () => {
@@ -216,21 +218,22 @@ describe("DataTable accessibility and interactions", () => {
     expect(container.querySelector("output")?.textContent).toBe("Zoe,Grace");
   });
 
-  it("keeps rows semantic and activates the native link with Enter", async () => {
+  it("makes the first cell the row's real link, with no chevron column", async () => {
     render(
       <DataTable
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/people/${row.id}`}
-        getRowLabel={(row) => `Open ${row.name}`}
       />,
     );
 
-    const link = container.querySelector<HTMLAnchorElement>('a[aria-label="Open Ada"]');
+    const link = container.querySelector<HTMLAnchorElement>("tbody tr td a");
     const row = link?.closest("tr");
     expect(link?.getAttribute("href")).toBe("/people/1");
-    expect(link?.getAttribute("data-size")).toBe("icon-lg");
+    expect(link?.textContent).toBe("Ada");
+    expect(container.querySelectorAll("thead th")).toHaveLength(1);
+    expect(row?.querySelectorAll("td")).toHaveLength(1);
     expect(row?.getAttribute("role")).toBeNull();
     expect(row?.getAttribute("tabindex")).toBeNull();
     act(() => {
@@ -327,7 +330,6 @@ describe("DataTable accessibility and interactions", () => {
         data={rows}
         getRowId={(row) => row.id}
         getRowHref={(row) => `/people/${row.id}`}
-        getRowLabel={(row) => `Open ${row.name}`}
         onRowClick={onRowClick}
       />,
     );
@@ -470,21 +472,21 @@ describe("DataTable accessibility and interactions", () => {
         data={rows}
         getRowId={(row) => row.id}
         onRowClick={activate}
-        getRowLabel={(row) => `Review ${row.name}`}
         selectable
         selectedIds={new Set()}
         onSelectionChange={select}
-        rowActions={() => [{ id: "more", label: "More", icon: null, onSelect: nested }]}
+        rowActions={() => [
+          { id: "more", label: "More", icon: null, inline: true, onSelect: nested },
+        ]}
       />,
     );
 
     // The trailing row-actions column still names itself to screen readers (#1177).
     const headers = [...container.querySelectorAll("thead th")];
     expect(headers.at(-1)?.textContent).toBe("actionsColumn");
-    const action = container.querySelector<HTMLButtonElement>('button[aria-label="Review Ada"]');
-    expect(action?.tagName).toBe("BUTTON");
+    const action = container.querySelector<HTMLButtonElement>("tbody tr td:nth-child(2) button");
+    expect(action?.textContent).toBe("Ada");
     expect(action?.type).toBe("button");
-    expect(action?.getAttribute("data-size")).toBe("icon-lg");
     const nestedButton = [...container.querySelectorAll("button")].find(
       (button) => button.getAttribute("aria-label") === "More",
     );
@@ -500,75 +502,6 @@ describe("DataTable accessibility and interactions", () => {
       await userEvent.keyboard(" ");
     });
     expect(activate).toHaveBeenCalledWith(rows[0]);
-  });
-
-  it("labels search, reports results, clears search, and distinguishes filtered zero", () => {
-    render(
-      <DataTable
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        searchable={(row) => row.name}
-        searchLabel="Search people"
-        empty={{ title: "No people yet" }}
-      />,
-    );
-
-    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
-    expect(input?.labels?.[0]?.textContent).toBe("Search people");
-    act(() => {
-      if (!input) return;
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      valueSetter?.call(input, "missing");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(container.textContent).toContain("0 results");
-    expect(container.textContent).toContain("No results");
-    expect(container.querySelector('button[aria-label="Clear search"]')).not.toBeNull();
-    const clearSearch = container.querySelector<HTMLButtonElement>(
-      'button[aria-label="Clear search"]',
-    );
-    act(() => clearSearch?.click());
-    expect(input?.value).toBe("");
-    expect(document.activeElement).toBe(input);
-
-    act(() => {
-      if (!input) return;
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      valueSetter?.call(input, "missing");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    const clearFilters = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Clear filters",
-    );
-    act(() => clearFilters?.click());
-    expect(input?.value).toBe("");
-    expect(container.textContent).not.toContain("No results");
-  });
-
-  it("filters searchable rows without case or accent sensitivity", () => {
-    render(
-      <DataTable
-        columns={columns}
-        data={[
-          { id: "1", name: "José Núñez" },
-          { id: "2", name: "A Coruña" },
-          { id: "3", name: "Other" },
-        ]}
-        getRowId={(row) => row.id}
-        searchable={(row) => row.name}
-      />,
-    );
-
-    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
-    act(() => {
-      if (!input) return;
-      const valueSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-      valueSetter?.call(input, "JOSE nunez");
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    expect(container.textContent).toContain("José Núñez");
-    expect(container.textContent).not.toContain("A Coruña");
   });
 
   it("supports externally filtered zero states and their clear action", () => {
@@ -599,7 +532,6 @@ describe("DataTable accessibility and interactions", () => {
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
-        searchable={(row) => row.name}
         empty={{
           title: "No people yet",
           action: (
@@ -788,5 +720,186 @@ describe("DataTable accessibility and interactions", () => {
       { v: 1 },
       { v: 2 },
     ]);
+  });
+});
+
+describe("constantColumnIds (docs/ui-standard.md §3)", () => {
+  type Person = {
+    name: string;
+    group: string;
+    status: string;
+    joined: number;
+    note: string | null;
+  };
+  const people: Person[] = [
+    { name: "Ada", group: "Sponsor", status: "Paused", joined: 1, note: null },
+    { name: "Grace", group: "Sponsor", status: "Paused", joined: 2, note: null },
+    { name: "Linus", group: "Sponsor", status: "Paused", joined: 3, note: "x" },
+  ];
+  const personColumns: Column<Person>[] = [
+    { id: "name", header: "Name", cell: (p) => p.name, attribute: () => "same" },
+    { id: "group", header: "Group", cell: (p) => p.group, attribute: (p) => p.group },
+    { id: "status", header: "Status", cell: (p) => p.status, sortValue: (p) => p.status },
+    { id: "joined", header: "Joined", cell: (p) => p.joined, attribute: (p) => p.joined },
+    { id: "note", header: "Note", cell: (p) => p.note, attribute: (p) => p.note },
+    { id: "free", header: "Free", cell: () => "same" },
+  ];
+
+  it("finds the attribute columns whose value repeats on every row", () => {
+    expect([...constantColumnIds(personColumns, people)]).toEqual(["group"]);
+  });
+
+  it("treats an attribute blank on every row as constant", () => {
+    expect([...constantColumnIds(personColumns, people.slice(0, 2))]).toEqual(["group", "note"]);
+  });
+
+  it("keeps a status shared by every row, since it is live data", () => {
+    expect(constantColumnIds(personColumns, people).has("status")).toBe(false);
+  });
+
+  it("never hides the first column, a column it cannot read, or anything with one row", () => {
+    expect(constantColumnIds(personColumns, people).has("name")).toBe(false);
+    expect(constantColumnIds(personColumns, people).has("free")).toBe(false);
+    expect(constantColumnIds(personColumns, people.slice(0, 1)).size).toBe(0);
+  });
+
+  it("drops the constant columns from the table only when asked", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    const headers = () => [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    act(() =>
+      root.render(<DataTable columns={personColumns} data={people} getRowId={(p) => p.name} />),
+    );
+    expect(headers()).toContain("Group");
+    act(() =>
+      root.render(
+        <DataTable
+          columns={personColumns}
+          data={people}
+          getRowId={(p) => p.name}
+          hideConstantColumns
+        />,
+      ),
+    );
+    expect(headers()).not.toContain("Group");
+    expect(headers()).toContain("Status");
+    expect(headers()).toContain("Joined");
+    act(() => root.unmount());
+    container.remove();
+  });
+});
+
+describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
+  type Repo = {
+    name: string;
+    commits?: number;
+    prs: number | null;
+    topics: string[];
+    total: number;
+  };
+  const repos: Repo[] = [
+    { name: "EcoRoute", prs: null, topics: [], total: 0 },
+    { name: "SafeWalk", prs: null, topics: [], total: 0 },
+  ];
+  const repoColumns: Column<Repo>[] = [
+    { id: "name", header: "Name", cell: () => null },
+    { id: "commits", header: "Commits", cell: (r) => r.commits },
+    { id: "prs", header: "Pull requests", cell: (r) => r.prs },
+    { id: "topics", header: "Topics", cell: (r) => r.topics.map((topic) => topic) },
+    { id: "total", header: "Total", cell: (r) => r.total },
+    { id: "sum", header: "Sum", cell: () => null, footer: "0" },
+    {
+      id: "notes",
+      header: "Notes",
+      cell: () => <span className="block truncate">{""}</span>,
+      attribute: () => "",
+    },
+  ];
+
+  it("finds the columns blank on every row, by their attribute when the cell wraps it", () => {
+    expect(emptyColumnIds(repoColumns, repos).has("total")).toBe(false);
+    expect([...emptyColumnIds(repoColumns, repos)]).toEqual(["commits", "prs", "topics", "notes"]);
+  });
+
+  it("keeps a column as soon as one row has a value, and every column with no rows", () => {
+    expect(
+      emptyColumnIds(repoColumns, [...repos, { ...repos[0], commits: 3 }]).has("commits"),
+    ).toBe(false);
+    expect(emptyColumnIds(repoColumns, []).size).toBe(0);
+  });
+
+  it("drops the blank columns from the table without being asked", () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    act(() =>
+      root.render(<DataTable columns={repoColumns} data={repos} getRowId={(r) => r.name} />),
+    );
+    const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
+    expect(headers).not.toContain("Commits");
+    expect(headers).not.toContain("Pull requests");
+    expect(headers).toContain("Total");
+    act(() => root.unmount());
+    container.remove();
+  });
+});
+
+describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
+  function mount(table: React.ReactNode) {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    act(() => root.render(table));
+    return { container, unmount: () => act(() => root.unmount()) };
+  }
+
+  it("shows eight skeleton rows while loading", () => {
+    const { container, unmount } = mount(
+      <DataTable columns={columns} data={[]} getRowId={(row) => row.id} loading pageSize={50} />,
+    );
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(8);
+    unmount();
+  });
+
+  it("holds the pagination footer while rows load so they do not push the page down", () => {
+    const { container, unmount } = mount(
+      <DataTable columns={columns} data={[]} getRowId={(row) => row.id} loading pageSize={50} />,
+    );
+    const nav = container.querySelector("nav");
+    expect(nav).not.toBeNull();
+    expect(nav?.querySelectorAll("button:disabled")).toHaveLength(2);
+    unmount();
+  });
+
+  it("hides the row menu until the row is hovered or focused, except on touch", () => {
+    const { container, unmount } = mount(
+      <DataTable
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+        rowActions={() => [
+          { id: "delete", label: "Delete", icon: null, destructive: true, onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    const row = container.querySelector("tbody tr");
+    const menu = row?.querySelector<HTMLButtonElement>("td:last-child button");
+    expect(row?.className).toContain("group/row");
+    expect(menu?.className).toContain("opacity-0");
+    expect(menu?.className).toContain("group-hover/row:opacity-100");
+    expect(menu?.className).toContain("group-focus-within/row:opacity-100");
+    expect(menu?.className).toContain("pointer-coarse:opacity-100");
+    unmount();
+  });
+
+  it("sizes rows at 40 px with a 13 px muted header", () => {
+    const { container, unmount } = mount(
+      <DataTable columns={columns} data={rows} getRowId={(row) => row.id} />,
+    );
+    expect(container.querySelector("tbody td")?.className).toContain("h-10");
+    expect(container.querySelector("thead th")?.className).toContain("text-meta");
+    expect(container.querySelector("thead th")?.className).toContain("text-muted-foreground");
+    unmount();
   });
 });

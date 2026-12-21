@@ -5,7 +5,8 @@ const edition = vi.hoisted(() => ({
   value: null as { eventKey: string; name: string; status: string } | null,
 }));
 
-vi.mock("@/hooks/use-editions", () => ({ useViewedEdition: () => edition.value }));
+vi.mock("@/hooks/use-editions", () => ({ useViewedEditionKey: () => null }));
+vi.mock("@/lib/session", () => ({ useMe: () => ({ edition: edition.value }) }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     t: (key: string, values?: Record<string, string>) => `${key}:${values?.name ?? ""}`,

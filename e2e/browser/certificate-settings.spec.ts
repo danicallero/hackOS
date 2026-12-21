@@ -42,12 +42,12 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     if (path === "/api/exports/activities/catalog") body = { activities: [] };
     await route.fulfill({ json: body });
   });
-  await page.goto("/settings/event");
+  // Certificate settings live behind the certificates view's gear; old Event settings links land there.
+  await page.goto("/settings/event?tab=certificates&view=policy");
+  await expect(page).toHaveURL(/\/certificates\/settings\?tab=policy$/);
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   await expect(cookies).toBeVisible();
   await cookies.locator("button").first().click();
-  await page.getByRole("link", { name: webEn.attendanceSettingsTitle, exact: true }).click();
-  await page.getByRole("tab", { name: webEn.certificatePolicy, exact: true }).click();
   const automatic = page.getByRole("switch", { name: webEn.certificateAutomaticIssue });
   const hours = page.getByRole("spinbutton", { name: webEn.certificateMinConfirmedHours });
   await expect(automatic).not.toBeChecked();
@@ -68,7 +68,7 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     minReviewHours: 10,
     issuerName: "GPUL association",
   });
-  await expect(page.getByRole("button", { name: webEn.saveChanges, exact: true })).toBeDisabled();
+  await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
@@ -87,17 +87,21 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     fullPage: true,
     animations: "disabled",
   });
-  await page.goto("/settings/event?tab=presence");
+  const sections = page.getByRole("navigation", { name: webEn.sections, exact: true });
+  await sections.getByRole("link", { name: webEn.presencePolicyTitle, exact: true }).click();
+  await expect(page).toHaveURL(/\/certificates\/settings\?tab=presence$/);
   await expect(
     page.getByRole("button", { name: webEn.presenceExportTitle, exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: webEn.activityAttendanceExport, exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: webEn.certificateReviewAttendance })).toHaveAttribute(
-    "href",
-    "/logistics/presence?tab=certificates",
-  );
+  await expect(
+    page.getByRole("link", {
+      name: webEn.backToParent.replace("{name}", webEn.certificates),
+      exact: true,
+    }),
+  ).toHaveAttribute("href", "/users?view=certificates");
   await page.screenshot({
     path: `artifacts/settings/presence-policy-${test.info().project.name}.png`,
     fullPage: true,

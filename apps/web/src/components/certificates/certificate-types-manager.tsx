@@ -8,7 +8,7 @@ import { editableTableControlProps } from "@/components/common/editable-table-gr
 import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SectionCard } from "@/components/common/section-card";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -39,6 +38,7 @@ import {
 } from "@/lib/certificates";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 const GRID = "certificate-type";
 
@@ -74,6 +74,11 @@ export function CertificateTypesManager() {
   const { t, language } = useLocale();
   const catalog = useServerResource(["certificate-types"], certificateTypesApi.list);
   const [editing, setEditing] = useState<CertificateType | null | undefined>(undefined);
+  const {
+    open: editorOpen,
+    value: editor,
+    key: editorKey,
+  } = useOverlayPresence(editing === undefined ? null : { original: editing });
   const recipientsOf = (type: CertificateType) => {
     if (type.legacyVariant === "accepted_spot") return t("certificateAllEventAccess");
     if (type.audienceRoleIds == null) return t("certificateAllAccounts");
@@ -90,14 +95,9 @@ export function CertificateTypesManager() {
     </StatusBadge>
   );
   const editButton = (type: CertificateType) => (
-    <Button
-      variant="ghost"
-      size="sm"
-      aria-label={t("editRowAria", { name: type.name[language] })}
-      onClick={() => setEditing(type)}
-      {...editableTableControlProps(GRID)}
-    >
+    <Button variant="ghost" onClick={() => setEditing(type)} {...editableTableControlProps(GRID)}>
       {t("edit")}
+      <span className="sr-only"> {type.name[language]}</span>
     </Button>
   );
   const columns: Column<CertificateType>[] = [
@@ -118,16 +118,8 @@ export function CertificateTypesManager() {
   ];
   return (
     <>
-      <SectionCard
-        variant="plain"
-        title={t("certificateTypes")}
-        action={
-          <Button onClick={() => setEditing(null)}>
-            <PlusIcon />
-            {t("certificateCreateType")}
-          </Button>
-        }
-      >
+      {/* Shown as a settings section (H24): the row opens its editor; the list grows from its end. */}
+      <div className="space-y-2">
         <DataTable
           grid={GRID}
           columns={columns}
@@ -142,7 +134,7 @@ export function CertificateTypesManager() {
                 }
               : undefined
           }
-          rowControl={{ width: "w-24", cell: editButton }}
+          onRowClick={(type) => setEditing(type)}
           renderMobileRow={(type) => (
             <MobileRow
               title={type.name[language]}
@@ -154,17 +146,21 @@ export function CertificateTypesManager() {
             </MobileRow>
           )}
         />
-      </SectionCard>
+        <Button variant="ghost" className="-ml-3" onClick={() => setEditing(null)}>
+          <PlusIcon aria-hidden="true" />
+          {t("certificateCreateType")}
+        </Button>
+      </div>
       <Modal
-        open={editing !== undefined}
+        open={editorOpen}
         onOpenChange={(open) => !open && setEditing(undefined)}
-        title={t(editing ? "certificateEditType" : "certificateCreateType")}
+        title={t(editor?.original ? "certificateEditType" : "certificateCreateType")}
         size="lg"
       >
-        {editing !== undefined && (
+        {editor && (
           <DefinitionEditor
-            key={editing?.id ?? "new"}
-            original={editing}
+            key={editorKey}
+            original={editor.original}
             roles={catalog.data?.roles ?? []}
             challenges={catalog.data?.challenges ?? []}
             onSaved={() => {
@@ -287,15 +283,12 @@ function DefinitionEditor({
       {error && <ContextualError message={error} />}
       <fieldset disabled={pending} className="space-y-5">
         <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
-        <Tabs value={locale} onValueChange={(v) => setLocale(v as Language)}>
-          <TabsList aria-label={t("language")}>
-            {LANGS.map((lang) => (
-              <TabsTrigger key={lang} value={lang}>
-                {lang.toUpperCase()}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <SegmentedControl
+          label={t("language")}
+          value={locale}
+          onValueChange={setLocale}
+          items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
+        />
         <div className="space-y-2">
           <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
           <Input
@@ -332,7 +325,7 @@ function DefinitionEditor({
               <Label htmlFor="type-body">{t("certificateDocumentText")}</Label>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button type="button" variant="outline" size="sm">
+                  <Button type="button" variant="outline">
                     {t("certificateInsertField")}
                   </Button>
                 </DropdownMenuTrigger>

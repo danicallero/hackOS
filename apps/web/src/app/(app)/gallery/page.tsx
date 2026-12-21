@@ -13,7 +13,7 @@ import type { NativeProject } from "@/lib/native-projects";
 import type { Language } from "@/lib/types";
 import { galleryContext } from "./data";
 import { GalleryClosed } from "./gallery-closed";
-import { GalleryProjectCard } from "./gallery-project-card";
+import { GALLERY_GRID, GalleryProjectCard } from "./gallery-project-card";
 import { GalleryRefresh } from "./gallery-refresh";
 import { GalleryToolbar } from "./gallery-toolbar";
 
@@ -92,7 +92,7 @@ export default async function GalleryPage({
     );
   }
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <GalleryRefresh />
       <ProjectsSectionHeader />
       <GalleryToolbar
@@ -105,7 +105,7 @@ export default async function GalleryPage({
           title: challenge.title[language] ?? Object.values(challenge.title)[0],
         }))}
       />
-      <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={GALLERY_GRID}>
         {result.items.map((project) => (
           <GalleryProjectCard key={project.id} project={project} />
         ))}
@@ -132,6 +132,7 @@ export default async function GalleryPage({
       )}
       {result.items.length === 0 && (
         <EmptyState
+          art="shop"
           title={
             query.search || query.challengeId || query.winnersOnly === "true"
               ? copy.noMatchesTitle

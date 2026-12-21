@@ -8,6 +8,7 @@ import {
   connectedGroupPath,
   jointGroupGrid,
   packedGroupLayout,
+  roomGridColumns,
   TvDisplay,
 } from "./tv-display";
 
@@ -182,6 +183,19 @@ describe("TV room-grid packing", () => {
   it("fills every outer row instead of stranding blank columns", () => {
     const layout = packedGroupLayout([1, 1, 1], 5);
     expect(layout.map((segments) => segments[0].span)).toEqual([2, 2, 1]);
+  });
+
+  it("gives three rooms three equal columns on a screen that fits four", () => {
+    const columns = roomGridColumns(1440, [1, 1, 1]);
+    expect(columns).toBe(3);
+    expect(packedGroupLayout([1, 1, 1], columns).map((segments) => segments[0].span)).toEqual([
+      1, 1, 1,
+    ]);
+  });
+
+  it("keeps the screen's column count when the rooms fill it", () => {
+    expect(roomGridColumns(1440, [2, 1, 5])).toBe(4);
+    expect(roomGridColumns(390, [1, 1, 1])).toBe(1);
   });
 
   it("adapts the same groups to narrower screens", () => {

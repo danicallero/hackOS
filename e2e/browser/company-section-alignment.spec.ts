@@ -1,0 +1,95 @@
+import { CAPABILITIES } from "../../packages/shared/src/capabilities";
+import { expect, shellUser, test } from "./fixtures";
+
+// H73: side-by-side sections keep their heading rules level whether a heading
+// holds an action or not, and while either column is loading or failed.
+const enterprise = {
+  id: 7,
+  name: "Acme Example Labs",
+  website: null,
+  logo_url: null,
+  logo_negative_url: null,
+  description: null,
+  description_i18n: null,
+  priority: 1,
+  kind: "sponsor",
+  position: 1,
+  visibility: "visible",
+  available_from: null,
+  director_id: null,
+  stand_scannable: false,
+  representative_limit: null,
+  created_at: "2026-01-01T00:00:00.000Z",
+};
+
+type State = "ready" | "error" | "loading";
+
+async function openCompany(page: import("@playwright/test").Page, state: State) {
+  await page.addInitScript(() => {
+    localStorage.setItem("hackos-language", "en");
+    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+  });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me/public-profile") return route.fallback();
+    if (path === "/api/me")
+      return route.fulfill({
+        json: {
+          ...shellUser,
+          isSponsorRep: true,
+          soleSponsorEnterpriseId: 7,
+          capabilities: [CAPABILITIES.HELPDESK_OFFER],
+        },
+      });
+    if (path === "/api/realtime/stream")
+      return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
+    if (path === "/api/enterprises/7") return route.fulfill({ json: enterprise });
+    if (path === "/api/challenges/mine") {
+      if (state === "error")
+        return route.fulfill({ status: 503, json: { error: "unavailable", message: "down" } });
+      if (state === "loading") return;
+      return route.fulfill({ json: { challenges: [] } });
+    }
+    if (path === "/api/sponsor-merch") return route.fulfill({ json: { items: [] } });
+    if (path === "/api/enterprises/7/slots")
+      return route.fulfill({
+        json: { representatives: [], claimsLeft: 0, references: [], slots: [] },
+      });
+    if (path === "/api/enterprises/7/activities")
+      return route.fulfill({ json: { activities: [] } });
+    if (path === "/api/enterprises/7/judges") return route.fulfill({ json: { judges: [] } });
+    if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
+    if (path === "/api/sponsor-faq") return route.fulfill({ json: { items: [] } });
+    if (path.startsWith("/api/sponsor-pages/")) return route.fulfill({ json: { dueDate: null } });
+    return route.fulfill({ json: {} });
+  });
+  await page.goto("/enterprises/7");
+  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
+}
+
+for (const state of ["ready", "error", "loading"] as const) {
+  test(`company headings share one rule while ${state} (H73)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openCompany(page, state);
+    // Sections rise 4 px once as they arrive (docs/ui-standard.md §5); measure the settled layout.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
+          .map((animation) => animation.finished),
+      ),
+    );
+    const rules = await page.evaluate(() =>
+      [document.querySelector("main section h2")?.textContent ?? "", "Members"].map((title) => {
+        const heading = [...document.querySelectorAll("main section h2")].find(
+          (h) => h.textContent === title,
+        );
+        const rule = heading?.parentElement?.parentElement?.getBoundingClientRect();
+        return rule && { top: rule.top, bottom: rule.bottom };
+      }),
+    );
+    expect(rules[0]).toBeTruthy();
+    expect(rules[1]).toEqual(rules[0]);
+  });
+}

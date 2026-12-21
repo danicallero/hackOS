@@ -5,9 +5,10 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -207,7 +208,6 @@ export function CertificatesPanel({
                   </div>
                   <Button
                     variant="outline"
-                    size="sm"
                     loading={pending === `cert-${cert.id}`}
                     disabled={pending !== null}
                     onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}
@@ -221,7 +221,7 @@ export function CertificatesPanel({
           </section>
         ))
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("certificatesNone")}</p>
+        <EmptyState inline art="diploma" title={t("certificatesNone")} />
       ) : (
         <ul className="divide-border/60 divide-y">
           {rows.map((type) => {
@@ -247,7 +247,6 @@ export function CertificatesPanel({
                   {cert?.outdated && (
                     <Button
                       variant="outline"
-                      size="sm"
                       loading={pending === `update-${type.id}`}
                       disabled={pending !== null}
                       onClick={() =>
@@ -261,7 +260,6 @@ export function CertificatesPanel({
                   )}
                   <Button
                     variant="outline"
-                    size="sm"
                     loading={pending === `type-${type.id}`}
                     disabled={pending !== null || blocked}
                     onClick={() =>
@@ -310,7 +308,6 @@ export function CertificatesPanel({
                   <div className="flex shrink-0 items-center gap-1">
                     <Button
                       variant="outline"
-                      size="sm"
                       loading={pending === `cert-${cert.id}`}
                       disabled={pending !== null}
                       onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}
@@ -346,7 +343,9 @@ export function CertificatesPanel({
           <div className="@container">
             <div className="grid items-start gap-4 @lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
               <div className="space-y-2">
-                <Label htmlFor="certificate-award-hours">{t("certificateCertifiedHours")}</Label>
+                <Label htmlFor="certificate-award-hours" className="sr-only">
+                  {t("certificateCertifiedHours")}
+                </Label>
                 <Input
                   id="certificate-award-hours"
                   type="number"
@@ -399,7 +398,13 @@ export function CertificatesPanel({
 
   return (
     <>
-      {staff ? <SectionCard title={t("certificates")}>{body}</SectionCard> : body}
+      {staff ? (
+        <PageSection prominent title={t("certificates")}>
+          {body}
+        </PageSection>
+      ) : (
+        body
+      )}
       {staff ? (
         <Modal
           open={revoking !== null}

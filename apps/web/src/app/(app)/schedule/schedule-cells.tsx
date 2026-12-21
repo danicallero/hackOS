@@ -1,8 +1,12 @@
 "use client";
+
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useId, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
+import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
@@ -107,7 +111,7 @@ export function EditableStatusCell({
       }}
     >
       <DropdownMenuTrigger asChild>
-        <button
+        <PlainButton
           type="button"
           disabled={saving}
           onKeyDown={(event) => {
@@ -116,11 +120,11 @@ export function EditableStatusCell({
           }}
           data-schedule-focusable="true"
           data-schedule-activate="true"
-          className="button-interaction hover:bg-muted -mx-1 block rounded px-1 py-0.5 text-left"
+          className="button-interaction hover:bg-muted -mx-1 block rounded-control px-1 py-0.5 text-left"
         >
           <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
           <StatusPill item={item} status={status} />
-        </button>
+        </PlainButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
         <DropdownMenuRadioGroup
@@ -200,26 +204,25 @@ export function EditableTimeCell({
 
   if (!editing) {
     return (
-      <button
+      <PlainButton
         type="button"
         onClick={() => setEditing(true)}
         aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value}`}
         onKeyDown={handleScheduleGridKeyDown}
         data-schedule-focusable="true"
         data-schedule-activate="true"
-        className="button-interaction hover:bg-muted -mx-1 w-full rounded px-1 py-0.5 text-left"
+        className="button-interaction hover:bg-muted -mx-1 w-full rounded-control px-1 py-0.5 text-left"
       >
         {value}
-      </button>
+      </PlainButton>
     );
   }
   return (
     <div
-      className="bg-popover border-border absolute inset-y-0 left-0 z-20 flex items-center rounded-md border shadow-md"
+      className="bg-popover border-border absolute inset-y-0 left-0 z-sticky flex items-center rounded-control border shadow-floating"
       style={{ width: "max(100%, 6rem)" }}
     >
       <Input
-        size="sm"
         ref={inputRef}
         aria-label={fieldLabel}
         type="text"
@@ -324,18 +327,18 @@ export function EditableAudienceCell({
   return (
     <Popover open={open} onOpenChange={setPopoverOpen}>
       <PopoverTrigger asChild>
-        <button
+        <PlainButton
           type="button"
           disabled={saving}
           title={audienceSummary(audiences, t, audienceRoles.names)}
-          className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded px-1 py-0.5 text-left"
+          className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded-control px-1 py-0.5 text-left"
           onKeyDown={handleScheduleGridKeyDown}
           data-schedule-focusable="true"
           data-schedule-activate="true"
         >
           <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
           {audienceSummary(audiences, t, audienceRoles.names)}
-        </button>
+        </PlainButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3">
         <div className="max-h-64 space-y-1 overflow-y-auto">
@@ -354,16 +357,10 @@ export function EditableAudienceCell({
             ))}
         </div>
         <div className="flex justify-end gap-2 border-t pt-3">
-          <Button type="button" size="sm" variant="outline" onClick={() => setOpen(false)}>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
             {t("cancel")}
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            disabled={saving}
-            onClick={() => void apply()}
-            loading={saving}
-          >
+          <Button type="button" disabled={saving} onClick={() => void apply()} loading={saving}>
             {t("applyAction")}
           </Button>
         </div>
@@ -408,7 +405,7 @@ export function EditableScannableCell({
 
   return (
     <div
-      className="flex min-h-[var(--control-height-compact)] items-center gap-2 rounded px-1 py-0.5 text-sm"
+      className="flex min-h-control items-center gap-2 rounded-control px-1 py-0.5 text-sm"
       title={disabledHint}
     >
       <Checkbox
@@ -467,27 +464,26 @@ export function EditablePublishDateCell({
 
   if (!editing) {
     return (
-      <button
+      <PlainButton
         type="button"
         onClick={() => setEditing(true)}
         onKeyDown={handleScheduleGridKeyDown}
         data-schedule-focusable="true"
         data-schedule-activate="true"
-        className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded px-1 py-0.5 text-left"
+        className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded-control px-1 py-0.5 text-left"
       >
         <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
         {value ? formatEventDate(value, language, "dateTime") : t("notSet")}
-      </button>
+      </PlainButton>
     );
   }
 
   return (
     <div
-      className="bg-popover border-border absolute inset-y-0 left-0 z-20 flex items-center rounded-md border shadow-md"
+      className="bg-popover border-border absolute inset-y-0 left-0 z-sticky flex items-center rounded-control border shadow-floating"
       style={{ width: "max(100%, 15rem)" }}
     >
       <DateTimeInput
-        size="sm"
         value={draft}
         onChange={setDraft}
         onBlur={(event) => {
@@ -583,16 +579,16 @@ export function EditableOwnersCell({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <PlainButton
           type="button"
           title={ownerNames(item) || undefined}
-          className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded px-1 py-0.5 text-left"
+          className="button-interaction hover:bg-muted -mx-1 block w-full truncate rounded-control px-1 py-0.5 text-left"
           onKeyDown={handleScheduleGridKeyDown}
           data-schedule-focusable="true"
           data-schedule-activate="true"
         >
           {ownerNames(item) || <span className="text-muted-foreground">{t("noOwnersYet")}</span>}
-        </button>
+        </PlainButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 space-y-3">
         <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
@@ -604,7 +600,6 @@ export function EditableOwnersCell({
           />
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={busy || !selectedUserId}
             onClick={() => add({ userId: Number(selectedUserId) })}
@@ -628,7 +623,6 @@ export function EditableOwnersCell({
           />
           <Button
             type="button"
-            size="sm"
             variant="outline"
             disabled={busy || !freeTextName.trim()}
             onClick={() => add({ freeTextName: freeTextName.trim() })}
@@ -638,23 +632,23 @@ export function EditableOwnersCell({
           </Button>
         </div>
         {owners.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noOwnersYet")}</p>
+          <EmptyState art="people" inline title={t("noOwnersYet")} />
         ) : (
           <ul className="space-y-1">
             {owners.map((owner) => (
               <li key={owner.id} className="flex items-center justify-between gap-2 text-sm">
                 {ownerDisplayName(owner) || t("noOwnersYet")}
-                <Button
+                <IconButton
                   type="button"
                   variant="ghost"
                   size="icon-xs"
-                  aria-label={t("remove")}
+                  label={t("remove")}
                   disabled={busy}
                   onClick={() => remove(owner.id)}
                   loading={busy}
                 >
                   <XIcon aria-hidden="true" className="size-3.5" />
-                </Button>
+                </IconButton>
               </li>
             ))}
           </ul>

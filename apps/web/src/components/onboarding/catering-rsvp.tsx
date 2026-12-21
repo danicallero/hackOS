@@ -2,13 +2,13 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
-import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
+import { FieldError } from "@/components/common/form-rows";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { rsvpSaveErrorKey, useRsvps } from "@/hooks/use-rsvps";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -19,7 +19,6 @@ import {
   type RsvpDraft,
   type RsvpItem,
 } from "@/lib/rsvp";
-import { useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
 
@@ -34,7 +33,8 @@ interface GuidedRsvp {
  * is optional; locked items are read-only.
  *
  * Integration points for the host page:
- * - `<CateringRsvpSection userId onDirtyChange onSaved />` fetches and saves on its own;
+ * - `<CateringRsvpSection userId onDirtyChange onSaved />` fetches and saves on its own,
+ *   from the page's contextual save bar;
  *   show an explicit empty state when no activity is offered.
  * - `onSaved` runs after a successful save (refresh the session so
  *   `pendingProfileTasks` / the onboarding step re-evaluate).
@@ -46,11 +46,9 @@ export function CateringRsvpSection({
   onDirtyChange,
   onSaved,
   footer = true,
-  actions,
   guided,
 }: {
   userId: number;
-  actions?: React.ReactNode;
   guided?: GuidedRsvp;
   onDirtyChange?: (dirty: boolean) => void;
   onSaved?: () => void | Promise<void>;
@@ -63,11 +61,16 @@ export function CateringRsvpSection({
   if (loadError && !items) {
     return <ContextualError message={t("couldNotLoadRsvps")} onRetry={reload} />;
   }
-  if (!items) return <Skeleton className="h-24 w-full" />;
+  if (!items)
+    return (
+      <SkeletonRegion>
+        <SkeletonRows rows={3} />
+      </SkeletonRegion>
+    );
   if (items.length === 0)
     return (
       <>
-        <EmptyState title={t("rsvpNoItems")} />
+        <EmptyState art="list" title={t("rsvpNoItems")} />
         {guided && (
           <JourneyDock
             primary={{ label: t("onboardingContinue"), onClick: () => void onSaved?.() }}
@@ -85,39 +88,10 @@ export function CateringRsvpSection({
       onDirtyChange={onDirtyChange}
       onSaved={onSaved}
       footer={footer}
-      actions={actions}
       guided={guided}
     />
   );
 }
-
-/**
- * Self-contained variant for the onboarding step and My profile: reads the
- * signed-in user, fetches and saves `/api/me/rsvps`, renders its own Save with
- * the host's `actions` beside it, and shows an empty state without offered RSVPs.
- */
-export function CateringRsvp({
-  actions,
-  onSaved,
-  onDirtyChange,
-}: {
-  actions?: React.ReactNode;
-  onSaved?: () => void | Promise<void>;
-  onDirtyChange?: (dirty: boolean) => void;
-}) {
-  const me = useMe();
-  if (!me) return null;
-  return (
-    <CateringRsvpSection
-      userId={me.id}
-      actions={actions}
-      onSaved={onSaved}
-      onDirtyChange={onDirtyChange}
-    />
-  );
-}
-
-export default CateringRsvp;
 
 export function CateringRsvpForm({
   items,
@@ -126,7 +100,6 @@ export function CateringRsvpForm({
   onSaved,
   footer = true,
   formId,
-  actions,
   guided,
 }: {
   items: readonly RsvpItem[];
@@ -135,8 +108,6 @@ export function CateringRsvpForm({
   onSaved?: () => void | Promise<void>;
   footer?: boolean;
   formId?: string;
-  /** Host buttons (Later / Skip / Continue) shown beside Save. */
-  actions?: React.ReactNode;
   guided?: GuidedRsvp;
 }) {
   const { t, language } = useLocale();
@@ -229,23 +200,20 @@ export function CateringRsvpForm({
 
   return (
     <form id={id} className="min-w-0" onSubmit={onSubmit} noValidate>
-      <SectionCard
-        footerClassName="justify-start"
-        variant="plain"
-        bodyClassName="pt-0"
-        footer={
-          footer ? (
-            <FormActions
-              pending={pending}
-              state={saveError ? "error" : changed ? "unsaved" : "saved"}
-              secondaryActions={actions}
-            />
-          ) : undefined
-        }
-      >
+      <div className="space-y-(--space-within-section)">
         {saveError && <ContextualError message={saveError} />}
         {rows}
-      </SectionCard>
+      </div>
+      {footer && (
+        <ContextualSaveBar
+          dirty={changed}
+          pending={pending}
+          onDiscard={() => {
+            setSaveError(null);
+            setDraft(draftFromItems(items));
+          }}
+        />
+      )}
     </form>
   );
 }
@@ -286,7 +254,7 @@ function RsvpRow({
   return (
     <li data-activity={item.activityId} className="space-y-2 py-3">
       <div className="flex items-baseline justify-between gap-x-3">
-        <span className="min-w-0 font-medium text-sm wrap-anywhere">{item.name}</span>
+        <span className="min-w-0 type-label wrap-anywhere">{item.name}</span>
         <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
           {formatEventDate(item.date, language, "clock")}
         </span>
@@ -314,11 +282,7 @@ function RsvpRow({
           </Choice>
         ))}
       </div>
-      {missing && (
-        <p role="alert" className="text-destructive text-sm">
-          {t("rsvpUnanswered")}
-        </p>
-      )}
+      {missing && <FieldError className="pb-0">{t("rsvpUnanswered")}</FieldError>}
       <p className="text-muted-foreground text-xs">
         {item.locked
           ? t("rsvpClosed")
@@ -344,7 +308,6 @@ function Choice({
       type="button"
       role="radio"
       aria-checked={checked}
-      size="sm"
       variant={checked ? "default" : "outline"}
       disabled={disabled}
       onClick={onSelect}

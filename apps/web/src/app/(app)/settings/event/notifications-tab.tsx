@@ -6,13 +6,12 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";
-import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { ConfigForm } from "./config-form";
 import { JudgingAlertsSection, useJudgingAlerts } from "./judging-alerts-section";
 import { LiveActivitiesSection, useLiveActivities } from "./live-activities-section";
 import { RemindersSection, useReminders } from "./reminders-section";
@@ -29,7 +28,7 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
   const parts = [reminders.part, judging.part, liveActivities.part];
   const dirty = parts.some((part) => part.dirty);
   const invalid = parts.some((part) => part.invalid);
-  const [saveState, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(dirty, onDirtyChange);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -53,21 +52,19 @@ export function NotificationsTab({ onDirtyChange }: { onDirtyChange: (dirty: boo
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="max-w-4xl">
-      <SectionCard
-        variant="plain"
-        stickyFooter
-        bodyClassName="space-y-6 pt-0"
-        footer={
-          parts.some((part) => part.loaded) && (
-            <FormActions pending={pending} state={saveState} disabled={!dirty || invalid} />
-          )
-        }
-      >
-        {canEvent && <RemindersSection state={reminders} />}
-        {canJudging && <JudgingAlertsSection state={judging} />}
-        {canEvent && <LiveActivitiesSection state={liveActivities} />}
-      </SectionCard>
-    </form>
+    <ConfigForm
+      onSubmit={onSubmit}
+      noValidate
+      pending={pending}
+      dirty={dirty}
+      disabled={invalid}
+      onDiscard={() => {
+        for (const part of parts) part.discard();
+      }}
+    >
+      {canEvent && <RemindersSection state={reminders} />}
+      {canJudging && <JudgingAlertsSection state={judging} />}
+      {canEvent && <LiveActivitiesSection state={liveActivities} />}
+    </ConfigForm>
   );
 }

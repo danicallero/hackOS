@@ -114,6 +114,7 @@ describe("PersonDetail (#934, #935)", () => {
 
     expect(get).toHaveBeenCalledWith("/api/directory/42", expect.anything());
     expect(container.querySelector("h1")?.textContent).toBe("Ana P.");
+    expect(container.querySelector('[data-slot="avatar"]')?.className).toContain("size-24");
     const text = container.textContent ?? "";
     expect(text).toContain("Backend and data");
     expect(text).toContain("Rust and maps.\nAsk me about PostGIS.");
@@ -122,6 +123,10 @@ describe("PersonDetail (#934, #935)", () => {
     expect(text).toContain("Mejor hack");
     expect(text).toContain("linkedin.com/in/ana");
     expect(text).toContain("ana.dev");
+    const about = [...container.querySelectorAll("section")].find(
+      (section) => section.querySelector("h2")?.textContent === "profileAbout",
+    );
+    expect(about?.querySelector('a[href="https://ana.dev/"]')).not.toBeNull();
     // The CV opens in the in-app viewer, not as a link to a new tab.
     expect(container.querySelector("a[href$='/cv']")).toBeNull();
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
@@ -136,7 +141,7 @@ describe("PersonDetail (#934, #935)", () => {
     );
     expect(document.querySelector("[role=dialog]")?.textContent).toContain("cvViewerTitle");
     vi.unstubAllGlobals();
-    expect(container.querySelector("a[href='/people']")?.textContent).toBe("diary");
+    expect(container.querySelector("a[href='/people']")?.getAttribute("title")).toBe("diary");
     expect(env.eventSource).toHaveBeenCalledWith(
       "domain:directory",
       expect.objectContaining({ events: ["domain.changed"] }),
@@ -170,29 +175,22 @@ describe("PersonDetail (#934, #935)", () => {
   it("returns to the originating company, including missing profiles", async () => {
     person = entry({ enterprises: [{ id: 7, name: "GPUL", logoUrl: null }] });
     await render(42, 7);
-    expect(container.querySelector("a[href='/companies/7']")?.textContent).toBe("GPUL");
+    expect(container.querySelector("a[href='/companies/7']")?.getAttribute("title")).toBe("GPUL");
     expect(container.querySelector("a[href='/people']")).toBeNull();
     person = new ApiError(404, "not_found", "Person not found");
     await render(43, 7);
     expect(container.querySelector("a[href='/companies/7']")).not.toBeNull();
   });
 
-  it("blurs the avatar's own photo request behind the hero (H48)", async () => {
-    person = entry({ photoUrl: "/api/users/42/photo?v=ambient-test" });
+  it("is a record: the name and the headline on the title row (H48)", async () => {
+    person = entry({ photoUrl: "/api/users/42/photo?v=record-test", headline: "Builds sensors" });
     await render();
-    const layer = container.querySelector("[data-hero-ambient] img[data-active]");
-    expect(layer?.getAttribute("src")).toBe(`${API_URL}/api/users/42/photo?v=ambient-test`);
-    // Same no-CORS request as the avatar, so the private photo is not fetched twice.
-    expect(layer?.hasAttribute("crossorigin")).toBe(false);
+    const header = container.querySelector("header");
+    expect(header?.querySelector("h1")?.textContent).toBe("Ana P.");
+    expect(header?.textContent).toContain("Builds sensors");
   });
 
-  it("keeps the single-color wash without a photo", async () => {
-    await render();
-    expect(container.querySelector("[data-hero-bleed]")).not.toBeNull();
-    expect(container.querySelector("[data-hero-ambient]")).toBeNull();
-  });
-
-  it("lists every project and work group the person is in", async () => {
+  it("lists all entries together under Projects", async () => {
     person = entry({
       projects: [
         { kind: "project", id: 3, name: "Rías Baixas Tracker" },
@@ -202,15 +200,10 @@ describe("PersonDetail (#934, #935)", () => {
     });
     await render();
     const text = container.textContent ?? "";
-    for (const name of [
-      "Rías Baixas Tracker",
-      "Rover",
-      "Side quest",
-      "publicProfileProjects",
-      "publicProfileWorkGroup",
-    ]) {
+    for (const name of ["Rías Baixas Tracker", "Rover", "Side quest", "publicProfileProjects"]) {
       expect(text).toContain(name);
     }
+    expect(text).not.toContain("publicProfileWorkGroup");
   });
 
   it("omits empty sections and the CV action", async () => {
@@ -274,7 +267,7 @@ describe("PersonDetail (#934, #935)", () => {
 });
 
 describe("shared helper identity (H63)", () => {
-  it("puts company with logo before knowledge and keeps presence on the avatar", async () => {
+  it("puts company with logo before knowledge and shows presence as the record's state", async () => {
     const { PersonProfile } = await import("./person-detail");
     const renderProfile = (present: boolean) =>
       root.render(
@@ -289,10 +282,9 @@ describe("shared helper identity (H63)", () => {
         />,
       );
     await act(async () => renderProfile(true));
+    // The role is a property of the person, not part of the title row.
     expect(container.querySelector("header")?.textContent).not.toContain("Mentor");
-    const contextRow = container.querySelector("[data-hero-bleed] > div:last-child > div");
-    expect(contextRow?.textContent).toBe("Support teamMentor");
-    expect(contextRow?.className).toContain("justify-between");
+    expect(container.querySelector("aside dl")?.textContent).toContain("colRoleMentor");
     expect(container.querySelector('img[src$="/api/enterprises/7/logo"]')).not.toBeNull();
     // The company opens its page, as everywhere else the profile is shown.
     expect(container.querySelector('a[href="/companies/7"]')?.textContent).toContain("QA Corp");
@@ -300,7 +292,7 @@ describe("shared helper identity (H63)", () => {
       "helpDeskCompany",
       "helpDeskCategory",
     ]);
-    expect(container.textContent).toContain("helpDeskPresent");
+    expect(container.querySelector("header")?.textContent).toContain("helpDeskPresent");
     await act(async () => renderProfile(false));
     expect(container.textContent).not.toContain("helpDeskPresent");
     expect(container.textContent).not.toContain("helpDeskOutside");

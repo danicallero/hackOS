@@ -10,12 +10,13 @@ import {
   SCHEDULE_REMINDER_LEAD_MINUTES_MIN,
 } from "@hackos/shared/notification-automation";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { SettingsLoadState } from "./settings-load-state";
-import { SettingsSection } from "./settings-section";
 import { TimingField } from "./timing-field";
 import { useSettingsDraft } from "./use-settings-draft";
 
@@ -60,7 +61,7 @@ export function RemindersSection({ state }: { state: ReturnType<typeof useRemind
   const { t } = useLocale();
   const { draft, data, update } = state;
   return (
-    <SettingsSection title={t("scheduleRemindersGroup")}>
+    <AnnotatedSection title={t("scheduleRemindersGroup")}>
       {draft && data ? (
         <RowGroup>
           <SwitchRow
@@ -90,8 +91,10 @@ export function RemindersSection({ state }: { state: ReturnType<typeof useRemind
           error={state.error}
           errorKey="couldNotLoadNotificationSettings"
           onRetry={state.reload}
-        />
+        >
+          <SkeletonRows rows={3} compact />
+        </SettingsLoadState>
       )}
-    </SettingsSection>
+    </AnnotatedSection>
   );
 }

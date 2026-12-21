@@ -112,18 +112,12 @@ export function MembersCard({
       action={
         canManage ? (
           <>
-            <IconButton variant="ghost" size="icon-sm" label={t("invitationManagement")} asChild>
-              <Link href="/users/invites" aria-label={t("invitationManagement")}>
+            <IconButton variant="ghost" label={t("invitationManagement")} asChild>
+              <Link href="/users?view=invites" aria-label={t("invitationManagement")}>
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="px-0"
-              onClick={() => setAdding(true)}
-            >
+            <Button type="button" variant="link" onClick={() => setAdding(true)}>
               {addLabel}
             </Button>
           </>
@@ -132,15 +126,15 @@ export function MembersCard({
         )
       }
     >
-      {data && representativeLimit !== null && (
-        <p className="type-meta text-muted-foreground tabular-nums">
-          {t("representativeCount", { count: representatives, limit: representativeLimit })}
+      {representativeLimit !== null && (
+        <p className="type-meta text-muted-foreground min-h-4 tabular-nums">
+          {data && t("representativeCount", { count: representatives, limit: representativeLimit })}
         </p>
       )}
       <SectionRecords
         query={{ data, error, refetch }}
         failure={t("couldNotLoadMembers")}
-        empty={<EmptyState inline className="py-3" title={t("noMembersAdded")} />}
+        empty={<EmptyState art="people" inline className="py-3" title={t("noMembersAdded")} />}
       >
         {(people) => (
           <RowList>
@@ -154,7 +148,7 @@ export function MembersCard({
                   className="size-9"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{fullName(person) || person.email}</p>
+                  <p className="truncate type-label">{fullName(person) || person.email}</p>
                   <p className="text-muted-foreground truncate text-xs">{person.email}</p>
                 </div>
                 {(canManage || person.external) && (
@@ -175,30 +169,28 @@ export function MembersCard({
           </RowList>
         )}
       </SectionRecords>
-      {adding && (
-        <Modal
-          open
-          onOpenChange={(open) => !open && !busy && setAdding(false)}
-          title={addLabel}
-          size="sm"
-          footer={
-            <Button
-              disabled={busy || !selectedUserId}
-              onClick={() => add(Number(selectedUserId))}
-              loading={busy}
-            >
-              {t("addAction")}
-            </Button>
-          }
-        >
-          <UserPicker
-            id={`enterprise-member-${enterpriseId}`}
-            value={selectedUserId}
-            onChange={setSelectedUserId}
-            search={searchCandidates}
-          />
-        </Modal>
-      )}
+      <Modal
+        open={adding}
+        onOpenChange={(open) => !open && !busy && setAdding(false)}
+        title={addLabel}
+        size="sm"
+        footer={
+          <Button
+            disabled={busy || !selectedUserId}
+            onClick={() => add(Number(selectedUserId))}
+            loading={busy}
+          >
+            {t("addAction")}
+          </Button>
+        }
+      >
+        <UserPicker
+          id={`enterprise-member-${enterpriseId}`}
+          value={selectedUserId}
+          onChange={setSelectedUserId}
+          search={searchCandidates}
+        />
+      </Modal>
     </PageSection>
   );
 }

@@ -1,9 +1,18 @@
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+/** Shared with the loading placeholder of the screens that show a code. */
+export const QR_SIZE = 220;
+
+/** A code's placeholder at the size the real one draws. */
+export function SkeletonQrCode() {
+  return <Skeleton style={{ width: QR_SIZE }} className="aspect-square max-w-full" />;
+}
 
 /** QR code card with the encoded value shown as text and a copy button. */
 export function QrCode({
@@ -28,14 +37,16 @@ export function QrCode({
   const copyToClipboard = useCopyToClipboard();
   if (!value) {
     return (
-      <div className={cn(variant === "card" && "rounded-lg border p-4 text-center", className)}>
+      <div
+        className={cn(variant === "card" && "rounded-surface border p-4 text-center", className)}
+      >
         <p className="text-muted-foreground text-sm">{t("qrNotAvailable", { item: label })}</p>
       </div>
     );
   }
 
   return (
-    <div className={cn(variant === "card" && "rounded-lg border p-4", className)}>
+    <div className={cn(variant === "card" && "rounded-surface border p-4", className)}>
       <div className="flex flex-col items-center gap-3">
         <QRCodeSVG
           value={value}
@@ -44,22 +55,21 @@ export function QrCode({
           marginSize={2}
           bgColor="#ffffff"
           fgColor="#000000"
-          size={220}
-          className="h-auto max-w-full rounded-md border bg-white p-2"
+          size={QR_SIZE}
+          className="h-auto max-w-full rounded-control border bg-print p-2"
         />
         {(showLabel || showValue) && (
           <div className="w-full space-y-2">
             {showLabel && <p className="text-muted-foreground text-xs">{label}</p>}
             {showValue && (
               <>
-                <code className="bg-muted block rounded-md px-2 py-1 font-mono text-xs break-all">
+                <code className="bg-muted block rounded-control px-2 py-1 font-mono text-xs break-all">
                   {value}
                 </code>
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
-                  className="w-full"
+                  className="w-fit min-w-32"
                   onClick={() => {
                     void copyToClipboard(value);
                   }}

@@ -610,7 +610,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
         querystring: coverageQuery,
         summary: "Read help desk coverage",
         description:
-          "Published helpers' stated availability across the event (H67): per slot of `stepMinutes` (15-240, default 60) between `from` and `to` (default the event window, else the span of all intervals, with a default `from` floored and `to` ceiled to step boundaries in UTC so slots read 17:00–18:00; explicit values are kept as given; at most 500 slots), how many are scheduled, by kind, and per topic. `now` counts scheduled helpers and those inside the venue (`present`, H24; `available` is the same as `present`); `uncoveredTopics` lists topics of open requests with no available helper now. Mentors, sponsors and staff all count.",
+          "Published helpers' stated availability across the event (H67): per slot of `stepMinutes` (15-240, default 60) between `from` and `to` (default the event window, else the span of all intervals, with a default `from` floored and `to` ceiled to step boundaries in UTC so slots read 17:00–18:00; explicit values are kept as given; at most 500 slots; default windows widen the requested step when needed and return the effective step), how many are scheduled, by kind, and per topic. `now` counts scheduled helpers and those inside the venue (`present`, H24; `available` is the same as `present`); `uncoveredTopics` lists topics of open requests with no available helper now. Mentors, sponsors and staff all count.",
       },
     },
     async (req) => coverageReport(req.query),

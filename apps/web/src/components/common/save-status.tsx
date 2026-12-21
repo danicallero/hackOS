@@ -2,8 +2,8 @@
 
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CloudArrowUpIcon } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
-import { SpinnerGapIcon } from "@phosphor-icons/react/dist/csr/SpinnerGap";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
+import { Spinner } from "@/components/common/spinner";
 import { useSaveMade } from "@/hooks/use-save-made";
 import { useLocale } from "@/lib/i18n";
 import { type SaveState, saveStateLabel } from "@/lib/save-state";
@@ -28,7 +28,7 @@ export function SaveStatus({
   const visible = state !== "saved" || saveMade;
   const Icon = {
     saved: CheckIcon,
-    saving: SpinnerGapIcon,
+    saving: null,
     unsaved: CloudArrowUpIcon,
     error: WarningCircleIcon,
   }[state];
@@ -37,20 +37,18 @@ export function SaveStatus({
       role="status"
       aria-live="polite"
       className={cn(
-        "inline-flex items-center gap-1.5 text-xs font-medium",
+        "inline-flex min-h-4 items-center gap-1.5 text-xs font-medium",
         state === "error" ? "text-destructive" : "text-muted-foreground",
         className,
       )}
     >
-      {visible && showIcon && (
-        <Icon
-          aria-hidden="true"
-          className={cn(
-            "size-3.5",
-            state === "saving" && "animate-spin motion-reduce:animate-none",
-          )}
-        />
-      )}
+      {visible &&
+        showIcon &&
+        (Icon ? (
+          <Icon aria-hidden="true" className="size-3.5" />
+        ) : (
+          <Spinner className="size-3.5" />
+        ))}
       {visible && <span className="self-baseline">{saveStateLabel(state, t)}</span>}
     </span>
   );

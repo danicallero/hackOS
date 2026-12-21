@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PageLayout } from "@/components/common/page-layout";
-import { ProjectAmbientProvider } from "@/components/projects/project-ambient";
-import { ProjectOverview } from "@/components/projects/project-overview";
+import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/project-overview";
 import { ProjectRecordActions } from "@/components/projects/project-record-actions";
-import { ProjectRecordHero } from "@/components/projects/project-record-hero";
 import { ApiError } from "@/lib/api";
 import { INDEXABLE_ROBOTS, SITE_URL } from "@/lib/metadata";
-import { projectAssetUrl } from "@/lib/project-assets";
+import { projectAssetUrl, projectCoverUrl } from "@/lib/project-assets";
 import { shareMetadata } from "@/lib/share-card";
 import { galleryProject } from "../data";
 import { GalleryRefresh } from "../gallery-refresh";
@@ -53,42 +50,29 @@ export default async function ProjectGalleryPage({ params }: { params: Promise<{
     if (error instanceof ApiError && [403, 404].includes(error.status)) notFound();
     throw error;
   }
-  const { project, copy, language } = data;
+  const { project, copy } = data;
   return (
-    <ProjectAmbientProvider>
-      <ProjectRecordHero
-        name={project.name}
-        files={project.files}
-        actions={
-          <ProjectRecordActions
-            id={project.id}
-            isMember={project.isMember === true || project.canEdit}
-            canInspect={project.canInspect === true}
+    <>
+      <GalleryRefresh />
+      <ProjectRecord
+        showQueue={project.isMember === true || project.canInspect === true}
+        project={project}
+        header={
+          <ProjectRecordHeader
+            name={project.name}
+            image={projectCoverUrl(project.files)}
+            back={{ href: "/gallery", label: copy.projectGallery }}
+            edition={project.edition?.name}
+            primaryAction={
+              <ProjectRecordActions
+                id={project.id}
+                isMember={project.isMember === true || project.canEdit}
+                canInspect={project.canInspect === true}
+              />
+            }
           />
         }
       />
-      <PageLayout className="max-w-6xl">
-        <GalleryRefresh />
-        {project.edition && (
-          <p className="text-muted-foreground -mt-2 text-sm">{project.edition.name}</p>
-        )}
-        <ProjectOverview
-          showQueue={project.isMember === true || project.canInspect === true}
-          project={project}
-          language={language}
-          labels={{
-            team: copy.surfaceTeam,
-            challenge: copy.challenge,
-            challenges: copy.challenges,
-            details: copy.projectDetailsTitle,
-            pending: copy.pendingInvitesTitle,
-            rank: copy.rankLabel,
-            noMembers: copy.noMembers,
-            noChallenges: copy.noChallenges,
-            description: copy.projectDescriptionFieldLabel,
-          }}
-        />
-      </PageLayout>
-    </ProjectAmbientProvider>
+    </>
   );
 }

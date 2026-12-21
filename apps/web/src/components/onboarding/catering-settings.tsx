@@ -4,6 +4,7 @@ import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { EmptyState } from "@/components/common/empty-state";
 import { FieldError, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
 import { Button } from "@/components/ui/button";
@@ -118,14 +119,14 @@ function SettingsForm({
         )}
       </RowGroup>
       {draft.enabled && settings.isMeal && (
-        <p className="px-4 text-muted-foreground text-xs">{t("rsvpMealsNoParticipants")}</p>
+        <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
       )}
       {invalid && <FieldError>{t(invalid)}</FieldError>}
 
       {draft.enabled && (
         <Collapsible>
           <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="-ml-2">
+            <Button type="button" variant="ghost" className="-ml-2">
               {t("rsvpCustomize")}
             </Button>
           </CollapsibleTrigger>
@@ -193,7 +194,7 @@ function LocalizedFields({
   const Field = multiline ? Textarea : Input;
   return (
     <fieldset className="space-y-2">
-      <legend className="text-sm font-medium">{label}</legend>
+      <legend className="type-label">{label}</legend>
       <div className="grid items-start gap-2 sm:grid-cols-3">
         {LANGS.map((lang) => (
           <Field

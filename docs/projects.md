@@ -93,7 +93,7 @@ team avatar groups at the foot, and preview two challenge names with a popover
 for the complete challenge list without expanding the grid. Records include challenges, all authorized
 files for each field, choice labels and the visible team. Gallery navigation,
 challenge links and external files/demos use shared Button variants with
-Phosphor icons; record sections use the open SectionCard layout.
+Phosphor icons; record sections are open `PageSection`s.
 
 A member's photo on project data follows their public profile (#934): it is
 shown exactly when the profile is visible (`directory_visible` with consent)
@@ -174,6 +174,22 @@ the people chosen in Create project; sorting by GitHub activity needs
 `GET /api/projects/github-activity?repoIds=` for the rows on screen only. The
 winner picker searches the challenge's projects on the server (`challengeId`).
 
+**Evaluation (H46, H55).** The table is also the reviews screen. Callers with
+review access (the scope of `GET /api/queue/reviews`: `queue:admin` sees every
+review, a sponsor representative only their own enterprise's challenges) get an
+`evaluation` per project, computed in one query for the rows on screen from the
+same per-queue-group best reviews the reviews API uses: `reviews` (submitted +
+draft, one per queue group the project is judged in), `submitted`, `draft`,
+`nota` (the best submitted nota, null when none), `judges` (everyone who saved
+a version) and `entryId` (the best review: submitted with the highest nota,
+else the latest draft; null without reviews). Opening a project from the list leads to its record. Authorized review readers can open a review from its header and choose a challenge when several queues apply. Other callers get no `evaluation` key. The
+`evaluation` filter (`evaluated` = some review submitted, `in_progress` = only
+drafts, `none`) and the `evaluation`/`score` sorts apply before paging and
+return 403 without review access. The web adds the Evaluation and Score
+columns, the filter, the reviews CSV export (`/api/queue/reviews/export.csv`)
+and honours `/projects?challenge=:id`; `/queue/reviews` redirects to
+`/projects`.
+
 ## Winner publication (H46, #1010)
 
 Challenge winners stay private until revealed. `GET|PUT
@@ -249,7 +265,7 @@ independently of the ability to create projects.
 ## Unified inspection and administration (H18–H21)
 
 Gallery, a participant's own record and staff inspection use `ProjectOverview`
-for authored answers, team, challenges and queue state. A record title is the page
+for authored answers, team, challenges and queue state. Its header shows the first image as a mark (or an event-colored fallback) and uses the same ambient backdrop as company records. Rich property labels stack above values so queue details remain legible. A record title is the page
 heading; the shared navigation links My projects, Gallery and Manage projects
 according to access. Staff records open in reading mode, including drafts; editing
 is an explicit action. A new empty participant draft still starts in the editor.
@@ -316,28 +332,11 @@ shows the same draft/submitted states as project records. Gallery cards link
 the project name, show actual cover images and team names, and disclose the
 complete challenge list only when it exceeds the visible preview.
 
-The project record's top (`ProjectRecordHero` over `HeroBleed`, H18/H48) takes
-its colors from the cover gallery (the images of the first form field that has
-any). `AmbientBackdrop` (`components/common/ambient-backdrop.tsx`) draws the
-photo the carousel shows behind the header, enlarged 1.4× and blurred (72 px)
-until no shape survives, under a veil of the page background (65% light, 55%
-dark). It spans the window width (behind the floating sidebar) from the top of
-the page to the bottom of the hero, scrolls with it, and is masked into the
-page from 60% to 100% of its height, so the content after the hero always sits
-on the plain page. Over the backdrop the hero's muted text uses the foreground
-token. Measured on saturated red, yellow, purple and cyan, near-white and
-near-black photos in both themes, the back link, headline, website and status
-stay at or above 4.5:1 and titles above 3:1. When the carousel advances, the
-backdrop cross-fades to the new photo (instant under reduced motion). It renders
-the carousel's own thumbnail URLs with the same credentials, so it adds no
-downloads. `ProjectAmbientProvider` (`components/projects/project-ambient.tsx`)
-wraps the gallery record and the project editor so the carousel can report its
-visible photo; carousels outside it (judging panel) report nothing. A project
-without photos keeps the blue wash. Person and company profiles use the same
-backdrop with the avatar or shown logo. On phones, where the sidebar button
-floats over the canvas, every `HeroBleed` page gives its first row (the back
-link) that button's top offset and height, so the title starts below it
-(`surfaces.css`).
+The project record's top is the T2 record header (`ProjectRecordHeader` in
+`components/projects/project-overview.tsx`, H18): the way back, the name and one
+state on the title row, over `HeroBackdrop`: the first gallery image blurred,
+else the blue wash. Person and company pages use the same anatomy with the
+photo or logo (`components/common/hero-backdrop.tsx`).
 
 Deletion is available from the record to staff with `projects:edit`, or to a sole
 active participant member while the API permits editing or submission withdrawal.

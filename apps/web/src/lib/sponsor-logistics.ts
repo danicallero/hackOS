@@ -1,12 +1,13 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { BuildingsIcon } from "@phosphor-icons/react/dist/ssr/Buildings";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/ssr/CalendarDots";
 import { PackageIcon } from "@phosphor-icons/react/dist/ssr/Package";
 import { TrophyIcon } from "@phosphor-icons/react/dist/ssr/Trophy";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import type { MessageKey } from "./i18n";
 
-export type SponsorLogisticsTab = "merch" | "challenges" | "rsvp" | "schedule";
+export type SponsorLogisticsTab = "company" | "merch" | "challenges" | "rsvp" | "schedule";
 
 export interface SponsorLogisticsView {
   tab: SponsorLogisticsTab;
@@ -17,6 +18,12 @@ export interface SponsorLogisticsView {
 }
 
 export const SPONSOR_LOGISTICS_VIEWS: readonly SponsorLogisticsView[] = [
+  {
+    tab: "company",
+    title: "enterprises",
+    icon: BuildingsIcon,
+    staff: [CAPABILITIES.SPONSORS_MANAGE],
+  },
   {
     tab: "merch",
     title: "sponsorMerch",

@@ -24,8 +24,7 @@ export function SidePanelEditor({
   onOpenChange,
   onCloseAutoFocus,
   onEscapeKeyDown,
-  onBack,
-  backLabel,
+  back,
   bodyRef,
   openHeader = false,
   trigger,
@@ -41,9 +40,11 @@ export function SidePanelEditor({
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: React.ComponentProps<typeof SheetContent>["onCloseAutoFocus"];
   onEscapeKeyDown?: React.ComponentProps<typeof SheetContent>["onEscapeKeyDown"];
-  /** Set while the body shows a subview of the record: a back control leads the header. */
-  onBack?: () => void;
-  backLabel?: string;
+  /**
+   * Set while the body shows a subview of the record: a back control leads the
+   * header. It is an icon button, so its accessible name is required.
+   */
+  back?: { onClick: () => void; label: string };
   bodyRef?: React.Ref<HTMLDivElement>;
   /** The app creator's header: the icon in a circle and no rule under the title. */
   openHeader?: boolean;
@@ -78,8 +79,8 @@ export function SidePanelEditor({
         <SheetHeader className={cn("shrink-0 px-5 py-4 pr-12", openHeader ? "pb-0" : "border-b")}>
           {/* The sheet's own semibold would override the display weight of section titles. */}
           <SheetTitle className="type-section-title heading-row flex items-center gap-2 font-(weight:--font-weight-section-title)">
-            {onBack && (
-              <IconButton label={backLabel ?? ""} size="icon-sm" variant="ghost" onClick={onBack}>
+            {back && (
+              <IconButton label={back.label} variant="ghost" onClick={back.onClick}>
                 <ArrowLeftIcon className="size-4" />
               </IconButton>
             )}

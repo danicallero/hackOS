@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { FieldError } from "@/components/common/form-rows";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
@@ -116,7 +117,7 @@ export function PendingRemovalScreen({
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
       <section
         aria-labelledby="pending-removal-title"
-        className="w-full max-w-lg space-y-6 rounded-lg border bg-background p-6 shadow-sm"
+        className="w-full max-w-lg space-y-6 rounded-surface border bg-background p-6 shadow-floating"
       >
         <div className="space-y-2">
           <p className="text-primary text-sm font-semibold">hackOS</p>
@@ -139,7 +140,7 @@ export function PendingRemovalScreen({
         </Alert>
 
         {!processing && (
-          <div aria-live="polite" role="status" className="rounded-md border bg-muted/30 p-4">
+          <div aria-live="polite" role="status" className="rounded-control bg-muted/30 p-4">
             <p className="text-muted-foreground text-sm">{t("accountRemovalExpiryLabel")}</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{countdown}</p>
             <p className="text-muted-foreground mt-1 text-sm">{t("accountRemovalExpiryHint")}</p>
@@ -147,9 +148,7 @@ export function PendingRemovalScreen({
         )}
 
         {(error || refreshError || refreshFailure) && (
-          <p role="alert" className="text-destructive text-sm">
-            {error ?? t("accountRemovalRefreshError")}
-          </p>
+          <FieldError className="pb-0">{error ?? t("accountRemovalRefreshError")}</FieldError>
         )}
 
         {(refreshError || refreshFailure) && (

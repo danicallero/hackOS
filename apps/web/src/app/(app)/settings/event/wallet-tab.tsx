@@ -22,15 +22,15 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
-import { TabBar } from "@/components/common/tab-bar";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { IconButton } from "@/components/common/icon-button";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -178,12 +178,12 @@ function BuiltinBackFieldRow({
         <Label htmlFor={id}>{title}</Label>
         <Input id={id} value={caption} onChange={(event) => onCaptionChange(event.target.value)} />
       </div>
-      <div className="text-muted-foreground flex min-h-[var(--control-height-default)] items-center rounded-control border border-dashed px-3 text-sm">
+      <div className="text-muted-foreground flex min-h-control items-center rounded-control border border-dashed px-3 text-sm">
         {value || <span>{t("notSetYet")}</span>}
         {value && note && <span className="ml-2 text-xs">({note})</span>}
       </div>
       {/* Spacer matching the custom rows' delete button, so columns line up. */}
-      <div className="hidden size-[var(--control-height-default)] sm:block" aria-hidden="true" />
+      <div className="hidden size-control sm:block" aria-hidden="true" />
     </div>
   );
 }
@@ -234,20 +234,18 @@ function CustomFieldBuilder({
               onChange={(event) => update(index, { value: event.target.value })}
             />
           </div>
-          <Button
-            type="button"
+          <IconButton
             variant="ghost"
-            size="icon"
             className="col-start-2 row-start-1 self-end sm:col-start-auto sm:row-start-auto"
-            aria-label={t("removeBackFieldAria", { index: index + 1 })}
+            label={t("removeBackFieldAria", { index: index + 1 })}
             onClick={() => remove(index)}
           >
             <TrashIcon aria-hidden="true" className="size-4" />
-          </Button>
+          </IconButton>
         </div>
       ))}
       {value.length < limits.count && (
-        <Button type="button" variant="outline" size="sm" onClick={add}>
+        <Button type="button" variant="outline" onClick={add}>
           {t("addField")}
         </Button>
       )}
@@ -309,9 +307,9 @@ function PassPreview({
   ];
 
   return (
-    <div className="rounded-lg border p-4">
+    <div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-md border p-3">
+        <div className="rounded-control border p-3">
           <p className="text-muted-foreground mb-2 text-xs font-medium">
             {t("passFrontFieldsLabel")}
           </p>
@@ -330,7 +328,7 @@ function PassPreview({
             <CustomPreviewRows fields={frontFields} />
           </dl>
         </div>
-        <div className="rounded-md border p-3">
+        <div className="rounded-control border p-3">
           <p className="text-muted-foreground mb-2 text-xs font-medium">
             {t("passBackBuiltinLabel")}
           </p>
@@ -393,7 +391,9 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
   const registerSave = useCallback((save: (() => Promise<void>) | null) => {
     runtimeSave.current = save;
   }, []);
-  const [saveState, setSaveState] = useCategorySaveState(dirty || runtimeDirty, onDirtyChange);
+  const [, setSaveState] = useCategorySaveState(dirty || runtimeDirty, onDirtyChange);
+  // Discarding remounts the runtime editor, which reads its stored settings again.
+  const [runtimeKey, setRuntimeKey] = useState(0);
 
   const applyFromConfig = useCallback((cfg: EventConfig) => {
     setPassFrontFields(cfg.passFrontFields);
@@ -454,12 +454,17 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
 
   return (
     <Tabs value={view} onValueChange={changeView}>
-      <TabBar className="[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] sm:[mask-image:none] flex-row! h-(--control-height-default)! [&_[data-slot=tabs-trigger]]:w-auto! [&_[data-slot=tabs-trigger]]:justify-center!">
-        <TabsTrigger value="fields">{t("walletFieldsTab")}</TabsTrigger>
-        <TabsTrigger value="appearance">{t("walletAppearanceTab")}</TabsTrigger>
-        <TabsTrigger value="artwork">{t("walletArtworkTab")}</TabsTrigger>
-        <TabsTrigger value="delivery">{t("walletDeliveryTitle")}</TabsTrigger>
-      </TabBar>
+      <UnderlineNav
+        label={t("wallet")}
+        value={view}
+        onValueChange={changeView}
+        items={[
+          { value: "fields", label: t("walletFieldsTab") },
+          { value: "appearance", label: t("walletAppearanceTab") },
+          { value: "artwork", label: t("walletArtworkTab") },
+          { value: "delivery", label: t("walletDeliveryTitle") },
+        ]}
+      />
       <TabsContent value="fields" forceMount hidden={view !== "fields"}>
         <form
           onSubmit={(event) => {
@@ -469,9 +474,9 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         >
           <button type="submit" hidden />
           <fieldset disabled={submitting}>
-            <SectionCard variant="plain">
+            <div className="space-y-(--space-within-section) pt-4">
               <div className="space-y-2">
-                <p className="text-sm font-medium">{t("passFrontFieldsLabel")}</p>
+                <p className="type-label">{t("passFrontFieldsLabel")}</p>
                 <PassFrontFieldsEditor
                   labels={passFieldLabels}
                   onLabelsChange={markDirty(setPassFieldLabels)}
@@ -480,7 +485,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                 />
               </div>
               <div className="space-y-2">
-                <p className="text-sm font-medium">{t("passFrontCustomFieldsLabel")}</p>
+                <p className="type-label">{t("passFrontCustomFieldsLabel")}</p>
                 <CustomFieldBuilder
                   value={passFrontFields}
                   onChange={markDirty(setPassFrontFields)}
@@ -500,19 +505,14 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
 
               <Collapsible>
                 <CollapsibleTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground -ml-2"
-                  >
+                  <Button type="button" variant="ghost" className="text-muted-foreground -ml-2">
                     <CaretDownIcon aria-hidden="true" className="size-4" />
                     {t("walletAdvancedFieldsToggle")}
                   </Button>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-4 pt-3">
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("passBackBuiltinLabel")}</p>
+                    <p className="type-label">{t("passBackBuiltinLabel")}</p>
                     {/* Same order as on the actual pass: event, venue, then "Organized by" last. */}
                     <BuiltinBackFieldRow
                       title={t("eventTitle")}
@@ -541,7 +541,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                     />
                   </div>
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">{t("passBackFieldsLabel")}</p>
+                    <p className="type-label">{t("passBackFieldsLabel")}</p>
                     <CustomFieldBuilder
                       value={passBackFields}
                       onChange={markDirty(setPassBackFields)}
@@ -550,11 +550,12 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                   </div>
                 </CollapsibleContent>
               </Collapsible>
-            </SectionCard>
+            </div>
           </fieldset>
         </form>
       </TabsContent>
       <WalletRuntimeEditor
+        key={runtimeKey}
         onSave={() => void handleSave()}
         registerSave={registerSave}
         onDirtyChange={setRuntimeDirty}
@@ -562,16 +563,22 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         view={view}
       />
       {saveError && <ContextualError message={saveError} onRetry={() => void handleSave()} />}
-      {(view === "fields" || view === "appearance") && (
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void handleSave();
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void handleSave();
+        }}
+      >
+        <ContextualSaveBar
+          dirty={dirty || runtimeDirty}
+          pending={submitting}
+          onDiscard={() => {
+            applyFromConfig(config);
+            setRuntimeDirty(false);
+            setRuntimeKey((key) => key + 1);
           }}
-        >
-          <FormActions pending={submitting} state={saveState} />
-        </form>
-      )}
+        />
+      </form>
     </Tabs>
   );
 }

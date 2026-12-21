@@ -59,9 +59,26 @@ const MAX_JOINT_ROOM_COLUMNS = 4;
 /** Matches the `gap-[1.25em]` on the sponsor wall at the 1x scale it is measured against. */
 const SPONSOR_WALL_GAP_PX = 20;
 
+/** How far the rooms grid may grow to fill a wall with few rooms. */
+const ROOMS_MAX_SCALE = 2;
+
 function columnsForWidth(width: number) {
   if (!width) return 4;
   return Math.max(1, Math.floor((width + GRID_GAP) / (MIN_CARD_WIDTH + GRID_GAP)));
+}
+
+/**
+ * Outer columns for the rooms that are actually on air: as many as the screen
+ * holds, but never more than the groups can fill, so three rooms on a wide
+ * screen get three equal columns instead of one card stretched over the spare
+ * track (H41).
+ */
+export function roomGridColumns(width: number, roomCounts: number[]) {
+  const wanted = roomCounts.reduce(
+    (sum, count) => sum + Math.min(Math.max(1, Math.floor(count)), MAX_JOINT_ROOM_COLUMNS),
+    0,
+  );
+  return Math.max(1, Math.min(columnsForWidth(width), wanted));
 }
 
 type PackedGroupSegment = {
@@ -275,18 +292,27 @@ function RoomStatus({ paused, t }: { paused: boolean; t: Translate }) {
 
 /** Topmost text level on any card: the sponsoring enterprise in bold (the
  * strongest weight on the card), then the challenge it authored underneath —
- * present but not competing with it, never as thin as a muted label. Long
- * challenge titles marquee-scroll rather than wrap and push the card taller. */
-function ChallengeHeading({ challenge }: { challenge: RoomView["challenge"] }) {
+ * present but not competing with it, never as thin as a muted label. A long
+ * title wraps to two lines and then ends in an ellipsis: a scrolling title was
+ * caught half-way through by anyone glancing at the wall. */
+function ChallengeHeading({
+  challenge,
+  aside,
+}: {
+  challenge: RoomView["challenge"];
+  aside?: React.ReactNode;
+}) {
   if (!challenge) return null;
   return (
     <div className="min-w-0">
-      <p className="text-base font-bold">
-        <MarqueeText text={challenge.enterprise_name} />
-      </p>
-      <h2 className="text-2xl font-medium">
-        <MarqueeText text={challenge.title} />
-      </h2>
+      {/* The status sits beside the enterprise line so the title keeps the card's full width. */}
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 text-base font-bold">
+          <MarqueeText text={challenge.enterprise_name} />
+        </p>
+        {aside}
+      </div>
+      <h2 className="line-clamp-2 min-h-[2lh] text-2xl font-medium">{challenge.title}</h2>
     </div>
   );
 }
@@ -300,13 +326,9 @@ function RoomHeader({ room }: { room: RoomView }) {
   return (
     <div className="min-w-0">
       {room.room.location && (
-        <p className="text-muted-foreground text-sm font-medium">
-          <MarqueeText text={room.room.location} />
-        </p>
+        <p className="text-muted-foreground truncate type-label">{room.room.location}</p>
       )}
-      <h3 className="text-xl font-bold">
-        <MarqueeText text={room.room.name} />
-      </h3>
+      <h3 className="line-clamp-2 text-xl font-bold">{room.room.name}</h3>
     </div>
   );
 }
@@ -321,7 +343,7 @@ function PresentingBlock({ active, t }: { active: QueueEntry | null; t: Translat
         ? t("inTheRoom")
         : t("roomEmptyLabel");
   return (
-    <div className="bg-muted/60 mt-4 rounded-xl p-4">
+    <div className="bg-muted/60 mt-4 rounded-surface p-4">
       <p className="text-muted-foreground text-xs font-medium">{label}</p>
       <p className="mt-1 text-3xl font-semibold">
         <MarqueeText text={active?.repo_name ?? "—"} />
@@ -341,7 +363,7 @@ function WaitingRoomList({ room, t }: { room: RoomView; t: Translate }) {
   const entries = room.called;
   const rowSize = waitingRoomRowSize(entries.length);
   return (
-    <div className="bg-warning/20 mt-4 rounded-xl p-4">
+    <div className="bg-warning/20 mt-4 rounded-surface p-4">
       <p className="text-muted-foreground text-xs font-medium">{t("waitingRoomButton")}</p>
       <ol className="mt-1.5 space-y-1">
         {entries.length ? (
@@ -401,15 +423,15 @@ function NextInQueueFooter({
 function StandaloneRoomCard({ room, t }: { room: RoomView; t: Translate }) {
   const pill = <RoomStatus paused={Boolean(room.state?.is_paused)} t={t} />;
   return (
-    <article className="bg-card flex min-w-0 flex-col rounded-2xl border p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        {room.challenge ? (
-          <ChallengeHeading challenge={room.challenge} />
-        ) : (
+    <article className="bg-card flex min-w-0 flex-col rounded-frame border p-5 shadow-floating">
+      {room.challenge ? (
+        <ChallengeHeading challenge={room.challenge} aside={pill} />
+      ) : (
+        <div className="flex items-start justify-between gap-3">
           <RoomHeader room={room} />
-        )}
-        {pill}
-      </div>
+          {pill}
+        </div>
+      )}
       {room.challenge && (
         <div className="mt-3">
           <RoomHeader room={room} />
@@ -524,9 +546,9 @@ function JointGroupSegments({
               segmentRefs.current[segment.roomOffset] = node;
             }}
             className={cn(
-              "relative z-10 min-w-0 p-4",
+              "relative z-raised min-w-0 p-4",
               segment.inlineSummary && "pb-0",
-              !isConnected && "bg-card/60 rounded-2xl border shadow-sm",
+              !isConnected && "bg-card/60 rounded-frame border shadow-floating",
             )}
             style={{ gridColumn: `span ${segment.span}` }}
           >
@@ -536,16 +558,18 @@ function JointGroupSegments({
             >
               {segment.showSummary && (
                 <div
-                  className="bg-card flex min-w-0 flex-col rounded-xl border p-4"
+                  className="bg-card flex min-w-0 flex-col rounded-surface border p-4"
                   style={{ gridColumn: `span ${metaSpan}` }}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div id={`group-${group.id}-title`} className="min-w-0">
-                      <ChallengeHeading challenge={group.challenge} />
-                    </div>
-                    <span className="text-muted-foreground shrink-0 text-sm">
-                      {t("groupSharedQueue", { count: group.rooms.length })}
-                    </span>
+                  <div id={`group-${group.id}-title`} className="min-w-0">
+                    <ChallengeHeading
+                      challenge={group.challenge}
+                      aside={
+                        <span className="text-muted-foreground shrink-0 text-sm">
+                          {t("groupSharedQueue", { count: group.rooms.length })}
+                        </span>
+                      }
+                    />
                   </div>
                   <NextInQueueFooter entry={shared[0] ?? null} waitingCount={shared.length} t={t} />
                 </div>
@@ -554,10 +578,7 @@ function JointGroupSegments({
                 <div
                   key={room.room.id}
                   data-group-room
-                  className={cn(
-                    "bg-card min-w-0 rounded-xl border p-4",
-                    segment.inlineSummary && "h-full",
-                  )}
+                  className="bg-card flex min-w-0 flex-col rounded-surface border p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <RoomHeader room={room} />
@@ -611,7 +632,7 @@ function AnnouncementRoomCard({ announcement }: { announcement: PublicAnnounceme
   const { language, t } = useLocale();
   const content = announcementContent(announcement, language);
   return (
-    <article className="border-primary/35 bg-primary/5 flex min-w-0 flex-col rounded-2xl border p-5 shadow-sm">
+    <article className="border-primary/30 bg-primary/5 flex min-w-0 flex-col rounded-frame border p-5 shadow-floating">
       <div className="flex items-start gap-3">
         <MegaphoneIcon className="text-primary mt-1 size-5 shrink-0" aria-hidden="true" />
         <div className="min-w-0">
@@ -641,9 +662,13 @@ function RoomsView({
 }) {
   const { t } = useLocale();
   const groups = useMemo(() => groupRoomsByChallenge(rooms), [rooms]);
+  // A wall with few rooms grows its cards until they fill the height; many rooms shrink to fit.
   const { containerRef, contentRef, scale, containerWidth, contentWidthPercent } =
-    useFitToViewport();
-  const columns = columnsForWidth(containerWidth);
+    useFitToViewport(ROOMS_MAX_SCALE);
+  const columns = roomGridColumns(
+    containerWidth,
+    groups.map((group) => group.rooms.length),
+  );
   const groupLayout = useMemo(
     () =>
       packedGroupLayout(
@@ -664,15 +689,16 @@ function RoomsView({
           transform: `scale(${scale})`,
           transformOrigin: "top left",
         }}
-        className="flex min-h-full flex-col"
+        className="flex flex-col"
       >
         <TvHeader compact title={t("judgingRoomsTitle")} icon={UsersIcon} eventName={event.name} />
-        <div className="min-h-0 flex-1 p-8">
+        <div className="p-8">
           {groups.length ? (
             <div
               className="relative grid gap-6"
               style={{
-                gridTemplateColumns: `repeat(${columns}, 1fr)`,
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                gridAutoRows: "1fr",
                 gridAutoFlow: "dense",
               }}
             >
@@ -688,7 +714,7 @@ function RoomsView({
                   <div
                     key={group.id}
                     style={{ gridColumn: `span ${groupLayout[index][0].span}` }}
-                    className="relative z-10 grid"
+                    className="relative z-raised grid"
                   >
                     <StandaloneRoomCard room={group.rooms[0]} t={t} />
                   </div>
@@ -703,7 +729,7 @@ function RoomsView({
           ) : (
             <div className="grid min-h-80 grid-cols-1 gap-6">
               {announcement && <AnnouncementRoomCard announcement={announcement} />}
-              <div className="grid place-items-center rounded-2xl border text-center text-2xl text-muted-foreground">
+              <div className="grid place-items-center rounded-frame border text-center text-2xl text-muted-foreground">
                 {t("judgingRoomsEmptyDesc")}
               </div>
             </div>
@@ -775,7 +801,7 @@ function SponsorsView({
             {sponsors.map((sponsor) => (
               <li
                 key={sponsor.enterpriseId}
-                className="bg-card flex aspect-3/2 items-center justify-center overflow-hidden rounded-[0.75em] border p-[2em] shadow-sm"
+                className="bg-card flex aspect-3/2 items-center justify-center overflow-hidden rounded-[0.75em] border p-[2em] shadow-floating"
               >
                 <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
               </li>

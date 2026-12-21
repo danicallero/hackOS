@@ -17,11 +17,11 @@ import { EmptyState } from "@/components/common/empty-state";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import { QuestionField } from "@/components/common/question-field";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectDescriptionLinks } from "@/components/projects/project-description-links";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -59,23 +59,27 @@ export default function ReviewDetailPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  const load = useCallback(async () => {
-    if (!Number.isFinite(entryId)) return;
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await getReviewDetail(entryId);
-      setDetail(data);
-      setAnswers(normalizeAnswers(data.challenge.criteria, data.review.scores));
-      setNotes(data.review.notes ?? "");
-      setDirty(false);
-    } catch (err) {
-      setLoadError(apiErrorText(err, t, t("couldNotLoadReviews")));
-      setDetail(null);
-    } finally {
-      setLoading(false);
-    }
-  }, [entryId, t]);
+  // Only the first load replaces the page with a spinner; a reload after saving keeps the form (and scroll) in place.
+  const load = useCallback(
+    async (initial = true) => {
+      if (!Number.isFinite(entryId)) return;
+      if (initial) setLoading(true);
+      setLoadError(null);
+      try {
+        const data = await getReviewDetail(entryId);
+        setDetail(data);
+        setAnswers(normalizeAnswers(data.challenge.criteria, data.review.scores));
+        setNotes(data.review.notes ?? "");
+        setDirty(false);
+      } catch (err) {
+        setLoadError(apiErrorText(err, t, t("couldNotLoadReviews")));
+        setDetail(null);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [entryId, t],
+  );
 
   useEffect(() => {
     void load();
@@ -101,7 +105,7 @@ export default function ReviewDetailPage() {
             error: { title: t("couldNotSaveReview") },
           },
         );
-        await load();
+        await load(false);
       } catch {
         // The promise toast already reports the failure.
       } finally {
@@ -132,14 +136,10 @@ export default function ReviewDetailPage() {
     }
   }, [detail, message, t]);
 
-  const reviewsBack = <BackLink href="/queue/reviews" label={t("reviewsOverview")} />;
+  const reviewsBack = <BackLink href="/projects" label={t("projects")} />;
 
   if (loading) {
-    return (
-      <div className="flex min-h-80 items-center justify-center">
-        <Spinner />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!detail) {
@@ -147,6 +147,7 @@ export default function ReviewDetailPage() {
       <PageLayout width="reading">
         <PageHeader context={reviewsBack} title={t("reviewDetailTitle")} />
         <EmptyState
+          art="warning"
           title={loadError ?? t("couldNotLoadReviews")}
           description={t("reviewDetailAccessDesc")}
         />
@@ -169,7 +170,7 @@ export default function ReviewDetailPage() {
         }
         primaryAction={
           canMessage ? (
-            <Button size="sm" onClick={() => setMessageOpen(true)}>
+            <Button onClick={() => setMessageOpen(true)}>
               <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
               {t("messageTeam")}
             </Button>
@@ -182,7 +183,7 @@ export default function ReviewDetailPage() {
         }
       />
 
-      <SectionCard title={t("projectDetailsTitle")}>
+      <PageSection prominent title={t("projectDetailsTitle")}>
         <div className="space-y-4">
           <ProjectDescriptionLinks
             description={project.description}
@@ -214,7 +215,7 @@ export default function ReviewDetailPage() {
             </p>
           </div>
           <div>
-            <p className="flex items-center gap-2 text-sm font-medium">
+            <p className="flex items-center gap-2 type-label">
               <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
               {t("teamMembersLabel")}
             </p>
@@ -225,36 +226,11 @@ export default function ReviewDetailPage() {
             </p>
           </div>
         </div>
-      </SectionCard>
+      </PageSection>
 
-      <SectionCard
-        title={t("evaluationPanelTitle")}
-        footer={
-          panel.length > 0 ? (
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                variant="outline"
-                disabled={saving || !dirty}
-                onClick={() => save(false)}
-                loading={saving}
-              >
-                {review.status === "submitted" ? t("saveCorrection") : t("saveDraft")}
-              </Button>
-              {review.status !== "submitted" && (
-                <Button
-                  disabled={saving || requiredUnansweredCount > 0}
-                  onClick={() => save(true)}
-                  loading={saving}
-                >
-                  {t("submitReview")}
-                </Button>
-              )}
-            </div>
-          ) : undefined
-        }
-      >
+      <PageSection prominent title={t("evaluationPanelTitle")}>
         {panel.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noJudgingCriteria")}</p>
+          <EmptyState art="list" inline title={t("noJudgingCriteria")} />
         ) : (
           <div className="space-y-5">
             {requiredUnansweredCount > 0 && (
@@ -264,18 +240,21 @@ export default function ReviewDetailPage() {
                   : t("requiredFieldUnansweredOther", { count: requiredUnansweredCount })}
               </p>
             )}
-            {panel.map((question) => (
-              <QuestionField
-                key={question.key}
-                question={question}
-                value={answers[question.key]}
-                disabled={saving}
-                onChange={(value) => {
-                  setAnswers((current) => ({ ...current, [question.key]: value }));
-                  setDirty(true);
-                }}
-              />
-            ))}
+            <div className="divide-border/60 divide-y">
+              {panel.map((question) => (
+                <QuestionField
+                  key={question.key}
+                  question={question}
+                  framed={false}
+                  value={answers[question.key]}
+                  disabled={saving}
+                  onChange={(value) => {
+                    setAnswers((current) => ({ ...current, [question.key]: value }));
+                    setDirty(true);
+                  }}
+                />
+              ))}
+            </div>
             <div className="space-y-2">
               <Label htmlFor="review-detail-notes">{t("notesLabel")}</Label>
               <Textarea
@@ -291,10 +270,31 @@ export default function ReviewDetailPage() {
             </div>
           </div>
         )}
-      </SectionCard>
+        {panel.length > 0 && (
+          <div className="flex flex-wrap justify-end gap-2 pt-4">
+            <Button
+              variant="outline"
+              disabled={saving || !dirty}
+              onClick={() => save(false)}
+              loading={saving}
+            >
+              {review.status === "submitted" ? t("saveCorrection") : t("saveDraft")}
+            </Button>
+            {review.status !== "submitted" && (
+              <Button
+                disabled={saving || requiredUnansweredCount > 0}
+                onClick={() => save(true)}
+                loading={saving}
+              >
+                {t("submitReview")}
+              </Button>
+            )}
+          </div>
+        )}
+      </PageSection>
 
       {detail.versions.length > 0 && (
-        <SectionCard title={t("evaluationVersionHistory")}>
+        <PageSection prominent title={t("evaluationVersionHistory")}>
           <ol className="space-y-2">
             {[...detail.versions].reverse().map((version) => (
               <li key={version.id} className="text-muted-foreground text-sm">
@@ -308,7 +308,7 @@ export default function ReviewDetailPage() {
               </li>
             ))}
           </ol>
-        </SectionCard>
+        </PageSection>
       )}
 
       <Modal

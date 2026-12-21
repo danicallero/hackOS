@@ -1,6 +1,6 @@
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/common/icon-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -96,7 +96,7 @@ export function FunnelSummary({
     backgroundColor?: string;
   }> = [
     { key: "confirmed", label: t("funnelConfirmed"), n: f.confirmed, color: "bg-success" },
-    { key: "awaiting", label: t("funnelAwaiting"), n: f.acceptedSent, color: "bg-success/55" },
+    { key: "awaiting", label: t("funnelAwaiting"), n: f.acceptedSent, color: "bg-success/50" },
     ...acceptedWaves,
     { key: "unsent", label: t("funnelAcceptedUnsent"), n: ungrouped, color: "bg-warning" },
   ];
@@ -171,7 +171,7 @@ export function FunnelSummary({
       {hover && hovered && (
         <div
           role="tooltip"
-          className="bg-popover text-popover-foreground pointer-events-none fixed z-50 flex items-center gap-2 rounded-[7px] border px-2.5 py-2 text-[13px] shadow-lg"
+          className="bg-popover text-popover-foreground pointer-events-none fixed z-overlay flex items-center gap-2 rounded-control border px-2.5 py-2 text-meta shadow-overlay"
           style={{ left: hover.x + 12, top: hover.y + 16 }}
         >
           <span
@@ -244,7 +244,7 @@ function FunnelSwatches({
           key={backgroundColor ?? "default"}
           className={cn(
             "ring-background -ms-1 size-1.5 shrink-0 rounded-full ring-1 first:ms-0",
-            awaitingReply ? "bg-success/55" : "bg-warning",
+            awaitingReply ? "bg-success/50" : "bg-warning",
           )}
           style={{ backgroundColor }}
         />
@@ -267,18 +267,18 @@ function WaveCountTooltip({
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
-        <Button
+        <IconButton
           variant="ghost"
           size="icon-xs"
           className="text-muted-foreground -my-1"
-          aria-label={label}
+          label={label}
           onClick={(event) => {
             event.preventDefault();
             setOpen(true);
           }}
         >
           <InfoIcon className="size-3" aria-hidden="true" />
-        </Button>
+        </IconButton>
       </TooltipTrigger>
       <TooltipContent sideOffset={4}>
         <ul className="space-y-0.5">

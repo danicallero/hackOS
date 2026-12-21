@@ -4,6 +4,7 @@ import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { EventLockup } from "@/components/common/brand";
 import { PageTitle } from "@/components/common/page-title";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import {
   type DockAction,
@@ -29,6 +30,7 @@ export interface JourneySegment<Id extends string = string> {
   label: string;
   /** What the person already answered, e.g. "done"; read after the label. */
   status?: string;
+  /** Answered (done, skipped or declined): what the bar fills. Put off is still open. */
   done: boolean;
 }
 
@@ -161,23 +163,23 @@ function JourneyProgress<Id extends string>({
       <ol className="flex gap-1.5">
         {segments.map((item, index) => (
           <li key={item.id} className="min-w-0 flex-1">
-            <button
+            <PlainButton
               type="button"
               title={item.label}
               aria-label={item.status ? `${item.label}, ${item.status}` : item.label}
               aria-current={index === position ? "step" : undefined}
               onClick={() => onOpen?.(item.id)}
-              className="journey-segment button-interaction flex h-(--target-min) w-full items-center rounded-sm pointer-coarse:h-(--target-touch)"
+              className="journey-segment button-interaction flex h-(--target-min) w-full items-center rounded-control pointer-coarse:h-(--target-touch)"
             >
               <span
                 aria-hidden="true"
                 className={cn(
                   "block w-full rounded-full",
                   index === position ? "h-2" : "h-1",
-                  item.done || index <= position ? "journey-hue-fill" : "journey-track",
+                  item.done ? "journey-hue-fill" : "journey-track",
                 )}
               />
-            </button>
+            </PlainButton>
           </li>
         ))}
       </ol>

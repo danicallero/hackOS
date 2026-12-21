@@ -7,9 +7,8 @@ import { type ReactNode, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
+import { dialogIconButtonClass, Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
-import { dialogIconButtonClass } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
@@ -152,7 +151,6 @@ export function CvViewer({
                 type="button"
                 disabled
                 variant="ghost"
-                size="icon-sm"
                 className="text-muted-foreground"
                 label={t("downloadCv")}
               >
@@ -182,7 +180,7 @@ export function CvViewer({
             className="bg-muted/40 flex min-h-0 flex-1 justify-center overflow-hidden rounded-control border border-border/60 p-4 sm:p-8"
           >
             {/* One page outline, the shape the PDF will take. */}
-            <Skeleton className="aspect-[1/1.414] h-full max-w-full rounded-sm max-sm:h-auto max-sm:w-full max-sm:self-start" />
+            <Skeleton className="aspect-[1/1.414] h-full max-w-full rounded-control max-sm:h-auto max-sm:w-full max-sm:self-start" />
           </div>
         ) : state.status === "ready" ? (
           inlinePdfSupported() ? (
@@ -194,6 +192,7 @@ export function CvViewer({
           ) : (
             // Browsers without an inline PDF viewer (Chrome on Android) get the file itself.
             <EmptyState
+              art="document"
               title={state.filename}
               className="flex-1"
               action={
@@ -207,7 +206,11 @@ export function CvViewer({
             />
           )
         ) : state.status === "missing" ? (
-          <EmptyState title={notFoundTitle ?? t("personNotFound")} className="flex-1" />
+          <EmptyState
+            art="warning"
+            title={notFoundTitle ?? t("personNotFound")}
+            className="flex-1"
+          />
         ) : (
           <div className="flex flex-1 items-center justify-center">
             <ContextualError

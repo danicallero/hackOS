@@ -7,6 +7,7 @@ import {
   handleEditableTableGridKeyDown,
   refocusEditableTableCell,
 } from "@/components/common/editable-table-grid";
+import { PlainButton } from "@/components/common/plain-button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -82,7 +83,7 @@ export function InlineTextCell({
 
   if (!editing) {
     return (
-      <button
+      <PlainButton
         type="button"
         onClick={() => setEditing(true)}
         aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || placeholder || "—"}`}
@@ -91,13 +92,13 @@ export function InlineTextCell({
         {...{ [`data-${grid}-activate`]: "true" }}
         title={multiline ? undefined : value || undefined}
         className={cn(
-          "button-interaction hover:bg-muted -mx-1 block w-full rounded px-1 py-0.5 text-left",
+          "button-interaction hover:bg-muted -mx-1 block w-full rounded-control px-1 py-0.5 text-left",
           multiline ? "min-h-6 whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
           className,
         )}
       >
         {value || <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
-      </button>
+      </PlainButton>
     );
   }
 
@@ -147,14 +148,10 @@ export function InlineTextCell({
   // narrower than the content being edited (H59).
   return (
     <div
-      className="bg-popover border-border absolute inset-y-0 left-0 z-20 flex items-center rounded-md border shadow-md"
+      className="bg-popover border-border absolute inset-y-0 left-0 z-sticky flex items-center rounded-control border shadow-floating"
       style={{ width: "max(100%, 12rem)" }}
     >
-      <Input
-        size="sm"
-        {...fieldProps}
-        className="w-full border-0 bg-transparent text-sm shadow-none"
-      />
+      <Input {...fieldProps} className="w-full border-0 bg-transparent text-sm shadow-none" />
     </div>
   );
 }
@@ -212,7 +209,7 @@ export function InlineSelectCell({
       onValueChange={(next) => void change(next)}
     >
       <SelectTrigger
-        size={wrap ? "content" : "sm"}
+        size={wrap ? "content" : "default"}
         disabled={saving}
         // A combobox takes no name from its content, so the label repeats the visible value.
         aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? "—")}`}
@@ -225,7 +222,7 @@ export function InlineSelectCell({
         {...{ [`data-${grid}-focusable`]: "true" }}
         className={cn(
           "w-full border-0 bg-transparent px-1 shadow-none",
-          wrap && "min-h-[var(--control-height-compact)] py-1 text-left",
+          wrap && "min-h-control py-1 text-left",
           className,
         )}
       >

@@ -72,7 +72,6 @@ import { isIPadAppOnMac } from "@/lib/apple-platform";
 import { deviceUses24Hour } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useBookCrease } from "@/lib/fold-region";
-import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { isTransientError } from "@/lib/offline-error";

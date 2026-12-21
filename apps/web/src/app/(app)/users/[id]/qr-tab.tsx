@@ -5,9 +5,9 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EmptyState } from "@/components/common/empty-state";
-import { QrCode } from "@/components/common/qr-code";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { PageSection } from "@/components/common/page-section";
+import { QrCode, SkeletonQrCode } from "@/components/common/qr-code";
+import { SkeletonRegion, SkeletonSection } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -37,15 +37,21 @@ export function QrTab({ user }: { user: UserDetail }) {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <div className="grid max-w-3xl gap-8 sm:grid-cols-2 sm:items-start">
+            <SkeletonQrCode />
+            <SkeletonQrCode />
+          </div>
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
 
   if (error) {
     return (
       <EmptyState
+        art="warning"
         title={t("couldNotLoadQrCodes")}
         description={apiErrorText(error, t, t("couldNotLoadQrPayloads"))}
       />
@@ -53,13 +59,11 @@ export function QrTab({ user }: { user: UserDetail }) {
   }
 
   return (
-    <SectionCard
-      title={t("ticketAndBadgeQr")}
-      description={t("ticketAndBadgeQrDesc")}
-      bodyClassName="grid gap-4 md:grid-cols-2"
-    >
-      <QrCode variant="plain" value={payload?.ticketToken} label={t("entranceTicket")} />
-      <QrCode variant="plain" value={payload?.badgeId} label={t("currentBadge")} />
-    </SectionCard>
+    <PageSection prominent title={t("ticketAndBadgeQr")}>
+      <div className="grid max-w-3xl gap-8 sm:grid-cols-2 sm:items-start">
+        <QrCode variant="plain" value={payload?.ticketToken} label={t("entranceTicket")} />
+        <QrCode variant="plain" value={payload?.badgeId} label={t("currentBadge")} />
+      </div>
+    </PageSection>
   );
 }

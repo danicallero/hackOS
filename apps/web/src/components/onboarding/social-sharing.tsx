@@ -7,6 +7,8 @@ import { LinkedinLogoIcon } from "@phosphor-icons/react/dist/csr/LinkedinLogo";
 import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { XLogoIcon } from "@phosphor-icons/react/dist/csr/XLogo";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { FieldError } from "@/components/common/form-rows";
+import { SegmentedControl } from "@/components/common/segmented-control";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { Button } from "@/components/ui/button";
 import {
@@ -925,7 +927,7 @@ export function useShareImage(
           mascotBackground: mascotAvatarChoice(attendee.userId, attendee.displayName).background,
           band: loaded.band,
           host:
-            [publicEventUrl(event.url)?.host, event.location].filter(Boolean).join(" · ") ||
+            [publicEventUrl(event.url)?.host, event.location].filter(Boolean).join(", ") ||
             undefined,
           art,
           sansFont,
@@ -1098,7 +1100,9 @@ export function SocialSharing({
   const figureEl = (
     <figure
       className={cn(
-        "mx-auto w-full overflow-hidden rounded-surface border",
+        "w-full overflow-hidden rounded-surface border",
+        // docs/ui-standard.md §1: nothing is centred; only the guided step's column centres its pass.
+        guided && "mx-auto",
         format === "square" && "max-w-sm",
         format === "portrait" && "max-w-xs",
         format === "story" && "max-w-60",
@@ -1119,10 +1123,8 @@ export function SocialSharing({
       )}
       {render.status === "error" && (
         <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
-          <p role="alert" className="text-destructive text-sm">
-            {copy.renderError}
-          </p>
-          <Button size="sm" variant="outline" onClick={retry}>
+          <FieldError className="pb-0">{copy.renderError}</FieldError>
+          <Button variant="outline" onClick={retry}>
             {copy.retry}
           </Button>
         </div>
@@ -1139,31 +1141,12 @@ export function SocialSharing({
     </>
   );
   const formatPicker = (
-    <fieldset className="flex flex-wrap gap-1">
-      <legend className="sr-only">{copy.format}</legend>
-      {formats.map(({ value, label }) => (
-        <label
-          key={value}
-          className={cn(
-            "type-label inline-flex h-[var(--control-height-compact)] cursor-pointer items-center rounded-button px-3 transition-colors",
-            "has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50",
-            format === value
-              ? "bg-secondary text-secondary-foreground"
-              : "text-muted-foreground hover:bg-muted",
-          )}
-        >
-          <input
-            type="radio"
-            name={`${ids}-format`}
-            value={value}
-            checked={format === value}
-            onChange={() => setFormat(value)}
-            className="sr-only"
-          />
-          {label}
-        </label>
-      ))}
-    </fieldset>
+    <SegmentedControl
+      label={copy.format}
+      value={format}
+      onValueChange={setFormat}
+      items={formats}
+    />
   );
   const shareMenu = (
     <DropdownMenu>
@@ -1215,7 +1198,8 @@ export function SocialSharing({
   );
   const downloadButton = (
     <Button
-      variant={acted ? "outline" : "default"}
+      // In the journey Continue is the step's one primary; on its own the download leads.
+      variant={guided || acted ? "outline" : "default"}
       onClick={() => void download()}
       disabled={!blob}
       className={fullWidth}
@@ -1268,16 +1252,16 @@ export function SocialSharing({
   return (
     <section
       aria-labelledby={`${ids}-title`}
-      className={cn("mx-auto w-full max-w-xl space-y-4", className)}
+      className={cn("w-full max-w-xl space-y-4", className)}
     >
       {heading}
       {figureEl}
       {photoNote}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+      <div className="flex flex-wrap items-center gap-2 pt-2">
         {formatPicker}
         {photoAction}
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {shareMenu}
         {downloadButton}
       </div>

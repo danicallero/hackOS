@@ -3,7 +3,8 @@
 import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
-import { timeBlockClass, timeBlockTitleClass } from "@/components/public/day-columns";
+import { PlainButton } from "@/components/common/plain-button";
+import { timeBlockClass, timeBlockTitleClass } from "@/components/common/time-grid";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { SNAP_MINUTES } from "@/lib/timeline-geometry";
@@ -72,7 +73,7 @@ export function CalendarItem({
   const startsHere = piece.span.start >= row * 1440;
   const endsHere = piece.span.end <= (row + 1) * 1440;
   return (
-    <button
+    <PlainButton
       type="button"
       data-item-id={item.id}
       className={cn(
@@ -106,6 +107,6 @@ export function CalendarItem({
       title={label}
     >
       {body}
-    </button>
+    </PlainButton>
   );
 }

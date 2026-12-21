@@ -10,9 +10,10 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { PlainButton } from "@/components/common/plain-button";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
@@ -256,38 +257,41 @@ export function GrantRulesPanel({
         </div>
       )}
 
-      <SectionCard
-        title={scopedRole ? undefined : t("grantRulesTitle")}
-        description={disabled ? t("superadminLockedDesc") : undefined}
-        bodyClassName="p-0"
-      >
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <Spinner className="size-6" />
+      <div>
+        {(!scopedRole || disabled) && (
+          <div className="space-y-1">
+            {!scopedRole && <h2 className="type-section-title">{t("grantRulesTitle")}</h2>}
+            {disabled && (
+              <p className="text-muted-foreground text-sm text-pretty">
+                {t("superadminLockedDesc")}
+              </p>
+            )}
           </div>
+        )}
+        {loading ? (
+          <SkeletonRegion>
+            <SkeletonRows rows={3} meta trailing framed />
+          </SkeletonRegion>
         ) : rules.length === 0 ? (
-          <EmptyState title={t("noGrantRulesYetTitle")} />
+          <EmptyState art="list" title={t("noGrantRulesYetTitle")} />
         ) : (
-          <ul className="divide-border divide-y">
+          <ul className="divide-border/60 border-border/60 divide-y border-y">
             {rules.map((rule) => (
-              <li
-                key={rule.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-              >
-                <button
+              <li key={rule.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <PlainButton
                   type="button"
                   className="button-interaction min-w-0 flex-1 text-left"
                   disabled={disabled}
                   onClick={() => openEdit(rule)}
                 >
-                  <p className="truncate text-sm font-medium">{ruleTriggerLabel(rule, t)}</p>
+                  <p className="truncate type-label">{ruleTriggerLabel(rule, t)}</p>
                   <p className="text-muted-foreground truncate text-xs">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}
                     {/* The role is redundant once the panel is already scoped to it. */}
                     {scopedRole ? "" : ` · ${rule.roleName}`}
                     {rule.enterpriseName ? ` · ${rule.enterpriseName}` : ""}
                   </p>
-                </button>
+                </PlainButton>
                 {!disabled && (
                   <div className="flex shrink-0 items-center gap-2">
                     <Switch
@@ -295,25 +299,24 @@ export function GrantRulesPanel({
                       onCheckedChange={(checked) => toggleEnabled(rule, checked)}
                       aria-label={t("grantRuleEnabledLabel")}
                     />
-                    <Button
-                      size="icon-sm"
+                    <IconButton
                       variant="ghost"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => setDeleteTarget(rule)}
-                      aria-label={t("deleteGrantRuleAria", {
+                      label={t("deleteGrantRuleAria", {
                         role: rule.roleName,
                         trigger: ruleTriggerLabel(rule, t),
                       })}
                     >
                       <TrashIcon aria-hidden="true" />
-                    </Button>
+                    </IconButton>
                   </div>
                 )}
               </li>
             ))}
           </ul>
         )}
-      </SectionCard>
+      </div>
 
       <Modal
         open={modalOpen}

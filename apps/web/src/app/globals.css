@@ -8,19 +8,24 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  /* Five radii, one job each; Tailwind's t-shirt radii, shadows and the spacing keys below are the only scale. */
+  --radius-*: initial;
+  --shadow-*: initial;
 
   --radius-button: var(--hackos-radius-button);
   --radius-frame: var(--hackos-radius-frame);
+  --radius-mark: 3px;
   --radius-control: var(--hackos-radius-control);
   --radius-surface: var(--hackos-radius-surface);
   --radius-overlay: var(--hackos-radius-overlay);
 
   --shadow-floating: var(--hackos-shadow-floating);
   --shadow-overlay: var(--hackos-shadow-overlay);
+
+  /* Control heights as utilities: h-control, min-h-control, size-control-xs ... */
+  --spacing-control-xs: var(--control-height-inline);
+  --spacing-control: var(--control-height-default);
+  --spacing-control-lg: var(--control-height-prominent);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -70,16 +75,34 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-shell: var(--hackos-shell);
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-overlay: var(--surface-overlay);
+  --color-surface-inset: var(--surface-inset);
+  --color-print: var(--print);
+  --color-print-dark: var(--print-dark);
+  --color-scrim: var(--scrim);
+  --color-on-scrim: var(--on-scrim);
 
   --font-sans: var(--brand-sans);
   --font-display: var(--brand-display);
   --font-mono: var(--brand-mono);
 
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
-  --animate-sidebar-group-expand: sidebar-group-expand 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-sidebar-group-collapse: sidebar-group-collapse 140ms ease-in;
-  --animate-tab-panel-in: tab-panel-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-accordion-down: accordion-down var(--motion-base) var(--ease-out);
+  --animate-accordion-up: accordion-up var(--motion-fast) var(--ease-in);
+  --animate-tab-panel-in: tab-panel-in var(--motion-base) var(--ease-out);
+  --animate-sidebar-group-expand: sidebar-group-expand var(--motion-base) var(--ease-out);
+  --animate-sidebar-group-collapse: sidebar-group-collapse var(--motion-fast) var(--ease-in);
+  --animate-progress-indeterminate: progress-indeterminate 1.4s var(--ease-out) infinite;
+  @keyframes progress-indeterminate {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(300%);
+    }
+  }
   @keyframes tab-panel-in {
     from {
       opacity: 0;
@@ -130,6 +153,45 @@
       transform: translateY(-2px);
     }
   }
+}
+
+/* One stacking scale; a component asks for a layer, never a number. */
+@utility z-raised {
+  z-index: 10;
+}
+@utility z-sticky {
+  z-index: 20;
+}
+@utility z-pinned {
+  z-index: 30;
+}
+@utility z-nav {
+  z-index: 40;
+}
+@utility z-overlay {
+  z-index: 50;
+}
+@utility z-docked {
+  z-index: 60;
+}
+
+/* Meta size without meta colour, for text that keeps its own colour. */
+@utility z-composer {
+  z-index: 70;
+}
+@utility z-drag {
+  z-index: 80;
+}
+@utility z-1 {
+  z-index: 1;
+}
+@utility z-2 {
+  z-index: 2;
+}
+
+@utility text-meta {
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-meta);
 }
 
 @layer base {
@@ -186,7 +248,6 @@
   }
 
   .type-section-title {
-    font-family: var(--font-display);
     font-size: var(--font-size-section-title);
     font-weight: var(--font-weight-section-title);
     line-height: var(--line-height-section-title);
@@ -239,7 +300,13 @@
     gap: var(--space-related);
   }
 
-  .heading-pair > h2 {
+  /* The digits' centre (0.3635 of the chip's 12 px, Inter) meets the centre of the title's
+     lowercase band (0.506 / 2 of its size, Arvo): the chip moves by the difference. */
+  .heading-pair-count {
+    translate: 0 calc(0.3635 * 0.75rem - 0.253 * var(--font-size-page-title));
+  }
+
+  .heading-pair > :is(h1, h2) {
     text-box: trim-both cap alphabetic;
   }
 
@@ -258,6 +325,16 @@
   .heading-pair > div > .type-meta {
     display: block;
     text-box: trim-both cap alphabetic;
+  }
+
+  /*
+   * docs/ui-standard.md §1 vertical rhythm: views → 16 → toolbar → 16 → content (one `--page-section-gap`).
+   * `space-y-*` spaces siblings with a zero-specificity margin, so these win
+   * wherever a page stacks its header, toolbar and content.
+   */
+  [data-slot="page-header"][data-views]:not(:last-child),
+  :has(> [data-slot="page-header"][data-views]:last-child):not(:last-child) {
+    margin-block-end: 1rem;
   }
 
   /* Grouped app routes keep their horizontal geometry when content starts scrolling. */
@@ -287,6 +364,15 @@
   ::-webkit-scrollbar-thumb:hover {
     background-color: color-mix(in oklch, var(--muted-foreground) 55%, transparent);
   }
+}
+
+/*
+ * docs/ui-standard.md §2: every control in a toolbar shares the control radius
+ * (search, filter, columns, segmented control); header and form actions keep
+ * the brand pill. Unlayered so it beats the button's own radius utility.
+ */
+:is([data-slot="list-toolbar"], [data-slot="page-toolbar"]) :is(.button, [data-slot="tabs-list"]) {
+  border-radius: var(--hackos-radius-control);
 }
 
 html[data-locale-ready="false"] body {
@@ -343,15 +429,21 @@ html[data-locale-ready="false"] body {
   text-transform: none;
 }
 
+/* The action fills the toast's width and shares its corner radius (sileo.tsx roundness). */
 [data-sileo-viewport][data-position] [data-sileo-button] {
-  align-self: flex-end;
-  min-height: var(--control-height-compact);
-  min-width: 4.5rem;
-  width: fit-content;
-  border-radius: var(--hackos-radius-control);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height-default);
+  border-radius: var(--hackos-toast-radius);
   font-family: inherit;
   font-size: var(--font-size-label);
   line-height: var(--line-height-label);
+  text-align: center;
 }
 
 [data-sileo-viewport][data-position] [data-sileo-description] {
@@ -385,7 +477,7 @@ html[data-locale-ready="false"] body {
 }
 
 [data-sileo-viewport][data-position] [data-sileo-header] {
-  padding-inline-end: calc(0.5rem + var(--control-height-compact));
+  padding-inline-end: calc(0.5rem + var(--control-height-default));
 }
 
 [data-sileo-viewport][data-position] [data-sileo-title] {
@@ -422,8 +514,8 @@ html[data-locale-ready="false"] body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-height-compact);
-  height: var(--control-height-compact);
+  width: var(--control-height-default);
+  height: var(--control-height-default);
   padding: 0;
   border: 0;
   border-radius: 999px;
@@ -433,8 +525,8 @@ html[data-locale-ready="false"] body {
   pointer-events: auto;
   opacity: 1;
   transition:
-    opacity 120ms ease,
-    background-color 120ms ease;
+    opacity var(--motion-instant) var(--ease-out),
+    background-color var(--motion-instant) var(--ease-out);
 }
 
 [data-sileo-viewport][data-position^="bottom"] [data-sileo-toast] [data-hackos-toast-close] {
@@ -453,10 +545,78 @@ html[data-locale-ready="false"] body {
   background: var(--hackos-toast-close-background-active);
 }
 
+/*
+ * docs/ui-standard.md §5: one timing for every overlay. Side panels and dialogs
+ * decelerate in over 250 ms and accelerate out in 150 ms; menus, popovers and
+ * tooltips are quicker. tw-animate-css reads `--tw-duration` and `--tw-ease`.
+ */
+:is([data-slot="sheet-content"], [data-slot="dialog-content"])[data-state="open"] {
+  --tw-duration: var(--motion-slow);
+  --tw-ease: var(--ease-out);
+}
+
+:is(
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="sheet-overlay"],
+  [data-slot="dialog-overlay"]
+)[data-state="open"] {
+  --tw-duration: var(--motion-base);
+  --tw-ease: var(--ease-out);
+}
+
+:is(
+  [data-slot="sheet-content"],
+  [data-slot="dialog-content"],
+  [data-slot="popover-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="select-content"],
+  [data-slot="tooltip-content"],
+  [data-slot="sheet-overlay"],
+  [data-slot="dialog-overlay"]
+)[data-state="closed"] {
+  --tw-duration: var(--motion-fast);
+  --tw-ease: var(--ease-in);
+}
+
+/*
+ * docs/ui-standard.md §5: content arriving after a load (cards, sections, empty
+ * states) rises into place once, on mount. `backwards` leaves no transform
+ * behind, so a fixed descendant keeps the viewport as its containing block.
+ * Sorting and filtering reuse mounted elements, so they never replay it.
+ */
+[data-enter] {
+  animation: content-enter var(--motion-base) var(--ease-out) backwards;
+}
+
+@keyframes content-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes content-enter-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-enter] {
+    animation-name: content-enter-fade;
+    animation-duration: var(--motion-instant);
+  }
+}
+
 /* The judging demo's tour glides to the next control along with its ring (H39). */
 @media (prefers-reduced-motion: no-preference) {
   [data-radix-popper-content-wrapper]:has(> [data-judging-tour][data-gliding]) {
-    transition: transform 300ms ease-out;
+    transition: transform var(--motion-slow) var(--ease-out);
   }
 }
 
@@ -479,7 +639,7 @@ html[data-locale-ready="false"] body {
   [data-hackos-toast-boundary] [data-sileo-viewport][data-position] [data-sileo-header] {
     left: auto;
     right: 0;
-    padding-inline-end: calc((0.5rem + var(--control-height-compact)) * 350px / (100vw - 2rem));
+    padding-inline-end: calc((0.5rem + var(--control-height-default)) * 350px / (100vw - 2rem));
     transform-origin: top right;
     /* biome-ignore lint/complexity/noImportantStyles: match Sileo's fixed 350px SVG coordinates on narrow screens */
     transform: scaleX(calc((100vw - 2rem) / 350px)) !important;
@@ -579,11 +739,11 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 
 ::view-transition-old(.route-exit) {
-  animation: 120ms cubic-bezier(0.16, 1, 0.3, 1) both route-fade-out;
+  animation: var(--motion-instant) var(--ease-in) both route-fade-out;
 }
 
 ::view-transition-new(.route-enter) {
-  animation: 180ms cubic-bezier(0.16, 1, 0.3, 1) both route-fade-in;
+  animation: var(--motion-base) var(--ease-out) both route-fade-in;
 }
 
 @keyframes route-fade-out {
@@ -599,13 +759,26 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/* Placeholder blocks breathe only where motion is welcome; otherwise they stay static. */
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-shimmer {
+    animation: skeleton-breathe 1.6s var(--ease-out) infinite;
+  }
+}
+
+@keyframes skeleton-breathe {
+  50% {
+    opacity: 0.5;
+  }
+}
+
 /*
- * Route skeletons stay invisible for the first 400 ms: a fast navigation lands
+ * Route skeletons stay invisible for the first 300 ms: a fast navigation lands
  * its content before anything flashes; only a slow one shows the placeholder.
  */
 .loading-delayed {
   opacity: 0;
-  animation: loading-delayed-in 150ms ease-out 400ms forwards;
+  animation: loading-delayed-in var(--motion-fast) var(--ease-out) 300ms forwards;
 }
 
 @keyframes loading-delayed-in {
@@ -662,7 +835,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 .onboarding-confetti-piece {
   animation-name: onboarding-confetti-fall;
-  animation-timing-function: ease-in;
+  animation-timing-function: var(--ease-in);
   animation-fill-mode: forwards;
 }
 @media (prefers-reduced-motion: reduce) {

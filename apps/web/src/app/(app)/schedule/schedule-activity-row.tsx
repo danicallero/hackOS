@@ -14,6 +14,7 @@ import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { StatusDot } from "@/components/common/status-dot";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -374,14 +375,14 @@ export function ActivityRow({
         );
       case "item":
         return (
-          <button
+          <PlainButton
             type="button"
             onClick={canEdit ? onOpenEdit : undefined}
             disabled={!canEdit}
             className={cn(
               "button-interaction",
               canEdit
-                ? "hover:bg-muted -mx-1 w-full rounded px-1 py-0.5 text-left disabled:cursor-default"
+                ? "hover:bg-muted -mx-1 w-full rounded-control px-1 py-0.5 text-left disabled:cursor-default"
                 : "-mx-1 w-full px-1 py-0.5 text-left",
             )}
           >
@@ -399,7 +400,7 @@ export function ActivityRow({
                 ))}
               </span>
             )}
-          </button>
+          </PlainButton>
         );
       case "owners":
         return canEdit ? (
@@ -444,7 +445,7 @@ export function ActivityRow({
           : undefined
       }
       className={cn(
-        isDragging && "z-10 opacity-60 shadow-lg",
+        isDragging && "z-raised opacity-60 shadow-overlay",
         isOver && !isDragging && "bg-muted/50",
       )}
     >
@@ -461,7 +462,6 @@ export function ActivityRow({
           <div className="flex items-center gap-0.5">
             <IconButton
               variant="ghost"
-              size="icon-sm"
               label={t("dragItemAria")}
               className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 shrink-0 cursor-grab touch-none active:cursor-grabbing"
               {...attributes}
@@ -503,7 +503,6 @@ export function ActivityRow({
           <div className="flex justify-end gap-0.5">
             <IconButton
               variant="ghost"
-              size="icon-sm"
               label={t("editItemAria")}
               data-schedule-focusable="true"
               onKeyDown={(event) => {
@@ -514,12 +513,11 @@ export function ActivityRow({
             >
               <PencilIcon className="size-4" aria-hidden="true" />
             </IconButton>
-            <IconButton variant="ghost" size="icon-sm" label={t("duplicate")} onClick={onDuplicate}>
+            <IconButton variant="ghost" label={t("duplicate")} onClick={onDuplicate}>
               <CopyIcon className="size-4" aria-hidden="true" />
             </IconButton>
             <IconButton
               variant="ghost"
-              size="icon-sm"
               label={t("deleteItemAria")}
               className="text-destructive"
               onClick={onDelete}

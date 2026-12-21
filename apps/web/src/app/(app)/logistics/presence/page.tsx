@@ -1,108 +1,19 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { CertificateIcon } from "@phosphor-icons/react/dist/csr/Certificate";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { GaugeIcon } from "@phosphor-icons/react/dist/csr/Gauge";
-import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
-import { AccessDenied } from "@/components/common/access-denied";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
-import { SectionNavigation } from "@/components/common/section-navigation";
-import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
-import { useLiveQuery } from "@/hooks/use-live-query";
-import { useLocale } from "@/lib/i18n";
-import { logisticsApi, type PresenceHours } from "@/lib/logistics";
-import { useCan } from "@/lib/session";
-import { useUrlTab } from "@/lib/url-tab";
-import { AttendanceCertificatesTab } from "./certificates-tab";
-import { HoursTab } from "./hours-tab";
-import { OverviewTab } from "./overview-tab";
-import { PeopleTab } from "./people-tab";
-import { queryLoadError } from "./shared";
+/** Kept for shared links: accreditation, presence and certificates are People views (H22-H24). */
+const VIEW_FOR_TAB: Record<string, string> = {
+  overview: "presence",
+  people: "accreditation",
+  hours: "hours",
+  certificates: "certificates",
+};
 
-const PRESENCE_TABS = ["overview", "people", "hours", "certificates"] as const;
-type PresenceTab = (typeof PRESENCE_TABS)[number];
-
-const PRESENCE_VIEWS = [
-  { tab: "overview", label: "logisticsOverview", icon: GaugeIcon },
-  { tab: "people", label: "peopleTab", icon: UsersIcon },
-  { tab: "hours", label: "presenceHoursTab", icon: ClockIcon },
-  { tab: "certificates", label: "certificates", icon: CertificateIcon },
-] as const;
-
-const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
-
-export default function PresencePage() {
-  const { t } = useLocale();
-  const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
-  const canPresence = useCan(CAPABILITIES.PRESENCE_SCAN);
-  const canManage = useCan(CAPABILITIES.PRESENCE_MANAGE);
-  const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
-  const canRecords = canAccredit || canPresence || canStats;
-  const { tab } = useUrlTab<PresenceTab>({
-    values: PRESENCE_TABS,
-    defaultValue: canRecords ? "overview" : "certificates",
-  });
-
-  const hours = useLiveQuery<PresenceHours[]>(
-    logisticsApi.presenceHours,
-    REALTIME_SCOPES.LOGISTICS,
-    PRESENCE_EVENTS,
-    { enabled: canPresence, debounceMs: 400, resourceKey: ["logistics", "presence", "hours"] },
-  );
-
-  if (!canAccredit && !canPresence && !canStats && !canManage) {
-    return <AccessDenied ask={t("presenceDeniedDesc")} />;
-  }
-
-  const allowed: Record<PresenceTab, boolean> = {
-    overview: canRecords,
-    people: canRecords,
-    hours: canPresence,
-    certificates: canManage,
-  };
-
-  return (
-    <PageLayout>
-      <div className="flex flex-col gap-(--page-section-gap)">
-        <PageHeader
-          title={t("accreditationAndPresence")}
-          nav={
-            <SectionNavigation
-              label={t("presenceSections")}
-              items={PRESENCE_VIEWS.filter((view) => allowed[view.tab]).map((view) => ({
-                href: `/logistics/presence?tab=${view.tab}`,
-                label: t(view.label),
-                icon: view.icon,
-                current: view.tab === tab,
-              }))}
-            />
-          }
-          // The certificates toolbar has its own export menu, which includes this panel.
-          secondaryActions={
-            canStats && (tab === "people" || tab === "hours") ? <PresenceExportPanel /> : undefined
-          }
-        />
-        <div className="space-y-(--page-section-gap)">
-          {tab === "certificates" && canManage && <AttendanceCertificatesTab />}
-          {tab === "overview" && canRecords && <OverviewTab />}
-          {tab === "people" && canRecords && <PeopleTab />}
-          {tab === "hours" && canPresence && (
-            <HoursTab
-              hours={hours.data ?? []}
-              loading={hours.loading}
-              hoursError={queryLoadError(
-                hours.error,
-                t,
-                t("couldNotLoadStatistics"),
-                hours.refetch,
-              )}
-            />
-          )}
-        </div>
-      </div>
-    </PageLayout>
-  );
+export default async function PresencePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
+  const { tab } = await searchParams;
+  const view = (typeof tab === "string" && VIEW_FOR_TAB[tab]) || "accreditation";
+  redirect(`/users?view=${view}`);
 }

@@ -1,15 +1,13 @@
 "use client";
 
-import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
-import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
+import { IconButton } from "@/components/common/icon-button";
+import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -40,10 +38,20 @@ type OperatorAction =
 export function QueueOperatorConsole({
   rooms,
   canOperate,
+  connected,
+  hasConnected = true,
+  toolbar,
+  above,
   onChanged,
 }: {
   rooms: RoomView[];
   canOperate: boolean;
+  connected: boolean;
+  hasConnected?: boolean;
+  /** The console's own controls at the live bar's end: search, arrival hints. */
+  toolbar?: React.ReactNode;
+  /** Rendered between the live bar and the lanes, such as an open search. */
+  above?: React.ReactNode;
   onChanged: () => void;
 }) {
   const { t } = useLocale();
@@ -51,8 +59,8 @@ export function QueueOperatorConsole({
   const activeRooms = useMemo(() => rooms.filter((room) => !room.state?.is_paused), [rooms]);
   const pausedRooms = useMemo(() => rooms.filter((room) => room.state?.is_paused), [rooms]);
   const allRows = useMemo(
-    () => sortOperatorRows(operatorRowsForRooms(activeRooms, "all")),
-    [activeRooms],
+    () => sortOperatorRows(operatorRowsForRooms([...activeRooms, ...pausedRooms], "all")),
+    [activeRooms, pausedRooms],
   );
   const matchingEntryIds = useMemo(() => new Set(allRows.map((row) => row.entry.id)), [allRows]);
   const runAction = async (
@@ -114,23 +122,52 @@ export function QueueOperatorConsole({
     }
   };
 
+  const figures = [
+    {
+      id: "rooms",
+      label: t("queueRoomsActiveOf", { active: activeRooms.length, total: rooms.length }),
+    },
+    {
+      id: "door",
+      label: t("judgingAtDoor"),
+      value: rooms.reduce((n, room) => n + room.called.length, 0),
+    },
+    { id: "queue", label: t("judgingQueue"), value: queuedTeams(rooms) },
+  ];
+
   return (
-    <div className="space-y-5">
-      {activeRooms.length === 0 ? (
-        <EmptyState
-          title={t("queueAllRoomsPaused")}
-          description={t("queueTeamsInQueue", { count: queuedTeams(rooms) })}
-          action={
-            <Button asChild>
-              <Link href="/judging">{t("queueGoToRooms")}</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <div className="grid gap-5 lg:grid-cols-3">
+    <div className="flex flex-col gap-6">
+      <LiveBar
+        className="flex-wrap"
+        connected={connected}
+        hasConnected={hasConnected}
+        action={toolbar}
+      >
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+          {figures.map((figure) =>
+            figure.value === undefined ? (
+              <span key={figure.id} data-figure={figure.id} className="font-semibold tabular-nums">
+                {figure.label}
+              </span>
+            ) : (
+              <span
+                key={figure.id}
+                data-figure={figure.id}
+                className="inline-flex items-baseline gap-1.5 whitespace-nowrap"
+              >
+                <span className="text-muted-foreground">{figure.label}</span>
+                <span className="font-semibold tabular-nums">{figure.value}</span>
+              </span>
+            ),
+          )}
+        </div>
+      </LiveBar>
+      {above}
+      {activeRooms.length > 0 && (
+        <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
+          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
             {activeRooms.map((room) => (
-              <RoomOperatorCard
+              <RoomLane
                 key={room.room.id}
                 room={room}
                 matchingEntryIds={matchingEntryIds}
@@ -141,38 +178,43 @@ export function QueueOperatorConsole({
               />
             ))}
           </div>
-          {pausedRooms.length > 0 && <PausedRoomsLine rooms={pausedRooms} />}
-        </>
+        </LaneSection>
+      )}
+      {pausedRooms.length > 0 && (
+        <LaneSection
+          title={t("roomStatePaused")}
+          count={pausedRooms.length}
+          headingLevel={2}
+          action={
+            <Button variant="outline" size="xs" asChild>
+              <Link href="/judging">{t("queueOpenJudgingDesk")}</Link>
+            </Button>
+          }
+        >
+          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
+            {pausedRooms.map((room) => (
+              <RoomLane
+                key={room.room.id}
+                room={room}
+                matchingEntryIds={matchingEntryIds}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={runAction}
+                t={t}
+              />
+            ))}
+          </div>
+        </LaneSection>
       )}
     </div>
   );
 }
 
-/** Rooms start paused, so one never opened must stay visible beside the active ones (H35, #1675). */
-function PausedRoomsLine({ rooms }: { rooms: RoomView[] }) {
-  const { t, language } = useLocale();
-  const names = new Intl.ListFormat(language, { type: "conjunction" }).format(
-    rooms.map((room) => room.room.name),
-  );
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-control border px-4 py-3">
-      <div className="flex min-w-0 items-center gap-3">
-        <PauseIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
-        <p className="flex min-w-0 flex-wrap gap-x-3 text-sm">
-          <span className="font-medium">{t("queuePausedRoomNames", { rooms: names })}</span>
-          <span className="text-muted-foreground">
-            {t("queueTeamsInQueue", { count: queuedTeams(rooms) })}
-          </span>
-        </p>
-      </div>
-      <Button variant="outline" size="sm" asChild>
-        <Link href="/judging">{t("queueGoToRooms")}</Link>
-      </Button>
-    </div>
-  );
-}
-
-function RoomOperatorCard({
+/**
+ * One room as a T6 lane: its door, then its queue. Rooms start paused, so a
+ * room never opened stays on the board beside the active ones (H35, #1675).
+ */
+function RoomLane({
   room,
   matchingEntryIds,
   canOperate,
@@ -188,124 +230,101 @@ function RoomOperatorCard({
   t: Translate;
 }) {
   const { language } = useLocale();
+  const paused = Boolean(room.state?.is_paused);
   const called = room.called.filter((entry) => matchingEntryIds.has(entry.id));
-  const next = room.next.find((entry) => matchingEntryIds.has(entry.id));
+  const queued = room.next.filter((entry) => matchingEntryIds.has(entry.id));
   const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
 
   return (
-    <SectionCard
-      title={room.room.name}
-      icon={DoorOpenIcon}
-      action={<span className="text-muted-foreground text-sm font-medium">{queueName}</span>}
-      bodyClassName="p-0"
-    >
-      <div className="border-b px-4 py-3.5 sm:px-5">
-        <h3 className="type-subheading mb-3">{t("queueWaitingRoomTeams")}</h3>
-        {called.length > 0 ? (
-          <div className="space-y-2">
-            {called.map((entry, index) => (
-              <CalledTeamRow
-                key={entry.id}
+    <section data-room={room.room.id} aria-label={room.room.name} className="min-w-0">
+      <div className="flex min-h-12 items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-base leading-6 font-semibold" title={room.room.name}>
+            {room.room.name}
+          </h3>
+          <p className="text-muted-foreground truncate text-meta leading-5" title={queueName}>
+            {queueName}
+          </p>
+        </div>
+      </div>
+      <Lane className="mt-2">
+        <LaneSection title={t("judgingAtDoor")} count={called.length} headingLevel={4}>
+          <LaneRows
+            entries={called}
+            render={(entry) => (
+              <CalledTeamActions
                 entry={entry}
-                number={index + 1}
                 room={room}
                 canOperate={canOperate}
                 busy={busy}
                 onAction={onAction}
                 t={t}
               />
-            ))}
-          </div>
-        ) : (
-          <p className="text-muted-foreground rounded-control bg-muted/40 px-3 py-3 text-sm">
-            {t("queueNoWaitingRoomTeams")}
-          </p>
-        )}
-      </div>
-
-      <div className="px-4 py-3.5 sm:px-5">
-        <h3 className="type-subheading mb-3">{t("queueNextTeams")}</h3>
-        {next ? (
-          <div className="rounded-control border">
-            <WaitingTeamRow
-              entry={next}
-              room={room}
-              canOperate={canOperate}
-              busy={busy}
-              onAction={onAction}
-              t={t}
-            />
-          </div>
-        ) : (
-          <p className="text-muted-foreground rounded-control border px-3 py-3 text-sm">
-            {t("noWaitingTeam")}
-          </p>
-        )}
-      </div>
-    </SectionCard>
+            )}
+          />
+        </LaneSection>
+        <LaneSection title={t("nextInQueue")} count={queued.length} headingLevel={4}>
+          <LaneRows
+            numbered
+            entries={queued}
+            render={(entry) => (
+              <QueueEntryMenu
+                entry={entry}
+                roomId={room.room.id}
+                canOperate={canOperate}
+                busy={busy}
+                onAction={onAction}
+                t={t}
+                includeManualCall={!paused}
+                includeNotify={false}
+              />
+            )}
+          />
+        </LaneSection>
+      </Lane>
+    </section>
   );
 }
 
-function CalledTeamRow({
-  entry,
-  number,
-  room,
-  canOperate,
-  busy,
-  onAction,
-  t,
+/** The rows of a lane section, as on the judging desk: one line per team, actions at the end. */
+function LaneRows({
+  entries,
+  numbered = false,
+  render,
 }: {
-  entry: QueueEntry;
-  number: number;
-  room: RoomView;
-  canOperate: boolean;
-  busy: string | null;
-  onAction: (entry: QueueEntry, action: OperatorAction, roomId?: number) => Promise<void>;
-  t: Translate;
+  entries: QueueEntry[];
+  numbered?: boolean;
+  render: (entry: QueueEntry) => React.ReactNode;
 }) {
-  const name = entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
-  const busyAction = (action: OperatorAction) => busy === `${action}-${entry.id}`;
+  const { t } = useLocale();
+  if (entries.length === 0) {
+    return <p className="text-muted-foreground py-3 text-sm">{t("judgingNoTeams")}</p>;
+  }
   return (
-    <div className="relative rounded-control border bg-background px-3 py-3">
-      <div className="flex min-w-0 items-start gap-3 pr-8">
-        <span className="text-muted-foreground w-5 shrink-0 pt-0.5 text-right text-sm tabular-nums">
-          {number}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="min-w-0 truncate text-sm font-medium" title={name}>
-            {name}
-          </p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={!canOperate || busyAction("remind-waiting")}
-              loading={busyAction("remind-waiting")}
-              onClick={() => void onAction(entry, "remind-waiting")}
-            >
-              <BellRingingIcon aria-hidden="true" className="size-3.5" />
-              {t("queueRemindWaiting")}
-            </Button>
-          </div>
-        </div>
-      </div>
-      <div className="absolute top-3 right-3">
-        <QueueEntryMenu
-          entry={entry}
-          roomId={room.room.id}
-          canOperate={canOperate}
-          busy={busy}
-          onAction={onAction}
-          t={t}
-          includeManualCall={false}
-          includeNotify
-        />
-      </div>
-    </div>
+    <ul className="divide-y divide-border/60">
+      {entries.map((entry, index) => {
+        const name = entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
+        return (
+          <li key={entry.id} className="py-2.5">
+            <div className="flex min-h-8 items-center justify-between gap-3">
+              <p className="min-w-0 truncate type-label" title={name}>
+                {numbered && (
+                  <span className="text-muted-foreground mr-2 tabular-nums">
+                    {entry.position ?? index + 1}
+                  </span>
+                )}
+                {name}
+              </p>
+              <div className="flex shrink-0 items-center gap-1">{render(entry)}</div>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
-function WaitingTeamRow({
+function CalledTeamActions({
   entry,
   room,
   canOperate,
@@ -320,25 +339,29 @@ function WaitingTeamRow({
   onAction: (entry: QueueEntry, action: OperatorAction, roomId?: number) => Promise<void>;
   t: Translate;
 }) {
-  const name = entry.repo_name ?? t("repoNumber", { id: entry.repo_id });
+  const reminding = busy === `remind-waiting-${entry.id}`;
   return (
-    <div className="relative px-3 py-2.5">
-      <p className="min-w-0 truncate pr-8 text-sm" title={name}>
-        {name}
-      </p>
-      <div className="absolute top-2.5 right-3">
-        <QueueEntryMenu
-          entry={entry}
-          roomId={room.room.id}
-          canOperate={canOperate}
-          busy={busy}
-          onAction={onAction}
-          t={t}
-          includeManualCall
-          includeNotify={false}
-        />
-      </div>
-    </div>
+    <>
+      <Button
+        variant="outline"
+        size="xs"
+        disabled={!canOperate || reminding}
+        loading={reminding}
+        onClick={() => void onAction(entry, "remind-waiting")}
+      >
+        {t("queueRemindWaiting")}
+      </Button>
+      <QueueEntryMenu
+        entry={entry}
+        roomId={room.room.id}
+        canOperate={canOperate}
+        busy={busy}
+        onAction={onAction}
+        t={t}
+        includeManualCall={false}
+        includeNotify
+      />
+    </>
   );
 }
 
@@ -365,9 +388,9 @@ function QueueEntryMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon-xs" disabled={disabled} aria-label={t("moreActions")}>
-          <DotsThreeIcon aria-hidden="true" className="size-3.5" />
-        </Button>
+        <IconButton variant="ghost" size="icon-xs" disabled={disabled} label={t("moreActions")}>
+          <DotsThreeIcon aria-hidden="true" weight="bold" />
+        </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {includeNotify && (

@@ -12,6 +12,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId, useRef } from "react";
 import { flushSync } from "react-dom";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { LibraryManager } from "@/components/common/library-manager";
 import {
@@ -118,18 +119,17 @@ export function FieldEditor({
       ref={active ? expandedHeaderRef : undefined}
       className={cn(
         "flex items-center gap-1 rounded-control py-1",
-        active && "bg-card sticky top-2 z-10 border-b border-border/60",
+        active && "bg-card sticky top-2 z-raised border-b border-border/60",
       )}
     >
       {dragHandle}
       <FieldKindIcon kind={field.kind} className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 wrap-break-word px-1 text-sm font-medium">
+      <span className="min-w-0 flex-1 wrap-break-word px-1 type-label">
         {active ? fieldKindLabel(field.kind, t) : field.label[primaryLocale] || field.key}
       </span>
       <IconButton
         type="button"
         variant="ghost"
-        size="icon-sm"
         label={t("moveUp")}
         disabled={index === 0}
         onClick={(e) => {
@@ -142,7 +142,6 @@ export function FieldEditor({
       <IconButton
         type="button"
         variant="ghost"
-        size="icon-sm"
         label={t("moveDown")}
         disabled={index === count - 1}
         onClick={(e) => {
@@ -156,7 +155,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={`${t("edit")}: ${field.label[primaryLocale] || field.key}`}
           onClick={() => changeActivePreservingPosition(onActivate, cardRef.current)}
         >
@@ -167,7 +165,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={t("collapseQuestion")}
           onClick={(event) => {
             event.stopPropagation();
@@ -368,9 +365,7 @@ export function FieldEditor({
       )}
 
       <details className="border-t pt-4">
-        <summary className="cursor-pointer text-sm font-medium">
-          {t("advancedFieldSettings")}
-        </summary>
+        <summary className="cursor-pointer type-label">{t("advancedFieldSettings")}</summary>
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
@@ -467,9 +462,9 @@ export function FieldEditor({
               </div>
               {field.retention_mode === "anonymous_audit" && (
                 <>
-                  <p role="alert" className="text-destructive text-pretty text-sm">
+                  <FieldError className="pb-0 text-pretty">
                     {t("anonymousAuditRetentionWarning")}
-                  </p>
+                  </FieldError>
                   <div className="space-y-1.5">
                     <Label htmlFor={`audit-dimension-${uid}`}>
                       {t("anonymousAuditDimensionLabel")}
@@ -625,7 +620,7 @@ export function FieldEditor({
 
         {field.kind === FILE_KIND && (
           <div className="border-t pt-4">
-            <p className="text-sm font-medium">{t("fileRestrictions")}</p>
+            <p className="type-label">{t("fileRestrictions")}</p>
             <div className="mt-3">
               <FileRestrictionsEditor field={field} onChange={onChange} projectMode={projectMode} />
             </div>
@@ -639,7 +634,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={t("duplicateQuestion")}
           onClick={onDuplicate}
         >
@@ -648,7 +642,6 @@ export function FieldEditor({
         <IconButton
           type="button"
           variant="ghost"
-          size="icon-sm"
           label={t("remove")}
           className="text-destructive"
           onClick={onRemove}
@@ -657,13 +650,7 @@ export function FieldEditor({
         </IconButton>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              label={t("moreOptions")}
-              className="ml-auto"
-            >
+            <IconButton type="button" variant="ghost" label={t("moreOptions")} className="ml-auto">
               <DotsThreeVerticalIcon className="size-4" aria-hidden="true" />
             </IconButton>
           </DropdownMenuTrigger>

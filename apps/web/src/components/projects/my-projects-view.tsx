@@ -7,10 +7,10 @@ import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -123,9 +123,13 @@ export function MyProjectsView() {
           }}
         />
       )}
-      {!projects && !error && <Spinner />}
+      {!projects && !error && (
+        <SkeletonRegion>
+          <SkeletonRows rows={2} meta />
+        </SkeletonRegion>
+      )}
       {invites.length > 0 && (
-        <SectionCard title={t("pendingInvitesTitle")} variant="plain">
+        <PageSection prominent title={t("pendingInvitesTitle")}>
           <ul className="divide-y divide-border/60">
             {invites.map((invite) => (
               <li
@@ -148,13 +152,13 @@ export function MyProjectsView() {
               </li>
             ))}
           </ul>
-        </SectionCard>
+        </PageSection>
       )}
       {projects?.length === 0 && (
         <EmptyState
-          framed
+          art="folder"
           title={t("myProjectsEmptyTitle")}
-          description={[t("myProjectsEmptyDescription"), creationHold].filter(Boolean).join(" ")}
+          description={creationHold || undefined}
         />
       )}
       {projects && projects.length > 0 && (

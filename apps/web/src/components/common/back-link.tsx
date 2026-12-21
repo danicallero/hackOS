@@ -13,10 +13,12 @@ export function BackLink({
   href,
   label,
   className,
+  useOrigin = true,
 }: {
   href: string;
   label: string;
   className?: string;
+  useOrigin?: boolean;
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -25,7 +27,9 @@ export function BackLink({
   const previousPath = previous?.url.split("?")[0];
   const samePage = typeof window !== "undefined" && previousPath === window.location.pathname;
   const origin =
-    previous && !samePage && (previous.label || previousPath === parentPath) ? previous : null;
+    useOrigin && previous && !samePage && (previous.label || previousPath === parentPath)
+      ? previous
+      : null;
   const targetHref = origin?.url ?? href;
   const targetLabel = origin?.label ?? label;
 
@@ -49,15 +53,14 @@ export function BackLink({
       onClick={onClick}
       data-back-link=""
       aria-label={t("backToParent", { name: targetLabel })}
+      title={targetLabel}
       className={cn(
-        // Padding gives the hover fill room around the text; the matching
-        // negative margin keeps the arrow aligned with the page title.
-        "button-interaction type-meta -mx-2 -my-1 inline-flex items-center gap-1 rounded-md px-2 py-1 transition-colors hover:text-foreground",
+        // docs/ui-standard.md §3: an arrow at the start of the title row; the parent's name is its label.
+        "button-interaction inline-flex size-control shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
         className,
       )}
     >
-      <ArrowLeftIcon aria-hidden="true" className="size-4" />
-      {targetLabel}
+      <ArrowLeftIcon aria-hidden="true" className="size-5" />
     </Link>
   );
 }

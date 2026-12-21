@@ -51,7 +51,6 @@ export function ValidationEditor({
         onChange={(e) =>
           onChange({ [key]: e.target.value ? Number(e.target.value) : undefined, ...extra })
         }
-        size="sm"
       />
     </div>
   );
@@ -69,7 +68,6 @@ export function ValidationEditor({
             error_message: { ...(v.error_message ?? EMPTY_I18N), [primaryLocale]: e.target.value },
           })
         }
-        size="sm"
       />
     </div>
   );
@@ -104,7 +102,7 @@ export function ValidationEditor({
     const needsTextValue = v.text_condition === "contains" || v.text_condition === "not_contains";
 
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         <div className="space-y-1.5">
           <Label htmlFor={`validation-${uid}-category`} className="text-xs">
             {t("validationCategoryLabel")}
@@ -113,7 +111,7 @@ export function ValidationEditor({
             value={category}
             onValueChange={(val) => setCategory(val as TextValidationCategory)}
           >
-            <SelectTrigger id={`validation-${uid}-category`} size="sm" className="w-full">
+            <SelectTrigger id={`validation-${uid}-category`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -142,7 +140,7 @@ export function ValidationEditor({
                   })
                 }
               >
-                <SelectTrigger id={`validation-${uid}-condition`} size="sm" className="w-full">
+                <SelectTrigger id={`validation-${uid}-condition`} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -162,7 +160,6 @@ export function ValidationEditor({
                   id={`validation-${uid}-text-value`}
                   value={v.text_value ?? ""}
                   onChange={(e) => onChange({ text_value: e.target.value })}
-                  size="sm"
                 />
               </div>
             )}
@@ -185,7 +182,6 @@ export function ValidationEditor({
               id={`validation-${uid}-pattern`}
               value={v.pattern ?? ""}
               onChange={(e) => onChange({ pattern: e.target.value })}
-              size="sm"
             />
           </div>
         )}
@@ -210,7 +206,7 @@ export function ValidationEditor({
     };
 
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor={`validation-${uid}-select-condition`} className="text-xs">
@@ -220,7 +216,7 @@ export function ValidationEditor({
               value={condition}
               onValueChange={(c) => setCondition(c as SelectCountCondition, count)}
             >
-              <SelectTrigger id={`validation-${uid}-select-condition`} size="sm" className="w-full">
+              <SelectTrigger id={`validation-${uid}-select-condition`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -237,7 +233,6 @@ export function ValidationEditor({
             <Input
               id={`validation-${uid}-count`}
               type="number"
-              size="sm"
               value={count ?? ""}
               onChange={(e) =>
                 setCondition(condition, e.target.value ? Number(e.target.value) : undefined)
@@ -252,7 +247,7 @@ export function ValidationEditor({
 
   if (field.kind === "birth_year") {
     return (
-      <div className="space-y-3 border-t pt-4">
+      <div className="space-y-3">
         {numberField(t("minAgeLabel"), "min_age")}
         {errorMessageField}
       </div>
@@ -260,7 +255,7 @@ export function ValidationEditor({
   }
 
   return (
-    <div className="space-y-3 border-t pt-4">
+    <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         {numberField(t("minValueLabel"), "min")}
         {numberField(t("maxValueLabel"), "max")}

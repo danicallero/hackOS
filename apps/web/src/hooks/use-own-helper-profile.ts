@@ -9,7 +9,7 @@ import { api } from "@/lib/api";
  * key, so a save in My profile updates the public profile form and help desk
  * navigation.
  */
-export function useHelperProfileOf(subjectId?: number) {
+export function useHelperProfileOf(subjectId?: number, enabled = true) {
   return useServerResource(
     subjectId === undefined ? ["helpdesk", "own-profile"] : ["helpdesk", "profile-of", subjectId],
     (signal) =>
@@ -19,6 +19,7 @@ export function useHelperProfileOf(subjectId?: number) {
           : `/api/users/${subjectId}/helper-profile`,
         { signal },
       ),
+    { enabled },
   );
 }
 

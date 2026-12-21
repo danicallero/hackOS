@@ -1,0 +1,291 @@
+#!/usr/bin/env node
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import ts from "typescript";
+
+const roots = ["apps/web/src/app", "apps/web/src/components"];
+const primitives = new Set([
+  "page-header.tsx",
+  "list-toolbar.tsx",
+  "data-table.tsx",
+  "page-section.tsx",
+  "form-rows.tsx",
+  "status-badge.tsx",
+  "empty-state.tsx",
+  "icon-button.tsx",
+  "search-field.tsx",
+  "segmented-control.tsx",
+  "underline-nav.tsx",
+  "modal.tsx",
+  "side-panel-editor.tsx",
+  "table-add-row.tsx",
+]);
+// The design-system reference documents primitives themselves: its token and props tables are
+// reference tables.
+const docSite = "apps/web/src/app/(public)/design-system/";
+const tableGrids = [
+  docSite,
+  "apps/web/src/app/(app)/schedule/",
+  "apps/web/src/components/logistics/rsvp-matrix.tsx",
+];
+// docs/ui-standard.md §3: list rows only read. These grids are edited in place by design (T4, T7).
+const editableGrids = [
+  ...tableGrids,
+  "apps/web/src/app/(app)/settings/libraries/library-table.tsx",
+];
+const cellControl =
+  /^(?:Select|SelectTrigger|Switch|Input|Textarea|Checkbox|InlineSelectCell|InlineTextCell|input|select|textarea)$/;
+// Design-token guardrail: classes that bypass the token scale (docs/DESIGN.md § Tokens).
+// The TV wall display scales in em on its own canvas and the design-system docs
+// demonstrate raw values on purpose, so both are exempt.
+const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)/design-system/"];
+const tokenRules = [
+  [
+    /^z-(?:[3-9]\d*|\d{2,}|\[.+\])$/,
+    "z-index outside the scale (z-raised/sticky/pinned/nav/overlay/docked)",
+  ],
+  [/^text-\[[\d.]+(?:px|rem)\]$/, "arbitrary text size (type-* or text-xs/meta)"],
+  [
+    /^rounded(?:-(?:xs|sm|md|lg|xl|2xl|3xl|t|b|l|r|tl|tr|bl|br)(?:-(?:xs|sm|md|lg|xl|2xl))?)?$/,
+    "generic radius (rounded-control/surface/overlay/frame)",
+  ],
+  [/^rounded(?:-[a-z]{1,2})?-\[.+\]$/, "arbitrary radius"],
+  [/^shadow(?:-(?:xs|sm|md|lg|xl|2xl))?$/, "generic shadow (shadow-floating/overlay)"],
+  [/^h-\[var\(--control-height-.+\)\]$/, "control height (h-control/-xs/-lg)"],
+  [
+    /^(?:bg|text|border|ring|fill|stroke)-(?:black|white|(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d+)(?:\/\d+)?$/,
+    "palette colour (use a token)",
+  ],
+  [
+    /^(?:bg|text|border|ring|fill|stroke|from|via|to)-[\w-]+\/(?!(?:0|5|10|20|30|40|50|60|70|80|90|100)$)\d+$/,
+    "opacity outside 5/10…90",
+  ],
+];
+// Native elements that have a shared component. Only the shared component itself (components/ui,
+// the primitives above, these files) and the design-system docs may render them directly.
+const nativeAllowed = new Set([
+  "apps/web/src/components/common/spinner.tsx",
+  "apps/web/src/components/common/shortcut-hint.tsx",
+  "apps/web/src/components/common/plain-button.tsx",
+]);
+// Input types without a shared text control: choices, files and the hidden carrier.
+const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
+// docs/DESIGN.md §4b: a placeholder takes its height from the real component's constant, in
+// components/common/skeletons.tsx, never from a number chosen at the call site.
+const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
+const violations = [];
+function walk(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (path !== "apps/web/src/components/ui") walk(path);
+    } else if (
+      /\.[jt]sx?$/.test(path) &&
+      !/\.(?:test|spec)\.[jt]sx?$/.test(path) &&
+      !(path.startsWith("apps/web/src/components/common/") && primitives.has(entry.name))
+    )
+      scan(path);
+  }
+}
+function scan(file) {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const report = (node, rule) => {
+    const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+    violations.push(`${file}:${line}: ${rule}`);
+  };
+  const editable = editableGrids.some((path) => file.startsWith(path));
+  /** The `cell` renderer of a column definition the node sits in, if any. */
+  const inCell = (node) => {
+    for (let parent = node.parent; parent; parent = parent.parent)
+      if (
+        ts.isPropertyAssignment(parent) &&
+        parent.name.getText(source) === "cell" &&
+        ts.isObjectLiteralExpression(parent.parent)
+      )
+        return true;
+    return false;
+  };
+  function visit(node) {
+    if (
+      !editable &&
+      ts.isPropertyAssignment(node) &&
+      node.name.getText(source) === "editable" &&
+      node.initializer.kind === ts.SyntaxKind.TrueKeyword
+    )
+      report(node, "editable table column");
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+      const name = node.moduleSpecifier.text;
+      if (/\/(?:section-card|ui\/card|ui\/badge|ui\/dialog)$/.test(name))
+        report(node, "banned component import");
+      if (/\/ui\/table$/.test(name) && !tableGrids.some((path) => file.startsWith(path)))
+        report(node, "raw table import");
+    }
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName.getText(source);
+      const attrs = node.attributes.properties;
+      const has = (name) =>
+        attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+      if (!tokenExempt.some((path) => file.startsWith(path)) && !nativeAllowed.has(file)) {
+        const attr = (name) =>
+          attrs.find((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+        const literal = (name) => {
+          const initializer = attr(name)?.initializer;
+          return initializer && ts.isStringLiteral(initializer) ? initializer.text : undefined;
+        };
+        if (tag === "input") {
+          // A spread (dropzone props) carries its own type.
+          const spread = attrs.some(ts.isJsxSpreadAttribute);
+          if (!spread && !nativeInputTypes.test(literal("type") ?? ""))
+            report(node, "raw text input (Input, SearchField, PasswordInput, DateTimeInput)");
+        }
+        if (tag === "textarea") report(node, "raw textarea (Textarea)");
+        if (tag === "select") report(node, "raw select (Select)");
+        if (tag === "kbd") report(node, "raw kbd (ShortcutKbd)");
+        if (tag === "button" && !has("hidden")) report(node, "raw button (Button, IconButton)");
+        if (
+          tag === "p" &&
+          literal("role") === "alert" &&
+          /text-destructive/.test(literal("className") ?? "")
+        )
+          report(node, "inline error text (FieldError)");
+      }
+      if (tag === "Skeleton" && file !== skeletonOwner && !file.startsWith(docSite)) {
+        const className = attrs.find(
+          (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className",
+        );
+        if (className && /(?:^|[\s"'`:])h-\d/.test(className.getText(source)))
+          report(node, "raw Skeleton height (components/common/skeletons.tsx)");
+      }
+      if (tag === "table" && !tableGrids.some((path) => file.startsWith(path)))
+        report(node, "raw table");
+      if (/^CaretRight(?:Icon)?$/.test(tag) && inCell(node)) report(node, "chevron in table cell");
+      if (!editable && cellControl.test(tag) && inCell(node))
+        report(node, "form control in table cell");
+      if (tag === "DataTable" && has("searchable")) report(node, "DataTable searchable");
+      if (tag === "PageHeader" && has("actions")) report(node, "PageHeader actions");
+      // docs/ui-standard.md §3: UnderlineNav is the only view switcher.
+      if (tag === "SectionNavigation") report(node, "SectionNavigation pills");
+      if (
+        tag === "ActionGroup" &&
+        attrs.some((a) => ts.isJsxAttribute(a) && a.getText(source) === 'role="navigation"')
+      )
+        report(node, "pill navigation (use UnderlineNav)");
+      if (tag === "SegmentedControl" && ts.isJsxElement(node.parent)) {
+        const options = node.parent.children.filter(
+          (child) =>
+            (ts.isJsxElement(child) || ts.isJsxSelfClosingElement(child)) &&
+            (ts.isJsxElement(child) ? child.openingElement : child).tagName.getText(source) ===
+              "TabsTrigger",
+        );
+        const mapped = node.parent.children.some(
+          (child) => ts.isJsxExpression(child) && /\.map\(/.test(child.getText(source)),
+        );
+        if (
+          options.length > 4 ||
+          /<Link\b|href=/.test(node.parent.getText(source)) ||
+          (mapped && /href/.test(node.parent.getText(source)))
+        )
+          report(node, "SegmentedControl used as navigation");
+      }
+      const children = ts.isJsxElement(node.parent)
+        ? node.parent.children.filter((child) => !ts.isJsxText(child) || child.text.trim())
+        : [];
+      // `asChild` renders its one child as the control: a link with a text label is not icon-only.
+      const labelledSlot =
+        has("asChild") &&
+        children.length === 1 &&
+        ts.isJsxElement(children[0]) &&
+        children[0].children.some(
+          (child) => (ts.isJsxText(child) && child.text.trim()) || ts.isJsxExpression(child),
+        );
+      const iconOnly =
+        !labelledSlot &&
+        children.length === 1 &&
+        (ts.isJsxSelfClosingElement(children[0]) || ts.isJsxElement(children[0])) &&
+        /^[A-Z]/.test(
+          (ts.isJsxElement(children[0]) ? children[0].openingElement : children[0]).tagName.getText(
+            source,
+          ),
+        );
+      if (
+        tag === "Button" &&
+        (iconOnly ||
+          has("aria-label") ||
+          attrs.some(
+            (a) =>
+              ts.isJsxAttribute(a) &&
+              a.name.getText(source) === "size" &&
+              /icon/.test(a.getText(source)),
+          ))
+      )
+        report(node, "icon-only Button");
+      if (
+        /^(?:Button|IconButton|Input|SelectTrigger|SearchField|button|input|select)$/.test(tag) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "className" &&
+            /(?:^|[\s"'`:(])(?:h-(?:7|8|9|10)|size-(?:7|8))(?![\w-])/.test(a.getText(source)),
+        )
+      )
+        report(node, "control height utility");
+    }
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "nav" &&
+      /<SegmentedControl\b/.test(node.getText(source))
+    )
+      report(node, "segmented control as page views (use UnderlineNav)");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      !nativeAllowed.has(file) &&
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)) &&
+      /(?:^|[\s:])animate-spin\b/.test(node.text)
+    )
+      report(node, "hand-rolled spinner (Spinner)");
+    if (
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)) &&
+      /(?:^|[\s:])(?:duration|ease)-(?!\(--(?:motion|ease)-)[\w[\].-]+/.test(node.text)
+    )
+      report(node, "motion utility");
+    if (
+      !tokenExempt.some((path) => file.startsWith(path)) &&
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)) &&
+      /\s|^[a-z-]+/.test(node.text) &&
+      node.text.length < 600
+    ) {
+      for (const word of node.text.split(/\s+/)) {
+        const utility = word
+          .replace(/^(?:[\w-]+|\[[^\]]+\]):+/, "")
+          .replace(/^(?:[\w@[\]&>*().:=-]+:)+/, "");
+        const rule = tokenRules.find(([pattern]) => pattern.test(utility));
+        if (rule) report(node, rule[1]);
+      }
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+}
+for (const root of roots) walk(root);
+const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
+for (const entry of current) console.error(entry);
+if (current.length) process.exitCode = 1;
+else console.log("Pattern guard passed.");

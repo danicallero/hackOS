@@ -62,7 +62,7 @@ export function RepresentativeInvites({
   }
   return (
     <>
-      <Button type="button" variant="link" size="sm" className="px-0" onClick={() => setOpen(true)}>
+      <Button type="button" variant="link" onClick={() => setOpen(true)}>
         {t("inviteLink")}
       </Button>
       <Modal open={open} onOpenChange={setOpen} title={t("inviteLink")} size="sm">
@@ -91,7 +91,6 @@ export function RepresentativeInvites({
                   <Button
                     type="button"
                     variant="outline"
-                    size="sm"
                     onClick={() =>
                       void copy(`${window.location.origin}/claim-account?token=${link.token}`)
                     }
@@ -101,7 +100,6 @@ export function RepresentativeInvites({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     disabled={busy}
                     onClick={() => void withdraw(link.id)}
                   >

@@ -4,6 +4,7 @@ import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect } from "react";
+import { FieldError } from "@/components/common/form-rows";
 import { Spinner } from "@/components/common/spinner";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { usePhotoUpload } from "@/components/profile/use-photo-upload";
@@ -19,7 +20,7 @@ import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 const BADGE = cn(
-  "bg-background text-foreground border-border absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border shadow-xs outline-none",
+  "bg-background text-foreground border-border absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border shadow-floating outline-none",
   "hover:bg-muted focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   "disabled:cursor-progress disabled:opacity-70",
 );
@@ -119,11 +120,7 @@ export function ProfilePhoto({
           </label>
         )}
       </div>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="pb-0">{error}</FieldError>}
     </fieldset>
   );
 }

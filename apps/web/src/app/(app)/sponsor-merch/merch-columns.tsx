@@ -54,7 +54,8 @@ export function merchColumns(
       id: "location",
       label: t("merchLocation"),
       width: "w-36",
-      cell: (row, { writable, grid }) =>
+      cell: (row) => tag(row.location),
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineSelectCell
             {...editor(grid, row)}
@@ -74,7 +75,7 @@ export function merchColumns(
           value={draft.location}
           onValueChange={(location) => patch({ location: location as Location })}
         >
-          <SelectTrigger size="sm" className="w-full" aria-label={t("merchLocation")}>
+          <SelectTrigger className="w-full" aria-label={t("merchLocation")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -90,8 +91,10 @@ export function merchColumns(
     {
       id: "item",
       label: t("merchItem"),
+      name: true,
       width: "w-[24%]",
-      cell: (row, { writable, grid }) =>
+      cell: (row) => <span className="block truncate font-medium">{row.item}</span>,
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}
@@ -111,7 +114,6 @@ export function merchColumns(
         ),
       draft: ({ draft, patch, onKeyDown, autoFocusId }) => (
         <Input
-          size="sm"
           autoFocus
           id={autoFocusId}
           maxLength={500}
@@ -126,7 +128,9 @@ export function merchColumns(
     {
       id: "observations",
       label: t("merchObservations"),
-      cell: (row, { writable, grid }) =>
+      attribute: (row) => row.observations || null,
+      cell: (row) => <span className="block truncate">{row.observations}</span>,
+      detail: (row, { writable, grid }) =>
         writable ? (
           <InlineTextCell
             {...editor(grid, row)}
@@ -146,7 +150,7 @@ export function merchColumns(
         <Textarea
           rows={1}
           maxLength={5000}
-          className="min-h-[var(--control-height-compact)] py-1"
+          className="min-h-control py-1"
           aria-label={t("merchObservations")}
           placeholder={t("merchObservations")}
           value={draft.observations}

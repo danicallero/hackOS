@@ -7,6 +7,8 @@ has three independent concepts:
 2. one or more authorized statistics scopes, and
 3. a catalog of panels rendered for the selected scopes.
 
+The scope filter uses the shared `CountChip` for its active-filter count, including its compact icon trigger.
+
 The web dashboard uses `GET /api/statistics/scopes` to populate the scope
 selector, `POST /api/statistics/query` to request the selected panel data, and
 `/api/statistics/access` for every scope/panel visibility override.

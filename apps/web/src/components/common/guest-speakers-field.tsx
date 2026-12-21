@@ -44,7 +44,6 @@ export function GuestSpeakersField({
           <span className="min-w-0 flex-1 truncate text-sm">{guest}</span>
           <IconButton
             label={`${t("removeSpeakerAria")}: ${guest}`}
-            size="icon-sm"
             variant="ghost"
             onClick={() => onChange(value.filter((x) => x !== guest))}
           >
@@ -67,7 +66,7 @@ export function GuestSpeakersField({
             add();
           }}
         />
-        <Button type="button" variant="ghost" size="sm" disabled={!name.trim()} onClick={add}>
+        <Button type="button" variant="ghost" disabled={!name.trim()} onClick={add}>
           {t("addAction")}
         </Button>
       </Row>

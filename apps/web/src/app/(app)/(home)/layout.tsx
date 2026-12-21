@@ -18,9 +18,11 @@ export default function HomeLayout({ children }: { children: React.ReactNode }) 
   const pathname = usePathname();
   // A challenge is a record page: its hero runs full-bleed, so no Home tabs or width wrapper.
   if (pathname.startsWith("/challenge/")) return <>{children}</>;
+  // The inbox's settings page carries its own way back instead of Home's views.
+  const settings = pathname.startsWith("/inbox/");
   return (
     <PageLayout>
-      {status === "authenticated" ? (
+      {settings ? null : status === "authenticated" ? (
         <HomeSectionHeader />
       ) : pathname === "/timetable" ? (
         <PageHeader title={t("schedule")} reserveNavigation={false} />

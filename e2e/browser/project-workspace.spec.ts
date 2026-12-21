@@ -112,7 +112,7 @@ for (const editable of [true, false]) {
       await expect(page.getByRole("button", { name: "Edit project", exact: true })).toHaveCount(0);
       return;
     }
-    // #1484: the destructive label starts at the content edge shared with the heading.
+    // #1484: the destructive label starts at the content edge, where the title row's way back starts.
     const edge = async (locator: ReturnType<typeof page.locator>) =>
       locator.evaluate((node) => {
         const range = document.createRange();
@@ -120,7 +120,7 @@ for (const editable of [true, false]) {
         return Math.round(range.getBoundingClientRect().left);
       });
     expect(await edge(page.getByRole("button", { name: "Delete project", exact: true }))).toBe(
-      await edge(page.getByRole("heading", { name: "Neural Beans", exact: true })),
+      Math.round((await page.locator("[data-back-link]").boundingBox())?.x ?? -1),
     );
     await page.getByRole("button", { name: "Edit project", exact: true }).click();
     const name = page.getByRole("textbox", { name: "What did you build?" });
@@ -282,7 +282,8 @@ test("a complete draft offers Submit project beside Edit project in reading mode
   await expect(submit).toBeVisible();
   await expect(edit).toBeVisible();
   const [submitBox, editBox] = [await submit.boundingBox(), await edit.boundingBox()];
-  expect(submitBox?.x).toBeLessThan(editBox?.x ?? 0);
+  // docs/ui-standard.md §3: the one primary action sits at the header's trailing edge.
+  expect(submitBox?.x).toBeGreaterThan(editBox?.x ?? Number.POSITIVE_INFINITY);
   await mkdir("artifacts/project-workspace", { recursive: true });
   await page.screenshot({
     path: `artifacts/project-workspace/draft-actions-${info.project.name}.png`,
@@ -292,4 +293,46 @@ test("a complete draft offers Submit project beside Edit project in reading mode
   await submit.click();
   await expect.poll(() => submissions).toBe(1);
   await expect(submit).toHaveCount(0);
+});
+
+test("a review reader chooses the challenge from the project record", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me/public-profile") return route.fallback();
+    if (path === "/api/me")
+      return route.fulfill({
+        json: {
+          ...shellUser,
+          capabilities: [CAPABILITIES.PROJECTS_READ, CAPABILITIES.QUEUE_ADMIN],
+        },
+      });
+    if (path === "/api/repos/10") return route.fulfill({ json: { ...base, canEdit: false } });
+    if (path === "/api/projects/form")
+      return route.fulfill({ json: { version: 1, template: fields, sections: [] } });
+    if (path === "/api/queue/reviews")
+      return route.fulfill({
+        json: {
+          reviews: [
+            { entryId: 7, repoId: 10, challengeTitle: "Best hack" },
+            { entryId: 8, repoId: 10, challengeTitle: "Sustainability" },
+            { entryId: 9, repoId: 11, challengeTitle: "Another project" },
+          ],
+          total: 3,
+        },
+      });
+    return route.fulfill({ json: { items: [], unreadCount: 0 } });
+  });
+  await page.goto("/projects/10");
+  await page.getByRole("button", { name: "Review", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Best hack" })).toHaveAttribute(
+    "href",
+    "/queue/reviews/7",
+  );
+  await expect(page.getByRole("menuitem", { name: "Sustainability" })).toHaveAttribute(
+    "href",
+    "/queue/reviews/8",
+  );
+  await expect(page.getByRole("menuitem", { name: "Another project" })).toHaveCount(0);
+  await page.screenshot({ path: ".screenshots/project-reviews.png" });
 });

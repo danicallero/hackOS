@@ -50,7 +50,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.goto("/logistics/stats?tab=before");
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
-    await page.getByRole("button", { name: "Customize panel", exact: true }).click();
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Customize panel", exact: true }).click();
     const handles = page.getByRole("button", { name: /Reorder statistics panel/ });
     await expect(handles).toHaveCount(2);
     if (await notice.isVisible()) await notice.locator("button").click();

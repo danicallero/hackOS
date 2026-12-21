@@ -4,7 +4,12 @@
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
-import { type Column, DataTable, type DataTableProps } from "@/components/common/data-table";
+import {
+  type Column,
+  DataTable,
+  type DataTableProps,
+  ROW_META,
+} from "@/components/common/data-table";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -62,11 +67,7 @@ function AuditMobileRow({ row }: { row: AuditRow }) {
         <div className="flex max-w-full items-baseline gap-1 wrap-anywhere">
           <dt className="text-muted-foreground">{t("colSource")}:</dt>
           <dd className="min-w-0">
-            {row.source ? (
-              <span className="capitalize">{getAuditSourceLabel(row.source, t)}</span>
-            ) : (
-              <span className="text-muted-foreground">—</span>
-            )}
+            {row.source && <span className="capitalize">{getAuditSourceLabel(row.source, t)}</span>}
           </dd>
         </div>
       </dl>
@@ -96,9 +97,9 @@ function useAuditColumns(): Column<AuditRow>[] {
           .join(", ");
         return (
           <div className="min-w-0 space-y-1">
-            <span className="text-sm font-medium">{getActionLabel(r.action, t)}</span>
+            <span className="type-label">{getActionLabel(r.action, t)}</span>
             {fields && (
-              <p className="text-muted-foreground truncate text-xs" title={fields}>
+              <p {...ROW_META} title={fields}>
                 {fields}
               </p>
             )}
@@ -146,7 +147,7 @@ function useAuditColumns(): Column<AuditRow>[] {
             <span className="text-muted-foreground text-sm">{getAuditActorLabel(r, t)}</span>
           )}
           {r.initiated_by && (
-            <p className="text-muted-foreground text-xs">
+            <p {...ROW_META}>
               {t("auditInitiatedBy")}: {r.initiator_name || `#${r.initiated_by}`}
             </p>
           )}
@@ -158,12 +159,9 @@ function useAuditColumns(): Column<AuditRow>[] {
       width: "w-36",
       className: "whitespace-normal",
       header: t("colSource"),
+      attribute: (r) => r.source,
       cell: (r) =>
-        r.source ? (
-          <span className="capitalize">{getAuditSourceLabel(r.source, t)}</span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        ),
+        r.source ? <span className="capitalize">{getAuditSourceLabel(r.source, t)}</span> : null,
     },
   ];
 }
@@ -208,6 +206,7 @@ export function AuditTable({
         data={items}
         getRowId={(r) => String(r.id)}
         stateKey={stateKey}
+        skeletonMeta
         loading={loading}
         error={
           error
@@ -218,12 +217,12 @@ export function AuditTable({
             : undefined
         }
         getRowHref={(r) => `/audit/${r.id}`}
-        getRowLabel={(r) => `${getActionLabel(r.action, t)} ${entityRef(r, t)}`}
         renderMobileRow={(r) => <AuditMobileRow row={r} />}
+        hideConstantColumns
         empty={empty}
         filteredEmpty={filteredEmpty}
       />
-      {total > 0 && (
+      {total > limit && (
         <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-muted-foreground text-xs">
             {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
@@ -231,7 +230,6 @@ export function AuditTable({
           <div className="flex gap-2">
             <Button
               variant="outline"
-              size="sm"
               disabled={offset === 0}
               onClick={() => onOffsetChange(Math.max(0, offset - limit))}
             >
@@ -239,7 +237,6 @@ export function AuditTable({
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={rangeEnd >= total}
               onClick={() => onOffsetChange(offset + limit)}
             >

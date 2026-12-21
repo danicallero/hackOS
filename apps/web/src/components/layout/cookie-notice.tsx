@@ -19,10 +19,10 @@ function getDismissalSnapshot() {
   return window.localStorage.getItem(STORAGE_KEY) === "true";
 }
 
-// During hydration, keep the server's visible notice until React can read the
-// browser-only preference. This avoids rendering different trees on either side.
+// The server cannot read the preference, so it renders nothing: returning users
+// who dismissed the notice never see it flash and take the reserved space back (H72).
 function getServerDismissalSnapshot() {
-  return false;
+  return true;
 }
 
 export function CookieNotice() {
@@ -68,7 +68,7 @@ export function CookieNotice() {
     <aside
       ref={asideRef}
       aria-labelledby="cookie-notice-title"
-      className="bg-card text-card-foreground fixed z-50 w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-xl"
+      className="bg-card text-card-foreground fixed z-overlay w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-overlay"
       style={{
         bottom: "max(1rem, env(safe-area-inset-bottom))",
         right: "max(1rem, env(safe-area-inset-right))",
@@ -105,7 +105,6 @@ export function CookieNotice() {
           label={t("dismissCookieNotice")}
           className="text-muted-foreground hover:bg-accent hover:text-accent-foreground col-start-2 row-start-1 shrink-0 sm:col-start-3"
           onClick={dismiss}
-          size="icon-lg"
           type="button"
           variant="ghost"
         >

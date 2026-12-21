@@ -339,7 +339,7 @@ describe("OnboardingFlow", () => {
     await mountIntro();
     expect(container.querySelector("h1")?.textContent).toBe("onboardingResumeTitle");
     expect(container.textContent).toContain('onboardingResumeSub:{"done":1,"total":3}');
-    await click("edit");
+    await click("edit title:profile");
     expect(container.querySelector("h1")?.textContent).toBe("title:profile");
     expect(mocks.replace).toHaveBeenCalledWith("/onboarding?step=profile", { scroll: false });
     await act(async () =>

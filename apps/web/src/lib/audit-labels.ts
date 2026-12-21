@@ -7,7 +7,7 @@ import { AUDIT_ACTIONS, AUDIT_ENTITIES, AUDIT_SOURCES } from "./audit-catalog";
 import { formatDiffValue } from "./audit-diff";
 import { capabilityTitle } from "./capability-presentation";
 
-/** "queue_regenerate" -> "Queue regenerate", "queue_group.clear" -> "Queue group · Clear" */
+/** "queue_regenerate" -> "Queue regenerate", "queue_group.clear" -> "Queue group: Clear" */
 function humanizeAction(action: string): string {
   return action
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -19,7 +19,7 @@ function humanizeAction(action: string): string {
         .map((word, i) => (i === 0 ? word[0].toUpperCase() + word.slice(1) : word))
         .join(" "),
     )
-    .join(" · ");
+    .join(": ");
 }
 
 /** Raw action -> i18n key in web.json, for the actions worth hand-written copy. */
@@ -45,13 +45,13 @@ export function getAuditEntityLabel(entityType: string, t: Translate): string {
   return key ? t(key as Parameters<Translate>[0]) : humanizeAction(entityType);
 }
 
-/** H53: "University · UDC" when the subject has a name, "University #12" otherwise. */
+/** H53: "University: UDC" when the subject has a name, "University #12" otherwise. */
 export function entityRef(
   row: Pick<AuditRow, "entity_type" | "entity_id" | "entity_label">,
   t: Translate,
 ) {
   const type = getAuditEntityLabel(row.entity_type, t);
-  return row.entity_label ? `${type} · ${row.entity_label}` : `${type} #${row.entity_id}`;
+  return row.entity_label ? `${type}: ${row.entity_label}` : `${type} #${row.entity_id}`;
 }
 
 export function getAuditEntityHref(entityType: string, id: string): string | null {

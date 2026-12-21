@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // Shared schedule item create/edit modal (H48/H59) — used by the Manage
 // Schedule table (/schedule; click an item's title/description cell to open
 // it here for a full edit, including moving an item to a different day via
@@ -78,6 +80,7 @@ import type { RsvpKind } from "@/lib/rsvp";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { LANGUAGES, useScheduleContent } from "./schedule-content-section";
 import { CoordinatorField, type PendingOwner, useCoordinators } from "./schedule-coordinator-field";
 import { ScheduleLinksFields, useScheduleLinks } from "./schedule-links-fields";
@@ -343,6 +346,11 @@ export function ScheduleFormModal({
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState<"retime" | "release" | null>(null);
+  const {
+    open: releaseOpen,
+    value: releasing,
+    key: releaseKey,
+  } = useOverlayPresence(confirming === "release");
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial.publishAt));
   const coordinators = useCoordinators(scheduleId);
   const { resetPending } = coordinators;
@@ -724,8 +732,7 @@ export function ScheduleFormModal({
       onOpenChange={(next) => void requestClose(next)}
       title={section ? sectionTitles[section] : title}
       icon={section ? SECTION_GLYPHS[section] : CalendarDotsIcon}
-      onBack={section ? closeSection : undefined}
-      backLabel={t("back")}
+      back={section ? { onClick: closeSection, label: t("back") } : undefined}
       bodyRef={body}
       openHeader
       onEscapeKeyDown={(event) => {
@@ -1015,7 +1022,7 @@ export function ScheduleFormModal({
                 )}
               </RowGroup>
               {rsvpEnabled && isMeal && (
-                <p className="px-4 text-muted-foreground text-xs">{t("rsvpMealsNoParticipants")}</p>
+                <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
               )}
               {rsvpEnabled && rsvpInvalid && <FieldError>{t("rsvpKindsRequired")}</FieldError>}
             </>
@@ -1068,22 +1075,22 @@ export function ScheduleFormModal({
         </>,
       )}
 
-      {confirming === "retime" && (
-        <AlertModal
-          open
-          title={t("scheduleCalendarConfirmTitle")}
-          description={t("scheduleCalendarConfirmDescription")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("scheduleCalendarConfirm")}
-          onOpenChange={() => setConfirming(null)}
-          onConfirm={() => {
-            setConfirming(null);
-            void submit(new Set(["retime"]));
-          }}
-        />
-      )}
-      {confirming === "release" && (
+      <AlertModal
+        open={confirming === "retime"}
+        title={t("scheduleCalendarConfirmTitle")}
+        description={t("scheduleCalendarConfirmDescription")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("scheduleCalendarConfirm")}
+        onOpenChange={() => setConfirming(null)}
+        onConfirm={() => {
+          setConfirming(null);
+          void submit(new Set(["retime"]));
+        }}
+      />
+      {releasing && (
         <ConfirmSlotTakeaway
+          key={releaseKey}
+          open={releaseOpen}
           assignment={assignment}
           onCancel={() => setConfirming(null)}
           onConfirm={() => {

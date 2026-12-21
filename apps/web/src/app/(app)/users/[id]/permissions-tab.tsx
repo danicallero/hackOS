@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // Assigned roles and effective capabilities (H8), plus sponsor/enterprise
 // memberships (H43).
 
@@ -13,8 +15,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { PageSection } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -81,7 +83,8 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
 
   return (
     <div className="space-y-6">
-      <SectionCard
+      <PageSection
+        prominent
         title={t("rolesTitle")}
         action={
           canManage && addable.length > 0 ? (
@@ -98,7 +101,6 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
                 />
               </div>
               <Button
-                size="sm"
                 onClick={addRoles}
                 disabled={busy || roleIdsToAdd.length === 0}
                 loading={busy}
@@ -117,7 +119,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
           />
         )}
         {user.roles.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noRolesForUser")}</p>
+          <EmptyState art="shield" inline title={t("noRolesForUser")} />
         ) : (
           <ul className="divide-y divide-border/60">
             {user.roles.map((r) => (
@@ -145,11 +147,12 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
             ))}
           </ul>
         )}
-      </SectionCard>
+      </PageSection>
 
-      <SectionCard title={t("effectiveCapabilities")}>
+      <EnterpriseMemberships userId={user.id} onChanged={onChanged} />
+      <PageSection prominent title={t("effectiveCapabilities")}>
         {user.capabilities.length === 0 ? (
-          <p className="text-muted-foreground text-sm">{t("noCapabilities")}</p>
+          <EmptyState art="shield" inline title={t("noCapabilities")} />
         ) : (
           <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
@@ -157,8 +160,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
             ))}
           </ul>
         )}
-      </SectionCard>
-      <EnterpriseMemberships userId={user.id} onChanged={onChanged} />
+      </PageSection>
     </div>
   );
 }
@@ -209,8 +211,23 @@ function EnterpriseMemberships({
     }
   }
 
+  async function removeEnterprise(enterpriseId: number) {
+    setBusy(true);
+    try {
+      await api.delete(`/api/enterprises/${enterpriseId}/members/${userId}`);
+      toast.success(t("enterpriseUnlinked"), { compactTitle: t("toastUnassignCompany") });
+      loadMemberships();
+      await onChanged();
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotUnlinkEnterprise")), t("toastUnassignCompany"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <SectionCard
+    <PageSection
+      prominent
       title={t("enterprises")}
       action={
         canManage ? (
@@ -242,20 +259,37 @@ function EnterpriseMemberships({
           onRetry={loadMemberships}
         />
       ) : enterprises === null ? (
-        <Spinner className="size-4" />
+        <SkeletonRegion>
+          <SkeletonRows rows={2} compact />
+        </SkeletonRegion>
       ) : enterprises.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("noEnterpriseAffiliations")}</p>
+        <EmptyState art="shop" inline title={t("noEnterpriseAffiliations")} />
       ) : (
-        <ul className="flex flex-wrap gap-2">
+        <ul className="divide-y divide-border/60">
           {enterprises.map((e) => (
-            <li key={e.id}>
-              <Button asChild size="sm" variant="outline">
-                <Link href={`/enterprises/${e.id}`}>{e.name}</Link>
-              </Button>
+            <li key={e.id} className="flex items-center justify-between gap-3 py-2">
+              <Link
+                href={`/enterprises/${e.id}`}
+                className="inline-flex min-h-(--target-min) items-center text-sm hover:underline"
+              >
+                {e.name}
+              </Link>
+              {canManage && (
+                <IconButton
+                  variant="ghost"
+                  size="icon-xs"
+                  loading={busy}
+                  onClick={() => void removeEnterprise(e.id)}
+                  className="text-muted-foreground"
+                  label={t("unlinkEnterpriseAria", { name: e.name })}
+                >
+                  <XIcon aria-hidden="true" className="size-3" />
+                </IconButton>
+              )}
             </li>
           ))}
         </ul>
       )}
-    </SectionCard>
+    </PageSection>
   );
 }

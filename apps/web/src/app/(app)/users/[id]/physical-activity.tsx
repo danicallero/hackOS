@@ -6,8 +6,8 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { PageSection } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -31,14 +31,20 @@ export function PhysicalActivity({
 
   if (loading && !error) {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <SkeletonRows rows={4} compact />
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
   if (!data) {
     return (
-      <EmptyState title={t("couldNotLoadActivityTitle")} description={t("passesUnavailable")} />
+      <EmptyState
+        art="warning"
+        title={t("couldNotLoadActivityTitle")}
+        description={t("passesUnavailable")}
+      />
     );
   }
 
@@ -71,18 +77,15 @@ export function PhysicalActivity({
       data={data.passes}
       getRowId={(p) => String(p.id)}
       pageSize={10}
-      empty={{
-        title: t("noPassesYet"),
-        description: t("passesWillAppear"),
-      }}
+      empty={{ title: t("noPassesYet"), art: "ticket" }}
     />
   );
 
   if (embedded) return table;
 
   return (
-    <SectionCard title={t("activityPasses")} bodyClassName="p-0">
+    <PageSection prominent title={t("activityPasses")}>
       {table}
-    </SectionCard>
+    </PageSection>
   );
 }

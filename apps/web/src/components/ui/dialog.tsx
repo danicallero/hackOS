@@ -1,21 +1,21 @@
 "use client"
 
 import * as React from "react"
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { useFocusRestore } from "@/components/ui/use-focus-restore"
 import { cn } from "@/lib/utils"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
+import {
+  closestMatches,
+  OverlayClose,
+  overlayIconButtonClass,
+  useOutsideGuard,
+} from "@/components/ui/overlay-guard"
 import { overlayVariants } from "@/components/ui/surface"
 import { useLocale } from "@/lib/i18n"
 
-/** Icon-button treatment shared by the dialog's close button and other
- *  icon-only controls placed in the header (e.g. prev/next paging). */
-export const dialogIconButtonClass = cn(
-  buttonVariants({ variant: "ghost", size: "icon-sm" }),
-  "text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
-)
+export const dialogIconButtonClass = overlayIconButtonClass
 
 function Dialog({
   ...props
@@ -35,12 +35,6 @@ function DialogPortal({
   return <DialogPrimitive.Portal data-slot="dialog-portal" {...props} />
 }
 
-function DialogClose({
-  ...props
-}: React.ComponentProps<typeof DialogPrimitive.Close>) {
-  return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
-}
-
 function DialogOverlay({
   className,
   ...props
@@ -49,7 +43,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
+        "fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
         className
       )}
       {...props}
@@ -77,15 +71,19 @@ function DialogContent({
   floatingFocus?: boolean
 }) {
   const focusRestore = useFocusRestore({ onOpenAutoFocus, onCloseAutoFocus })
-  const { t } = useLocale()
-  function isFloatingTarget(target: EventTarget | null) {
-    return (
-      target instanceof Element &&
-      Boolean(
-        target.closest("[data-dialog-floating], [data-sileo-viewport], [data-hackos-toast-close]"),
-      )
-    )
-  }
+  const isFloatingTarget = (target: EventTarget | null) =>
+    closestMatches(target, "[data-dialog-floating], [data-sileo-viewport], [data-hackos-toast-close]")
+  // H13: without the modal trap, focus can land behind the dialog on its own
+  // (a live refresh re-rendering the list, a restored focus); only an
+  // explicit click outside, Escape or Close may dismiss it.
+  const outsideGuard = useOutsideGuard({
+    guardTarget: (target) => Boolean(floatingContent) && isFloatingTarget(target),
+    guardFocus: (target) =>
+      Boolean(floatingContent) && (floatingFocus || isFloatingTarget(target)),
+    onInteractOutside,
+    onPointerDownOutside,
+    onFocusOutside,
+  })
 
   return (
     <DialogPortal data-slot="dialog-portal">
@@ -94,50 +92,26 @@ function DialogContent({
         <div
           data-slot="dialog-floating-overlay"
           aria-hidden="true"
-          className="fixed inset-0 z-50 bg-black/50"
+          className="fixed inset-0 z-overlay bg-scrim"
         />
       )}
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
           overlayVariants({ elevation: "modal" }),
-          "fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border/60 bg-popover p-6 duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:transition-none! motion-reduce:animate-none! sm:max-w-lg",
+          "fixed inset-0 z-overlay m-auto flex h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] flex-col gap-4 overflow-visible border-border/60 bg-popover p-6 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:transition-none! motion-reduce:animate-none! sm:max-w-lg",
           className
         )}
-        onInteractOutside={(event) => {
-          if (floatingContent && isFloatingTarget(event.target)) event.preventDefault()
-          onInteractOutside?.(event)
-        }}
-        onPointerDownOutside={(event) => {
-          if (floatingContent && isFloatingTarget(event.target)) event.preventDefault()
-          onPointerDownOutside?.(event)
-        }}
-        onFocusOutside={(event) => {
-          // H13: without the modal trap, focus can land behind the dialog on
-          // its own (a live refresh re-rendering the list, a restored focus);
-          // only an explicit click outside, Escape or Close may dismiss it.
-          if (floatingContent && (floatingFocus || isFloatingTarget(event.target)))
-            event.preventDefault()
-          onFocusOutside?.(event)
-        }}
+        {...outsideGuard}
         {...focusRestore}
         {...props}
       >
         <div
           data-slot="dialog-portal-container"
-          className="pointer-events-none fixed inset-0 z-50"
+          className="pointer-events-none fixed inset-0 z-overlay"
         />
         {children}
-        {showCloseButton && (
-          <DialogPrimitive.Close
-            data-slot="dialog-close"
-            className={cn(dialogIconButtonClass, "absolute top-3 right-3 z-10")}
-            title={t("close")}
-          >
-            <XIcon aria-hidden="true" />
-            <span className="sr-only">{t("close")}</span>
-          </DialogPrimitive.Close>
-        )}
+        {showCloseButton && <OverlayClose slot="dialog-close" />}
       </DialogPrimitive.Content>
       {floatingContent}
     </DialogPortal>
@@ -210,12 +184,10 @@ function DialogDescription({
 
 export {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
-  DialogOverlay,
   DialogPortal,
   DialogTitle,
   DialogTrigger,

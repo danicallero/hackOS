@@ -1,5 +1,6 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import Link from "next/link";
@@ -7,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { Collapsible as CollapsiblePrimitive } from "radix-ui";
 import { type ComponentProps, useEffect, useState } from "react";
 import { BrandMark } from "@/components/common/brand";
+import { PlainButton } from "@/components/common/plain-button";
 import { ShortcutKbd, ShortcutTooltip } from "@/components/common/shortcut-hint";
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { UserMenu } from "@/components/layout/user-menu";
@@ -25,7 +27,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
-import { useOwnCompanyId } from "@/hooks/use-own-company-id";
+import { useOwnCompanies } from "@/hooks/use-own-company-id";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
 import { warmRoute } from "@/lib/list-resources";
@@ -33,11 +35,11 @@ import {
   isOwnCompanyMoved,
   type NavItem,
   PERSONAL_NAV,
-  readLastWorkspace,
+  projectsNavItem,
+  readCollapsedGroups,
   WORKSPACES,
   withOwnCompany,
-  workspaceForPath,
-  writeLastWorkspace,
+  writeCollapsedGroups,
 } from "@/lib/nav";
 import { useSessionContext } from "@/lib/session";
 import { setCommandPaletteOpen } from "@/lib/shortcuts";
@@ -63,19 +65,17 @@ function UnreadLabelDot() {
 }
 
 function matchesPath(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(`${href}/`);
+  const path = href.split("?")[0] ?? href;
+  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 function NavLink({
   item,
   showUnreadDot,
-  className,
   isActive,
 }: {
   item: NavItem;
   showUnreadDot: boolean;
-  /** Children of an expanded workspace are offset from their category heading. */
-  className?: string;
   /** A workspace supplies its deepest matching route so only one leaf is selected. */
   isActive?: boolean;
 }) {
@@ -95,8 +95,9 @@ function NavLink({
       <SidebarMenuButton
         asChild
         isActive={active}
-        tooltip={t(item.title)}
-        className={`${className ?? ""} focus-visible:ring-inset`}
+        size="nav"
+        tooltip={t(item.navTitle ?? item.title)}
+        className="focus-visible:ring-inset"
       >
         <Link
           href={item.href}
@@ -113,7 +114,7 @@ function NavLink({
             <Icon />
             {showUnreadDot && <UnreadIconDot />}
           </span>
-          <span>{t(item.title)}</span>
+          <span>{t(item.navTitle ?? item.title)}</span>
           {showUnreadDot && <UnreadLabelDot />}
         </Link>
       </SidebarMenuButton>
@@ -161,35 +162,26 @@ function QuickSearchButton() {
 }
 
 /**
- * One additive work destination (audit §3.2), rendered as a collapsible
- * group so a highly-privileged account gets a small number of coherent
- * workspaces instead of one long flat list. Expanded when it contains the
- * active route, or when it was the last workspace opened on this device.
+ * A titled group of destinations: a quiet uppercase label over flat 32 px rows.
+ * The label folds the group (chevron on hover); the group holding the current
+ * page always stays open. The icon rail and the mobile sheet show every row.
  */
-function WorkspaceGroup({
-  workspace,
+function NavGroup({
+  label,
   items,
-  active,
-  open,
-  onOpen,
+  pathname,
+  unreadCount = 0,
+  collapsed,
+  onCollapsedChange,
 }: {
-  workspace: (typeof WORKSPACES)[number];
+  label: string;
   items: NavItem[];
-  active: boolean;
-  open: boolean;
-  onOpen: (id: string, open: boolean) => void;
+  pathname: string;
+  unreadCount?: number;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
 }) {
-  const { t } = useLocale();
-  const pathname = usePathname();
   const { state: railState, isMobile } = useSidebar();
-  // The accordion only makes sense in the expanded rail; collapsed to icons
-  // or on a mobile sheet, every item must stay directly reachable exactly
-  // like before (audit: active/collapsed/mobile states are all accessible).
-  const isIconRail = railState === "collapsed" && !isMobile;
-
-  const Icon = workspace.icon;
-  const alwaysOpen = isIconRail || isMobile;
-  const effectiveOpen = alwaysOpen || open;
   const matchedLength = (item: NavItem) =>
     Math.max(
       0,
@@ -197,67 +189,43 @@ function WorkspaceGroup({
         .filter((path) => matchesPath(pathname, path))
         .map((path) => path.length),
     );
+  // The deepest matching route wins so only one row is selected.
   const activeItem = items.reduce<NavItem | null>(
     (closest, item) =>
       matchedLength(item) > (closest ? matchedLength(closest) : 0) ? item : closest,
     null,
   );
-
+  const foldable = !activeItem && !isMobile && railState !== "collapsed";
+  const open = !foldable || !collapsed;
   return (
     <CollapsiblePrimitive.Root
-      open={effectiveOpen}
-      onOpenChange={(next) => {
-        if (alwaysOpen) return;
-        onOpen(workspace.id, next);
-      }}
+      open={open}
+      onOpenChange={(next) => foldable && onCollapsedChange(!next)}
     >
       <SidebarGroup className="p-0">
-        {alwaysOpen ? (
-          // The icon rail and mobile sheet expose every destination directly;
-          // their workspace labels have no disclosure action.
-          // On the icon rail the label must leave the flow entirely: the primitive's
-          // transparent `-mt-8` label would sit over the previous group's last item
-          // and swallow its hover and clicks.
-          <SidebarGroupLabel className="group-data-[collapsible=icon]:sr-only">
-            <Icon className="mr-2 size-4 shrink-0" />
-            {t(workspace.label)}
-          </SidebarGroupLabel>
-        ) : (
-          <CollapsiblePrimitive.Trigger asChild>
-            <SidebarGroupLabel
-              asChild
-              className={`cursor-pointer px-2 ${effectiveOpen ? "mb-1" : ""} ${active ? "text-sidebar-foreground" : "text-sidebar-foreground/60 hover:text-sidebar-foreground"}`}
-            >
-              <button
-                type="button"
-                aria-expanded={effectiveOpen}
-                data-active={active || undefined}
-                className="button-interaction"
-              >
-                <Icon className="mr-2 size-4 shrink-0" />
-                <span className="flex-1 text-left">{t(workspace.label)}</span>
+        <CollapsiblePrimitive.Trigger asChild disabled={!foldable}>
+          <SidebarGroupLabel
+            asChild
+            className="group/label h-7 cursor-pointer px-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase hover:text-sidebar-foreground disabled:cursor-default disabled:hover:text-muted-foreground group-data-[collapsible=icon]:sr-only"
+          >
+            <PlainButton type="button" className="button-interaction">
+              <span className="flex-1 text-left">{label}</span>
+              {foldable && (
                 <CaretRightIcon
                   aria-hidden
-                  className={`size-3.5 transition-transform duration-180 ease-out motion-reduce:transition-none ${effectiveOpen ? "rotate-90" : ""}`}
+                  className={`size-3 transition-[opacity,transform] duration-(--motion-base) ease-(--ease-out) motion-reduce:transition-none ${open ? "rotate-90 opacity-0 group-hover/label:opacity-100 group-focus-visible/label:opacity-100" : ""}`}
                 />
-              </button>
-            </SidebarGroupLabel>
-          </CollapsiblePrimitive.Trigger>
-        )}
-        <div
-          aria-hidden
-          className="hidden h-4 items-center justify-center group-data-[collapsible=icon]:flex"
-        >
-          <span className="h-px w-4 bg-sidebar-border" />
-        </div>
+              )}
+            </PlainButton>
+          </SidebarGroupLabel>
+        </CollapsiblePrimitive.Trigger>
         <CollapsiblePrimitive.Content className="overflow-hidden data-[state=closed]:animate-sidebar-group-collapse data-[state=open]:animate-sidebar-group-expand motion-reduce:animate-none">
-          <SidebarMenu>
+          <SidebarMenu className="gap-0">
             {items.map((item) => (
               <NavLink
                 key={item.href}
                 item={item}
-                showUnreadDot={false}
-                className="pl-8 group-data-[collapsible=icon]:pl-0"
+                showUnreadDot={item.href === "/event" && unreadCount > 0}
                 isActive={item.href === activeItem?.href}
               />
             ))}
@@ -269,42 +237,41 @@ function WorkspaceGroup({
 }
 
 /**
- * Operator-console-style left navigation. A stable personal area (`PERSONAL_NAV`)
- * plus additive, capability-gated workspaces (`WORKSPACES`) from
- * `lib/nav.ts` (H55: "al cambiar los permisos, sus pestañas cambian").
- * Collapses to an icon rail (`collapsible="icon"`); each item keeps its
- * label as a hover tooltip via the `tooltip` prop on SidebarMenuButton,
- * and text/badges hide in the collapsed state through the
- * `group-data-[collapsible=icon]` variants.
+ * Operator-console-style left navigation (docs/ui-standard.md §1): a flat
+ * 240 px rail with a stable personal area (`PERSONAL_NAV`) and additive,
+ * capability-gated workspaces (`WORKSPACES`) from `lib/nav.ts` (H55: "al
+ * cambiar los permisos, sus pestañas cambian"). Groups fold, and the folding
+ * is remembered per account. Collapses to an icon rail where each item keeps
+ * its label as a tooltip.
  */
 export function AppSidebar() {
   const pathname = usePathname();
   const { t } = useLocale();
   const isVisible = useNavVisibility();
-  const ownCompanyId = useOwnCompanyId();
+  const ownCompanies = useOwnCompanies();
   const { isMobile, setOpenMobile } = useSidebar();
   const unreadCount = useUnreadCount();
-  const [lastWorkspace, setLastWorkspace] = useState(() => readLastWorkspace());
-  const [recentWorkspaceId, setRecentWorkspaceId] = useState<string | null>(null);
-  const [closedWorkspaceId, setClosedWorkspaceId] = useState<string | null>(null);
-  const activeWorkspaceId = workspaceForPath(pathname)?.id ?? null;
+  const { me, canAny } = useSessionContext();
+  const userId = me?.id ?? null;
+  const managesProjects = canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  useEffect(() => setCollapsedGroups(readCollapsedGroups(userId)), [userId]);
+  const groupProps = (id: string) => ({
+    collapsed: collapsedGroups.includes(id),
+    onCollapsedChange: (collapsed: boolean) => {
+      const next = collapsed
+        ? [...collapsedGroups, id]
+        : collapsedGroups.filter((group) => group !== id);
+      setCollapsedGroups(next);
+      writeCollapsedGroups(userId, next);
+    },
+  });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reveal the active destination after navigation.
-  useEffect(() => {
-    setClosedWorkspaceId(null);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!activeWorkspaceId) return;
-    setLastWorkspace(activeWorkspaceId);
-    writeLastWorkspace(activeWorkspaceId);
-  }, [activeWorkspaceId]);
-
-  const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanyId);
+  const personalItems = withOwnCompany(PERSONAL_NAV.filter(isVisible), ownCompanies);
   const visibleWorkspaces = WORKSPACES.map((workspace) => ({
-    items: workspace.items.filter(
-      (item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanyId),
-    ),
+    items: workspace.items
+      .filter((item) => isVisible(item) && !isOwnCompanyMoved(item, ownCompanies))
+      .map((item) => projectsNavItem(item, managesProjects)),
     workspace,
   })).filter(({ items }) => items.length > 0);
 
@@ -340,93 +307,27 @@ export function AppSidebar() {
           </SidebarMenu>
         </SidebarHeader>
 
-        <SidebarContent className="gap-3 px-2 py-3">
+        <SidebarContent className="gap-4 px-2 py-3">
           <QuickSearchButton />
-
-          <SidebarGroup className="p-0">
-            <SidebarGroupLabel className="px-2 group-data-[collapsible=icon]:sr-only">
-              {t("navigationPersonal")}
-            </SidebarGroupLabel>
-            <SidebarMenu>
-              {personalItems.map((item) => (
-                <NavLink
-                  key={item.href}
-                  item={item}
-                  showUnreadDot={item.href === "/event" && unreadCount > 0}
-                />
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-
-          {visibleWorkspaces.length > 0 ? (
-            <>
-              <div className="mx-2 h-px shrink-0 bg-sidebar-border/80 group-data-[collapsible=icon]:mx-1" />
-
-              <SidebarGroup className="shrink-0 gap-1 p-0">
-                <SidebarGroupLabel className="px-2 group-data-[collapsible=icon]:sr-only">
-                  {t("navigationWorkspaces")}
-                </SidebarGroupLabel>
-
-                {(() => {
-                  const isActiveItem = (item: NavItem) =>
-                    [item.href, ...(item.activePaths ?? [])].some((path) =>
-                      matchesPath(pathname, path),
-                    );
-                  const anyWorkspaceMatchesRoute = visibleWorkspaces.some(({ items }) =>
-                    items.some(isActiveItem),
-                  );
-
-                  return visibleWorkspaces.map(({ workspace, items }) => {
-                    if (items.length === 1) {
-                      // A single visible item has nothing to collapse: an accordion
-                      // with one row is just a link wearing an extra click.
-                      return (
-                        <SidebarGroup key={workspace.id} className="p-0">
-                          <SidebarMenu>
-                            <NavLink item={items[0]} showUnreadDot={false} />
-                          </SidebarMenu>
-                        </SidebarGroup>
-                      );
-                    }
-                    const containsActiveRoute = items.some(isActiveItem);
-                    const shouldOpenInitially =
-                      containsActiveRoute ||
-                      (!anyWorkspaceMatchesRoute && lastWorkspace === workspace.id);
-                    return (
-                      <WorkspaceGroup
-                        key={workspace.id}
-                        workspace={workspace}
-                        items={items}
-                        active={containsActiveRoute}
-                        open={
-                          workspace.id !== closedWorkspaceId &&
-                          (workspace.id === activeWorkspaceId ||
-                            workspace.id === recentWorkspaceId ||
-                            (!activeWorkspaceId &&
-                              recentWorkspaceId === null &&
-                              shouldOpenInitially))
-                        }
-                        onOpen={(id, nextOpen) => {
-                          if (nextOpen) {
-                            setClosedWorkspaceId(null);
-                            setRecentWorkspaceId(id);
-                            setLastWorkspace(id);
-                            writeLastWorkspace(id);
-                          } else {
-                            setClosedWorkspaceId(id);
-                            setRecentWorkspaceId((current) => (current === id ? null : current));
-                          }
-                        }}
-                      />
-                    );
-                  });
-                })()}
-              </SidebarGroup>
-            </>
-          ) : null}
+          <NavGroup
+            label={t("navigationPersonal")}
+            items={personalItems}
+            pathname={pathname}
+            unreadCount={unreadCount}
+            {...groupProps("personal")}
+          />
+          {visibleWorkspaces.map(({ workspace, items }) => (
+            <NavGroup
+              key={workspace.id}
+              label={t(workspace.label)}
+              items={items}
+              pathname={pathname}
+              {...groupProps(workspace.id)}
+            />
+          ))}
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-sidebar-border/80 px-2 py-2">
+        <SidebarFooter className="border-t border-sidebar-border px-2 py-2">
           <div className="flex items-center gap-1">
             <UserMenu className="min-w-0" />
             <div className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">

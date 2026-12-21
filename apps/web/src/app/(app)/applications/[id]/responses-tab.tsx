@@ -27,7 +27,9 @@ import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
 import { DataTable, type SortKey } from "@/components/common/data-table";
+import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { PlainButton } from "@/components/common/plain-button";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -55,6 +57,7 @@ import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 import { type BatchResponse, groupSkips, runChunkedBatch, skipReasonText } from "./chunked-batch";
 import { buildResponseColumns, ResponseStatus } from "./response-columns";
@@ -100,7 +103,6 @@ export function ResponsesTab({
   onStandardViewSaved,
   workspace,
   shared,
-  scope,
   onSendTarget,
   reloadToken = 0,
 }: {
@@ -113,8 +115,6 @@ export function ResponsesTab({
   onStandardViewSaved: () => void;
   workspace: ApplicationWorkspace;
   shared: SharedResponseFilters;
-  /** The workspace tabs; they share the toolbar row with search and filters. */
-  scope?: React.ReactNode;
   /** Outbox: the wave the header's send button would send, null until its count loads. */
   /** Bumped by the page after sending a wave so the list reloads. */
   reloadToken?: number;
@@ -330,6 +330,7 @@ export function ResponsesTab({
     const status = decisionStatusOverrides[row.id];
     return status && status !== row.status ? { ...row, status } : row;
   }, [decisionStatusOverrides, fetchedRow, rows, selectedId]);
+  const { open: reviewOpen, value: reviewed, key: reviewKey } = useOverlayPresence(selected);
   const responseMissing = selectedId !== null && fetchedRow === null && !selected;
   // Prev/next walk the filtered set as it was when the response opened, in that
   // order and across pages. A score, a decision or a status change must not
@@ -507,18 +508,17 @@ export function ResponsesTab({
   return (
     <div className="space-y-4">
       <ListToolbar
-        scope={scope}
         scopeSelector={
           workspace === "outbox" && counts && numberedWaves ? (
             <DropdownMenu open={waveMenuOpen} onOpenChange={setWaveMenuOpen}>
               <DropdownMenuTrigger asChild>
-                <button
+                <PlainButton
                   type="button"
                   aria-label={t("decisionWaves")}
                   disabled={waveBusy}
-                  className="inline-flex h-(--control-height-default) items-center gap-1.5 rounded-lg bg-secondary p-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                  className="inline-flex h-control items-center gap-1.5 rounded-surface bg-secondary p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 >
-                  <span className="inline-flex h-full items-center gap-1.5 rounded-md bg-background px-2 text-foreground shadow-sm">
+                  <span className="inline-flex h-full items-center gap-1.5 rounded-control bg-background px-2 text-foreground shadow-floating">
                     {/* Every wave's label stacked invisibly keeps the width fixed. */}
                     <span className="inline-grid">
                       {waves.map((number) => (
@@ -533,7 +533,7 @@ export function ResponsesTab({
                     </span>
                     <CaretDownIcon aria-hidden="true" className="size-4" />
                   </span>
-                </button>
+                </PlainButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="start"
@@ -562,13 +562,13 @@ export function ResponsesTab({
                         number === activeWave &&
                         waves.length > 1 &&
                         !hasPending(number) && (
-                          <button
+                          <PlainButton
                             type="button"
                             tabIndex={-1}
                             aria-label={t("deleteDecisionWave", { wave: number })}
                             title={t("deleteDecisionWave", { wave: number })}
                             disabled={batchBusy || waveBusy}
-                            className="ml-auto rounded-sm p-0.5 text-muted-foreground hover:text-destructive"
+                            className="ml-auto rounded-control p-0.5 text-muted-foreground hover:text-destructive"
                             onPointerDown={(event) => event.stopPropagation()}
                             onPointerUp={(event) => event.stopPropagation()}
                             onClick={(event) => {
@@ -578,10 +578,10 @@ export function ResponsesTab({
                             }}
                           >
                             <TrashIcon aria-hidden="true" />
-                          </button>
+                          </PlainButton>
                         )}
                       {canDecide ? (
-                        <button
+                        <PlainButton
                           type="button"
                           tabIndex={-1}
                           aria-label={t("activateDecisionWave", { wave: number })}
@@ -589,7 +589,7 @@ export function ResponsesTab({
                           title={t("activateDecisionWave", { wave: number })}
                           disabled={batchBusy || waveBusy}
                           className={cn(
-                            "rounded-sm p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
+                            "rounded-control p-0.5 text-muted-foreground hover:text-foreground aria-pressed:text-primary",
                             canRemove ? "ml-1" : "ml-auto",
                           )}
                           onPointerDown={(event) => event.stopPropagation()}
@@ -604,7 +604,7 @@ export function ResponsesTab({
                             aria-hidden="true"
                             weight={number === activeWave ? "fill" : "regular"}
                           />
-                        </button>
+                        </PlainButton>
                       ) : (
                         number === activeWave && (
                           <StarIcon aria-hidden="true" weight="fill" className="ml-auto" />
@@ -645,7 +645,6 @@ export function ResponsesTab({
             )}
           </div>
         }
-        stackActionsWhenNarrow
         search={{
           id: "response-search",
           label: t("searchResponses"),
@@ -791,7 +790,6 @@ export function ResponsesTab({
                     <Button
                       variant="outline"
                       className="min-w-24 @max-2xl:w-(--control-height-default) @max-2xl:min-w-0 @max-2xl:px-0 @max-2xl:has-[>svg:first-child]:pl-0"
-                      aria-label={t("export")}
                       loading={panelExporting || exportingKey !== null}
                       ref={exportTriggerRef}
                     >
@@ -843,7 +841,7 @@ export function ResponsesTab({
       {responseMissing && !loadError && (
         <Alert>
           <AlertTitle>{t("responseLinkUnavailable")}</AlertTitle>
-          <Button variant="outline" size="sm" onClick={() => setSelectedId(null)}>
+          <Button variant="outline" onClick={() => setSelectedId(null)}>
             {t("close")}
           </Button>
         </Alert>
@@ -851,17 +849,12 @@ export function ResponsesTab({
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
 
       {canDecide && selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary px-3 py-1.5">
+        <div className="flex flex-wrap items-center gap-2 rounded-surface bg-secondary px-3 py-1.5">
           <span className="text-xs font-medium tabular-nums">
             {t("selectedCount", { count: selectedIds.size })}
           </span>
           {total > selectedIds.size && (
-            <Button
-              size="sm"
-              variant="link"
-              disabled={batchBusy}
-              onClick={() => void selectAllMatching()}
-            >
+            <Button variant="link" disabled={batchBusy} onClick={() => void selectAllMatching()}>
               {t("selectAllMatching", { count: total })}
             </Button>
           )}
@@ -871,7 +864,7 @@ export function ResponsesTab({
             {(workspace === "review" || workspace === "waitlist") && (
               <DropdownMenu open={decideOpen} onOpenChange={setDecideOpen} dir="ltr">
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={batchBusy}>
+                  <Button variant="outline" disabled={batchBusy}>
                     <ChecksIcon aria-hidden="true" />
                     {t("decide")}
                   </Button>
@@ -921,7 +914,6 @@ export function ResponsesTab({
             )}
             {workspace === "outbox" && (
               <Button
-                size="sm"
                 variant="outline"
                 disabled={batchBusy}
                 onClick={() =>
@@ -936,7 +928,7 @@ export function ResponsesTab({
             {workspace === "outbox" && waves.length > 1 && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" disabled={batchBusy || waveBusy}>
+                  <Button variant="outline" disabled={batchBusy || waveBusy}>
                     {t("moveToDecisionWave")}
                   </Button>
                 </DropdownMenuTrigger>
@@ -962,7 +954,6 @@ export function ResponsesTab({
             )}
             {workspace === "sent" && (
               <Button
-                size="sm"
                 variant="outline"
                 disabled={batchBusy}
                 onClick={() => setConfirmBatchResend(true)}
@@ -975,15 +966,15 @@ export function ResponsesTab({
             {(workspace === "outbox" || workspace === "sent") && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button
-                    size={isMobile ? "icon-sm" : "sm"}
+                  <IconButton
+                    size={isMobile ? "icon" : "default"}
                     variant="outline"
                     disabled={batchBusy}
-                    aria-label={t("more")}
+                    label={t("more")}
                   >
                     <DotsThreeIcon aria-hidden="true" />
                     {!isMobile && t("more")}
-                  </Button>
+                  </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>{t("revert")}</DropdownMenuLabel>
@@ -1035,16 +1026,16 @@ export function ResponsesTab({
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <Button
-              size={isMobile ? "icon-sm" : "sm"}
+            <IconButton
+              size={isMobile ? "icon" : "default"}
               variant="ghost"
-              aria-label={t("clear")}
+              label={t("clear")}
               disabled={batchBusy}
               onClick={() => setSelectedIds(new Set())}
             >
               <XIcon aria-hidden="true" />
               {!isMobile && t("clear")}
-            </Button>
+            </IconButton>
           </ActionGroup>
         </div>
       )}
@@ -1075,12 +1066,7 @@ export function ResponsesTab({
                 })}
               </p>
             )}
-            <Button
-              className="mt-3"
-              size="sm"
-              variant="outline"
-              onClick={() => setExportFailures(null)}
-            >
+            <Button className="mt-3" variant="outline" onClick={() => setExportFailures(null)}>
               {t("dismissResult")}
             </Button>
           </AlertDescription>
@@ -1166,10 +1152,10 @@ export function ResponsesTab({
               />
             )}
             <div className="min-w-0 flex-1 space-y-1.5">
-              <button
+              <PlainButton
                 type="button"
                 onClick={() => setSelectedId(row.id)}
-                className="button-interaction block w-full min-w-0 rounded-sm text-left"
+                className="button-interaction block w-full min-w-0 rounded-control text-left"
               >
                 <span className="block font-semibold wrap-anywhere">{row.name ?? row.email}</span>
                 {row.name && (
@@ -1177,7 +1163,7 @@ export function ResponsesTab({
                     {row.email}
                   </span>
                 )}
-              </button>
+              </PlainButton>
               <ResponseStatus response={row} t={t} />
               <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
                 {columns
@@ -1208,7 +1194,6 @@ export function ResponsesTab({
         loading={loading && !hasLoaded}
         error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
         onRowClick={(r) => setSelectedId(r.id)}
-        getRowLabel={(r) => r.name ?? r.email}
         selectable={canDecide}
         selectedIds={selectedIds}
         onSelectionChange={(next) =>
@@ -1231,9 +1216,8 @@ export function ResponsesTab({
         }
         empty={{
           title: t("noResponsesTitle"),
-          description: !filtersActive
-            ? t("submissionsAppearHereDesc")
-            : t("noResponsesMatchFilterDesc"),
+          art: "document",
+          description: filtersActive ? t("noResponsesMatchFilterDesc") : t("noResponsesInViewDesc"),
         }}
         filteredEmpty={{
           active: filtersActive,
@@ -1261,7 +1245,6 @@ export function ResponsesTab({
           <div className="flex gap-2">
             <Button
               variant="outline"
-              size="sm"
               disabled={pageOffset === 0}
               onClick={() => setOffset(Math.max(0, pageOffset - RESPONSES_PAGE_SIZE))}
             >
@@ -1269,7 +1252,6 @@ export function ResponsesTab({
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={pageOffset + RESPONSES_PAGE_SIZE >= total}
               onClick={() => setOffset(pageOffset + RESPONSES_PAGE_SIZE)}
             >
@@ -1278,9 +1260,11 @@ export function ResponsesTab({
           </div>
         </div>
       )}
-      {selected && (
+      {reviewed && (
         <ReviewModal
-          response={selected}
+          key={reviewKey}
+          open={reviewOpen}
+          response={reviewed}
           applicationId={id}
           decisionWaves={{ active: activeWave, all: waves }}
           template={template}
@@ -1299,7 +1283,7 @@ export function ResponsesTab({
           onDecisionStatusChange={(status) => {
             setDecisionStatusOverrides((current) => ({
               ...current,
-              [selected.id]: status,
+              [reviewed.id]: status,
             }));
           }}
           onNavigate={(dir) => {

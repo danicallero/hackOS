@@ -150,7 +150,7 @@ export function FileViewerDocking({
                 data-file-viewer-preview-slot={previewSide ?? side}
                 aria-hidden="true"
                 style={fileViewerDockStyle(previewSide ?? side, activeSize)}
-                className="pointer-events-none fixed z-[80] hidden items-center justify-center rounded-overlay border-2 border-dashed border-primary/60 bg-primary/5 px-4 text-center text-sm text-primary transition-[left] duration-200 motion-reduce:transition-none 2xl:flex"
+                className="pointer-events-none fixed z-drag hidden items-center justify-center rounded-overlay border-2 border-dashed border-primary/60 bg-primary/5 px-4 text-center text-sm text-primary transition-[left] duration-(--motion-base) motion-reduce:transition-none 2xl:flex"
               >
                 {t("dropFileViewerHere")}
               </div>
@@ -188,7 +188,7 @@ function DockTarget({ side }: { side: FileViewerSide }) {
       data-file-viewer-dropzone={side}
       data-drop-active={isOver || undefined}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-y-0 z-[70] hidden w-1/2 2xl:block"
+      className="pointer-events-none fixed inset-y-0 z-composer hidden w-1/2 2xl:block"
       style={{ left: side === "left" ? 0 : "50%" }}
     />
   );

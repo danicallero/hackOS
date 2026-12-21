@@ -262,7 +262,7 @@ describe("PublicProfileCard", () => {
       },
       { headers: { "Idempotency-Key": expect.any(String) } },
     );
-    expect(container.textContent).toContain("saved");
+    expect(container.querySelector("button[type=submit]")).toBeNull();
   });
 
   it("turns the photo switch on after an upload, keeping the draft and the opt-in", async () => {
@@ -299,17 +299,16 @@ describe("PublicProfileCard", () => {
     await act(async () => photo.editor?.onShown());
     expect(byLabel("publicProfileShowPhoto")?.getAttribute("aria-checked")).toBe("true");
     expect(byLabel("publicProfileVisible")?.getAttribute("aria-checked")).toBe("false");
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
     expect(api.put).not.toHaveBeenCalled();
   });
 
-  it("says what where-to-find-you is for", async () => {
+  it("explains where-to-find-you by its label and an example, without a helper line", async () => {
     vi.mocked(api.get).mockResolvedValue(profile({ directoryVisible: true }));
     await render(<PublicProfileCard />);
     const input = byLabel("publicProfileLocation") as HTMLInputElement;
     expect(input.placeholder).toBe("publicProfileLocationPlaceholder");
-    const hint = document.getElementById(input.getAttribute("aria-describedby") ?? "");
-    expect(hint?.textContent).toBe("publicProfileLocationHint");
+    expect(input.getAttribute("aria-describedby") ?? "").not.toMatch(/hint/i);
   });
 
   it("stays hidden without event access", async () => {
@@ -342,7 +341,7 @@ describe("PublicProfileCard", () => {
     );
     expect(headline.matches(":disabled")).toBe(false);
     expect(headline.value).toBe("Go");
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
   });
 
   it("ignores a read that started before a save and lands after it", async () => {
@@ -392,7 +391,7 @@ describe("PublicProfileCard", () => {
     await act(async () => user.click(byLabel("publicProfileVisible") as HTMLButtonElement));
     await act(async () => user.type(byLabel("publicProfileHeadline") as HTMLInputElement, "Hi"));
     await act(async () => user.click(byLabel("publicProfileVisible") as HTMLButtonElement));
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
   });
 
   it("turning the opt-in off keeps the stored public text", async () => {
@@ -432,7 +431,7 @@ describe("PublicProfileCard", () => {
       "input[aria-label=publicProfileLinkUrl]:not([readonly])",
     );
     expect(urls).toHaveLength(1);
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
     await act(async () => user.type(urls[0] as HTMLInputElement, "maria"));
     expect(submit()?.disabled).toBe(false);
   });
@@ -522,7 +521,7 @@ describe("PublicProfileCard", () => {
     expect(container.textContent).toContain("maria.pdf");
     expect(byLabel("publicProfileShareCv")).not.toBeNull();
     // The file saved itself; the form has nothing new to save.
-    expect(submit()?.disabled).toBe(true);
+    expect(submit()).toBeNull();
   });
 
   it("offers one empty link in the journey that can be removed and is never saved (H18)", async () => {
@@ -809,7 +808,7 @@ describe("DirectoryCard", () => {
     expect(container.textContent).toBe("María José F.");
   });
 
-  it("lists one or many challenges under the project", () => {
+  it("labels every directory entry as a project for assistive technology", () => {
     act(() =>
       root.render(
         <DirectoryCard
@@ -823,6 +822,7 @@ describe("DirectoryCard", () => {
     );
     expect(container.querySelectorAll("li")).toHaveLength(1);
     expect(container.textContent).toContain("Very long project name");
+    expect(container.textContent).toContain("publicProfileProject: Very long project name");
 
     const many = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `Challenge ${i + 1}` }));
     act(() =>
@@ -837,6 +837,7 @@ describe("DirectoryCard", () => {
       ),
     );
     expect(container.querySelectorAll("li")).toHaveLength(6);
+    expect(container.textContent).toContain("publicProfileProject: Group");
   });
 
   it("shows the bio, links and CV through the authenticated API", async () => {

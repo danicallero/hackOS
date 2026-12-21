@@ -8,26 +8,25 @@
 // INTOLERANCES_MANAGE, same as the rest of this page).
 //
 // Sizes are stored as plain text on each person, so the list order is only
-// presentation: chips are drag-reorderable, but a saved size is not editable
+// presentation: rows are drag-reorderable, but a saved size is not editable
 // in place (renaming would orphan everyone holding it). To rename, add the new
 // size and remove the old one — the API refuses to drop a size still in use.
 
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
-import { rectSortingStrategy, SortableContext } from "@dnd-kit/sortable";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
-import { SaveStatus } from "@/components/common/save-status";
-import { SubmitButton } from "@/components/common/submit-button";
+import { IconButton } from "@/components/common/icon-button";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useCategorySaveState } from "@/hooks/use-category-save-state";
+import { Input } from "@/components/ui/input";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -35,8 +34,6 @@ import { toast } from "@/lib/toast";
 import type { EventConfig } from "@/lib/types";
 import { useEventSettingsResource } from "../event/event-config-context";
 import { LibraryAddButton } from "./library-add-button";
-
-const NOOP_DIRTY_CHANGE = () => {};
 
 const schema = z.object({
   shirtSizes: z
@@ -62,7 +59,6 @@ export function ShirtSizesManager() {
   const { reset, formState, control } = form;
   const shirtSizeFields = useFieldArray({ control, name: "shirtSizes" });
   const sensors = useSortableSensors();
-  const [saveState, setSaveState] = useCategorySaveState(formState.isDirty, NOOP_DIRTY_CHANGE);
 
   useEffect(() => {
     if (config) {
@@ -81,16 +77,13 @@ export function ShirtSizesManager() {
   }
 
   async function onSubmit(values: Values) {
-    setSaveState("saving");
     try {
       const next = await api.put<EventConfig>("/api/event", {
         shirtSizes: values.shirtSizes.map((s) => s.value.trim()),
       });
       mutate(next);
       reset({ shirtSizes: next.shirtSizes.map((value) => ({ value, saved: true })) });
-      setSaveState("saved");
     } catch (err) {
-      setSaveState("error");
       const inUse =
         err instanceof ApiError
           ? (err.details as { shirtSizesInUse?: { value: string; count: number }[] } | undefined)
@@ -109,10 +102,9 @@ export function ShirtSizesManager() {
 
   if (loading) {
     return (
-      <div className="space-y-4" role="status" aria-busy="true" aria-label={t("loading")}>
-        <Skeleton className="h-[var(--control-height-default)] w-full" />
-        <Skeleton className="h-[var(--control-height-default)] w-2/3" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={3} compact />
+      </SkeletonRegion>
     );
   }
   if (error || !config) {
@@ -126,17 +118,13 @@ export function ShirtSizesManager() {
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-        <div className="@container flex flex-wrap items-start gap-2">
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragEnd={handleDragEnd}
+      <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-132 space-y-2">
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext
+            items={shirtSizeFields.fields.map((f) => f.id)}
+            strategy={verticalListSortingStrategy}
           >
-            <SortableContext
-              items={shirtSizeFields.fields.map((f) => f.id)}
-              strategy={rectSortingStrategy}
-            >
+            <div className="divide-y divide-border/60 border-y border-border/60">
               {shirtSizeFields.fields.map((item, index) => (
                 <SortableItem key={item.id} id={item.id}>
                   {({ attributes, listeners }) => (
@@ -144,35 +132,39 @@ export function ShirtSizesManager() {
                       control={form.control}
                       name={`shirtSizes.${index}.value`}
                       render={({ field }) => (
-                        <FormItem className="gap-1">
-                          <div className="border-input bg-background focus-within:border-ring focus-within:ring-ring/50 flex h-[var(--control-height-default)] items-center gap-0.5 rounded-full border pl-1 pr-1 focus-within:ring-[3px]">
-                            <DragHandle
-                              attributes={attributes}
-                              listeners={listeners}
-                              label={t("dragToReorderAria", { name: field.value })}
-                            />
+                        <FormItem className="group/size gap-0">
+                          <div className="flex min-h-10 items-center gap-2">
+                            {/* The handle shows on hover; touch keeps it visible. */}
+                            <span className="opacity-0 transition-opacity group-focus-within/size:opacity-100 group-hover/size:opacity-100 pointer-coarse:opacity-100">
+                              <DragHandle
+                                attributes={attributes}
+                                listeners={listeners}
+                                label={t("dragToReorderAria", { name: field.value })}
+                              />
+                            </span>
                             {item.saved ? (
-                              <span className="w-14 px-1 text-sm">{field.value}</span>
+                              <span className="min-w-0 flex-1 text-sm">{field.value}</span>
                             ) : (
                               <FormControl>
-                                <input
+                                <Input
                                   {...field}
+                                  autoFocus
                                   maxLength={10}
-                                  className="w-14 bg-transparent px-1 text-sm outline-none"
+                                  aria-label={t("addSize")}
+                                  className="w-24"
                                 />
                               </FormControl>
                             )}
-                            <Button
+                            <IconButton
                               type="button"
                               variant="ghost"
-                              size="icon-xs"
-                              aria-label={t("removeItemLabel", { name: field.value })}
-                              className="hover:text-foreground text-muted-foreground shrink-0 rounded-full"
+                              label={t("removeItemLabel", { name: field.value })}
+                              className="ml-auto text-muted-foreground"
                               disabled={shirtSizeFields.fields.length <= 1}
                               onClick={() => shirtSizeFields.remove(index)}
                             >
-                              <XIcon aria-hidden="true" className="size-3" />
-                            </Button>
+                              <XIcon aria-hidden="true" />
+                            </IconButton>
                           </div>
                           <FormMessage />
                         </FormItem>
@@ -181,20 +173,23 @@ export function ShirtSizesManager() {
                   )}
                 </SortableItem>
               ))}
-            </SortableContext>
-          </DndContext>
-          <LibraryAddButton
-            label={t("addSize")}
-            onClick={() => shirtSizeFields.append({ value: "", saved: false })}
-          />
-        </div>
+            </div>
+          </SortableContext>
+        </DndContext>
+        <LibraryAddButton
+          label={t("addSize")}
+          onClick={() => shirtSizeFields.append({ value: "", saved: false })}
+        />
         {form.formState.errors.shirtSizes?.root?.message && (
           <p className="text-destructive text-sm">{t("shirtSizesDuplicateError")}</p>
         )}
-        <div className="flex items-center gap-3">
-          <SubmitButton pending={formState.isSubmitting}>{t("saveChanges")}</SubmitButton>
-          <SaveStatus state={saveState} />
-        </div>
+        <ContextualSaveBar
+          dirty={formState.isDirty}
+          pending={formState.isSubmitting}
+          onDiscard={() =>
+            reset({ shirtSizes: config.shirtSizes.map((value) => ({ value, saved: true })) })
+          }
+        />
       </form>
     </Form>
   );

@@ -1,5 +1,6 @@
 "use client";
 import { useRef } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { formatEventClock } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,7 @@ export function CoverageTimeline({
     <figure className="min-w-0 space-y-3">
       <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
         <span className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-[2px]" />
+          <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-mark" />
           {t("helpDeskScheduledCount")}
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -147,7 +148,7 @@ function DayRow({
           {day.slots.map((slot, index) => {
             const isSelected = slot.startsAt === selected;
             return (
-              <button
+              <PlainButton
                 key={slot.startsAt}
                 type="button"
                 tabIndex={index === focusIndex ? 0 : -1}
@@ -157,7 +158,7 @@ function DayRow({
                 onClick={() => onSelect(slot)}
                 onKeyDown={(event) => move(event, index)}
                 className={cn(
-                  "group absolute inset-y-0 flex items-end justify-center rounded-[2px] outline-none",
+                  "group absolute inset-y-0 flex items-end justify-center rounded-mark outline-none",
                   "hover:bg-muted/70 focus-visible:ring-ring focus-visible:ring-2",
                   isSelected && "bg-muted",
                 )}
@@ -166,7 +167,7 @@ function DayRow({
                 {slot.scheduled > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-[4px] pt-0.5 text-[10px] leading-none font-medium text-white tabular-nums group-hover:opacity-80 dark:text-black"
+                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 text-xs leading-none font-medium text-primary-foreground tabular-nums group-hover:opacity-80"
                     style={{ height: `${(slot.scheduled / max) * 100}%` }}
                   >
                     {labelled && (slot.scheduled / max) * 64 >= 14 ? slot.scheduled : null}
@@ -177,7 +178,7 @@ function DayRow({
                     className="bg-warning h-0.5 w-[calc(100%-2px)] max-w-6 rounded-full"
                   />
                 )}
-              </button>
+              </PlainButton>
             );
           })}
           {nowLeft !== null ? (

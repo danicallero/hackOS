@@ -29,7 +29,6 @@ export function DragHandle({
   return (
     <IconButton
       variant="ghost"
-      size="icon-sm"
       label={label}
       className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 cursor-grab touch-none active:cursor-grabbing"
       {...attributes}
@@ -70,8 +69,8 @@ export function SortableItem({
         "relative motion-reduce:transition-none!",
         isDragging &&
           hideWhileDragging &&
-          "rounded-lg outline-2 outline-dashed outline-primary bg-primary/5",
-        isDragging && !hideWhileDragging && "z-10 opacity-60",
+          "rounded-surface outline-2 outline-dashed outline-primary bg-primary/5",
+        isDragging && !hideWhileDragging && "z-raised opacity-60",
       )}
     >
       <div className={cn(isDragging && hideWhileDragging && "opacity-0")}>

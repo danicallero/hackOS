@@ -21,7 +21,7 @@ export function CompanyTagChip({ tag, className }: { tag: StandTag; className?: 
   return (
     <span
       className={cn(
-        "bg-muted/60 inline-flex max-w-full items-center gap-1.5 rounded-md border py-0.5 pr-0.5 pl-2 text-xs",
+        "bg-muted/60 inline-flex max-w-full items-center gap-1.5 rounded-control border py-0.5 pr-0.5 pl-2 text-xs",
         className,
       )}
       title={tag.code}
@@ -31,7 +31,6 @@ export function CompanyTagChip({ tag, className }: { tag: StandTag; className?: 
       <span className="text-muted-foreground font-mono tabular-nums">{displayCode(tag)}</span>
       <IconButton
         variant="ghost"
-        size="icon-sm"
         className="size-6"
         label={t("standTagCopyCodeOf", { code: tag.label ?? displayCode(tag) })}
         onClick={(event) => {

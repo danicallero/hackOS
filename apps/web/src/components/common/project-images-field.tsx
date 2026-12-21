@@ -11,10 +11,12 @@ import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
+import { Modal } from "@/components/common/modal";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
@@ -25,6 +27,7 @@ import {
 } from "@/lib/compress-image";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 export interface ProjectImageFile {
   objectKey: string;
@@ -63,7 +66,10 @@ export function ProjectImagesField({
   const photos = value.flatMap((key) => known.find((file) => file.objectKey === key) ?? []);
   const canAdd = !disabled && Boolean(uploadPath) && value.length < MAX_IMAGES_PER_FIELD;
   const [viewing, setViewing] = useState<number | null>(null);
-  const current = viewing === null ? null : photos[viewing];
+  const presence = useOverlayPresence(
+    viewing === null ? null : { index: viewing, photo: photos[viewing] },
+  );
+  const current = presence.value?.photo;
   const step = (delta: number) =>
     setViewing((index) =>
       index === null ? null : (index + delta + photos.length) % photos.length,
@@ -121,9 +127,9 @@ export function ProjectImagesField({
         {photos.map((photo, index) => (
           <figure
             key={photo.objectKey}
-            className="bg-muted relative h-36 w-48 shrink-0 snap-start overflow-hidden rounded-lg"
+            className="bg-muted relative h-36 w-48 shrink-0 snap-start overflow-hidden rounded-surface"
           >
-            <button
+            <PlainButton
               type="button"
               className="focus-visible:ring-ring size-full cursor-zoom-in focus-visible:ring-2 focus-visible:outline-none"
               aria-label={photo.fileName}
@@ -135,12 +141,11 @@ export function ProjectImagesField({
                 alt=""
                 className="size-full object-cover transition-opacity hover:opacity-90"
               />
-            </button>
+            </PlainButton>
             {!disabled && (
               <IconButton
                 type="button"
                 variant="secondary"
-                size="icon-sm"
                 label={t("removePhoto")}
                 className="absolute top-2 right-2 rounded-full"
                 onClick={() => onChange(value.filter((key) => key !== photo.objectKey))}
@@ -151,7 +156,7 @@ export function ProjectImagesField({
           </figure>
         ))}
         {canAdd && photos.length > 0 && (
-          <button
+          <PlainButton
             id={id}
             type="button"
             disabled={uploading}
@@ -160,25 +165,26 @@ export function ProjectImagesField({
             aria-label={t("addPhotos")}
             title={t("addPhotos")}
             onClick={() => inputRef.current?.click()}
-            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-lg border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
+            className="border-border text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-ring flex h-36 w-20 shrink-0 snap-start items-center justify-center rounded-surface border border-dashed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
           >
             {uploading ? (
               <Spinner className="size-5" />
             ) : (
               <PlusIcon aria-hidden="true" className="size-5" />
             )}
-          </button>
+          </PlainButton>
         )}
       </div>
-      <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>
-        <DialogContent
-          className="w-auto max-w-[calc(100vw-2rem)] gap-0 overflow-hidden bg-black p-0 sm:max-w-[min(1200px,calc(100vw-4rem))]"
-          onKeyDown={(event) => {
-            if (event.key === "ArrowLeft") step(-1);
-            if (event.key === "ArrowRight") step(1);
-          }}
-        >
-          <DialogTitle className="sr-only">{current?.fileName ?? t("addPhotos")}</DialogTitle>
+      <Modal
+        open={presence.open}
+        onOpenChange={(open) => !open && setViewing(null)}
+        title={current?.fileName ?? t("addPhotos")}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") step(-1);
+          if (event.key === "ArrowRight") step(1);
+        }}
+      >
+        <div className="relative">
           {current && (
             // biome-ignore lint/performance/noImgElement: authenticated API image, not a Next asset
             <img
@@ -192,7 +198,6 @@ export function ProjectImagesField({
               <IconButton
                 type="button"
                 variant="secondary"
-                size="icon"
                 label={t("previous")}
                 className="absolute top-1/2 left-3 -translate-y-1/2 rounded-full"
                 onClick={() => step(-1)}
@@ -202,20 +207,19 @@ export function ProjectImagesField({
               <IconButton
                 type="button"
                 variant="secondary"
-                size="icon"
                 label={t("next")}
                 className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full"
                 onClick={() => step(1)}
               >
                 <CaretRightIcon aria-hidden="true" />
               </IconButton>
-              <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs text-white tabular-nums">
+              <p className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-scrim px-3 py-1 text-xs text-on-scrim tabular-nums">
                 {(viewing ?? 0) + 1} / {photos.length}
               </p>
             </>
           )}
-        </DialogContent>
-      </Dialog>
+        </div>
+      </Modal>
       <input
         ref={inputRef}
         type="file"
@@ -228,11 +232,7 @@ export function ProjectImagesField({
           if (event.target.files?.length) void upload(event.target.files);
         }}
       />
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="pb-0">{error}</FieldError>}
     </div>
   );
 }

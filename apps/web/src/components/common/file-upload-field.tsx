@@ -12,6 +12,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef, useState } from "react";
 import { FileLink } from "@/components/common/file-link";
+import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { apiUpload } from "@/lib/api";
@@ -135,6 +136,8 @@ export function FileUploadField({
     ? (uploadedName ?? knownFileName ?? decodeURIComponent(value.split("/").pop() ?? value))
     : null;
   const uploadErrorId = `${id ?? inputId}-upload-error`;
+  // A field label names the button, so the caller's wording becomes its description.
+  const contextId = ariaLabel && ariaLabelledBy ? `${id ?? inputId}-context` : null;
   const describedBy = [ariaDescribedBy, uploadError ? uploadErrorId : null]
     .filter(Boolean)
     .join(" ");
@@ -160,7 +163,7 @@ export function FileUploadField({
         }}
       />
       {value ? (
-        <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+        <div className="flex items-center gap-2 rounded-control border px-3 py-2 text-sm">
           <FileIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
           <FileLink value={uploadedUrl ?? downloadUrl ?? value} className="min-w-0 flex-1 truncate">
             <span className="truncate">{fileName}</span>
@@ -169,7 +172,6 @@ export function FileUploadField({
             <IconButton
               type="button"
               variant="ghost"
-              size="icon-sm"
               label={t("removeFile")}
               onClick={() => onChange("")}
             >
@@ -184,20 +186,31 @@ export function FileUploadField({
           variant="outline"
           disabled={disabled || uploading}
           aria-labelledby={ariaLabelledBy}
-          aria-label={ariaLabel}
-          aria-describedby={describedBy || undefined}
+          aria-describedby={[contextId, describedBy].filter(Boolean).join(" ") || undefined}
           aria-invalid={invalid}
           onClick={() => inputRef.current?.click()}
           loading={uploading}
         >
-          {<UploadSimpleIcon aria-hidden="true" />}
-          {t("chooseFile")}
+          <UploadSimpleIcon aria-hidden="true" />
+          {ariaLabel && !contextId ? (
+            <>
+              <span className="sr-only">{ariaLabel}</span>
+              <span aria-hidden="true">{t("chooseFile")}</span>
+            </>
+          ) : (
+            t("chooseFile")
+          )}
         </Button>
       )}
+      {contextId && !value && (
+        <span id={contextId} className="sr-only">
+          {ariaLabel}
+        </span>
+      )}
       {uploadError && (
-        <p id={uploadErrorId} role="alert" className="text-destructive text-sm">
+        <FieldError id={uploadErrorId} className="pb-0">
           {uploadError}
-        </p>
+        </FieldError>
       )}
       <p className="text-muted-foreground flex items-center gap-1 text-xs">
         <PaperclipIcon aria-hidden="true" className="size-3" />

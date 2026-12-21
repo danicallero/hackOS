@@ -434,6 +434,10 @@ describe("<SocialSharing />", () => {
   }
   const button = (name: RegExp) =>
     [...container.querySelectorAll("button")].find((b) => name.test(b.textContent ?? ""));
+  const chooseFormat = async (format: string) => {
+    const radio = container.querySelector(`input[type="radio"][value="${format}"]`) as HTMLElement;
+    await act(async () => userEvent.setup().click(radio));
+  };
 
   it("hides the redundant visible title when the surrounding Wallet section names it", async () => {
     await mount({ hideTitle: true });
@@ -473,11 +477,15 @@ describe("<SocialSharing />", () => {
     ["story", [2160, 3840]],
   ] as const)("switches to the %s format", async (format, size) => {
     await mount();
-    const radio = container.querySelector(`input[value="${format}"]`) as HTMLInputElement;
-    await act(async () => radio.click());
+    await chooseFormat(format);
     await vi.waitFor(() => expect(canvasSizes.at(-1)).toEqual(size));
     await act(async () => button(/Descargar imagen/)?.click());
     expect(saveBlob.mock.calls[0][1]).toMatch(new RegExp(`-${format}\\.png$`));
+  });
+
+  it("leaves the journey's Continue as the step's only primary", async () => {
+    await mount({ guided: true, onContinue: vi.fn() });
+    expect(button(/Descargar imagen/)?.getAttribute("data-variant")).toBe("outline");
   });
 
   it("keeps one preview, a primary download and the networks behind the Share menu", async () => {
@@ -666,9 +674,7 @@ describe("<SocialSharing />", () => {
 
     it("keeps the photo across format switches and closes it on unmount", async () => {
       await mount();
-      await act(async () =>
-        (container.querySelector('input[value="square"]') as HTMLInputElement).click(),
-      );
+      await chooseFormat("square");
       await vi.waitFor(() => expect(canvasSizes.at(-1)).toEqual([2160, 2160]));
       expect(photo("/7/photo")).toHaveLength(1);
       expect(photo("/7/photo")[0].close).not.toHaveBeenCalled();

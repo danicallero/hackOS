@@ -10,8 +10,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -21,14 +19,15 @@ import { EmptyState } from "@/components/common/empty-state";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
   TryJudgingForm,
 } from "@/components/common/questionnaire-builder";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { SearchField } from "@/components/common/search-field";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -88,9 +87,11 @@ export default function QueueDetailPage() {
   );
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [name, setName] = useState("");
+  const [doorBuffer, setDoorBuffer] = useState("");
   const [busy, setBusy] = useState(false);
   const [roomsBusy, setRoomsBusy] = useState(false);
   const [criteriaBusy, setCriteriaBusy] = useState(false);
+  const [doorBufferBusy, setDoorBufferBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -102,6 +103,7 @@ export default function QueueDetailPage() {
       const found = groups.find((group) => group.id === queueGroupId) ?? null;
       setMeta(found);
       setName(found?.displayName ?? detail.group.display_name);
+      setDoorBuffer(found?.maxInWaitingArea == null ? "" : String(found.maxInWaitingArea));
       setCriteria(found?.criteria ?? []);
       if (found) {
         const rooms = await getAssignableRooms(found.enterpriseId);
@@ -139,18 +141,14 @@ export default function QueueDetailPage() {
   if (!canManage) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
   if (status === "loading") {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <SkeletonRecord aside={false} />;
   }
 
   if (status === "error" || !queue) {
     return (
       <div className="space-y-6">
         <BackLink href="/queue?tab=queues" label={t("judgingQueues")} />
-        <EmptyState title={t("queueNotFound")} />
+        <EmptyState art="warning" title={t("queueNotFound")} />
       </div>
     );
   }
@@ -200,6 +198,32 @@ export default function QueueDetailPage() {
       showErrorToast(err, t("couldNotSaveQueueCriteria"), { compactTitle: t("toastSaveCriteria") });
     } finally {
       setCriteriaBusy(false);
+    }
+  };
+
+  const parsedDoorBuffer = doorBuffer.trim() === "" ? null : Number(doorBuffer);
+  const doorBufferValid =
+    parsedDoorBuffer === null || (Number.isSafeInteger(parsedDoorBuffer) && parsedDoorBuffer >= 1);
+  const doorBufferChanged = meta !== null && parsedDoorBuffer !== meta.maxInWaitingArea;
+
+  const saveDoorBuffer = async () => {
+    if (!doorBufferValid || !doorBufferChanged) return;
+    setDoorBufferBusy(true);
+    try {
+      const updated = await updateQueueGroup(queueGroupId, {
+        maxInWaitingArea: parsedDoorBuffer,
+      });
+      setMeta(updated);
+      setDoorBuffer(updated.maxInWaitingArea == null ? "" : String(updated.maxInWaitingArea));
+      toast.success(t("queueWaitingRoomSaved"), {
+        compactTitle: t("queueWaitingRoomTitle"),
+      });
+    } catch (err) {
+      showErrorToast(err, t("couldNotSaveQueueWaitingRoom"), {
+        compactTitle: t("queueWaitingRoomTitle"),
+      });
+    } finally {
+      setDoorBufferBusy(false);
     }
   };
 
@@ -282,54 +306,31 @@ export default function QueueDetailPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <SectionCard
-          title={t("queueTeams")}
-          action={
-            queue.entries.length > 0 ? (
-              <div className="relative w-full sm:w-72">
-                <Label htmlFor="queue-team-search" className="sr-only">
-                  {t("searchQueueTeams")}
-                </Label>
-                <MagnifyingGlassIcon
-                  aria-hidden="true"
-                  className="text-muted-foreground pointer-events-none absolute inset-y-0 start-3 my-auto size-4"
-                />
-                <Input
-                  id="queue-team-search"
-                  type="text"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t("searchQueueTeamsPlaceholder")}
-                  className="pe-10 ps-9"
-                />
-                {search && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    className="text-muted-foreground hover:text-foreground absolute end-1 top-1/2 -translate-y-1/2"
-                    aria-label={t("clearSearch")}
-                    onClick={() => setSearch("")}
-                  >
-                    <XIcon aria-hidden="true" className="size-4" />
-                  </Button>
-                )}
-              </div>
-            ) : undefined
-          }
-          bodyClassName="p-0"
-        >
+        <PageSection prominent title={t("queueTeams")}>
+          {queue.entries.length > 0 && (
+            <SearchField
+              id="queue-team-search"
+              label={t("searchQueueTeams")}
+              placeholder={t("searchQueueTeamsPlaceholder")}
+              value={search}
+              onValueChange={setSearch}
+              className="mb-2 w-full sm:w-72"
+            />
+          )}
           {queue.entries.length === 0 ? (
-            <div className="p-5">
-              <EmptyState title={t("queueEmpty")} />
+            <div className="py-5">
+              <EmptyState art="list" title={t("queueEmpty")} />
             </div>
           ) : filteredEntries.length === 0 ? (
-            <div className="space-y-3 p-5">
-              <p className="text-muted-foreground text-sm">{t("noMatchingQueueTeams")}</p>
-              <Button variant="outline" size="sm" onClick={() => setSearch("")}>
-                {t("clearSearch")}
-              </Button>
-            </div>
+            <EmptyState
+              art="filters"
+              title={t("noResultsLabel")}
+              action={
+                <Button variant="outline" onClick={() => setSearch("")}>
+                  {t("clearSearch")}
+                </Button>
+              }
+            />
           ) : (
             <ol className="divide-border divide-y">
               {filteredEntries.map((entry) => {
@@ -346,7 +347,7 @@ export default function QueueDetailPage() {
                 return (
                   <li
                     key={entry.id}
-                    className={`flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5 ${
+                    className={`flex flex-wrap items-center gap-3 py-3 ${
                       isDropTarget
                         ? dragOver.side === "before"
                           ? "border-primary border-t-2"
@@ -414,13 +415,7 @@ export default function QueueDetailPage() {
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
                         disabled={!movable || busy}
-                        aria-label={
-                          displayPosition == null
-                            ? t("moveTeamToPosition", { team: entry.repo_name })
-                            : t("positionHash", { position: displayPosition })
-                        }
                         onClick={() => {
                           setMovePositions((current) => ({
                             ...current,
@@ -430,13 +425,24 @@ export default function QueueDetailPage() {
                         }}
                         className="text-foreground hover:bg-muted/60 w-10 shrink-0 px-1.5 text-sm font-semibold tabular-nums disabled:pointer-events-none disabled:opacity-100"
                       >
-                        {displayPosition == null ? null : `#${displayPosition}`}
+                        {displayPosition == null ? (
+                          <span className="sr-only">
+                            {t("moveTeamToPosition", { team: entry.repo_name })}
+                          </span>
+                        ) : (
+                          <>
+                            <span className="sr-only">
+                              {t("positionHash", { position: displayPosition })}
+                            </span>
+                            <span aria-hidden="true">#{displayPosition}</span>
+                          </>
+                        )}
                       </Button>
                     )}
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/projects/${entry.repo_id}`}
-                        className="truncate text-sm font-medium hover:underline"
+                        className="truncate type-label hover:underline"
                       >
                         {entry.repo_name}
                       </Link>
@@ -449,7 +455,6 @@ export default function QueueDetailPage() {
                     <QueueStatusBadge status={entry.status} />
                     {movable && (
                       <Button
-                        size="sm"
                         variant="ghost"
                         disabled={busy}
                         onClick={() => void sendTeamToEnd(entry.id)}
@@ -463,10 +468,10 @@ export default function QueueDetailPage() {
               })}
             </ol>
           )}
-        </SectionCard>
+        </PageSection>
 
         <div className="space-y-6">
-          <SectionCard title={t("queueName")}>
+          <PageSection prominent title={t("queueName")}>
             <div className="space-y-2">
               <Label htmlFor="queue-name" className="sr-only">
                 {t("queueName")}
@@ -481,20 +486,25 @@ export default function QueueDetailPage() {
                 {t("save")}
               </Button>
             </div>
-          </SectionCard>
+          </PageSection>
 
-          <SectionCard title={t("challengesInThisQueue")} bodyClassName="p-0">
+          <PageSection prominent title={t("challengesInThisQueue")}>
             <ul className="divide-border divide-y">
               {queue.challenges.map((challenge) => (
-                <li key={challenge.id} className="truncate px-4 py-3 text-sm sm:px-5">
-                  {challenge.title}
+                <li key={challenge.id} className="py-3 text-sm">
+                  <Link
+                    href={`/challenges/${challenge.id}`}
+                    className="block truncate hover:text-foreground hover:underline"
+                  >
+                    {challenge.title}
+                  </Link>
                 </li>
               ))}
             </ul>
-          </SectionCard>
+          </PageSection>
 
-          <SectionCard title={t("rooms")} bodyClassName="p-0">
-            <div className="space-y-2 px-4 py-4 sm:px-5">
+          <PageSection prominent title={t("rooms")}>
+            <div className="space-y-2">
               <Label htmlFor="queue-rooms" className="sr-only">
                 {t("rooms")}
               </Label>
@@ -513,42 +523,84 @@ export default function QueueDetailPage() {
                 disabled={roomsBusy}
               />
               {roomIds.length === 0 && (
-                <p className="text-muted-foreground text-xs">{t("noRoomServingQueue")}</p>
+                <EmptyState art="list" inline title={t("noRoomServingQueue")} />
               )}
             </div>
-          </SectionCard>
+          </PageSection>
+          {shared && meta && (
+            <PageSection prominent title={t("queueWaitingRoomTitle")}>
+              <div className="space-y-3">
+                <p className="text-muted-foreground text-sm text-pretty">
+                  {t("queueWaitingRoomDescription")}
+                </p>
+                <div className="space-y-2">
+                  <Label htmlFor="queue-door-buffer">{t("queueWaitingRoomLimit")}</Label>
+                  <Input
+                    id="queue-door-buffer"
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={doorBuffer}
+                    onChange={(event) => setDoorBuffer(event.target.value)}
+                    placeholder={t("queueWaitingRoomInherit")}
+                    aria-invalid={!doorBufferValid}
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    variant="outline"
+                    disabled={doorBufferBusy || !doorBufferValid || !doorBufferChanged}
+                    onClick={() => void saveDoorBuffer()}
+                    loading={doorBufferBusy}
+                  >
+                    {t("save")}
+                  </Button>
+                </div>
+              </div>
+            </PageSection>
+          )}
         </div>
       </div>
 
       {shared && meta && (
-        <SectionCard
+        <PageSection
+          prominent
           title={t("mergedJudgingForm")}
           action={<TryJudgingForm title={queue.group.display_name} questions={criteria} />}
-          description={meta.evaluationStarted ? t("queueCriteriaLocked") : undefined}
-          footer={
-            !meta.evaluationStarted ? (
-              <Button
-                onClick={() => void saveCriteria()}
-                disabled={criteriaBusy}
-                loading={criteriaBusy}
-              >
-                {t("saveQueueCriteria")}
-              </Button>
-            ) : undefined
-          }
         >
           {meta.evaluationStarted ? (
-            <ul className="space-y-2">
-              {criteria.map((question) => (
-                <li key={question.key} className="rounded-md border px-3 py-2 text-sm">
-                  {textForDisplay(question.label, language) || question.key}
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="pb-2 text-sm text-muted-foreground text-pretty">
+                {t("queueCriteriaLocked")}
+              </p>
+              <ul className="space-y-2">
+                {criteria.map((question) => (
+                  <li key={question.key} className="rounded-control border px-3 py-2 text-sm">
+                    {textForDisplay(question.label, language) || question.key}
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : (
-            <JudgingPanelBuilder value={criteria} onChange={setCriteria} disabled={criteriaBusy} />
+            <>
+              <JudgingPanelBuilder
+                value={criteria}
+                onChange={setCriteria}
+                disabled={criteriaBusy}
+              />
+              <div className="flex justify-end pt-4">
+                <Button
+                  onClick={() => void saveCriteria()}
+                  disabled={criteriaBusy}
+                  loading={criteriaBusy}
+                >
+                  {t("saveQueueCriteria")}
+                </Button>
+              </div>
+            </>
           )}
-        </SectionCard>
+        </PageSection>
       )}
     </PageLayout>
   );

@@ -41,36 +41,33 @@ afterEach(async () => {
 
 const render = (value: CompanyProfile) =>
   act(async () => root.render(<CompanyView company={value} context={null} />));
-const layers = () => [...node.querySelectorAll<HTMLImageElement>("[data-hero-ambient] img")];
+describe("company record header (H44, H55)", () => {
+  it("shows the enlarged company logo", async () => {
+    await render(company({ logoUrl: "https://cdn.test/acme.png" }));
+    expect(node.querySelector("h1")?.textContent).toBe("Acme Example Labs");
+    expect(node.querySelector(".size-20 img")?.getAttribute("src")).toBe(
+      "https://cdn.test/acme.png",
+    );
+  });
 
-describe("company hero ambient backdrop (H44, H48)", () => {
-  it("blurs the logo the tile shows, the negative one in dark mode", async () => {
+  it("falls back to the company's initials without a logo", async () => {
+    await render(company());
+    expect(node.querySelector(".size-20")?.textContent).toBe("AL");
+  });
+
+  it("groups the website and description with the company identity", async () => {
     await render(
       company({
-        logoUrl: "https://cdn.test/acme.png",
-        logoNegativeUrl: "https://cdn.test/acme-neg.png",
+        website: "https://acme.test",
+        description: "Autonomous systems for a more resilient, sustainable world.",
       }),
     );
-    const light = node.querySelector("[data-hero-ambient] img[data-active]");
-    const dark = node.querySelector("[data-hero-ambient] img[data-active-dark]");
-    expect(light?.getAttribute("src")).toBe("https://cdn.test/acme.png");
-    expect(light?.className).toContain("dark:opacity-0");
-    expect(dark?.getAttribute("src")).toBe("https://cdn.test/acme-neg.png");
-    expect(dark?.className).toContain("dark:opacity-100");
-    // Same plain request as the logo tile.
-    expect(layers().every((img) => !img.hasAttribute("crossorigin"))).toBe(true);
-  });
-
-  it("uses the one logo in both themes when there is no negative", async () => {
-    await render(company({ logoUrl: "https://cdn.test/acme.png" }));
-    expect(layers().map((img) => img.getAttribute("src"))).toEqual(["https://cdn.test/acme.png"]);
-    expect(layers()[0]?.dataset).toMatchObject({ active: "true", activeDark: "true" });
-  });
-
-  it("keeps the single-color wash without a logo", async () => {
-    await render(company());
-    expect(node.querySelector("[data-hero-bleed]")).not.toBeNull();
-    expect(node.querySelector("[data-hero-ambient]")).toBeNull();
+    const header = node.querySelector('[data-slot="page-header"]')?.parentElement;
+    expect(header?.querySelector("h1")?.textContent).toBe("Acme Example Labs");
+    expect(header?.querySelector('a[href="https://acme.test"]')).not.toBeNull();
+    expect(header?.textContent).toContain(
+      "Autonomous systems for a more resilient, sustainable world.",
+    );
   });
 });
 
@@ -92,5 +89,27 @@ describe("company booth status (H44, #935)", () => {
     await render(company());
     expect(node.textContent).toContain("diaryCollectedOn");
     expect(node.querySelector("button[aria-pressed='true']")).not.toBeNull();
+  });
+
+  it("renders challenges and representatives as page sections", async () => {
+    await render(
+      company({
+        challenges: [{ id: 12, title: "Best AI", summary: "Ship something smart." }],
+        representatives: [
+          {
+            userId: 5,
+            name: "Laura Domínguez",
+            firstName: "Laura",
+            surname: "Domínguez",
+            avatarUrl: null,
+          },
+        ],
+      }),
+    );
+    expect(node.querySelector("a[href='/challenge/12']")?.textContent).toContain("Best AI");
+    expect(node.querySelector("a[href='/people/5?company=7']")?.textContent).toContain(
+      "Laura Domínguez",
+    );
+    expect(node.querySelectorAll("section h2").length).toBe(2);
   });
 });

@@ -221,8 +221,6 @@ export function StandTagsCard({
           <Button
             type="button"
             variant="link"
-            size="sm"
-            className="px-0"
             disabled={busy !== null}
             onClick={() => setLinking({ enterpriseId, name: enterpriseName })}
           >
@@ -230,7 +228,6 @@ export function StandTagsCard({
           </Button>
           <IconButton
             variant="ghost"
-            size="icon-sm"
             label={t("standTagGenerateQr")}
             disabled={busy !== null}
             loading={busy === "qr"}
@@ -241,32 +238,17 @@ export function StandTagsCard({
         </>
       }
     >
-      {!scannable && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy !== null}
-            loading={busy === "scannable"}
-            onClick={() => void enableScanning()}
-          >
-            {t("standTurnOnScanning")}
-          </Button>
-        </div>
-      )}
       <SectionRecords
         query={{ data: tags, error: loadError, refetch: load }}
         failure={t("standTagsCouldNotLoad")}
-        empty={<EmptyState inline className="py-3" title={t("standTagsEmpty")} />}
+        empty={<EmptyState inline art="scanNfc" title={t("standTagsEmpty")} />}
       >
         {(rows) => (
           <RowList>
             {rows.map((tag) => (
               <div key={tag.id} className="flex min-w-0 items-center gap-3 py-3">
                 {tag.kind === "qr" ? (
-                  <div className="shrink-0 rounded-md border bg-white p-1">
+                  <div className="shrink-0 rounded-control border bg-print p-1">
                     <QRCodeSVG
                       value={companyTagLink(tag.code)}
                       title={`${enterpriseName} QR`}
@@ -284,13 +266,12 @@ export function StandTagsCard({
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  {tag.label && <p className="truncate text-sm font-medium">{tag.label}</p>}
+                  {tag.label && <p className="truncate type-label">{tag.label}</p>}
                   <div className="flex min-w-0 items-center gap-1">
                     <p className="truncate font-mono text-sm">{tag.code}</p>
                     <IconButton
                       variant="ghost"
-                      size="icon-sm"
-                      className="size-7"
+                      size="icon-xs"
                       label={t("standTagCopyCodeOf", { code: tag.label ?? tag.code })}
                       onClick={() => void copy(tag.code)}
                     >
@@ -335,6 +316,20 @@ export function StandTagsCard({
           </RowList>
         )}
       </SectionRecords>
+      {!scannable && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3">
+          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy !== null}
+            loading={busy === "scannable"}
+            onClick={() => void enableScanning()}
+          >
+            {t("standTurnOnScanning")}
+          </Button>
+        </div>
+      )}
       <LinkNfcDialog
         stand={linking}
         onOpenChange={(open) => {

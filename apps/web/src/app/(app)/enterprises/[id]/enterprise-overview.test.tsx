@@ -33,10 +33,18 @@ vi.mock("@/hooks/use-live-query", () => ({
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 
-vi.mock("./enterprise-talks", () => ({ EnterpriseTalks: () => null }));
+const session = vi.hoisted(() => ({ canOffer: false }));
+vi.mock("@/lib/session", () => ({ useCan: () => session.canOffer }));
+const helper = vi.hoisted(() => ({ data: null as unknown }));
+vi.mock("@/hooks/use-own-helper-profile", () => ({ useHelperProfileOf: () => helper }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
-const enterprise = { id: 7, name: "Acme Example Labs" } as Enterprise;
+const enterprise = {
+  id: 7,
+  name: "Acme Example Labs",
+  description: "About",
+  website: "https://example.com",
+} as Enterprise;
 const challenge = (values: Record<string, unknown> = {}) => ({
   id: 3,
   title: "Build for good",
@@ -56,6 +64,8 @@ let node: HTMLDivElement;
 beforeEach(() => {
   results.clear();
   results.set("talks", { data: [], error: null });
+  session.canOffer = false;
+  helper.data = null;
   results.set("deadlines", {
     data: { challenges: "2027-02-01", merch: null, schedule: null },
     error: null,
@@ -74,32 +84,39 @@ afterEach(async () => {
 const render = (canManage = false) =>
   act(async () =>
     root.render(
-      <EnterpriseOverview enterprise={enterprise} canManage={canManage} members={null} />,
+      <EnterpriseOverview
+        enterprise={enterprise}
+        canManage={canManage}
+        members={null}
+        onEdit={vi.fn()}
+      />,
     ),
   );
 const links = () => [...node.querySelectorAll("a")].map((a) => a.getAttribute("href"));
 
-describe("company summary (H73)", () => {
-  it("lists what is left with its deadline, and opens each challenge (H73)", async () => {
+describe("what the company prepares (H73)", () => {
+  const rowTexts = () =>
+    [...node.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim());
+
+  it("groups pending actions with their deadline and destination", async () => {
     results.set("challenges", { data: [challenge()], error: null });
     results.set("merch", { data: [], error: null });
     await render();
+    expect([...node.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
+      "pendingTitle",
+      "sponsorScheduleTab",
+    ]);
     expect(links()).toEqual([
       "/challenges/3",
       "/sponsor-logistics?tab=merch",
-      "/challenges/3",
-      "/sponsor-logistics?tab=challenges",
-      "/sponsor-logistics?tab=merch",
+      "/sponsor-logistics?tab=schedule&company=7",
     ]);
-    expect(node.textContent).toContain("pendingTitle");
-    expect(node.textContent).toContain("nextActionChallengeDescription");
-    expect(node.textContent).toContain("dueDateLabel");
-    expect(node.textContent).toContain("hiddenOption");
-    expect(node.textContent).toContain("merchEmpty");
-    expect(node.textContent).toContain("merchAdd");
+    expect(rowTexts()[0]).toContain("nextActionChallengeDescription");
+    expect(rowTexts()[0]).toContain("dueDateLabel");
+    expect(rowTexts()[1]).toContain("companyMerchAdd");
   });
 
-  it("never asks a representative to publish, and says nothing is left (H45)", async () => {
+  it("omits completed actions and never asks a representative to publish (H45)", async () => {
     results.set("challenges", {
       data: [
         challenge({
@@ -117,46 +134,52 @@ describe("company summary (H73)", () => {
     });
     await render();
     expect(node.textContent).not.toContain("nextActionChallengePublish");
-    expect(node.textContent).toContain("pendingNothing");
+    expect(node.textContent).toContain("onboardingNothingToDo");
+    expect(node.textContent).not.toContain("pendingMerchItems");
   });
 
-  it("shows the excerpt and prizes, and deep-links the judging step", async () => {
-    results.set("challenges", {
+  it("asks a representative who may help teams to publish their profile (H61)", async () => {
+    results.set("challenges", { data: [], error: null });
+    results.set("merch", { data: [], error: null });
+    session.canOffer = true;
+    helper.data = { eligible: true, published: false };
+    await render();
+    expect(links()).toContain("/settings/profile?tab=mentoring");
+    expect(node.textContent).toContain("companyHelpOff");
+  });
+
+  it("separates organisation advice from FAQ questions", async () => {
+    results.set("challenges", { data: [], error: null });
+    results.set("merch", { data: [], error: null });
+    results.set("sponsor-faq", {
       data: [
-        challenge({
-          description: "Ship something useful",
-          criteria: "Impact",
-          prizes: [{ name: "First prize" }, { name: "Second prize" }],
-        }),
+        {
+          kind: "text",
+          heading: { en: "Prepare your stand" },
+          body: { en: "Bring your materials." },
+        },
+        { kind: "qa", heading: { en: "When can we arrive?" }, body: { en: "At nine." } },
       ],
       error: null,
     });
-    results.set("merch", {
-      data: [{ id: 1, enterpriseId: 7, location: "stand", item: "Stickers" }],
-      error: null,
-    });
     await render();
-    expect(node.textContent).toContain("Ship something useful");
-    expect([...node.querySelectorAll("ul[aria-label] li")].map((li) => li.textContent)).toEqual([
-      "First prize",
-      "Second prize",
-    ]);
-    expect(links()).toContain("/challenges/3?tab=judging");
-    expect(node.textContent).not.toContain("merchEmpty");
-    expect(node.textContent).toContain("Stickers");
-    expect(node.textContent).toContain("merchStand");
-    expect(node.textContent).toContain("summaryManageMerch");
+    const suggestions = [...node.querySelectorAll("section")].find((section) =>
+      section.textContent?.includes("companySuggestions"),
+    );
+    const faq = [...node.querySelectorAll("section")].find((section) =>
+      section.textContent?.includes("sponsorFaq"),
+    );
+    expect(suggestions?.textContent).toContain("Prepare your stand");
+    expect(faq?.textContent).toContain("When can we arrive?");
   });
 
-  it("links a manager to the organisation's views, filtered by the company", async () => {
+  it("links a manager to the organisation's views, filtered by the company, without personal steps", async () => {
     results.set("challenges", { data: [], error: null });
     results.set("merch", { data: [], error: null });
+    session.canOffer = true;
+    helper.data = { eligible: true, published: false };
     await render(true);
-    expect(links()).toEqual([
-      "/sponsor-logistics?tab=merch&company=7",
-      "/sponsor-logistics?tab=challenges&company=7",
-      "/sponsor-logistics?tab=merch&company=7",
-    ]);
+    expect(links()).toContain("/sponsor-logistics?tab=merch&company=7");
   });
 
   it.each([

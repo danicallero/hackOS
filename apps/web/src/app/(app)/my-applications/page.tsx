@@ -16,18 +16,19 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection, RowList } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
 import { cn } from "@/lib/utils";
-import { type MyResponseSummary, type PublicForm, statusLabel, statusTone } from "./lib";
+import { type MyResponseSummary, type PublicForm, statusLabel } from "./lib";
 
 export default function MyApplicationsPage() {
   const { t, language } = useLocale();
@@ -79,19 +80,19 @@ export default function MyApplicationsPage() {
 
   if (loading) {
     return (
-      <PageLayout aria-busy="true">
+      <PageLayout width="reading">
         <PageHeader title={t("myApplications")} />
-        <div role="status" className="space-y-4">
-          <span className="sr-only">{t("loading")}</span>
-          <Skeleton className="h-28 rounded-lg" />
-          <Skeleton className="h-28 rounded-lg" />
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonRows rows={2} meta trailing />
+          </SkeletonSection>
+        </SkeletonRegion>
       </PageLayout>
     );
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="reading">
       <PageHeader title={t("myApplications")} />
       <AlertModal
         open={draftToDelete !== null}
@@ -116,121 +117,120 @@ export default function MyApplicationsPage() {
         )}
       </AlertModal>
 
-      <SectionCard
-        title={t("myResponses")}
-        bodyClassName={responses.length === 0 && !responsesError ? "p-0" : "space-y-2"}
-      >
+      <PageSection prominent title={t("myResponses")}>
         {responsesError ? (
           <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
         ) : responses.length === 0 ? (
-          <EmptyState title={t("notAppliedYetTitle")} description={t("notAppliedYetDesc")} />
+          <EmptyState inline art="folder" title={t("notAppliedYetTitle")} />
         ) : (
-          responses.map((r) => (
-            <div
-              key={r.id}
-              className={cn(
-                "flex min-w-0 flex-wrap items-center gap-3 rounded-lg border px-4 py-3",
-                r.closed && "bg-muted/50 border-dashed",
-              )}
-            >
-              <Link
-                href={`/my-applications/${r.application_id}`}
-                className="hover:bg-muted/50 flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 rounded-control focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              >
-                <div className="min-w-0 space-y-0.5">
-                  <div className="text-pretty font-medium">{r.application_name}</div>
-                  <div className="text-muted-foreground text-xs">
-                    {r.submitted_at
-                      ? t("submittedOnPrefix", {
-                          date: formatEventDate(r.submitted_at, language, "dateTime"),
-                        })
-                      : t("notSubmittedYet")}
-                  </div>
-                </div>
-                {r.closed ? (
-                  <StatusBadge className="shrink-0" tone="neutral">
-                    {t("applicationClosed")}
-                  </StatusBadge>
-                ) : (
-                  !r.can_delete_draft && (
-                    <StatusBadge className="shrink-0" tone={statusTone(r.status)}>
-                      {statusLabel(r.status, t)}
-                    </StatusBadge>
-                  )
-                )}
-              </Link>
-              {r.can_delete_draft && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setDeleteError(null);
-                    setDraftToDelete(r);
-                  }}
+          <RowList>
+            {responses.map((r) => (
+              <div key={r.id} className="flex min-w-0 items-center gap-3">
+                <Link
+                  href={`/my-applications/${r.application_id}`}
+                  className="row-link flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2"
                 >
-                  {t("deleteApplicationDraft")}
-                </Button>
-              )}
-            </div>
-          ))
+                  <RowText
+                    title={r.application_name}
+                    meta={
+                      r.submitted_at
+                        ? t("submittedOnPrefix", {
+                            date: formatEventDate(r.submitted_at, language, "dateTime"),
+                          })
+                        : t("notSubmittedYet")
+                    }
+                    muted={r.closed}
+                  />
+                  {r.closed ? (
+                    <StatusBadge className="shrink-0" tone="neutral">
+                      {t("applicationClosed")}
+                    </StatusBadge>
+                  ) : (
+                    !r.can_delete_draft && (
+                      <StatusBadge className="shrink-0" tone={applicationStatusTone(r.status)}>
+                        {statusLabel(r.status, t)}
+                      </StatusBadge>
+                    )
+                  )}
+                </Link>
+                {r.can_delete_draft && (
+                  <Button
+                    variant="outline"
+                    className="shrink-0"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setDraftToDelete(r);
+                    }}
+                  >
+                    {t("deleteApplicationDraft")}
+                  </Button>
+                )}
+              </div>
+            ))}
+          </RowList>
         )}
-      </SectionCard>
+      </PageSection>
 
-      <SectionCard
-        title={t("allApplications")}
-        bodyClassName={formCount === 0 && !formsError ? "p-0" : "space-y-2"}
-      >
+      <PageSection prominent title={t("allApplications")}>
         {formsError ? (
           <ContextualError message={formsError} onRetry={() => open.refetch()} />
         ) : formCount === 0 ? (
-          <EmptyState title={t("noOpenFormsTitle")} description={t("noOpenFormsDesc")} />
+          <EmptyState inline art="list" title={t("noOpenFormsTitle")} />
         ) : (
-          openToApply.map((f) => (
-            <div
-              key={f.id}
-              className="flex min-w-0 flex-wrap items-start justify-between gap-3 rounded-lg border px-4 py-3"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <div className="text-pretty font-medium">{f.name}</div>
-                <div className="text-muted-foreground text-xs">
-                  {f.waitlist_enabled && (
-                    <span className="text-foreground font-medium">
-                      {t("waitlistFull")}
-                      {f.granted_role_name ? " · " : ""}
-                    </span>
-                  )}
-                  {f.granted_role_name && <span>{f.granted_role_name}</span>}
-                  {f.close_at && !f.late_grant
-                    ? t("closesInline", { date: formatEventDate(f.close_at, language, "dateTime") })
-                    : ""}
-                </div>
+          <RowList>
+            {openToApply.map((f) => (
+              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+                <RowText
+                  title={f.name}
+                  meta={[
+                    f.waitlist_enabled ? t("waitlistFull") : null,
+                    f.granted_role_name,
+                    f.close_at && !f.late_grant
+                      ? t("closesInline", {
+                          date: formatEventDate(f.close_at, language, "dateTime"),
+                        })
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                />
+                <Button asChild className="shrink-0">
+                  <Link href={`/my-applications/${f.id}`}>
+                    {f.waitlist_enabled ? t("joinWaitlist") : t("apply")}
+                  </Link>
+                </Button>
               </div>
-              <Button asChild size="sm" className="w-full sm:w-auto">
-                <Link href={`/my-applications/${f.id}`}>
-                  {f.waitlist_enabled ? t("joinWaitlist") : t("apply")}
-                </Link>
-              </Button>
-            </div>
-          ))
+            ))}
+            {closedForms.map((f) => (
+              <div key={f.id} className="flex min-h-14 min-w-0 items-center gap-3 py-2">
+                <RowText title={f.name} meta={f.granted_role_name} muted />
+                <StatusBadge className="shrink-0" tone="neutral">
+                  {t("applicationClosed")}
+                </StatusBadge>
+              </div>
+            ))}
+          </RowList>
         )}
-        {!formsError &&
-          closedForms.map((f) => (
-            <div
-              key={f.id}
-              className="bg-muted/50 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed px-4 py-3"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <div className="text-muted-foreground text-pretty font-medium">{f.name}</div>
-                {f.granted_role_name && (
-                  <div className="text-muted-foreground text-xs">{f.granted_role_name}</div>
-                )}
-              </div>
-              <StatusBadge className="shrink-0" tone="neutral">
-                {t("applicationClosed")}
-              </StatusBadge>
-            </div>
-          ))}
-      </SectionCard>
+      </PageSection>
     </PageLayout>
+  );
+}
+
+function RowText({
+  title,
+  meta,
+  muted = false,
+}: {
+  title: string;
+  meta?: string | null;
+  muted?: boolean;
+}) {
+  return (
+    <span className="min-w-0 flex-1">
+      <span className={cn("block font-medium text-pretty", muted && "text-muted-foreground")}>
+        {title}
+      </span>
+      {meta && <span className="block text-meta leading-5 text-muted-foreground">{meta}</span>}
+    </span>
   );
 }

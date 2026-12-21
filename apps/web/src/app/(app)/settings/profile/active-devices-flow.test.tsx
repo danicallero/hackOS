@@ -94,6 +94,15 @@ describe("Active devices (H28)", () => {
     expect(byText("retry")).toBeDefined();
   });
 
+  it("lists the devices as page rows, not inside a boxed card", async () => {
+    calls.get.mockResolvedValue(SESSIONS);
+    await render();
+    const list = document.body.querySelector("ul");
+    expect(list?.children.length).toBe(SESSIONS.length);
+    expect(list?.className).not.toContain("border ");
+    expect(list?.className).not.toContain("rounded-surface");
+  });
+
   it("asks a stale session for the password, then signs the device out", async () => {
     calls.get.mockResolvedValue(SESSIONS);
     calls.post

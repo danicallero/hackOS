@@ -25,7 +25,7 @@ export function ScaleButtons({
   disabled?: boolean;
   min?: number;
   max?: number;
-  clearSize?: "xs" | "sm";
+  clearSize?: "xs" | "default";
   className?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
@@ -43,10 +43,9 @@ export function ScaleButtons({
         <Button
           key={score}
           type="button"
-          size="icon-sm"
           variant={value === score ? "default" : "outline"}
           aria-pressed={value === score}
-          className="text-xs font-semibold"
+          className="w-control px-0 text-xs font-semibold"
           disabled={disabled}
           onClick={() => onChange(score)}
         >
@@ -55,7 +54,7 @@ export function ScaleButtons({
       ))}
       <Button
         type="button"
-        size={clearSize ?? "sm"}
+        size={clearSize ?? "default"}
         variant="ghost"
         disabled={disabled || value === null}
         onClick={(event) => {

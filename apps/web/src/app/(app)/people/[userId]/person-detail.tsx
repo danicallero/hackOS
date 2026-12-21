@@ -2,27 +2,25 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
-import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { HeroBleed } from "@/components/common/hero-bleed";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageTitle } from "@/components/common/page-title";
-import { ROUND_ACTION } from "@/components/common/round-action";
+import { Property, PropertyList } from "@/components/common/property-list";
+import { RecordLayout } from "@/components/common/record-layout";
+import { SkeletonIdentity, SkeletonRegion } from "@/components/common/skeletons";
+import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
-import { SOCIAL_ICON } from "@/components/profile/social-links";
 import { ChallengeRow, useChallengeCatalogue } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
@@ -36,7 +34,7 @@ import {
   SOCIAL_LABEL,
   socialLinkText,
 } from "@/lib/directory";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { AvailabilityTimeline } from "../../help-desk/availability-timeline";
 import type { HelperDetail } from "../../help-desk/model";
 import { type DiaryEntry, PersonActions, useDiaryMutations } from "../diary-actions";
@@ -59,12 +57,6 @@ function mergeHelper(
     helpTopics: topics,
   };
 }
-
-/** Singular and plural row labels per project kind. */
-const PROJECT_KIND: Record<"project" | "workGroup", [MessageKey, MessageKey]> = {
-  project: ["publicProfileProject", "publicProfileProjects"],
-  workGroup: ["publicProfileWorkGroup", "publicProfileWorkGroups"],
-};
 
 /**
  * One opted-in person from `GET /api/directory/:userId` (#934, #935): only
@@ -142,19 +134,14 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
     return (
       <PageLayout width="reading">
         {!missing && (!error || hidden) ? (
-          <div className="flex items-start gap-3" aria-busy="true">
-            <Skeleton className="size-16 rounded-full" />
-            <div className="flex-1 space-y-2 pt-1">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-7 w-56" />
-              <Skeleton className="h-4 w-40" />
-            </div>
-          </div>
+          <SkeletonRegion>
+            <SkeletonIdentity />
+          </SkeletonRegion>
         ) : (
           <>
             <PageHeader context={back} title={missing ? t("personNotFound") : t("columnPeople")} />
             {missing ? (
-              <EmptyState title={t("personNotFound")} />
+              <EmptyState art="warning" title={t("personNotFound")} />
             ) : (
               <ContextualError
                 message={apiErrorText(error, t, t("couldNotLoadPerson"))}
@@ -193,6 +180,84 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
   );
 }
 
+function PersonProfileHeader({
+  entry,
+  context,
+  present,
+  actions,
+}: {
+  entry: DirectoryEntry;
+  context: React.ReactNode;
+  present?: boolean;
+  actions?: React.ReactNode;
+}) {
+  const { t } = useLocale();
+  return (
+    <header className="space-y-5">
+      <PageTitle title={entry.displayName} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {context}
+        {actions}
+      </div>
+      <div className="flex flex-col items-center gap-3 text-center">
+        <UserAvatar
+          userId={entry.userId}
+          name={entry.displayName}
+          image={entry.photoUrl}
+          className="size-24 sm:size-28"
+          decorative
+        />
+        <div className="flex max-w-full flex-col items-center gap-1">
+          <h1 className="type-page-title max-w-full wrap-anywhere">{entry.displayName}</h1>
+          {present && <StatusBadge tone="success">{t("helpDeskPresent")}</StatusBadge>}
+          {entry.headline && (
+            <p className="max-w-prose text-pretty wrap-anywhere">{entry.headline}</p>
+          )}
+          {entry.locationNote && (
+            <p className="text-muted-foreground inline-flex max-w-full items-center gap-1 text-sm wrap-anywhere">
+              <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />
+              {entry.locationNote}
+            </p>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function ProfileIdentityLinks({ entry }: { entry: DirectoryEntry }) {
+  const { t } = useLocale();
+  if (entry.socials.length === 0 && !entry.cvUrl) return null;
+  return (
+    <div className="flex max-w-full flex-wrap gap-2">
+      {entry.socials.map((link) => (
+        <Button key={link.url} asChild size="xs" variant="outline">
+          <a
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer nofollow ugc"
+            aria-label={`${t(SOCIAL_LABEL[link.kind])}: ${socialLinkText(link.url)}`}
+            className="max-w-full wrap-anywhere"
+          >
+            {socialLinkText(link.url)}
+          </a>
+        </Button>
+      ))}
+      {entry.cvUrl && (
+        <CvViewer
+          path={entry.cvUrl}
+          name={entry.displayName}
+          trigger={
+            <Button type="button" size="xs" variant="outline">
+              {t("viewCv")}
+            </Button>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
 /**
  * A person's public profile as the people allowed to read it see it: the same
  * component for contacts, speakers, representatives and the help desk (H63),
@@ -219,9 +284,6 @@ export function PersonProfile({
   const { t, language } = useLocale();
   const { catalogue, error: catalogueError, reload: reloadCatalogue } = useChallengeCatalogue();
   const [allTopics, setAllTopics] = useState(false);
-  // The avatar's own URL and request (no CORS), so the private photo is fetched
-  // and cached only as the avatar already is (H48, #934).
-  const photo = entry.photoUrl ? apiAssetUrl(entry.photoUrl) : null;
   const companies = useMemo(() => personCompanies(entry), [entry]);
   useEffect(() => {
     for (const c of companies) precomputeLogoColor(c.logoUrl);
@@ -247,84 +309,41 @@ export function PersonProfile({
     (item) => !entry.challenges.some((challenge) => challenge.id === item.id),
   );
   const unplaced = [...own, ...mentored];
+  const identityLinks = <ProfileIdentityLinks entry={entry} />;
+
+  const photo = entry.photoUrl ? apiAssetUrl(entry.photoUrl) : null;
 
   return (
-    <>
-      <HeroBleed
-        color={entry.photoColor ?? mascotAvatarChoice(entry.userId).background}
-        ambient={photo ? { urls: [photo], active: photo } : undefined}
-      >
-        <div className="flex items-center justify-between gap-3">
-          {context}
-          <div className="flex items-center gap-2">
-            {visibleRole && <Badge variant="secondary">{visibleRole}</Badge>}
-            {actions}
-          </div>
-        </div>
-        <header className="flex flex-col items-center gap-3 pt-6 text-center">
-          <UserAvatar
-            userId={entry.userId}
-            name={entry.displayName}
-            image={entry.photoUrl}
-            className="size-28 shrink-0 shadow-md ring-4 ring-background/70 sm:size-32"
-            decorative
-            presenceLabel={present ? t("helpDeskPresent") : undefined}
-          />
-          <div className="min-w-0 space-y-1">
-            <PageTitle title={entry.displayName} />
-            <h1 className="font-display text-3xl leading-tight wrap-anywhere sm:text-4xl">
-              {entry.displayName}
-            </h1>
-            {entry.headline && <p className="text-sm wrap-anywhere">{entry.headline}</p>}
-            {entry.locationNote && (
-              <p className="flex items-center justify-center gap-1 text-sm text-muted-foreground">
-                <MapPinIcon aria-label={t("colLocation")} className="size-4 shrink-0" />
-                <span className="wrap-anywhere">{entry.locationNote}</span>
-              </p>
-            )}
-          </div>
-          {(entry.cvUrl || entry.socials.length > 0) && (
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {entry.cvUrl && (
-                <CvViewer
-                  path={entry.cvUrl}
-                  name={entry.displayName}
-                  trigger={
-                    <button type="button" className={ROUND_ACTION} title={t("viewCv")}>
-                      <FilePdfIcon aria-hidden="true" className="size-5" />
-                      <span className="sr-only">{t("viewCv")}</span>
-                    </button>
-                  }
-                />
-              )}
-              {entry.socials.map((link) => {
-                const Icon = SOCIAL_ICON[link.kind];
-                return (
-                  <a
-                    key={link.url}
-                    href={link.url}
-                    target="_blank"
-                    rel="noopener noreferrer nofollow ugc"
-                    title={socialLinkText(link.url)}
-                    className={ROUND_ACTION}
-                  >
-                    <Icon aria-hidden="true" className="size-5" />
-                    <span className="sr-only">
-                      {t(SOCIAL_LABEL[link.kind])}: {socialLinkText(link.url)}
-                    </span>
-                  </a>
-                );
-              })}
-            </div>
-          )}
-        </header>
-      </HeroBleed>
-      <PageLayout width="reading">
+    <RecordLayout
+      wide
+      backdrop={{
+        color: entry.photoColor ?? mascotAvatarChoice(entry.userId).background,
+        // The avatar's own URL and request, so the private photo is cached only as the avatar is (#934).
+        ambient: photo ? { urls: [photo], active: photo } : undefined,
+      }}
+      header={
+        <PersonProfileHeader entry={entry} context={context} present={present} actions={actions} />
+      }
+      aside={
+        visibleRole ? (
+          <PropertyList title={entry.displayName}>
+            <Property label={t("colRole")}>{visibleRole}</Property>
+          </PropertyList>
+        ) : undefined
+      }
+    >
+      <div className="grid min-w-0 items-start gap-(--page-section-gap) xl:grid-cols-2">
         {entry.bio && (
-          <p className="mx-auto max-w-prose text-center whitespace-pre-line wrap-anywhere text-pretty">
-            {entry.bio}
-          </p>
+          <PageSection title={t("profileAbout")}>
+            <div className="space-y-4">
+              <p className="max-w-prose whitespace-pre-line wrap-anywhere text-pretty">
+                {entry.bio}
+              </p>
+              {identityLinks}
+            </div>
+          </PageSection>
         )}
+        {!entry.bio && identityLinks}
         {companies.length > 0 && (
           <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>
             <RowList>
@@ -348,57 +367,48 @@ export function PersonProfile({
             {helper.availability.length ? (
               <AvailabilityTimeline intervals={helper.availability} readOnly />
             ) : (
-              <p className="text-sm text-muted-foreground">{t("helpScheduleEmpty")}</p>
+              <EmptyState art="calendar" inline title={t("helpScheduleEmpty")} />
             )}
           </PageSection>
         )}
         {topics.length > 0 && (
           <PageSection title={t("helpDeskCategory")}>
-            <ul className="flex flex-wrap items-center gap-2">
-              {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN)).map((topic) => (
-                <li key={topic.id}>
-                  <Badge variant="secondary">{topic.name}</Badge>
-                </li>
-              ))}
+            <p className="text-sm wrap-anywhere">
+              {(allTopics ? topics : topics.slice(0, TOPICS_SHOWN))
+                .map((topic) => topic.name)
+                .join(", ")}
               {!allTopics && topics.length > TOPICS_SHOWN && (
-                <li>
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0"
-                    onClick={() => setAllTopics(true)}
-                  >
+                <>
+                  {" "}
+                  <Button type="button" variant="link" onClick={() => setAllTopics(true)}>
                     {t("profileMoreCount", { count: topics.length - TOPICS_SHOWN })}
                   </Button>
-                </li>
+                </>
               )}
-            </ul>
+            </p>
           </PageSection>
         )}
-        {/* Every project and work group the person is in, one section per kind (#935). */}
-        {(["project", "workGroup"] as const).map((kind) => {
-          const projects = entry.projects.filter((project) => project.kind === kind);
-          if (projects.length === 0) return null;
-          const [one, many] = PROJECT_KIND[kind];
-          return (
-            <PageSection key={kind} title={t(projects.length === 1 ? one : many)}>
-              <RowList>
-                {projects.map((project) => (
-                  <div key={project.id} className="py-1">
-                    <PageRow
-                      href={kind === "project" ? `/gallery/${project.id}` : null}
-                      title={project.name}
-                    />
-                    {entry.challenges
-                      .filter((challenge) => project.challengeIds?.includes(challenge.id))
-                      .map((challenge) => challengeRow(challenge, true))}
-                  </div>
-                ))}
-              </RowList>
-            </PageSection>
-          );
-        })}
+        {entry.projects.length > 0 && (
+          <PageSection
+            title={t(
+              entry.projects.length === 1 ? "publicProfileProject" : "publicProfileProjects",
+            )}
+          >
+            <RowList>
+              {entry.projects.map((project) => (
+                <div key={`${project.kind}-${project.id}`} className="py-1">
+                  <PageRow
+                    href={project.kind === "project" ? `/gallery/${project.id}` : null}
+                    title={project.name}
+                  />
+                  {entry.challenges
+                    .filter((challenge) => project.challengeIds?.includes(challenge.id))
+                    .map((challenge) => challengeRow(challenge, true))}
+                </div>
+              ))}
+            </RowList>
+          </PageSection>
+        )}
         {unplaced.length > 0 && (
           <PageSection title={challengeTitle(unplaced.length)}>
             <RowList>{unplaced.map((challenge) => challengeRow(challenge, false))}</RowList>
@@ -411,7 +421,7 @@ export function PersonProfile({
           />
         ) : null}
         {children}
-      </PageLayout>
-    </>
+      </div>
+    </RecordLayout>
   );
 }

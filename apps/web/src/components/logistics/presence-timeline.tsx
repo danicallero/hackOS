@@ -5,6 +5,7 @@ import { PulseIcon } from "@phosphor-icons/react/dist/ssr/Pulse";
 import { TrashIcon } from "@phosphor-icons/react/dist/ssr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { MobileRow } from "@/components/common/mobile-row";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -146,17 +147,11 @@ export function PresenceTimeline({
             </p>
             {canEdit && onAddExit && onDeleteSecondEntry && (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onAddExit(conflict)}
-                >
+                <Button type="button" variant="outline" onClick={() => onAddExit(conflict)}>
                   {t("presenceAddExit")}
                 </Button>
                 <Button
                   type="button"
-                  size="sm"
                   variant="outline"
                   onClick={() => onDeleteSecondEntry(conflict)}
                 >
@@ -169,7 +164,7 @@ export function PresenceTimeline({
       ))}
 
       {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">{t("noPresenceWindows")}</p>
+        <EmptyState art="clock" inline title={t("noPresenceWindows")} />
       ) : compact ? (
         <ul className="divide-y" aria-label={t("presenceTimeline")}>
           {rows.map((row) => (
@@ -182,6 +177,7 @@ export function PresenceTimeline({
           columns={columns}
           data={rows}
           getRowId={getRowId}
+          rowName={title}
           rowActions={canEdit ? actions : undefined}
           pageSize={25}
           renderMobileRow={mobileRow}

@@ -19,5 +19,5 @@ export async function openSponsorTalks(page: Page, responses: Record<string, unk
       return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
     return route.fulfill({ json: responses[path] ?? {} });
   });
-  await page.goto("/sponsor-logistics?tab=schedule");
+  await page.goto("/schedule?view=talks");
 }

@@ -72,7 +72,6 @@ export function SectionEditor({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             label={t("moveUp")}
             disabled={index === 0}
             onClick={() => onMove(-1)}
@@ -82,7 +81,6 @@ export function SectionEditor({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             label={t("moveDown")}
             disabled={index === count - 1}
             onClick={() => onMove(1)}
@@ -92,7 +90,6 @@ export function SectionEditor({
           <IconButton
             type="button"
             variant="ghost"
-            size="icon-sm"
             label={t("removeSection")}
             className="text-destructive"
             onClick={onRemove}
@@ -113,9 +110,7 @@ export function SectionEditor({
       </div>
 
       <details className="border-t pt-4">
-        <summary className="cursor-pointer text-sm font-medium">
-          {t("translationsAndSettings")}
-        </summary>
+        <summary className="cursor-pointer type-label">{t("translationsAndSettings")}</summary>
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (

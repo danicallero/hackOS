@@ -42,10 +42,17 @@ export const updateQueueGroupBody = z
   .object({
     displayName: z.string().min(1).max(120).optional(),
     criteria: questionnaireSchema.optional(),
+    maxInWaitingArea: z.coerce.number().int().min(1).nullable().optional(),
   })
-  .refine((body) => body.displayName !== undefined || body.criteria !== undefined, {
-    message: "Nothing to update",
-  });
+  .refine(
+    (body) =>
+      body.displayName !== undefined ||
+      body.criteria !== undefined ||
+      body.maxInWaitingArea !== undefined,
+    {
+      message: "Nothing to update",
+    },
+  );
 /** Exactly which rooms serve a queue — the whole set, not a delta. */
 export const queueGroupRoomsBody = z.object({
   roomIds: z.array(positiveInt),

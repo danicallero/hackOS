@@ -5,22 +5,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { FormActions } from "@/components/common/form-actions";
 import { MultiSelect } from "@/components/common/multi-select";
-import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
-import { SubmitButton } from "@/components/common/submit-button";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { PageSection } from "@/components/common/page-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,7 +33,6 @@ import { type ApplicationForm, fromLocalInput, toLocalInput } from "@/lib/applic
 import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
-import { cn } from "@/lib/utils";
 
 // Runtime validator is built inside the component with useMemo so its error
 // message can be localized via t("required"). Type is defined separately.
@@ -58,42 +49,14 @@ type MetaValues = {
   grants_role_ids: string[];
 };
 
-function SettingsGroup({
-  title,
-  defaultOpen = false,
-  className,
-  children,
-}: {
-  title: string;
-  defaultOpen?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
-  if (defaultOpen) {
-    return (
-      <section className={cn("space-y-4", className)}>
-        <h3 className="type-subheading">{title}</h3>
-        {children}
-      </section>
-    );
-  }
-
-  return (
-    <Accordion type="single" collapsible className={cn("border-t", className)}>
-      <AccordionItem value="advanced">
-        <AccordionTrigger className="font-semibold">{title}</AccordionTrigger>
-        <AccordionContent>{children}</AccordionContent>
-      </AccordionItem>
-    </Accordion>
-  );
-}
-
 export function MetadataCard({
   form,
   onSaved,
   onDirtyChange,
+  section,
 }: {
   form: ApplicationForm;
+  section: "basics" | "dates" | "admission" | "logistics";
   onSaved: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -188,29 +151,26 @@ export function MetadataCard({
   return (
     <Form {...rhf}>
       <form onSubmit={rhf.handleSubmit(onSubmit)}>
-        <SectionCard
-          title={t("formSettings")}
-          footerClassName="justify-start"
-          stickyFooter
-          footer={
-            <>
-              <SaveStatus
-                state={currentSaveState}
-                showIcon={!rhf.formState.isSubmitting}
-                className="mr-auto"
-              />
-              <SubmitButton pending={rhf.formState.isSubmitting}>{t("saveSettings")}</SubmitButton>
-            </>
-          }
+        <PageSection
+          prominent
+          title={t(
+            section === "basics"
+              ? "builderBasics"
+              : section === "dates"
+                ? "datesSettingsTitle"
+                : section === "admission"
+                  ? "applicationAdmissionSettings"
+                  : "builderLogistics",
+          )}
         >
-          <div className="grid gap-6 lg:grid-cols-2">
-            <SettingsGroup title={t("builderBasics")} defaultOpen className="lg:col-span-2">
-              <div className="grid gap-4 md:grid-cols-2 md:items-start">
+          <div>
+            <div hidden={section !== "basics"}>
+              <div className="space-y-4">
                 <FormField
                   control={rhf.control}
                   name="name"
                   render={({ field }) => (
-                    <FormItem className="md:grid-rows-[1rem_auto_auto]">
+                    <FormItem>
                       <FormLabel>{t("name")}</FormLabel>
                       <FormControl>
                         <Input {...field} />
@@ -223,7 +183,7 @@ export function MetadataCard({
                   control={rhf.control}
                   name="description"
                   render={({ field }) => (
-                    <FormItem className="md:grid-rows-[1rem_auto_auto]">
+                    <FormItem>
                       <FormLabel>{t("descriptionLabel")}</FormLabel>
                       <FormControl>
                         <Textarea
@@ -236,11 +196,47 @@ export function MetadataCard({
                     </FormItem>
                   )}
                 />
+                <div className="space-y-3">
+                  <FormField
+                    control={rhf.control}
+                    name="grants_role_ids"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>{t("grantsRolesLabel")}</FormLabel>
+                        <FormControl>
+                          <MultiSelect
+                            options={roles.map((role) => ({
+                              value: String(role.id),
+                              label: role.name,
+                            }))}
+                            value={field.value}
+                            onChange={field.onChange}
+                            placeholder={t("grantsRolesPlaceholder")}
+                            searchPlaceholder={t("searchRolesPlaceholder")}
+                            emptyText={t("noRolesYet")}
+                          />
+                        </FormControl>
+                        {rolesError != null && (
+                          <ContextualError message={t("couldNotLoadRoles")} onRetry={reloadRoles} />
+                        )}
+                        {form.has_confirmed_responses && (
+                          <Alert>
+                            <InfoIcon aria-hidden="true" />
+                            <AlertDescription>
+                              {t("grantsRolesNotRetroactiveNotice")}
+                            </AlertDescription>
+                          </Alert>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
-            </SettingsGroup>
+            </div>
 
-            <SettingsGroup title={t("builderAvailability")} defaultOpen className="lg:col-span-2">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <div hidden={section !== "dates"} className="space-y-4">
+              <div className="space-y-4">
                 <FormField
                   control={rhf.control}
                   name="open_at"
@@ -275,6 +271,10 @@ export function MetadataCard({
                     </FormItem>
                   )}
                 />
+              </div>
+            </div>
+            <div hidden={section !== "admission"} className="space-y-4">
+              <div className="space-y-4">
                 <FormField
                   control={rhf.control}
                   name="capacity"
@@ -321,12 +321,11 @@ export function MetadataCard({
                   )}
                 />
               </div>
-            </SettingsGroup>
+            </div>
 
-            <SettingsGroup title={t("advancedFormOptions")} className="lg:col-span-2">
-              <div className="grid gap-6 lg:grid-cols-2">
+            <div hidden={section !== "logistics"}>
+              <div className="space-y-6">
                 <div className="space-y-3">
-                  <h4 className="type-subheading">{t("builderLogistics")}</h4>
                   <FormField
                     control={rhf.control}
                     name="ask_shirt_size"
@@ -361,47 +360,13 @@ export function MetadataCard({
                     )}
                   />
                 </div>
-                <div className="space-y-3">
-                  <h4 className="type-subheading">{t("builderAccess")}</h4>
-                  <FormField
-                    control={rhf.control}
-                    name="grants_role_ids"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>{t("grantsRolesLabel")}</FormLabel>
-                        <FormControl>
-                          <MultiSelect
-                            options={roles.map((role) => ({
-                              value: String(role.id),
-                              label: role.name,
-                            }))}
-                            value={field.value}
-                            onChange={field.onChange}
-                            placeholder={t("grantsRolesPlaceholder")}
-                            searchPlaceholder={t("searchRolesPlaceholder")}
-                            emptyText={t("noRolesYet")}
-                          />
-                        </FormControl>
-                        {rolesError != null && (
-                          <ContextualError message={t("couldNotLoadRoles")} onRetry={reloadRoles} />
-                        )}
-                        {form.has_confirmed_responses && (
-                          <Alert>
-                            <InfoIcon aria-hidden="true" />
-                            <AlertDescription>
-                              {t("grantsRolesNotRetroactiveNotice")}
-                            </AlertDescription>
-                          </Alert>
-                        )}
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
               </div>
-            </SettingsGroup>
+            </div>
           </div>
-        </SectionCard>
+          <div className="form-action-footer">
+            <FormActions pending={rhf.formState.isSubmitting} state={currentSaveState} />
+          </div>
+        </PageSection>
       </form>
     </Form>
   );
@@ -411,14 +376,7 @@ export function ApplicationDangerZone({ onDelete }: { onDelete: () => void }) {
   const { t } = useLocale();
 
   return (
-    <SectionCard
-      variant="plain"
-      leading={
-        <WarningIcon aria-hidden="true" className="text-destructive mt-0.5 size-5 shrink-0" />
-      }
-      title={t("dangerZone")}
-      className="border-destructive/30"
-    >
+    <PageSection prominent title={t("dangerZone")}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1">
           <h3 className="type-subheading text-foreground">{t("deleteApplicationForm")}</h3>
@@ -436,6 +394,6 @@ export function ApplicationDangerZone({ onDelete }: { onDelete: () => void }) {
           {t("deleteApplication")}
         </Button>
       </div>
-    </SectionCard>
+    </PageSection>
   );
 }

@@ -1,0 +1,265 @@
+# hackOS UI standard (web)
+
+One generation per element. This file is the contract: every web screen is
+built from the components named here, with no local variants. `docs/DESIGN.md`
+keeps foundations (tokens, colour, brand, accessibility, copy); where the two
+disagree about a component, this file wins. `pnpm check:patterns` enforces the
+bans in the last section.
+
+Sources behind the numbers: WCAG 2.2 (2.5.8 target size), GitHub Primer
+(DataTable, Button, SegmentedControl), IBM Carbon (data table, motion, loading),
+Shopify Polaris (IndexTable), NN/g (tabs, toggles, confirmation dialogs,
+skeletons), measured against 50 organiser screens on 2026-12-20.
+
+## 1. Seven page templates
+
+Every route is exactly one template. No hybrids. Wireframes, benchmarks and the
+screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
+
+| Template | Use for | Anatomy |
+| --- | --- | --- |
+| **T1 Index** | N records you search, filter and open | header → `UnderlineNav` views → `ListToolbar` → `DataTable` → pagination |
+| **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters |
+| **T2 Record** | One person, company, project, challenge, role, form | way back + title + one state → key facts line → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
+| **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
+| **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
+| **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
+| **T6 Live console** | Judging desk, rooms overview, TV control | sticky `LiveBar` (scope + connection) → lanes |
+| **T7 Planner** | Schedule, talks, help desk hours | `TimeGrid` (resources × time) with a list view as the alternative representation |
+
+Common to all:
+- Floating 240 px sidebar (an 8 px inset card with the frame radius and
+  floating shadow); labels of one or two words
+  (`navTitle`), never truncated. Group labels 12 px semibold uppercase,
+  0.04em tracking; items 14/20, 32 px high. A group header folds its group;
+  the group holding the current page stays open, and folded groups are
+  remembered per account.
+- Layers follow the elevation ladder (`docs/DESIGN.md` §2): canvas, then
+  `Surface` (surface-1, hairline), then overlays (surface-overlay, floating
+  or modal shadow). Higher is lighter in dark and
+  darker or shadowed in light; fields sit on the canvas rung, chips and hover
+  washes on `--surface-inset`. A `CountChip` is a neutral inset pill with a
+  hairline.
+- Tables, lists and workspaces take the whole width (`PageLayout
+  width="workspace"`); forms and prose keep their maximum.
+- Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
+  every width; nothing is centred. The `h1` top is the same on every page.
+- Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
+  16 → content. Every gap between page sections is the one `--page-section-gap`
+  (16 px, `surfaces.css`); pages add no margins of their own.
+- Title row 36 px. The way back is an arrow at the start of the title row.
+- `h1` uses the display face; nothing below it does: section 16/24
+  semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
+  muted, status text regular.
+- Sibling views: one `UnderlineNav` (40 px, hairline across the canvas)
+  under the title. It is the ONLY view switcher. A segmented control only
+  changes the representation of the same data (Table | Calendar) and sits at
+  the toolbar's end.
+
+## 2. Sizes
+
+| Token | px | Used for |
+| --- | --- | --- |
+| `--control-height-inline` | 28 | Controls inside a row or chip: row icon buttons, filter chips |
+| `--control-height-default` | 36 | **Every other control**: buttons, icon buttons, inputs, selects, search, segmented control |
+| `--control-height-prominent` | 40 | Auth and public pages only |
+| touch (`pointer: coarse`) | 44 | All of the above grow to 44 |
+| row | 40 / 56 | One-line rows 40, identity rows (name + meta) 56: tables, `PageRow`, form `Row` |
+| table head | 40 | 13 px medium, muted |
+| search | 320–400 | `SearchField` in a toolbar; full width only below 768 |
+
+Switch 40×24, checkbox 16 px box in a 24 px target.
+
+| Radius | px | Used for |
+| --- | --- | --- |
+| control | 6 | Inputs, selects, search, filter and every toolbar button |
+| surface | 8 | `Surface`, menus, popovers |
+| full | pill | Chips, avatars, and the brand pill buttons in headers and form actions only; never mixed with control radius in one row |
+
+## 3. Components
+
+**Header.** `PageHeader` only: way back (arrow), title, optional count (`count`), then
+actions at the trailing edge: one primary (the page's create action lives
+here, never in the toolbar), at most two secondary, the rest in `⋯`. No
+subtitle unless it states a policy or consequence.
+
+**Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never more. Saved
+subsets of one list ("All / Open / Mine") are `UnderlineNav` views of that
+list, not filters and not separate pages. An object's `?view=` set is
+`ObjectViewsNav`.
+
+**Views.** `UnderlineNav` only, passed as `PageHeader nav` (or above the
+section it switches): 40 px row, hairline across the canvas, 2 px indicator
+under the current view, optional count or unsaved dot. Views that do not fit
+fold into "More ▾" (the current view always stays in the row); below 768 px
+the row scrolls instead. Routes and `?tab=` views pass `items` with `href`
+and `current`; in-page panels pass `value`/`onValueChange` inside a `Tabs`
+root and get the ARIA tabs pattern.
+
+**Toolbar.** `ListToolbar` only: `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
+all on one row. `SearchField` debounces 250 ms, writes `?q=`, clears with ✕ or
+Esc, `/` focuses it. `Filter` is a labelled button with a count. Toolbar
+buttons are outline, never primary.
+
+**Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
+`DataTableRow`.
+- The whole row opens the record; the first cell is a real link. No chevron.
+- Nothing is editable inside a row: no selects, inputs or switches in cells.
+  Change a field in the record (`PropertyList`) or a `SidePanelEditor`.
+  Editable tables (schedule, RSVP matrix, merchandising, catalogues) are the
+  exception.
+- Text is one line with ellipsis, and a tooltip only when truncated. Numbers
+  are right-aligned and tabular. Empty cells are blank, never "—" or
+  "No X".
+- A column whose value is the same on every row is hidden by default; that
+  value becomes a filter or a view (`hideConstantColumns`, `attribute`).
+- A column blank on every row is always hidden (`emptyColumnIds`), except the
+  first column and one with a total.
+- At most 6 columns by default; the rest go in `Columns`.
+- Sort: the header cell is a button cycling asc → desc → default. The arrow
+  shows only on the active column, other columns hint on hover. `aria-sort`,
+  and a default sort per table.
+- Row actions: at most one inline icon for the screen's main task, then `⋯`.
+  `⋯` is hidden until row hover or focus, and always visible on touch.
+  Destructive actions are never inline. A name over its meta line
+  (`ROW_META`) makes the row 56 px.
+- Selection: a checkbox column only if bulk actions exist. Selecting replaces
+  the toolbar with "N selected · actions · Clear" (`ListToolbar` `selection`).
+- Creating in an editable table (merchandising, catalogues) happens in the
+  table: a "+" under it, shown on hover, and the header's create action append
+  an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
+  Never a panel or dialog; phones keep one, the row does not fit.
+- Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
+- Loading shows 8 skeleton rows.
+
+**Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px; rows 32) is the
+only place a single field is edited in place: click a text value to edit in its row, then save with the disk button or Enter for a single line; Escape cancels. Multiline text keeps Enter for a newline. Selects save on selection, with a toast and Undo. Main column sections are `PageSection`s.
+Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
+views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
+`MultiSelectProperty`.
+One record per object across audiences: `ProjectRecord` (gallery, team,
+staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
+`ChallengeRecordHeader`.
+
+**Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and position when filters produce an empty result; the empty state can fill the remaining page.
+
+**Sections.**
+- `PageSection` (16/24 semibold heading, hairline, `RowList` of `PageRow`s)
+  is the only titled section.
+- `Surface` is the only bordered box, for an independent object (a judging
+  pane, a ticket, a scanner, a chart). Prefer not to nest a box in a box; it is
+  advice, not a hard rule, and sometimes nesting helps.
+
+**Dashboards.** `KpiStrip` (figures) and `ChartPanel` (charts), T5.
+
+**Live consoles.** `LiveBar` (scope, figures, connection), `Lane` and `LaneSection` (one titled column of live rows), T6.
+
+**Planners.** `TimeGrid` (resources across, hours down) and `TimeGridRows` (one line per resource), with `timeWindows` and `timeAxis` folding empty hours, T7.
+
+**Settings.** `SettingsLayout` (with `SettingsNav`), `AnnotatedSection`,
+`ContextualSaveBar`.
+
+**Status.**
+- `StatusBadge` for state that changes: regular weight, coloured dot, from
+  one tone map per domain.
+- The neutral tone has no dot and muted text. Static metadata is plain text.
+- Counts are a `CountChip`. At most two statuses per row, and never two
+  that say the same thing.
+
+**Controls.**
+- Switch applies immediately (optimistic, rolls back with a toast on error).
+- Checkbox is committed by Save or selects rows.
+- `SegmentedControl`: 2–4 options that change representation, never
+  navigation, never on/off.
+
+**Overlays.**
+- `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
+  list.
+- `Modal` (384 / 512 px) for a short decision.
+- `AlertModal` for an irreversible action, naming the target and the
+  consequence, with Cancel focused.
+- A dialog that needs scrolling or a second dialog becomes a page. Never raw
+  `ui/dialog`.
+
+**States.**
+- Empty: `EmptyState` only, left-aligned (max 464 px), one row of margin
+  above. The title states the fact ("No rooms"); one line only if it says
+  what unlocks it; one action if the reader can fix it.
+  - A first-time empty replaces the table and toolbar.
+  - A filtered empty keeps them and offers "Clear filters".
+  - Centred only on a page that is entirely empty.
+- A route with nothing to show inside the shell (not found, no access, failed
+  to load) is a `PageState`: title row with its way back, one line, one action.
+  The illustrated full-page error is only for unknown URLs outside the shell.
+- Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
+  title left, anchored at one height).
+- Loading: nothing for loads under 300 ms, then skeletons; actions use the
+  button's own spinner.
+- Errors show in the failed region with a translated cause and Retry (R038).
+  Backend text is never shown raw.
+
+## 4. Action intention
+
+| Action | Pattern |
+| --- | --- |
+| Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
+| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: question naming the object, consequence line, destructive button repeating the verb |
+| Single setting | Switch, applies at once, inline "Saved" |
+| Multi-field form | Explicit Save in `FormActions` (status leading, Save last), dirty guard |
+| Critical mutation | Button locks while in flight, idempotency key |
+
+One primary button per view and per dialog footer. Destructive styling only
+on the confirming button.
+
+## 5. Motion
+
+| Token | Value | For |
+| --- | --- | --- |
+| `--motion-instant` | 100 ms | Hover, press, colour |
+| `--motion-fast` | 150 ms | Switch, checkbox, tooltip, exits |
+| `--motion-base` | 200 ms | Menus, popovers, toasts, disclosure |
+| `--motion-slow` | 250 ms | Dialogs and side panels entering |
+| `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Entering, expanding |
+| `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | Leaving |
+| `--ease-move` | `cubic-bezier(0.2, 0, 0, 1)` | Position or size changes |
+
+Animate:
+- Side panels slide in from their edge over `--motion-slow` with `--ease-out`
+  (fast start, soft landing) and leave over `--motion-fast` with `--ease-in`.
+  Dialogs do the same with a fade and a small zoom; menus, popovers and selects
+  use `--motion-base`. The timing lives in one place (`globals.css`, by
+  `data-slot`), never in a component's classes.
+- An overlay stays mounted while it leaves: never `{item && <Modal open />}`;
+  use `useOverlayPresence(item)` and pass its `open`, `value` and `key`.
+- Content that arrives after a load (`Surface`, `PageSection`, `EmptyState`)
+  rises 4 px and fades in once, on mount, over `--motion-base` with
+  `--ease-out`. No stagger.
+- Disclosure height, rows entering or leaving, a status changing colour. Never animate:
+sorting, filtering, pagination, skeleton → content, anything that delays
+input. Exits are shorter than entrances. `prefers-reduced-motion`: opacity
+only, at most 100 ms. Components consume the tokens; no `duration-*` or
+`ease-*` utilities in screens.
+
+## 6. Enforced bans (`pnpm check:patterns`)
+
+In `apps/web/src/app` and domain components:
+
+- `SectionCard`, `Card`, `ui/badge`, raw `ui/dialog`, raw `<table>` / `ui/table`
+  outside `DataTable` and the documented grids (schedule, RSVP matrix).
+- `DataTable searchable` (search belongs to `ListToolbar`), `PageHeader actions`.
+- Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
+- `Button` without text used as an icon button (use `IconButton`).
+- Native elements that have a shared component, outside `components/ui`, the shared
+  components themselves and the design-system docs: `<input>` other than radio,
+  checkbox, file or hidden (`Input`, `SearchField`, `PasswordInput`, `DateTimeInput`),
+  `<textarea>`, `<select>`, `<kbd>` (`ShortcutKbd`), `<button>` (`Button`,
+  `IconButton`), an `animate-spin` spinner (`Spinner`), and `<p role="alert">` error
+  text (`FieldError`).
+- Control height utilities (`h-7`, `h-8`, `h-9`, `h-10`, `size-7`, `size-8`) on
+  controls, and `duration-*` / `ease-*` utilities.
+- `CaretRight` chevrons in `DataTable` columns; `Select`, `Switch` or `Input` in
+  `DataTable` cells (except `TimeGrid` and the RSVP matrix); "Select a …"
+  placeholders in split views.
+- Any view switcher but `UnderlineNav`: `SectionNavigation`,
+  `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
+  more than four options, or one passed as `PageHeader nav`.

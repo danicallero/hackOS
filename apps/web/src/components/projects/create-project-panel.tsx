@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { FieldError } from "@/components/common/form-rows";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -201,9 +202,9 @@ export function CreateProjectPanel({
               aria-describedby={metadataErrors.name ? "staff-project-name-error" : undefined}
             />
             {metadataErrors.name && (
-              <p id="staff-project-name-error" role="alert" className="text-sm text-destructive">
+              <FieldError id="staff-project-name-error" className="pb-0">
                 {metadataErrors.name}
-              </p>
+              </FieldError>
             )}
           </div>
           {definition.loading && <Spinner />}
@@ -263,13 +264,7 @@ export function CreateProjectPanel({
                         ),
                       )
                       .map((project) => (
-                        <Button
-                          key={project.id}
-                          asChild
-                          variant="link"
-                          size="sm"
-                          className="block h-auto px-0 text-left"
-                        >
+                        <Button key={project.id} asChild variant="link" className="block text-left">
                           <Link href={`/projects/${project.id}`}>{project.name}</Link>
                         </Button>
                       ))}
@@ -277,7 +272,6 @@ export function CreateProjectPanel({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     disabled={busy}
                     onClick={() =>
                       setMembers((current) => current.filter((item) => item.id !== member.id))
@@ -318,9 +312,9 @@ export function CreateProjectPanel({
               aria-describedby={metadataErrors.members ? "staff-project-team-error" : undefined}
             />
             {metadataErrors.members && (
-              <p id="staff-project-team-error" role="alert" className="text-sm text-destructive">
+              <FieldError id="staff-project-team-error" className="pb-0">
                 {metadataErrors.members}
-              </p>
+              </FieldError>
             )}
           </section>
           <div className="space-y-2">

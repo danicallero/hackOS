@@ -1,5 +1,7 @@
 "use client";
 
+import { EmptyState } from "@/components/common/empty-state";
+
 // One control for a single application-template field, shared by the applicant
 // form (my-applications) and staff response editing (applications). Owns the
 // type contracts the API's validateResponses enforces: number for
@@ -13,6 +15,7 @@ import { DateTimeInput } from "@/components/common/datetime-input";
 import { DegreePicker } from "@/components/common/degree-picker";
 import { FileLink } from "@/components/common/file-link";
 import { FileUploadField } from "@/components/common/file-upload-field";
+import { FieldError } from "@/components/common/form-rows";
 import { LibraryPicker } from "@/components/common/library-picker";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { MultiSelect } from "@/components/common/multi-select";
@@ -391,7 +394,7 @@ export function TemplateFieldControl({
           ) : value ? (
             <FileLink value={downloadUrl ?? String(value)} />
           ) : (
-            <p className="text-muted-foreground text-sm">{t("noFileUploadedPeriod")}</p>
+            <EmptyState art="document" inline title={t("noFileUploadedPeriod")} />
           )}
           {field.shareable_with_sponsors &&
             (applicationId != null ? (
@@ -548,9 +551,9 @@ export function TemplateFieldControl({
           </p>
         )}
       {error && (
-        <p id={errorId} role="alert" className="text-destructive text-sm">
+        <FieldError id={errorId} className="pb-0">
           {error}
-        </p>
+        </FieldError>
       )}
     </div>
   );

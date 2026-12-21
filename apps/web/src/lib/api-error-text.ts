@@ -39,3 +39,8 @@ export function errorText(err: unknown, t: Translate, fallback: string): string 
   }
   return err instanceof Error ? err.message : fallback;
 }
+
+/** Only a transient failure is worth a Retry: network, rate limit or server (R038). */
+export function canRetry(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+}

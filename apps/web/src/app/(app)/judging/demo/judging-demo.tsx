@@ -9,13 +9,13 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { isFromBuilder, type JudgingDemoForm, readJudgingDemoForm } from "@/lib/judging-demo-form";
 import { nativeProjects, type ProjectDefinition } from "@/lib/native-projects";
@@ -28,7 +28,7 @@ import { buildDemoContent } from "./content";
 import { createDemoSource } from "./demo-source";
 import { JudgingDemoEngine } from "./engine";
 import { JudgingTour } from "./judging-tour";
-import { canRetry, useCanUseJudging, useCanUseJudgingDemo } from "./use-demo-access";
+import { useCanUseJudging, useCanUseJudgingDemo } from "./use-demo-access";
 
 /** Same cadence as the API's queue pump. */
 const TICK_MS = 5_000;
@@ -73,13 +73,14 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
     );
   if (!form.data)
     return (
-      <div className="flex min-h-90 items-center justify-center">
-        <Spinner />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={5} meta />
+      </SkeletonRegion>
     );
   if (judgingForm === null)
     return (
       <EmptyState
+        art="warning"
         title={t("judgingDemoFormGone")}
         description={t("judgingDemoFormGoneDesc")}
         action={
@@ -160,7 +161,7 @@ function JudgingDemoRun({
   return (
     <JudgingDemoContext value={value}>
       <JudgingSourceProvider value={source}>
-        <JudgingWorkspace banner={<DemoBanner fromBuilder={fromBuilder} />} />
+        <JudgingWorkspace demoControls={<DemoControls fromBuilder={fromBuilder} />} />
         {tour > 0 && (
           <JudgingTour
             key={tour}
@@ -177,51 +178,53 @@ function JudgingDemoRun({
   );
 }
 
-function DemoBanner({ fromBuilder }: { fromBuilder: boolean }) {
+/** The demo stated in the progress line's end, with its three controls, instead of a banner row. */
+function DemoControls({ fromBuilder }: { fromBuilder: boolean }) {
   const { t } = useLocale();
   const canUseJudging = useCanUseJudging();
   const { reset, startTour } = useJudgingDemo();
   return (
-    <Alert variant="warning" role="note" {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}>
-      {/* Below md the text leaves room for the sidebar trigger, as page headers do. */}
-      <AlertDescription className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <p className="pl-8 text-pretty group-has-[[data-shell-notice]]/shell:pl-0 md:pl-0">
-          <span className="font-medium">{t("judgingDemoTitle")}</span> · {t("judgingDemoNotice")}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={startTour}
-          >
-            {t("judgingTourOpen")}
-          </Button>
-          <Button
-            {...judgingAnchor(JUDGING_ANCHORS.demoReset)}
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={reset}
-          >
-            {t("judgingDemoReset")}
-          </Button>
-          <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} size="sm" variant="outline" asChild>
-            <Link
-              href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
-              onClick={(event) => {
-                // Back to the builder, still open in the tab this one came from.
-                if (!fromBuilder || !window.opener) return;
-                event.preventDefault();
-                window.close();
-              }}
-            >
-              {t("judgingDemoExit")}
-            </Link>
-          </Button>
-        </div>
-      </AlertDescription>
-    </Alert>
+    <div
+      {...judgingAnchor(JUDGING_ANCHORS.demoBanner)}
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm whitespace-nowrap"
+    >
+      <span role="note" title={t("judgingDemoNotice")}>
+        <StatusBadge tone="info">
+          {t("judgingDemoBadge")}
+          <span className="sr-only">: {t("judgingDemoNotice")}</span>
+        </StatusBadge>
+      </span>
+      <Button
+        {...judgingAnchor(JUDGING_ANCHORS.demoTour)}
+        type="button"
+        variant="outline"
+        size="xs"
+        onClick={startTour}
+      >
+        {t("judgingTourOpen")}
+      </Button>
+      <Button
+        {...judgingAnchor(JUDGING_ANCHORS.demoReset)}
+        type="button"
+        variant="ghost"
+        size="xs"
+        onClick={reset}
+      >
+        {t("judgingDemoReset")}
+      </Button>
+      <Button {...judgingAnchor(JUDGING_ANCHORS.demoExit)} variant="ghost" size="xs" asChild>
+        <Link
+          href={canUseJudging ? "/judging" : sponsorLogisticsHref("challenges")}
+          onClick={(event) => {
+            // Back to the builder, still open in the tab this one came from.
+            if (!fromBuilder || !window.opener) return;
+            event.preventDefault();
+            window.close();
+          }}
+        >
+          {t("judgingDemoExit")}
+        </Link>
+      </Button>
+    </div>
   );
 }

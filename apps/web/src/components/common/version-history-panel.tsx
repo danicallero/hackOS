@@ -97,13 +97,13 @@ export function VersionHistoryPanel({
         ) : loading ? (
           <Spinner className="size-5" />
         ) : !entries?.length ? (
-          <EmptyState title={t("noVersionsYetTitle")} />
+          <EmptyState art="history" title={t("noVersionsYetTitle")} />
         ) : (
           <ol className="divide-border divide-y">
             {entries.map((entry) => (
               <li key={entry.id} className="space-y-2 py-4 first:pt-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <p className="min-w-0 break-words text-sm font-medium">{entry.title}</p>
+                  <p className="min-w-0 break-words type-label">{entry.title}</p>
                   <time
                     className="text-muted-foreground text-xs tabular-nums"
                     dateTime={entry.createdAt}
@@ -141,12 +141,7 @@ export function VersionHistoryPanel({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   disabled={!entry.restorable}
-                  aria-label={t("restoreVersionNamed", {
-                    record: recordName,
-                    date: formatEventDate(entry.createdAt, language, "dateTime"),
-                  })}
                   onClick={() => {
                     setRestoreError(null);
                     idempotencyKey.current = null;
@@ -154,6 +149,10 @@ export function VersionHistoryPanel({
                   }}
                 >
                   {t("restore")}
+                  <span className="sr-only">
+                    {" "}
+                    {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}
+                  </span>
                 </Button>
               </li>
             ))}

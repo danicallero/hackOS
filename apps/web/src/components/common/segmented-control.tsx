@@ -1,0 +1,75 @@
+"use client";
+
+import { useEffect, useId, useRef } from "react";
+import { cn } from "@/lib/utils";
+
+export interface SegmentedOption<V extends string> {
+  value: V;
+  label: React.ReactNode;
+}
+
+/**
+ * Changes how the same data is shown (Table | Calendar), never which data or
+ * which page: views are an `UnderlineNav` (docs/ui-standard.md §3). 2–4
+ * options, as wide as they are, at the toolbar's end. Native radios in one
+ * group: arrow keys, Tab stops and announcements come from the platform, and
+ * with no panels there is no `aria-controls` to dangle. On a narrow viewport
+ * the line scrolls and the selected option stays in view.
+ */
+export function SegmentedControl<V extends string>({
+  label,
+  value,
+  onValueChange,
+  items,
+  className,
+}: {
+  label: string;
+  value: V;
+  onValueChange: (value: V) => void;
+  items: readonly SegmentedOption<V>[];
+  className?: string;
+}) {
+  const name = useId();
+  const listRef = useRef<HTMLFieldSetElement | null>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the selection changing is what scrolls it into view
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>("label:has(:checked)");
+    if (!list || !active || list.scrollWidth <= list.clientWidth) return;
+    const left = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2;
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+    list.scrollTo({ left: Math.max(0, left), behavior });
+  }, [value]);
+
+  return (
+    <fieldset
+      ref={listRef}
+      data-slot="segmented-control"
+      className={cn(
+        "m-0 inline-flex h-control w-fit max-w-full min-w-0 items-center justify-start gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-surface border-0 bg-secondary p-1 text-muted-foreground scrollbar-none [&::-webkit-scrollbar]:hidden",
+        className,
+      )}
+    >
+      <legend className="sr-only">{label}</legend>
+      {items.map((item) => (
+        <label
+          key={item.value}
+          className="relative inline-flex h-full min-h-0 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-control border border-transparent px-2 py-1 type-label whitespace-nowrap text-foreground/60 transition-[color,background-color,box-shadow] hover:text-foreground has-[:checked]:bg-background has-[:checked]:text-foreground has-[:checked]:shadow-floating has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+        >
+          <input
+            type="radio"
+            name={name}
+            value={item.value}
+            checked={item.value === value}
+            onChange={() => onValueChange(item.value)}
+            className="sr-only"
+          />
+          {item.label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}

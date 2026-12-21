@@ -5,8 +5,9 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { useId, useState } from "react";
+import { CountChip } from "@/components/common/count-chip";
 import { IconButton } from "@/components/common/icon-button";
-import { Badge } from "@/components/ui/badge";
+import { PlainButton } from "@/components/common/plain-button";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Command,
@@ -41,6 +42,7 @@ export function MultiSelect({
   value,
   onChange,
   onBlur,
+  onOpenChange,
   placeholder,
   searchPlaceholder,
   emptyText,
@@ -63,6 +65,8 @@ export function MultiSelect({
   value: string[];
   onChange: (value: string[]) => void;
   onBlur?: () => void;
+  /** Reports the list opening and closing, for callers that save on close. */
+  onOpenChange?: (open: boolean) => void;
   /** Shown in the trigger when nothing is selected. */
   placeholder?: string;
   /** Shown inside the popover's search input. */
@@ -97,7 +101,7 @@ export function MultiSelect({
       sideOffset={4}
       collisionPadding={8}
       id={listboxId}
-      className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
+      className="pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden"
     >
       <Command>
         <CommandInput
@@ -127,7 +131,7 @@ export function MultiSelect({
               <CommandItem key={opt.value} value={opt.label} onSelect={() => toggle(opt.value)}>
                 <div
                   className={cn(
-                    "border-primary flex size-4 items-center justify-center rounded-sm border",
+                    "border-primary flex size-4 items-center justify-center rounded-control border",
                     selected.has(opt.value) ? "bg-primary text-primary-foreground" : "opacity-60",
                   )}
                 >
@@ -152,6 +156,7 @@ export function MultiSelect({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
+        onOpenChange?.(next);
         if (!next) onBlur?.();
       }}
     >
@@ -163,7 +168,7 @@ export function MultiSelect({
         <div
           ref={boxRef}
           className={cn(
-            "relative flex min-h-[var(--control-height-default)] w-full min-w-0 items-center gap-2 rounded-control border bg-background",
+            "relative flex min-h-control w-full min-w-0 items-center gap-2 rounded-control border bg-background",
             value.length > 0 && "px-2 py-1",
             disabled && "opacity-50",
             className,
@@ -173,9 +178,13 @@ export function MultiSelect({
               eat half the control and push the trigger (and its placeholder) into
               the middle of the box instead of leaving it left-aligned. */}
           {value.length > 0 && (
-            <span className="pointer-events-none relative z-10 flex min-w-0 flex-wrap gap-1 pr-9">
+            <span className="pointer-events-none relative z-raised flex min-w-0 flex-wrap gap-1 pr-9">
               {visibleValues.map((v) => (
-                <Badge key={v} variant="secondary" className="gap-1">
+                <span
+                  key={v}
+                  data-slot="multi-select-value"
+                  className="bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                >
                   {labelOf(v)}
                   <IconButton
                     disabled={disabled}
@@ -187,13 +196,13 @@ export function MultiSelect({
                   >
                     <XIcon aria-hidden="true" className="size-3" />
                   </IconButton>
-                </Badge>
+                </span>
               ))}
-              {hiddenValueCount > 0 && <Badge variant="secondary">+{hiddenValueCount}</Badge>}
+              {hiddenValueCount > 0 && <CountChip>+{hiddenValueCount}</CountChip>}
             </span>
           )}
           <PopoverPrimitive.Trigger asChild>
-            <button
+            <PlainButton
               id={id}
               name={name}
               type="button"
@@ -236,7 +245,7 @@ export function MultiSelect({
                 aria-hidden="true"
                 className="text-muted-foreground size-4 shrink-0"
               />
-            </button>
+            </PlainButton>
           </PopoverPrimitive.Trigger>
         </div>
       </PopoverPrimitive.Anchor>

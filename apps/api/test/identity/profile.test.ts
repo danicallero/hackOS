@@ -2191,6 +2191,165 @@ describe("staff user routes (H7)", () => {
     expect(await search("nicolas hopper")).not.toContain("nicolas@example.test");
   });
 
+  it("GET /api/users pages users sharing one created_at without repeats or gaps (H7)", async () => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const reader = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
+    for (let i = 0; i < 7; i++) await createUser({ email: `same-moment-${i}@example.test` });
+    await pool.query("UPDATE users SET created_at = '2026-01-01T00:00:00Z'");
+
+    const seen: number[] = [];
+    let total = 0;
+    for (let offset = 0; offset === 0 || offset < total; offset += 3) {
+      const res = await a.inject({
+        method: "GET",
+        url: `/api/users?limit=3&offset=${offset}`,
+        headers: asUser(reader),
+      });
+      expect(res.statusCode).toBe(200);
+      total = res.json().total;
+      seen.push(...res.json().users.map((user: { id: number }) => user.id));
+    }
+
+    const { rows } = await pool.query<{ id: number }>(
+      `SELECT id FROM users
+        WHERE account_state = 'active' AND anonymized_at IS NULL AND is_test_account = false`,
+    );
+    expect(new Set(seen).size).toBe(seen.length);
+    expect(seen.length).toBe(total);
+    expect([...seen].sort((x, y) => x - y)).toEqual(
+      rows.map((row) => row.id).sort((x, y) => x - y),
+    );
+  });
+
+  it.each([
+    CAPABILITIES.ACCREDIT_SCAN,
+    CAPABILITIES.ACTIVITY_SCAN,
+  ])("GET /api/users answers %s with only what a scanning desk needs (H8, H22, H25)", async (capability) => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const graceId = await createUser({ name: "Grace", email: "grace-scan@example.test" });
+    await pool.query(
+      `UPDATE users
+          SET surname = 'Hopper', dni = '87654321X', badge_id = 'BADGE-SCAN',
+              shirt_size = 'M', food_intolerances = ARRAY[7]::integer[],
+              food_intolerance_notes = 'Peanut'
+        WHERE id = $1`,
+      [graceId],
+    );
+    const volunteer = await createUserWithCapabilities([capability]);
+
+    const res = await a.inject({
+      method: "GET",
+      url: "/api/users?q=BADGE-SCAN",
+      headers: asUser(volunteer),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().total).toBe(1);
+    const [row] = res.json().users;
+    expect(row).toEqual({
+      id: graceId,
+      name: "Grace",
+      surname: "Hopper",
+      image: null,
+      badgeId: "BADGE-SCAN",
+      visibleRoleName: null,
+      confirmedSpot: false,
+    });
+    // The trimmed fields never leave the server, whatever the serializer allows.
+    expect(res.body).not.toContain("grace-scan@example.test");
+    expect(res.body).not.toContain("87654321X");
+    expect(res.body).not.toContain("Peanut");
+  });
+
+  it("GET /api/users keeps every field for users:read even with a scan capability too", async () => {
+    const a = await getApp();
+    await createUser({ name: "Ada", email: "ada-full@example.test" });
+    const reader = await createUserWithCapabilities([
+      CAPABILITIES.USERS_READ,
+      CAPABILITIES.ACCREDIT_SCAN,
+    ]);
+    const res = await a.inject({
+      method: "GET",
+      url: "/api/users?q=ada-full",
+      headers: asUser(reader),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().users[0]).toMatchObject({
+      email: "ada-full@example.test",
+      language: expect.any(String),
+      createdAt: expect.any(String),
+    });
+  });
+
+  it.each([
+    CAPABILITIES.ACCREDIT_SCAN,
+    CAPABILITIES.ACTIVITY_SCAN,
+  ])("GET /api/users/:id/card gives %s the desk card and nothing else (H8, H22, H25)", async (capability) => {
+    const a = await getApp();
+    const { pool } = await import("../../src/db/pool.js");
+    const { makeConfirmed } = await import("../logistics/fixtures.js");
+    const graceId = await createUser({ name: "Grace", email: "grace-card@example.test" });
+    await pool.query(
+      `UPDATE users SET surname = 'Hopper', dni = '12345678Z', badge_id = 'BADGE-CARD',
+              food_intolerance_notes = 'Peanut'
+        WHERE id = $1`,
+      [graceId],
+    );
+    await makeConfirmed(graceId);
+    const volunteer = await createUserWithCapabilities([capability]);
+
+    const res = await a.inject({
+      method: "GET",
+      url: `/api/users/${graceId}/card`,
+      headers: asUser(volunteer),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      id: graceId,
+      name: "Grace",
+      surname: "Hopper",
+      image: null,
+      badgeId: "BADGE-CARD",
+      visibleRoleName: null,
+      confirmedSpot: true,
+    });
+    expect(res.body).not.toContain("grace-card@example.test");
+    expect(res.body).not.toContain("12345678Z");
+    expect(res.body).not.toContain("Peanut");
+  });
+
+  it("GET /api/users/:id/card answers 404 for an unknown person and 403 without a scan or read capability (H8)", async () => {
+    const a = await getApp();
+    const volunteer = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
+    const missing = await a.inject({
+      method: "GET",
+      url: "/api/users/999999/card",
+      headers: asUser(volunteer),
+    });
+    expect(missing.statusCode).toBe(404);
+
+    const subject = await createUser({ name: "Ada" });
+    for (const capability of [CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS]) {
+      const caller = await createUserWithCapabilities([capability]);
+      const res = await a.inject({
+        method: "GET",
+        url: `/api/users/${subject}/card`,
+        headers: asUser(caller),
+      });
+      expect(res.statusCode).toBe(403);
+    }
+  });
+
+  it("GET /api/users refuses other logistics capabilities (H8)", async () => {
+    const a = await getApp();
+    for (const capability of [CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS]) {
+      const caller = await createUserWithCapabilities([capability]);
+      const res = await a.inject({ method: "GET", url: "/api/users", headers: asUser(caller) });
+      expect(res.statusCode).toBe(403);
+    }
+  });
+
   it("GET /api/users resolves each row's visibleRoleName via the bulk view, not just capability holders (H8 regression: the web /users page previously read a stale `role` field name and always showed everyone as unassigned)", async () => {
     const a = await getApp();
     const { createRole, assignRole } = await import("../helpers.js");

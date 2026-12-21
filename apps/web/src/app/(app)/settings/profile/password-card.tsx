@@ -5,6 +5,7 @@ import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { PasswordInput } from "@/components/common/password-input";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -74,10 +75,10 @@ export function PasswordRow() {
   }
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex items-center gap-3 py-3">
       <KeyIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
-      <p className="min-w-0 flex-1 text-sm font-medium">{t("changePassword")}</p>
-      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+      <p className="min-w-0 flex-1 type-label">{t("changePassword")}</p>
+      <Button variant="outline" onClick={() => setOpen(true)}>
         {t("updatePassword")}
       </Button>
       <Modal
@@ -134,9 +135,7 @@ export function PasswordRow() {
               />
             </div>
             {form.formState.errors.root && (
-              <p className="text-destructive text-sm" role="alert">
-                {form.formState.errors.root.message}
-              </p>
+              <FieldError className="pb-0">{form.formState.errors.root.message}</FieldError>
             )}
             <SubmitButton pending={form.formState.isSubmitting}>{t("updatePassword")}</SubmitButton>
           </form>

@@ -6,8 +6,7 @@ import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
-import { SectionCard } from "@/components/common/section-card";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import {
   DirectoryCard,
@@ -128,7 +127,9 @@ export function PublicProfileTab({
         onRetry={() => refetch("retry")}
       />
     ) : (
-      <Spinner />
+      <SkeletonRegion>
+        <SkeletonForm fields={4} />
+      </SkeletonRegion>
     );
   }
 
@@ -142,18 +143,7 @@ export function PublicProfileTab({
           void mutate("save").catch(() => {});
         }}
       >
-        <SectionCard
-          variant="plain"
-          footer={
-            canEdit ? (
-              <FormActions
-                pending={pending}
-                disabled={!dirty}
-                state={error ? "error" : dirty ? "unsaved" : "saved"}
-              />
-            ) : undefined
-          }
-        >
+        <div className="space-y-(--space-within-section) pt-4">
           <p className="text-muted-foreground text-sm">
             {t(profile.directoryVisible ? "publicProfileShared" : "publicProfileNotShared")}
           </p>
@@ -164,7 +154,7 @@ export function PublicProfileTab({
               path={`${path}/cv`}
               name={profile.preview.displayName}
               trigger={
-                <Button type="button" variant="outline" size="sm">
+                <Button type="button" variant="outline">
                   {t("viewCv")}
                 </Button>
               }
@@ -222,7 +212,16 @@ export function PublicProfileTab({
               </fieldset>
             </>
           )}
-        </SectionCard>
+        </div>
+        {canEdit && (
+          <div className="pt-4">
+            <FormActions
+              pending={pending}
+              disabled={!dirty}
+              state={error ? "error" : dirty ? "unsaved" : "saved"}
+            />
+          </div>
+        )}
       </form>
       {canEdit && <StaffMentoring userId={user.id} />}
     </>
@@ -255,7 +254,7 @@ function ModerationAction({
       destructive
       pending={pending}
       trigger={
-        <Button type="button" variant="outline" size="sm" disabled={pending}>
+        <Button type="button" variant="outline" disabled={pending}>
           {label}
         </Button>
       }

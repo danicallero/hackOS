@@ -60,8 +60,8 @@ vi.mock("@/components/common/multi-select", () => ({
     </button>
   ),
 }));
-vi.mock("@/components/common/form-actions", () => ({
-  FormActions: () => <button type="submit">save</button>,
+vi.mock("@/components/common/contextual-save-bar", () => ({
+  ContextualSaveBar: () => <button type="submit">save</button>,
 }));
 
 import { api } from "@/lib/api";

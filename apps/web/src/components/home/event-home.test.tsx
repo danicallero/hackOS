@@ -203,26 +203,42 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     expect(container.querySelector("[hidden]")?.textContent).toBe("event information");
   });
 
-  it("points a company's representative to what it still has to do (H73)", async () => {
+  it("opens a company representative's next step, nearest deadline first (H73)", async () => {
     mocks.me = {
       hasEventAccess: true,
       hasProject: false,
       capabilities: [],
       soleSponsorEnterpriseId: 13,
     };
-    mocks.resources = { enterprise: { data: { id: 13, name: "Orbital Labs" } } };
     mocks.companyItems = [
-      { key: "merch", done: false, dueDate: "2027-02-15" },
-      { key: "challenge-4", done: false, dueDate: "2027-02-01" },
+      {
+        key: "challenge-4",
+        name: { text: "Orbital challenge" },
+        status: "nextActionChallengeJudging",
+        done: false,
+        dueDate: "2027-02-01",
+        href: "/challenges/4?tab=judging",
+      },
+      {
+        key: "merch",
+        name: { key: "sponsorMerch" },
+        status: "merchEmpty",
+        done: false,
+        dueDate: "2027-02-15",
+        href: "/sponsor-logistics?tab=merch",
+      },
       { key: "talk", done: true, dueDate: null },
     ];
     await render();
-    expect(container.textContent).toContain("homeCompanyPending(Orbital Labs|2)");
-    expect(container.textContent).toContain("dueDateLabel");
-    expect(links()).toContainEqual(["myEnterprise", "/enterprises/13"]);
+    expect(container.textContent).toContain("Orbital challenge");
+    expect(container.textContent).toContain(
+      "homeStepWithDeadline(nextActionChallengeJudging|dueDateLabel",
+    );
+    expect(container.textContent).not.toContain("sponsorMerch");
+    expect(links()).toContainEqual(["complete", "/challenges/4?tab=judging"]);
 
     mocks.companyItems = [{ key: "talk", done: true, dueDate: null }];
     await render();
-    expect(container.textContent).not.toContain("homeCompanyPending");
+    expect(container.textContent).not.toContain("Orbital challenge");
   });
 });

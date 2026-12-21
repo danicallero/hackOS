@@ -10,6 +10,33 @@ import { useLocale } from "@/lib/i18n";
 import { forPerson, ONBOARDING_PATH, openSteps, readOnboarding } from "@/lib/onboarding";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
+import { cn } from "@/lib/utils";
+
+function useOnboardingBannerState() {
+  const { me } = useSessionContext();
+  const pathname = usePathname();
+  const eligible =
+    Boolean(me?.hasEventAccess && me.emailVerified) && !pathname.startsWith(ONBOARDING_PATH);
+  const state = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal), {
+    enabled: eligible,
+  });
+  return { me, pathname, eligible, state };
+}
+
+/**
+ * Holds the page out of sight until the onboarding read settles, so the banner
+ * above it never pushes content after first paint (H72). The page still mounts
+ * and fetches in parallel; a failed read settles it too.
+ */
+export function OnboardingSettled({ children }: { children: React.ReactNode }) {
+  const { eligible, state } = useOnboardingBannerState();
+  const pending = eligible && !state.data && !state.error;
+  return (
+    <div className={cn("contents", pending && "invisible")} inert={pending}>
+      {children}
+    </div>
+  );
+}
 
 /**
  * Stays in the app while the onboarding journey still has steps to answer
@@ -17,14 +44,8 @@ import { useSessionContext } from "@/lib/session";
  * Nothing is shown once everything is answered, skipped or declined.
  */
 export function OnboardingBanner() {
-  const { me } = useSessionContext();
   const { t } = useLocale();
-  const pathname = usePathname();
-  const eligible =
-    Boolean(me?.hasEventAccess && me.emailVerified) && !pathname.startsWith(ONBOARDING_PATH);
-  const state = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal), {
-    enabled: eligible,
-  });
+  const { me, pathname, eligible, state } = useOnboardingBannerState();
   if (!eligible || !me || !state.data) return null;
   if (openSteps(forPerson(state.data, me)).length === 0) return null;
   return (
@@ -32,7 +53,7 @@ export function OnboardingBanner() {
       tone="info"
       icon={<ListChecksIcon aria-hidden="true" className="text-primary size-4 shrink-0" />}
       action={
-        <Button asChild size="sm" variant="outline">
+        <Button asChild variant="outline">
           <Link href={withReturnPath(ONBOARDING_PATH, pathname)}>{t("onboardingContinue")}</Link>
         </Button>
       }

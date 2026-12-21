@@ -7,8 +7,8 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
-import { SectionCard } from "@/components/common/section-card";
 import { StatusBadge } from "@/components/common/status-badge";
 import {
   type FieldValue,
@@ -37,25 +37,27 @@ import { validateFieldOnBlur } from "@/lib/application-validation";
 import { API_URL } from "@/lib/env";
 import { pickText, useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
+import { projectsTitle } from "@/lib/nav";
+import { projectCoverUrl } from "@/lib/project-assets";
 import { useSessionContext } from "@/lib/session";
 import { DeleteProjectAction } from "./delete-project-action";
 import { GithubActivity } from "./github-activity";
 import { GithubLink } from "./github-link";
-import { ProjectAmbientProvider } from "./project-ambient";
 import { ProjectChallenges } from "./project-challenges";
-import { ProjectOverview } from "./project-overview";
-import { ProjectRecordHero } from "./project-record-hero";
+import { ProjectRecord, ProjectRecordHeader } from "./project-overview";
 import { ProjectVideo } from "./project-video";
 
 export function ProjectEditor({
   project: initialProject,
   staff = false,
+  reviewAction,
 }: {
   project: NativeProject;
   staff?: boolean;
+  reviewAction?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
-  const { can } = useSessionContext();
+  const { can, canAny } = useSessionContext();
   const [project, setProject] = useState(initialProject);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
@@ -288,92 +290,115 @@ export function ProjectEditor({
       {t("projectWithdrawCta")}
     </Button>
   ) : undefined;
-  return (
-    <ProjectAmbientProvider>
-      <ProjectRecordHero
-        management={staff}
-        name={name || project.name}
-        files={project.files}
-        actions={
+  const returnAction = staff && status === "submitted" && can(CAPABILITIES.PROJECTS_EDIT) && (
+    <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
+      {t("projectReturnCta")}
+    </Button>
+  );
+  const header = (
+    <ProjectRecordHeader
+      name={name || project.name}
+      image={projectCoverUrl(project.files)}
+      back={
+        staff
+          ? {
+              href: "/projects",
+              label: t(
+                projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT)),
+              ),
+            }
+          : { href: "/my-project?view=all", label: t("myProjects") }
+      }
+      state={
+        <StatusBadge tone={status === "submitted" ? "success" : "neutral"}>
+          {t(status === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
+        </StatusBadge>
+      }
+      primaryAction={submitAction ?? editAction}
+      secondaryActions={
+        reviewAction || returnAction || (submitAction && editAction) ? (
           <>
-            {submitAction}
-            {editAction}
-            {staff && status === "submitted" && can(CAPABILITIES.PROJECTS_EDIT) && (
-              <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
-                {t("projectReturnCta")}
-              </Button>
-            )}
+            {reviewAction}
+            {returnAction}
+            {submitAction && editAction}
           </>
-        }
-        state={
-          <StatusBadge tone={status === "submitted" ? "success" : "neutral"}>
-            {t(status === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
-          </StatusBadge>
-        }
-      />
-      <PageLayout className="max-w-6xl">
-        <AlertModal
-          open={returnOpen}
-          onOpenChange={setReturnOpen}
-          title={t("projectReturnTitle")}
-          description={t("projectReturnDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("projectReturnCta")}
-          confirmDisabled={!returnReason.trim()}
-          pending={busy}
-          onConfirm={() => void returnToTeam()}
-        >
-          <Textarea
-            aria-label={t("projectReturnReason")}
-            value={returnReason}
-            maxLength={1000}
-            onChange={(event) => setReturnReason(event.target.value)}
-          />
-        </AlertModal>
-        <AlertModal
-          open={withdrawOpen}
-          onOpenChange={setWithdrawOpen}
-          title={t("projectWithdrawTitle")}
-          description={t("projectWithdrawDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("projectWithdrawCta")}
-          pending={busy}
-          onConfirm={() => void withdraw()}
+        ) : undefined
+      }
+    />
+  );
+  const deleteAction = (
+    <DeleteProjectAction
+      project={{ ...project, name: name || project.name, members }}
+      staff={staff}
+      canManage={can(CAPABILITIES.PROJECTS_EDIT)}
+      disabled={busy || draft.state === "saving"}
+    />
+  );
+  return (
+    <>
+      <AlertModal
+        open={returnOpen}
+        onOpenChange={setReturnOpen}
+        title={t("projectReturnTitle")}
+        description={t("projectReturnDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("projectReturnCta")}
+        confirmDisabled={!returnReason.trim()}
+        pending={busy}
+        onConfirm={() => void returnToTeam()}
+      >
+        <Textarea
+          aria-label={t("projectReturnReason")}
+          value={returnReason}
+          maxLength={1000}
+          onChange={(event) => setReturnReason(event.target.value)}
         />
-        <AlertModal
-          open={leaveOpen}
-          onOpenChange={setLeaveOpen}
-          title={t("leaveProjectTitle")}
-          destructive
-          description={t("leaveProjectDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("leaveProjectCta")}
-          pending={busy}
-          onConfirm={() => void leave()}
-        >
-          <p className="wrap-anywhere text-sm font-medium">{project.name}</p>
-        </AlertModal>
-        <AlertModal
-          open={removeUser !== null}
-          onOpenChange={(open) => !open && setRemoveUser(null)}
-          title={t("toastRemoveMember")}
-          description={t("leaveProjectDesc")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("remove")}
-          destructive
-          pending={busy}
-          onConfirm={() => void changeMember(removeUser!)}
-        >
-          <p className="wrap-anywhere text-sm font-medium">
-            {members.find((member) => member.userId === removeUser)?.name}
-          </p>
-        </AlertModal>
-        {editing ? (
+      </AlertModal>
+      <AlertModal
+        open={withdrawOpen}
+        onOpenChange={setWithdrawOpen}
+        title={t("projectWithdrawTitle")}
+        description={t("projectWithdrawDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("projectWithdrawCta")}
+        pending={busy}
+        onConfirm={() => void withdraw()}
+      />
+      <AlertModal
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+        title={t("leaveProjectTitle")}
+        destructive
+        description={t("leaveProjectDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("leaveProjectCta")}
+        pending={busy}
+        onConfirm={() => void leave()}
+      >
+        <p className="wrap-anywhere type-label">{project.name}</p>
+      </AlertModal>
+      <AlertModal
+        open={removeUser !== null}
+        onOpenChange={(open) => !open && setRemoveUser(null)}
+        title={t("toastRemoveMember")}
+        description={t("leaveProjectDesc")}
+        cancelLabel={t("cancel")}
+        confirmLabel={t("remove")}
+        destructive
+        pending={busy}
+        onConfirm={() => void changeMember(removeUser!)}
+      >
+        <p className="wrap-anywhere type-label">
+          {members.find((member) => member.userId === removeUser)?.name}
+        </p>
+      </AlertModal>
+      {editing ? (
+        <PageLayout>
+          {header}
           <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
             <div className="min-w-0 space-y-6">
-              <SectionCard
+              <DetailsSection
                 title={project.sections.length ? undefined : t("projectDetailsTitle")}
-                variant="plain"
               >
                 {draft.error && (
                   <ContextualError message={draft.error} onRetry={() => void draft.save()} />
@@ -468,13 +493,13 @@ export function ProjectEditor({
                     ),
                   )}
                 </div>
-              </SectionCard>
+              </DetailsSection>
             </div>
             <div className="min-w-0 space-y-8">
               <div className="min-w-0 space-y-8">
-                <SectionCard
+                <PageSection
+                  prominent
                   title={t("surfaceTeam")}
-                  variant="plain"
                   action={
                     !staff &&
                     members.filter((member) => member.status === "active").length > 1 &&
@@ -505,7 +530,6 @@ export function ProjectEditor({
                           {staff && project.canEdit && editing && (
                             <Button
                               variant="ghost"
-                              size="sm"
                               disabled={busy}
                               onClick={() => setRemoveUser(member.userId)}
                             >
@@ -568,7 +592,7 @@ export function ProjectEditor({
                       </div>
                     </form>
                   )}
-                </SectionCard>
+                </PageSection>
                 {staff && project.canEdit && (
                   <div className="space-y-2">
                     <Label htmlFor="staff-project-repo">{t("projectGithubUrlField")}</Label>
@@ -648,68 +672,61 @@ export function ProjectEditor({
               )}
             </div>
           </div>
-        ) : (
-          <ProjectOverview
-            showQueue
-            asideExtra={
-              !staff && project.isMember ? (
-                <GithubLink
-                  projectId={project.id}
-                  variant="aside"
-                  locked={status === "submitted"}
-                />
-              ) : staff && can(CAPABILITIES.PROJECTS_READ) ? (
-                <GithubActivity projectId={project.id} />
-              ) : undefined
-            }
-            review={
-              staff && (incomplete.length > 0 || status === "draft") ? (
-                <SectionCard title={t("projectReviewTitle")} variant="plain">
-                  {status === "draft" && (
-                    <p className="mb-3 text-sm text-muted-foreground">{t("projectIneligible")}</p>
-                  )}
-                  <ul className="space-y-2">
-                    {incomplete.map((field) => (
-                      <li key={field.key} className="flex flex-wrap justify-between gap-2 text-sm">
-                        <span>{pickText(field.label, language)}</span>
-                        <span className="text-muted-foreground">
-                          {validateFieldOnBlur(field, draft.values[field.key], t, language)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </SectionCard>
-              ) : undefined
-            }
-            project={{
-              ...project,
-              name,
-              submissionStatus: status,
-              responses: draft.values,
-              members,
-              challenges,
-            }}
-            language={language}
-            labels={{
-              team: t("surfaceTeam"),
-              challenge: t("challenge"),
-              challenges: t("challenges"),
-              details: t("projectDetailsTitle"),
-              pending: t("pendingInvitesTitle"),
-              rank: t("rankLabel"),
-              noMembers: t("noMembers"),
-              noChallenges: t("noChallenges"),
-              description: t("projectDescriptionFieldLabel"),
-            }}
-          />
-        )}
-        <DeleteProjectAction
-          project={{ ...project, name: name || project.name, members }}
-          staff={staff}
-          canManage={can(CAPABILITIES.PROJECTS_EDIT)}
-          disabled={busy || draft.state === "saving"}
+          {deleteAction}
+        </PageLayout>
+      ) : (
+        <ProjectRecord
+          showQueue
+          header={header}
+          asideExtra={
+            !staff && project.isMember ? (
+              <GithubLink projectId={project.id} variant="aside" locked={status === "submitted"} />
+            ) : staff && can(CAPABILITIES.PROJECTS_READ) ? (
+              <GithubActivity projectId={project.id} />
+            ) : null
+          }
+          footer={deleteAction}
+          review={
+            staff && (incomplete.length > 0 || status === "draft") ? (
+              <PageSection prominent title={t("projectReviewTitle")}>
+                {status === "draft" && (
+                  <p className="mb-3 text-sm text-muted-foreground">{t("projectIneligible")}</p>
+                )}
+                <ul className="space-y-2">
+                  {incomplete.map((field) => (
+                    <li key={field.key} className="flex flex-wrap justify-between gap-2 text-sm">
+                      <span>{pickText(field.label, language)}</span>
+                      <span className="text-muted-foreground">
+                        {validateFieldOnBlur(field, draft.values[field.key], t, language)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </PageSection>
+            ) : undefined
+          }
+          project={{
+            ...project,
+            name,
+            submissionStatus: status,
+            responses: draft.values,
+            members,
+            challenges,
+          }}
         />
-      </PageLayout>
-    </ProjectAmbientProvider>
+      )}
+    </>
+  );
+}
+
+/** The form's own sections carry their titles; without any, one heading names the fields. */
+function DetailsSection({ title, children }: { title?: string; children: React.ReactNode }) {
+  const body = <div className="space-y-(--space-within-section)">{children}</div>;
+  return title ? (
+    <PageSection prominent title={title}>
+      {body}
+    </PageSection>
+  ) : (
+    body
   );
 }

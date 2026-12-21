@@ -25,28 +25,38 @@ export function SponsorGrid({
     (a, b) => (a.priority ?? 9999) - (b.priority ?? 9999) || a.name.localeCompare(b.name),
   );
   return (
-    <ul className={cn("grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6", className)}>
+    <ul className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6", className)}>
       {ordered.map((sponsor) => {
+        const name = <span className="whitespace-normal font-medium">{sponsor.name}</span>;
         const mark = sponsor.logoUrl ? (
           <SponsorLogo
             logoUrl={sponsor.logoUrl}
             logoNegativeUrl={sponsor.logoNegativeUrl}
             alt={sponsor.name}
-            className="max-h-12 max-w-full object-contain"
+            className="max-h-10 max-w-[80%] object-contain"
+            fallback={name}
           />
         ) : (
-          <span className="whitespace-normal font-medium">{sponsor.name}</span>
+          name
         );
         return (
           <li key={sponsor.enterpriseId}>
             {signedIn ? (
-              <Button asChild variant="ghost" className="h-24 w-full rounded-surface p-4">
+              <Button
+                asChild
+                variant="ghost"
+                className="h-24 w-full justify-center rounded-surface p-6"
+              >
                 <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
                   {mark}
                 </Link>
               </Button>
             ) : sponsor.website ? (
-              <Button asChild variant="ghost" className="h-24 w-full rounded-surface p-4">
+              <Button
+                asChild
+                variant="ghost"
+                className="h-24 w-full justify-center rounded-surface p-6"
+              >
                 <a
                   href={sponsor.website}
                   target="_blank"
@@ -57,7 +67,7 @@ export function SponsorGrid({
                 </a>
               </Button>
             ) : (
-              <div className="flex h-24 items-center justify-center p-4 text-center">{mark}</div>
+              <div className="flex h-24 items-center justify-center p-6">{mark}</div>
             )}
           </li>
         );

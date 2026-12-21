@@ -10,7 +10,8 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import Link from "next/link";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
+import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
@@ -56,7 +57,7 @@ export default function ApplicationsPage() {
       cell: (f) => (
         <div className="space-y-0.5">
           <div className="font-medium">{f.name}</div>
-          <div className="text-muted-foreground text-xs">
+          <div {...ROW_META}>
             {f.template.length === 1
               ? t("questionCountOne", { count: f.template.length })
               : t("questionCountOther", { count: f.template.length })}
@@ -68,6 +69,7 @@ export default function ApplicationsPage() {
       id: "type",
       header: t("colGrantedRole"),
       sortValue: (f) => grantedRoleNameLabel(f.granted_role_name, t),
+      attribute: (f) => f.granted_role_name,
       cell: (f) => <span className="text-sm">{grantedRoleNameLabel(f.granted_role_name, t)}</span>,
     },
     {
@@ -82,9 +84,10 @@ export default function ApplicationsPage() {
       id: "opens",
       header: t("colOpens"),
       sortValue: (f) => f.open_at ?? "",
+      attribute: (f) => f.open_at,
       cell: (f) => (
         <span className="text-muted-foreground text-sm">
-          {formatEventDate(f.open_at, language, "dateTime") || "—"}
+          {formatEventDate(f.open_at, language, "dateTime")}
         </span>
       ),
     },
@@ -92,9 +95,10 @@ export default function ApplicationsPage() {
       id: "closes",
       header: t("colCloses"),
       sortValue: (f) => f.close_at ?? "",
+      attribute: (f) => f.close_at,
       cell: (f) => (
         <span className="text-muted-foreground text-sm">
-          {formatEventDate(f.close_at, language, "dateTime") || "—"}
+          {formatEventDate(f.close_at, language, "dateTime")}
         </span>
       ),
     },
@@ -110,7 +114,8 @@ export default function ApplicationsPage() {
   ];
 
   return (
-    <PageLayout>
+    // docs/ui-standard.md §1, T1s: a handful of forms reads as a short list, with no search.
+    <PageLayout width="workspace">
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
       <PageHeader
         title={t("applications")}
@@ -118,95 +123,96 @@ export default function ApplicationsPage() {
           canExport ? (
             <ApplicationExportPanel
               trigger={({ exporting }) => (
-                <Button
+                <IconButton
                   variant="outline"
                   size={isMobile ? "icon" : "default"}
-                  aria-label={t("exportApplicationData")}
+                  label={t("exportApplicationData")}
                   loading={exporting}
                 >
                   <DownloadSimpleIcon aria-hidden="true" />
                   {!isMobile && t("exportApplicationData")}
-                </Button>
+                </IconButton>
               )}
             />
           ) : undefined
         }
         primaryAction={
           canManage ? (
-            <Button asChild size={isMobile ? "icon" : "default"} aria-label={t("newForm")}>
+            <IconButton asChild size={isMobile ? "icon" : "default"} label={t("newForm")}>
               <Link href="/applications/new">
                 <PlusIcon aria-hidden="true" />
                 {!isMobile && t("newForm")}
               </Link>
-            </Button>
+            </IconButton>
           ) : undefined
         }
       />
 
-      <DataTable
-        columns={columns}
-        data={forms}
-        getRowId={(f) => String(f.id)}
-        stateKey="applications-list"
-        loading={loading}
-        error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
-        getRowHref={(f) => `/applications/${f.id}`}
-        getRowLabel={(f) => f.name}
-        renderMobileRow={(form) => {
-          const status = windowState(form, t);
-          return (
-            <Link
-              href={`/applications/${form.id}`}
-              className="button-interaction block min-w-0 space-y-1.5 rounded px-2 py-3"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="font-semibold wrap-anywhere">{form.name}</span>
-                <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
-              </div>
-              <p className="text-sm text-muted-foreground wrap-anywhere">
-                {[
-                  grantedRoleNameLabel(form.granted_role_name, t),
-                  t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
-                    count: form.template.length,
-                  }),
-                ].join(" · ")}
-              </p>
-              <dl className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-                {form.open_at && (
-                  <div className="flex flex-wrap gap-x-1">
-                    <dt className="text-muted-foreground">{t("colOpens")}</dt>
-                    <dd>{formatEventDate(form.open_at, language, "dateTime")}</dd>
-                  </div>
-                )}
-                {form.close_at && (
-                  <div className="flex flex-wrap gap-x-1">
-                    <dt className="text-muted-foreground">{t("colCloses")}</dt>
-                    <dd>{formatEventDate(form.close_at, language, "dateTime")}</dd>
-                  </div>
-                )}
-                <div className="flex flex-wrap gap-x-1">
-                  <dt className="text-muted-foreground">{t("colQuota")}</dt>
-                  <dd>{form.capacity ?? t("unlimitedDash")}</dd>
+      <div className="space-y-4">
+        <DataTable
+          columns={columns}
+          data={forms}
+          hideConstantColumns
+          getRowId={(f) => String(f.id)}
+          stateKey="applications-list"
+          skeletonMeta
+          loading={loading}
+          error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
+          getRowHref={(f) => `/applications/${f.id}`}
+          renderMobileRow={(form) => {
+            const status = windowState(form, t);
+            return (
+              <Link
+                href={`/applications/${form.id}`}
+                className="button-interaction block min-w-0 space-y-1.5 rounded-control px-2 py-3"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <span className="font-semibold wrap-anywhere">{form.name}</span>
+                  <StatusBadge tone={status.tone}>{status.label}</StatusBadge>
                 </div>
-              </dl>
-            </Link>
-          );
-        }}
-        searchable={(f) => `${f.name} ${grantedRoleNameLabel(f.granted_role_name, t)}`}
-        searchPlaceholder={t("searchFormsPlaceholder")}
-        empty={{
-          title: t("noApplicationFormsYet"),
-          description: canManage ? t("createFirstFormDesc") : t("formsWillAppear"),
-          action: canManage ? (
-            <Button asChild>
-              <Link href="/applications/new">
-                <PlusIcon aria-hidden="true" />
-                {t("newForm")}
+                <p className="text-sm text-muted-foreground wrap-anywhere">
+                  {[
+                    grantedRoleNameLabel(form.granted_role_name, t),
+                    t(form.template.length === 1 ? "questionCountOne" : "questionCountOther", {
+                      count: form.template.length,
+                    }),
+                  ].join(", ")}
+                </p>
+                <dl className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
+                  {form.open_at && (
+                    <div className="flex flex-wrap gap-x-1">
+                      <dt className="text-muted-foreground">{t("colOpens")}</dt>
+                      <dd>{formatEventDate(form.open_at, language, "dateTime")}</dd>
+                    </div>
+                  )}
+                  {form.close_at && (
+                    <div className="flex flex-wrap gap-x-1">
+                      <dt className="text-muted-foreground">{t("colCloses")}</dt>
+                      <dd>{formatEventDate(form.close_at, language, "dateTime")}</dd>
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-x-1">
+                    <dt className="text-muted-foreground">{t("colQuota")}</dt>
+                    <dd>{form.capacity ?? t("unlimitedDash")}</dd>
+                  </div>
+                </dl>
               </Link>
-            </Button>
-          ) : undefined,
-        }}
-      />
+            );
+          }}
+          empty={{
+            title: t("noApplicationFormsYet"),
+            art: "document",
+            action: canManage ? (
+              <Button asChild>
+                <Link href="/applications/new">
+                  <PlusIcon aria-hidden="true" />
+                  {t("newForm")}
+                </Link>
+              </Button>
+            ) : undefined,
+          }}
+        />
+      </div>
     </PageLayout>
   );
 }

@@ -5,8 +5,9 @@ import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-ki
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { useCallback, useEffect, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableHead } from "@/components/ui/table";
@@ -245,9 +246,9 @@ export function ColumnConfigPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={t("columnsAction")}>
+        <IconButton variant="outline" label={t("columnsAction")}>
           <SlidersHorizontalIcon aria-hidden="true" />
-        </Button>
+        </IconButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-1">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -258,7 +259,7 @@ export function ColumnConfigPopover({
               return (
                 <SortableItem key={id} id={id}>
                   {(drag) => (
-                    <div className="flex items-center gap-1.5 rounded px-1 py-1">
+                    <div className="flex items-center gap-1.5 rounded-control px-1 py-1">
                       <DragHandle
                         attributes={drag.attributes}
                         listeners={drag.listeners}
@@ -340,7 +341,7 @@ export function ResizableHead({
       <span className="block truncate pr-2" title={t(COLUMN_LABEL_KEYS[id])}>
         {children}
       </span>
-      <button
+      <PlainButton
         type="button"
         aria-label={t("resizeColumnAria")}
         onPointerDown={onPointerDown}
@@ -351,7 +352,7 @@ export function ResizableHead({
           aria-hidden="true"
           className="group-hover:bg-primary/50 group-active:bg-primary/70 group-focus-visible:bg-primary/60 absolute inset-y-0 right-0 w-1.5"
         />
-      </button>
+      </PlainButton>
     </TableHead>
   );
 }
@@ -380,9 +381,9 @@ export function ColumnLabel({ id }: { id: ColumnId }) {
 const FROZEN_COLUMNS: ColumnId[] = ["starts", "ends", "item"];
 
 const FROZEN_CLASSES = cn(
-  "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-10",
-  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-card",
-  "md:[&_thead_th:nth-child(-n+4)]:z-30",
+  "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-raised",
+  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-shell",
+  "md:[&_thead_th:nth-child(-n+4)]:z-pinned",
   "md:[&_[data-item-row]>td:nth-child(1)]:left-0 md:[&_thead_th:nth-child(1)]:left-0",
   "md:[&_[data-item-row]>td:nth-child(2)]:left-(--freeze-2) md:[&_thead_th:nth-child(2)]:left-(--freeze-2)",
   "md:[&_[data-item-row]>td:nth-child(3)]:left-(--freeze-3) md:[&_thead_th:nth-child(3)]:left-(--freeze-3)",
@@ -397,9 +398,9 @@ export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>
   const frozen = lead > 0 && FROZEN_COLUMNS.every((id, index) => columns[index] === id);
   return {
     className: cn(
-      "table-scroll-cue overflow-hidden rounded-lg border",
+      "table-scroll-cue overflow-hidden rounded-surface border",
       "[&>[data-slot=table-container]]:max-h-[max(20rem,calc(100dvh-var(--sheet-top,14rem)-1.5rem))]",
-      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card",
+      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-sticky [&_thead_th]:bg-shell",
       frozen && FROZEN_CLASSES,
     ),
     style: {

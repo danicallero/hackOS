@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -93,10 +94,7 @@ export function LibraryManager({
   }
   if (!libraryId) return <p className="text-sm text-muted-foreground">{t("saveLibraryFirst")}</p>;
   return (
-    <section
-      aria-labelledby={`library-title-${libraryId}`}
-      className="space-y-4 border-t border-border/60 pt-4"
-    >
+    <section aria-labelledby={`library-title-${libraryId}`} className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id={`library-title-${libraryId}`} className="type-subheading text-balance">
           {t("fieldKindLibrary")}
@@ -104,7 +102,6 @@ export function LibraryManager({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={
             busy || !Object.keys(names).length || Object.values(names).some((name) => !name.trim())
           }
@@ -131,8 +128,8 @@ export function LibraryManager({
             {t("addLibraryValue", { name: query.trim() })}
           </Button>
         )}
-      <div className="max-h-80 overflow-y-auto rounded-control border">
-        <div className="flex items-center gap-3 border-b bg-muted/40 px-3 py-2">
+      <div className="max-h-80 divide-y divide-border/60 overflow-y-auto border-y">
+        <div className="flex items-center gap-3 bg-muted/40 px-3 py-2">
           <Checkbox
             aria-label={t("selectAll")}
             checked={filtered.length > 0 && filtered.every((item) => selected.includes(item.id))}
@@ -148,10 +145,7 @@ export function LibraryManager({
           <span className="text-sm text-muted-foreground">{t("libraryValues")}</span>
         </div>
         {filtered.map((item) => (
-          <div
-            key={item.id}
-            className="flex items-center gap-3 border-b border-border/60 px-3 py-2 last:border-0"
-          >
+          <div key={item.id} className="flex items-center gap-3 px-3 py-2">
             <Checkbox
               aria-label={`${t("librarySelect")}: ${item.name}`}
               checked={selected.includes(item.id)}
@@ -171,7 +165,17 @@ export function LibraryManager({
           </div>
         ))}
         {!filtered.length && (
-          <p className="p-4 text-sm text-muted-foreground">{t("noResultsLabel")}</p>
+          <EmptyState
+            art="filters"
+            title={t("noResultsLabel")}
+            action={
+              query ? (
+                <Button variant="outline" onClick={() => setQuery("")}>
+                  {t("clearSearch")}
+                </Button>
+              ) : undefined
+            }
+          />
         )}
       </div>
       {selected.length > 0 && (
@@ -183,7 +187,6 @@ export function LibraryManager({
             <Button
               type="button"
               variant="outline"
-              size="sm"
               disabled={busy}
               onClick={() => setDeleting(true)}
             >

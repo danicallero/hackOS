@@ -23,6 +23,15 @@ vi.mock("@/hooks/use-live-query", () => import("./live-query-mock"));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
+// T7: the grid sizes its viewport to the window.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
+
 const text = {
   description: null,
   primaryLanguage: "en" as const,
@@ -98,7 +107,7 @@ describe("SponsorProgramme (H68, H69)", () => {
     act(async () =>
       root.render(
         <LocaleProvider>
-          <SponsorProgramme />
+          <SponsorProgramme nav={null} />
         </LocaleProvider>,
       ),
     );
@@ -175,6 +184,7 @@ describe("SponsorProgramme (H68, H69)", () => {
     session.held = ["sponsors:manage"];
     await render();
     expect(hours()).toHaveLength(3);
-    expect(container.querySelector("button, a")).toBeNull();
+    // The instructions editor is the only control; the hours themselves are not actionable.
+    expect(container.querySelectorAll("button, a")).toHaveLength(1);
   });
 });

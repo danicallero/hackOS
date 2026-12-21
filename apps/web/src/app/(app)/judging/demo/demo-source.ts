@@ -53,6 +53,7 @@ export function createDemoSource(
         respond(() => engine.entryAction(entryId, action, body)),
       moveQueueEntryToPosition: (entryId, position) =>
         respond(() => engine.moveTo(entryId, position)),
+      setRoomWaitingQuota: (_roomId, quota) => respond(() => engine.setWaitingQuota(quota)),
       pauseRoom: () => respond(() => engine.setPaused(true)),
       resumeRoom: () => respond(() => engine.setPaused(false)),
       getReview: (entryId) => respond(() => engine.review(entryId)),

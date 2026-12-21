@@ -24,7 +24,7 @@ test("invitation settings support radio arrow keys and named fields", async ({ p
             : [];
     await route.fulfill({ json });
   });
-  await page.goto("/users/invites");
+  await page.goto("/users?view=invites");
   await expect(page.getByText(webEn.noActiveInvitations, { exact: true })).toBeVisible();
   await page.getByRole("button", { name: webEn.inviteUser, exact: true }).click();
   const dialog = page.getByRole("dialog");

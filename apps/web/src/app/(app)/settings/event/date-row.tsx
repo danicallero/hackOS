@@ -6,6 +6,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { ChoiceRow, Row } from "@/components/common/form-rows";
+import { PlainButton } from "@/components/common/plain-button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { FOLLOW, isFollowing, type Moment, type Values } from "./dates-model";
@@ -69,21 +70,21 @@ export function DateRow({
     <Row
       marker={
         dated ? (
-          <span className="flex h-13 w-11 shrink-0 items-center text-sm tabular-nums">{time}</span>
+          <span className="flex h-10 w-11 shrink-0 items-center text-sm tabular-nums">{time}</span>
         ) : undefined
       }
       error={error}
       errorId={`${id}-error`}
       className="flex-col items-stretch justify-center gap-0"
     >
-      <button
+      <PlainButton
         type="button"
         id={id}
         aria-expanded={open}
         aria-controls={open ? `${id}-editor` : undefined}
         aria-describedby={note}
         onClick={onToggle}
-        className="flex min-h-13 w-full min-w-0 cursor-pointer items-center gap-3 rounded-control py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex min-h-10 w-full min-w-0 cursor-pointer items-center gap-3 rounded-control py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset"
       >
         <span className="min-w-0 flex-1 text-sm">
           <span className="flex flex-wrap items-baseline gap-x-2">
@@ -104,7 +105,7 @@ export function DateRow({
           aria-hidden="true"
           className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
         />
-      </button>
+      </PlainButton>
       {open && (
         // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be named by the row's own button.
         <div

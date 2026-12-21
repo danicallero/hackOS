@@ -3,23 +3,21 @@
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowsDownUpIcon } from "@phosphor-icons/react/dist/csr/ArrowsDownUp";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ActionGroup } from "@/components/common/action-group";
 import { ContextualError } from "@/components/common/contextual-error";
 import {
   editableTableCellProps,
   editableTableControlProps,
 } from "@/components/common/editable-table-grid";
+import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { PageToolbar } from "@/components/common/page-toolbar";
-import { type RowAction, RowActions, rowActionSlots } from "@/components/common/row-actions";
-import { SearchField } from "@/components/common/search-field";
+import { PlainButton } from "@/components/common/plain-button";
+import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
+import { SkeletonCell, SkeletonInline, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
@@ -29,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -43,7 +40,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useLocale } from "@/lib/i18n";
-import { normalizeSearchText } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_SORT = "__default";
@@ -113,10 +109,64 @@ export interface Column<T> {
   editable?: boolean;
   /** Accessible column name when the visual header is not plain text. */
   sortLabel?: string;
+  /**
+   * Marks a static attribute of the record (type, group, location) and gives the value
+   * `hideConstantColumns` compares across rows. Never set it on a status or a live
+   * figure: those stay visible even when every row happens to share them.
+   */
+  attribute?: (row: T) => unknown;
+}
+
+/**
+ * Columns whose value is the same on every row (docs/ui-standard.md §3): that
+ * value says nothing about any one record. The first column names the record
+ * and always stays; a column with no `value` or `sortValue` cannot be judged.
+ */
+export function constantColumnIds<T>(
+  columns: readonly Pick<Column<T>, "id" | "attribute">[],
+  data: readonly T[],
+): Set<string> {
+  const hidden = new Set<string>();
+  if (data.length < 2) return hidden;
+  for (const col of columns.slice(1)) {
+    const read = col.attribute;
+    if (!read) continue;
+    const first = JSON.stringify(read(data[0]) ?? null);
+    if (data.every((row) => JSON.stringify(read(row) ?? null) === first)) hidden.add(col.id);
+  }
+  return hidden;
+}
+
+/** A cell that renders nothing: blank cells are blank, never a dash (docs/ui-standard.md §3). */
+function isBlank(node: React.ReactNode): boolean {
+  if (node === null || node === undefined || node === false || node === "") return true;
+  return Array.isArray(node) && node.every(isBlank);
+}
+
+/**
+ * Columns blank on every row say nothing about any record, so they take no room
+ * (docs/ui-standard.md §3). The first column names the record and always stays,
+ * as do columns that close the table with a total or edit in place. A column's
+ * `attribute` is its value when it has one, since a cell may wrap a blank value.
+ */
+export function emptyColumnIds<T>(
+  columns: readonly Pick<Column<T>, "id" | "cell" | "footer" | "editable" | "attribute">[],
+  data: readonly T[],
+): Set<string> {
+  const hidden = new Set<string>();
+  if (data.length === 0) return hidden;
+  for (const col of columns.slice(1)) {
+    if (col.footer !== undefined || col.editable) continue;
+    const read = col.attribute ?? col.cell;
+    if (data.every((row) => isBlank(read(row) as React.ReactNode))) hidden.add(col.id);
+  }
+  return hidden;
 }
 
 export interface DataTableProps<T> {
   columns: Column<T>[];
+  /** Additional row rendered after the data, including when the list is empty. */
+  appendRow?: React.ReactNode;
   /**
    * Editable table: open on the page under a tinted header, with spreadsheet
    * keyboard navigation between cells. The value is the data-attribute prefix
@@ -127,31 +177,37 @@ export interface DataTableProps<T> {
   getRowId: (row: T) => string;
   /** Context actions per row: icon buttons, overflowing into "⋯". */
   rowActions?: (row: T) => RowAction[];
+  /** Names the row's "⋯" so each menu is told apart by assistive tech and voice control. */
+  rowName?: (row: T) => string;
   /** Trailing cell for what is not a context action (drag handle, a primary claim button). */
   rowControl?: {
     /** e.g. "w-12"; must fit the widest control. */
     width: string;
     cell: (row: T) => React.ReactNode;
   };
-  /** Native button action rendered in its own table cell. */
+  /** The whole row opens this; the first cell is a real button. */
   onRowClick?: (row: T) => void;
-  /** Native link destination rendered in its own table cell; null leaves that row inert. */
+  /**
+   * The whole row opens this record; the first cell is a real link. A null row falls
+   * back to `onRowClick`, or stays inert without one.
+   */
   getRowHref?: (row: T) => string | null;
-  /** Accessible name for the row link or button. */
-  getRowLabel?: (row: T) => string;
+  /** Hides `attribute` columns whose value is the same on every row (docs/ui-standard.md §3). */
+  hideConstantColumns?: boolean;
   /** Render a drill-down row for narrow screens instead of the table. */
   renderMobileRow?: (row: T) => React.ReactNode;
-  /** Provide searchable text per row to show a filter box. */
-  searchable?: (row: T) => string;
-  searchPlaceholder?: string;
-  searchLabel?: string;
-  /** Extra toolbar content, right-aligned (e.g. a Columns toggle, a button). */
-  toolbar?: React.ReactNode;
   /** Enable client-side pagination at this page size. */
   pageSize?: number;
   pageSizeOptions?: readonly number[];
   loading?: boolean;
-  empty?: { title: string; description?: string; action?: React.ReactNode };
+  /** The rows have a `ROW_META` line, so placeholder rows are as tall (no jump on load). */
+  skeletonMeta?: boolean;
+  empty?: {
+    title: string;
+    description?: string;
+    action?: React.ReactNode;
+    art?: EmptyArtKind;
+  };
   filteredEmpty?: {
     active: boolean;
     onClear: () => void;
@@ -186,10 +242,10 @@ export interface DataTableProps<T> {
    *  order — lets a caller page through rows in the order actually on
    *  screen, e.g. prev/next inside a detail modal. */
   onVisibleRowsChange?: (rows: T[]) => void;
-  /** Replaces the row element, e.g. with a sortable row; it must render `key={getRowId(row)}`. */
+  /** Replaces the row element, e.g. with a sortable row; it must render a `DataTableRow` with `key={getRowId(row)}`. */
   renderRow?: (
     row: T,
-    props: { className?: string; onClick?: () => void },
+    props: { className?: string; onClick?: (event: React.MouseEvent) => void },
     cells: React.ReactNode,
   ) => React.ReactNode;
 }
@@ -238,6 +294,34 @@ const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 export const TOTALS_ROW = "border-t-2 border-t-foreground bg-muted font-normal";
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
+
+/**
+ * Rows are 40 px for one line and 56 for a name over its meta (docs/ui-standard.md §2);
+ * a cell marks its meta line with `ROW_META` to get the taller row.
+ */
+/** The row element a `renderRow` replacement renders. */
+export const DataTableRow = TableRow;
+
+export const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
+
+/** The muted line under a row's name; makes the row an identity row. */
+export const ROW_META = {
+  "data-row-meta": "",
+  className: "text-muted-foreground block truncate text-meta",
+} as const;
+const ROW_LINK =
+  "block w-full min-w-0 rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
+/** Loading keeps the table's geometry with this many placeholder rows. */
+const SKELETON_ROWS = 8;
+const INTERACTIVE =
+  "a,button,input,select,textarea,label,[role=checkbox],[role=menuitem],[role=switch]";
+
+/** A click that lands on a control in the row, or ends a text selection, is not "open the row". */
+function opensRow(event: React.MouseEvent) {
+  const target = event.target as Element | null;
+  if (target?.closest(INTERACTIVE)) return false;
+  return !window.getSelection()?.toString();
+}
 
 /** A column after a right-aligned one needs room, or its text reads as part of the number. */
 function followsNumbers<T>(columns: Column<T>[], index: number) {
@@ -386,32 +470,31 @@ function useTableLayout(enabled: boolean) {
 
 /**
  * One table for the whole app. Columns are described declaratively (header +
- * cell renderer + optional sortValue), and search, sorting, pagination, row
- * actions, loading and empty states are all built in and prop-driven — so
- * every list (containers, users, applications, queue…) looks and behaves the
- * same. It never assumes a data shape: `cell`/`sortValue`/`searchable` are
+ * cell renderer + optional sortValue), and sorting, pagination, row actions,
+ * loading and empty states are all built in and prop-driven — so every list
+ * (containers, users, applications, queue…) looks and behaves the same. Search
+ * belongs to `ListToolbar` above the table. It never assumes a data shape:
+ * `cell`/`sortValue` are
  * callbacks over your row type. Routes can provide `renderMobileRow` for a
  * narrow-screen drill-down list while keeping the sortable table on wider
  * screens.
  */
 export function DataTable<T>({
-  columns,
+  columns: allColumns,
   grid,
   data,
   getRowId,
   rowActions,
+  rowName,
   rowControl,
   onRowClick,
   getRowHref,
-  getRowLabel,
+  hideConstantColumns = false,
   renderMobileRow,
-  searchable,
-  searchPlaceholder,
-  searchLabel,
-  toolbar,
   pageSize: initialPageSize,
   pageSizeOptions,
   loading,
+  skeletonMeta = false,
   empty,
   filteredEmpty,
   error,
@@ -427,14 +510,19 @@ export function DataTable<T>({
   onSortChange,
   onVisibleRowsChange,
   renderRow,
+  appendRow,
 }: DataTableProps<T>) {
   const { t } = useLocale();
-  const { ref: cardRef, wide } = useTableLayout(Boolean(renderMobileRow));
+  const columns = useMemo(() => {
+    const hidden = emptyColumnIds(allColumns, data);
+    if (hideConstantColumns) for (const id of constantColumnIds(allColumns, data)) hidden.add(id);
+    return hidden.size ? allColumns.filter((col) => !hidden.has(col.id)) : allColumns;
+  }, [allColumns, data, hideConstantColumns]);
+  const { ref: frameRef, wide } = useTableLayout(Boolean(renderMobileRow));
   const showTable = !renderMobileRow || wide !== false;
   // A custom row (sortable) registers its id on mount, so the two layouts must
   // never coexist: until measured, only the table is emitted.
   const showMobile = Boolean(renderMobileRow) && (renderRow ? wide === false : wide !== true);
-  const [query, setQuery] = usePersistedState(stateKey ? `${stateKey}:query` : null, "");
   const [storedSort, setStoredSort] = usePersistedState<SortKey[]>(
     stateKey ? `${stateKey}:sorts` : null,
     [],
@@ -449,23 +537,6 @@ export function DataTable<T>({
   const pageSizeId = useId();
   const [page, setPage] = usePersistedState(stateKey ? `${stateKey}:page` : null, 0);
   useScrollRestoration(stateKey ? `${stateKey}:scroll` : null, !loading);
-  const searchId = useId();
-  const searchInputRef = useRef<HTMLInputElement>(null);
-  const restoreSearchFocus = useRef(false);
-
-  useEffect(() => {
-    if (!query && restoreSearchFocus.current) {
-      restoreSearchFocus.current = false;
-      searchInputRef.current?.focus();
-    }
-  }, [query]);
-
-  const filtered = useMemo(() => {
-    if (!searchable || !query.trim()) return data;
-    const q = normalizeSearchText(query);
-    return data.filter((row) => normalizeSearchText(searchable(row)).includes(q));
-  }, [data, searchable, query]);
-
   const serverSorted = controlledSort !== undefined;
   const setSort = (next: SortKey[]) => (serverSorted ? onSortChange?.(next) : setStoredSort(next));
   // Keys for columns that are hidden or no longer sortable drop out.
@@ -478,8 +549,8 @@ export function DataTable<T>({
   );
 
   const sorted = useMemo(
-    () => (sort.length && !serverSorted ? sortRows(filtered, sort, columns) : filtered),
-    [filtered, sort, serverSorted, columns],
+    () => (sort.length && !serverSorted ? sortRows(data, sort, columns) : data),
+    [data, sort, serverSorted, columns],
   );
 
   const reportedRows = useRef<T[] | null>(null);
@@ -512,16 +583,18 @@ export function DataTable<T>({
   };
 
   const router = useRouter();
-  const showToolbar = Boolean(searchable || toolbar);
   const checkboxCol = selectable ? 1 : 0;
-  const rowInteractionCol = onRowClick || getRowHref ? 1 : 0;
-  const trailingCols = rowInteractionCol + (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
+  const opensRecords = Boolean(onRowClick || getRowHref);
+  const trailingCols = (rowActions ? 1 : 0) + (rowControl ? 1 : 0);
   const colCount = columns.length + checkboxCol + trailingCols;
   // Every row of the data, not only the page, so paging never moves columns.
   const allRowActions = rowActions ? data.map(rowActions) : [];
   const actionsWidth = allRowActions.some((actions) => actions.some((a) => a.showLabel))
     ? LABELLED_ACTION_WIDTH
-    : ACTIONS_WIDTH[Math.max(0, ...allRowActions.map((a) => rowActionSlots(a.length)))];
+    : ACTIONS_WIDTH[
+        // A draft row saves and cancels from this column.
+        Math.max(appendRow ? 2 : 0, ...allRowActions.map(tableRowActionSlots))
+      ];
 
   const allSelected =
     selectable && selectedIds && data.length > 0 && data.every((r) => selectedIds.has(getRowId(r)));
@@ -543,32 +616,23 @@ export function DataTable<T>({
     onSelectionChange(next);
   };
 
-  const clearSearch = () => {
-    restoreSearchFocus.current = true;
-    setQuery("");
-    setPage(0);
-  };
-
   const selectedCount = selectedIds?.size ?? 0;
   const isEmpty = !error && !loading && rows.length === 0;
 
   function renderEmptyState() {
-    return query.trim() || filteredEmpty?.active ? (
+    return filteredEmpty?.active ? (
       <EmptyState
+        art="filters"
         title={filteredEmpty?.title ?? t("noFilteredResults")}
         action={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={filteredEmpty?.active ? filteredEmpty.onClear : clearSearch}
-          >
+          <Button type="button" variant="outline" onClick={filteredEmpty.onClear}>
             {t("clearFilters")}
           </Button>
         }
       />
     ) : (
       <EmptyState
+        art={empty?.art ?? "list"}
         title={empty?.title ?? t("nothingToShow")}
         description={empty?.description}
         action={empty?.action}
@@ -578,44 +642,8 @@ export function DataTable<T>({
 
   return (
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
-      {showToolbar && (
-        <PageToolbar label={t("pageDataControls")}>
-          {searchable && (
-            <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-2">
-              <SearchField
-                inputRef={searchInputRef}
-                id={searchId}
-                label={searchLabel ?? t("searchTable")}
-                placeholder={searchPlaceholder ?? t("filterPlaceholder")}
-                value={query}
-                onValueChange={(value) => {
-                  setQuery(value);
-                  setPage(0);
-                }}
-                className="flex-1"
-              />
-              <span
-                role="status"
-                aria-live="polite"
-                className="text-muted-foreground text-xs tabular-nums"
-              >
-                {(query.trim() || filteredEmpty?.active) &&
-                  t("tableResultCount", { count: filtered.length })}
-              </span>
-            </div>
-          )}
-          {toolbar && <ActionGroup className="ml-auto">{toolbar}</ActionGroup>}
-        </PageToolbar>
-      )}
-      <Card
-        ref={cardRef}
-        className={cn(
-          "@container gap-0 overflow-hidden py-0",
-          renderMobileRow &&
-            "@max-3xl:rounded-none @max-3xl:border-0 @max-3xl:bg-transparent @max-3xl:shadow-none",
-          grid && "rounded-none border-0 bg-transparent shadow-none",
-        )}
-      >
+      {/* docs/ui-standard.md §3: every table is open on the page, like Room configuration. */}
+      <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-hidden">
         {mutationError && (
           <ContextualError
             message={mutationError.message}
@@ -625,7 +653,7 @@ export function DataTable<T>({
         )}
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
-            {isEmpty ? (
+            {isEmpty && !appendRow ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <Table
@@ -644,7 +672,7 @@ export function DataTable<T>({
                       }
                 }
               >
-                <TableHeader className={grid && "bg-muted"}>
+                <TableHeader>
                   <TooltipProvider>
                     <TableRow className="hover:bg-transparent">
                       {selectable && (
@@ -663,10 +691,14 @@ export function DataTable<T>({
                         const level = sort.findIndex((key) => key.id === col.id);
                         const key = level >= 0 ? sort[level] : null;
                         const button = (
-                          <button
+                          <PlainButton
                             type="button"
                             onClick={(event) => toggleSort(col.id, event.shiftKey)}
-                            className="button-interaction touch-target text-muted-foreground hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors"
+                            className={cn(
+                              "group/sort button-interaction touch-target hover:text-foreground inline-flex min-h-(--target-min) select-none items-center gap-1 font-medium transition-colors",
+                              // The arrow leads a right-aligned label, so the label ends where its numbers do.
+                              col.align === "right" && "flex-row-reverse",
+                            )}
                             aria-label={
                               key && sort.length > 1
                                 ? t("sortByLevel", {
@@ -687,17 +719,18 @@ export function DataTable<T>({
                                 <ArrowDownIcon aria-hidden="true" className="size-3.5" />
                               )
                             ) : (
+                              // docs/ui-standard.md §3: only the active column shows its arrow; others hint on hover.
                               <ArrowsDownUpIcon
                                 aria-hidden="true"
-                                className="size-3.5 opacity-50"
+                                className="size-3.5 opacity-0 group-hover/sort:opacity-50 group-focus-visible/sort:opacity-50"
                               />
                             )}
                             {key && sort.length > 1 && (
-                              <span aria-hidden="true" className="text-[11px] tabular-nums">
+                              <span aria-hidden="true" className="text-xs tabular-nums">
                                 {level + 1}
                               </span>
                             )}
-                          </button>
+                          </PlainButton>
                         );
                         return (
                           <TableHead
@@ -713,9 +746,10 @@ export function DataTable<T>({
                                   : undefined
                             }
                             className={cn(
+                              "text-muted-foreground text-meta",
                               alignClass[col.align ?? "left"],
                               col.width,
-                              grid && followsNumbers(columns, index) && "pl-6",
+                              followsNumbers(columns, index) && "pl-6",
                               col.headerClassName,
                             )}
                           >
@@ -733,11 +767,6 @@ export function DataTable<T>({
                           </TableHead>
                         );
                       })}
-                      {rowInteractionCol > 0 && (
-                        <TableHead className="w-12">
-                          <span className="sr-only">{t("openRow")}</span>
-                        </TableHead>
-                      )}
                       {rowActions && (
                         <TableHead className={actionsWidth.className}>
                           <span className="sr-only">{t("actionsColumn")}</span>
@@ -759,13 +788,13 @@ export function DataTable<T>({
                       </TableCell>
                     </TableRow>
                   ) : loading ? (
-                    Array.from({ length: pageSize ?? 5 }, (_, i) => `skeleton-row-${i}`).map(
+                    Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
                       (rowKey) => (
                         <TableRow key={rowKey} className="hover:bg-transparent">
                           {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
                             (cellKey) => (
-                              <TableCell key={cellKey}>
-                                <Skeleton className="h-4 w-full max-w-32" />
+                              <TableCell key={cellKey} className={ROW_CELL}>
+                                <SkeletonCell meta={skeletonMeta} />
                               </TableCell>
                             ),
                           )}
@@ -777,23 +806,48 @@ export function DataTable<T>({
                       const rowId = getRowId(row);
                       const checked = selectable && selectedIds?.has(rowId);
                       const rowHref = getRowHref?.(row) ?? null;
+                      // A row without a page of its own falls back to `onRowClick`, when given.
                       const interactive =
-                        rowInteractionCol > 0 && (rowHref !== null || !getRowHref);
+                        opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
                       const rowProps = {
-                        className: interactive ? "cursor-pointer" : undefined,
+                        className: cn("group/row", interactive && "cursor-pointer"),
                         // Row navigation is a router.push: prefetch the record on intent.
                         onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
                         onClick: interactive
-                          ? () => (rowHref ? router.push(rowHref) : onRowClick?.(row))
+                          ? (event: React.MouseEvent) => {
+                              if (!opensRow(event)) return;
+                              if (rowHref && (event.metaKey || event.ctrlKey)) {
+                                window.open(rowHref, "_blank", "noopener");
+                              } else if (rowHref) router.push(rowHref);
+                              else onRowClick?.(row);
+                            }
                           : undefined,
                       };
+                      // docs/ui-standard.md §3: the first cell is the row's real link, so
+                      // keyboard and assistive tech reach the record without a chevron.
+                      const opener = (content: React.ReactNode) =>
+                        !interactive ? (
+                          content
+                        ) : rowHref ? (
+                          <Link href={rowHref} className={ROW_LINK}>
+                            {content}
+                          </Link>
+                        ) : (
+                          <PlainButton
+                            type="button"
+                            className={ROW_LINK}
+                            onClick={() => onRowClick?.(row)}
+                          >
+                            {content}
+                          </PlainButton>
+                        );
                       const gridCell = (column: string) =>
                         grid ? editableTableCellProps(grid, rowId, column) : undefined;
                       const cells = (
                         <>
                           {selectable && (
                             <TableCell
-                              className="w-10"
+                              className={cn("w-10", ROW_CELL)}
                               onClick={(e) => e.stopPropagation()}
                               {...gridCell("select")}
                             >
@@ -807,8 +861,9 @@ export function DataTable<T>({
                           )}
                           {columns.map((col, index) => {
                             const cellClass = cn(
+                              ROW_CELL,
                               alignClass[col.align ?? "left"],
-                              grid && followsNumbers(columns, index) && "pl-6",
+                              followsNumbers(columns, index) && "pl-6",
                               col.className,
                             );
                             return col.editable ? (
@@ -821,46 +876,25 @@ export function DataTable<T>({
                               </TableCell>
                             ) : (
                               <DataTableCell key={col.id} className={cellClass}>
-                                {col.cell(row)}
+                                {index === 0 ? opener(col.cell(row)) : col.cell(row)}
                               </DataTableCell>
                             );
                           })}
-                          {rowInteractionCol > 0 && (
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              {!interactive ? null : rowHref ? (
-                                <IconButton
-                                  variant="ghost"
-                                  size="icon-lg"
-                                  className="md:size-[var(--control-height-compact)]"
-                                  asChild
-                                  label={getRowLabel?.(row) ?? rowId}
-                                >
-                                  <Link href={rowHref} aria-label={getRowLabel?.(row) ?? rowId}>
-                                    <CaretRightIcon className="size-4" aria-hidden="true" />
-                                  </Link>
-                                </IconButton>
-                              ) : (
-                                <IconButton
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon-lg"
-                                  className="md:size-[var(--control-height-compact)]"
-                                  onClick={() => onRowClick?.(row)}
-                                  label={getRowLabel?.(row) ?? rowId}
-                                >
-                                  <CaretRightIcon className="size-4" aria-hidden="true" />
-                                </IconButton>
-                              )}
-                            </TableCell>
-                          )}
                           {rowActions && (
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              <RowActions actions={rowActions(row)} />
+                            <TableCell
+                              className={cn("text-right", ROW_CELL)}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <RowActions
+                                actions={rowActions(row)}
+                                menuLabel={rowName && t("rowActionsAria", { name: rowName(row) })}
+                                revealOnRowHover
+                              />
                             </TableCell>
                           )}
                           {rowControl && (
                             <TableCell
-                              className={cn("text-right", grid && "pr-3")}
+                              className={cn("text-right", ROW_CELL, grid && "pr-3")}
                               onClick={(e) => e.stopPropagation()}
                               {...gridCell("actions")}
                             >
@@ -878,6 +912,7 @@ export function DataTable<T>({
                       );
                     })
                   )}
+                  {appendRow}
                 </TableBody>
                 {!error && !loading && columns.some((col) => col.footer !== undefined) && (
                   <TableFooter className={TOTALS_ROW}>
@@ -888,7 +923,7 @@ export function DataTable<T>({
                           key={col.id}
                           className={cn(
                             alignClass[col.align ?? "left"],
-                            grid && followsNumbers(columns, index) && "pl-6",
+                            followsNumbers(columns, index) && "pl-6",
                             col.className,
                             "h-auto bg-muted py-2.5 align-top",
                           )}
@@ -911,20 +946,16 @@ export function DataTable<T>({
                 <ContextualError message={error.message} onRetry={error.onRetry} />
               </div>
             ) : loading ? (
-              <div className="divide-border divide-y">
-                {Array.from(
-                  { length: Math.min(pageSize ?? 5, 5) },
-                  (_, i) => `mobile-skeleton-${i}`,
-                ).map((rowKey) => (
-                  <div key={rowKey} className="space-y-2 px-2 py-3">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-3 w-full max-w-56" />
-                    <Skeleton className="h-3 w-2/3" />
+              <>
+                {sortableColumns.length > 0 && (
+                  <div className="border-b pb-2">
+                    <SkeletonInline className="h-control w-40 max-w-full align-top" />
                   </div>
-                ))}
-              </div>
+                )}
+                <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
+              </>
             ) : rows.length === 0 ? (
-              <div className="p-4">{renderEmptyState()}</div>
+              <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <>
                 {sortableColumns.length > 0 && (
@@ -938,11 +969,7 @@ export function DataTable<T>({
                         setPage(0);
                       }}
                     >
-                      <SelectTrigger
-                        size="sm"
-                        aria-label={t("sortOrder")}
-                        className="min-w-0 max-w-full"
-                      >
+                      <SelectTrigger aria-label={t("sortOrder")} className="min-w-0 max-w-full">
                         <ArrowsDownUpIcon aria-hidden="true" className="text-muted-foreground" />
                         <SelectValue />
                       </SelectTrigger>
@@ -959,7 +986,6 @@ export function DataTable<T>({
                       <IconButton
                         type="button"
                         variant="outline"
-                        size="icon-sm"
                         label={t(mobileSort.dir === "asc" ? "sortAscending" : "sortDescending")}
                         onClick={() => {
                           setSort([
@@ -988,7 +1014,15 @@ export function DataTable<T>({
             )}
           </div>
         )}
-        {pageSize && (sorted.length > pageSize || pageSizeOptions) && (
+        {renderMobileRow && showMobile && !error && !loading && appendRow && (
+          <div className="@3xl:hidden">
+            <Table>
+              <TableBody>{appendRow}</TableBody>
+            </Table>
+          </div>
+        )}
+        {/* While loading, the footer is held so rows arriving never push the page down (H72). */}
+        {pageSize && (sorted.length > pageSize || pageSizeOptions || loading) && (
           <nav
             className={cn(
               "flex flex-wrap items-center justify-between gap-3 border-t p-3",
@@ -1011,7 +1045,7 @@ export function DataTable<T>({
                     setPage(0);
                   }}
                 >
-                  <SelectTrigger id={pageSizeId} size="sm" disabled={loading}>
+                  <SelectTrigger id={pageSizeId} disabled={loading}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1027,7 +1061,7 @@ export function DataTable<T>({
             <span
               role="status"
               aria-live="polite"
-              className="text-muted-foreground text-xs tabular-nums"
+              className={cn("text-muted-foreground text-xs tabular-nums", loading && "invisible")}
             >
               {t("paginationSummary", {
                 start: sorted.length ? current * pageSize + 1 : 0,
@@ -1040,16 +1074,14 @@ export function DataTable<T>({
             <div className="flex gap-2">
               <Button
                 variant="outline"
-                size="sm"
-                disabled={current === 0}
+                disabled={loading || current === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
               >
                 {t("previous")}
               </Button>
               <Button
                 variant="outline"
-                size="sm"
-                disabled={current >= pageCount - 1}
+                disabled={loading || current >= pageCount - 1}
                 onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
               >
                 {t("next")}
@@ -1062,7 +1094,7 @@ export function DataTable<T>({
             {t("selectionCount", { count: selectedCount })}
           </p>
         )}
-      </Card>
+      </div>
     </div>
   );
 }

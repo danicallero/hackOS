@@ -14,7 +14,7 @@ for (const theme of ["light", "dark"]) {
         { theme, language },
       );
       await page.route("**/api/me", (route) => route.fulfill({ status: 401, body: "{}" }));
-      await page.goto("/design-system");
+      await page.goto("/design-system?view=button");
       await expect(page.locator("html")).toHaveAttribute("data-locale-ready", "true");
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       for (const variant of variants) {
@@ -99,7 +99,7 @@ test.describe("real button interaction", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
     await page.route("**/api/me", (route) => route.fulfill({ status: 401, body: "{}" }));
-    await page.goto("/design-system");
+    await page.goto("/design-system?view=button");
     await expect(page.locator("html")).toHaveAttribute("data-locale-ready", "true");
   });
 

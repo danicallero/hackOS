@@ -3,6 +3,7 @@
 import type { Icon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
+import { PlainButton } from "@/components/common/plain-button";
 import { Spinner } from "@/components/common/spinner";
 import { cn } from "@/lib/utils";
 
@@ -79,7 +80,7 @@ export function ChoiceCard({
   const id = useId();
   const radio = checked !== undefined;
   return (
-    <button
+    <PlainButton
       type="button"
       {...(radio ? { role: "radio", "aria-checked": checked } : {})}
       aria-labelledby={`${id}-title`}
@@ -111,6 +112,6 @@ export function ChoiceCard({
       ) : radio ? null : (
         <CaretRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
       )}
-    </button>
+    </PlainButton>
   );
 }

@@ -1,68 +1,78 @@
 "use client";
 
-import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
-import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSimple";
-import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
-import { ChartLineIcon } from "@phosphor-icons/react/dist/csr/ChartLine";
-import { ChartPieIcon } from "@phosphor-icons/react/dist/csr/ChartPie";
-import { GlobeHemisphereWestIcon } from "@phosphor-icons/react/dist/csr/GlobeHemisphereWest";
 import { useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
-import { SectionCard } from "@/components/common/section-card";
-import { type StatTone, statToneSurfaceClass } from "@/components/common/stat-card";
+import { ChartPanel, downloadChartCsv, type PanelTone } from "@/components/common/chart-panel";
+import { EmptyState } from "@/components/common/empty-state";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { CityGlobe } from "./city-globe";
-import { StatsChart, type StatsChartDatum, type StatsChartType } from "./stats-chart";
+import {
+  type ChartLegend,
+  StatsChart,
+  type StatsChartDatum,
+  type StatsChartType,
+} from "./stats-chart";
 
-const FULLSCREEN_CHART_HEIGHT = "clamp(320px, calc(100dvh - 12rem), 900px)";
-
-const CHART_TYPES: { type: StatsChartType; icon: PhosphorIcon; label: MessageKey }[] = [
-  { type: "bar", icon: ChartBarIcon, label: "chartTypeBar" },
-  { type: "pie", icon: ChartPieIcon, label: "chartTypePie" },
-  { type: "line", icon: ChartLineIcon, label: "chartTypeLine" },
-  { type: "globe", icon: GlobeHemisphereWestIcon, label: "chartTypeGlobe" },
+const CHART_TYPES: { type: StatsChartType; label: MessageKey }[] = [
+  { type: "bar", label: "chartTypeBar" },
+  { type: "pie", label: "chartTypePie" },
+  { type: "line", label: "chartTypeLine" },
+  { type: "globe", label: "chartTypeGlobe" },
 ];
 
-function ChartTypeSwitch({
-  title,
-  value,
-  onChange,
-  allowGlobe,
-}: {
-  title: string;
-  value: StatsChartType;
-  onChange: (chartType: StatsChartType) => void;
-  allowGlobe: boolean;
-}) {
+/**
+ * Why a chart has nothing to draw, or null when it has. Every value at zero is
+ * no data; a line through a single point draws an empty axis grid, so it reads
+ * as not enough. One bar or a whole pie is still an answer (everyone wore M).
+ */
+export function chartEmptyReason(
+  rows: StatsChartDatum[],
+  type: StatsChartType,
+): "noDistributionData" | "notEnoughChartData" | null {
+  if (!rows.some((row) => row.n !== 0)) return "noDistributionData";
+  if (type === "line" && new Set(rows.map((row) => row.label)).size < 2)
+    return "notEnoughChartData";
+  return null;
+}
+
+export const hasData = (chart: { rows: StatsChartDatum[]; chartType: StatsChartType }) =>
+  chartEmptyReason(chart.rows, chart.chartType) === null;
+
+type ChartCardProps = React.ComponentProps<typeof ChartCard>;
+
+/**
+ * A panel with nothing to draw gets no box: its title joins one muted line at
+ * the section's end, so empty frames never outnumber the charts.
+ */
+export function NoDataYet({ titles }: { titles: string[] }) {
   const { t } = useLocale();
+  if (titles.length === 0) return null;
   return (
-    <fieldset className="bg-muted flex shrink-0 gap-0.5 rounded-lg p-0.5">
-      <legend className="sr-only">{t("selectChartTypeFor", { title })}</legend>
-      {CHART_TYPES.filter((item) => item.type !== "globe" || allowGlobe).map((item) => (
-        <IconButton
-          key={item.type}
-          label={t(item.label)}
-          variant="ghost"
-          size="icon-sm"
-          className={cn(value === item.type && "bg-background shadow-xs")}
-          aria-pressed={value === item.type}
-          onClick={() => onChange(item.type)}
-        >
-          <item.icon aria-hidden="true" />
-        </IconButton>
-      ))}
-    </fieldset>
+    <EmptyState inline art="chart" title={t("statsNoDataYet", { titles: titles.join(", ") })} />
+  );
+}
+
+/** Charts two to a row; those without data are named in one line after them. */
+export function ChartGrid({ charts }: { charts: ChartCardProps[] }) {
+  const full = charts.filter(hasData);
+  const empty = charts.filter((chart) => !hasData(chart));
+  return (
+    <div className="space-y-4">
+      {full.length > 0 && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {full.map((chart) => (
+            <ChartCard key={chart.title} {...chart} />
+          ))}
+        </div>
+      )}
+      <NoDataYet titles={empty.map((chart) => chart.title)} />
+    </div>
   );
 }
 
 /**
- * H27: every statistics chart (before, during, after) is a card whose chart can
- * be opened full screen — the same view the meal detail already offers — so
- * organizers can project or inspect it. When `onChartTypeChange` is given the
- * viewer can switch bar/pie/line in the card and in the full-screen view;
- * city answers (`allowGlobe`) can also be shown on a globe.
+ * H27: every statistics chart (before, during, after) is a `ChartPanel` whose
+ * `⋯` switches bar/pie/line and exports its rows; city answers (`allowGlobe`)
+ * can also be drawn on a globe.
  */
 export function ChartCard({
   title,
@@ -70,9 +80,7 @@ export function ChartCard({
   chartType,
   onChartTypeChange,
   tone = "neutral",
-  icon,
   state,
-  className,
   allowGlobe = false,
 }: {
   title: string;
@@ -80,13 +88,11 @@ export function ChartCard({
   chartType: StatsChartType;
   onChartTypeChange?: (chartType: StatsChartType) => void;
   allowGlobe?: boolean;
-  tone?: StatTone;
-  icon?: PhosphorIcon;
+  tone?: PanelTone;
   state?: React.ReactNode;
-  className?: string;
 }) {
   const { t } = useLocale();
-  const [expanded, setExpanded] = useState(false);
+  const [legend, setLegend] = useState<ChartLegend | null>(null);
   // A globe preference never leaks into a panel that cannot draw one.
   const shownType = chartType === "globe" && !allowGlobe ? "bar" : chartType;
   // H27: a city question's long tail of one-person towns swamps bars, pies and
@@ -100,63 +106,45 @@ export function ChartCard({
         {t("cityChartSingles", { count: singles })}
       </p>
     ) : null;
-  const typeSelect = onChartTypeChange && (
-    <ChartTypeSwitch
-      title={title}
-      value={shownType}
-      onChange={onChartTypeChange}
-      allowGlobe={allowGlobe}
-    />
-  );
+  const emptyReason = chartEmptyReason(rows, shownType);
   return (
-    <>
-      <SectionCard
-        title={title}
-        icon={icon}
-        state={state}
-        className={cn("h-full", statToneSurfaceClass[tone], className)}
-        action={
-          <div className="flex items-center gap-2">
-            {typeSelect}
-            <IconButton
-              label={t("chartFullscreen", { title })}
-              variant="ghost"
-              size="icon-sm"
-              disabled={rows.length === 0}
-              onClick={() => setExpanded(true)}
-            >
-              <ArrowsOutSimpleIcon aria-hidden="true" />
-            </IconButton>
-          </div>
-        }
-      >
-        {rows.length === 0 ? (
-          <p className="text-muted-foreground text-pretty text-sm">{t("noDistributionData")}</p>
-        ) : shownType === "globe" ? (
-          <CityGlobe data={rows} title={title} />
-        ) : (
-          <StatsChart data={plotted} type={shownType} title={title} note={singlesNote} />
-        )}
-      </SectionCard>
-      <Modal
-        open={expanded}
-        onOpenChange={setExpanded}
-        title={title}
-        className="h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] sm:max-w-none"
-        headerActions={typeSelect}
-      >
-        {shownType === "globe" ? (
-          <CityGlobe data={rows} title={title} height={FULLSCREEN_CHART_HEIGHT} />
-        ) : (
-          <StatsChart
-            data={plotted}
-            type={shownType}
-            title={title}
-            height={FULLSCREEN_CHART_HEIGHT}
-            note={singlesNote}
-          />
-        )}
-      </Modal>
-    </>
+    <ChartPanel
+      title={title}
+      state={state}
+      tone={tone}
+      empty={emptyReason && t(emptyReason)}
+      types={
+        onChartTypeChange
+          ? CHART_TYPES.filter((item) => item.type !== "globe" || allowGlobe).map((item) => ({
+              value: item.type,
+              label: t(item.label),
+            }))
+          : undefined
+      }
+      type={shownType}
+      onTypeChange={(next) => onChartTypeChange?.(next as StatsChartType)}
+      onExport={() => downloadChartCsv(title, rows)}
+      series={
+        shownType === "globe"
+          ? undefined
+          : legend?.names.map((name) => ({
+              name,
+              shown: legend.selected[name] !== false,
+              toggle: () => legend.toggle(name),
+            }))
+      }
+    >
+      {shownType === "globe" ? (
+        <CityGlobe data={rows} title={title} />
+      ) : (
+        <StatsChart
+          data={plotted}
+          type={shownType}
+          title={title}
+          note={singlesNote}
+          onLegendChange={setLegend}
+        />
+      )}
+    </ChartPanel>
   );
 }

@@ -1,7 +1,5 @@
 "use client";
 
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { CompanyMark } from "@/components/common/company-mark";
@@ -9,7 +7,8 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageRow, RowList } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -36,39 +35,41 @@ export function MyEnterprises() {
     );
   } else if (!data || sole) {
     body = (
-      <div className="space-y-2" aria-busy="true">
-        <Skeleton className="h-14 w-full" />
-        <Skeleton className="h-14 w-full" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={2} meta />
+      </SkeletonRegion>
     );
   } else if (data.length === 0) {
-    body = <EmptyState title={t("noEnterpriseAssigned")} />;
+    body = <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
   } else {
     body = (
-      <ul className="max-w-2xl divide-y divide-border border-y">
-        {data.map((enterprise) => (
-          <li key={enterprise.id}>
-            <Link
+      <div className="max-w-(--page-width-reading)">
+        <RowList>
+          {data.map((enterprise) => (
+            <PageRow
+              key={enterprise.id}
               href={`/enterprises/${enterprise.id}`}
-              className="button-interaction flex items-center gap-3 px-2 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <CompanyMark
-                name={enterprise.name}
-                logoUrl={enterprise.logo_url}
-                logoNegativeUrl={enterprise.logo_negative_url}
-              />
-              <span className="min-w-0 flex-1 truncate font-medium">{enterprise.name}</span>
-              <CaretRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+              leading={
+                <CompanyMark
+                  name={enterprise.name}
+                  logoUrl={enterprise.logo_url}
+                  logoNegativeUrl={enterprise.logo_negative_url}
+                />
+              }
+              title={enterprise.name}
+            />
+          ))}
+        </RowList>
+      </div>
     );
   }
 
   return (
     <PageLayout>
-      <PageHeader title={t("enterprises")} />
+      <PageHeader
+        title={t("myEnterprises")}
+        count={data && data.length > 1 ? data.length : undefined}
+      />
       {body}
     </PageLayout>
   );

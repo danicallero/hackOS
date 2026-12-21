@@ -7,12 +7,14 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { Button } from "@/components/ui/button";
+import { useListSearch } from "@/hooks/use-list-search";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { type RepoWithExtras, userProjects } from "@/lib/projects";
+import { matchesSearch } from "@/lib/search-text";
 
 function buildProjectColumns(t: Translate): Column<RepoWithExtras>[] {
   return [
@@ -62,7 +64,7 @@ function buildProjectColumns(t: Translate): Column<RepoWithExtras>[] {
 
 function ProjectLink({ href, label }: { href: string; label: string }) {
   return (
-    <Button variant="ghost" size="sm" asChild className="px-2">
+    <Button variant="ghost" asChild className="px-2">
       <a href={href} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
         <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
         {label}
@@ -73,6 +75,7 @@ function ProjectLink({ href, label }: { href: string; label: string }) {
 
 export function ProjectsTab({ userId }: { userId: number }) {
   const { t } = useLocale();
+  const search = useListSearch();
   const resource = useServerResource(["user", userId, "projects"], (signal) =>
     userProjects(userId, signal),
   );
@@ -82,17 +85,10 @@ export function ProjectsTab({ userId }: { userId: number }) {
     : "";
   const projectColumns = useMemo(() => buildProjectColumns(t), [t]);
 
-  if (resource.loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <Spinner className="size-6" />
-      </div>
-    );
-  }
-
   if (error) {
     return (
       <EmptyState
+        art="warning"
         title={t("projectsCouldNotLoad")}
         description={error}
         action={
@@ -104,9 +100,10 @@ export function ProjectsTab({ userId }: { userId: number }) {
     );
   }
 
-  if (projects.length === 0) {
+  if (!resource.loading && projects.length === 0) {
     return (
       <EmptyState
+        art="folder"
         title={t("noProjectsYet")}
         action={
           <Button variant="outline" asChild>
@@ -117,18 +114,31 @@ export function ProjectsTab({ userId }: { userId: number }) {
     );
   }
 
+  const visible = projects.filter((project) =>
+    matchesSearch(
+      `${project.name} ${(project.challenges ?? []).map((challenge) => (typeof challenge.title === "string" ? challenge.title : challenge.title.en)).join(" ")}`,
+      search.query,
+    ),
+  );
+
   return (
-    <DataTable
-      columns={projectColumns}
-      data={projects}
-      getRowId={(project) => String(project.id)}
-      getRowHref={(project) => `/projects/${project.id}`}
-      getRowLabel={(project) => project.name}
-      searchable={(project) =>
-        `${project.name} ${(project.challenges ?? []).map((challenge) => (typeof challenge.title === "string" ? challenge.title : challenge.title.en)).join(" ")}`
-      }
-      searchPlaceholder={t("searchProjectsPlaceholder")}
-      pageSize={10}
-    />
+    <div className="space-y-4">
+      <ListToolbar
+        search={{
+          label: t("searchProjectsPlaceholder"),
+          value: search.value,
+          onValueChange: search.setValue,
+        }}
+      />
+      <DataTable
+        columns={projectColumns}
+        data={visible}
+        getRowId={(project) => String(project.id)}
+        getRowHref={(project) => `/projects/${project.id}`}
+        loading={resource.loading}
+        filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
+        pageSize={10}
+      />
+    </div>
   );
 }

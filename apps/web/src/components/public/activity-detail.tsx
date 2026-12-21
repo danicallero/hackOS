@@ -90,7 +90,7 @@ export function ActivityDetail({
         )}
       </div>
       {Date.parse(item.endsAt) > Date.now() && (
-        <Button type="button" variant="outline" size="sm" onClick={() => download(item)}>
+        <Button type="button" variant="outline" onClick={() => download(item)}>
           <CalendarPlusIcon aria-hidden="true" />
           {t("scheduleAddToCalendar")}
         </Button>

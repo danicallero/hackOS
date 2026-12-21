@@ -114,6 +114,17 @@ export interface UserDetail extends Omit<Me, "visibleRoleName" | "capabilities" 
   roles: AssignedRoleSummary[];
 }
 
+/** GET /api/users/:id/card: the person as a scanning desk reads them (H8, H22, H25). */
+export interface UserCard {
+  id: number;
+  name: string | null;
+  surname: string | null;
+  image: string | null;
+  badgeId: string | null;
+  visibleRoleName: string | null;
+  confirmedSpot: boolean;
+}
+
 export type PermissionState = "allow" | "deny" | "inherit";
 
 /** GET /api/roles item (H8: the hierarchical, position-ordered multi-role model). */

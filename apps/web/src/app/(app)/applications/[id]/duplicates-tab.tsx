@@ -34,6 +34,7 @@ import { pickText, type Translate, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 
 interface DuplicateResponse {
@@ -216,8 +217,9 @@ export function DuplicatesTab({
     },
   ];
 
-  const comparePair = comparing
-    ? ([byId.get(comparing.first_response_id), byId.get(comparing.second_response_id)] as const)
+  const { open: compareOpen, value: compared, key: compareKey } = useOverlayPresence(comparing);
+  const comparePair = compared
+    ? ([byId.get(compared.first_response_id), byId.get(compared.second_response_id)] as const)
     : null;
 
   return (
@@ -229,11 +231,6 @@ export function DuplicatesTab({
           data={data?.candidates ?? []}
           getRowId={(row) => `${row.first_response_id}-${row.second_response_id}`}
           onRowClick={setComparing}
-          getRowLabel={(row) =>
-            `${t("duplicateCompare")}: ${[row.first_response_id, row.second_response_id]
-              .map((responseId) => byId.get(responseId)?.name ?? byId.get(responseId)?.email)
-              .join(" · ")}`
-          }
           loading={loading && !data}
           error={
             error && !data
@@ -243,7 +240,7 @@ export function DuplicatesTab({
                 }
               : undefined
           }
-          empty={{ title: t("duplicateNoneTitle") }}
+          empty={{ title: t("duplicateNoneTitle"), art: "list" }}
           pageSize={25}
         />
       </section>
@@ -275,15 +272,17 @@ export function DuplicatesTab({
         </section>
       )}
 
-      {comparing && comparePair?.[0] && comparePair[1] && (
+      {compared && comparePair?.[0] && comparePair[1] && (
         <CompareModal
+          key={compareKey}
+          open={compareOpen}
           applicationId={id}
           first={comparePair[0]}
           second={comparePair[1]}
           template={template ?? []}
           sections={sections}
           canEdit={canEdit}
-          sameDni={comparing.reasons.includes("dni")}
+          sameDni={compared.reasons.includes("dni")}
           onClose={() => setComparing(null)}
           onDone={async () => {
             setComparing(null);
@@ -310,6 +309,7 @@ function defaultSubmission(first: DuplicateResponse, second: DuplicateResponse):
 }
 
 function CompareModal({
+  open,
   applicationId,
   first,
   second,
@@ -320,6 +320,7 @@ function CompareModal({
   onClose,
   onDone,
 }: {
+  open: boolean;
   applicationId: number;
   first: DuplicateResponse;
   second: DuplicateResponse;
@@ -446,7 +447,7 @@ function CompareModal({
 
   return (
     <Modal
-      open
+      open={open}
       onOpenChange={(open) => !open && onClose()}
       title={t("duplicateCompareTitle")}
       size="xl"
@@ -577,7 +578,7 @@ function ChoiceRow({
               <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
             );
             const className = cn(
-              "flex min-w-0 items-start gap-2 rounded-md border p-2.5 text-sm",
+              "flex min-w-0 items-start gap-2 rounded-control border p-2.5 text-sm",
               checked ? "border-primary bg-primary/5" : "border-border",
               option.disabled && "text-muted-foreground",
             );

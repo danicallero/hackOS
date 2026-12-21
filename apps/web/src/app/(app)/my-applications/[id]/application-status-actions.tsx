@@ -4,13 +4,9 @@
 // separate from the editable answer form so each state remains easy to scan.
 
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
-import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
-import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
-import { SectionCard } from "@/components/common/section-card";
+import { PageSection } from "@/components/common/page-section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/datetime";
@@ -45,13 +41,9 @@ export function ApplicationStatusActions({
   return (
     <>
       {canConfirm && (
-        <SectionCard
-          icon={CheckCircleIcon}
-          title={t("youreInConfirmTitle")}
-          description={t("youreInConfirmDesc")}
-        >
+        <StatusSection title={t("youreInConfirmTitle")} description={t("youreInConfirmDesc")}>
           {response?.confirmation_expires_at && (
-            <p className="text-sm font-medium tabular-nums">
+            <p className="type-label tabular-nums">
               {t("deadlineLabel", {
                 date: formatEventDate(response.confirmation_expires_at, language, "dateTime"),
               })}
@@ -75,37 +67,11 @@ export function ApplicationStatusActions({
               {t("declineInvite")}
             </Button>
           </div>
-        </SectionCard>
-      )}
-
-      {status === "confirmed" && (
-        <SectionCard icon={CheckCircleIcon} title={t("placeConfirmed")}>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild className="w-full sm:w-auto">
-              <Link href="/settings/profile?tab=wallet">
-                <WalletIcon aria-hidden="true" />
-                {t("viewTicket")}
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              onClick={onOpenRelease}
-              disabled={acting}
-              className="w-full sm:w-auto"
-            >
-              <XCircleIcon aria-hidden="true" />
-              {t("cantAttendRelease")}
-            </Button>
-          </div>
-        </SectionCard>
+        </StatusSection>
       )}
 
       {status === "waitlist" && (
-        <SectionCard
-          icon={HourglassIcon}
-          title={t("onWaitlistTitle")}
-          description={t("onWaitlistDesc")}
-        >
+        <StatusSection title={t("onWaitlistTitle")} description={t("onWaitlistDesc")}>
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -116,7 +82,7 @@ export function ApplicationStatusActions({
               {t("withdrawFromWaitlist")}
             </Button>
           </div>
-        </SectionCard>
+        </StatusSection>
       )}
 
       {actionError &&
@@ -158,5 +124,24 @@ export function ApplicationStatusActions({
         </Alert>
       )}
     </>
+  );
+}
+
+function StatusSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <PageSection prominent title={title}>
+      <div className="space-y-3">
+        {description && <p className="text-sm text-muted-foreground text-pretty">{description}</p>}
+        {children}
+      </div>
+    </PageSection>
   );
 }

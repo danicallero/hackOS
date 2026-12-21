@@ -150,7 +150,11 @@
   padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
 }
 
-/* The dock's own surface, faded at its top edge so content slides under it instead of being cut. */
+/*
+ * The dock's own surface: the canvas itself, faded at its top edge so content slides
+ * under it instead of being cut. A translucent blur here showed as a lighter
+ * rectangle over the still canvas, so it stays opaque.
+ */
 .journey-dock::before {
   content: "";
   position: absolute;
@@ -159,20 +163,6 @@
   pointer-events: none;
   background-color: var(--journey-canvas);
   mask-image: linear-gradient(to bottom, transparent, black 1.75rem);
-}
-
-@supports (backdrop-filter: blur(1px)) {
-  .journey-dock::before {
-    background-color: color-mix(in srgb, var(--journey-canvas) 82%, transparent);
-    backdrop-filter: blur(16px);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .journey-dock::before {
-    background-color: var(--journey-canvas);
-    backdrop-filter: none;
-  }
 }
 
 /* A route marked `data-immersive-page` owns the window: only the shell's notices stay above it. */
@@ -241,23 +231,23 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .journey {
-    transition: --journey-hue 450ms ease-in-out;
+    transition: --journey-hue var(--motion-base) var(--ease-move);
   }
   .journey-symbol {
     animation:
-      journey-symbol-in 450ms ease-out,
+      journey-symbol-in var(--motion-base) var(--ease-out),
       journey-symbol-drift 6s ease-in-out infinite alternate;
   }
   .journey-enter[data-direction="forward"] {
     --journey-enter-x: 1.5rem;
-    animation: journey-step-in 320ms ease-out;
+    animation: journey-step-in var(--motion-base) var(--ease-out);
   }
   .journey-enter[data-direction="back"] {
     --journey-enter-x: -1.5rem;
-    animation: journey-step-in 320ms ease-out;
+    animation: journey-step-in var(--motion-base) var(--ease-out);
   }
   .journey-segment > span {
-    transition: background-color 320ms ease-out;
+    transition: background-color var(--motion-base) var(--ease-out);
   }
 }
 

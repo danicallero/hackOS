@@ -1,28 +1,23 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowUUpLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowUUpLeft";
 import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
-import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ActionGroup } from "@/components/common/action-group";
 import { ContextualError } from "@/components/common/contextual-error";
-import { DrilldownBackButton } from "@/components/common/drilldown-back-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
-import { SectionCard } from "@/components/common/section-card";
+import { PageLayout } from "@/components/common/page-layout";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
-import type { UserOption } from "@/components/common/user-picker";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -41,35 +36,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Section } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
-import { useLiveReload } from "@/hooks/use-live-reload";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { invalidatePermissionsResources, PERMISSIONS_RESOURCES } from "@/lib/permissions-resources";
 import { rolesApi } from "@/lib/roles-api";
-import { readServerState } from "@/lib/server-state";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
-import type {
-  PermissionState,
-  RoleSummary,
-  RoleTemplate,
-  UserList,
-  UserListItem,
-} from "@/lib/types";
-import { loadUserDirectory } from "@/lib/user-directory";
-import { GrantRulesOverviewModal } from "./grant-rules-overview";
+import type { RoleSummary } from "@/lib/types";
+import { useUrlTab } from "@/lib/url-tab";
+import { GrantRulesOverview } from "./grant-rules-overview";
 import { permissionTemplateName } from "./helpers";
-import { RoleEditor } from "./role-editor";
 import { RoleList } from "./role-list";
+import { useRoles } from "./use-roles";
 
-// H8: one role hierarchy with the selected role persisted in ?role=<id>.
-// Desktop uses two panes; below md, the same state drives a mobile drill-down.
-// Grant rules belong to their role's editor (H43-H46); the cross-role overview
-// is read-only and opens that role's Grant Rules tab for editing.
+// H8: the role hierarchy (T1s); each role opens its record at
+// /permissions/[roleId]. Grant rules belong to their role; the Rules view
+// lists them all read-only and opens each rule's role.
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -97,56 +79,25 @@ export default function PermissionsPage() {
 function PermissionsPageContent() {
   const { t } = useLocale();
   const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const isMobile = useIsMobile();
-
-  const [roles, setRoles] = useState<RoleSummary[]>([]);
-  const [users, setUsers] = useState<Map<number, UserListItem>>(new Map());
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const loadGeneration = useRef(0);
+  const data = useRoles();
+  const { roles, templates, loading, loadError, load } = data;
   const [createOpen, setCreateOpen] = useState(false);
-  const [templates, setTemplates] = useState<RoleTemplate[]>([]);
-  const [showTrash, setShowTrash] = useState(false);
+  const { tab, hrefFor } = useUrlTab({
+    values: ["roles", "rules", "deleted"] as const,
+    defaultValue: "roles",
+  });
   const [deletedRoles, setDeletedRoles] = useState<RoleSummary[]>([]);
   const [trashLoading, setTrashLoading] = useState(false);
   const [restoringId, setRestoringId] = useState<number | null>(null);
-  // H8: the read-only cross-role rules overview (see the file-level comment
-  // above) is a plain modal, not a routed view.
-  const [allRulesOpen, setAllRulesOpen] = useState(false);
 
-  const selectedId = (() => {
-    const raw = searchParams.get("role");
-    return raw && Number.isFinite(Number(raw)) ? Number(raw) : null;
-  })();
-
-  function selectRole(id: number | null) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (id === null) params.delete("role");
-    else params.set("role", String(id));
-    router.replace(params.size > 0 ? `${pathname}?${params.toString()}` : pathname);
-  }
-
-  // H8: "view all rules" navigation-on-click — a rule is owned/edited by its
-  // roleId's own Grant Rules tab (role-editor.tsx's useUrlTab), so jumping to
-  // a rule from the overview means selecting its role AND landing on that
-  // tab, not just the role's default "display" tab.
-  function selectRuleRole(roleId: number) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("role", String(roleId));
-    params.set("tab", "grantRules");
-    router.replace(`${pathname}?${params.toString()}`);
-    setAllRulesOpen(false);
-  }
-
-  const mergeUsers = useCallback((list: UserListItem[]) => {
-    setUsers((prev) => {
-      const next = new Map(prev);
-      for (const u of list) next.set(u.id, u);
-      return next;
-    });
-  }, []);
+  // Published `?role=` links open the role's record.
+  const legacyRole = searchParams.get("role");
+  useEffect(() => {
+    if (!legacyRole || !Number.isFinite(Number(legacyRole))) return;
+    const tab = searchParams.get("tab");
+    router.replace(`/permissions/${legacyRole}${tab ? `?tab=${tab}` : ""}`);
+  }, [legacyRole, searchParams, router]);
 
   const schema = createSchema(t);
   const form = useForm<CreateValues>({
@@ -162,35 +113,6 @@ function PermissionsPageContent() {
     },
   });
 
-  // H8: SSE also echoes our own mutations. Silent refreshes preserve RoleList
-  // and its DndContext; only the initial load shows the spinner.
-  const load = useCallback(
-    async (opts?: { silent?: boolean; force?: boolean }) => {
-      const generation = ++loadGeneration.current;
-      if (!opts?.silent) setLoading(true);
-      setLoadError(null);
-      if (opts?.force) invalidatePermissionsResources();
-      const [rolesResult, templatesResult, usersResult] = await Promise.allSettled([
-        readServerState(PERMISSIONS_RESOURCES.roles, (signal) => rolesApi.list(signal)),
-        readServerState(PERMISSIONS_RESOURCES.templates, (signal) =>
-          api.get<RoleTemplate[]>("/api/role-templates", { signal }),
-        ),
-        readServerState(PERMISSIONS_RESOURCES.users, (signal) => loadUserDirectory(signal)),
-      ]);
-      if (generation !== loadGeneration.current) return;
-      if (rolesResult.status === "fulfilled") {
-        setRoles(rolesResult.value);
-      } else {
-        setLoadError(apiErrorText(rolesResult.reason, t, t("couldNotLoadRoles")));
-      }
-      if (templatesResult.status === "fulfilled") setTemplates(templatesResult.value);
-      if (usersResult.status === "fulfilled") mergeUsers(usersResult.value.users);
-      else setLoadError(apiErrorText(usersResult.reason, t, t("couldNotLoadUsers")));
-      setLoading(false);
-    },
-    [t, mergeUsers],
-  );
-
   const loadTrash = useCallback(async () => {
     setTrashLoading(true);
     try {
@@ -203,11 +125,9 @@ function PermissionsPageContent() {
     }
   }, [t]);
 
-  function toggleTrash() {
-    const next = !showTrash;
-    setShowTrash(next);
-    if (next) void loadTrash();
-  }
+  useEffect(() => {
+    if (tab === "deleted") void loadTrash();
+  }, [tab, loadTrash]);
 
   async function restoreRole(roleId: number) {
     setRestoringId(roleId);
@@ -223,25 +143,10 @@ function PermissionsPageContent() {
     }
   }
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  // Soft, in-place refresh when another admin creates/edits a role. Silent so
-  // RoleList and its DndContext survive; forced because no event invalidated
-  // the shared values.
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
-    void load({ silent: true, force: true });
-  });
-
-  function applyRole(updated: RoleSummary) {
-    setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-  }
-
   async function onCreate(values: CreateValues) {
     const template = templates.find((tpl) => tpl.key === values.templateKey);
     try {
-      const role = await rolesApi.create({
+      const role = await data.create({
         name: values.name,
         position: Number(values.position),
         isVisible: values.isVisible,
@@ -250,168 +155,27 @@ function PermissionsPageContent() {
       });
       toast.success(t("roleCreated"), { compactTitle: t("createRole") });
       setCreateOpen(false);
-      form.reset({
-        name: "",
-        position: "0",
-        isVisible: true,
-        eventAccess: false,
-        templateKey: "",
-      });
-      setRoles((prev) => [...prev, role]);
-      selectRole(role.id);
+      form.reset();
+      router.push(`/permissions/${role.id}`);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotCreateRole")), t("createRole"));
     }
   }
 
-  async function onReorder(roleId: number, newPosition: number) {
-    const before = roles;
-    setRoles((prev) => prev.map((r) => (r.id === roleId ? { ...r, position: newPosition } : r)));
-    try {
-      const updated = await rolesApi.move(roleId, newPosition);
-      applyRole(updated);
-    } catch (err) {
-      setRoles(before);
-      toast.error(apiErrorText(err, t, t("couldNotMoveRole")), t("toastMoveRole"));
-    }
-  }
-
-  async function onSaveDetails(
-    roleId: number,
-    values: { name: string; isVisible: boolean; eventAccess: boolean },
-  ) {
-    try {
-      const r = await rolesApi.update(roleId, values);
-      applyRole(r);
-      toast.success(t("roleUpdated"), { compactTitle: t("toastSaveRole") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveRole")), t("toastSaveRole"));
-    }
-  }
-
-  async function onSaveCapabilities(
-    roleId: number,
-    capabilities: { capability: string; state: PermissionState }[],
-  ) {
-    try {
-      const r = await rolesApi.setCapabilities(roleId, capabilities);
-      applyRole(r);
-      toast.success(t("capabilitiesSaved"), { compactTitle: t("toastSavePermissions") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotSaveCapabilities")), t("toastSavePermissions"));
-    }
-  }
-
-  async function onAddMember(roleId: number, userId: number, user?: UserListItem) {
-    try {
-      const r = await rolesApi.addMember(roleId, userId);
-      if (user) mergeUsers([user]);
-      applyRole(r);
-      toast.success(t("memberAdded"), { compactTitle: t("toastAssignRole") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotAddMemberRole")), t("toastAssignRole"));
-    }
-  }
-
-  async function onRemoveMember(roleId: number, userId: number) {
-    try {
-      const r = await rolesApi.removeMember(roleId, userId);
-      applyRole(r);
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotRemoveMemberRole")), t("toastRemoveRole"));
-    }
-  }
-
-  // Bulk member removal (H8): the existing single-user DELETE already carries
-  // the right authority checks (assertNotProtectedRole + PERMISSIONS_MANAGE),
-  // so this parallelizes it client-side rather than adding a bulk endpoint —
-  // role rosters here are small (admin-curated), and each DELETE is already
-  // serialized through the role row's lock server-side. One re-fetch of the
-  // role afterward (not the whole page) picks up the authoritative final
-  // memberIds regardless of completion order.
-  async function onRemoveMembers(roleId: number, userIds: number[]) {
-    const results = await Promise.allSettled(
-      userIds.map((userId) => rolesApi.removeMember(roleId, userId)),
-    );
-    // All-failed batches skip the per-item invalidation; the final refetch below reads fresh.
-    invalidatePermissionsResources();
-    try {
-      applyRole(await rolesApi.get(roleId));
-    } catch {
-      // Best-effort resync; the per-item results below already drive the toast.
-    }
-    const failedCount = results.filter((r) => r.status === "rejected").length;
-    const succeededCount = userIds.length - failedCount;
-    if (succeededCount > 0) {
-      toast.success(
-        succeededCount === 1
-          ? t("membersRemovedOne", { count: succeededCount })
-          : t("membersRemovedOther", { count: succeededCount }),
-        { compactTitle: t("toastRemoveRole") },
-      );
-    }
-    if (failedCount > 0) {
-      toast.error(
-        failedCount === 1
-          ? t("someMembersFailedToRemoveOne", { count: failedCount })
-          : t("someMembersFailedToRemoveOther", { count: failedCount }),
-        t("toastRemoveRole"),
-      );
-    }
-  }
-
-  async function onResetToDefault(roleId: number) {
-    try {
-      const r = await rolesApi.reset(roleId);
-      applyRole(r);
-      toast.success(t("resetToDefaultDone"), { compactTitle: t("toastResetRole") });
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotResetRole")), t("toastResetRole"));
-    }
-  }
-
-  async function onDelete(roleId: number) {
-    try {
-      await rolesApi.remove(roleId);
-      toast.success(t("roleDeleted"), { compactTitle: t("deleteRole") });
-      setRoles((prev) => prev.filter((r) => r.id !== roleId));
-      selectRole(null);
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotDeleteRole")), t("deleteRole"));
-    }
-  }
-
-  const searchUsers = useMemo(
-    () =>
-      async (query: string): Promise<UserOption[]> => {
-        const result = await api.get<UserList>("/api/users", {
-          query: { q: query || undefined, limit: 20 },
-        });
-        return result.users;
-      },
-    [],
-  );
-
-  const selectedRole = roles.find((r) => r.id === selectedId) ?? null;
-
-  // Mobile drill-down: the roles list screen is the only one with the page
-  // header (search/+/trash); the role, permissions and members screens each
-  // carry their own back button instead (H8).
-  const showHeader = !isMobile || (!showTrash && selectedRole === null);
-
   const trashPanel = (
-    <SectionCard icon={TrashIcon} title={t("trashTitle")} bodyClassName="p-0">
+    <>
       {trashLoading ? (
-        <p className="text-muted-foreground p-6 text-sm">…</p>
+        <SkeletonRegion>
+          <SkeletonRows rows={3} trailing framed />
+        </SkeletonRegion>
       ) : deletedRoles.length === 0 ? (
-        <p className="text-muted-foreground p-6 text-sm">{t("noDeletedRoles")}</p>
+        <EmptyState art="shield" inline title={t("noDeletedRoles")} />
       ) : (
-        <ul className="divide-border divide-y">
+        <ul className="divide-border/60 divide-y border-y">
           {deletedRoles.map((r) => (
-            <li key={r.id} className="flex items-center justify-between gap-3 px-6 py-3">
-              <span className="truncate text-sm font-medium">{r.name}</span>
+            <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 pl-1">
+              <span className="truncate type-label">{r.name}</span>
               <Button
-                size="sm"
                 variant="outline"
                 disabled={restoringId === r.id}
                 onClick={() => restoreRole(r.id)}
@@ -423,119 +187,53 @@ function PermissionsPageContent() {
           ))}
         </ul>
       )}
-    </SectionCard>
-  );
-
-  const rolesListBody = loading ? (
-    <div className="flex items-center justify-center py-12">
-      <Spinner className="size-6" />
-    </div>
-  ) : roles.length === 0 ? (
-    <EmptyState
-      title={t("noRolesYetTitle")}
-      action={
-        <Button type="button" onClick={() => setCreateOpen(true)}>
-          <PlusIcon aria-hidden="true" />
-          {t("createRole")}
-        </Button>
-      }
-    />
-  ) : (
-    <RoleList
-      roles={roles}
-      selectedId={selectedId}
-      onSelect={selectRole}
-      onReorder={onReorder}
-      mobile={isMobile}
-    />
-  );
-
-  const roleActions = (
-    <>
-      <Button size="sm" variant="outline" onClick={() => setAllRulesOpen(true)}>
-        <LightningIcon aria-hidden="true" /> {t("allGrantRulesButton")}
-      </Button>
-      <Button size="sm" variant="outline" onClick={toggleTrash}>
-        <TrashIcon aria-hidden="true" /> {t("trashTitle")}
-      </Button>
-      <Button size="sm" onClick={() => setCreateOpen(true)}>
-        <PlusIcon aria-hidden="true" /> {t("newRole")}
-      </Button>
     </>
   );
 
-  const roleEditor = selectedRole && (
-    <RoleEditor
-      role={selectedRole}
-      roles={roles}
-      users={users}
-      onSaveDetails={(values) => onSaveDetails(selectedRole.id, values)}
-      onSaveCapabilities={(caps) => onSaveCapabilities(selectedRole.id, caps)}
-      onAddMember={(userId, user) => onAddMember(selectedRole.id, userId, user)}
-      onRemoveMember={(userId) => onRemoveMember(selectedRole.id, userId)}
-      onRemoveMembers={(userIds) => onRemoveMembers(selectedRole.id, userIds)}
-      onDelete={() => onDelete(selectedRole.id)}
-      searchUsers={searchUsers}
-      loadSeedDiff={() => rolesApi.seedDiff(selectedRole.id)}
-      onResetToDefault={() => onResetToDefault(selectedRole.id)}
-      mobile={isMobile}
-      onBack={() => selectRole(null)}
-      headerActions={roleActions}
-    />
-  );
-
   return (
-    <div className="space-y-8">
-      {isMobile && showHeader && <PageHeader title={t("rolesTitle")} primaryAction={roleActions} />}
-
-      {isMobile ? (
-        showTrash ? (
-          <div className="space-y-4">
-            <DrilldownBackButton label={t("backToRoles")} onClick={() => setShowTrash(false)} />
-            {trashPanel}
-          </div>
-        ) : selectedRole ? (
-          roleEditor
-        ) : loadError ? (
-          <ContextualError message={loadError} onRetry={() => void load()} />
-        ) : (
-          <Section padding="none" className="overflow-hidden">
-            {rolesListBody}
-          </Section>
-        )
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-[320px_1fr] lg:items-start">
-          <div className="space-y-6">
-            {showHeader && <PageHeader title={t("rolesTitle")} />}
-            {showTrash && trashPanel}
-            {loadError ? (
-              <ContextualError message={loadError} onRetry={() => void load()} />
-            ) : (
-              <Section padding="none" className="overflow-hidden">
-                {rolesListBody}
-              </Section>
-            )}
-          </div>
-
-          {selectedRole ? (
-            roleEditor
-          ) : (
-            <div className="space-y-6">
-              <ActionGroup className="justify-end">{roleActions}</ActionGroup>
-              {!loading && !loadError && (
-                <Section>
-                  <EmptyState title={t("selectRoleHint")} />
-                </Section>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      <GrantRulesOverviewModal
-        open={allRulesOpen}
-        onOpenChange={setAllRulesOpen}
-        onSelectRule={(rule) => selectRuleRole(rule.roleId)}
+    <PageLayout width="workspace">
+      <PageHeader
+        title={t("rolesTitle")}
+        primaryAction={
+          <Button onClick={() => setCreateOpen(true)}>
+            <PlusIcon aria-hidden="true" /> {t("newRole")}
+          </Button>
+        }
+        nav={
+          <UnderlineNav
+            label={t("rolesTitle")}
+            items={(
+              [
+                ["roles", t("rolesTitle")],
+                ["rules", t("grantRulesTitle")],
+                ["deleted", t("deletedRolesView")],
+              ] as const
+            ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+          />
+        }
       />
+      {tab === "rules" && <GrantRulesOverview />}
+      {tab === "deleted" && trashPanel}
+      {tab !== "roles" ? null : loadError ? (
+        <ContextualError message={loadError} onRetry={() => void load()} />
+      ) : loading ? (
+        <SkeletonRegion>
+          <SkeletonRows rows={5} meta trailing framed />
+        </SkeletonRegion>
+      ) : roles.length === 0 ? (
+        <EmptyState
+          art="people"
+          title={t("noRolesYetTitle")}
+          action={
+            <Button type="button" onClick={() => setCreateOpen(true)}>
+              <PlusIcon aria-hidden="true" />
+              {t("createRole")}
+            </Button>
+          }
+        />
+      ) : (
+        <RoleList roles={roles} onReorder={data.reorder} />
+      )}
       <SidePanelEditor
         open={createOpen}
         onOpenChange={setCreateOpen}
@@ -634,6 +332,6 @@ function PermissionsPageContent() {
           </form>
         </Form>
       </SidePanelEditor>
-    </div>
+    </PageLayout>
   );
 }

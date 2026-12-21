@@ -214,7 +214,7 @@ function reviewOrderBy(sort: string | undefined): string {
 }
 
 /** The first numeric question of the resolved panel decides the nota (shared/questions). */
-const NOTA_SQL = `(
+export const NOTA_SQL = `(
   SELECT CASE WHEN jsonb_typeof(listed.scores -> (q.elem ->> 'key')) = 'number'
               THEN (listed.scores ->> (q.elem ->> 'key'))::numeric END
     FROM jsonb_array_elements(
@@ -233,7 +233,10 @@ const NOTA_SQL = `(
  */
 function reviewListedCte(
   scope: ReviewScope,
-  filters: Pick<ReviewFilters, "challengeId" | "roomId" | "queueGroupId">,
+  filters: Pick<ReviewFilters, "challengeId" | "roomId" | "queueGroupId"> & {
+    /** Narrows the entries to these projects (the projects table's current page). */
+    repoIds?: number[];
+  },
   params: unknown[],
 ): string | null {
   const challengeIds = resolveChallengeFilter(scope, filters.challengeId);
@@ -256,6 +259,10 @@ function reviewListedCte(
          AND filter_entry.status NOT IN ('cancelled', 'disqualified')
          AND filter_entry.challenge_id = ANY($${params.length}::int[])
     )`);
+  }
+  if (filters.repoIds) {
+    params.push(filters.repoIds);
+    conditions.push(`qe.repo_id = ANY($${params.length}::int[])`);
   }
   if (filters.roomId != null) {
     params.push(filters.roomId);
@@ -298,6 +305,102 @@ function reviewListedCte(
                  ar.updated_at DESC NULLS LAST,
                  qe.id DESC
      )`;
+}
+
+/** The caller's review scope, or null when they may not see reviews at all (H46). */
+export async function optionalReviewScope(
+  context: AuthorizationContext,
+): Promise<ReviewScope | null> {
+  try {
+    return await resolveReviewScope(context);
+  } catch (error) {
+    if (error instanceof ForbiddenError) return null;
+    throw error;
+  }
+}
+
+/** Per-project evaluation shown in the projects table (H46, H55). */
+export interface RepoEvaluation {
+  reviews: number;
+  submitted: number;
+  draft: number;
+  /** Best nota among submitted reviews; null while none is submitted or the panel has no numeric question. */
+  nota: number | null;
+  judges: string[];
+  /** Best review (submitted with the highest nota, else the latest draft) for the detail view. */
+  entryId: number | null;
+}
+
+/**
+ * `listed` + `repo_eval` CTEs: one aggregate row per project over its
+ * per-queue-group best reviews, so a project in two groups counts both.
+ * `params[0]` must be the fixture marker, as in every reviews query. `repoIds`
+ * null aggregates every project in scope (needed to filter or sort the table).
+ */
+export function repoEvaluationCte(
+  scope: ReviewScope,
+  params: unknown[],
+  repoIds: number[] | null,
+): string {
+  const listed = reviewListedCte(scope, repoIds ? { repoIds } : {}, params);
+  if (listed === null) {
+    return `repo_eval AS (
+      SELECT NULL::int AS repo_id, 0 AS reviews, 0 AS submitted, 0 AS draft,
+             NULL::numeric AS nota, '{}'::text[] AS judges, NULL::int AS entry_id
+       WHERE false)`;
+  }
+  return `${listed},
+    scored AS (SELECT listed.*, ${NOTA_SQL} AS nota_value FROM listed),
+    repo_eval AS (
+      SELECT scored.repo_id,
+             count(*) FILTER (WHERE scored.status IS NOT NULL)::int AS reviews,
+             count(*) FILTER (WHERE scored.status = 'submitted')::int AS submitted,
+             count(*) FILTER (WHERE scored.status = 'draft')::int AS draft,
+             max(scored.nota_value) FILTER (WHERE scored.status = 'submitted') AS nota,
+             COALESCE((SELECT array_agg(DISTINCT judge ORDER BY judge)
+                         FROM scored own, unnest(own.judges) judge
+                        WHERE own.repo_id = scored.repo_id), '{}') AS judges,
+             (array_agg(scored.entry_id ORDER BY
+                CASE scored.status WHEN 'submitted' THEN 0 ELSE 1 END,
+                scored.nota_value DESC NULLS LAST,
+                scored.updated_at DESC NULLS LAST,
+                scored.entry_id DESC) FILTER (WHERE scored.status IS NOT NULL))[1] AS entry_id
+        FROM scored
+       GROUP BY scored.repo_id)`;
+}
+
+export const EMPTY_EVALUATION: RepoEvaluation = {
+  reviews: 0,
+  submitted: 0,
+  draft: 0,
+  nota: null,
+  judges: [],
+  entryId: null,
+};
+
+/** Evaluations of exactly these projects, one query; projects without entries get the empty evaluation. */
+export async function loadRepoEvaluations(
+  scope: ReviewScope,
+  repoIds: number[],
+): Promise<Map<number, RepoEvaluation>> {
+  const evaluations = new Map<number, RepoEvaluation>();
+  if (repoIds.length === 0) return evaluations;
+  const params: unknown[] = [scope.fixtureMarker];
+  const { rows } = await pool.query(
+    `WITH ${repoEvaluationCte(scope, params, repoIds)} SELECT * FROM repo_eval`,
+    params,
+  );
+  for (const row of rows) {
+    evaluations.set(Number(row.repo_id), {
+      reviews: row.reviews,
+      submitted: row.submitted,
+      draft: row.draft,
+      nota: row.nota === null ? null : Number(row.nota),
+      judges: row.judges ?? [],
+      entryId: row.entry_id ?? null,
+    });
+  }
+  return evaluations;
 }
 
 export async function listReviews(

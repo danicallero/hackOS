@@ -114,7 +114,11 @@ export function MarqueeText({ text, className }: { text: string; className?: str
           { transform: offset, offset: o5 },
           { transform: "translateX(0)", offset: 1 },
         ],
-        { duration: total, iterations: Number.POSITIVE_INFINITY, easing: "ease-in-out" },
+        {
+          duration: total,
+          iterations: Number.POSITIVE_INFINITY,
+          easing: "cubic-bezier(0.42, 0, 0.58, 1)",
+        },
       );
     };
 

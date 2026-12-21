@@ -38,7 +38,7 @@ export function PublicationFormFields<
       hiddenLabel={t("hiddenOption")}
       publishedLabel={t("visibleLabel")}
       visibilityLabel={t("colVisibility")}
-      scheduleLabel={t("schedulePublicationLabel")}
+      scheduledLabel={t("dataStatusScheduled")}
       publishAtLabel={t("publishAtLabel")}
       scheduled={scheduled}
       publishAt={form.watch("availableFrom" as Path<T>) as string}

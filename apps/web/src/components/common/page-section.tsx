@@ -8,6 +8,11 @@ import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+/** Row heights shared with the loading placeholders (`SkeletonRows`). */
+export const ROW_CLASS = { regular: "min-h-12 py-2.5", compact: "min-h-10 py-1" } as const;
+/** The heading line's height shared with `SkeletonSection`. */
+export const SECTION_TITLE_ROW = "flex min-h-control items-center";
+
 /**
  * The building blocks of person, company and activity pages (`docs/DESIGN.md`
  * §12): one grey heading, one hairline list and one row, never a card.
@@ -42,17 +47,17 @@ export function PageSection({
       id={anchor}
       tabIndex={anchor ? -1 : undefined}
       aria-labelledby={id}
+      data-enter=""
       className="min-w-0 scroll-mt-6 space-y-1 outline-none"
     >
       {action || prominent ? (
-        <div
-          className={cn(
-            "flex min-h-8 items-center justify-between gap-3",
-            prominent && "mb-2 border-b pb-2",
-          )}
-        >
-          {heading}
-          {action && <div className="flex items-center gap-1">{action}</div>}
+        // The height sits inside the rule, so headings with and without an
+        // action keep their hairlines level across side-by-side columns.
+        <div className={cn(prominent && "mb-2 border-b pb-2")}>
+          <div className="flex min-h-control flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            {heading}
+            {action && <div className="flex max-w-full items-center gap-1">{action}</div>}
+          </div>
         </div>
       ) : (
         heading
@@ -96,12 +101,12 @@ export function PageRow({
   compact?: boolean;
   /** A short fact held at the row's end. */
   trailing?: ReactNode;
-  /** The row heads a record shown at length, so its title leads in the display face. */
+  /** The row heads a record shown at length, so its title leads at section size. */
   prominent?: boolean;
 }) {
   const className = cn(
     "group flex min-w-0 items-center gap-3",
-    compact ? "min-h-10 py-1" : "min-h-12 py-2.5",
+    compact ? ROW_CLASS.compact : ROW_CLASS.regular,
   );
   const content = (
     <>
@@ -110,7 +115,7 @@ export function PageRow({
         <span
           className={cn(
             "block wrap-anywhere",
-            compact ? "text-sm" : prominent ? "font-display text-xl leading-snug" : "font-medium",
+            compact ? "text-sm" : prominent ? "type-section-title" : "font-medium",
           )}
         >
           {title}
@@ -156,7 +161,7 @@ export function LimitedSection({ title, children }: { title: string; children: R
       <RowList>{rows.slice(0, SHOWN)}</RowList>
       {rows.length > SHOWN && (
         <>
-          <Button type="button" variant="link" className="px-0" onClick={() => setOpen(true)}>
+          <Button type="button" variant="link" onClick={() => setOpen(true)}>
             {t("listSeeAll")}
           </Button>
           <Modal open={open} onOpenChange={setOpen} title={title} size="sm">

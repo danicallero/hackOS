@@ -33,7 +33,8 @@ export function useUrlTab<T extends string>({
   aliases,
   param = "tab",
 }: UrlTabOptions<T>) {
-  const requested = useSearchParams().get(param);
+  const searchParams = useSearchParams();
+  const requested = searchParams.get(param);
   const valuesKey = values.join("\u0000");
   const resolved = resolveUrlTab(requested, { values, defaultValue, aliases });
 
@@ -63,5 +64,15 @@ export function useUrlTab<T extends string>({
     [valuesKey, param],
   );
 
-  return { tab, setTab, requested };
+  // Header view nav links to each view; the other query parameters stay (H55).
+  const hrefFor = useCallback(
+    (next: T) => {
+      const params = new URLSearchParams(searchParams.toString());
+      params.set(param, next);
+      return `?${params}`;
+    },
+    [searchParams, param],
+  );
+
+  return { tab, setTab, requested, hrefFor };
 }

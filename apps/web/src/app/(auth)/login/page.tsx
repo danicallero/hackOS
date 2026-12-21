@@ -64,6 +64,9 @@ function LoginInner() {
   const { status, refresh } = useSessionContext();
   const { t } = useLocale();
   const [removalProgress, setRemovalProgress] = useState<AccountRemovalProgress | null>(null);
+  // Both extras above the fields arrive after mount; the form waits for them so it is laid out once (H72).
+  const [progressRead, setProgressRead] = useState(false);
+  const [inviteSettled, setInviteSettled] = useState(inviteToken === null);
   const form = useForm<Values>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -89,6 +92,7 @@ function LoginInner() {
 
   useEffect(() => {
     setRemovalProgress(readAccountRemovalProgress());
+    setProgressRead(true);
   }, []);
 
   useEffect(() => {
@@ -97,7 +101,8 @@ function LoginInner() {
       .get<InviteLookup>("/api/invites/lookup", { query: { token: inviteToken } })
       .then((lookup) => setInvite(lookup.expired ? null : lookup))
       // The claim page reports an unusable invite; signing in works without it.
-      .catch(() => setInvite(null));
+      .catch(() => setInvite(null))
+      .finally(() => setInviteSettled(true));
   }, [inviteToken]);
 
   function dismissRemovalProgress() {
@@ -105,7 +110,7 @@ function LoginInner() {
     setRemovalProgress(null);
   }
 
-  if (status === "loading" || status === "authenticated") {
+  if (status === "loading" || status === "authenticated" || !progressRead || !inviteSettled) {
     return (
       <div className="flex justify-center py-10">
         <Spinner className="size-6" />
@@ -176,7 +181,6 @@ function LoginInner() {
                 <Button
                   type="button"
                   variant="link"
-                  size="xs"
                   className="text-inherit"
                   onClick={dismissRemovalProgress}
                 >

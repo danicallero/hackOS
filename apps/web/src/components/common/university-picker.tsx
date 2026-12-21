@@ -184,7 +184,7 @@ export function UniversityPicker({
       sideOffset={4}
       collisionPadding={8}
       id={listboxId}
-      className="pointer-events-auto bg-popover text-popover-foreground z-50 flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-md border shadow-md outline-hidden"
+      className="pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden"
     >
       <Command
         shouldFilter={false}
@@ -206,7 +206,7 @@ export function UniversityPicker({
               className="text-destructive flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
             >
               {t("couldNotLoadUniversities")}
-              <Button type="button" size="sm" variant="outline" onClick={retrySearch}>
+              <Button type="button" variant="outline" onClick={retrySearch}>
                 {t("retry")}
               </Button>
             </div>

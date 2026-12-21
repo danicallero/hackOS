@@ -6,7 +6,7 @@
   .row-link {
     margin-inline: -0.625rem;
     padding-inline: 0.625rem;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-control);
     cursor: pointer;
     transition: background-color var(--button-feedback-duration) ease-out;
   }
@@ -84,7 +84,7 @@
     --button-foreground: var(--primary-foreground);
     --button-hover: var(--button-primary-hover);
     --button-pressed: var(--button-primary-pressed);
-    @apply shadow-xs;
+    @apply shadow-floating;
   }
 
   .button-secondary {

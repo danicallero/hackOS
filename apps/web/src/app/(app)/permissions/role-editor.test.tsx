@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
-import type { PermissionState, RoleSummary, UserListItem } from "@/lib/types";
+import type { RoleSummary, UserListItem } from "@/lib/types";
 import { RoleEditor } from "./role-editor";
 
 // GrantRulesPanel (the Grant Rules tab's content) fetches its own data via
@@ -33,11 +33,9 @@ class StubResizeObserver {
 (globalThis as typeof globalThis & { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
   StubResizeObserver as unknown as typeof ResizeObserver;
 
-// RoleEditor's tab/screen state comes from useUrlTab (next/navigation). A
-// static mock is enough: useUrlTab keeps `tab` as local state seeded from the
-// URL, so as long as the mocked searchParams never itself changes, clicking
-// through the drill-down only exercises that local state — see
-// src/lib/url-tab.ts.
+// The record's view comes from `?tab=` (useUrlTab); each test sets the URL it opens.
+let search = new URLSearchParams();
+vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),
@@ -48,7 +46,7 @@ vi.mock("next/navigation", () => ({
     refresh: vi.fn(),
   }),
   usePathname: () => "/permissions",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => search,
 }));
 
 // Returns the raw message key (interpolating `{name}`-style values), which
@@ -84,41 +82,43 @@ function buttonWithText(container: HTMLElement, text: string): HTMLButtonElement
   return match;
 }
 
-describe("RoleEditor mobile drill-down", () => {
+function renderEditor(
+  root: Root,
+  overrides: Partial<React.ComponentProps<typeof RoleEditor>> = {},
+) {
+  act(() => {
+    root.render(
+      <RoleEditor
+        role={role}
+        roles={[role]}
+        users={new Map()}
+        onSaveDetails={vi.fn().mockResolvedValue(undefined)}
+        onSaveCapabilities={vi.fn().mockResolvedValue(undefined)}
+        onAddMember={vi.fn().mockResolvedValue(undefined)}
+        onRemoveMember={vi.fn().mockResolvedValue(undefined)}
+        onRemoveMembers={vi.fn().mockResolvedValue(undefined)}
+        onDelete={vi.fn().mockResolvedValue(undefined)}
+        searchUsers={vi.fn().mockResolvedValue([])}
+        loadSeedDiff={vi.fn().mockRejectedValue(new Error("not seeded"))}
+        onResetToDefault={vi.fn().mockResolvedValue(undefined)}
+        {...overrides}
+      />,
+    );
+  });
+}
+
+describe("RoleEditor record (T2)", () => {
   let container: HTMLDivElement;
   let root: Root;
-  let onBack: () => void;
-  let onSaveCapabilities: (
-    capabilities: { capability: string; state: PermissionState }[],
-  ) => Promise<void>;
 
   beforeEach(() => {
+    HTMLElement.prototype.hasPointerCapture ??= () => false;
+    HTMLElement.prototype.releasePointerCapture ??= () => undefined;
+    HTMLElement.prototype.scrollIntoView ??= () => undefined;
+    search = new URLSearchParams();
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
-    onBack = vi.fn();
-    onSaveCapabilities = vi.fn().mockResolvedValue(undefined);
-
-    act(() => {
-      root.render(
-        <RoleEditor
-          role={role}
-          roles={[role]}
-          users={new Map()}
-          onSaveDetails={vi.fn().mockResolvedValue(undefined)}
-          onSaveCapabilities={onSaveCapabilities}
-          onAddMember={vi.fn().mockResolvedValue(undefined)}
-          onRemoveMember={vi.fn().mockResolvedValue(undefined)}
-          onRemoveMembers={vi.fn().mockResolvedValue(undefined)}
-          onDelete={vi.fn().mockResolvedValue(undefined)}
-          searchUsers={vi.fn().mockResolvedValue([])}
-          loadSeedDiff={vi.fn().mockRejectedValue(new Error("not seeded"))}
-          onResetToDefault={vi.fn().mockResolvedValue(undefined)}
-          mobile
-          onBack={onBack}
-        />,
-      );
-    });
   });
 
   afterEach(() => {
@@ -126,96 +126,78 @@ describe("RoleEditor mobile drill-down", () => {
     container.remove();
   });
 
-  it("starts on the role screen with nav rows into Permissions, Members and Grant Rules", () => {
+  it("titles the record and links its Permissions, Members and Rules views", () => {
+    renderEditor(root);
     expect(container.querySelector("h1")?.textContent).toBe("Judges");
-    expect(() => buttonWithText(container, "capabilitiesLabel")).not.toThrow();
-    expect(() => buttonWithText(container, "membersTitle")).not.toThrow();
-    expect(() => buttonWithText(container, "grantRulesTitle")).not.toThrow();
+    const views = [...container.querySelectorAll("nav a")].map((a) => [
+      a.textContent,
+      a.getAttribute("href"),
+      a.getAttribute("aria-current"),
+    ]);
+    expect(views).toEqual([
+      ["capabilitiesLabel", "?tab=capabilities", "page"],
+      ["membersTitle", "?tab=members", null],
+      ["grantRulesTitle", "?tab=grantRules", null],
+    ]);
+    // Views are links, not a master-detail tab strip (H8).
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 
-  it("walks list → role → grant rules → back", async () => {
+  it("opens on Permissions and saves an edited capability", async () => {
+    const onSaveCapabilities = vi.fn().mockResolvedValue(undefined);
+    renderEditor(root, { onSaveCapabilities });
     const user = userEvent.setup();
-
-    await act(async () => user.click(buttonWithText(container, "grantRulesTitle")));
-    // the back button on a sub-screen is labeled with the role's name
-    const backFromGrantRules = buttonWithText(container, "Judges");
-    // GrantRulesPanel's own empty state, scoped to this role's rules
-    expect(container.textContent).toContain("noGrantRulesYetTitle");
-
-    await act(async () => user.click(backFromGrantRules));
-    expect(container.querySelector("h1")?.textContent).toBe("Judges");
-    expect(() => buttonWithText(container, "grantRulesTitle")).not.toThrow();
-  });
-
-  it("walks list → role → permissions → back → role → members → back → role → back", async () => {
-    const user = userEvent.setup();
-
-    // role -> permissions
-    await act(async () => user.click(buttonWithText(container, "capabilitiesLabel")));
     expect(container.textContent).toContain("capabilityDescriptionUsersRead");
     expect(container.textContent).not.toContain("users:read");
-    // the back button on a sub-screen is labeled with the role's name
-    const backFromCapabilities = buttonWithText(container, "Judges");
-
-    // toggle a capability's tri-state control (in-progress edit, unsaved)
-    await act(async () => user.click(buttonWithText(container, "capabilityStateDeny")));
-    const saveCapsButton = buttonWithText(container, "saveCapabilities");
-    expect(saveCapsButton.disabled).toBe(false);
-
-    // permissions -> role (unsaved edit must survive the round trip)
-    await act(async () => user.click(backFromCapabilities));
-    expect(container.querySelector("h1")?.textContent).toBe("Judges");
-
-    // role -> permissions again: the toggle should still be dirty/unsaved
-    await act(async () => user.click(buttonWithText(container, "capabilitiesLabel")));
-    expect(buttonWithText(container, "saveCapabilities").disabled).toBe(false);
-    expect(onSaveCapabilities).not.toHaveBeenCalled();
-
-    // permissions -> role -> members
-    await act(async () => user.click(buttonWithText(container, "Judges")));
-    await act(async () => user.click(buttonWithText(container, "membersTitle")));
-    expect(container.textContent).toContain("noMembersYetPeriod");
-
-    // members -> role
-    await act(async () => user.click(buttonWithText(container, "Judges")));
-    expect(container.querySelector("h1")?.textContent).toBe("Judges");
-    expect(() => buttonWithText(container, "capabilitiesLabel")).not.toThrow();
-
-    // role -> list (delegated to the parent via onBack)
-    expect(onBack).not.toHaveBeenCalled();
-    await act(async () => user.click(buttonWithText(container, "backToRoles")));
-    expect(onBack).toHaveBeenCalledTimes(1);
+    // The save bar appears only once something is unsaved.
+    expect(container.querySelector("[data-contextual-save-bar]")).toBeNull();
+    const usersReadRow = [...container.querySelectorAll("p")].find(
+      (p) => p.textContent === "capabilityDescriptionUsersRead",
+    )?.parentElement?.parentElement as HTMLElement;
+    await act(async () => user.click(buttonWithText(usersReadRow, "capabilityStateDeny")));
+    await act(async () => user.click(buttonWithText(container, "saveChanges")));
+    expect(onSaveCapabilities.mock.calls[0][0]).toEqual(
+      expect.arrayContaining([{ capability: "users:read", state: "deny" }]),
+    );
   });
 
-  it("renders the master-detail tabs (not the drill-down) when mobile is not set", () => {
-    act(() => root.unmount());
-    root = createRoot(container);
-    act(() => {
-      root.render(
-        <RoleEditor
-          role={role}
-          roles={[role]}
-          users={new Map()}
-          onSaveDetails={vi.fn().mockResolvedValue(undefined)}
-          onSaveCapabilities={vi.fn().mockResolvedValue(undefined)}
-          onAddMember={vi.fn().mockResolvedValue(undefined)}
-          onRemoveMember={vi.fn().mockResolvedValue(undefined)}
-          onRemoveMembers={vi.fn().mockResolvedValue(undefined)}
-          onDelete={vi.fn().mockResolvedValue(undefined)}
-          searchUsers={vi.fn().mockResolvedValue([])}
-          loadSeedDiff={vi.fn().mockRejectedValue(new Error("not seeded"))}
-          onResetToDefault={vi.fn().mockResolvedValue(undefined)}
-        />,
-      );
-    });
+  it("shows the role's own grant rules in the Rules view", async () => {
+    search = new URLSearchParams("tab=grantRules");
+    renderEditor(root);
+    await act(async () => {});
+    expect(container.textContent).toContain("noGrantRulesYetTitle");
+  });
 
-    // The desktop tab strip is present, and there is no nav-row into
-    // Permissions/Members — that content is reached via the tabs instead.
-    const tablist = container.querySelector('[role="tablist"]');
-    expect(tablist).not.toBeNull();
-    // Grant Rules is a tab alongside Display/Capabilities/Members (H8),
-    // not a separate top-level "Automation" tab.
-    expect(tablist?.textContent).toContain("grantRulesTitle");
+  it("a legacy Display link lands on Permissions", () => {
+    search = new URLSearchParams("tab=display");
+    renderEditor(root);
+    expect(container.textContent).toContain("capabilityDescriptionUsersRead");
+  });
+
+  it("edits event access in place from the property panel", async () => {
+    const onSaveDetails = vi.fn().mockResolvedValue(undefined);
+    renderEditor(root, { onSaveDetails });
+    const user = userEvent.setup();
+    const trigger = [...container.querySelectorAll("button")].find((b) =>
+      b.getAttribute("aria-label")?.startsWith("eventAccessProperty"),
+    );
+    expect(trigger).toBeDefined();
+    await act(async () => user.click(trigger as HTMLButtonElement));
+    const no = [...document.querySelectorAll('[role="option"]')].find(
+      (option) => option.textContent === "booleanNo",
+    );
+    await act(async () => user.click(no as HTMLElement));
+    expect(onSaveDetails).toHaveBeenCalledWith({ eventAccess: false });
+  });
+
+  it("locks a protected role's properties", () => {
+    renderEditor(root, { role: { ...role, isProtected: true } });
+    expect(
+      [...container.querySelectorAll("button")].some((b) =>
+        b.getAttribute("aria-label")?.startsWith("eventAccessProperty"),
+      ),
+    ).toBe(false);
+    expect(container.textContent).toContain("superadminLockedDesc");
   });
 });
 
@@ -254,6 +236,7 @@ describe("RoleEditor members panel", () => {
   }
 
   beforeEach(() => {
+    search = new URLSearchParams("tab=members");
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -291,14 +274,7 @@ describe("RoleEditor members panel", () => {
     vi.mocked(api.delete).mockClear();
   });
 
-  function goToMembersTab(user: ReturnType<typeof userEvent.setup>) {
-    return act(async () => user.click(buttonWithText(container, "membersTitle")));
-  }
-
   it("renders each member's name as a link to their profile", async () => {
-    const user = userEvent.setup();
-    await goToMembersTab(user);
-
     const link = [...container.querySelectorAll("a")].find((a) => a.textContent === "Ada");
     expect(link).toBeDefined();
     expect(link?.getAttribute("href")).toBe("/users/10");
@@ -306,8 +282,6 @@ describe("RoleEditor members panel", () => {
 
   it("selects 2 of 3 members and bulk-removes them, leaving the third", async () => {
     const user = userEvent.setup();
-    await goToMembersTab(user);
-
     const checkboxes = [...container.querySelectorAll('[role="checkbox"]')];
     // First checkbox is "select all"; the next three are Ada, Bea, Cid in order.
     await act(async () => user.click(checkboxes[1]));
@@ -328,6 +302,10 @@ describe("RoleEditor members panel", () => {
 });
 
 describe("RoleEditor capabilities", () => {
+  beforeEach(() => {
+    search = new URLSearchParams();
+  });
+
   it("lists what the role allows first and names the lower roles an inherit depends on", () => {
     const container = document.createElement("div");
     document.body.append(container);
@@ -360,11 +338,9 @@ describe("RoleEditor capabilities", () => {
           searchUsers={vi.fn()}
           loadSeedDiff={vi.fn()}
           onResetToDefault={vi.fn()}
-          mobile
         />,
       );
     });
-    act(() => buttonWithText(container, "capabilitiesLabel").click());
 
     const text = container.textContent ?? "";
     expect(text.indexOf("capabilitiesAllowedByRole")).toBeLessThan(
@@ -373,7 +349,7 @@ describe("RoleEditor capabilities", () => {
     expect(text.indexOf("capabilityDescriptionTvControl")).toBeLessThan(
       text.indexOf("helpDeskTitle"),
     );
-    expect(text).toContain("capabilityDescriptionUsersReadcapabilityInheritedFrom");
+    expect(text).toContain("capabilityDescriptionUsersReadcapabilityInheritAlso");
     expect(text).not.toContain("Leads");
 
     act(() => root.unmount());

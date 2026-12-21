@@ -2,13 +2,11 @@
 
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { Spinner } from "@/components/common/spinner";
+import { SearchField } from "@/components/common/search-field";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 import type { QueueSearchResult } from "@/lib/queue";
 import { entryLabel } from "./helpers";
@@ -49,36 +47,25 @@ export function TeamSearch({
 }) {
   const { t } = useLocale();
   return (
-    <div className="bg-muted/30 space-y-3 rounded-md border p-3">
-      <div className="relative">
-        <Label htmlFor="judging-team-search" className="sr-only">
-          {t("searchTeamsAria")}
-        </Label>
-        <MagnifyingGlassIcon
-          aria-hidden="true"
-          className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2"
-        />
-        <Input
-          id="judging-team-search"
-          value={query}
-          onChange={(event) => onQuery(event.target.value)}
-          placeholder={t("searchProjectPlaceholder")}
-          className="pl-9"
-        />
-      </div>
-      {!trimmed ? (
-        <p className="text-muted-foreground py-2 text-center text-xs">{t("startTypingFindTeam")}</p>
-      ) : searching && results.length === 0 ? (
-        <div className="flex justify-center py-4">
-          <Spinner />
-        </div>
+    <div className="space-y-2">
+      <SearchField
+        id="judging-team-search"
+        label={t("searchTeamsAria")}
+        placeholder={t("judgingSearchPlaceholder")}
+        value={query}
+        onValueChange={onQuery}
+      />
+      {!trimmed ? null : searching && results.length === 0 ? (
+        <SkeletonRegion>
+          <SkeletonRows rows={2} meta />
+        </SkeletonRegion>
       ) : results.length === 0 ? (
-        <p className="text-muted-foreground py-2 text-center text-xs">{t("noTeamsFound")}</p>
+        <p className="text-muted-foreground py-2 text-sm">{t("noResultsLabel")}</p>
       ) : (
-        <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
+        <ul className="divide-border/60 max-h-80 divide-y overflow-y-auto border-b">
           {results.map((entry) => (
-            <li key={entry.id} className="bg-background rounded-md border p-3">
-              <p className="truncate text-sm font-medium">{entryLabel(entry, t)}</p>
+            <li key={entry.id} className="py-3">
+              <p className="truncate type-label">{entryLabel(entry, t)}</p>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 <QueueStatusBadge status={entry.status} />
                 {entry.has_review && (
@@ -94,7 +81,6 @@ export function TeamSearch({
               ) : null}
               {entry.has_review ? (
                 <Button
-                  size="sm"
                   className="mt-2 w-full"
                   disabled={busy != null || !canJudge}
                   onClick={() => onOpenReview(entry)}
@@ -104,7 +90,6 @@ export function TeamSearch({
               ) : ["completed", "cancelled", "disqualified"].includes(entry.status) ? (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
                     onClick={() => onReEnter(entry, "top")}
@@ -113,7 +98,6 @@ export function TeamSearch({
                     {t("reenterTop")}
                   </Button>
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
                     onClick={() => onReEnter(entry, "bottom")}
@@ -125,7 +109,6 @@ export function TeamSearch({
               ) : (
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <Button
-                    size="sm"
                     variant="outline"
                     disabled={
                       busy != null ||
@@ -139,7 +122,6 @@ export function TeamSearch({
                     {t("topOfQueue")}
                   </Button>
                   <Button
-                    size="sm"
                     disabled={
                       busy != null ||
                       (!canOperate && !canJudge) ||
@@ -152,7 +134,6 @@ export function TeamSearch({
                     {t("waitingRoomButton")}
                   </Button>
                   <Button
-                    size="sm"
                     className="col-span-2"
                     disabled={busy != null || !canJudge || Boolean(entry.blocked_by_room_name)}
                     onClick={() => onBringIn(entry)}

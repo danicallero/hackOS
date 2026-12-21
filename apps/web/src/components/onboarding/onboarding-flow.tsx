@@ -57,6 +57,7 @@ import {
   pendingSteps,
   questionSteps,
   readOnboarding,
+  stillOpen,
 } from "@/lib/onboarding";
 import { safeReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
@@ -188,9 +189,7 @@ export function OnboardingFlow() {
           message={apiErrorText(state.error, t, t("onboardingCouldNotLoad"))}
           onRetry={state.reload}
         />
-        <JourneyDock
-          secondary={{ label: t("onboardingFinishLater"), onClick: away, quiet: true }}
-        />
+        <JourneyDock exits={[{ label: t("onboardingFinishLater"), onClick: away }]} />
       </JourneyStage>
     );
   if (!data || !step || nothingOpen) return <JourneyLoading />;
@@ -203,7 +202,7 @@ export function OnboardingFlow() {
       id: item.step,
       label: t(STEP_TITLES[item.step]),
       status: status ? t(status) : undefined,
-      done: item.status === "completed" && status !== null,
+      done: answered(item),
     };
   });
   // Straight to the end when it is all that is left, unless the person asked for the overview.
@@ -214,7 +213,7 @@ export function OnboardingFlow() {
   if (shownOverview) {
     // Data from the invite form is not progress: only an answer given here makes this a return.
     const resuming = steps.some((item) => item.decided);
-    const done = steps.filter((item) => statusKey(item) && item.status !== "deferred").length;
+    const done = steps.filter(answered).length;
     // An edition nobody has named yet carries its key as the name.
     const event = me?.edition?.name === me?.edition?.eventKey ? undefined : me?.edition?.name;
     const message = welcomeText(data, language);
@@ -245,8 +244,7 @@ export function OnboardingFlow() {
       >
         <Overview steps={steps} onOpen={show} />
         <JourneyDock
-          // The journey's only way out: steps keep Back and their one way forward.
-          secondary={{ label: t("onboardingFinishLater"), onClick: away, quiet: true }}
+          exits={[{ label: t("onboardingFinishLater"), onClick: away }]}
           primary={{
             label: t(resuming ? "onboardingContinue" : "onboardingStart"),
             onClick: () => {
@@ -267,10 +265,13 @@ export function OnboardingFlow() {
     decide: (action, leaveFor) => void decide(step.step, action, leaveFor),
   };
   // Someone who is not competing hears where requests arrive and that helping is not judging.
+  // The end's closing line stands where every step explains itself, beside the content.
   const lead =
     step.step === "mentor_profile" && !attendsAsParticipant(me)
       ? "onboardingLeadMentorGuest"
-      : STEP_LEADS[step.step];
+      : step.step === "completion" && stillOpen(data).length === 0
+        ? "onboardingCompletionBody"
+        : STEP_LEADS[step.step];
   const position = steps.findIndex((item) => item.step === step.step);
   const previous = position > 0 ? steps[position - 1].step : null;
   return (
@@ -406,6 +407,11 @@ const DONE_STATUS: Partial<Record<ListedStep["status"], MessageKey>> = {
   deferred: "onboardingStatusDeferred",
 };
 
+/** The bar and the "N of M done" line count the same steps: answered, not put off. */
+function answered(step: ListedStep): boolean {
+  return statusKey(step) !== null && step.status !== "deferred";
+}
+
 /** What the person already said about a step; null while it is still to be answered or read back. */
 function statusKey(step: ListedStep): MessageKey | null {
   return needsReview(step) ? null : (DONE_STATUS[step.status] ?? null);
@@ -450,14 +456,11 @@ function Overview({
                 <Button
                   type="button"
                   variant="outline"
-                  size="sm"
                   className="touch-target mt-1 shrink-0"
-                  aria-label={t(readOnly ? "onboardingReviewStep" : "onboardingEditStep", {
-                    step: title,
-                  })}
                   onClick={() => onOpen(item.step)}
                 >
                   {t(readOnly ? "onboardingReview" : "edit")}
+                  <span className="sr-only"> {title}</span>
                 </Button>
               )}
             </li>

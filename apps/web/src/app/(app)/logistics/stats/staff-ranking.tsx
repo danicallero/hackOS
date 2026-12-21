@@ -1,18 +1,18 @@
 "use client";
 
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { SectionCard } from "@/components/common/section-card";
-import { Button } from "@/components/ui/button";
-import { API_URL } from "@/lib/env";
+import { SearchField } from "@/components/common/search-field";
+import { useListSearch } from "@/hooks/use-list-search";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type StaffScanRankingRow } from "@/lib/logistics";
+import { matchesSearch } from "@/lib/search-text";
 import { errorMessage } from "./model";
 
-export function StaffRankingSection() {
+/** H27: who scanned how much, under the after phase's Team topic. */
+export function StaffRanking() {
   const { t } = useLocale();
+  const search = useListSearch();
   const [rows, setRows] = useState<StaffScanRankingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +43,7 @@ export function StaffRankingSection() {
     },
     {
       id: "accreditation",
+      width: "w-32",
       header: t("columnAccreditations"),
       align: "right",
       cell: (row) => row.accreditationCount,
@@ -50,6 +51,7 @@ export function StaffRankingSection() {
     },
     {
       id: "presence",
+      width: "w-32",
       header: t("columnDoorScans"),
       align: "right",
       cell: (row) => row.presenceCount,
@@ -57,6 +59,7 @@ export function StaffRankingSection() {
     },
     {
       id: "activity",
+      width: "w-32",
       header: t("columnActivityScans"),
       align: "right",
       cell: (row) => row.activityCount,
@@ -64,6 +67,7 @@ export function StaffRankingSection() {
     },
     {
       id: "total",
+      width: "w-32",
       header: t("columnTotal"),
       align: "right",
       cell: (row) => row.total,
@@ -71,41 +75,26 @@ export function StaffRankingSection() {
     },
   ];
 
+  if (!loading && !error && rows.length === 0)
+    return <p className="text-muted-foreground text-sm">{t("noStaffScansYet")}</p>;
+
   return (
-    <SectionCard
-      title={t("staffScanRanking")}
-      action={
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => void load()}
-            disabled={loading}
-            loading={loading}
-          >
-            <ArrowsClockwiseIcon className="size-4" aria-hidden="true" />
-            {t("refresh")}
-          </Button>
-          <Button asChild variant="outline">
-            <a href={`${API_URL}/api/exports/staff-scan-stats.csv`}>
-              <DownloadSimpleIcon className="size-4" aria-hidden="true" />
-              {t("exportStaffScanStats")}
-            </a>
-          </Button>
-        </div>
-      }
-    >
+    <div className="space-y-4">
+      <SearchField
+        label={t("searchStaffMember")}
+        value={search.value}
+        onValueChange={search.setValue}
+        className="w-full sm:w-80"
+      />
       <DataTable
         columns={columns}
-        data={rows}
+        data={rows.filter((row) => matchesSearch(`${row.name} ${row.surname}`, search.query))}
         getRowId={(row) => String(row.staffId)}
         loading={loading}
         error={error ? { message: error, onRetry: load } : undefined}
-        searchable={(row) => `${row.name} ${row.surname}`}
-        searchPlaceholder={t("searchStaffMember")}
-        searchLabel={t("searchStaffMember")}
+        filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
-        empty={{ title: t("noStaffScansYet") }}
       />
-    </SectionCard>
+    </div>
   );
 }

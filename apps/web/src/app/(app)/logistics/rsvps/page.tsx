@@ -1,28 +1,11 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { AccessDenied } from "@/components/common/access-denied";
-import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
-import { AttendancePanel } from "@/components/logistics/attendance/attendance-panel";
-import { useLocale } from "@/lib/i18n";
-import { useCan } from "@/lib/session";
-
-/** Who comes to what (logistics:stats) and what they can eat (meal-plans:export) (H27, H55). */
-export default function AttendancePage() {
-  const { t } = useLocale();
-  const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
-  const canDiets = useCan(CAPABILITIES.MEAL_PLANS_EXPORT);
-  if (!canStats && !canDiets) return <AccessDenied ask={t("logisticsDeniedDesc")} />;
-  return (
-    <PageLayout width="content">
-      <PageHeader title={t("rsvpAndDiets")} />
-      <AttendancePanel
-        views={[
-          ...(canStats ? (["rsvp"] as const) : []),
-          ...(canDiets ? (["diets"] as const) : []),
-        ]}
-      />
-    </PageLayout>
-  );
+/** Kept for shared links: RSVP and diets are a Programme view (H27, H59). */
+export default async function AttendancePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
+  const { tab } = await searchParams;
+  redirect(tab === "diets" ? "/schedule?view=diets" : "/schedule?view=rsvp");
 }

@@ -21,47 +21,33 @@ const entry = {
 test("propagates an external judging transition without a page reload", async ({ page }) => {
   let status: "waiting" | "called" = "waiting";
 
+  // The web client reads realtime scopes over one fetch stream, never EventSource.
   await page.addInitScript(() => {
-    class TestEventSource {
-      static instances: TestEventSource[] = [];
-      static readonly OPEN = 1;
-      readonly listeners = new Map<string, Array<(event: MessageEvent) => void>>();
-      readonly readyState = TestEventSource.OPEN;
-      onopen: (() => void) | null = null;
-      onerror: (() => void) | null = null;
-      onmessage: ((event: MessageEvent) => void) | null = null;
-
-      constructor() {
-        TestEventSource.instances.push(this);
-        queueMicrotask(() => this.onopen?.());
-      }
-
-      addEventListener(name: string, listener: (event: MessageEvent) => void) {
-        this.listeners.set(name, [...(this.listeners.get(name) ?? []), listener]);
-      }
-
-      removeEventListener(name: string, listener: (event: MessageEvent) => void) {
-        this.listeners.set(
-          name,
-          (this.listeners.get(name) ?? []).filter((item) => item !== listener),
-        );
-      }
-
-      close() {}
-
-      emit(name: string, data: unknown) {
-        const event = new MessageEvent(name, { data: JSON.stringify(data) });
-        for (const listener of this.listeners.get(name) ?? []) listener(event);
-      }
-    }
-
-    Object.defineProperty(window, "EventSource", { configurable: true, value: TestEventSource });
+    const originalFetch = window.fetch.bind(window);
+    const controllers = new Set<ReadableStreamDefaultController<Uint8Array>>();
     Object.defineProperty(window, "__emitQueueEvent", {
       configurable: true,
-      value: (name: string, data: unknown) => {
-        for (const source of TestEventSource.instances) source.emit(name, data);
+      value: (envelope: Record<string, unknown>) => {
+        const frame = `data: ${JSON.stringify({ topic: "queue", ...envelope })}\n\n`;
+        for (const controller of controllers) controller.enqueue(new TextEncoder().encode(frame));
+        return controllers.size;
       },
     });
+    window.fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (!url.includes("/api/realtime/stream")) return originalFetch(input, init);
+      let controller: ReadableStreamDefaultController<Uint8Array>;
+      const body = new ReadableStream<Uint8Array>({
+        start(value) {
+          controller = value;
+          controllers.add(value);
+        },
+        cancel() {
+          controllers.delete(controller);
+        },
+      });
+      return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    };
   });
 
   await page.route("**/api/**", async (route) => {
@@ -124,20 +110,26 @@ test("propagates an external judging transition without a page reload", async ({
   const room = page.getByRole("region", { name: "Room Alpha" });
   await expect(room).toContainText("Deterministic Team");
 
+  await expect(room.getByRole("heading", { name: "Queue 1" })).toBeVisible();
   status = "called";
-  await page.evaluate(() => {
-    const emit = (window as Window & { __emitQueueEvent?: (name: string, data: unknown) => void })
-      .__emitQueueEvent;
-    emit?.("queue.entry.status_changed", {
-      type: "queue.entry.status_changed",
-      id: "fixture-transition",
-      at: new Date().toISOString(),
-      data: { entryId: 501 },
-    });
-  });
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (
+          window as Window & { __emitQueueEvent?: (envelope: unknown) => number }
+        ).__emitQueueEvent?.({
+          type: "queue.entry.status_changed",
+          id: "fixture-transition",
+          at: new Date().toISOString(),
+          data: { entryId: 501 },
+        }),
+      ),
+    )
+    .toBeGreaterThan(0);
 
   await expect(room).toContainText("Deterministic Team");
-  await expect(room.getByRole("heading", { name: "Waiting at the door" })).toBeVisible();
+  await expect(room.getByRole("heading", { name: "At the door 1" })).toBeVisible();
+  await expect(room.getByRole("heading", { name: "Queue 0" })).toBeVisible();
   await expect(room.getByRole("button", { name: "More actions" })).toBeVisible();
   expect(await page.evaluate(() => performance.getEntriesByType("navigation").length)).toBe(1);
 });

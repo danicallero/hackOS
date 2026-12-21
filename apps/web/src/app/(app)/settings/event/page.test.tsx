@@ -4,16 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnsavedChangesContext } from "@/hooks/use-unsaved-changes-guard";
 import EventSettingsPage from "./page";
 
-// #932: the section list and `?tab=` deep links replace the vertical rail.
+// #932, docs/ui-standard.md §1 T4: the section navigation and `?tab=` deep links.
 
 let search = "";
 let caps = new Set<string>();
 const replace = vi.fn();
 const push = vi.fn();
+const redirect = vi.fn((href: string) => {
+  throw new Error(`redirect:${href}`);
+});
 
 vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(search),
-  useRouter: () => ({ replace, push }),
+  useRouter: () => ({ replace, push, back: vi.fn() }),
+  redirect: (href: string) => redirect(href),
   usePathname: () => "/settings/event",
 }));
 vi.mock("next/link", () => ({
@@ -29,16 +33,6 @@ vi.mock("./event-config-context", () => ({
   EventConfigProvider: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("./event-tab", () => ({ EventTab: () => <div data-testid="event-form" /> }));
-vi.mock("./projects-tab", () => ({
-  ProjectsTab: ({ initialView }: { initialView?: string }) => (
-    <div data-testid="projects" data-view={initialView} />
-  ),
-}));
-vi.mock("./certificates-tab", () => ({
-  CertificatesTab: ({ initialView }: { initialView?: string }) => (
-    <div data-testid="certificates" data-view={initialView} />
-  ),
-}));
 vi.mock("./venue-tab", () => ({
   VenueTab: ({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) => (
     <button type="button" data-testid="venue-form" onClick={() => onDirtyChange(true)} />
@@ -66,7 +60,8 @@ async function render() {
   });
 }
 
-const links = () => [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
+const navLinks = () => [...container.querySelectorAll("nav a")].map((a) => a.getAttribute("href"));
+const backLink = () => container.querySelector<HTMLAnchorElement>("a[data-back-link]");
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -89,49 +84,58 @@ afterEach(() => {
 });
 
 describe("EventSettingsPage", () => {
-  it("lists only the sections the caller may manage, as deep links", async () => {
+  it("lists only the sections the caller may manage, as deep links, and opens the first", async () => {
     await render();
-    expect(links()).toEqual([
+    expect(navLinks()).toEqual([
       "/settings/event?tab=event",
       "/settings/event?tab=dates",
       "/settings/event?tab=notifications",
       "/settings/event?tab=editions",
       "/settings/event?tab=onboarding",
-      "/settings/event?tab=projects",
       "/settings/event?tab=wallet",
     ]);
-    expect(container.querySelector("[data-testid]")).toBeNull();
+    expect(container.querySelector("[data-testid=event-form]")).not.toBeNull();
+    expect(backLink()).toBeNull();
   });
 
-  it("opens a section from its deep link with a back link to the list", async () => {
+  it("opens a section from its deep link beside the navigation, marked current", async () => {
     search = "tab=wallet";
     await render();
     expect(container.querySelector("[data-testid=wallet-form]")).not.toBeNull();
-    expect(links()).toEqual(["/settings/event"]);
+    expect(container.querySelector('nav a[aria-current="page"]')?.getAttribute("href")).toBe(
+      "/settings/event?tab=wallet",
+    );
+    expect(backLink()?.getAttribute("href")).toBe("/settings/event");
   });
 
-  it("shows the list for a section the caller cannot manage, without writing the URL", async () => {
+  it("opens the first section for a ?tab= the caller cannot manage, without writing the URL", async () => {
     search = "tab=venue";
     await render();
     expect(container.querySelector("[data-testid=venue-form]")).toBeNull();
-    expect(links()).toHaveLength(7);
+    expect(container.querySelector("[data-testid=event-form]")).not.toBeNull();
     expect(replace).not.toHaveBeenCalled();
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("opens a lone section directly, with no list to go back to", async () => {
+  it("opens a lone section directly, with no navigation and no way back", async () => {
     caps = new Set(["venue:manage"]);
     await render();
     expect(container.querySelector("[data-testid=venue-form]")).not.toBeNull();
-    expect(links()).toEqual([]);
+    expect(container.querySelector("nav")).toBeNull();
+    expect(backLink()).toBeNull();
   });
 
-  it("shows the list for an unmanaged ?tab= even with a single visible section", async () => {
-    caps = new Set(["venue:manage"]);
-    search = "tab=wallet";
-    await render();
-    expect(container.querySelector("[data-testid=venue-form]")).toBeNull();
-    expect(links()).toEqual(["/settings/event?tab=venue"]);
+  it.each([
+    ["tab=projects", "/projects/settings"],
+    ["tab=projectForm", "/projects/settings?tab=form"],
+    ["tab=projects&view=form", "/projects/settings?tab=form"],
+    ["tab=presence", "/certificates/settings?tab=presence"],
+    ["tab=certificates", "/users?view=certificates"],
+    ["tab=certificates&view=issued", "/certificates"],
+    ["tab=certificates&view=types", "/certificates/settings?tab=types"],
+  ])("sends the moved ?%s link to its object", async (query, target) => {
+    search = query;
+    await expect(render()).rejects.toThrow(`redirect:${target}`);
   });
 
   describe("unsaved-changes guard", () => {
@@ -148,7 +152,7 @@ describe("EventSettingsPage", () => {
     };
 
     // Counts clicks that get past the guard's capture-phase interception.
-    async function clickBack() {
+    async function clickNav() {
       let reached = 0;
       const onClick = (e: Event) => {
         reached++;
@@ -156,24 +160,24 @@ describe("EventSettingsPage", () => {
       };
       container.addEventListener("click", onClick);
       await act(async () => {
-        container.querySelector<HTMLElement>("a")?.click();
+        container.querySelector<HTMLElement>('nav a[href="/settings/event?tab=event"]')?.click();
       });
       container.removeEventListener("click", onClick);
       return reached;
     }
 
-    it("confirms before the back link leaves a dirty section", async () => {
+    it("confirms before another section opens over a dirty one", async () => {
       await dirtyVenue();
-      expect(await clickBack()).toBe(0);
+      expect(await clickNav()).toBe(0);
       expect(confirmSpy).toHaveBeenCalledTimes(1);
       confirmSpy.mockResolvedValue(true);
-      expect(await clickBack()).toBe(0);
+      expect(await clickNav()).toBe(0);
       expect(push).toHaveBeenCalledTimes(1);
     });
 
     it("does not ask while the section is clean, and pushes no history entry", async () => {
       await render();
-      expect(await clickBack()).toBe(1);
+      expect(await clickNav()).toBe(1);
       expect(confirmSpy).not.toHaveBeenCalled();
       expect(pushState).not.toHaveBeenCalled();
     });
@@ -202,7 +206,7 @@ describe("EventSettingsPage", () => {
     it("clears the flag once the section is left", async () => {
       await dirtyVenue();
       confirmSpy.mockResolvedValue(true);
-      search = "";
+      search = "tab=event";
       await render();
       confirmSpy.mockClear();
       await act(async () => {
@@ -213,27 +217,15 @@ describe("EventSettingsPage", () => {
       // Reopening the section starts clean.
       search = "tab=venue";
       await render();
-      expect(await clickBack()).toBe(1);
+      expect(await clickNav()).toBe(1);
       expect(confirmSpy).not.toHaveBeenCalled();
     });
   });
 
-  it.each([
-    ["projectForm", "projects:edit", "projects", "form"],
-    ["presence", "presence:manage", "certificates", "presence"],
-  ])("opens the saved ?tab=%s link on its view", async (tab, cap, testId, view) => {
-    caps = new Set([cap]);
-    search = `tab=${tab}`;
-    await render();
-    expect(container.querySelector(`[data-testid=${testId}]`)?.getAttribute("data-view")).toBe(
-      view,
-    );
-  });
-
-  it("gives the back link a back label and no duplicate title", async () => {
+  it("gives the narrow way back the page's name and keeps one h1", async () => {
     search = "tab=wallet";
     await render();
-    expect(container.querySelector("a")?.textContent).toBe("backToEventSettings");
+    expect(backLink()?.getAttribute("title")).toBe("eventSettings");
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 });

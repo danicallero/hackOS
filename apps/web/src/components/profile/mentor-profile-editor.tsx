@@ -6,7 +6,9 @@ import { useEffect, useId, useState } from "react";
 import type { MyHelperProfile } from "@/app/(app)/help-desk/model";
 import { TopicsPicker } from "@/app/(app)/help-desk/shared";
 import { ContextualError } from "@/components/common/contextual-error";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
+import { FieldError } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Spinner } from "@/components/common/spinner";
@@ -51,6 +53,7 @@ export function MentorProfileEditor({
   subjectId,
   guidedPhase,
   publishOnSave = false,
+  saveBar = false,
 }: {
   onSaved?: (profile: MentorProfile) => void;
   onDirtyChange?: (dirty: boolean) => void;
@@ -69,6 +72,8 @@ export function MentorProfileEditor({
   guidedPhase?: "what" | "when";
   /** Saving publishes: in the guided flow reaching the end is the opt-in. */
   publishOnSave?: boolean;
+  /** On a settings page (docs/ui-standard.md T4) Save lives in the contextual save bar. */
+  saveBar?: boolean;
 }) {
   const { t } = useLocale();
   const labelId = useId();
@@ -133,6 +138,20 @@ export function MentorProfileEditor({
   const ownConsentOnly = subjectId !== undefined && !storedPublished;
   const state: SaveState = error ? "error" : dirty ? "unsaved" : "saved";
 
+  function resetDraft() {
+    setPublished(null);
+    setTopics(null);
+    setChallengeIds(null);
+    setOwnOnly(null);
+    setPicking(false);
+  }
+
+  const viewPublished = helper?.published && canBrowse && (
+    <Button asChild variant={saveBar ? "outline" : "ghost"}>
+      <Link href={`/help-desk/helpers/${helper.preview.userId}`}>{t("helpDeskViewPublished")}</Link>
+    </Button>
+  );
+
   async function save(event: React.FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -164,11 +183,7 @@ export function MentorProfileEditor({
         expireServerStatePrefix(["helpdesk", "home"]);
         expireServerStatePrefix(["helpdesk", "request"]);
       }
-      setPublished(null);
-      setTopics(null);
-      setChallengeIds(null);
-      setOwnOnly(null);
-      setPicking(false);
+      resetDraft();
       toast.success(t("mentorProfileSaved"));
       onSaved?.(saved);
     } catch (cause) {
@@ -189,6 +204,7 @@ export function MentorProfileEditor({
           disabled={ownConsentOnly}
         />
       )}
+      {saveBar && viewPublished && <div>{viewPublished}</div>}
       <div hidden={guidedPhase === "when"} className="space-y-5">
         {helper && (
           <div className="space-y-2">
@@ -203,7 +219,6 @@ export function MentorProfileEditor({
               disabled={pending}
               allowAdd
             />
-            <p className="text-muted-foreground text-sm text-pretty">{t("mentorExpertiseHint")}</p>
           </div>
         )}
         {helper && (helper.company || helper.challengeOptions.length > 0) && (
@@ -254,31 +269,31 @@ export function MentorProfileEditor({
         )}
       </div>
       <div hidden={guidedPhase === "what"}>{extra}</div>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
-      {!guidedPhase && (
-        <FormActions
-          pending={pending}
-          state={state}
-          disabled={!dirty}
-          secondaryActions={
-            <>
-              {actions}
-              {helper?.published && canBrowse && (
-                <Button asChild variant="ghost">
-                  <Link href={`/help-desk/helpers/${helper.preview.userId}`}>
-                    {t("helpDeskViewPublished")}
-                  </Link>
-                </Button>
-              )}
-            </>
-          }
-          submitLabel={submitLabel}
-        />
-      )}
+      {error && <FieldError className="pb-0">{error}</FieldError>}
+      {!guidedPhase &&
+        (saveBar ? (
+          <ContextualSaveBar
+            dirty={dirty}
+            pending={pending}
+            onDiscard={() => {
+              setError(null);
+              resetDraft();
+            }}
+          />
+        ) : (
+          <FormActions
+            pending={pending}
+            state={state}
+            disabled={!dirty}
+            secondaryActions={
+              <>
+                {actions}
+                {viewPublished}
+              </>
+            }
+            submitLabel={submitLabel}
+          />
+        ))}
     </form>
   );
 }

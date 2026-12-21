@@ -4,8 +4,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
 
-import { SpinnerGapIcon } from "@phosphor-icons/react/dist/csr/SpinnerGap"
-
+import { Spinner } from "@/components/common/spinner"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -21,16 +20,17 @@ const buttonVariants = cva(
         link: "button-link",
       },
       size: {
-        default: "h-[var(--control-height-default)] px-5 py-2 has-[>svg:first-child]:pl-4",
-        xs: "h-[var(--control-height-tiny)] gap-1 px-3 text-xs has-[>svg:first-child]:pl-2.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-[var(--control-height-compact)] gap-1.5 px-4 has-[>svg:first-child]:pl-3.5",
-        lg: "h-[var(--control-height-prominent)] px-7 has-[>svg:first-child]:pl-6",
-        icon: "size-[var(--control-height-default)]",
-        "icon-xs": "size-[var(--control-height-tiny)] [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-[var(--control-height-compact)]",
-        "icon-lg": "size-[var(--control-height-prominent)]",
+        default: "h-control px-5 py-2 has-[>svg:first-child]:pl-4",
+        xs: "h-control-xs gap-1 px-3 text-xs has-[>svg:first-child]:pl-2.5 [&_svg:not([class*='size-'])]:size-3",
+        lg: "h-control-lg px-7 has-[>svg:first-child]:pl-6",
+        icon: "size-control",
+        "icon-xs": "size-control-xs [&_svg:not([class*='size-'])]:size-3",
       },
     },
+    compoundVariants: [
+      // A link is text: it has no horizontal padding of its own to cancel per call site.
+      { variant: "link", size: ["default", "xs", "lg"], class: "px-0 has-[>svg:first-child]:pl-0" },
+    ],
     defaultVariants: {
       variant: "default",
       size: "default",
@@ -63,7 +63,7 @@ function Button({
   const unavailable = Boolean(disabled || loading || props["aria-disabled"] === true || props["aria-disabled"] === "true")
   const content = (contentChildren: React.ReactNode) => (
     <>
-      {loading && <SpinnerGapIcon data-slot="button-spinner" className="size-4 motion-safe:animate-spin" aria-hidden="true" />}
+      {loading && <Spinner data-slot="button-spinner" />}
       {contentChildren}
     </>
   )
@@ -77,7 +77,7 @@ function Button({
       data-variant={variant}
       data-size={size}
       data-loading={loading || undefined}
-      title={title ?? labelTitle}
+      title={title ?? (props["data-tooltip-trigger" as keyof typeof props] === undefined ? labelTitle : undefined)}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
       disabled={asChild ? undefined : disabled || loading}

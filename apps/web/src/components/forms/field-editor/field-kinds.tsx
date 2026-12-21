@@ -86,14 +86,12 @@ export function FieldKindIcon({ kind, className }: { kind: FieldKind; className?
 export function AddFieldMenu({
   projectMode = false,
   onSelect,
-  size = "default",
   variant = "default",
   className,
 }: {
   /** The project form also offers photo lists (H16). */
   projectMode?: boolean;
   onSelect: (kind: FieldKind) => void;
-  size?: "sm" | "default";
   variant?: "default" | "outline" | "ghost";
   className?: string;
 }) {
@@ -101,7 +99,7 @@ export function AddFieldMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" size={size} variant={variant} className={className}>
+        <Button type="button" variant={variant} className={className}>
           <PlusIcon aria-hidden="true" />
           {t("addField")}
           <CaretDownIcon className="size-4" aria-hidden="true" />

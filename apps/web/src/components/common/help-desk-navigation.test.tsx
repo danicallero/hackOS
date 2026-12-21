@@ -67,19 +67,36 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
 });
-it("keeps the selected view through the directory and counts actual availability, not schedule (H63)", async () => {
+it("shows helping, own requests and the team as one row of views (H63-H66)", async () => {
   await act(async () => root.render(<HelpDeskSectionHeader />));
+  const current = () => container.querySelector('[aria-current="page"]')?.textContent;
+  expect(getByRole(container, "link", { name: "helpDeskHelpView" }).getAttribute("href")).toBe(
+    "/help-desk?tab=help",
+  );
+  expect(getByRole(container, "link", { name: "helpDeskRequests" }).getAttribute("href")).toBe(
+    "/help-desk?tab=mine",
+  );
+  // The legacy `claims` alias still opens the helping view.
+  expect(current()).toBe("helpDeskHelpView");
   expect(
     getByRole(container, "link", { name: "helpDeskHelpers helpDeskAvailableCount 1" }).getAttribute(
       "href",
     ),
-  ).toBe("/help-desk/helpers?tab=claims");
+  ).toBe("/help-desk/helpers");
   env.path = "/help-desk/helpers";
+  env.search = "";
   await act(async () => root.render(<HelpDeskSectionHeader />));
-  expect(getByRole(container, "link", { name: "helpDeskAllRequests" }).getAttribute("href")).toBe(
-    "/help-desk?tab=claims",
-  );
+  expect(current()).toContain("helpDeskHelpers");
   expect(queryByRole(container, "link", { name: "helpDeskInbox" })).toBeNull();
+});
+it("names the only request view plainly for someone who cannot help (H64)", async () => {
+  env.caps = [CAPABILITIES.HELPDESK_REQUEST];
+  env.eligible = false;
+  await act(async () => root.render(<HelpDeskSectionHeader />));
+  expect(queryByRole(container, "link", { name: "helpDeskHelpView" })).toBeNull();
+  expect(
+    getByRole(container, "link", { name: "helpDeskAllRequests" }).getAttribute("aria-current"),
+  ).toBe("page");
 });
 it("offers opening hours only with the manage capability (H64)", async () => {
   await act(async () => root.render(<HelpDeskSectionHeader />));

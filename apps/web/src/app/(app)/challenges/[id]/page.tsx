@@ -2,20 +2,26 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { HeroBleed } from "@/components/common/hero-bleed";
-import { PageTitle } from "@/components/common/page-title";
+import { IconButton } from "@/components/common/icon-button";
+import { PageHeader } from "@/components/common/page-header";
 import { VisibilityBadge } from "@/components/common/publication-status";
-import { Spinner } from "@/components/common/spinner";
+import { KeyFacts } from "@/components/common/record-layout";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Challenge, textForDisplay } from "@/lib/challenges";
-import { companyAmbient } from "@/lib/company";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
@@ -33,6 +39,8 @@ export default function ChallengeDetailPage() {
     CAPABILITIES.CHALLENGES_MANAGE,
   );
   const canAlert = canAdmin || Boolean(me?.isSponsorRep);
+  // Staff return to the Challenges list; a representative to their portal.
+  const backHref = canAdmin ? "/challenges" : sponsorLogisticsHref("challenges");
   const validId = Number.isFinite(id);
   // Soft, in-place refresh when another admin edits this challenge elsewhere.
   // A failed background refetch keeps the loaded challenge (#1012).
@@ -52,11 +60,7 @@ export default function ChallengeDetailPage() {
   const errorMsg = shownError ? apiErrorText(shownError, t, t("couldNotLoadChallenge")) : "";
 
   if (validId && !shownError && !challenge) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!validId || shownError || !challenge) {
@@ -70,8 +74,9 @@ export default function ChallengeDetailPage() {
     }
     return (
       <div className="space-y-6">
-        <BackLink href={sponsorLogisticsHref("challenges")} label={t("challenges")} />
+        <BackLink href={backHref} label={t("challenges")} />
         <EmptyState
+          art="warning"
           title={t("challengeNotFoundTitle")}
           description={errorMsg || t("challengeNotLoadedDesc")}
         />
@@ -86,36 +91,47 @@ export default function ChallengeDetailPage() {
       challenge={challenge}
       canAdmin={canAdmin}
       canEditTiming={Boolean(canAdmin || me?.isSponsorRep || me?.isEnterpriseJudge)}
+      showJudgingRecord={canAny(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep)}
       onSaved={() => refetch()}
-      renderHeader={(preview) => (
-        <HeroBleed
-          color={null}
-          ambient={challenge.enterprise && companyAmbient(challenge.enterprise)}
-        >
-          <BackLink href={sponsorLogisticsHref("challenges")} label={t("challenges")} />
+      renderHeader={({ preview, menuItems }) => (
+        <>
           {stale && <StaleDataNotice onRetry={() => refetch()} />}
-          <header className="space-y-4 pt-2">
-            <PageTitle title={title} />
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-              <h1 className="min-w-0 font-display text-3xl leading-tight text-balance wrap-anywhere sm:text-5xl">
-                {title}
-              </h1>
-              <div className="flex shrink-0 flex-wrap items-center gap-1 sm:pt-2">
-                {preview}
-                {canAlert && (
-                  <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <PageHeader
+            context={<BackLink href={backHref} label={t("challenges")} />}
+            title={title}
+            state={
               <VisibilityBadge
                 visibility={challenge.visibility}
                 availableFrom={challenge.available_from}
               />
-              {challenge.enterprise && <p className="type-label">{challenge.enterprise.name}</p>}
-            </div>
-          </header>
-        </HeroBleed>
+            }
+            meta={
+              challenge.enterprise ? (
+                <KeyFacts>
+                  <span key="company">{challenge.enterprise.name}</span>
+                </KeyFacts>
+              ) : undefined
+            }
+            secondaryActions={
+              <>
+                {preview}
+                {canAlert && (
+                  <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
+                )}
+                {menuItems && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <IconButton label={t("moreActions")} variant="outline">
+                        <DotsThreeIcon aria-hidden="true" />
+                      </IconButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">{menuItems}</DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </>
+            }
+          />
+        </>
       )}
     />
   );

@@ -97,12 +97,11 @@ export function AvailabilityEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex min-h-(--control-height-compact) items-center justify-between gap-3">
+      <div className="flex min-h-control items-center justify-between gap-3">
         <h3 className="type-subheading">{t("helpDeskPlanTitle")}</h3>
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={pending || profile.availability.length >= MAX_AVAILABILITY_INTERVALS}
           onClick={() => {
             setError(null);

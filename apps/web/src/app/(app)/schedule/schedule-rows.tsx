@@ -4,6 +4,8 @@ import { useDroppable } from "@dnd-kit/core";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
+import { DateTimeInput } from "@/components/common/datetime-input";
+import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -48,18 +50,18 @@ export function DayGroupHeaderRow({
         className="bg-muted/50 text-muted-foreground py-1.5 text-xs font-medium"
       >
         {onToggle ? (
-          <button
+          <PlainButton
             type="button"
             aria-expanded={!collapsed}
             onClick={onToggle}
-            className="button-interaction sticky left-2 inline-flex items-center gap-2 rounded"
+            className="button-interaction sticky left-2 inline-flex items-center gap-2 rounded-control"
           >
             <CaretDownIcon
               aria-hidden="true"
               className={cn("size-3 transition-transform", collapsed && "-rotate-90")}
             />
             <span>{group.label}</span>
-          </button>
+          </PlainButton>
         ) : (
           group.label
         )}
@@ -100,14 +102,14 @@ export function NewDayDropzoneRow({
       <TableRow className="hover:bg-transparent">
         <TableCell colSpan={colSpan} className="border-t border-dashed py-2">
           <div className="flex flex-wrap items-center gap-2">
-            <Input
-              size="sm"
+            <DateTimeInput
               autoFocus
               type="date"
+              clearable={false}
               value={date}
               aria-label={t("newDayDateLabel")}
               className="w-auto"
-              onChange={(e) => setDate(e.target.value)}
+              onChange={setDate}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && date) {
                   e.preventDefault();
@@ -116,10 +118,10 @@ export function NewDayDropzoneRow({
                 if (e.key === "Escape") onCancel();
               }}
             />
-            <Button size="sm" disabled={!date} onClick={() => date && onPickDate(date)}>
+            <Button disabled={!date} onClick={() => date && onPickDate(date)}>
               {t("addAction")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={onCancel}>
+            <Button variant="ghost" onClick={onCancel}>
               {t("cancel")}
             </Button>
           </div>
@@ -143,7 +145,7 @@ export function NewDayDropzoneRow({
       >
         <span className="inline-flex flex-wrap items-center justify-center gap-2">
           {t("dropNewDayLabel")}
-          <Button variant="ghost" size="sm" onClick={onOpen}>
+          <Button variant="ghost" onClick={onOpen}>
             <PlusIcon aria-hidden="true" className="size-3" />
             {t("newDateAction")}
           </Button>
@@ -180,7 +182,6 @@ export function DraftActivityRow({
       <TableCell colSpan={colSpan} className="py-2">
         <div className="flex flex-wrap items-center gap-2">
           <Input
-            size="sm"
             autoFocus
             value={title}
             aria-label={t("newActivityTitleLabel")}
@@ -199,15 +200,10 @@ export function DraftActivityRow({
             {scheduleTimeOfDay(draft.startsAt, language)}–
             {scheduleTimeOfDay(draft.endsAt, language)}
           </span>
-          <Button
-            size="sm"
-            disabled={!trimmed || saving}
-            onClick={() => onCreate(trimmed)}
-            loading={saving}
-          >
+          <Button disabled={!trimmed || saving} onClick={() => onCreate(trimmed)} loading={saving}>
             {t("addAction")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={onCancel}>
+          <Button variant="ghost" onClick={onCancel}>
             {t("cancel")}
           </Button>
         </div>

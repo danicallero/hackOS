@@ -6,6 +6,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
 import {
   Select,
@@ -14,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ApiError } from "@/lib/api";
@@ -25,18 +25,21 @@ import { ChallengesSheet } from "../challenges/challenges-sheet";
 import { SponsorProgramme } from "../schedule/sponsor-programme";
 import { SponsorScheduleTab } from "../schedule/sponsor-slots-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
+import CompaniesTab from "./companies-tab";
 import { RsvpTab } from "./rsvp-tab";
 import { useSponsorLogistics } from "./tabs";
 
-/**
- * Sponsor planning, for a company member or for the organisation with every
- * company (H55, H58, H68, H71, H72); the layout owns its header.
- */
+/** The company portal keeps its header in the layout and gates each view by capability (H55, H73). */
 export default function SponsorLogisticsPage() {
   const { current } = useSponsorLogistics();
+  const requestedCompanyId = Number(useSearchParams().get("company")) || undefined;
   if (!current) return null;
-  const { tab, scope } = current;
-  if (scope === "all") return <OrganisationView key={tab} tab={tab} />;
+  const tab = current.tab;
+  if (tab === "company") return <CompaniesTab />;
+  if (current.scope === "all") {
+    if (tab === "schedule") return <SponsorProgramme nav={null} />;
+    return <ScopedView tab={tab} scope="all" companyId={requestedCompanyId} />;
+  }
   return <CompanyView key={tab} tab={tab} />;
 }
 
@@ -51,20 +54,19 @@ function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
   return companyId;
 }
 
-function OrganisationView({ tab }: { tab: SponsorLogisticsTab }) {
-  const companyId = useLinkedCompany(tab);
-  if (tab === "schedule") return <SponsorProgramme />;
-  return <ScopedView tab={tab} scope="all" companyId={companyId} />;
-}
-
 /** The companies the person represents, each named once there are several (H44, H68, H72). */
-function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
+function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) {
   const { t } = useLocale();
   const linked = useLinkedCompany(tab);
   const { data, error, refetch } = useMyEnterprises();
 
   if (!data) {
-    if (!error) return <Skeleton className="h-24 w-full" />;
+    if (!error)
+      return (
+        <SkeletonRegion>
+          <SkeletonRows rows={2} meta />
+        </SkeletonRegion>
+      );
     const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     return (
       <ContextualError
@@ -73,7 +75,7 @@ function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
       />
     );
   }
-  if (data.length === 0) return <EmptyState title={t("noEnterpriseAssigned")} />;
+  if (data.length === 0) return <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
   const companies = data.map(({ id, name }) => ({ id, name }));
   const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
   if (tab === "schedule") return <CompanyTalks companies={companies} companyId={companyId} />;
@@ -135,7 +137,7 @@ function ScopedView({
   scope,
   companyId,
 }: {
-  tab: Exclude<SponsorLogisticsTab, "schedule">;
+  tab: Exclude<SponsorLogisticsTab, "company" | "schedule">;
   scope: SheetScope;
   companyId?: number;
 }) {
@@ -148,7 +150,9 @@ function ScopedView({
     <Sheet
       scope={scope}
       companyId={companyId}
-      header={(actions) => <PageHeader title={title} secondaryActions={actions} />}
+      header={(actions, create) => (
+        <PageHeader title={title} secondaryActions={actions} primaryAction={create} />
+      )}
     />
   );
 }

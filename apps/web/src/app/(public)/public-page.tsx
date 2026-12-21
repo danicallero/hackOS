@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { Spinner } from "@/components/common/spinner";
+import { mayNeedPlace } from "@/components/home/next-steps";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicTopBar, syncPublicHeaderHeight } from "@/components/layout/public-top-bar";
 import { AppStoreNotice } from "@/components/public/app-store-notice";
@@ -57,7 +58,10 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
   // already (schedule, challenges, sponsors), so its entry point should never
   // read "Log in" to someone who already has a session — send them straight
   // into the app instead of back through the sign-in form.
-  const { status } = useSessionContext();
+  const { status, me } = useSessionContext();
+  // Someone signed in who already attends (a sponsor, staff, an admitted
+  // participant) is not invited to apply; their own forms stay in the app (H12, H55).
+  const offerApply = status !== "authenticated" || mayNeedPlace(me);
   const appHref = status === "authenticated" ? "/event" : "/login";
   const appLabel = status === "authenticated" ? t("goToApp") : t("logIn");
   const [content, setContent] = useState<Content | null>(null);
@@ -137,13 +141,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
         {!content && error && (
           <div className="border-t py-16 text-center">
             <p className="text-muted-foreground font-medium">{error}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void load()}
-              className="mt-4"
-            >
+            <Button type="button" variant="outline" onClick={() => void load()} className="mt-4">
               {t("tryAgain")}
             </Button>
           </div>
@@ -154,7 +152,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
             <HomeOverview {...content} />
           ) : (
             <PublicPageContent
-              content={content}
+              content={offerApply ? content : { ...content, openApplications: [] }}
               language={language}
               t={t}
               appHref={appHref}
@@ -196,7 +194,7 @@ function PublicPageContent({
   const eventPhase = useEventPhase(event);
   return (
     <>
-      <section className="py-12 sm:py-24">
+      <section className="pt-12 pb-4 sm:pt-24">
         <h1 className="text-balance wrap-break-word font-display text-4xl font-normal sm:text-6xl">
           {event.name ?? "hackOS"}
         </h1>
@@ -241,7 +239,6 @@ function PublicPageContent({
             : []),
           { id: "schedule-title", label: t("publicSchedule") },
           { id: "challenges-title", label: t("challengesAndPrizes") },
-          { id: "gallery-title", label: t("projectGallery") },
           { id: "sponsors-title", label: t("sponsors") },
           ...(collaborators.length
             ? [{ id: "collaborators-title", label: t("collaborators") }]
@@ -250,8 +247,7 @@ function PublicPageContent({
           <Button
             key={id}
             variant="ghost"
-            size="sm"
-            className="sr-only h-auto min-h-[var(--control-height-compact)] max-w-full whitespace-normal text-left focus-visible:not-sr-only"
+            className="sr-only max-w-full whitespace-normal text-left focus-visible:not-sr-only"
             asChild
           >
             <a href={`#${id}`} onClick={(event) => jumpToSection(event, id)}>
@@ -266,12 +262,14 @@ function PublicPageContent({
           <SectionHeading id="applications-title">{t("openApplications")}</SectionHeading>
           <div className="mt-6 grid gap-3 md:grid-cols-2">
             {openApplications.map((form) => (
-              <div
+              // The hero carries the one Apply action; each form is a way into its own page (#188).
+              <Link
                 key={form.id}
-                className="hover:border-primary/30 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between rounded-surface border p-5 transition-colors"
+                href={withReturnPath("/signup", `/my-applications/${form.id}`)}
+                className="hover:border-primary/30 focus-visible:outline-ring flex min-w-0 items-center justify-between gap-4 rounded-surface border p-5 transition-colors focus-visible:outline-2"
               >
                 <div className="min-w-0">
-                  <h3 className="type-subheading">{form.name}</h3>
+                  <h3 className="type-subheading wrap-anywhere">{form.name}</h3>
                   <p className="text-muted-foreground mt-1 text-sm">
                     {[
                       form.waitlist_enabled ? t("waitlistFull") : null,
@@ -281,17 +279,14 @@ function PublicPageContent({
                         : null,
                     ]
                       .filter((part) => part && part.toLowerCase() !== form.name.toLowerCase())
-                      .join(" · ")}
+                      .join(", ")}
                   </p>
                 </div>
-                <Button asChild size="sm">
-                  {/* Selecting a specific form survives account creation and
-                      verification (#188): land directly back on this form. */}
-                  <Link href={withReturnPath("/signup", `/my-applications/${form.id}`)}>
-                    {form.waitlist_enabled ? t("joinWaitlist") : t("apply")}
-                  </Link>
-                </Button>
-              </div>
+                <ArrowRightIcon
+                  aria-hidden="true"
+                  className="text-muted-foreground size-5 shrink-0"
+                />
+              </Link>
             ))}
           </div>
         </section>
@@ -321,7 +316,7 @@ function PublicPageContent({
               <li key={item.id}>
                 <Link
                   href={`/timetable?activity=${item.id}`}
-                  className="grid gap-1 rounded-sm py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[12rem_1fr_auto] sm:gap-4"
+                  className="grid gap-1 rounded-control py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[12rem_1fr_auto] sm:gap-4"
                 >
                   <time className="text-muted-foreground text-sm tabular-nums">
                     {dateTime(item.startsAt, event.timezone, language)}
@@ -340,15 +335,12 @@ function PublicPageContent({
         ) : (
           <EmptyState
             className="mt-6"
+            art="calendar"
             title={schedule.length ? t("scheduleNoUpcoming") : t("schedulePending")}
           />
         )}
         {schedule.length > 0 && (
-          <Button
-            asChild
-            variant="outline"
-            className="mt-4 h-auto min-h-[var(--control-height-default)] max-w-full whitespace-normal"
-          >
+          <Button asChild variant="outline" className="mt-4 max-w-full whitespace-normal">
             <Link href="/timetable">
               {t("viewSchedule")}
               <ArrowRightIcon className="size-4" aria-hidden="true" />
@@ -366,21 +358,14 @@ function PublicPageContent({
             ))}
           </div>
         ) : (
-          <EmptyState inline className="mt-6" title={t("challengesPending")} />
+          <EmptyState art="trophy" inline className="mt-6" title={t("challengesPending")} />
         )}
-      </section>
-
-      <section aria-labelledby="gallery-title" className="py-12">
-        <Link
-          href="/gallery"
-          className="group inline-flex items-center gap-2 rounded-sm focus-visible:outline-2"
-        >
-          <SectionHeading id="gallery-title">{t("projectGallery")}</SectionHeading>
-          <ArrowRightIcon
-            aria-hidden="true"
-            className="size-5 transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
-          />
-        </Link>
+        <Button asChild variant="outline" className="mt-4 max-w-full whitespace-normal">
+          <Link href="/gallery">
+            {t("projectGallery")}
+            <ArrowRightIcon className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
       </section>
 
       <section aria-labelledby="sponsors-title" className="py-12">
@@ -394,10 +379,10 @@ function PublicPageContent({
         {sponsors.length ? (
           <SponsorGrid
             sponsors={sponsors}
-            className="mt-6 h-auto min-h-[var(--control-height-default)] max-w-full whitespace-normal"
+            className="mt-6 h-auto min-h-control max-w-full whitespace-normal"
           />
         ) : (
-          <EmptyState inline className="mt-6" title={t("sponsorsPending")} />
+          <EmptyState art="shop" inline className="mt-6" title={t("sponsorsPending")} />
         )}
       </section>
 
@@ -412,7 +397,7 @@ function PublicPageContent({
           </h2>
           <SponsorGrid
             sponsors={collaborators}
-            className="mt-6 h-auto min-h-[var(--control-height-default)] max-w-full whitespace-normal"
+            className="mt-6 h-auto min-h-control max-w-full whitespace-normal"
           />
         </section>
       )}
