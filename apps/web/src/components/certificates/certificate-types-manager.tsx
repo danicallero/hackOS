@@ -120,7 +120,7 @@ export function CertificateTypesManager() {
   return (
     <>
       {/* Shown as a settings section (H24): the row opens its editor; the list grows from its end. */}
-      <div className="space-y-2">
+      <div className="grid content-start gap-2">
         <DataTable
           grid={GRID}
           columns={columns}
@@ -297,7 +297,7 @@ function DefinitionEditor({
     >
       <form id={FORM_ID} onSubmit={(event) => void save(event)} className="space-y-5">
         {error && <ContextualError message={error} />}
-        <fieldset disabled={pending} className="space-y-5">
+        <fieldset disabled={pending} className="grid min-w-0 gap-5">
           <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
           <SegmentedControl
             label={t("language")}
@@ -305,7 +305,7 @@ function DefinitionEditor({
             onValueChange={setLocale}
             items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
           />
-          <div className="space-y-2">
+          <div className="grid content-start gap-2">
             <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
             <Input
               id="type-name"
@@ -315,7 +315,7 @@ function DefinitionEditor({
               required
             />
           </div>
-          <div className="space-y-2">
+          <div className="grid content-start gap-2">
             <Label htmlFor="type-title">{t("certificateDocumentTitle")}</Label>
             <Input
               id="type-title"
@@ -336,7 +336,7 @@ function DefinitionEditor({
             </div>
           )}
           {draft.body && (
-            <div className="space-y-2">
+            <div className="grid content-start gap-2">
               <div className="flex items-center justify-between gap-3">
                 <Label htmlFor="type-body">{t("certificateDocumentText")}</Label>
                 <DropdownMenu>
@@ -374,23 +374,28 @@ function DefinitionEditor({
               />
             </div>
           )}
-          <section className="space-y-3">
-            <h3 className="type-subheading">{t("certificateEditorRecipients")}</h3>
-            {toggle("enabled", "certificateTypeEnabled")}
-            {toggle("selfService", "certificateSelfService")}
-            {acceptedSpot && <p className="text-sm">{t("certificateAllEventAccess")}</p>}
-            {!acceptedSpot && (
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="type-all-accounts"
-                  checked={draft.audienceRoleIds === null}
-                  onCheckedChange={(v) => patch({ audienceRoleIds: v === true ? null : [] })}
-                />
-                <Label htmlFor="type-all-accounts">{t("certificateAllAccounts")}</Label>
-              </div>
-            )}
+          {/* A heading leads its checkboxes; fields after the group keep the form's field gap. */}
+          <section className="space-y-5">
+            <div className="space-y-3">
+              <h3 className="type-subheading">{t("certificateEditorRecipients")}</h3>
+              {toggle("enabled", "certificateTypeEnabled")}
+              {toggle("selfService", "certificateSelfService")}
+              {toggle("allowGuests", "certificateAllowGuests")}
+              {acceptedSpot ? (
+                <p className="text-sm">{t("certificateAllEventAccess")}</p>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="type-all-accounts"
+                    checked={draft.audienceRoleIds === null}
+                    onCheckedChange={(v) => patch({ audienceRoleIds: v === true ? null : [] })}
+                  />
+                  <Label htmlFor="type-all-accounts">{t("certificateAllAccounts")}</Label>
+                </div>
+              )}
+            </div>
             {draft.audienceRoleIds !== null && (
-              <div className="space-y-2">
+              <div className="grid content-start gap-2">
                 <Label htmlFor="type-role-ids">{t("certificateRecipientRoles")}</Label>
                 <MultiSelect
                   id="type-role-ids"
@@ -400,14 +405,15 @@ function DefinitionEditor({
                 />
               </div>
             )}
-            {toggle("allowGuests", "certificateAllowGuests")}
           </section>
-          <section className="space-y-3">
-            <h3 className="type-subheading">{t("certificateEditorRules")}</h3>
-            {toggle("attendancePolicy", "certificateUseAttendancePolicy")}
-            {toggle("requiresActivity", "certificateRequiresTalk")}
-            {toggle("requiresEventEnd", "certificateRequiresEventEnd")}
-            <div className="space-y-2">
+          <section className="space-y-5">
+            <div className="space-y-3">
+              <h3 className="type-subheading">{t("certificateEditorRules")}</h3>
+              {toggle("attendancePolicy", "certificateUseAttendancePolicy")}
+              {toggle("requiresActivity", "certificateRequiresTalk")}
+              {toggle("requiresEventEnd", "certificateRequiresEventEnd")}
+            </div>
+            <div className="grid content-start gap-2">
               <Label htmlFor="type-demo-requirement">{t("certificateDemoRequirement")}</Label>
               <Select
                 value={draft.demoRequirement}
@@ -448,7 +454,7 @@ function DefinitionEditor({
               </Select>
             )}
             {!acceptedSpot && (
-              <div className="space-y-2">
+              <div className="grid content-start gap-2">
                 <Label htmlFor="type-exempt-roles">{t("certificateExemptRoles")}</Label>
                 <MultiSelect
                   id="type-exempt-roles"
@@ -458,7 +464,7 @@ function DefinitionEditor({
                 />
               </div>
             )}
-            <div className="space-y-2">
+            <div className="grid content-start gap-2">
               <Label htmlFor="type-identity-policy">{t("certificateIdentificationPolicy")}</Label>
               <Select
                 value={draft.identityPolicy}

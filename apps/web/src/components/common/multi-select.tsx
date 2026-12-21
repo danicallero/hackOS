@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { Popover as PopoverPrimitive } from "radix-ui";
@@ -17,6 +17,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { selectChevron } from "@/components/ui/field-styles";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -168,7 +169,7 @@ export function MultiSelect({
         <div
           ref={boxRef}
           className={cn(
-            "relative flex min-h-control w-full min-w-0 items-center gap-2 rounded-control border bg-background",
+            "relative flex min-h-control w-full min-w-0 items-center gap-2 rounded-control border border-input bg-background shadow-floating transition-[border-color,box-shadow] hover:border-ring focus-within:border-ring",
             value.length > 0 && "px-2 py-1",
             disabled && "opacity-50",
             className,
@@ -233,7 +234,8 @@ export function MultiSelect({
                 // of leaving it floating where the label used to start.
                 value.length > 0
                   ? "absolute inset-0 h-full w-full justify-end rounded-control px-3"
-                  : "justify-between px-3",
+                  : // The box draws the border, so the button fills its inside and the pair stays one control tall.
+                    "h-auto! self-stretch justify-between border-0 px-3 py-0",
               )}
             >
               <span className={cn(value.length > 0 && "sr-only", "truncate")}>
@@ -241,10 +243,7 @@ export function MultiSelect({
                   ? t("selectedCount", { count: value.length })
                   : (placeholder ?? t("selectPlaceholder"))}
               </span>
-              <CaretUpDownIcon
-                aria-hidden="true"
-                className="text-muted-foreground size-4 shrink-0"
-              />
+              <CaretDownIcon aria-hidden="true" className={selectChevron} />
             </PlainButton>
           </PopoverPrimitive.Trigger>
         </div>

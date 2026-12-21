@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { useLocale } from "@/lib/i18n";
 import { loadStaffProjectPage } from "@/lib/native-projects";
@@ -57,12 +58,12 @@ export function ProjectPicker({
           disabled={disabled}
           role="combobox"
           aria-expanded={open}
-          className="w-full justify-between rounded-control font-normal"
+          className={pickerTrigger}
         >
           <span className="text-muted-foreground flex-1 truncate text-left">
             {t("selectProjectPlaceholder")}
           </span>
-          <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+          <CaretDownIcon aria-hidden="true" className={selectChevron} />
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>

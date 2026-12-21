@@ -6,7 +6,7 @@
 // stored value is the university id as a string, keyed by the field in the
 // response object; only the id is persisted, never a free-text name.
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { Popover as PopoverPrimitive } from "radix-ui";
@@ -20,6 +20,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { ApiError, api } from "@/lib/api";
@@ -278,15 +279,12 @@ export function UniversityPicker({
           aria-describedby={ariaDescribedBy}
           aria-invalid={ariaInvalid}
           aria-required={ariaRequired}
-          className={cn(
-            "w-full min-w-0 max-w-full justify-between rounded-control font-normal",
-            className,
-          )}
+          className={cn(pickerTrigger, className)}
         >
           <span className={cn("flex-1 truncate text-left", !label && "text-muted-foreground")}>
             {label ?? t("selectYourUniversityPlaceholder")}
           </span>
-          <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+          <CaretDownIcon aria-hidden="true" className={selectChevron} />
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal {...portalProps}>{content}</PopoverPrimitive.Portal>

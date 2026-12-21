@@ -10,6 +10,7 @@ import { type Column, DataTable, ROW_META } from "@/components/common/data-table
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { KeyFacts } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -148,12 +149,13 @@ function ReviewAccounts() {
         <PageHeader
           title={t("reviewFixturesTitle")}
           context={<BackLink href="/users" label={t("peopleTab")} />}
-          description={t("reviewFixturesDescription")}
           meta={
             status.data && status.data.generation > 0 ? (
-              <span className="tabular-nums">
-                {t("reviewFixturesGeneration", { generation: status.data.generation })}
-              </span>
+              <KeyFacts>
+                <span key="generation" className="tabular-nums">
+                  {t("reviewFixturesGeneration", { generation: status.data.generation })}
+                </span>
+              </KeyFacts>
             ) : undefined
           }
           primaryAction={
@@ -172,7 +174,6 @@ function ReviewAccounts() {
               confirmLabel={t("reviewFixturesRegenerate")}
               pending={pending}
               destructive
-              reverseActions
               onConfirm={() => void regenerate()}
             />
           }

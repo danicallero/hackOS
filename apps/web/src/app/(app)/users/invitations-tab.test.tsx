@@ -182,16 +182,16 @@ describe("invitation inspector", () => {
     post.mockResolvedValue({});
     await act(async () => container.querySelector<HTMLElement>("tbody tr")?.click());
     await flush();
-    await act(async () => panelButton("expire")?.click());
+    await act(async () => panelButton("withdrawInvitation")?.click());
     expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
-    expect(document.body.textContent).toContain("withdrawLinkDesc");
+    expect(document.body.textContent).toContain("withdrawInvitationDesc");
 
     await act(async () => panelButton("cancel")?.click());
-    expect(document.body.textContent).not.toContain("withdrawLinkDesc");
+    expect(document.body.textContent).not.toContain("withdrawInvitationDesc");
     expect(post).not.toHaveBeenCalled();
 
-    await act(async () => panelButton("expire")?.click());
-    await act(async () => panelButton("expire")?.click());
+    await act(async () => panelButton("withdrawInvitation")?.click());
+    await act(async () => panelButton("withdrawInvitation")?.click());
     await flush();
     expect(post).toHaveBeenCalledWith("/api/invites/1/expire");
   });

@@ -5,7 +5,7 @@
 // runtime already ships (Intl.supportedValuesOf), so it never drifts from
 // what the server accepts — no separate catalog to keep in sync.
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { useMemo, useState } from "react";
@@ -18,6 +18,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -153,7 +154,7 @@ export function TimezonePicker({
           type="button"
           variant="outline"
           disabled={disabled}
-          className={cn("w-full justify-between rounded-control font-normal", className)}
+          className={cn(pickerTrigger, className)}
         >
           <span className={cn("flex-1 truncate text-left", !value && "text-muted-foreground")}>
             {value ? value.replace(/_/g, " ") : t("selectTimezonePlaceholder")}
@@ -162,7 +163,7 @@ export function TimezonePicker({
             {currentOffset && (
               <span className="text-muted-foreground text-xs tabular-nums">{currentOffset}</span>
             )}
-            <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4" />
+            <CaretDownIcon aria-hidden="true" className={selectChevron} />
           </span>
         </Button>
       </PopoverPrimitive.Trigger>

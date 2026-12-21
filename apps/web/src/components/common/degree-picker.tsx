@@ -1,6 +1,6 @@
 "use client";
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 // Curated degree autocomplete. It mirrors the university directory's proposal
 // limits on the API and stores only the stable catalog id in a response.
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
@@ -16,6 +16,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { api } from "@/lib/api";
@@ -135,12 +136,12 @@ export function DegreePicker({ value, onChange, onBlur, disabled, id, ...aria }:
           aria-expanded={open}
           aria-haspopup="dialog"
           {...aria}
-          className="w-full min-w-0 max-w-full justify-between rounded-control font-normal"
+          className={pickerTrigger}
         >
           <span className="min-w-0 flex-1 truncate text-left">
             {currentLabel ?? t("selectDegreePlaceholder")}
           </span>
-          <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+          <CaretDownIcon aria-hidden="true" className={selectChevron} />
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal {...portalProps}>

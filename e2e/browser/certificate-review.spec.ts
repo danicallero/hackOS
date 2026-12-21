@@ -140,13 +140,17 @@ test("reviews the full timeline and awards certified hours without changing meas
   await expect(
     page.getByRole("button", { name: webEn.certificatePersonEvidenceCsv }),
   ).toBeVisible();
-  await expect(page.getByRole("spinbutton", { name: webEn.certificateCertifiedHours })).toHaveValue(
-    "36.5",
-  );
-  await page.getByRole("spinbutton", { name: webEn.certificateCertifiedHours }).fill("27.5");
-  await page
-    .getByRole("textbox", { name: webEn.certificateOverrideReason })
-    .fill("Reviewed dinner and midnight workshop");
+  const hours = page.getByRole("spinbutton", { name: webEn.columnHours });
+  const reason = page.getByRole("textbox", { name: webEn.certificateOverrideReason });
+  await expect(hours).toHaveValue("36.5");
+  // docs/DESIGN.md §4b: the paired fields share one baseline, label and control.
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    const [hoursBox, reasonBox] = await Promise.all([hours.boundingBox(), reason.boundingBox()]);
+    expect(hoursBox?.y).toBe(reasonBox?.y);
+    expect(hoursBox?.height).toBe(reasonBox?.height);
+  }
+  await hours.fill("27.5");
+  await reason.fill("Reviewed dinner and midnight workshop");
   await page.getByRole("button", { name: webEn.certificateApproveHours }).click();
   await expect
     .poll(() => award)

@@ -5,7 +5,7 @@
 // — callers supply the search function so this works against /api/users,
 // /api/projects/member-candidates, or any other user-search endpoint.
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { useEffect, useId, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
@@ -185,12 +186,12 @@ export function UserPicker({
           onBlur={() => {
             if (!open) onBlur?.();
           }}
-          className={cn("w-full justify-between rounded-control font-normal", className)}
+          className={cn(pickerTrigger, className)}
         >
           <span className={cn("flex-1 truncate text-left", !label && "text-muted-foreground")}>
             {label ?? placeholder ?? t("selectUserPlaceholder")}
           </span>
-          <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+          <CaretDownIcon aria-hidden="true" className={selectChevron} />
         </Button>
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal {...portalProps}>{content}</PopoverPrimitive.Portal>

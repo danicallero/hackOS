@@ -25,6 +25,7 @@ import { type Certificate, certificateTypesApi } from "@/lib/certificates";
 import { LANGS, languageName, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { HoursInput } from "./hours-input";
 
 const FORM_ID = "issue-certificate-form";
 
@@ -164,7 +165,7 @@ function IssueForm({
             />
           )}
           <fieldset disabled={pending} className="space-y-5">
-            <div className="space-y-2">
+            <div className="grid content-start gap-2">
               <Label htmlFor="issue-certificate-type">{t("certificateType")}</Label>
               <EntityCombobox
                 id="issue-certificate-type"
@@ -195,7 +196,7 @@ function IssueForm({
               </div>
             )}
             {guest ? (
-              <div className="space-y-2">
+              <div className="grid content-start gap-2">
                 <Label htmlFor="issue-recipient-name">{t("certificateRecipientName")}</Label>
                 <Input
                   id="issue-recipient-name"
@@ -206,7 +207,7 @@ function IssueForm({
                 />
               </div>
             ) : userId == null ? (
-              <div className="space-y-2">
+              <div className="grid content-start gap-2">
                 <Label htmlFor="issue-recipient-account">{t("certificateRecipientAccount")}</Label>
                 <UserPicker
                   id="issue-recipient-account"
@@ -223,7 +224,7 @@ function IssueForm({
               </div>
             ) : null}
             {selected?.requiresActivity && (
-              <div className="space-y-2">
+              <div className="grid content-start gap-2">
                 <Label htmlFor="issue-activity">{t("certificateTalkActivity")}</Label>
                 <Input
                   id="issue-activity"
@@ -247,8 +248,8 @@ function IssueForm({
               </div>
             )}
             {identity && (
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
+              <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
+                <div className="grid content-start gap-2">
                   <Label htmlFor="issue-document-kind">{t("certificateDocumentKind")}</Label>
                   <Select
                     value={documentKind}
@@ -263,7 +264,7 @@ function IssueForm({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-2">
+                <div className="grid content-start gap-2">
                   <Label htmlFor="issue-document-number">{t("certificateDocumentNumber")}</Label>
                   <Input
                     id="issue-document-number"
@@ -275,40 +276,37 @@ function IssueForm({
                 </div>
               </div>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="issue-certificate-language">{t("language")}</Label>
-              <Select value={locale} onValueChange={(v) => setLocale(v as Language)}>
-                <SelectTrigger id="issue-certificate-language" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {LANGS.map((lang) => (
-                    <SelectItem key={lang} value={lang}>
-                      {languageName(lang)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {selected?.legacyVariant !== "accepted_spot" && (
-              <div className="space-y-2">
-                <Label htmlFor="issue-certificate-hours">{t("certificateCertifiedHours")}</Label>
-                <Input
-                  id="issue-certificate-hours"
-                  type="number"
-                  min={0.01}
-                  max={999}
-                  step={0.01}
-                  value={hours}
-                  onChange={(e) => setHours(e.target.value)}
-                  className="max-w-48 tabular-nums"
-                />
+            <div className="grid items-start gap-x-4 gap-y-5 sm:grid-cols-2">
+              <div className="grid content-start gap-2">
+                <Label htmlFor="issue-certificate-language">{t("language")}</Label>
+                <Select value={locale} onValueChange={(v) => setLocale(v as Language)}>
+                  <SelectTrigger id="issue-certificate-language" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {LANGS.map((lang) => (
+                      <SelectItem key={lang} value={lang}>
+                        {languageName(lang)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            )}
+              {selected?.legacyVariant !== "accepted_spot" && (
+                <div className="grid content-start gap-2">
+                  <Label htmlFor="issue-certificate-hours">{t("certificateCertifiedHours")}</Label>
+                  <HoursInput
+                    id="issue-certificate-hours"
+                    value={hours}
+                    onChange={(e) => setHours(e.target.value)}
+                  />
+                </div>
+              )}
+            </div>
             {((selected?.attendancePolicy && hours.trim()) ||
               selected?.requiresEventEnd ||
               (selected && selected.demoRequirement !== "none")) && (
-              <div className="space-y-2">
+              <div className="grid content-start gap-2">
                 <Label htmlFor="issue-certificate-reason">{t("certificateOverrideReason")}</Label>
                 <Input
                   id="issue-certificate-reason"

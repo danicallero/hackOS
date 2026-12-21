@@ -665,6 +665,9 @@ may instead use `aside`, anchored to the trailing edge level with the title
   content. Show the gear only to people who can change something in it.
   The instructions themselves are reading content: Markdown, above the sheet,
   in a section each account can collapse.
+- **One left edge under the title on phones.** Only the title row makes room for
+  the sidebar control; `state`, `meta` and `description` return to the page edge
+  shared by the actions and content below.
 - **Header navigation gives way before the title.** Where the content column is
   too narrow for title, sibling navigation and actions, `PageHeader` moves the
   navigation to its own row.
@@ -850,6 +853,8 @@ without context are not an adequate mobile adaptation.
   bottom safe area.
 - Dialogs and side panels are placed with insets, never a resting `transform`
   (see Lists that open).
+- Footer actions read Cancel, then the confirming or destructive action, at every
+  width: side by side on desktop, stacked in the same order on phones.
 - Both use the shared overlay/backdrop, close affordance and focus management.
   Clicking outside, Escape, X and Cancel all dismiss through the same open
   change handler and restore focus to the trigger. Alert confirmations treat
@@ -962,8 +967,8 @@ contract), which wins over this table; inventory in `apps/web/README.md`; live
 examples in `/design-system`.**
 
 Shared dialogs and sheets (H55) use the shadcn New York/Radix backdrop:
-`bg-black/50`, without backdrop blur. Dialog content uses the opaque `bg-popover`
-surface so underlying page text cannot interfere with the dialog. Both backdrop and content use
+`bg-black/50`, without backdrop blur. Dialog and side-panel content use the opaque
+`bg-popover` surface so underlying page text cannot interfere with the overlay. Both backdrop and content use
 `z-index: 50`; the portal renders the content after the backdrop.
 
 ### Is it a dialog at all?
@@ -1046,6 +1051,12 @@ scroll because the dialog is short.
 
 - Use `Select`, `DropdownMenu`, `Popover` or the shared pickers. Never position a
   list by hand (`absolute` + `z-50`).
+- Every trigger that opens a list of options (`Select`, `MultiSelect`,
+  `EntityCombobox`, `UserPicker` and the other pickers) draws the same field: input
+  border and shadow, `h-control`, 12 px inset and one down caret
+  (`selectChevron`/`pickerTrigger` in `components/ui/field-styles.ts`). A field
+  wrapping a `Select` uses `grid content-start gap-2` (as `FormItem` does), not
+  `space-y-*`, which adds a gap after the trigger for Radix's hidden native select.
 - The overlay only provides the focus and scroll-lock scope (the portal
   container). Never pass it as `collisionBoundary`.
 - A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
