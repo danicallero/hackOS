@@ -167,7 +167,7 @@ export function ConnectionsGraph({
   edges: TvConnectionEdge[];
   label: string;
   /** Reports what the camera is on, so the screen can list it beside the graph. */
-  onStep?: (focus: { section: Section | null; slot: number; rotates: boolean }) => void;
+  onStep?: (focus: { slot: number; rotates: boolean }) => void;
 }) {
   const { ref, width, height } = useElementSize<HTMLDivElement>();
   const { visible, reduced } = usePlayback();
@@ -265,8 +265,8 @@ export function ConnectionsGraph({
   }, [visible, sequence.length, slot]);
   const rotates = sequence.length > 1;
   useEffect(() => {
-    onStep?.({ section, slot, rotates });
-  }, [onStep, section, slot, rotates]);
+    onStep?.({ slot, rotates });
+  }, [onStep, slot, rotates]);
 
   const target = useMemo(
     () => cameraFor(section, world, width, height),
@@ -751,7 +751,12 @@ export function ConnectionsGraph({
     const candidates: LabelCandidate[] = [];
     const obstacles: Obstacle[] = [];
     // Every node of the view is an obstacle, named or not.
-    const named = new Set(shownSection ? namedPeople(shownSection) : []);
+    // The overview names everyone the API names; a section names its own people.
+    const named = shownSection
+      ? new Set(namedPeople(shownSection))
+      : new Set(
+          nodes.filter((node) => node.kind === "person" && node.label).map((node) => node.id),
+        );
     for (const node of nodes) {
       const at = project(node.id);
       if (!at) continue;
@@ -769,7 +774,7 @@ export function ConnectionsGraph({
       });
     }
     const em = ref.current ? Number.parseFloat(getComputedStyle(ref.current).fontSize) || 16 : 16;
-    const fontSize = Math.max(18, em * 1.5);
+    const fontSize = Math.max(20, em * 1.9);
     return {
       labels: selectLabels(candidates, width, height, fontSize, TV_NAMED_PER_SECTION, obstacles),
       fontSize,

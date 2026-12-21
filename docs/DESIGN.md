@@ -1538,8 +1538,8 @@ the rules that bind UI work:
   external QR service, which both breaks on a venue with no uplink and hands the
   venue Wi-Fi password to a third party.
 - **Data visualizations are silent and guided.** The connections graph
-  (`(public)/tv/connections-view.tsx`) is a graph on an ink block beside the
-  totals and a list of who the camera is on. A camera tours the network on the
+  (`(public)/tv/connections-view.tsx`) is a full-screen graph on an ink block with a
+  legend of its marks and counts. A camera tours the network on the
   wall clock (12 s per step, one progress strip) — overview, then one community
   at a time with its names and companies, the rest faded; there is no caption. Never hover, focus or roam. Labels are collision-free and capped,
   node positions stay stable between refreshes, the tour pauses while the page

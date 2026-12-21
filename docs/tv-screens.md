@@ -68,7 +68,7 @@ mode. The countdown remains available as a block of the `live` composition.
 `connections-view.tsx` (+ `connections-graph.tsx`, `connections-layout.ts`)
 renders the typed `TvConnectionsResponse` from `@hackos/shared/tv-connections`
 (#934, #935). Only people who share their networking profile are in the data, and
-only the people the view can name carry one; every other person has a null label. The graph sits on an ink block beside a fixed column: the totals (people, companies, connections, as marks with count-up figures) and a blue list of whoever the camera is on, with the shared progress strip. An active embedded announcement takes the list's place in that column. Display rules:
+only the people the view can name carry one; every other person has a null label. The graph owns the screen on an ink block, with a cream legend (people, companies, connections, each with its mark and count) in the bottom-left corner and the shared progress strip along the bottom. The overview names every person the API names; a section names its own people. An active embedded announcement is a flat plate over the bottom-right corner. Display rules:
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
   org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
@@ -80,7 +80,7 @@ only the people the view can name carry one; every other person has a null label
   than any person, with no name label (their logo is the node). The negative logo is used on dark
   canvases, the plain one on light; each URL is probed off-DOM, a failed variant
   falls back to the other, and a company with no loadable logo is a cream
-  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 6 px per 1000 px of height; companies never under 26 px; named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. We never clip or
+  plate with its name on up to two lines, the same footprint as a logo. People are sky blue, never under 8 px per 1000 px of height; companies never under 34 px; named people use yellow bold labels with an ink halo sized from the screen em. Out-of-focus nodes stay at 28 % so the group reads by contrast, not by blanking the rest. We never clip or
   frame a logo: a rounded tile in the demo is part of the seeded SVG itself. The logos are the already-public sponsor URLs (`logoUrl`,
   `logoNegativeUrl` on company nodes); the web app sets no CSP and `<image>` needs
   no CORS since nothing reads pixels.

@@ -541,8 +541,8 @@ export function personRadius(degree: number): number {
  */
 export function nodeRadius(degree: number, kind: "person" | "company", unit: number): number {
   const d = Math.sqrt(Math.max(1, degree));
-  if (kind === "company") return unit * Math.max(26, Math.min(60, PERSON_MAX + 4 + d * 1.5));
-  return unit * Math.max(6, personRadius(degree));
+  if (kind === "company") return unit * Math.max(34, Math.min(70, PERSON_MAX + 8 + d * 1.5));
+  return unit * Math.max(8, personRadius(degree));
 }
 
 /** On-screen radius at a camera zoom: people scale with it, company squares only

@@ -38,7 +38,7 @@ const announcement = {
 } as never;
 
 describe("ConnectionsView announcement popup", () => {
-  it("puts the embedded announcement in the side column, not over the graph", async () => {
+  it("floats the embedded announcement over the graph, bottom right", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
@@ -47,8 +47,9 @@ describe("ConnectionsView announcement popup", () => {
     );
     const popup = container.querySelector("[data-testid=connections-announcement]");
     expect(popup?.textContent).toContain("Lunch is served");
-    expect(popup?.closest("aside")).not.toBeNull();
-    expect(popup?.className).not.toContain("absolute");
+    expect(popup?.className).toContain("absolute");
+    expect(popup?.className).toContain("bottom-");
+    expect(popup?.className).toContain("right-");
     expect(container.querySelector("[data-testid=graph]")).not.toBeNull();
     act(() => root.unmount());
     container.remove();
