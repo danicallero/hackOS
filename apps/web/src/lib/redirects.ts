@@ -1,8 +1,6 @@
 /**
- * Published URLs that moved into another page's view (object-first IA, #935).
- * Next appends the request's query string to the destination, so `?add=` and
- * `?challenge=` links survive the hop. Redirects that need to rewrite or drop a
- * query value, or read the session, stay as page files.
+ * Published URLs that moved (#935). Next appends the query string to the destination, so
+ * `?add=` and `?challenge=` survive; redirects that rewrite it or read the session stay as pages.
  */
 const MOVED: readonly [string, string][] = [
   // H55: stands are a Companies view.

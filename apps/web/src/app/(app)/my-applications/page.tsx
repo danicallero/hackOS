@@ -1,12 +1,6 @@
 "use client";
 
-// Participant "My applications" landing (H12, H14): the authenticated user sees
-// every response they've started/submitted (with its masked status) plus every
-// open or closed form they haven't applied to. No capability gate — every user.
-//
-// Data:
-//   GET /api/me/applications      → { responses } (my responses, masked status)
-//   GET /api/public/applications  → { applications, closed } (open forms w/ template)
+// H12, H14: every user; no capability gate.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
@@ -72,7 +66,6 @@ export default function MyApplicationsPage() {
     }
   }
 
-  // Forms I haven't started a response for yet.
   const applied = new Set(responses.map((r) => r.application_id));
   const openToApply = forms.filter((f) => !applied.has(f.id));
   const closedForms = (open.data?.closed ?? []).filter((f) => !applied.has(f.id));

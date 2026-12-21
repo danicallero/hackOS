@@ -11,7 +11,7 @@ import { toast } from "@/lib/toast";
 
 type Invite = { id: number; token: string; expiresAt: string; remainingRedeems: number };
 
-/** H43: a representative's invite links, disclosed inline under the members heading. */
+/** H43 */
 export function RepresentativeInvites({
   id,
   enterpriseId,
@@ -19,7 +19,7 @@ export function RepresentativeInvites({
 }: {
   id?: string;
   enterpriseId: number;
-  /** H43: the company is at the representative limit the organisation set. */
+  /** H43 */
   atLimit: boolean;
 }) {
   const { t, language } = useLocale();

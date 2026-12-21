@@ -1,7 +1,7 @@
 import { pool } from "../../src/db/pool.js";
 import { ensureApplicationFormVersion } from "../helpers.js";
 
-/** H54 export-suite fixtures. Direct SQL inserts — other modules' routes are out of scope. */
+/** H54: direct SQL inserts, since other modules' routes are out of scope. */
 
 export async function createApplicationResponse(
   userId: number,
@@ -185,10 +185,7 @@ export async function markAnnouncementRead(announcementId: number, userId: numbe
   ]);
 }
 
-/**
- * Broadcast counter: sse.ts INCRs `sse:seq:<topic>` once per broadcast, so
- * the counter delta == number of broadcasts on that topic.
- */
+/** sse.ts INCRs `sse:seq:<topic>` once per broadcast, so the delta counts broadcasts. */
 export async function broadcastCount(topic: string): Promise<number> {
   const { valkey } = await import("../../src/lib/valkey.js");
   const v = await valkey.get(`sse:seq:${topic}`);

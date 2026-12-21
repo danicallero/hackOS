@@ -78,13 +78,12 @@ describe("domain mutation routing", () => {
     expect(mutationDomainForPath("/api/responses/batch/decide")).toBe(SSE_TOPICS.APPLICATIONS);
     expect(mutationDomainForPath("/api/projects/4")).toBe(SSE_TOPICS.PROJECTS);
     expect(mutationDomainForPath("/api/me/projects/4/invites")).toBe(SSE_TOPICS.PROJECTS);
-    // #934: public-profile writes, including moderation under /api/users, wake only the directory.
+    // #934
     expect(mutationDomainForPath("/api/me/public-profile")).toBe(SSE_TOPICS.DIRECTORY);
     expect(mutationDomainForPath("/api/users/7/public-profile")).toBe(SSE_TOPICS.DIRECTORY);
     expect(mutationDomainForPath("/api/me/public-profile/cv")).toBe(SSE_TOPICS.DIRECTORY);
     expect(mutationDomainForPath("/api/users/7/public-profile/cv")).toBe(SSE_TOPICS.DIRECTORY);
     expect(mutationDomainForPath("/api/users/7")).toBe(SSE_TOPICS.IDENTITY);
-    // ...and other domains' writes that change a card also wake the directory.
     for (const path of [
       "/api/me",
       "/api/me/photo",
@@ -138,10 +137,8 @@ describe("domain mutation routing", () => {
 });
 
 describe("broadcast resilience", () => {
-  // Every domain call site awaits broadcast() *after* its own transaction
-  // already committed (a scan recorded, a badge assigned, …). A Valkey
-  // outage must never turn that already-durable write into a failed HTTP
-  // response for the caller — realtime notification is strictly best-effort.
+  // broadcast() runs after the domain commit, so a Valkey outage must not turn a durable write into
+  // a failed response.
   it("swallows a publish failure and returns null instead of throwing", async () => {
     vi.spyOn(valkey, "incr").mockRejectedValueOnce(new Error("valkey unreachable"));
     await expect(

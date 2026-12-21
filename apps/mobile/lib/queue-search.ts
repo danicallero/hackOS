@@ -38,12 +38,10 @@ export interface RoomView {
 
 export interface QueueSearchResult {
   entry: QueueEntry;
-  /** Every room this entry can be judged in, ordered by room name. */
   rooms: QueueRoom[];
   challengeTitle: string | null;
 }
 
-/** Every matching entry across every room, folded to one result per entry. */
 export function findQueueEntries(rooms: RoomView[], query: string): QueueSearchResult[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   if (!normalizedQuery) return [];

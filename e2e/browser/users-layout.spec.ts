@@ -2,7 +2,7 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H8/H10: responsive roster actions and selected fields in mobile entries.
+// H8/H10
 test("users actions fit and mobile tags follow the column selection", async ({ page }) => {
   await page.route("**/api/**", async (route) => {
     if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
@@ -59,7 +59,7 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
     "/users/review-accounts",
   );
   await page.keyboard.press("Escape");
-  // #1486: one layout in the DOM per breakpoint, so a person's name appears once.
+  // #1486: one layout in the DOM per breakpoint.
   const mobileProject = test.info().project.name === "mobile-chromium";
   await expect(page.locator("table")).toHaveCount(mobileProject ? 0 : 1);
   await expect(page.getByText("Alex Roster")).toHaveCount(1);

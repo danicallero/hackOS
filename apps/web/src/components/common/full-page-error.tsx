@@ -7,11 +7,6 @@ import { useLocale } from "@/lib/i18n";
 
 type ErrorKind = "not-found" | "unexpected";
 
-/**
- * Recovery screen for errors that replace the whole route rather than one
- * data region. The illustration is decorative; the status, explanation and
- * retry control remain available as ordinary semantic content.
- */
 export function FullPageError({ kind, onAction }: { kind: ErrorKind; onAction: () => void }) {
   const { t } = useLocale();
   const isNotFound = kind === "not-found";

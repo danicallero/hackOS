@@ -46,10 +46,9 @@ const COLUMN_FOR: Record<string, string> = {
   representativeLimit: "representative_limit",
 };
 
-// Enterprises have no marker column of their own. A marker is inherited from
-// their sponsor users or authored challenges; mixed graphs fail closed in
-// assertFixtureEnterpriseScope. Keep the list/public queries on the same
-// boundary so a global operator cannot discover a fixture by id or visibility.
+// Enterprises have no fixture marker of their own; it is inherited from sponsor users or authored
+// challenges. List and public queries share this boundary so a global operator cannot discover a
+// fixture.
 export const ENTERPRISE_HAS_SYNTHETIC = `(
   EXISTS (
     SELECT 1 FROM sponsors marker_sponsor
@@ -107,7 +106,7 @@ async function publishTicketAccess(
 
 const DESCRIPTION_ORDER = ["en", "es", "gl"] as const;
 
-/** Non-empty translations of a stored `description_i18n` (H44). */
+/** H44 */
 export function descriptionTranslations(i18n: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (i18n && typeof i18n === "object" && !Array.isArray(i18n)) {
@@ -118,11 +117,7 @@ export function descriptionTranslations(i18n: unknown): Record<string, string> {
   return out;
 }
 
-/**
- * H44: a per-language description is stored trimmed (null once every language
- * is empty) and `description` mirrors its first non-empty translation, so
- * clients that read only `description` keep showing something.
- */
+/** H44: `description` mirrors the first translation for clients that read only it. */
 function withDescriptionMirror<
   T extends { description?: string | null; descriptionI18n?: unknown },
 >(input: T): Omit<T, "descriptionI18n"> & { descriptionI18n?: string | null } {
@@ -155,20 +150,10 @@ export async function getEnterprise(id: number) {
 const SUMMARY_MAX = 240;
 
 /**
- * A company's page (H44, H45): what signed-in attendees see when they open it.
- * Sponsor administrators (SPONSORS_MANAGE) see any enterprise, and a company's own
- * representatives see their own one before its reveal (the hand-off at the end of
- * their onboarding lands here, H59); everyone else only a visible one, 404 otherwise
- * so a hidden company cannot be probed. Own representatives still see only revealed
- * challenges. Holding some unrelated capability (a scanner volunteer) does
- * not reveal hidden companies, hidden challenges (those need SPONSORS_MANAGE or
- * CHALLENGES_MANAGE) or draft schedule items (those need SCHEDULE_READ or
- * SCHEDULE_MANAGE). Challenges count once revealed (H45), the
- * activities are the caller's own schedule feed (audiences, H59) narrowed to the
- * ones linked to the company or spoken at by one of its members. A person's
- * photo is linked only while they share it on their public profile (#934).
- * The company is addressed by its own id, whichever edition it belongs to
- * (shared links keep working, docs/multi-edition-plan.md §4).
+ * H44, H45, H59: a hidden company is 404 except to SPONSORS_MANAGE and its own representatives, so it
+ * cannot be probed. Unrelated capabilities reveal nothing hidden. A member's photo is linked only
+ * while shared publicly (#934). Addressed by id across editions so shared links keep working
+ * (docs/multi-edition-plan.md §4).
  */
 export async function getEnterpriseProfile(
   enterpriseId: number,
@@ -301,7 +286,7 @@ export async function createEnterprise(body: CreateEnterpriseBody, actorId: numb
       return rows[0];
     });
   } catch (err) {
-    // enterprises_edition_name_key: the name is unique per edition (H43, H44).
+    // enterprises_edition_name_key: unique per edition (H43, H44).
     if (isUniqueViolation(err))
       throw new ConflictError("An enterprise with that name already exists", { name: input.name });
     throw err;
@@ -355,7 +340,7 @@ export async function updateEnterprise(
   }
 }
 
-/** H45: clears any pending `available_from` so the scheduled publisher cannot undo the choice. */
+/** H45: clears `available_from` so the scheduled publisher cannot undo the choice. */
 export async function setEnterprisesVisibility(
   ids: number[],
   visible: boolean,
@@ -395,12 +380,7 @@ export async function setEnterprisesVisibility(
   });
 }
 
-/**
- * H45: manual order inside one priority tier. Without `priority` every id must
- * share the same priority, so reordering one tier can never shift another.
- * With `priority` the ids are that tier's final order and enterprises from
- * other tiers are moved into it.
- */
+/** H45: without `priority` all ids must share one, so reordering a tier never shifts another. */
 export async function reorderEnterprises(
   ids: number[],
   priority: number | undefined,
@@ -465,8 +445,6 @@ export async function setEnterpriseLogo(
   });
 }
 
-// ── enterprise membership (M4: the sponsors table IS the user↔enterprise link) ─
-
 export interface EnterpriseMember {
   sponsorId: number;
   userId: number;
@@ -476,13 +454,12 @@ export interface EnterpriseMember {
   joinedAt: Date;
 }
 
-/** Users affiliated with an enterprise (its `sponsors` rows joined to users). */
 export async function listEnterpriseMembers(
   enterpriseId: number,
   actorId: number | null,
 ): Promise<EnterpriseMember[]> {
   await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId); // 404 if it doesn't exist
+  await getEnterprise(enterpriseId);
   const { rows } = await pool.query(
     `SELECT s.id AS sponsor_id, s.user_id, u.name, u.surname, u.email, s.joined_at
        FROM sponsors s
@@ -502,7 +479,6 @@ export async function listEnterpriseMembers(
   }));
 }
 
-/** Enterprises a user is affiliated with (for the profile's Enterprise view). */
 export async function listUserEnterprises(userId: number, actorId: number | null) {
   let markerFilter = "";
   const params: unknown[] = [userId];
@@ -525,19 +501,18 @@ export async function listUserEnterprises(userId: number, actorId: number | null
   return rows;
 }
 
-/** Affiliate a user with an enterprise. Idempotent-safe: 409 if already linked. */
+/** 409 if already linked. */
 export async function addEnterpriseMember(
   enterpriseId: number,
   userId: number,
   actorId: number | null,
 ): Promise<EnterpriseMember> {
   await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId); // 404 if the enterprise is missing
+  await getEnterprise(enterpriseId);
   const { member, user, ticketAccess } = await withTransaction(async (client) => {
     await lockRoleGraph(client);
-    // Serialize the target against H54 removal. A pending account must not
-    // receive a new sponsor relation, ticket, or audit row while its
-    // identity-bearing graph is being scrubbed.
+    // H54: a pending-removal account must not gain a sponsor relation, ticket or audit row while being
+    // scrubbed.
     const { rows: userRows } = await client.query(
       `SELECT id, name, surname, email FROM users
         WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -561,10 +536,7 @@ export async function addEnterpriseMember(
       [enterpriseId, userId],
     );
 
-    // H8: the Sponsor role is granted through the generic role_grant_rules
-    // mechanism, not an ad hoc user_roles write — see role-grants.ts. The
-    // enterprise is passed as context so an admin can additionally (or
-    // instead) configure a rule scoped to this one enterprise.
+    // H8: granted through role_grant_rules so an admin can also scope a rule to one enterprise.
     await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, actorId, {
       enterpriseId,
     });
@@ -596,14 +568,13 @@ export async function addEnterpriseMember(
   };
 }
 
-/** Remove a user's affiliation with an enterprise. */
 export async function removeEnterpriseMember(
   enterpriseId: number,
   userId: number,
   actorId: number | null,
 ): Promise<void> {
   await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId); // 404 for another edition's enterprise
+  await getEnterprise(enterpriseId);
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const ticketAccess = await withTransaction(async (client) => {
     await lockRoleGraph(client);
@@ -637,8 +608,7 @@ export async function removeEnterpriseMember(
       userId,
     ]);
     await revokeJudgeRuleIfUnlinked(client, userId, enterpriseId, actorId);
-    // H8: only revoke the Sponsor role once no enterprise affiliation remains
-    // — a rep linked to several enterprises keeps sponsor access via any one.
+    // H8: a representative of several companies keeps the role while any remains.
     const { rows: remaining } = await client.query(
       `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
         WHERE s.user_id = $1 AND e.event_key = current_edition() LIMIT 1`,
@@ -672,7 +642,7 @@ export async function removeEnterpriseMember(
   ]);
 }
 
-// ── judge roster (DELTA(Hxx): enterprise_judges replaces room_judges) ─────────
+// H46
 
 export interface EnterpriseJudge {
   userId: number;
@@ -681,7 +651,7 @@ export interface EnterpriseJudge {
   email: string;
   addedAt: Date;
   addedBy: number | null;
-  /** Judges without belonging to the company, so without portal access. */
+  /** Without portal access. */
   external: boolean;
 }
 
@@ -697,13 +667,13 @@ function judgeRow(r: Record<string, unknown>): EnterpriseJudge {
   };
 }
 
-/** Everyone who judges the company: its members and its outside judges (H46). */
+/** H46 */
 export async function listEnterpriseJudges(
   enterpriseId: number,
   actorId: number | null,
 ): Promise<EnterpriseJudge[]> {
   await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId); // 404 if it doesn't exist
+  await getEnterprise(enterpriseId);
   const { rows } = await pool.query(
     `SELECT j.user_id, u.name, u.surname, u.email, j.added_at, j.added_by,
             NOT j.member AS external
@@ -717,11 +687,7 @@ export async function listEnterpriseJudges(
   return rows.map(judgeRow);
 }
 
-/**
- * Add a judge. The candidate pool is every account (an enterprise may bring
- * outside judges), and the add is silent — no invitation or consent step; the
- * judge simply finds the judging workspace on their next login.
- */
+/** Any account can be added, silently: no invitation or consent step. */
 export async function addEnterpriseJudge(
   enterpriseId: number,
   userId: number,
@@ -752,12 +718,8 @@ export async function addEnterpriseJudge(
         userId,
       });
     }
-    // H8: mirrors the sponsor-link grant — being handed judging perms on an
-    // enterprise's rooms is a genuine "this person is now a judge for this
-    // company" event, so it routes through the same generic rule mechanism
-    // (unlike removal.ts's anonymization cleanup and queue/reset.ts's event
-    // reset, which delete enterprise_judges rows incidentally and
-    // deliberately do NOT fire this trigger).
+    // H8: a genuine "became a judge" event fires the grant rule. Anonymization and event reset delete
+    // enterprise_judges rows incidentally and deliberately do not.
     await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.JUDGE_ENTERPRISE_ASSIGNED, actorId, {
       enterpriseId,
     });
@@ -788,7 +750,7 @@ export async function addEnterpriseJudge(
   return judge;
 }
 
-/** H8: revoke only once the user judges no company of this edition. */
+/** H8 */
 async function revokeJudgeRuleIfUnlinked(
   client: Parameters<typeof lockRoleGraph>[0],
   userId: number,
@@ -806,14 +768,13 @@ async function revokeJudgeRuleIfUnlinked(
   });
 }
 
-/** Remove a judge; their contextual access to the enterprise's rooms goes with it. */
 export async function removeEnterpriseJudge(
   enterpriseId: number,
   userId: number,
   actorId: number | null,
 ): Promise<void> {
   await assertEnterpriseScope(pool, actorId, enterpriseId);
-  await getEnterprise(enterpriseId); // 404 for another edition's enterprise
+  await getEnterprise(enterpriseId);
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const ticketAccess = await withTransaction(async (client) => {
     await lockRoleGraph(client);
@@ -849,10 +810,7 @@ export async function removeEnterpriseJudge(
   ]);
 }
 
-/**
- * Candidate pool for the judge picker: every account, unscoped — an enterprise
- * may add judges who are neither its reps nor event participants.
- */
+/** Unscoped: judges need not be representatives or participants. */
 export async function listJudgeCandidates(
   actorId: number,
   page: OptionalPage,
@@ -864,7 +822,7 @@ export async function listJudgeCandidates(
       WHERE account_state = 'active' AND anonymized_at IS NULL
         AND is_test_account = $1
         AND ($2::text IS NULL OR ${matchesAllTokens("concat_ws(' ', email, name, surname)", "$2")})`;
-  // Unpaged callers keep the historical 500-row cap.
+  // Unpaged callers keep the 500-row cap.
   const { rows } = await pool.query(
     `SELECT id, email, name, surname ${filter}
       ORDER BY name ASC NULLS LAST, surname ASC NULLS LAST, email ASC, id ASC
@@ -889,13 +847,7 @@ export interface PublicSponsor {
   kind: EnterpriseKind;
 }
 
-/**
- * Publicly-revealed sponsors for the website / TV logo grid (H45). Driven by
- * the enterprise's own visibility; scheduled reveal is handled by the background
- * trigger. All kinds by default, or one with `kind`. Priority is the only
- * grouping key (1 = first tier); within one priority the manual position
- * decides, then creation order, so ties keep a stable order.
- */
+/** H45: ties in priority and position fall back to creation order. */
 export async function listPublicSponsors(
   kind?: EnterpriseKind,
   client: Queryable = pool,
@@ -923,11 +875,7 @@ export async function listPublicSponsors(
   }));
 }
 
-/**
- * Scheduled visibility sweep (H45). `available_from` is only a trigger: due
- * hidden rows flip visible, while already-visible rows remain visible even if
- * their timestamp is in the future.
- */
+/** H45: `available_from` is only a trigger; visible rows stay visible even with a future one. */
 export async function revealDueEnterprises(client: Queryable = pool): Promise<number[]> {
   const { rows } = await client.query(
     `UPDATE enterprises
@@ -943,7 +891,7 @@ export async function revealDueEnterprises(client: Queryable = pool): Promise<nu
   return rows.map((r: { id: number }) => Number(r.id));
 }
 
-/** H58: sponsor-only FAQ, an ordered list of Q&A/text items, singleton row. */
+/** H58: singleton row. */
 export async function getSponsorFaq(): Promise<{ items: FaqItem[] }> {
   const { rows } = await pool.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
   return { items: rows[0]?.items ?? [] };

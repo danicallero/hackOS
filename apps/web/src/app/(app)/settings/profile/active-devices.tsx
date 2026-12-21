@@ -31,11 +31,10 @@ interface DeviceSession {
   updatedAt: Date | string;
 }
 
-// The native app's own user-agent, `hackOS/42 (iPhone 15 Pro; iOS 18.1)`
-// (apps/mobile/lib/client-build.ts); older builds send the platform default.
+// `hackOS/42 (iPhone 15 Pro; iOS 18.1)` (apps/mobile/lib/client-build.ts); older builds send the
+// platform default.
 const APP_USER_AGENT = /^hackOS(?:\/\S+)? \(([^;)]+)/;
 
-/** "Safari · macOS" from a user-agent string; empty when nothing is recognizable. */
 export function deviceName(userAgent: string | null | undefined): string {
   if (!userAgent) return "";
   const appModel = APP_USER_AGENT.exec(userAgent)?.[1]?.trim();
@@ -68,16 +67,11 @@ export function deviceName(userAgent: string | null | undefined): string {
 const isMobile = (userAgent: string | null | undefined) =>
   /iPhone|iPad|Android|Expo|okhttp|CFNetwork|^hackOS\b/i.test(userAgent ?? "");
 
-/** Only a failure that can clear on its own (network, rate limit, server) is worth retrying. */
 export function isRetryable(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 }
 
-/**
- * The concrete cause of a failure. Frequent causes (expired or stale session,
- * rate limit, server or network failure, any reason with copy) are localized;
- * anything rarer shows the server's own message verbatim.
- */
+/** Rarer causes show the server's own message verbatim. */
 export function failureReason(error: unknown, t: Translate): string {
   if (error instanceof RequestTimeoutError) return t("apiError_client_read_timeout");
   if (!(error instanceof ApiError)) return t("apiErrorNetwork");
@@ -92,7 +86,6 @@ export function failureReason(error: unknown, t: Translate): string {
 
 type Revocation = { url: string; token?: string; success: string };
 
-/** The sessions signed in to this account: this one first, each other one can be closed. */
 export function ActiveDevices() {
   const { t, language } = useLocale();
   const [busy, setBusy] = useState(false);

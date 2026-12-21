@@ -57,10 +57,7 @@ export function useLiveActivityKinds(active: boolean) {
     if (active) void load();
   }, [active, load]);
 
-  /**
-   * Applies `optimistic` now, PUTs `body`, and restores the previous state on
-   * failure. The latest change also clears the pending markers.
-   */
+  /** Optimistic: the previous state is restored on failure. */
   const save = useCallback(
     async (
       body: { kinds: KindPreference[] } | { order: LiveActivityConfigKind[] | null },

@@ -89,8 +89,7 @@ export default function TvControlPage() {
         setCurrent(next);
         setTvLanguageState(venue.language);
         setLoadError(null);
-        // Only seed the draft from reality on first load — later operator updates
-        // must not clobber an in-progress edit.
+        // Seed the draft only once, so later operator updates do not clobber an edit in progress.
         if (!initializedRef.current) {
           initializedRef.current = true;
           if (isTvControlMode(next.mode)) setMode(next.mode);
@@ -98,10 +97,8 @@ export default function TvControlPage() {
         }
       } catch (err) {
         const message = apiErrorText(err, t, t("couldNotLoadTvMode"));
-        // A background refresh failure (SSE hiccup) still has data on screen and
-        // just toasts; only a failed *initial* load blocks the region. Checking
-        // the ref (not `current`, which would make `load` itself unstable and
-        // re-trigger the effect that calls it) keeps this a one-shot decision.
+        // Only a failed first load blocks the region. Read from the ref: depending on `current`
+        // would change `load` and re-run its effect.
         if (!initializedRef.current) setLoadError(message);
         else toast.error(message, t("toastTvScreens"));
       }
@@ -113,8 +110,6 @@ export default function TvControlPage() {
     if (canControl) void load(false);
   }, [canControl, load]);
 
-  // Authenticated TV stream keeps every operator's control page in sync. The
-  // public wall gets the same invalidation through its payload-free mirror.
   const isMobile = useIsMobile();
   const { connected, hasConnected } = useEventSource(domainScope(SSE_TOPICS.TV), {
     events: [EVENTS.TV_MODE_CHANGED, EVENTS.TV_CONFIG_CHANGED],
@@ -171,10 +166,7 @@ export default function TvControlPage() {
 
   if (!canControl) return <AccessDenied ask={t("tvControlDeniedDesc")} />;
 
-  // A "live" draft can drift from the broadcast payload without the mode
-  // itself changing (an operator hides a block, retargets the timer, …) — the
-  // comparison has to reach into the payload, not just the mode name, or the
-  // page silently looks up to date while an edited draft sits unpublished.
+  // The payload can drift without the mode changing, so compare both.
   const isDraftUnbroadcast = current
     ? current.mode !== mode ||
       (mode === "live" &&
@@ -297,14 +289,13 @@ export default function TvControlPage() {
                       src="/tv"
                       title={t("liveTvPreview")}
                       className="h-full w-full"
-                      // The public TV page has no interactive controls; this is a read-only mirror.
                       sandbox="allow-scripts allow-same-origin"
                     />
                   </div>
                 )}
               </div>
             </LaneSection>
-            {/* "live" is only a placeholder until the stored mode arrives, so its settings wait for it (H72). */}
+            {/* "live" is a placeholder until the stored mode arrives (H72). */}
             {current !== null && mode === "live" && (
               <LaneSection title={t("modeLive")}>
                 <div className="grid gap-(--page-section-gap) pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">

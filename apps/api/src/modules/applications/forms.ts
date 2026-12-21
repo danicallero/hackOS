@@ -10,11 +10,7 @@ import type { FormSection, TemplateField } from "./schemas.js";
 
 import type { ApplicationRow } from "./types.js";
 
-/**
- * Persist an explicit minimizing policy for every field.  The field schema is
- * intentionally open to future retention modes, but this service only copies
- * values whose submitted definition says `anonymous_audit`.
- */
+/** Only values whose submitted definition says `anonymous_audit` are retained. */
 export function normalizeTemplateForStorage(template: TemplateField[]): TemplateField[] {
   return template.map((field) => ({
     ...field,
@@ -22,7 +18,7 @@ export function normalizeTemplateForStorage(template: TemplateField[]): Template
   }));
 }
 
-/** Configuration-only summary for audit history; never includes response values. */
+/** Never includes response values. */
 export function anonymousRetentionConfiguration(template: TemplateField[]) {
   return normalizeTemplateForStorage(template)
     .filter((field) => field.retention_mode === "anonymous_audit")
@@ -41,10 +37,9 @@ export interface ApplicationFormVersion {
   sections: FormSection[];
 }
 
-/** Return the current immutable form version, creating it only for a newly
- * created form whose initial snapshot has not been inserted yet. Responses
- * must always point at their own version; callers never repair an existing
- * response against the mutable form. */
+/**
+ * Responses point at their own immutable version; callers never repair one against the mutable form.
+ */
 export async function ensureApplicationFormVersion(
   client: pg.PoolClient,
   app: Pick<ApplicationRow, "id" | "template" | "sections" | "current_form_version">,
@@ -82,8 +77,6 @@ export async function ensureApplicationFormVersion(
   return rows[0];
 }
 
-// ── loaders ──────────────────────────────────────────────────────────────────
-
 async function getApplication(db: Queryable, id: number): Promise<ApplicationRow | undefined> {
   const { rows } = await db.query(
     `SELECT * FROM applications WHERE id = $1 AND event_key = current_edition()`,
@@ -98,20 +91,16 @@ export async function requireApplication(db: Queryable, id: number): Promise<App
   return app;
 }
 
-/** Open for a NEW draft (H11) = past open_at, before close_at (close optional). */
+/** H11: applies to a new draft. */
 export function isWindowOpen(app: ApplicationRow, now = new Date()): boolean {
   if (app.open_at && app.open_at > now) return false;
   if (app.close_at && app.close_at <= now) return false;
   return true;
 }
 
-// ── template / response validation (H12) ─────────────────────────────────────
+// H12
 
-/**
- * Pull the national-ID answer out of a response object regardless of the exact
- * key casing the form template used ("dni", "DNI", "Dni"…). Returns a trimmed
- * string, or null when absent/blank so a COALESCE keeps the prior value.
- */
+/** Templates differ in key casing; null keeps the prior value through COALESCE. */
 export function extractDni(responses: Record<string, unknown>): string | null {
   for (const [key, value] of Object.entries(responses)) {
     if (key.toLowerCase() !== "dni") continue;
@@ -121,9 +110,8 @@ export function extractDni(responses: Record<string, unknown>): string | null {
 }
 
 /**
- * Dietary answers are validated with the rest of the form, then persisted only
- * on the user row. Drafts may temporarily contain them so applicants can resume
- * before submit, but no submitted/staff-edited response JSON may retain a copy.
+ * Drafts may hold dietary answers so applicants can resume, but no submitted or staff-edited
+ * response JSON may keep a copy: they live on the user row.
  */
 export function stripDietaryResponses(responses: Record<string, unknown>): Record<string, unknown> {
   const sanitized = { ...responses };
@@ -132,7 +120,7 @@ export function stripDietaryResponses(responses: Record<string, unknown>): Recor
   return sanitized;
 }
 
-/** The event's configured shirt-size options (H12) — same source every picker in the app reads from. */
+/** H12 */
 async function readShirtSizes(): Promise<string[]> {
   const { rows } = await pool.query(`SELECT shirt_sizes FROM event_config WHERE id = 1`);
   return rows[0]?.shirt_sizes ?? ["XS", "S", "M", "L", "XL", "XXL"];
@@ -148,7 +136,6 @@ function shirtSizeField(sizes: string[]): TemplateField {
   };
 }
 
-/** If the application asks for a shirt size, append the field to the template. */
 async function augmentTemplate(
   askShirtSize: boolean,
   template: TemplateField[],
@@ -165,11 +152,6 @@ const FOOD_NOTES_FIELD: TemplateField = {
   required: false,
 };
 
-/**
- * Enrich the template with dynamically-loaded fields (food intolerances) when
- * the application asks for them. Async because it queries the DB for the
- * current set of food-intolerance options.
- */
 export async function enrichTemplate(
   app: Pick<ApplicationRow, "ask_shirt_size" | "ask_food_intolerances">,
   template: TemplateField[],
@@ -200,7 +182,7 @@ export async function enrichTemplate(
   return enriched;
 }
 
-// ── privacy notice (H12) ─────────────────────────────────────────────────────
+// H12
 
 const PRIVACY_NOTICE_EN =
   "Your dietary restrictions are stored only to plan meals for participants who confirm their spot.";
@@ -215,18 +197,12 @@ export function privacyNotice(language: string | null | undefined): string {
   return PRIVACY_NOTICE[language ?? "en"] ?? PRIVACY_NOTICE_EN;
 }
 
-// ── invited-participant check (E) ───────────────────────────────────────────
-
 /**
- * Check whether a user was invited as a participant to ONE edition
- * (kind=participant account_claim). Invited participants bypass the
- * application window (both to write — H10 — and to read/discover a closed
- * form, H10 gap) and auto-confirm on submit. The invite is not global: it
- * counts only for `eventKey` (default: the viewed edition), so a past
- * edition's invitee goes through review and capacity in the next one. The
- * claim token carries no edition, so it is attributed by the invite-sourced
- * role the redemption assigned in that edition, or — for a roleless invite —
- * by being redeemed while that edition existed and was not yet closed.
+ * Invited participants bypass the application window, to write (H10) and to read a closed form, and
+ * auto-confirm on submit. An invite counts only for `eventKey`, so a past edition's invitee goes
+ * through review in the next one. The claim token carries no edition: it is attributed by the
+ * invite-sourced role assigned in that edition or, for a roleless invite, by being redeemed while
+ * that edition existed and was not closed.
  */
 export async function isInvitedParticipant(
   client: Queryable,

@@ -29,11 +29,7 @@ function linkErrorText(error: ApiError, t: Translate): string {
   return t("couldNotLinkAccount");
 }
 
-/**
- * An invite opened while signed in: use it on this account, or, for a reusable
- * link, create another. An email-bound invite for a different address only
- * offers sign-out to the invited one (H9, H10).
- */
+/** H9, H10 */
 export function LinkInvite({
   lookup,
   me,
@@ -87,7 +83,7 @@ export function LinkInvite({
           { token, ...(shirtSize !== NO_SHIRT_SIZE ? { shirtSize } : {}) },
         );
         await refresh();
-        // H9, H44: the invite has done its job, so Back must not return to it.
+        // H9, H44: the invite is used up, so Back must not return to it.
         if (enterpriseId === null) {
           router.replace(destinationForKind(lookup.kind));
           return;

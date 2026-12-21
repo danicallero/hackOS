@@ -1,3 +1,4 @@
+import { type ActivityKind, toActivityKind } from "@hackos/shared/activity-kinds";
 import {
   ACCREDITATION_LIVE_ACTIVITY_SUBJECT,
   type AccreditationLiveProps,
@@ -49,11 +50,8 @@ export interface RunningActivity {
 export interface ReconcilePlan {
   start: DesiredActivity[];
   update: { id: string; desired: DesiredActivity }[];
-  /** Surfaces the server no longer lists. */
   end: RunningActivity[];
-  /** Pairings for running surfaces whose subject was unknown until now. */
   adopt: { id: string; subject: string }[];
-  /** Surfaces the person swiped away although the server still lists them, with their phase. */
   dismissed: { key: string; phase: string }[];
 }
 
@@ -159,9 +157,7 @@ export function planReconcile(
   running: RunningActivity[],
   memory: {
     signatures: ReadonlyMap<string, string>;
-    /** Key → phase at the moment the person dismissed it. */
     dismissed: ReadonlyMap<string, string>;
-    /** Keys that had a running surface at the previous reconcile. */
     previouslyRunning: ReadonlySet<string>;
   },
 ): ReconcilePlan {
@@ -262,7 +258,6 @@ export function nextPhaseBoundary(desired: DesiredActivity[], now: number): numb
           ? [props.endsAt]
           : [];
     for (const iso of instants) consider(Date.parse(iso));
-    // The countdown shown runs to the start while upcoming, else to the end.
     if (props.kind === "activity" || props.kind === "attendee_activity") {
       const start = Date.parse(props.startsAt);
       const target = now < start ? props.startsAt : props.endsAt;
@@ -276,12 +271,6 @@ export function nextPhaseBoundary(desired: DesiredActivity[], now: number): numb
   return next;
 }
 
-// ─── Android Live Updates ────────────────────────────────────────────────
-
-/**
- * Notification identity: `queue:judging`, else the subject itself
- * (`activity:12`, `schedule:21`, `deadline`, `accreditation`).
- */
 export function androidLiveUpdateId(kind: LiveActivityKind, subject: string): string {
   return kind === "queue" ? liveActivityKey(kind, subject) : subject;
 }
@@ -317,7 +306,6 @@ function clamp01(value: number): number {
   return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;
 }
 
-/** "142" + "Served" → "142 served": a value followed by its (en/es/gl) label. */
 function counted(count: number | string, label: string | undefined): string | null {
   if (!label) return null;
   return `${count} ${label.charAt(0).toLocaleLowerCase()}${label.slice(1)}`;
@@ -408,7 +396,6 @@ function queueProgress(props: QueueLiveProps): LiveUpdateProgress {
   };
 }
 
-/** A single stage from 0 to 1, e.g. the served share or the elapsed time. */
 function shareProgress(
   fraction: number,
   tracker: LiveUpdateGlyph,
@@ -423,14 +410,12 @@ function shareProgress(
   };
 }
 
-/** Elapsed share of [start, end] at `now`, or null without a valid window. */
 function elapsedShare(start: number, end: number, now: number): number | null {
   return Number.isFinite(start) && Number.isFinite(end) && end > start
     ? clamp01((now - start) / (end - start))
     : null;
 }
 
-/** An instant still worth counting down to, or null. */
 function futureInstant(iso: string | null | undefined, now: number): number | null {
   const at = iso ? Date.parse(iso) : Number.NaN;
   return Number.isFinite(at) && at > now ? at : null;
@@ -523,18 +508,28 @@ function queueSpec(props: QueueLiveProps, previousPhase: string | null): LiveUpd
   };
 }
 
-function activityGlyph(category: string): LiveUpdateGlyph {
-  if (category === "meal") return "meal";
-  if (category === "talk" || category === "workshop") return "mic";
-  if (category === "ceremony") return "star";
-  return "people";
+/** H26: keyed by the shared table, so a new kind does not compile without a glyph. */
+export const ACTIVITY_KIND_GLYPHS: Record<ActivityKind, LiveUpdateGlyph> = {
+  activity: "sparkles",
+  meal: "meal",
+  games: "games",
+  workshop: "workshop",
+  talk: "mic",
+  ceremony: "star",
+  deadline: "flag",
+  other: "calendar",
+};
+
+function activityGlyph(category: string, unknown: LiveUpdateGlyph): LiveUpdateGlyph {
+  const kind = toActivityKind(category);
+  return kind ? ACTIVITY_KIND_GLYPHS[kind] : unknown;
 }
 
 function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
   const { labels } = props;
   const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
-  const icon = activityGlyph(props.category);
+  const icon = activityGlyph(props.category, "people");
   const base = {
     id: androidLiveUpdateId("activity", activityLiveActivitySubject(props.activityId)),
     url: props.url,
@@ -593,14 +588,6 @@ function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
   };
 }
 
-/** Mirrors the iOS attendee widget's symbols (`ActivityKind.symbol`). */
-function attendeeGlyph(category: string): LiveUpdateGlyph {
-  if (category === "deadline") return "flag";
-  if (category === "activity") return "sparkles";
-  if (["meal", "talk", "workshop", "ceremony"].includes(category)) return activityGlyph(category);
-  return "calendar";
-}
-
 /**
  * H59 attendee activity: upcoming counts down to the start, live ("Live ·
  * name") to the end with the elapsed time as the track. No action: the whole
@@ -611,7 +598,7 @@ function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdate
   const live = props.phase === "live";
   const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
   const where = props.location ? `${when} · ${props.location}` : when;
-  const icon = attendeeGlyph(props.category);
+  const icon = activityGlyph(props.category, "calendar");
   const caption = (live ? labels.endsIn : labels.startsIn) ?? null;
   const nowLabel = live ? labels.live || labels.now || null : null;
   const title = nowLabel ? `${nowLabel} · ${props.name}` : props.name;
@@ -742,7 +729,6 @@ function accreditationSpec(props: AccreditationLiveProps): LiveUpdateSpec {
     tone: "accent",
     icon: "badge",
     alert: false,
-    // "412/600 accredited" with 412 bold; "+23 last 10 min · 380 inside".
     title: counted(ratio, labels.accredited) ?? ratio,
     emphasis: String(accredited),
     text:
@@ -829,8 +815,6 @@ export function parseAndroidLiveUpdateMessage(
   }
   return null;
 }
-
-// ─── Deep links ──────────────────────────────────────────────────────────
 
 /**
  * `hackos://scan?activity=<id>` (the staff Live Activity's tap target and its

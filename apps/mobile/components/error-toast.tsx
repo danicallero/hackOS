@@ -25,7 +25,6 @@ const VISIBLE_WITH_ACTION_MS = 8000;
 const DISMISS_DISTANCE = 24;
 const DISMISS_VELOCITY = -400;
 
-/** A failure to put right: it announces itself, covers the header and leaves on its own. */
 export interface FormError {
   message: string;
   onRetry?: () => void;
@@ -37,7 +36,6 @@ export function ErrorToast({
   top,
   testID,
 }: {
-  /** A new object restarts the countdown, also for the same message. */
   error: FormError;
   onDismiss: () => void;
   top: number;

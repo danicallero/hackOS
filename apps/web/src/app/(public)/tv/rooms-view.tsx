@@ -14,14 +14,12 @@ import { RotationProgress } from "./rotation-progress";
 import { TV_TONE, type TvTone } from "./tv-blocks";
 import { TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 
-/** A page holds at most this many rooms: past it, cards would drop under a readable size. */
+/** Past this, cards drop under a readable size. */
 export const ROOMS_PER_PAGE = 15;
 const PAGE_MS = 15_000;
-/** Ink between the rooms of one queue; the queues themselves sit on cream, so each reads as its own dark block. */
 const SEAM = "gap-[0.3em]";
-/** Between queues the seam is heavier, so a shared queue reads as one block. */
 const GROUP_SEAM = "gap-[1em]";
-/** Rooms of one queue use the same column gap as queues, so columns line up across rows. */
+/** Same column gap as between queues, so columns line up across rows. */
 const ROOM_SEAM = "gap-x-[0.8em] gap-y-[0.8em]";
 
 export interface RoomGroup {
@@ -30,10 +28,9 @@ export interface RoomGroup {
   rooms: RoomView[];
 }
 
-/** Rooms working the same queue collapse into one group; a room with no queue
- * is its own single-room group. The key is the queue group, not the challenge:
- * rooms serving a shared queue are one block even though several challenges
- * feed it (H46). */
+/**
+ * H46: keyed by queue group, not challenge, because several challenges can feed one shared queue.
+ */
 export function groupRoomsByQueue(rooms: RoomView[]): RoomGroup[] {
   const order: string[] = [];
   const groups = new Map<string, RoomGroup>();
@@ -50,7 +47,7 @@ export function groupRoomsByQueue(rooms: RoomView[]): RoomGroup[] {
   return order.map((key) => groups.get(key) as RoomGroup);
 }
 
-/** Pages of whole groups: a shared queue is never split across two pages. */
+/** A shared queue is never split across pages. */
 export function paginateGroups(groups: RoomGroup[], perPage = ROOMS_PER_PAGE): RoomGroup[][] {
   const pages: RoomGroup[][] = [];
   let current: RoomGroup[] = [];
@@ -69,14 +66,10 @@ export function paginateGroups(groups: RoomGroup[], perPage = ROOMS_PER_PAGE): R
   return pages;
 }
 
-/** The widest shared queue a row is sized for: the general challenge runs on five rooms. */
+/** The general challenge runs on five rooms. */
 const MAX_GROUP_COLUMNS = 5;
 
-/**
- * Outer columns by rooms on the page, fixed so the card size is predictable at
- * 1080p, and never fewer than the rooms of the largest shared queue, so that
- * queue stays one row instead of wrapping.
- */
+/** Never fewer columns than the largest shared queue, so it stays on one row. */
 export function roomColumns(roomCount: number, portrait: boolean, largestGroup = 1): number {
   const byCount = portrait
     ? roomCount <= 6
@@ -92,7 +85,7 @@ export function roomColumns(roomCount: number, portrait: boolean, largestGroup =
   return portrait ? byCount : Math.max(byCount, Math.min(MAX_GROUP_COLUMNS, largestGroup));
 }
 
-/** True for `ms` after `value` changes (never on first render): drives the wash on a changed block. */
+/** Never true on first render. */
 function useChangeFlash(value: string | number | null, ms = 2400): boolean {
   const previous = useRef(value);
   const [flash, setFlash] = useState(false);
@@ -106,7 +99,6 @@ function useChangeFlash(value: string | number | null, ms = 2400): boolean {
   return flash;
 }
 
-/** A flat block that washes in cream when its content just changed. */
 function Block({
   tone,
   changeKey,
@@ -138,13 +130,9 @@ function Block({
   );
 }
 
-/** Teams on the door list at once; more are summarised as "+n" so the block keeps its height. */
+/** The rest show as "+n" so the block keeps its height. */
 const DOOR_NAMES = 5;
 
-/**
- * One room, in the order a team walks up to it: the room's name with the team
- * inside beside it, then who must be at the door (the point of the wall).
- */
 function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: Translate }) {
   const paused = Boolean(room.state?.is_paused);
   const inside = room.active;
@@ -218,11 +206,6 @@ function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: T
   );
 }
 
-/**
- * One queue: its challenge once across the top, its rooms side by side, the
- * shared "next in queue" once across the bottom. A single room is the same
- * block with one cell, so multi-room and single-room challenges read alike.
- */
 function GroupBlock({
   group,
   columns,
@@ -294,7 +277,6 @@ function GroupBlock({
   );
 }
 
-/** Page markers: one square per page, the current one red. */
 function PageMarks({ count, current }: { count: number; current: number }) {
   return (
     <div className="flex shrink-0 justify-end gap-[0.4em] bg-(--brand-ink) px-[1.1em] pt-0 pb-[0.6em]">
@@ -312,11 +294,7 @@ function PageMarks({ count, current }: { count: number; current: number }) {
   );
 }
 
-/**
- * The judging rooms wall (H41): a fixed grid by room count, whole queues kept
- * together, and pages instead of shrinking when there are more rooms than
- * a readable card allows.
- */
+/** H41: pages instead of shrinking cards below readable size. */
 export function RoomsView({
   rooms,
   event,

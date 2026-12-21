@@ -2,8 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { EVENTS } from "../../packages/shared/src/events";
 import { expect, shellUser, test } from "./fixtures";
 
-// H24/H27: current occupancy and historical servings are separate populations;
-// application (scope) charts belong to Before only.
+// H24/H27: occupancy and servings are separate populations; application charts belong to Before.
 test("application charts stay in Before while During shows live meal coverage", async ({
   page,
 }, testInfo) => {

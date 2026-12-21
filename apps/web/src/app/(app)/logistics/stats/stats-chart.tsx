@@ -38,9 +38,8 @@ export interface StatsChartDatum {
   label: string;
   n: number;
   daily?: number;
-  /** Flow only: a stable palette slot, so a part keeps its colour as the ranking moves. */
+  /** Flow only: a part keeps its colour as the ranking moves. */
   colorIndex?: number;
-  /** Optional series name for a shared tooltip/data key. */
   series?: string;
 }
 
@@ -83,7 +82,6 @@ echarts.use([
   TooltipComponent,
 ]);
 
-/** The chart's series, which are shown, and how to toggle one. */
 export interface ChartLegend {
   names: string[];
   selected: Record<string, boolean>;
@@ -103,11 +101,9 @@ export function StatsChart({
   type: PlotChartType;
   title: string;
   height?: number | string;
-  /** A line between the chart and its data, e.g. what the chart leaves out. */
   note?: React.ReactNode;
-  /** Off when the figures beside the chart already name each colour. */
   legend?: boolean;
-  /** Receives the series the reader can show or hide, so a menu can offer them by keyboard. */
+  /** Lets a menu offer the series by keyboard. */
   onLegendChange?: (legend: ChartLegend) => void;
 }) {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -236,7 +232,6 @@ export function StatsChart({
         />
       </div>
       {note}
-      {/* The plotted values for assistive technology; the chart itself is an image. */}
       <ul aria-label={title} className="sr-only">
         {data.map((row) => (
           <li key={`${row.series ?? ""}:${row.label}`}>
@@ -363,7 +358,7 @@ function createStatsChartOption(
         type: "line",
         axis: type === "bar" ? "y" : "x",
         snap: true,
-        // Bars and lines use z=2 and z=3; keep the cursor guide behind them.
+        // Behind bars and lines (z 2 and 3).
         z: 1,
         triggerEmphasis: false,
         animation: false,
@@ -484,7 +479,7 @@ function createStatsChartOption(
     const seriesOrder = [...new Set(data.map((row) => row.series ?? ""))];
     return {
       ...common,
-      // Each bar is named on its axis, so a legend would only repeat those names.
+      // The axis already names each bar.
       legend: { ...common.legend, show: false },
       aria: { enabled: true, description: title, decal: { show: seriesOrder.length > 1 } },
       grid: { left: 0, right: 40, top: 4, bottom: 4, containLabel: true },
@@ -493,7 +488,6 @@ function createStatsChartOption(
         min: 0,
         max: ({ max }) => Math.max(1, Math.ceil(max)),
         minInterval: 1,
-        // Every bar carries its value, so the value axis would only take room.
         axisLabel: { show: false },
         axisLine: { show: false },
         axisTick: { show: false },
@@ -546,7 +540,6 @@ function createStatsChartOption(
 
   return {
     ...common,
-    // One series: the panel title already names it.
     legend: {
       ...common.legend,
       show: seriesNames.length > 1,

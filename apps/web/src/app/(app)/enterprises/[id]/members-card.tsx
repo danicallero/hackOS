@@ -1,7 +1,6 @@
 "use client";
 
-// Everyone tied to a company (H43, H46). People linked from outside the company
-// are listed so they can be removed; the UI does not create those links.
+// H43, H46: the UI removes outside links but never creates them.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -31,7 +30,6 @@ interface Person {
   name: string | null;
   surname: string | null;
   email: string;
-  /** Linked to the company without belonging to it. */
   external: boolean;
 }
 
@@ -45,7 +43,6 @@ export function MembersCard({
   representativeLimit,
 }: {
   enterpriseId: number;
-  /** `sponsors:manage`: without it, only outside people can be removed. */
   canManage: boolean;
   /** H43: null is unlimited. */
   representativeLimit: number | null;

@@ -34,19 +34,9 @@ import { WifiQr } from "./wifi-qr";
 
 export { EmbeddedAnnouncement };
 
-/**
- * The everyday screen (H42): one view combining the countdown, what's coming
- * up, who's sponsoring and how to get online — so the wall says something
- * useful for the 90% of the event that isn't judging, with nobody switching
- * modes. Each block is individually toggleable from the TV control page; a
- * hidden block gives its space to the others rather than leaving a hole.
- */
+/** H42 */
 
-/**
- * Rows grow into the space the block has, between these bounds: below the
- * floor they crowd, above the ceiling a tall portrait screen turns six
- * activities into six widely-spaced islands.
- */
+/** Below the floor rows crowd; above the ceiling a portrait screen spreads them into islands. */
 const SCHEDULE_ROW_MIN_EM = 3.6;
 const SCHEDULE_ROW_MAX_EM = 5.5;
 
@@ -63,19 +53,17 @@ export function ScheduleBlock({
   schedule: PublicScheduleItem[];
   visible: number;
   timezone: string;
-  /** Landscape gives the agenda the leftover height; portrait gives it to the sponsors. */
   grow: boolean;
-  /** The dedicated schedule screen is read from further away than the live column. */
+  /** Read from further away than the live column. */
   large?: boolean;
-  /** A dedicated schedule screen already names itself in the shared top bar. */
+  /** The top bar already names a dedicated schedule screen. */
   showHeading?: boolean;
 }) {
   const { language, t } = useLocale();
   const now = useNow(SCHEDULE_TICK_MS);
 
-  // Rows split whatever height the block ends up with, so the agenda fills the
-  // screen instead of stacking fixed-height rows above a void — and the scroll
-  // offset stays exact arithmetic (rowHeight x index), no per-row measuring.
+  // Equal computed row heights fill the block and keep the scroll offset exact without measuring
+  // rows.
   const viewportRef = useRef<HTMLDivElement>(null);
   const [rowHeight, setRowHeight] = useState(0);
   useLayoutEffect(() => {
@@ -123,8 +111,7 @@ export function ScheduleBlock({
           className={cn("min-h-0 overflow-hidden", grow && "flex-1")}
           style={grow ? undefined : { height: `${visible * SCHEDULE_ROW_MAX_EM}em` }}
         >
-          {/* Scrolls itself to whatever hasn't finished yet — nobody can
-              scroll a TV, and "what's next" is the only reason to look. */}
+          {/* Nobody can scroll a TV, so it scrolls itself to what has not finished. */}
           <ol
             className="transition-transform duration-(--motion-base) ease-(--ease-out)"
             style={{ transform: `translateY(-${startIndex * rowHeight}px)` }}
@@ -193,7 +180,7 @@ export function ScheduleBlock({
   );
 }
 
-/** Share of the hacking window already gone, null when there is no window to measure. */
+/** Null when there is no window to measure. */
 function hackingProgress(event: PublicEvent | null, now: number): number | null {
   const start = event?.hackingStartsAt ? Date.parse(event.hackingStartsAt) : null;
   const end = event?.hackingEndsAt ? Date.parse(event.hackingEndsAt) : null;
@@ -205,11 +192,7 @@ const SEGMENTS = 24;
 
 const SEGMENT_SIZE = "0.8em";
 
-/**
- * Squares that fill as the window passes. The red one is a separate marker: it
- * slides to the next square with an arc and then keeps bobbing, so the wall
- * shows time moving even between jumps.
- */
+/** The red marker keeps moving so the wall shows time passing between jumps. */
 function SegmentBar({ progress, label }: { progress: number; label: string }) {
   const current = Math.min(SEGMENTS - 1, Math.floor(progress * SEGMENTS));
   return (
@@ -245,10 +228,6 @@ function SegmentBar({ progress, label }: { progress: number; label: string }) {
   );
 }
 
-/**
- * The hacking countdown, living in the top bar: the label small above the
- * digits and a progress bar along the bottom edge of the block.
- */
 export function CountdownHeader({
   config,
   event,
@@ -287,13 +266,12 @@ export function CountdownHeader({
   );
 }
 
-/** Pixels per second the sponsor strip travels, in em so it scales with the wall. */
+/** In em so the speed scales with the wall. */
 const TICKER_EM_PER_SECOND = 2.5;
 const TICKER_ITEM_EM = 13;
-/** Enough copies per half that the strip always covers a wide wall, whatever the sponsor count. */
+/** Enough copies per half to cover a wide wall with few sponsors. */
 const TICKER_MIN_ITEMS = 12;
 
-/** Sponsor logos on an ink strip, all drawn solid white, passing continuously. */
 export function SponsorStrip({
   sponsors,
   compact = false,
@@ -365,8 +343,6 @@ export function WifiBlock({
     <div
       className={cn(TV_TONE.ink, "flex shrink-0 items-stretch gap-[1.2em] px-[1.4em] py-[0.4em]")}
     >
-      {/* Network on top, password below, the join code in the corner: the
-          credentials are the one thing every attendee needs from the wall. */}
       <div className="flex min-w-0 flex-col justify-between gap-[0.4em]">
         <p className="text-[1.3em] font-bold whitespace-nowrap">{wifi.ssid}</p>
         {showPassword && wifi.password && (
@@ -380,11 +356,7 @@ export function WifiBlock({
 
 const STAGE_MS = 14_000;
 
-/**
- * The live wall's changing middle: the graph and the pulse take turns on the
- * wall clock while the KPIs, the side column and the footer stay put, so the screen keeps moving
- * without ever losing its anchors. Views with no data are skipped.
- */
+/** Views with no data are skipped. */
 function LiveStage({ invalidation, pulse }: { invalidation: number; pulse: React.ReactNode }) {
   const { data } = useTvConnections(invalidation);
   const views = useMemo(() => {
@@ -415,7 +387,6 @@ function LiveStage({ invalidation, pulse }: { invalidation: number; pulse: React
   );
 }
 
-/** The programme under the same ink heading the project ranking uses, so the column reads as one. */
 export function ScheduleColumn({
   schedule,
   visible,
@@ -462,9 +433,8 @@ export function LiveScreen({
   sponsors: PublicSponsor[];
   venue: TvVenueConfig | null;
   announcement?: PublicAnnouncement;
-  /** Bumped by the public TV stream; refreshes the pulse, the ranking and the graph. */
+  /** Bumped by the public TV stream. */
   invalidation?: number;
-  /** See `TvScreen`'s `fill` prop — used by the TV control page's draft preview. */
   fill?: boolean;
 }) {
   const { t, language } = useLocale();

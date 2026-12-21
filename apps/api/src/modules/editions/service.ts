@@ -23,18 +23,9 @@ import {
 import type { QueueEntryRow } from "../queue/types.js";
 
 /**
- * Edition lifecycle (docs/multi-edition-plan.md §3-§4, H53 audit).
- *
- *   draft --activate--> active --close--> closed --reopen--> active
- *
- * `event_config` keeps the live settings of the current edition; activating
- * another edition snapshots them on the previous edition and restores saved
- * windows and onboarding, or starts a new edition with empty values. People's data is never
- * copied. Closing is one transaction: project drafts become not_submitted,
- * pending queue entries are canceled (not evaluated), open/claimed help
- * requests are canceled, help windows end, judging sessions end and pending
- * announcement and pre-event notifications are dropped — nobody is notified.
- * Reopening only restores the ability to edit.
+ * docs/multi-edition-plan.md §3-§4, H53. `event_config` holds the current edition's live settings,
+ * so activation snapshots and restores them. People's data is never copied, and closing notifies
+ * nobody.
  */
 
 interface EditionRow {
@@ -62,7 +53,6 @@ function toSummary(row: EditionRow): EditionSummary {
 
 const NEWEST_FIRST = "ORDER BY e.starts_at DESC NULLS LAST, e.created_at DESC, e.event_key";
 
-/** Every edition, for the organizers' edition management (event:manage). */
 export async function listEditions(db: Queryable = pool): Promise<EditionSummary[]> {
   const { rows } = await db.query<EditionRow>(
     `SELECT ${EDITION_COLUMNS} FROM editions e ${NEWEST_FIRST}`,
@@ -70,11 +60,7 @@ export async function listEditions(db: Queryable = pool): Promise<EditionSummary
   return rows.map(toSummary);
 }
 
-/**
- * Editions the user may view: the current one (someone without a role there
- * is an applicant), every published edition they took part in (roles,
- * applications, enterprise membership) and, for the global superadmin, all.
- */
+/** Someone without a role in the current edition is an applicant, so it is always listed. */
 export async function myEditions(userId: number): Promise<MyEditionsResponse> {
   const { rows } = await pool.query<EditionRow>(
     `SELECT ${EDITION_COLUMNS}
@@ -109,15 +95,17 @@ async function readEdition(client: Queryable, eventKey: string): Promise<Edition
   return toSummary(rows[0] as EditionRow);
 }
 
-function announce(edition: EditionSummary): Promise<unknown> {
-  // Session facts (capabilities, read-only state) change for everyone viewing it.
-  return Promise.all([
-    broadcast(SSE_TOPICS.IDENTITY, EVENTS.EDITION_CHANGED, {
-      eventKey: edition.eventKey,
-      status: edition.status,
-    }),
-    broadcast(SSE_TOPICS.IDENTITY, EVENTS.DOMAIN_CHANGED, {}),
-  ]).catch(() => undefined);
+function announce(edition: EditionSummary): Promise<void> {
+  // Capabilities and read-only state change for everyone viewing it.
+  return afterCommit(`announce edition ${edition.eventKey}`, () =>
+    Promise.all([
+      broadcast(SSE_TOPICS.IDENTITY, EVENTS.EDITION_CHANGED, {
+        eventKey: edition.eventKey,
+        status: edition.status,
+      }),
+      broadcast(SSE_TOPICS.IDENTITY, EVENTS.DOMAIN_CHANGED, {}),
+    ]),
+  );
 }
 
 export interface EditionInput {
@@ -138,7 +126,6 @@ function assertWindow(startsAt: Date | string | null, endsAt: Date | string | nu
   }
 }
 
-/** Create a draft edition. Nothing is copied: enterprises, stands, challenges start empty. */
 export async function createEdition(actorId: number, input: EditionInput): Promise<EditionSummary> {
   assertWindow(input.startsAt ?? null, input.endsAt ?? null);
   const created = await withTransaction(async (client) => {
@@ -175,8 +162,8 @@ export interface EditionPatch {
 }
 
 /**
- * Rename or re-date an edition. The current edition's name and dates live in
- * event_config (event settings) and are mirrored to the catalog by trigger.
+ * The current edition's name and dates live in event_config and are mirrored to the catalog by
+ * trigger.
  */
 export async function updateEdition(
   actorId: number,
@@ -252,10 +239,7 @@ async function readEventIdentity(client: pg.PoolClient): Promise<EventIdentity |
   return rows[0] ?? null;
 }
 
-/**
- * Make `eventKey` the current edition inside an open transaction (also used
- * by the legacy `eventKey` field of PUT /api/event). Idempotent.
- */
+/** Idempotent. Also used by the legacy `eventKey` field of PUT /api/event. */
 export async function activateEditionInTransaction(
   client: pg.PoolClient,
   actorId: number | null,
@@ -278,15 +262,14 @@ export async function activateEditionInTransaction(
   }
   await client.query("UPDATE editions SET status = 'active' WHERE event_key = $1", [eventKey]);
   if (previous !== null && previous !== eventKey) {
-    // History only: the Wi-Fi password is a credential and is not kept.
+    // The Wi-Fi password is a credential, so it is not kept in history.
     await client.query(
       `UPDATE editions
           SET settings_snapshot = (SELECT to_jsonb(ec) - 'wifi_password' FROM event_config ec WHERE ec.id = 1)
         WHERE event_key = $1`,
       [previous],
     );
-    // H53: restore returning editions; only new editions start with empty timing and onboarding
-    // (RSVP settings and forms are keyed by edition already).
+    // H53: RSVP settings and forms need no restore because they are keyed by edition.
     await client.query(
       `UPDATE event_config
           SET event_key = $1, name = $2, event_starts_at = $3, event_ends_at = $4,
@@ -339,10 +322,8 @@ export interface ClosingEffects {
 }
 
 /**
- * Close an edition: it becomes read-only and its live processes stop. All
- * effects run in one transaction before the status flips, so the edition
- * write guard still allows them; none of them enqueues a notification.
- * Idempotent: closing a closed edition changes nothing.
+ * Effects run before the status flips, so the edition write guard still allows them. None of them
+ * enqueues a notification. Idempotent.
  */
 export async function closeEdition(
   actorId: number,
@@ -377,7 +358,7 @@ export async function closeEdition(
   });
   if (result.touched) await announceClosingEffects(result.touched);
   if (result.effects) {
-    // H19/H38: running Live Activities have to end now.
+    // H19/H38
     await requestLiveActivitySync();
     await announce(result.edition);
   }
@@ -390,12 +371,7 @@ interface ClosingTouched {
   requests: { id: number; userIds: number[] }[];
 }
 
-/**
- * Realtime echo of the closing effects (H29-H40, H64-H66): the same events the
- * queue and help desk modules emit for a single cancel or pause, once per
- * affected entry, room and request. Best-effort and after commit; the history
- * rows are already written, and no participant notification is sent.
- */
+/** H29-H40, H64-H66: realtime only, after commit; no participant notification is sent. */
 async function announceClosingEffects(touched: ClosingTouched): Promise<void> {
   await afterCommit("edition close broadcasts", async () => {
     if (touched.entryIds.length > 0) {
@@ -439,8 +415,7 @@ async function announceClosingEffects(touched: ClosingTouched): Promise<void> {
   });
 }
 
-// H29-H40: pending teams are not evaluated (the same terminal state a queue
-// clear uses); one history row per entry, no team notification.
+// H29-H40
 async function cancelPendingQueue(client: pg.PoolClient, actorId: number, eventKey: string) {
   const queue = await client.query<{ id: number; previous: string }>(
     `WITH pending AS (
@@ -468,7 +443,7 @@ async function cancelPendingQueue(client: pg.PoolClient, actorId: number, eventK
   return queue.rows;
 }
 
-// H64-H66: the event is over; open and claimed requests will not be served.
+// H64-H66
 async function cancelOpenHelpRequests(client: pg.PoolClient, eventKey: string) {
   const requests = await client.query<{
     id: number;
@@ -489,7 +464,6 @@ async function cancelOpenHelpRequests(client: pg.PoolClient, eventKey: string) {
   return { requests, recipients };
 }
 
-/** Closes what is running now and removes what had not started, for one table. */
 async function endWindowsAndDropFuture(
   client: pg.PoolClient,
   table: "helpdesk_open_windows" | "helper_availability",
@@ -534,7 +508,7 @@ async function applyClosingEffects(
   actorId: number,
   eventKey: string,
 ): Promise<{ effects: ClosingEffects; touched: ClosingTouched }> {
-  // H20: drafts that were never submitted stay as not submitted.
+  // H20
   const projects = await client.query(
     `UPDATE repos SET submission_status = 'not_submitted'
       WHERE event_key = $1 AND submission_status = 'draft'`,
@@ -560,7 +534,7 @@ async function applyClosingEffects(
   );
   await client.query("UPDATE rooms SET status = 'paused' WHERE event_key = $1", [eventKey]);
   const { requests, recipients } = await cancelOpenHelpRequests(client, eventKey);
-  // H62/H67: help windows and helper availability end now; future ones go.
+  // H62/H67
   const helpWindowsClosed = await endWindowsAndDropFuture(
     client,
     "helpdesk_open_windows",
@@ -571,8 +545,7 @@ async function applyClosingEffects(
     "helper_availability",
     eventKey,
   );
-  // H50: scheduled announcements that have not notified yet never will, even
-  // after a reopen.
+  // H50: unsent scheduled announcements never go out, even after a reopen.
   const announcements = await client.query(
     `UPDATE announcements SET notify_users = false
       WHERE event_key = $1 AND notify_users AND fanned_out_at IS NULL`,
@@ -597,10 +570,7 @@ async function applyClosingEffects(
   return { effects, touched };
 }
 
-/**
- * Reopen a closed edition: only the ability to edit returns. Final states of
- * queues, submissions and help requests stay, and nothing is re-notified.
- */
+/** Final states of queues, submissions and help requests stay, and nothing is re-notified. */
 export async function reopenEdition(actorId: number, eventKey: string): Promise<EditionSummary> {
   const result = await withTransaction(async (client) => {
     const target = await lockEdition(client, eventKey);
@@ -625,9 +595,8 @@ export async function reopenEdition(actorId: number, eventKey: string): Promise<
 }
 
 /**
- * The first rename of the legacy 'default' key adopts it (0803 semantics):
- * the key cascades to every edition-scoped row. Any later key change opens or
- * activates that edition and leaves the previous one intact.
+ * The first rename of the legacy 'default' key adopts it, cascading to every edition-scoped row.
+ * Any later key change opens another edition and leaves the previous one intact.
  */
 export async function changeCurrentEditionKey(
   client: pg.PoolClient,

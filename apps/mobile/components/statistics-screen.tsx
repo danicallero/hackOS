@@ -18,7 +18,7 @@ import { canViewEventStatistics, canViewStaffStatistics } from "@/lib/tabs";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { colors } from "@/theme/colors";
 
-/** Personal scan statistics and staff operations (H22-H27). */
+/** H22-H27 */
 export default function StatisticsScreen() {
   const router = useRouter();
   const { t } = useLocale();
@@ -132,7 +132,6 @@ export default function StatisticsScreen() {
       {statsLoading && !myStats ? <RequestFeedback loading /> : null}
       {myStats ? (
         <>
-          {/* The facts come first: this page is read for them; the breakdown follows. */}
           <Section title={t("statisticsActivityTitle")} footer={t("statisticsActivityFooter")}>
             <InfoRow
               label={t("statisticsPeopleReached")}

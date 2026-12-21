@@ -59,11 +59,7 @@ function channelLabel(channel: NotificationChannel, t: Translate): string {
 
 export const EMPTY_ANNOUNCEMENT_FORM: AnnouncementInput = emptyAnnouncementForm();
 
-/**
- * Form modal for creating or editing announcements.
- * Laid out like the programme creator (H48, H50). Handles trilingual content, scheduling, channel delivery, and recipient targeting.
- * Must be used with a `key` prop that changes when the entity changes (create vs. edit with different IDs) to reset form state on remount.
- */
+/** H48, H50. Needs a `key` that changes with the edited entity so form state resets. */
 export function AnnouncementFormModal({
   open,
   onOpenChange,
@@ -77,7 +73,6 @@ export function AnnouncementFormModal({
   onOpenChange: (open: boolean) => void;
   title: string;
   initial: AnnouncementInput;
-  /** Display info for `initial.recipientUserIds`, when editing (edit-mode hydration). */
   initialRecipients?: UserOption[];
   submitLabel: string;
   onSubmit: (values: AnnouncementInput) => Promise<void>;
@@ -87,17 +82,12 @@ export function AnnouncementFormModal({
   const [recipients, setRecipients] = useState<UserOption[]>(initialRecipients ?? []);
   const [roles, setRoles] = useState<Array<{ id: number; name: string }>>([]);
   const { intolerances } = useFoodIntolerances();
-  // Tracked as its own state rather than derived from role/intolerance filters:
-  // picking "By role" or "Specific people" starts with an empty
-  // selection, and a purely-derived mode would immediately snap back to
-  // "everyone" the moment those arrays are empty, making the mode
-  // unselectable in the first place.
+  // State of its own: a mode derived from the filters would snap back to "everyone"
+  // while the new selection is still empty.
   const [targetingMode, setTargetingModeState] = useState<TargetingMode>(targetingModeOf(initial));
   const [pending, setPending] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
-  // Hidden by default: only shown once the availability check confirms a
-  // provider is configured, so the form works identically (manual entry
-  // only) on a deployment with no translation provider at all.
+  // Hidden until a provider is confirmed: a deployment may have none.
   const [translateAvailable, setTranslateAvailable] = useState(false);
   const [translating, setTranslating] = useState(false);
   const [writingLanguage, setWritingLanguage] = useState<ContentLanguage>(() => {
@@ -107,7 +97,6 @@ export function AnnouncementFormModal({
     return filled.length === 0 || filled.includes(language) ? language : (filled[0] ?? language);
   });
 
-  // Check translation provider availability on mount (only once per session, not per entity)
   useEffect(() => {
     let cancelled = false;
     notificationsApi
@@ -163,7 +152,7 @@ export function AnnouncementFormModal({
     }));
   }
 
-  // Fills only the languages still empty, never a text someone typed.
+  // Never overwrite text someone typed.
   async function autoTranslate() {
     if (!translationSource || translationTargets.length === 0) return;
     setTranslating(true);

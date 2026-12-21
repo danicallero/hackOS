@@ -1,7 +1,8 @@
 import { useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { ActionButton } from "@/components/native-ui";
+import { RequestFeedback } from "@/components/RequestFeedback";
 import { useLocale } from "@/lib/i18n";
 import {
   fetchNetworkingProfile,
@@ -9,30 +10,22 @@ import {
   type NetworkingProfile,
   needsNetworkingInvite,
 } from "@/lib/networking-profile";
+import { useRead } from "@/lib/use-read";
 import { colors, type } from "@/theme";
 
 /**
  * H15: right after a participant confirms their spot, invites them to create
  * the public profile people they network with will read (#934, #935). Shown
- * only while they have never created it; a failed read just hides it.
+ * only while they have never created it.
  */
 export function NetworkingInvite() {
   const { t } = useLocale();
   const router = useRouter();
   const [profile, setProfile] = useState<NetworkingProfile | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    fetchNetworkingProfile()
-      .then((value) => {
-        if (active) setProfile(value);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const read = useRead(fetchNetworkingProfile, setProfile);
 
+  if (read.error) return <RequestFeedback error={read.error} onRetry={read.retry} />;
   if (!needsNetworkingInvite(profile)) return null;
   return (
     <View testID="networking-invite" style={{ gap: 8 }}>

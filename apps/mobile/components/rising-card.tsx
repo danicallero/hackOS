@@ -20,16 +20,12 @@ const CORNER_RISE = 96;
 
 const DragContext = createContext<ReturnType<typeof Gesture.Pan> | null>(null);
 
-/** Whatever it wraps pulls the card it sits in down. */
 export function CardDragArea({ children }: { children: ReactElement }) {
   const gesture = useContext(DragContext);
   return gesture ? <GestureDetector gesture={gesture}>{children}</GestureDetector> : children;
 }
 
-/**
- * H59: a card that springs up over the whole screen, status bar included. Drawn here because
- * UIKit's own sheets always stop short of the top.
- */
+/** H59: drawn here because UIKit's sheets always stop short of the top. */
 export function RisingCard({
   children,
   closing,
@@ -39,7 +35,7 @@ export function RisingCard({
 }: {
   children: ReactNode;
   closing: boolean;
-  /** Insets from a vertical book crease; the card stays on one page while spanning other poses. */
+  /** Keeps the card on one page of a vertical book crease. */
   frameInsets?: { left: number; right: number };
   onClosed: () => void;
   onDismiss: () => void;

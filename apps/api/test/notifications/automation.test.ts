@@ -1,12 +1,12 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, buildTestApp, createUser, createUserWithCapabilities } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/** Organizer switch and lead of the automatic schedule reminder (H45, H51, H53). */
+/** H45, H51, H53 */
 
 let app: App;
 
@@ -108,6 +108,23 @@ describe("automatic notification settings", () => {
     expect(rows[0].before.scheduleRemindersEnabled).toBe(true);
     expect(rows[0].after.scheduleRemindersEnabled).toBe(false);
     expect(rows[1].after.scheduleReminderLeadMinutes).toBe(45);
+  });
+
+  it("save and log when the early reminder run cannot be queued", async () => {
+    const admin = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
+    const { getQueue } = await import("../../src/lib/queues.js");
+    const add = vi
+      .spyOn(getQueue("schedule-reminders"), "add")
+      .mockRejectedValue(new Error("valkey down"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      expect((await put(admin, { scheduleReminderLeadMinutes: 30 })).statusCode).toBe(200);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("reminder run"), expect.any(Error));
+    } finally {
+      add.mockRestore();
+      warn.mockRestore();
+    }
+    expect((await stored()).lead).toBe(30);
   });
 
   it("validate the lead between 1 and 1440 minutes", async () => {

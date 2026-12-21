@@ -14,7 +14,7 @@ import { useCan } from "@/lib/session";
 
 const SCAN_EVENTS = [EVENTS.LOGISTICS_ACTIVITY_SCAN, EVENTS.LOGISTICS_MEAL_SCAN_BATCH];
 
-/** H25/H26: live totals of what the scanners have registered. */
+/** H25, H26 */
 export function ActivityRecords() {
   const { t } = useLocale();
   const canManageSchedule = useCan(CAPABILITIES.SCHEDULE_MANAGE);
@@ -51,7 +51,6 @@ export function ActivityRecords() {
       id,
       header,
       align: "right" as const,
-      // Figures sit together at the end instead of spreading across the width.
       width: "w-28",
       className: "tabular-nums",
       sortValue: (row: ScannableActivity) => row[id],

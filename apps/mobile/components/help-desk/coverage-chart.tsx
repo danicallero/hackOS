@@ -6,17 +6,11 @@ import { AppText } from "../app-text";
 
 const HEIGHT = 56;
 
-/** The event-zone hour (0-23) of an instant. */
 function hourOf(iso: string): number {
   return Number(formatEventTime(iso, "en", { hour: "numeric", hourCycle: "h23" })) % 24;
 }
 
-/**
- * H67: one day as a 24-hour strip. A bar per scheduled hour is as tall as the
- * number of people scheduled (relative to the busiest hour of the event); an
- * hour inside the event with nobody scheduled is a tinted full-height gap;
- * hours outside the event stay empty. The marker is the current hour.
- */
+/** H67. Hours outside the event stay empty; a gap inside it is tinted. */
 export function CoverageDayStrip({
   slots,
   dayKey,

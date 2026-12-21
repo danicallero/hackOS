@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createEntrant, createOwnedChallenge, groupOf } from "./fixtures.js";
 
-/** H44: permanent challenge delete — blocked, not cascaded, the moment anything real is attached. */
+/** H44 */
 
 const getApp = useTestApp();
 
@@ -112,7 +112,6 @@ describe("challenge delete (H44)", () => {
     });
     expect(anonymous.statusCode).toBe(401);
 
-    // Ownership grants edit access but not delete — delete is admin-only.
     const asOwner = await server.inject({
       method: "DELETE",
       url: `/api/challenges/${challengeId}`,

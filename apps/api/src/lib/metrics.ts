@@ -1,14 +1,10 @@
 import client from "@prometheus-io/client";
 import { REQUEST_LANES, type RequestLane } from "./request-lanes.js";
 
-/**
- * Shared Prometheus registry (#540). Pool and SSE modules register their own
- * gauges/histograms/counters onto this; scraped via GET /metrics (app.ts).
- */
+/** Pool and SSE modules register onto this shared registry; scraped via GET /metrics (#540). */
 export const register = new client.Registry();
 client.collectDefaultMetrics({ register, prefix: "hackos_" });
 
-/** Event-day metrics use only fixed lane/method/outcome labels (#544). */
 const httpRequestsTotal = new client.Counter({
   name: "hackos_http_requests_total",
   help: "HTTP requests started, by admission lane and method",
@@ -125,13 +121,11 @@ const dbGateTimeoutsTotal = new client.Counter({
   registers: [register],
 });
 
-/** Where a `RequestAdmission` scheduler reports (HTTP admission or the DB gate). */
 export interface AdmissionMetrics {
   wait(lane: RequestLane, seconds: number): void;
   queueSize(lane: RequestLane, size: number): void;
   leaseExpired(lane: RequestLane): void;
   waitTimedOut(lane: RequestLane): void;
-  /** Registers the scheduler whose state the scrape-time gauges sample. */
   attach(source: AdmissionGaugeSource): void;
 }
 
@@ -141,7 +135,6 @@ export const httpAdmissionMetrics: AdmissionMetrics = {
   leaseExpired: (lane) => requestAdmissionLeaseExpiredTotal.inc({ lane }),
   waitTimedOut: (lane) => requestAdmissionWaitTimeoutsTotal.inc({ lane }),
   attach: (source) => {
-    // One HTTP gate per process.
     admissionSource = source;
   },
 };
@@ -378,7 +371,6 @@ export function observeHttpResponse(
   httpRequestDurationSeconds.observe(labels, durationSeconds);
 }
 
-/** Upload operations with closed label values; no file names, IDs or personal data. */
 export const UPLOAD_OPERATIONS = ["application_field", "profile_photo"] as const;
 export type UploadOperation = (typeof UPLOAD_OPERATIONS)[number];
 
@@ -399,7 +391,6 @@ export type UploadPhase = (typeof UPLOAD_PHASES)[number];
 export const UPLOAD_OUTCOMES = ["ok", "error"] as const;
 export type UploadOutcome = (typeof UPLOAD_OUTCOMES)[number];
 
-/** Upload phase timing: 36 label combinations (2 operations × 9 phases × 2 outcomes). */
 const uploadPhaseDurationSeconds = new client.Histogram({
   name: "hackos_upload_phase_duration_seconds",
   help: "Upload phase duration, by operation, phase and outcome",

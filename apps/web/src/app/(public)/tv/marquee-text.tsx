@@ -3,7 +3,7 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-/** In the marquee's own em so it reads at the same characters per second at any TV scale (H41). */
+/** In em, so the reading speed is the same at any TV scale (H41). */
 const SPEED_EM_PER_S = 2.5;
 const GAP_EM = 3;
 const FADE_EM = 1;
@@ -40,7 +40,7 @@ const MARQUEE_CSS = `
 }
 `;
 
-/** Deterministic per text, so a name keeps its slot across re-renders instead of reshuffling. */
+/** Deterministic, so a re-render does not reshuffle the phase. */
 function phaseOf(text: string): number {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
@@ -49,9 +49,7 @@ function phaseOf(text: string): number {
 
 type Lap = { cycleS: number; delayS: number };
 
-/** Kiosk-only alternative to an ellipsis (H41): nobody can hover or scroll to
- * read the rest. Overflowing text rests flush left, then takes one eased lap
- * leftward back to the same rest pose; each text keeps its own phase. */
+/** H41: nobody can hover or scroll a TV to read an ellipsized name. */
 export function MarqueeText({ text, className }: { text: string; className?: string }) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
@@ -71,7 +69,7 @@ export function MarqueeText({ text, className }: { text: string; className?: str
       }
       const lapS = (textPx / fontPx + GAP_EM) / SPEED_EM_PER_S;
       const cycleS = Math.round((lapS / (1 - REST_SHARE)) * 100) / 100;
-      // Negative: each text joins its own cycle already under way, so some are moving as soon as the screen appears.
+      // Negative delay, so some texts are already moving when the screen appears.
       const delayS = -Math.round(phaseOf(text) * cycleS * 100) / 100;
       setLap((current) =>
         current?.cycleS === cycleS && current.delayS === delayS ? current : { cycleS, delayS },
@@ -101,7 +99,7 @@ export function MarqueeText({ text, className }: { text: string; className?: str
   );
 
   return (
-    // Vertical clipping comes with overflow-hidden; the leading keeps descenders and accents whole.
+    // The leading keeps descenders and accents inside the clip.
     <span
       ref={containerRef}
       data-tv-marquee={lap ? "overflow" : "fit"}

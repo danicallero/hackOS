@@ -7,19 +7,14 @@ import { registerSignOutListener } from "./sign-out-events";
 
 let registeredToken: { token: string; userId: number; sessionCookie: string } | null = null;
 
-/** The Expo push token this device registered for the signed-in account, if any. */
 export function getRegisteredPushToken(userId: number): string | null {
   return registeredToken?.userId === userId ? registeredToken.token : null;
 }
 let registration: Promise<void> | null = null;
 
 /**
- * Registers this device's Expo push token with the API (POST
- * /api/me/push-tokens) so operational notifications — queue calls above all,
- * non-optional per H51 — reach it. Best-effort: permission can be denied, or
- * this can run on a simulator with no push capability; callers should not
- * block sign-in on it. Permission is asked only with `prompt` (the onboarding step, or the
- * app once nothing else is going to explain it); otherwise a device without permission is skipped.
+ * Queue calls are non-optional (H51). Callers must not block sign-in on this. Permission is asked
+ * only with `prompt`.
  */
 export async function registerForPushNotifications(
   userId: number,

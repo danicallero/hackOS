@@ -3,32 +3,14 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 
 /**
- * Lightweight guard for the #196 copy rules (docs/DESIGN.md §10):
- * every i18n entry has all three locales, and no entry leaks story
- * identifiers or raw capability-key syntax into user-facing copy.
- *
- * TypeScript already enforces the `{ es, gl, en }` shape at compile time for
- * well-formed dict entries; this script is the cheap net for the things the
- * compiler can't see (identical/untranslated fallbacks, banned patterns) and
- * runs without a full typecheck, so it's cheap to wire into `pnpm lint` or a
- * pre-push hook.
- *
- * Resources live as i18next JSON under packages/shared/locales/{lng}/{ns}.json
- * (web, mobile, common, email — the last nested by template name, e.g.
- * mail.auth.verify.subject) since the i18next migration (H7); this walks
- * every string leaf across the three locale files per namespace.
- *
- * It also cross-checks call sites: every static t("...") key referenced from
- * apps/web/src or apps/mobile must resolve in that app's namespace-fallback
- * chain (web -> common, mobile -> common), catching typos and wrong-namespace
- * keys that the internal-consistency check above can't see (#459).
+ * Guards the copy rules TypeScript cannot see (docs/DESIGN.md §10, #196, #459).
+ * Cheap enough for `pnpm lint`: no typecheck needed.
  */
 
 const LANGS = ["en", "es", "gl"];
 const NAMESPACES = ["common", "web", "mobile", "email"];
 const LOCALES_DIR = "packages/shared/locales";
 
-// Story identifiers (H7, H29-H40) and raw capability-key syntax (queue:admin).
 const STORY_ID_RE = /\bH\d{1,3}(?:-H\d{1,3})?\b/;
 const CAP_KEY_RE = /\b[a-z][a-z_]{2,}:[a-z][a-z_]{2,}\b/;
 
@@ -52,8 +34,7 @@ const RAW_COPY_GUARDS = [
     message: "the university example must use i18n",
   },
   {
-    // Accreditation's check-in method select merged into the unified
-    // logistics scan page (H22, H24).
+    // H22, H24
     file: "apps/web/src/app/(app)/logistics/presence/page.tsx",
     pattern: /<SelectItem value=["'](?:qr|nfc)["']>\s*(?:QR|NFC)\s*<\//,
     message: "scanner method labels must use i18n",
@@ -70,14 +51,13 @@ const RAW_COPY_GUARDS = [
 function isPlausiblyUntranslated(a, b, minLen) {
   if (a.length < minLen) return false;
   if (a !== b) return false;
-  if (/^[\d\s.,:;!?%€$#{}()\-–—/]*$/.test(a)) return false; // punctuation/number-only
+  if (/^[\d\s.,:;!?%€$#{}()\-–—/]*$/.test(a)) return false;
   if (/^https?:\/\//.test(a)) return false;
   if (/\{\{?[a-zA-Z]+\}?\}/.test(a) && a.replace(/\{\{?[a-zA-Z]+\}?\}/g, "").trim().length < minLen)
     return false;
   return true;
 }
 
-/** Flatten a (possibly nested, e.g. email.json's mail.auth.verify.subject) resource object to dot-path -> string. */
 function flatten(obj, prefix = "") {
   const out = {};
   for (const [key, value] of Object.entries(obj)) {
@@ -167,7 +147,6 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** Advance past a quoted string literal starting at src[i] (the opening quote), honoring backslash escapes. */
 function skipString(src, i, quote) {
   i++;
   while (i < src.length) {
@@ -181,7 +160,6 @@ function skipString(src, i, quote) {
   return i;
 }
 
-/** Find every `t(...)` call site and return its raw argument text (balanced on parens/strings). */
 function findTCalls(src) {
   const calls = [];
   const re = /\bt\(/g;

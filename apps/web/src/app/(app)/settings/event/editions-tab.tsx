@@ -31,7 +31,6 @@ const STATUS_TONE: Record<EditionStatus, Tone> = {
   closed: "warning",
 };
 
-/** Editions of the installation: create, make current, close and reopen (event:manage). */
 export function EditionsTab() {
   const { t, language } = useLocale();
   const { refresh } = useSessionContext();
@@ -49,7 +48,7 @@ export function EditionsTab() {
     closed: t("editionStatusClosed"),
   };
 
-  /** Lifecycle changes alter what every screen shows: drop cached reads and refetch session facts. */
+  /** Lifecycle changes alter what every screen shows. */
   async function afterChange() {
     invalidateAllServerState();
     reload();
@@ -136,7 +135,6 @@ export function EditionsTab() {
           );
         })}
       </ul>
-      {/* docs/ui-standard.md §1 T4: an editable list grows from its end. */}
       <Button type="button" variant="ghost" className="-ml-3" onClick={() => setCreating(true)}>
         <PlusIcon aria-hidden="true" />
         {t("editionCreate")}

@@ -15,8 +15,6 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** H7 profile routes + the derived illustrative role in GET /api/me. */
-
 const getApp = useTestApp();
 
 const UNVERIFIED_TEST_PASSWORD = "remove-me-with-this-password";
@@ -138,7 +136,6 @@ describe("GET /api/me (H7)", () => {
     expect(res.json().name).toBe("Grace");
     expect(res.json().visibleRoleName).toBeNull();
     expect(res.json().hasEventAccess).toBe(false);
-    // H8/H55: /api/me carries the effective capabilities for UI gating.
     expect(res.json().capabilities).toEqual([]);
   });
 
@@ -148,7 +145,6 @@ describe("GET /api/me (H7)", () => {
     const userId = await createUser();
     const before = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
     expect(before.statusCode).toBe(200);
-    // No event_config row yet: the same fallback the API formats dates with.
     expect(before.json().eventTimezone).toBe("UTC");
 
     await pool.query(
@@ -229,8 +225,6 @@ describe("GET /api/me (H7)", () => {
         expect.objectContaining({ id: higher, name: "higher-role", isVisible: true }),
       ]),
     );
-    // Highest-position first — createRole assigns random positions, so just
-    // confirm both are present and ordered by position descending.
     const positions = body.roles.map((r: { position: number }) => r.position);
     expect(positions).toEqual([...positions].sort((x, y) => y - x));
   });
@@ -249,9 +243,6 @@ describe("GET /api/me (H7)", () => {
     const namedRes = await a.inject({ method: "GET", url: "/api/me", headers: asUser(named) });
     expect(namedRes.json().visibleRoleName).toBe("Event Director");
 
-    // Mentor/Participant are the two seeded roles whose name is functionally
-    // meaningful elsewhere (assignAttendeeRole) but they show up here exactly
-    // like any other role: by name, nothing special.
     const participant = await createUser();
     await grantAttendeeRole(participant, "participant");
     const pRes = await a.inject({ method: "GET", url: "/api/me", headers: asUser(participant) });
@@ -262,10 +253,6 @@ describe("GET /api/me (H7)", () => {
     const mRes = await a.inject({ method: "GET", url: "/api/me", headers: asUser(mentor) });
     expect(mRes.json().visibleRoleName).toBe("Mentor");
 
-    // A capability holder, enterprise judge, or sponsor rep with NO visible
-    // role of their own shows null here too — capabilities/relationships are
-    // exposed separately (`capabilities`, `isEnterpriseJudge`, `isSponsorRep`),
-    // not folded into an admin/judge/sponsor/staff display bucket anymore.
     const admin = await createUserWithCapabilities(["*"]);
     const adminRes = await a.inject({ method: "GET", url: "/api/me", headers: asUser(admin) });
     expect(adminRes.json().visibleRoleName).toBe(adminRes.json().roles[0].name);
@@ -275,11 +262,6 @@ describe("GET /api/me (H7)", () => {
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");
 
-    // One person: a sponsor representative (sponsors.user_id) who is also on
-    // an enterprise judge roster (enterprise_judges.user_id). Neither
-    // relationship grants a visible role on its own (H8 full-replacement:
-    // there is no single-priority `role` bucket to collapse into) — nav must
-    // read isEnterpriseJudge/isSponsorRep directly instead.
     const both = await createUser();
     const { rows: ent } = await pool.query(
       `INSERT INTO enterprises (name) VALUES ('BothCo') RETURNING id`,
@@ -296,9 +278,9 @@ describe("GET /api/me (H7)", () => {
 
     const res = await a.inject({ method: "GET", url: "/api/me", headers: asUser(both) });
     expect(res.statusCode).toBe(200);
-    expect(res.json().visibleRoleName).toBeNull(); // no visible role of their own
+    expect(res.json().visibleRoleName).toBeNull();
     expect(res.json().isEnterpriseJudge).toBe(true);
-    expect(res.json().isSponsorRep).toBe(true); // ...but both association facts survive independently
+    expect(res.json().isSponsorRep).toBe(true);
 
     const judgeOnly = await createUser();
     await pool.query(`INSERT INTO enterprise_judges (enterprise_id, user_id) VALUES ($1, $2)`, [
@@ -627,8 +609,6 @@ describe("self-service account removal (H54)", () => {
        VALUES ($1, 'application', 'email', 'sent')`,
       [user],
     );
-    // A saved notification-channel toggle (H51) is a UI preference, not
-    // operational history — it must not block self-delete either.
     await pool.query(
       `INSERT INTO notification_preferences (user_id, category, channel, enabled)
        VALUES ($1, 'application', 'push', false)`,
@@ -716,15 +696,6 @@ describe("self-service account removal (H54)", () => {
   });
 
   it("lets an invited-but-unassigned account delete itself, clearing its claim token, outbox rows, and self-authored audit rows", async () => {
-    // Regression: a plain participant invite acceptance leaves an unavoidable
-    // used email_verification_tokens row, a queued/sent notification_outbox
-    // row (the invite/welcome email), and an audit_log row with
-    // actor_id = the new user (the "accept" audit entry) — none of that is
-    // operational history the org needs, but all three used to permanently
-    // force "anonymize" for accounts that never applied, were never
-    // accepted, and hold no capability/ticket at all (found in production:
-    // a fresh account was stuck on "anonymize" solely because of a leftover
-    // notification_outbox row from its invite email).
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");
     const email = "invited-unassigned@example.test";
@@ -823,8 +794,6 @@ describe("self-service account removal (H54)", () => {
     const { rows: survivingAudit } = await pool.query(
       `SELECT actor_id FROM audit_log WHERE entity_type = 'invite' AND entity_id = '999'`,
     );
-    // Actor attribution is deliberately discarded by full deletion instead
-    // of being left as a detached historical identity row.
     expect(survivingAudit).toHaveLength(0);
   });
 
@@ -939,9 +908,6 @@ describe("self-service account removal (H54)", () => {
       pendingExit: true,
       accessRevoked: true,
     });
-    // Even an inconsistent account selected for full deletion must retain its
-    // temporary Better Auth credential while staff still need to record the
-    // open exit; deleting it before returning pending_exit strands the flow.
     expect((await pool.query(`SELECT 1 FROM accounts WHERE user_id = $1`, [user])).rowCount).toBe(
       1,
     );
@@ -989,7 +955,7 @@ describe("self-service account removal (H54)", () => {
     ]);
     expect(jobs).toContainEqual(
       expect.objectContaining({
-        data: { challengeId, queueGroupId },
+        data: expect.objectContaining({ challengeId, queueGroupId }),
       }),
     );
   });
@@ -1232,8 +1198,6 @@ describe("self-service account removal (H54)", () => {
         WHERE id = $1`,
       [user],
     );
-    // Exercise the transactional pass issuance without requiring Apple
-    // signing credentials in this identity-focused suite.
     const { ensurePassRecord } = await import("../../src/modules/logistics/wallet-passes.js");
     const firstPass = await ensurePassRecord(user, "badge", "apple");
     const { rows: issuedPasses } = await pool.query<{ id: number }>(
@@ -1289,8 +1253,6 @@ describe("self-service account removal (H54)", () => {
     expect(cancelled.statusCode).toBe(200);
     expect(cancelled.json()).toEqual({ status: "cancelled" });
 
-    // Cancellation never restores the old serial: a later issuance is a new
-    // active row, while the already-installed pass remains revoked.
     const replacementPass = await ensurePassRecord(user, "badge", "apple");
     const { rows: passStates } = await pool.query<{ id: number; status: string }>(
       `SELECT id, status
@@ -1339,8 +1301,6 @@ describe("self-service account removal (H54)", () => {
       ).json(),
     ).toEqual({ status: "active" });
 
-    // A delayed retry from the canceled request must not finalize a newer
-    // pending request that has a different lifecycle key.
     const secondRequest = await a.inject({
       method: "POST",
       url: "/api/me/anonymize",
@@ -1397,9 +1357,6 @@ describe("self-service account removal (H54)", () => {
        VALUES ($1, 'in', now() - interval '5 minutes')`,
       [user],
     );
-    // H54 rejects new identity-bearing rows once removal_pending starts. Seed
-    // the operational history while the account is active, then move it to
-    // the pending lifecycle state before racing the recovery deadline.
     await pool.query(
       `UPDATE users
           SET account_state = 'removal_pending',
@@ -1410,8 +1367,6 @@ describe("self-service account removal (H54)", () => {
         WHERE id = $1`,
       [user],
     );
-    // Let the deadline cross before the cancellation transaction reaches its
-    // final guarded UPDATE predicate.
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     const cancelled = await a.inject({
@@ -1429,6 +1384,48 @@ describe("self-service account removal (H54)", () => {
         ])
       ).rows,
     ).toEqual([{ account_state: "removal_pending", removal_requires_exit: true }]);
+  });
+
+  it("rejects a cancellation whose deadline passes after the early check (H54)", async () => {
+    const { pool, withTransaction } = await import("../../src/db/pool.js");
+    const { cancelPendingAccountRemoval } = await import(
+      "../../src/modules/identity/eligibility.js"
+    );
+    const user = await createUser({ email: "deadline-recheck@example.test" });
+    await pool.query(
+      `INSERT INTO time_logs (user_id, kind, scanned_at)
+       VALUES ($1, 'in', now() - interval '5 minutes')`,
+      [user],
+    );
+    await pool.query(
+      `UPDATE users
+          SET account_state = 'removal_pending',
+              removal_action = 'anonymize',
+              removal_requires_exit = true,
+              removal_expires_at = clock_timestamp() + interval '2 seconds',
+              removal_idempotency_key = 'deadline-recheck-removal'
+        WHERE id = $1`,
+      [user],
+    );
+
+    await expect(
+      withTransaction((client) => {
+        const expiringBeforeUpdate = new Proxy(client, {
+          get(target, property) {
+            if (property !== "query") return Reflect.get(target, property);
+            return async (text: string, values?: unknown[]) => {
+              if (/SET account_state = 'active'/.test(text)) {
+                await target.query("SELECT pg_sleep(2.1)");
+              }
+              return target.query(text, values);
+            };
+          },
+        });
+        return cancelPendingAccountRemoval(expiringBeforeUpdate, user, user);
+      }),
+    ).rejects.toMatchObject({ details: { code: "removal_expired" } });
+    const { rows } = await pool.query(`SELECT account_state FROM users WHERE id = $1`, [user]);
+    expect(rows).toEqual([{ account_state: "removal_pending" }]);
   });
 
   it("does not let a target cancel an administrator-originated pending request", async () => {
@@ -1970,9 +1967,6 @@ describe("self-service account removal (H54)", () => {
       }),
     ]);
 
-    // Exactly one side may win the user-row lock. A deleted account cannot
-    // receive a late check-in, and a committed check-in makes hard deletion
-    // ineligible; both outcomes remain internally coherent.
     expect(
       removal.statusCode === 200 || (removal.statusCode === 409 && checkIn.statusCode === 200),
     ).toBe(true);
@@ -2034,7 +2028,6 @@ describe("PATCH /api/me (H7)", () => {
   it("updates own restricted fields (A: food/shirt are staff-only now)", async () => {
     const a = await getApp();
     const userId = await createUser();
-    // shirtSize was removed from self-edit — it's staff-only now.
     const res = await a.inject({
       method: "PATCH",
       url: "/api/me",
@@ -2177,13 +2170,11 @@ describe("staff user routes (H7)", () => {
     }
 
     expect(await search("grace")).toContain("grace@example.test");
-    // apellido, DNI, acreditación, and loosely-spaced "nombre apellido".
     expect(await search("Hopper")).toContain("grace@example.test");
     expect(await search("87654321X")).toContain("grace@example.test");
     expect(await search("BADGE-GRACE")).toContain("grace@example.test");
     expect(await search("Grace   Hopper")).toContain("grace@example.test");
     expect(await search("Hopper ")).toContain("grace@example.test");
-    // Words may match non-adjacent parts: second surname, accents, any order.
     const nicolasId = await createUser({ name: "Nicolás", email: "nicolas@example.test" });
     await pool.query("UPDATE users SET surname = $2 WHERE id = $1", [nicolasId, "Fernández Losa"]);
     expect(await search("nicolas losa")).toContain("nicolas@example.test");
@@ -2256,7 +2247,6 @@ describe("staff user routes (H7)", () => {
       visibleRoleName: null,
       confirmedSpot: false,
     });
-    // The trimmed fields never leave the server, whatever the serializer allows.
     expect(res.body).not.toContain("grace-scan@example.test");
     expect(res.body).not.toContain("87654321X");
     expect(res.body).not.toContain("Peanut");
@@ -2362,8 +2352,6 @@ describe("staff user routes (H7)", () => {
     const res = await a.inject({ method: "GET", url: "/api/users", headers: asUser(reader) });
     expect(res.statusCode).toBe(200);
     const row = res.json().users.find((u: { id: number }) => u.id === named);
-    // The bug: the row's role resolved to null/undefined for everyone
-    // regardless of their actual assigned roles.
     expect(row.visibleRoleName).toBe("Organizer");
   });
 
@@ -2397,9 +2385,6 @@ describe("staff user routes (H7)", () => {
       headers: asUser(reader),
     });
     expect(res.statusCode).toBe(200);
-    // createUserWithCapabilities grants a throwaway visible role — its name
-    // is whatever createRole generated, so just assert it's the target's own
-    // role name (H8 full-replacement: no separate "staff" bucket anymore).
     expect(res.json().visibleRoleName).toBe(res.json().roles[0].name);
     expect(res.json().capabilities).toContain(CAPABILITIES.ACCREDIT_SCAN);
     expect(Array.isArray(res.json().roles)).toBe(true);
@@ -2455,7 +2440,6 @@ describe("staff user routes (H7)", () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.USERS_WRITE]);
     const victim = await createUser({ name: "Deletable" });
 
-    // Even USERS_WRITE isn't enough — only ADMIN_ALL.
     expect(
       (await a.inject({ method: "DELETE", url: `/api/users/${victim}`, headers: asUser(staff) }))
         .statusCode,
@@ -2469,7 +2453,6 @@ describe("staff user routes (H7)", () => {
         })
       ).statusCode,
     ).toBe(403);
-    // Can't delete yourself.
     expect(
       (await a.inject({ method: "DELETE", url: `/api/users/${admin}`, headers: asUser(admin) }))
         .statusCode,
@@ -2497,7 +2480,6 @@ describe("staff user routes (H7)", () => {
       activeEventConsequences: false,
       requiresVenueExit: false,
     });
-    // Admin removes a fresh account.
     const ok = await a.inject({
       method: "DELETE",
       url: `/api/users/${victim}`,
@@ -2527,11 +2509,6 @@ describe("staff user routes (H7)", () => {
        VALUES ($1, $2, $3, 'accepted', '{}'::jsonb)`,
       [target, applications[0].id, formVersionId],
     );
-    // Accreditation at check-in is the real operational history — not the
-    // ticket itself (a confirmed-but-not-yet-accredited holder can still
-    // self-delete), and not the application row, which a never-accepted
-    // applicant can clean up on their own (H54, unaccepted participants
-    // delete cleanly).
     await pool.query(`INSERT INTO tickets (user_id, token) VALUES ($1, 'tok-historic')`, [target]);
     await pool.query(`UPDATE users SET badge_id = 'B-HISTORIC' WHERE id = $1`, [target]);
     await pool.query(
@@ -2687,7 +2664,6 @@ describe("staff user routes (H7)", () => {
     );
     const _repoId = repo.rows[0].id;
 
-    // Needs USERS_WRITE.
     expect(
       (
         await a.inject({
@@ -2699,7 +2675,6 @@ describe("staff user routes (H7)", () => {
       ).statusCode,
     ).toBe(403);
 
-    // Can't take another account's primary email.
     expect(
       (
         await a.inject({
@@ -2711,7 +2686,6 @@ describe("staff user routes (H7)", () => {
       ).statusCode,
     ).toBe(409);
 
-    // Happy path: updates the column (lower-cased) and marks it verified.
     const ok = await a.inject({
       method: "PATCH",
       url: `/api/users/${target}/email`,
@@ -2751,7 +2725,6 @@ describe("staff user routes (H7)", () => {
     const appId = appRows[0].id;
     const formVersionId = await ensureApplicationFormVersion(appId);
 
-    // While still in review, the participant may edit their own name.
     await pool.query(
       `INSERT INTO application_responses
          (user_id, application_id, application_form_version_id, status, responses)
@@ -2769,7 +2742,6 @@ describe("staff user routes (H7)", () => {
       ).statusCode,
     ).toBe(200);
 
-    // Once accepted, self-edits of name/surname are locked (409 profile_locked)…
     await pool.query(`UPDATE application_responses SET status = 'accepted' WHERE user_id = $1`, [
       user,
     ]);
@@ -2782,7 +2754,6 @@ describe("staff user routes (H7)", () => {
     expect(locked.statusCode).toBe(409);
     expect(locked.json().error.details.code).toBe("profile_locked");
 
-    // …and so is shirt size. Dietary info can still be written once.
     const lockedShirt = await a.inject({
       method: "PATCH",
       url: "/api/me",
@@ -2798,7 +2769,6 @@ describe("staff user routes (H7)", () => {
       payload: { foodIntoleranceNotes: "no nuts" },
     });
     expect(firstDietary.statusCode).toBe(200);
-    // Once any answer exists it locks, even for an identical-looking edit of another field.
     const lockedDietary = await a.inject({
       method: "PATCH",
       url: "/api/me",
@@ -2807,7 +2777,6 @@ describe("staff user routes (H7)", () => {
     });
     expect(lockedDietary.statusCode).toBe(409);
     expect(lockedDietary.json().error.details.code).toBe("profile_locked");
-    // Resubmitting the stored value is still allowed.
     expect(
       (
         await a.inject({
@@ -2819,7 +2788,6 @@ describe("staff user routes (H7)", () => {
       ).statusCode,
     ).toBe(200);
 
-    // …but non-locked fields still work, and staff can still change locked ones.
     expect(
       (
         await a.inject({
@@ -2873,7 +2841,6 @@ describe("staff user routes (H7)", () => {
       [admin, `${repoRows[0].id}:${target}`],
     );
 
-    // USERS_WRITE isn't enough — needs ADMIN_ALL.
     expect(
       (
         await a.inject({
@@ -2883,7 +2850,6 @@ describe("staff user routes (H7)", () => {
         })
       ).statusCode,
     ).toBe(403);
-    // Can't anonymize yourself.
     expect(
       (
         await a.inject({
@@ -2927,8 +2893,6 @@ describe("staff user routes (H7)", () => {
       await userHasCapability(await authorizationContextFor(target), CAPABILITIES.USERS_READ),
     ).toBe(false);
 
-    // The audit trail for the anonymize action must not retain the very PII
-    // it was supposed to scrub.
     const auditRows = await pool.query(
       `SELECT before, after FROM audit_log WHERE entity_type = 'anonymous_participant' AND action = 'anonymized'`,
     );
@@ -2959,9 +2923,6 @@ describe("staff user routes (H7)", () => {
       ).rowCount,
     ).toBe(0);
 
-    // The retained anonymous row exposes only the audit fields. An original
-    // email, name, or numeric user id must not be searchable through normal
-    // database relationships after the users row is gone.
     const identitySearch = await pool.query(
       `SELECT ap.id
          FROM anonymous_participants ap

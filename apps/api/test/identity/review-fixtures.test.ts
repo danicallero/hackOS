@@ -13,8 +13,6 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** H54: synthetic App Store/QA fixtures are isolated, repeatable and non-statistical. */
-
 const getApp = useTestApp();
 const fixturePassword = "review-fixture-password";
 const fixturePin = "246810";
@@ -22,10 +20,7 @@ const fixturePin = "246810";
 beforeEach(async () => {
   config.REVIEW_FIXTURE_PASSWORD = fixturePassword;
   config.REVIEW_FIXTURE_DELETION_PIN = fixturePin;
-  // H8 full-replacement: configureFixtureParticipant grants the real seeded
-  // Participant role (identity/role.ts's assignAttendeeRole) instead of
-  // writing manual_attendee_roles directly — truncateAll wipes the seed
-  // data every test, so recreate it before regenerate() runs.
+  // truncateAll wipes the seeded roles.
   await seedAttendeeRoles();
 });
 
@@ -103,7 +98,6 @@ describe("review fixture regeneration", () => {
       ["Tidal Lab", "submitted"],
     ]);
 
-    // One entry per stage; the two shared-queue entries of Aurora Rover collapse to one row.
     const queue = await a.inject({
       method: "GET",
       url: "/api/queue/me",
@@ -125,8 +119,6 @@ describe("review fixture regeneration", () => {
       ["Tidal Lab", "in_room", "Review room A"],
     ]);
 
-    // The gallery is fixture-scoped: only synthetic projects, every one of which opens,
-    // while the real event's gallery stays closed.
     await pool.query(
       `INSERT INTO event_config (id, project_gallery_audience) VALUES (1, 'staff')
        ON CONFLICT (id) DO UPDATE SET project_gallery_opens_at = NULL,
@@ -158,7 +150,6 @@ describe("review fixture regeneration", () => {
       expect(detail.statusCode).toBe(200);
     }
 
-    // Rooms and queue groups: the shared queue serves two challenges.
     const { rows: groups } = await pool.query(
       `SELECT qg.display_name, count(*)::int AS challenges
          FROM queue_groups qg
@@ -173,7 +164,6 @@ describe("review fixture regeneration", () => {
       { display_name: "Open and design (shared queue)", challenges: 2 },
     ]);
 
-    // Regeneration replaces the whole graph: nothing from generation 1 is left behind.
     await regenerate(a, admin);
     const { rows: repos } = await pool.query(
       `SELECT name FROM repos WHERE is_test_account = true ORDER BY name`,
@@ -235,11 +225,8 @@ describe("review fixture regeneration", () => {
     expect(registry).toHaveLength(6);
     expect(registry.every((row) => row.generation === 1)).toBe(true);
 
-    // Every App Store reviewer account must retain the participant-facing app
-    // entry point after event access became role-derived. The operator is
-    // still a participant for this purpose: their operational capabilities do
-    // not replace the entrance entitlement, and all six accounts need a
-    // ticket so the published mobile build can exercise the same entry flow.
+    // Operator capabilities do not replace the event-access entitlement, and every reviewer
+    // account needs a ticket.
     for (const account of result.accounts) {
       const accountId = await fixtureUserId(account.email);
       const profile = await a.inject({
@@ -708,9 +695,6 @@ describe("review fixture regeneration", () => {
       entryId: queue.queue_entry_id,
     });
 
-    // Application responses are another participant-data edge: a guessed
-    // response id must not bypass the synthetic visibility boundary even when
-    // the caller has the broad admin capability.
     const { rows: applicationRows } = await pool.query<{ id: number }>(
       `INSERT INTO applications (name, template)
        VALUES ('Synthetic response form', '[]'::jsonb)
@@ -760,9 +744,6 @@ describe("review fixture regeneration", () => {
     });
     expect(hiddenDecision.statusCode).toBe(404);
 
-    // DSR/export rows are also participant data. A legacy row aimed at a
-    // synthetic subject must not become visible through a guessed request id,
-    // and a new request must fail at the subject-scope boundary.
     const { rows: requestRows } = await pool.query<{ id: number }>(
       `INSERT INTO data_subject_requests (subject_user_id, requested_by, type, status)
        VALUES ($1, $2, 'export', 'completed')
@@ -946,5 +927,25 @@ describe("review fixture regeneration", () => {
     expect(stats.accreditedCount).toBe(0);
     expect(stats.currentlyPresent).toBe(0);
     expect(stats.accreditedByRole).toEqual([]);
+  });
+
+  it("serves the request when the reviewer diagnostics lookup fails (H54)", async () => {
+    const a = await getApp();
+    const userId = await createUser();
+    const { pool } = await import("../../src/db/pool.js");
+    const { invalidateReviewFixtureCache } = await import("../../src/lib/review-fixture-log.js");
+    invalidateReviewFixtureCache();
+    const query = pool.query.bind(pool) as (...args: unknown[]) => unknown;
+    let failed = false;
+    vi.spyOn(pool, "query").mockImplementation(((...args: unknown[]) => {
+      if (String(args[0]).includes("review_fixture_accounts")) {
+        failed = true;
+        return Promise.reject(new Error("lookup unavailable"));
+      }
+      return query(...args);
+    }) as typeof pool.query);
+    const response = await a.inject({ method: "GET", url: "/api/me", headers: asUser(userId) });
+    expect(response.statusCode).toBe(200);
+    expect(failed).toBe(true);
   });
 });

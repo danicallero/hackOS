@@ -2,21 +2,13 @@ import QRCode from "qrcode";
 import { config } from "../../config.js";
 
 /**
- * Printable company-tag QR (#935): a vector SVG with the company name
- * underneath, so a sheet of codes can be told apart once printed. The QR
- * holds the tag's link (`companyTagUrl`), so a phone camera opens the app or
- * the web fallback; the in-app scanner accepts the link or the bare token.
- * It is drawn as one path in module units (crisp at any print size) inside a
- * 4-module quiet zone, at error-correction level Q so a logo sticker or a
- * scuffed print still scans. The token is repeated in small type for manual
- * entry.
+ * Printable company-tag QR (#935). Drawn as one path in module units (crisp at any print size) with a
+ * 4-module quiet zone and level Q so a sticker or scuff still scans.
  */
 
 /**
- * `https://<web host>/s/<code>`: the link a company tag carries (QR content
- * and the NDEF URI record staff write to NFC tags). The code is the tag's own
- * code, the NFC UID or the `STAND-` token, so the link resolves to exactly
- * that tag. The web host must be the app's associated domain.
+ * The web host must be the app's associated domain, and the code is the tag's own (NFC UID or
+ * `STAND-` token), so the link resolves to exactly that tag.
  */
 export function companyTagUrl(code: string): string {
   return `${config.WEB_URL.replace(/\/+$/, "")}/s/${encodeURIComponent(code)}`;
@@ -34,7 +26,6 @@ function escapeXml(value: string): string {
     .replace(/'/g, "&apos;");
 }
 
-/** Dark modules as one path, merging horizontal runs. Coordinates in modules. */
 function modulesPath(code: string): { size: number; path: string } {
   const { modules } = QRCode.create(code, { errorCorrectionLevel: "Q" });
   const size = modules.size;
@@ -93,7 +84,6 @@ function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-/** One line, or two balanced at the space nearest the middle for long names. */
 function nameLines(name: string): string[] {
   const chars = [...name];
   if (chars.length <= 24) return [name];
@@ -108,7 +98,6 @@ function nameLines(name: string): string[] {
   return [chars.slice(0, split).join(""), chars.slice(split + 1).join("")];
 }
 
-/** A file-system-safe name: `acme-labs-STAND-XXXX.svg`. */
 export function standQrFilename(companyName: string, code: string): string {
   const slug = companyName
     .normalize("NFKD")

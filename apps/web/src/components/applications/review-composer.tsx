@@ -1,8 +1,5 @@
 "use client";
 
-// The reviewer's score + notes card: floating over the modal on desktop,
-// inline on small screens, and alone in the companion review window.
-
 import { AppWindowIcon } from "@phosphor-icons/react/dist/csr/AppWindow";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
@@ -147,8 +144,7 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
   } | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
-  // The panel belongs to the review workspace, not to one applicant. Keep the
-  // same coordinate while the modal navigates between response records.
+  // One position for the whole review workspace, not per applicant.
   const positionStorageKey = FLOATING_REVIEW_POSITION_STORAGE_KEY;
 
   const clampPosition = useCallback((left: number, top: number) => {
@@ -180,7 +176,7 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
         }
       }
     } catch {
-      // A blocked localStorage is not a reason to make the review unusable.
+      // Storage may be blocked; the panel then opens at its default position.
     }
     setPosition(saved ? clampPosition(saved.left, saved.top) : null);
   }, [clampPosition]);
@@ -190,13 +186,12 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
     try {
       window.localStorage.setItem(positionStorageKey, JSON.stringify(position));
     } catch {
-      // Position persistence is best-effort.
+      // Storage may be blocked; the position then lasts only for this visit.
     }
   }, [position]);
 
-  // Resting in the dialog's bottom corner, it would cover the last fields:
-  // the dialog reserves the panel's height at the end of its body
-  // (--review-composer-clearance) and the panel follows the dialog's edge.
+  // The dialog reserves the panel's height (--review-composer-clearance) so a docked panel does not
+  // cover the last fields.
   const [anchor, setAnchor] = useState<{ right: number; bottom: number } | null>(null);
   useEffect(() => {
     const panel = panelRef.current;

@@ -22,7 +22,7 @@ export interface SponsorFaqResponse {
   items: FaqItem[];
 }
 
-/** H58: the organisation's answers for sponsors, questions collapsed. */
+/** H58 */
 export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
   const { t, language } = useLocale();
   if (items.length === 0) {

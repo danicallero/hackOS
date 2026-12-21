@@ -15,7 +15,6 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** The schedule category whose colour a step wears. */
 export type JourneyWash =
   | "activity"
   | "meal"
@@ -28,19 +27,12 @@ export type JourneyWash =
 export interface JourneySegment<Id extends string = string> {
   id: Id;
   label: string;
-  /** What the person already answered, e.g. "done"; read after the label. */
   status?: string;
   /** Answered (done, skipped or declined): what the bar fills. Put off is still open. */
   done: boolean;
 }
 
-/**
- * The full-screen frame every onboarding screen shares: the event lockup, tint,
- * symbol, title, progress, content and the dock. Changing `screen` plays the
- * transition and moves focus to the new title; `order` decides which way it
- * slides. Back belongs to the stage, so a step that is still loading or failed to
- * load can always be left the way it was entered.
- */
+/** Back belongs to the stage, so a step that is loading or failed can always be left. */
 export function JourneyStage<Id extends string>({
   screen,
   order,
@@ -66,7 +58,6 @@ export function JourneyStage<Id extends string>({
   current?: Id;
   onOpen?: (id: Id) => void;
   onBack?: () => void;
-  /** The shown step's ways out, offered beside its forward action. */
   exits?: readonly DockAction[];
   pending?: boolean;
   children: React.ReactNode;
@@ -197,7 +188,6 @@ export function JourneyLoading() {
   );
 }
 
-/** Moves focus to a part's heading when a step changes part without changing screen. */
 export function usePartHeading(part: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(part);
@@ -210,12 +200,10 @@ export function usePartHeading(part: string) {
   return heading;
 }
 
-/** One card on the tinted canvas. */
 export function JourneyCard({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("journey-card", className)} {...props} />;
 }
 
-/** Icon, title and purpose in one card: the intro's steps and each step's reasons. */
 export function JourneyPoints({
   points,
 }: {

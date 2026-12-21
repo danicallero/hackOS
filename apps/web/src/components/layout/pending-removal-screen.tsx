@@ -57,8 +57,7 @@ export function PendingRemovalScreen({
       await onRefresh();
       setRefreshFailure(false);
     } catch {
-      // Keep the pending-removal surface mounted and make the retry affordance
-      // explicit. AuthGuard only redirects after a confirmed 401.
+      // A failed refresh is not a sign-out: AuthGuard redirects only on a confirmed 401.
       setRefreshFailure(true);
     } finally {
       refreshInFlight.current = false;

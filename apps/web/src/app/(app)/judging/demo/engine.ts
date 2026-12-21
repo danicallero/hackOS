@@ -1,8 +1,6 @@
 /**
- * The judging simulation (H29-H39): one room and its queue, held in memory.
- * Transitions mirror `apps/api/src/modules/queue` (`transitions.ts`,
- * `operations.ts`, `pump.ts`, `ordering.ts`, `judging.ts`); a rule that changes
- * there changes here. Pure TypeScript: no network, storage or React.
+ * H29-H39. Transitions mirror `apps/api/src/modules/queue`; a rule that changes there
+ * changes here. No network, storage or React.
  */
 
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
@@ -45,16 +43,14 @@ type EntryStatus =
   | "cancelled"
   | "disqualified";
 
-/** A team the simulation starts with, in queue order. */
 export interface DemoTeam {
   repoId: number;
   name: string;
   members: NonNullable<QueueEntry["repo_members"]>;
-  /** Failed calls it already carries (H34). */
+  /** H34 */
   callCount?: number;
-  /** Minutes during which a member is being judged in another room (H30). */
+  /** H30 */
   busyMinutes?: number;
-  /** Already judged when the simulation starts. */
   evaluated?: { minutesAgo: number; scores: Record<string, unknown>; notes: string };
 }
 
@@ -103,20 +99,18 @@ export interface JudgingDemoEvent {
   entryId: number | null;
 }
 
-/** What a guided tour needs to know; the same object until something changes. */
+/** Same object until something changes. */
 export interface JudgingDemoSnapshot {
   paused: boolean;
   activeId: number | null;
   activeStatus: "in_room" | "presenting" | null;
   timerPaused: boolean;
-  /** Entry ids, longest at the door first. */
+  /** Longest at the door first. */
   calledIds: number[];
-  /** Entry ids in queue order. */
   waitingIds: number[];
   completedIds: number[];
-  /** Entries whose evaluation is submitted. */
   submittedIds: number[];
-  /** The person has finished a team: submitted its evaluation or ended its presentation. */
+  /** Submitted an evaluation or ended a presentation. */
   finishedOne: boolean;
 }
 
@@ -163,9 +157,6 @@ export class JudgingDemoEngine {
     this.seed();
   }
 
-  // ── observation ──────────────────────────────────────────────────────────
-
-  /** Called after every change with the action that caused it. */
   subscribe = (listener: (event: JudgingDemoEvent) => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
@@ -192,12 +183,9 @@ export class JudgingDemoEngine {
     return this.snapshot;
   };
 
-  /** The pump's periodic pass: fills a slot once a busy team is free again. */
   tick(): void {
     this.topUp();
   }
-
-  // ── reads ────────────────────────────────────────────────────────────────
 
   listRooms(): Room[] {
     return [this.room()];
@@ -263,7 +251,7 @@ export class JudgingDemoEngine {
     };
   }
 
-  /** H39: same arithmetic as the API's `roomPace`, for one room. */
+  /** H39: same arithmetic as the API's `roomPace`. */
   pace(startingEntryId?: number): RoomPace {
     const now = this.now();
     const target = this.targetSeconds / 60;
@@ -330,12 +318,11 @@ export class JudgingDemoEngine {
       });
   }
 
-  /** The entry a project holds in the simulated queue. */
   entryOfRepo(repoId: number): QueueEntry | null {
     return this.publicEntry(this.entries.find((entry) => entry.repo_id === repoId) ?? null);
   }
 
-  // ── room (H35) ───────────────────────────────────────────────────────────
+  // H35
 
   setWaitingQuota(quota: number): void {
     this.waitingQuota = quota;
@@ -346,7 +333,7 @@ export class JudgingDemoEngine {
     if (this.paused === paused) return;
     this.paused = paused;
     if (paused) {
-      // Teams at the door go back on top, the longest wait first (H35).
+      // H35
       const released = this.called();
       const order = this.activeOrder().filter((entry) => !released.includes(entry));
       for (const entry of released) this.release(entry);
@@ -378,9 +365,9 @@ export class JudgingDemoEngine {
     this.emit("timing", null);
   }
 
-  // ── entries (H29-H34, H37) ───────────────────────────────────────────────
+  // H29-H34, H37
 
-  /** Same actions and bodies as `POST /api/queue/entries/:id/:action`. */
+  /** Mirrors `POST /api/queue/entries/:id/:action`. */
   entryAction(entryId: number, action: string, body: Record<string, unknown> = {}): QueueEntry {
     const entry = this.entry(entryId);
     switch (action) {
@@ -487,7 +474,7 @@ export class JudgingDemoEngine {
     return this.publicEntry(entry);
   }
 
-  // ── evaluation (H36-H37) ─────────────────────────────────────────────────
+  // H36, H37
 
   review(entryId: number): AttemptReview {
     this.entry(entryId);
@@ -501,7 +488,7 @@ export class JudgingDemoEngine {
     return [...(this.reviews.get(entryId)?.versions ?? [])];
   }
 
-  /** Submitting a team that is in the room also ends its presentation (H37). */
+  /** Submitting a team in the room also ends its presentation (H37). */
   saveReview(entryId: number, patch: Record<string, unknown>): AttemptReview {
     const entry = this.entry(entryId);
     const { panel } = this.content;
@@ -614,8 +601,6 @@ export class JudgingDemoEngine {
   releaseLease(entryId: number, field: string): void {
     this.leases.delete(`${entryId}:${field}`);
   }
-
-  // ── internals ────────────────────────────────────────────────────────────
 
   private seed(): void {
     const at = this.iso();
@@ -785,7 +770,6 @@ export class JudgingDemoEngine {
     entry.presentation_total_seconds = null;
   }
 
-  /** Back to the queue: no room, no call, no clock. */
   private release(entry: DemoEntry): void {
     this.resetClock(entry);
     entry.status = "waiting";
@@ -807,7 +791,7 @@ export class JudgingDemoEngine {
     entry.called_at ??= this.iso();
   }
 
-  /** H29/H30: fill the waiting room from the queue, skipping busy teams in place. */
+  /** H29, H30: busy teams are skipped in place. */
   private topUp(): void {
     while (!this.paused && this.withStatus("called").length < this.waitingQuota) {
       const next = this.waiting()
@@ -821,7 +805,7 @@ export class JudgingDemoEngine {
     }
   }
 
-  // Positions are a dense 1..N over waiting and called entries (`ordering.ts`).
+  // Same positions as the API's `ordering.ts`: dense 1..N over waiting and called.
 
   private activeOrder(): DemoEntry[] {
     return this.withStatus("waiting", "called").sort(byPosition);

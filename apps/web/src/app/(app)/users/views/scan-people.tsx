@@ -16,7 +16,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 
-/** What `GET /api/users` answers a scanning volunteer without `users:read` (H8, H22, H25). */
+/** The `GET /api/users` shape without `users:read` (H8, H22, H25). */
 interface ScanPerson {
   id: number;
   name: string | null;
@@ -28,7 +28,6 @@ interface ScanPerson {
 
 const PAGE_SIZE = 50;
 
-/** People › All for scanning volunteers: who someone is and which badge they carry. */
 export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
   const { t } = useLocale();
   const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
@@ -44,7 +43,6 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
   const people = page.data?.users ?? [];
   const name = (row: ScanPerson) =>
     [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.id}`;
-  // Only an accreditation volunteer has a record to open: the badge section.
   const href = (row: ScanPerson) => (canAccredit ? `/users/${row.id}?tab=attendance` : null);
 
   const columns: Column<ScanPerson>[] = [

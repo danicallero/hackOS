@@ -54,10 +54,7 @@ function AwardStatus({ eligibility }: Pick<CertificateParticipant, "eligibility"
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
-/**
- * #1083: review awards against all evidence; university exports share the same hours.
- * Each person opens on their record; the filters survive the round trip.
- */
+/** #1083. The filters survive opening a record and coming back. */
 export function AttendanceCertificatesTab() {
   const { t } = useLocale();
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);

@@ -12,8 +12,8 @@ import { logisticsApi } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
 
 /**
- * H24/H54: a person waiting to leave before their account is removed has no
- * identity to open, so their exit is recorded from the badge they hand back.
+ * H24/H54: an account awaiting removal has no identity to open, so the exit is recorded from the
+ * returned badge.
  */
 export function RecordExitModal({
   open,

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// Keeps the docs agents read true and small: links resolve, the files and CSS
-// tokens they name exist, and no file outgrows one comfortable read.
+// Keeps the docs agents read true and small.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize } from "node:path";
 

@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H8: grant-rule selects must remain inside a stable, usable dialog.
+// H8
 for (const width of [390, 1440]) {
   test(`grant rule dropdowns stay usable at ${width}px`, async ({ page }, info) => {
     await page.emulateMedia({ reducedMotion: "reduce" });

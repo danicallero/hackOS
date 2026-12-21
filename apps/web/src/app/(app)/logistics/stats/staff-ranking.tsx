@@ -9,7 +9,7 @@ import { logisticsApi, type StaffScanRankingRow } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
 import { errorMessage } from "./model";
 
-/** H27: who scanned how much, under the after phase's Team topic. */
+/** H27 */
 export function StaffRanking() {
   const { t } = useLocale();
   const search = useListSearch();

@@ -55,7 +55,6 @@ export type RemovalPinIssueResult =
   | { status: "static" }
   | { status: "not_required" };
 
-/** Issue a one-time PIN to the currently verified primary address. */
 export async function issueRemovalPin(
   client: pg.PoolClient,
   userId: number,
@@ -73,10 +72,8 @@ export async function issueRemovalPin(
   }
   if (!user.email_verified) return { status: "not_required" };
 
-  // A static PIN is an App Store/QA convenience only. Scope it to synthetic
-  // fixture users so the reviewer can exercise destructive flows without a
-  // working mailbox while a real verified participant still receives a
-  // short-lived, one-time email PIN.
+  // A static PIN lets App Store reviewers exercise destructive flows without a mailbox; only
+  // synthetic users get it.
   if (user.is_test_account && config.REVIEW_FIXTURE_DELETION_PIN) {
     await audit(client, {
       actorId: user.id,
@@ -156,9 +153,8 @@ export async function issueRemovalPin(
 }
 
 /**
- * Consume and verify the PIN while the account-removal transaction owns the user
- * lock. A refusal is returned, not thrown: the caller must let the transaction
- * commit (writing nothing else) so the attempt counter persists, then throw it.
+ * A refusal is returned, not thrown, so the transaction commits and the attempt counter
+ * persists.
  */
 export async function consumeRemovalPin(
   client: pg.PoolClient,

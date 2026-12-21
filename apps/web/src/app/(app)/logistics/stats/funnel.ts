@@ -9,9 +9,8 @@ interface FunnelSource {
 }
 
 /**
- * H27 funnel. Every non-draft response sits in exactly one bucket, so the
- * buckets add up to `total`. `placesTaken` is what counts against capacity:
- * accepted (unsent or sent) plus confirmed.
+ * H27: every non-draft response sits in exactly one bucket, so buckets add up to `total`.
+ * `placesTaken` is accepted (unsent or sent) plus confirmed.
  */
 export interface ApplicationFunnel {
   total: number;
@@ -30,7 +29,7 @@ export interface ApplicationFunnel {
   expired: number;
   rejectedUnsent: number;
   rejectedSent: number;
-  /** Accepted by us, whether or not confirmed (confirmed included). */
+  /** Confirmed included. */
   acceptedTotal: number;
   rejectedTotal: number;
   placesTaken: number;

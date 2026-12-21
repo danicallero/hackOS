@@ -23,11 +23,7 @@ import { daysFrom, eventDay, intervalFrom, mergeInterval } from "../schedule";
 const overlaps = (a: AvailabilityInterval, b: AvailabilityInterval) =>
   Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(b.startsAt) < Date.parse(a.endsAt);
 
-/**
- * H64: the windows in which new help requests are accepted. No windows means
- * always open. Each change saves the complete replacement immediately, like
- * planned availability (H62), so there is no draft to lose.
- */
+/** H64, H62: no windows means always open. */
 export function HoursEditor({
   schedule,
   onSaved,
@@ -80,7 +76,7 @@ export function HoursEditor({
     : null;
   return (
     <div className="space-y-(--page-section-gap)">
-      {/* A single setting: it applies at once (docs/ui-standard.md §4). */}
+      {/* Applies at once (docs/ui-standard.md §4). */}
       <div>
         <SwitchRow
           id="helpdesk-event-access-only"
@@ -218,11 +214,7 @@ function WindowDialog({
   );
 }
 
-/**
- * The prefill of a new window: the hacking window when nothing is set, else the
- * stretch after the last window (until the hacking window's end when that is
- * later, else eight hours), so it never opens already overlapping.
- */
+/** Never opens overlapping an existing window. */
 function nextFreeWindow(schedule: {
   windows: AvailabilityInterval[];
   suggestedInterval: AvailabilityInterval | null;

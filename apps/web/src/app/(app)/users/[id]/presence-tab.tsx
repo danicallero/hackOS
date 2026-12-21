@@ -1,7 +1,6 @@
 "use client";
 
-// Door in/out intervals and their corrections (H24): the timeline plus the
-// four modals that edit or delete a log.
+// H24
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -53,9 +52,8 @@ import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { formatUserDate } from "./shared";
 
 /**
- * The web projection follows the mobile presence model (H24): one timeline
- * owns both the guaranteed/provisional summary and every signal/window. This
- * keeps edits, conflict repair, and freshness on the same read model.
+ * H24: follows the mobile presence model, so edits, conflict repair and freshness share one read
+ * model.
  */
 export function PresenceSection({ userId }: { userId: number }) {
   const { t } = useLocale();

@@ -10,7 +10,7 @@ type ProjectLinks = {
   githubUrl?: string | null;
 };
 
-/** Shared project description and external links for participant and staff views (H20). */
+/** H20 */
 export function ProjectDescriptionLinks({
   description,
   links,

@@ -6,10 +6,7 @@ export interface RequestContext {
   getActorId?: () => number | null;
   ip?: string;
   userAgent?: string;
-  /**
-   * Viewed edition from `X-Edition` when it is not the current edition
-   * (lib/edition.ts). `db/pool.ts` scopes this request's statements to it.
-   */
+  /** Set only when `X-Edition` names a non-current edition (lib/edition.ts). */
   edition?: string;
   /** Closed-edition writes allowed for this request (superadmin, close/reopen). */
   editionWriteOverride?: boolean;
@@ -24,12 +21,10 @@ export interface RequestContext {
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
-/** Runs `fn` with `context` available to `getRequestContext()` for its whole async lifetime. */
 export function runWithRequestContext<T>(context: RequestContext, fn: () => T): T {
   return storage.run(context, fn);
 }
 
-/** The current request's context, or undefined outside a request (e.g. a background worker). */
 export function getRequestContext(): RequestContext | undefined {
   return storage.getStore();
 }

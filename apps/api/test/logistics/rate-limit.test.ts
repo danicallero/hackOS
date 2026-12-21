@@ -4,12 +4,7 @@ import type { App } from "../../src/app.js";
 import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
 
 /**
- * #538: operational rate limits on scanner mutations, keyed per authenticated
- * staff user (not IP — see docs/rate-limiting.md) and backed by Valkey so
- * they're shared across API replicas. The limiter runs as the FIRST
- * preHandler on every guarded route (before the capability check), so these
- * tests don't need real capabilities or valid fixtures — only that the
- * request is authenticated is required to key the bucket.
+ * #538: the limiter runs before the capability check, so authentication alone keys the bucket.
  */
 
 let app: App;
@@ -61,7 +56,6 @@ describe("#538 operational rate limits", () => {
       });
       expect(res.statusCode).not.toBe(429);
     }
-    // staffA is now at its limit; a different staff user is untouched.
     const stillOk = await app.inject({
       method: "POST",
       url: "/api/presence/scan",

@@ -77,7 +77,8 @@ Sign-out is local-first (`lib/auth-client.ts`):
 the shared `signOut()` helper clears the SecureStore session (including
 chunked variants) and the in-memory session atom before notifying the
 `/api/me` store, so a device with no reachable server is signed out
-immediately and lands on sign-in. Server-side session revocation then runs
+immediately and lands on sign-in. Every sign-out path also clears the offline
+roster and privately downloaded files. Server-side session revocation then runs
 as a best-effort, fire-and-forget `POST /api/auth/sign-out` with the
 pre-captured cookie; a failed revoke never blocks, retries, or surfaces an
 error (#757). Recovery, account, and pending-removal surfaces expose `Back

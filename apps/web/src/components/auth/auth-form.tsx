@@ -8,10 +8,6 @@ import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * The form frame of every unauthenticated screen: fields, the root error
- * right above the action, the full-width submit, and an optional note below.
- */
 export function AuthForm<T extends FieldValues>({
   form,
   onSubmit,
@@ -26,7 +22,6 @@ export function AuthForm<T extends FieldValues>({
   submit: ReactNode;
   submitTestId?: string;
   errorTestId?: string;
-  /** Account-creating forms acknowledge the terms and privacy policy under the action. */
   legal?: boolean;
   children: ReactNode;
 }) {

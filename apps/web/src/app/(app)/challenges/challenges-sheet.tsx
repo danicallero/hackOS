@@ -34,7 +34,7 @@ import {
   challengeTitle,
 } from "./challenge-columns";
 
-/** H44/H71: challenges and prizes as an embeddable sheet; the host supplies layout and heading. */
+/** H44, H71 */
 export function ChallengesSheet({
   scope,
   companyId,
@@ -109,7 +109,7 @@ export function ChallengesSheet({
     const byId = new Map<number, string>();
     for (const company of enterprises.data?.enterprises ?? []) byId.set(company.id, company.name);
     for (const row of rows) byId.set(row.enterpriseId, row.enterpriseName ?? "");
-    // H71: with sharing on, a representative reads their own companies before the others'.
+    // H71
     const own = new Set(readsOthers ? challenges.map((c) => c.enterprise_id) : []);
     return scopeFirst(
       scope,
@@ -217,7 +217,7 @@ export function ChallengesSheet({
                 title: "",
                 observations: "",
               }),
-              // An untitled challenge is named after its company (H44).
+              // H44
               ready: () => true,
               dirty: (draft) => Boolean(draft.title || draft.observations),
               create: async ({ title, ...draft }) => {

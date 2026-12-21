@@ -3,7 +3,7 @@ import type { TemplateField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 
-/** H11/H16: called inside the form's save transaction, after locking its owner. */
+/** H11/H16: call inside the form's save transaction, after locking its owner. */
 export async function syncFieldLibraries(
   db: Queryable,
   applicationId: number | null,
@@ -75,7 +75,7 @@ export async function syncFieldLibraries(
   return result;
 }
 
-/** H11/H16: curating a name updates working answers; immutable submissions retain original text. */
+/** H11/H16: immutable submissions retain the original text. */
 export async function replaceLibraryAnswers(
   db: Queryable,
   library: {
@@ -118,7 +118,6 @@ export async function replaceLibraryAnswers(
 const answersLibrary = (field: TemplateField, responses: Record<string, unknown>) =>
   field.kind === "library" && Boolean(field.library_id) && responses[field.key] != null;
 
-/** One lookup for every library instead of two per field. */
 async function readLibraryCatalogs(db: Queryable, libraryIds: string[], userId: number) {
   const existing = new Set<string>();
   const namesByLibrary = new Map<string, Set<string>>();
@@ -208,7 +207,7 @@ async function mergeLibraryValues(
   for (const id of merge.sourceIds) deleting.add(id);
 }
 
-/** H11/H16: renames, merges and deletions of one catalog's values; returns the rows as they were. */
+/** H11/H16 */
 export async function curateLibraryValues(
   db: Queryable,
   library: LibraryRef,

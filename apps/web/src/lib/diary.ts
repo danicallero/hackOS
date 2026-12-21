@@ -2,9 +2,8 @@ import { api } from "./api";
 import { invalidateServerState } from "./server-state";
 
 /**
- * The reader's diary has one cache entry shared by the diary list and a
- * person's page (#1495). Anything that adds, edits or removes an entry calls
- * `invalidateDiary` so the next mount reads the API instead of the 30 s copy.
+ * Shared by the diary list and a person's page (#1495): mutations must call
+ * `invalidateDiary` or the next mount reads the 30 s copy.
  */
 export const DIARY_KEY = ["me", "diary"] as const;
 

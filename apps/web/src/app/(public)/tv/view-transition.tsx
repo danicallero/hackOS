@@ -5,11 +5,7 @@ import { cn } from "@/lib/utils";
 
 const LEAVE_MS = 700;
 
-/**
- * Swaps `children` when `viewKey` changes: the old view slides out to the left while it fades and
- * blurs, the new one slides in from the right, both on one stage so the frame around never moves.
- * Reduced motion swaps instantly.
- */
+/** Reduced motion swaps instantly. */
 export function ViewTransition({
   viewKey,
   children,

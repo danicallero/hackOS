@@ -30,12 +30,11 @@ import {
 } from "./schemas.js";
 import { translationsOf } from "./translations.js";
 
-/** Publicly visible challenges are frozen for sponsor owners (admins keep editing). */
+/** Sponsor owners cannot edit these on a publicly visible challenge; admins can. */
 function isFrozenForOwner(visibility: string): boolean {
   return visibility === "visible";
 }
 
-/** Snapshot of the editable surface, written to challenge_versions on every change. */
 function snapshotOf(row: Record<string, unknown>) {
   return {
     title: row.title,
@@ -82,14 +81,17 @@ function challengeReadModel(row: Record<string, unknown>) {
   };
 }
 
-/** Informational only: the scheduled start does not lock the panel. */
+/** The scheduled start does not lock the panel. */
 export async function judgingStartsAt(): Promise<Date | null> {
   const { rows } = await pool.query(`SELECT schedule_start_at FROM queue_settings WHERE id = 1`);
   const raw = rows[0]?.schedule_start_at;
   return raw ? new Date(raw) : null;
 }
 
-/** H44/H46: group lock, then entry locks, the order evaluation submission uses, so the answer holds until commit. */
+/**
+ * H44/H46: group lock then entry locks, the order evaluation submission uses, so the answer holds
+ * until commit.
+ */
 async function lockPanel(db: Queryable, challengeId: number): Promise<void> {
   const { rows } = await db.query<{ id: number }>(
     `SELECT qg.id
@@ -127,11 +129,7 @@ export async function getChallenge(challengeId: number, fixtureMarker = false) {
   return challengeReadModel(rows[0]);
 }
 
-/**
- * #856: resolve a challenge's active project roster and active planned-work-group
- * roster together. UNION (not UNION ALL) is intentional: a participant who is
- * both planning and already entered receives one alert per selected channel.
- */
+/** #856: UNION (not UNION ALL) so someone both planning and entered gets one alert per channel. */
 async function alertRecipients(
   db: Queryable,
   challengeId: number,
@@ -166,7 +164,7 @@ async function alertRecipients(
   return rows;
 }
 
-/** Sends an audited #856 operational alert through each recipient's H51 preferences. */
+/** #856, H51 */
 export async function sendChallengeAlert(
   challengeId: number,
   actorId: number,
@@ -229,7 +227,7 @@ export async function listOwnedChallenges(userId: number) {
   return rows.map(challengeReadModel);
 }
 
-/** Challenges of every company the user judges, as member or outside judge (H46). */
+/** H46 */
 export async function listAssignedJudgeChallenges(userId: number) {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
   const { rows } = await pool.query(
@@ -279,7 +277,10 @@ async function ensureEnterpriseSponsorAnchor(db: Queryable, enterpriseId: number
   return Number(created.rows[0].id);
 }
 
-/** title/criteria stay in sync with their i18n .en so plain-string consumers (queue, projects, exports) keep working. */
+/**
+ * Plain-string consumers (queue, projects, exports) read title/criteria, which must mirror their
+ * i18n .en.
+ */
 async function newChallengeTitle(client: Queryable, input: CreateChallengeBody) {
   const titleI18n = input.titleI18n;
   const title = titleI18n?.en.trim() || input.title;
@@ -293,7 +294,6 @@ async function newChallengeTitle(client: Queryable, input: CreateChallengeBody) 
   return { title: named.en, titleI18n: named };
 }
 
-/** Insert values after the title columns: description through available_from. */
 function newChallengeValues(input: CreateChallengeBody) {
   const translated = (value: unknown) => (value ? JSON.stringify(value) : null);
   const optional = (value: unknown) => (value === undefined ? null : JSON.stringify(value));
@@ -327,7 +327,7 @@ async function editionRepoIds(client: Queryable, fixtureMarker: boolean, challen
   return rows.map((row: { id: number }) => Number(row.id));
 }
 
-/** Admin-created challenge template bound to an enterprise (H43/H44). */
+/** H43/H44 */
 export async function createChallenge(input: CreateChallengeBody, actorId: number) {
   const result = await withTransaction(async (client) => {
     await assertFixtureEnterpriseScope(client, actorId, input.enterpriseId);
@@ -380,9 +380,8 @@ export async function createChallenge(input: CreateChallengeBody, actorId: numbe
 }
 
 /**
- * Admin-only reveal to the public catalog (H45). Makes the challenge visible.
- * `availableFrom` is retained only as the scheduler trigger timestamp; it does
- * not hide an already-visible challenge.
+ * H45: `availableFrom` is only the scheduler trigger; it does not hide an already-visible
+ * challenge.
  */
 export async function publishChallenge(
   challengeId: number,
@@ -429,11 +428,7 @@ export async function publishChallenge(
   });
 }
 
-/**
- * Admin-only hide (H45). Also clears any pending reveal (available_from), so a
- * hidden challenge never carries a stale schedule — this doubles as the
- * "remove schedule" action for an already-hidden challenge.
- */
+/** H45: also clears a pending reveal, so a hidden challenge never carries a stale schedule. */
 export async function unpublishChallenge(challengeId: number, actorId: number) {
   return withTransaction(async (client) => {
     await assertFixtureQueueScope(client, actorId, "challenge", challengeId);
@@ -513,7 +508,7 @@ export async function setChallengesVisibility(
 
 type Column = [column: string, value: unknown, cast?: string];
 
-/** Fields an owner may never change, in the order their refusals are reported. */
+/** Listed in the order refusals are reported. */
 const STAFF_ONLY_FIELDS = [
   ["availableFrom", "Challenge reveal scheduling can only be edited by admins"],
   ["mandatory", "Only staff can make a challenge mandatory"],
@@ -540,7 +535,7 @@ function assertOwnerMayEdit(
 
 const jsonOrNull = (value: unknown) => (value === null ? null : JSON.stringify(value));
 
-// title/criteria mirror their i18n .en so plain-string consumers keep working.
+// title/criteria mirror their i18n .en for plain-string consumers.
 function titleColumns(patch: ChallengePatch, before: { title: string }): Column[] {
   if (patch.titleI18n !== undefined)
     return [
@@ -601,9 +596,8 @@ function challengeColumns(
   ];
 }
 
-// H46: every room serving this challenge — reached through the queue_group the
-// challenge feeds, so a shared group's rooms are all covered too (§8 Q4:
-// capacity stays per-room, never pooled).
+// H46: rooms are reached through the queue group, so a shared group's rooms are all covered;
+// capacity stays per room, never pooled.
 async function propagateWaitingAreaCap(client: Queryable, challengeId: number, cap: number) {
   await client.query(
     `UPDATE room_queue_state rqs
@@ -634,12 +628,7 @@ interface ChallengeEdit {
   patchFor: (db: Queryable, current: Record<string, unknown>) => Promise<ChallengePatch>;
 }
 
-/**
- * Apply a partial edit (H44). Editing the judging panel after judging has
- * started is rejected. Every successful edit writes one immutable snapshot to
- * challenge_versions ("saber qué decía el reto en cualquier momento") and one
- * audit row, in the same transaction as the write.
- */
+/** H44: the version snapshot and audit row are written in the same transaction as the edit. */
 async function editChallenge(
   challengeId: number,
   editorId: number,
@@ -650,7 +639,7 @@ async function editChallenge(
 
   const result = await withTransaction(async (client) => {
     await assertFixtureQueueScope(client, editorId, "challenge", challengeId);
-    // Group and entry locks come before the challenge row lock.
+    // Lock order: group and entry locks before the challenge row lock.
     if (edit.locksPanel) await lockPanel(client, challengeId);
     const { rows: currentRows } = await client.query(
       `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1 FOR UPDATE`,
@@ -719,7 +708,7 @@ export async function updateChallenge(
   });
 }
 
-/** H74: brings back one version's content; visibility, reveal date and mandatory stay. */
+/** H74: visibility, reveal date and mandatory stay. */
 export async function restoreChallengeVersion(
   challengeId: number,
   versionId: number,
@@ -749,15 +738,9 @@ export async function restoreChallengeVersion(
 }
 
 /**
- * Admin-only permanent delete (H44). Blocked — rather than cascading — the
- * moment a challenge has anything real attached: queue entries (which carry
- * their own queue_history), recorded winners, or an active room assignment.
- * Deleting an in-use challenge would either violate the plain FKs on those
- * tables or, for the parts that do cascade (challenge_versions,
- * queue_group_challenges), silently destroy judging/audit history — so the
- * check runs first and reports which of the three is blocking, and the
- * caller is pointed at Unpublish instead. An unused challenge has none of
- * these, so the delete cannot break anything by construction.
+ * H44: blocked rather than cascaded, because deleting an in-use challenge would violate foreign
+ * keys or, where rows cascade (versions, queue group links), silently destroy judging and audit
+ * history.
  */
 export async function deleteChallenge(challengeId: number, actorId: number) {
   await assertFixtureQueueScope(pool, actorId, "challenge", challengeId);
@@ -808,9 +791,7 @@ export async function deleteChallenge(challengeId: number, actorId: number) {
 }
 
 /**
- * Scheduled visibility sweep (H45). `available_from` is only a trigger: due
- * hidden rows flip visible, while already-visible rows remain visible even if
- * their timestamp is in the future.
+ * H45: `available_from` is only a trigger; visible rows stay visible even with a future timestamp.
  */
 export async function revealDueChallenges(client: Queryable = pool): Promise<number[]> {
   const { rows } = await client.query(

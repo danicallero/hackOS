@@ -1,8 +1,5 @@
 import { SCREEN_TITLE_CENTER } from "@/theme/screen-title";
 
-/** Layout of the Scanner's two-pane window (reader left, person right); see `lib/scan-pane.ts`. */
-
-/** Space between the top band and the profile's first row. */
 export const SCAN_DETAIL_TOP_GAP = 8;
 
 /** Height of the finder header's touch row (the 44pt back and action buttons). */

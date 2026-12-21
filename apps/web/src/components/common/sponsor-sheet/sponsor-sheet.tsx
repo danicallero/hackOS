@@ -41,7 +41,6 @@ interface TableProps<R extends SheetRow, D extends SheetDraft> {
   columns: SheetColumn<R, D>[];
   companyLabel: string;
   companies: SheetCompany[];
-  /** Moves a record to another of the viewer's companies, from its detail. */
   onMove?: (row: R, enterpriseId: number) => Promise<void>;
   moveErrorMessage?: string;
   rows: R[];
@@ -54,29 +53,22 @@ interface TableProps<R extends SheetRow, D extends SheetDraft> {
 
 export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   extends TableProps<R, D> {
-  /** Prefixes element ids, persisted filters and keyboard navigation. */
   id: string;
-  /** Page-wide controls: instructions, history and the settings gear (H71). */
+  /** H71 */
   actions?: React.ReactNode;
-  /**
-   * The hosting page's heading: `actions` are its secondary actions, the add button its primary. Without it
-   * they sit in the toolbar, so an embedding host brings no second header.
-   */
+  /** Without it the actions sit in the toolbar, so an embedding host brings no second header. */
   header?: (actions: React.ReactNode, create: React.ReactNode) => React.ReactNode;
   notice?: React.ReactNode;
-  /** Replaces the sheet when its records cannot be read. */
   failure?: React.ReactNode;
   searchLabel: string;
   searchText: (value: R | D) => string;
   filters?: FilterDefinition[];
   passes?: (value: R | D) => boolean;
   onClearFilters?: () => void;
-  /** Applies the company filter from a link into the page. */
   companyId?: number;
   emptyTitle: string;
-  /** Edit cells and create records directly in the sheet. */
   inlineEditing?: boolean;
-  /** The record's own page, which replaces the detail; null keeps the detail. */
+  /** Null keeps the detail. */
   recordHref?: (row: R, writable: boolean) => string | null;
   children?: React.ReactNode;
 }
@@ -84,10 +76,7 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
 const DETAIL_ROW =
   "grid gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline";
 
-/**
- * A planning sheet where each company keeps its rows and, once shared, reads the
- * others' (H71). Content only: the hosting page owns the layout and heading.
- */
+/** H71: the hosting page owns layout and heading. */
 export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   id,
   actions,
@@ -169,8 +158,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   const hrefOf = (row: R) => recordHref?.(row, table.writable(row)) ?? null;
   const openRow = (row: R) => setOpenId(row.id);
 
-  // docs/ui-standard.md §3: rows only read; a record changes in its detail. The record's
-  // name leads the row, so the company column can hide when every row shares it.
+  // docs/ui-standard.md §3: rows are read-only, and the name leads so the company column can hide.
   const readOnly = (column: SheetColumn<R, D>): Column<R> => ({
     id: column.id,
     header: column.label,
@@ -200,7 +188,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     setSaving(true);
     try {
       await add.create(draft);
-      // The new row must not vanish behind the filters it does not match.
+      // The new row must not vanish behind filters it does not match.
       if (!matches(draft, companyName(companies, { id: 0, enterpriseId: draft.enterpriseId })))
         clearFilters();
       setDraft(null);
@@ -248,7 +236,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       {notice}
       {failure ?? (
         <div className="space-y-4">
-          {/* A first-time empty replaces the toolbar too (docs/ui-standard.md §3). */}
+          {/* docs/ui-standard.md §3 */}
           {(!header || table.loading || allRows.length > 0) && (
             <ListToolbar
               search={{

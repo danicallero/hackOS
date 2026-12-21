@@ -5,13 +5,11 @@ import { REQUEST_LANES, requestLaneRank } from "./request-lanes.js";
 
 export interface RequestAdmissionLease {
   readonly lane: RequestLane;
-  /** True once the lease was force-released after `maxHoldMs` (#1367). */
+  /** #1367 */
   readonly expired: boolean;
-  /** Idempotent: releasing an expired or already released lease is a no-op. */
   release(): void;
 }
 
-/** Point-in-time admission state for readiness output (#1367). */
 export interface RequestAdmissionHealth {
   active: number;
   queued: number;
@@ -62,10 +60,9 @@ function assertPositiveWhenSet(name: string, value: number | undefined): void {
 }
 
 /**
- * Small in-process priority gate for finite HTTP work (H29, H38, H41-H42,
- * #540, #544). The lane orders queued requests; reserved capacity
- * keeps all P2/P3 traffic from consuming the operational share, including
- * authenticated participant and sponsor requests.
+ * Reserved capacity keeps P2/P3 traffic, including authenticated participant and
+ * sponsor requests, from consuming the operational share (H29, H38, H41-H42, #540,
+ * #544).
  */
 export class RequestAdmission {
   private readonly maxConcurrent: number;
@@ -78,7 +75,6 @@ export class RequestAdmission {
   private readonly metrics: AdmissionMetrics;
   private active = 0;
   private readonly waiters: Waiter[] = [];
-  /** Start time of every held lease, for the oldest-lease leak signal. */
   private readonly leaseStarts = new Set<{ startedAt: bigint }>();
 
   constructor(options: RequestAdmissionOptions) {
@@ -117,7 +113,6 @@ export class RequestAdmission {
     return this.waiters.length;
   }
 
-  /** Age in seconds of the oldest waiter in the given lanes, or 0 (#1367). */
   oldestWaitSeconds(lanes: readonly RequestLane[] = REQUEST_LANES): number {
     let oldest: bigint | undefined;
     for (const waiter of this.waiters) {
@@ -146,7 +141,7 @@ export class RequestAdmission {
     };
   }
 
-  /** Acquire a slot; queued requests are served by lane, then arrival (H8, #544). */
+  /** H8, #544 */
   async acquire(lane: RequestLane, signal?: AbortSignal): Promise<RequestAdmissionLease> {
     if (signal?.aborted) throw new Error("Request aborted while waiting for admission");
     const queuedAt = process.hrtime.bigint();
@@ -257,7 +252,6 @@ export class RequestAdmission {
     }
   }
 
-  /** Index of the best-lane waiter that may start now, or -1. */
   private nextAdmissibleIndex(): number {
     let bestIndex = -1;
     let bestWaiter: Waiter | undefined;

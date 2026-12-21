@@ -10,21 +10,14 @@ import { attendanceKind } from "../identity/attendance.js";
 import { roleAudienceTagsForUsers } from "../logistics/role-audiences.js";
 
 /**
- * Per-activity RSVPs (generalizes the sponsor meal plans of #933). An activity
- * is offered to a person when it has enabled RSVP settings for the CURRENT
- * event key, its schedule entry is shown, and the person's
- * attendance kind (derived, participant-first) is in the settings' `kinds`.
- * Meals are never offered to a registered participant, and a person with no
- * classification is never offered anything, whatever the settings say.
- *
- * An answer is a stored row: `attending` true = yes, false = no, NULL =
- * unsure. A missing row is unanswered. Rows are keyed by event_key, so earlier
- * editions stay as history and never leak into the current one.
+ * #933: meals are never offered to a registered participant, and an unclassified person is offered
+ * nothing. `attending` NULL means unsure, a missing row unanswered. Rows are keyed by event_key so
+ * earlier editions never leak into the current one.
  */
 
 export type RsvpAnswer = "yes" | "no" | "unsure";
 
-/** Attendee-facing item (contracts-v2 §6, with `answer` replacing the boolean). */
+/** contracts-v2 §6 */
 export interface RsvpItem {
   activityId: number;
   name: string;
@@ -41,7 +34,7 @@ export interface OfferedRsvp extends RsvpItem {
   nameI18n: Record<string, string> | null;
   startsAt: string;
   endsAt: string;
-  /** A stored row exists (yes, no or unsure). */
+  /** True for yes, no or unsure. */
   answered: boolean;
 }
 
@@ -110,10 +103,7 @@ interface OfferedRow {
   locked: boolean;
 }
 
-/**
- * Items offered to `userId` right now. `kind` is the caller's attendance kind;
- * null (or participant for meals) yields nothing for the excluded cases.
- */
+/** A null `kind` is offered nothing. */
 export async function offeredRsvps(
   db: Queryable,
   userId: number,
@@ -126,7 +116,6 @@ export async function offeredRsvps(
   return offered.get(userId) ?? [];
 }
 
-/** `offeredRsvps` for many people in one read; people offered nothing have no entry. */
 export async function offeredRsvpsByUser(
   db: Queryable,
   people: { userId: number; kind: string | null }[],
@@ -221,7 +210,6 @@ async function userLanguage(db: Queryable, userId: number): Promise<Language> {
   return rows[0]?.language ?? "en";
 }
 
-/** Items for GET /api/me/rsvps and the staff view. */
 export async function getRsvps(db: Queryable, userId: number): Promise<RsvpItem[]> {
   const [eventKey, kind, language] = await Promise.all([
     currentEventKey(db),
@@ -237,9 +225,9 @@ export interface RsvpAnswerInput {
 }
 
 export interface SubmitOptions {
-  /** Staff correction: partial, audited, no confirmation stamp. */
+  /** A staff correction is partial, audited and leaves no confirmation stamp. */
   actorId?: number;
-  /** Legacy meal-plan facade: only meals, every open meal must be answered. */
+  /** The legacy meal-plan facade requires every open meal answered. */
   mealFacade?: boolean;
 }
 
@@ -276,7 +264,10 @@ interface OfferContext {
   mealFacade: boolean;
 }
 
-/** An answer for something no longer in the user's list is dropped only if it ended, was hidden or was switched off since loading. */
+/**
+ * An activity switched off or hidden after the form was loaded is dropped silently; anything else
+ * not offered is rejected.
+ */
 async function rejectUnofferedUnlessGone(
   client: Queryable,
   { userId, eventKey, kind, mealFacade }: OfferContext,
@@ -307,7 +298,7 @@ async function rejectUnofferedUnlessGone(
   });
 }
 
-/** The write for one answer, or undefined when nothing needs storing; closed items reject real changes. */
+/** Undefined means nothing to store. */
 function decideWrite(item: OfferedRsvp, input: RsvpAnswerInput, mealFacade: boolean) {
   const attending = attendingOf(input.answer);
   if (!item.locked) return { attending };
@@ -407,9 +398,7 @@ async function auditCorrection(
 }
 
 /**
- * Single write path for every RSVP submission. The user row lock serializes
- * concurrent submissions (several tabs/devices) so the stored answers always
- * match one whole request.
+ * The user row lock serializes concurrent submissions so stored answers match one whole request.
  */
 export async function submitRsvps(
   userId: number,

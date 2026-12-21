@@ -5,7 +5,6 @@ import { SponsorLogo } from "@/components/common/sponsor-logo";
 import type { PublicSponsor } from "@/components/public/public-types";
 import { cn } from "@/lib/utils";
 
-/** Sponsor files are commonly exported with a small transparent vertical pad. */
 const SQUARE_ASPECT_TOLERANCE = 0.12;
 
 function isSquareMark(width: number, height: number) {
@@ -13,10 +12,8 @@ function isSquareMark(width: number, height: number) {
 }
 
 /**
- * A sponsor's mark on a venue screen, with the one thing an unattended kiosk
- * needs that an admin page doesn't: if the logo fails to load — a dead URL, a
- * venue with no uplink, a sponsor who changed their CDN — the screen shows the
- * name instead of a broken-image icon on the wall for the rest of the event.
+ * A logo that fails to load (dead URL, no venue uplink) shows the sponsor's name, not a
+ * broken-image icon.
  */
 export function SponsorMark({
   sponsor,

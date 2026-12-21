@@ -8,9 +8,8 @@ import { cn } from "@/lib/utils";
 import type { PublicSponsor } from "./public-types";
 
 /**
- * H45: enterprise priority is ascending (1 is primary), shared by both event
- * surfaces. A logo opens the company page for signed-in viewers (H44; the page
- * needs a session) and the company's website otherwise.
+ * H45: enterprise priority is ascending (1 is primary). The company page
+ * needs a session, so signed-out viewers get the company's website (H44).
  */
 export function SponsorGrid({
   sponsors,

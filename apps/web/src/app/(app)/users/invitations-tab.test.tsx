@@ -160,7 +160,6 @@ describe("invitations workspace paging", () => {
       setValue.call(input, "ana");
       input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    // Nothing is requested per keystroke, only after the debounce.
     expect(directoryCalls()).toHaveLength(before);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);

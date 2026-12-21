@@ -6,15 +6,8 @@ import { type TvVenueConfig, wifiJoinCode } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 
 /**
- * "Point your camera at the screen to join" (H42). Rendered locally as an SVG:
- * a venue screen may have no internet — the Wi-Fi it is advertising is often
- * exactly what isn't working yet — and the password must not travel to a third
- * party to be turned into pixels.
- *
- * The white plate is not decoration. A QR needs a light background and a quiet
- * zone around it to scan, so it can't simply sit on a dark venue screen; the
- * plate carries both, and sizing in `em` keeps it proportional to whatever
- * screen the frame scaled itself to.
+ * H42: rendered locally because the venue may be offline and the password must not reach a third
+ * party. The white plate gives the QR its quiet zone.
  */
 export function WifiQr({
   wifi,
@@ -23,7 +16,6 @@ export function WifiQr({
 }: {
   wifi: NonNullable<TvVenueConfig["wifi"]>;
   className?: string;
-  /** Edge length of the code itself, in `em` so it scales with the screen. */
   size?: string;
 }) {
   const { t } = useLocale();
@@ -31,7 +23,7 @@ export function WifiQr({
     <div className={cn("rounded-[0.75em] bg-print p-[0.75em] shadow-floating", className)}>
       <QRCodeSVG
         value={wifiJoinCode(wifi)}
-        // Lowest correction: fewer, larger modules let a small code on the wall still scan from afar.
+        // Lowest error correction: fewer, larger modules scan from farther away.
         level="L"
         marginSize={0}
         bgColor="#ffffff"

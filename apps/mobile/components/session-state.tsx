@@ -8,7 +8,7 @@ import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
-/** Recoverable H4 session boundary shown while the authenticated profile is unavailable. */
+/** H4 */
 export function SessionState({
   loading,
   offlineAvailable = false,

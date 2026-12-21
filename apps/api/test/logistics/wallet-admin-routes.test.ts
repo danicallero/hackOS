@@ -7,7 +7,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
 
-/** H28: Wallet settings editor routes, artwork upload and pass option validation. */
+/** H28 */
 
 let app: App;
 let keySeq = 0;

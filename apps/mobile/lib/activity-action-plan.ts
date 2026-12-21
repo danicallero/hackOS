@@ -1,14 +1,9 @@
 export type ActivityActionKey = "reminder" | "calendar" | "scanner" | "edit" | "staff";
 type PlannedAction = { key: ActivityActionKey; primary: boolean };
 
-/** Scanning is the main job from shortly before an activity until shortly after it. */
 const SCAN_WINDOW_MS = 30 * 60_000;
 
-/**
- * H45: the actions on an activity for this person. Everyone keeps theirs at any time, so the page
- * never loses its buttons; the moment only decides which one is highlighted. Whoever runs it
- * (scans or edits) gets those tools, whoever attends gets the calendar.
- */
+/** H45: every action stays available at any time; the moment only picks the highlighted one. */
 export function planActivityActions({
   now,
   startsAt,

@@ -39,7 +39,7 @@ export interface ListRequestsFilter {
 }
 
 export interface RequestVisibility {
-  /** Internal workers may process a legacy fixture request; staff views may not expose it. */
+  /** Internal workers may process a fixture request; staff views may not expose it. */
   includeSynthetic?: boolean;
 }
 
@@ -60,17 +60,15 @@ function syntheticVisibilityCondition(includeSynthetic: boolean, alias = "r"): s
   )`;
 }
 
-/** H54: create an export/deletion request. Enqueueing the worker job is the caller's job, after commit. */
+/** H54: enqueue the worker job after commit. */
 export async function createRequest(input: CreateRequestInput): Promise<DataSubjectRequestRow> {
   if (input.subjectUserId === input.requestedBy) {
     throw new BadRequestError("You can't file a data-subject request against your own account");
   }
   try {
     return await withTransaction(async (client) => {
-      // Serialize request creation with account removal and enforce the same
-      // fixture boundary as the route pre-handler. A direct service caller
-      // must not be able to create a request for a pending or synthetic
-      // subject by bypassing HTTP policy.
+      // A direct service caller bypasses the HTTP pre-handler, so the fixture boundary and
+      // account-removal serialization are enforced here too.
       const { rows: subjectRows } = await client.query(
         `SELECT id FROM users
           WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -154,10 +152,7 @@ export async function getRequest(
   return rows[0] as DataSubjectRequestRow;
 }
 
-/**
- * Atomically flip a pending request to processing. Returns null if it's
- * already been claimed (or finished) — safe against BullMQ redelivery.
- */
+/** Returns null if already claimed or finished, which makes BullMQ redelivery safe. */
 export async function claimForProcessing(id: number): Promise<DataSubjectRequestRow | null> {
   const { rows } = await pool.query(
     `UPDATE data_subject_requests
@@ -175,10 +170,8 @@ export async function claimForProcessing(id: number): Promise<DataSubjectRequest
 }
 
 /**
- * Preserve a fixture-only visibility marker without retaining its subject id.
- * Account scrubbing deliberately removes identity-bearing DSR columns, so the
- * marker lives in an identity-free audit row keyed only by the opaque request
- * id. It is idempotent and is written before the removal transaction begins.
+ * Account scrubbing removes the subject from the request, so the fixture marker lives in an
+ * identity-free audit row written before removal starts.
  */
 export async function markSyntheticRequest(id: number, subjectUserId: number): Promise<boolean> {
   return withTransaction(async (client) => {
@@ -239,9 +232,8 @@ async function finishRequest(
       after: { status },
       reason: extra.error,
     });
-    // Fixture requests are hidden from ordinary export readers. Preserve the
-    // same boundary for the refresh stream: a synthetic row may still carry
-    // its subject id, or may already be detached with an identity-free marker.
+    // A synthetic row may still carry its subject id, or be detached with only the identity-free
+    // marker.
     const { rows: markerRows } = await client.query<{ is_synthetic: boolean }>(
       `SELECT (
          ($2::int IS NOT NULL AND EXISTS (

@@ -42,11 +42,7 @@ const KINDS = [
   ["staff", "helpDeskKindStaff"],
 ] as const;
 
-/**
- * H67: organizers read coverage in three parts: right now (scheduled versus
- * actually inside the venue, H24), the timeline of scheduled helpers across
- * the event days, and categories with its gaps.
- */
+/** H67, H24 */
 export default function CoveragePage() {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.HELPDESK_COVERAGE);

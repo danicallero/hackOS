@@ -27,7 +27,7 @@ const KIND_ICON: Record<ActivityKind, PhosphorIcon> = {
   other: CalendarDotsIcon,
 };
 
-/** H47: one agenda entry on a narrow screen: clock, category timeline and card, as on mobile. */
+/** H47 */
 export function ScheduleAgendaRow({
   item,
   kind,

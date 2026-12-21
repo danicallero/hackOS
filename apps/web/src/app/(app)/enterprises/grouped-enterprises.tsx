@@ -84,7 +84,7 @@ function DropSection({
   );
 }
 
-/** H45: one table per priority, same columns as the list; drag a row to reorder it or into another priority. */
+/** H45 */
 export function GroupedEnterprises({
   enterprises,
   visible,
@@ -94,7 +94,6 @@ export function GroupedEnterprises({
   onVisibility,
 }: {
   enterprises: Enterprise[];
-  /** The ones the search and filters leave on screen. */
   visible: Enterprise[];
   columns: Column<Enterprise>[];
   busy: boolean;
@@ -105,7 +104,7 @@ export function GroupedEnterprises({
   const groups = useMemo(() => groupEnterprises(visible), [visible]);
   const sensors = useSortableSensors();
   const tableColumns = useMemo(
-    // Rows keep their manual order, so these tables do not sort.
+    // Manual order, so no column sorting.
     () =>
       columns
         .filter((column) => column.id !== "priority")

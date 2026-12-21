@@ -28,7 +28,6 @@ function contents(filename) {
   )}\n`;
 }
 
-/** Writes one template image set per network into an asset catalog. */
 function writeSocialGlyphAssets(catalog) {
   for (const [kind, d] of Object.entries(PATHS)) {
     const dir = path.join(catalog, `social.${kind}.imageset`);

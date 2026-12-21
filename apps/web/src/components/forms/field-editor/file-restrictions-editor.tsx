@@ -1,9 +1,5 @@
 "use client";
 
-// Upload restrictions for file questions (H12).
-
-// Upload restrictions for file questions (H12).
-
 import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import type { TemplateField } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 
-/** Upload restrictions for a "file" field: allowed extensions + size cap (H12). */
+/** H12 */
 export function FileRestrictionsEditor({
   projectMode = false,
   field,

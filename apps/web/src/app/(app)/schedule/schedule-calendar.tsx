@@ -47,9 +47,7 @@ import {
 import { scheduleDayLabel } from "./schedule-model";
 import { offerRetimeUndo } from "./schedule-retime";
 
-/** Pointer travel below this, on both axes, is a click. */
 const CLICK_SLOP_PX = 4;
-/** Where an empty calendar opens. */
 const MORNING = 8;
 
 function useNow() {
@@ -127,7 +125,7 @@ export function ScheduleCalendar({
   const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
   const rows = calendarLanes(items, rowDays, zone);
   const starts = rows.flat().map((piece) => piece.start);
-  // T7: hours with nothing on any day fold away; the hour either side stays to create or drag into.
+  // T7: empty hours fold away, keeping one either side to create or drag into.
   const axis = timeAxis(
     timeWindows(rows.flat(), { fallback: { from: MORNING * 60, to: 20 * 60 } }),
     HOUR_PX,
@@ -160,7 +158,7 @@ export function ScheduleCalendar({
     return () => window.removeEventListener("keydown", cancel, true);
   }, [dragging]);
 
-  // A retimed item can be remounted on another row, which drops focus to the body.
+  // A retimed item can remount on another row, dropping focus to the body.
   useEffect(() => {
     if (!refocus || document.activeElement !== document.body) return;
     root.current?.querySelector<HTMLElement>(`[data-item-id="${refocus.id}"]`)?.focus();

@@ -18,12 +18,8 @@ const unique = (values: Array<number | null>): number[] => [
 ];
 
 /**
- * Remove one account's generated synthetic projects, challenges and queues.
- * Every pointer is checked before destructive work so an accidental registry
- * edit cannot delete a real project or challenge. A mismatch fails the
- * surrounding transaction closed and leaves the fixture available for repair.
- * An account can own several slots (H18); they are purged together because
- * its slots share one enterprise and sponsor.
+ * A registry mistake must never delete real data, so any mismatch fails the transaction. H18:
+ * one account can own several slots sharing an enterprise.
  */
 export async function purgeReviewFixtureQueue(
   client: pg.PoolClient,
@@ -98,9 +94,7 @@ async function assertRepoMembersSynthetic(
   }
 }
 
-// A room has no marker column: its scope is inferred from the groups it serves
-// and the enterprise it is pooled into. Delete only rooms that are
-// synthetic-only by that inference, never one that real data also reaches.
+// Rooms carry no synthetic marker, so never delete one that real data also reaches.
 async function assertRoomsSyntheticOnly(
   client: pg.PoolClient,
   { roomIds, integrity }: FixtureScope,
@@ -113,11 +107,7 @@ async function assertRoomsSyntheticOnly(
   }
 }
 
-// Creating a challenge automatically creates its default 1:1 queue group.
-// Capture those groups before deleting the challenges so the synthetic graph
-// can be removed completely. Only remove a group when it contains fixture
-// challenges alone and is not serving a room; a shared or operationally
-// assigned group is an integrity failure, not fixture-owned data.
+// A shared or served queue group is an integrity failure, not fixture-owned data.
 async function collectFixtureQueueGroups(
   client: pg.PoolClient,
   scope: FixtureScope,
@@ -261,7 +251,6 @@ async function deleteSponsorsAndEnterprises(
   await client.query(`DELETE FROM enterprises WHERE id = ANY($1::int[])`, [enterpriseIds]);
 }
 
-/** Purge every generated queue owned by a synthetic account before account scrub. */
 export async function purgeReviewFixtureQueuesForUser(
   client: pg.PoolClient,
   userId: number,

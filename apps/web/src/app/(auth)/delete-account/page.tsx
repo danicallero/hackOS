@@ -1,10 +1,7 @@
 "use client";
 
-// "I didn't create this account" landing page (H1, H54). Every verification
-// reminder email links here with ?token=…. The token only identifies the
-// account; deleting it still needs its current password, and no emailed PIN
-// (the address is unverified). Loading the page is read-only so link scanners
-// cannot delete anything.
+// H1, H54: the emailed token only identifies the account; deleting needs the password, with no PIN
+// because the address is unverified. Loading changes nothing, so link scanners cannot delete.
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";

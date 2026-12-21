@@ -9,7 +9,7 @@ import {
 } from "../src/lib/request-lanes.js";
 
 describe("event-day request lanes (#544)", () => {
-  // #1113: record the order in which waiters are admitted and assert it.
+  // #1113
   const admitted: string[] = [];
   const track = (admission: RequestAdmission, name: string, lane: RequestLane) =>
     admission.acquire(lane).then((lease) => {
@@ -32,7 +32,6 @@ describe("event-day request lanes (#544)", () => {
     expect(admission.activeCount).toBe(1);
     expect(admission.queuedCount).toBe(1);
 
-    // The reserved slot goes to P0 immediately while P3 stays pending.
     const operator = await admission.acquire("P0");
     expect(admission.activeCount).toBe(2);
     expect(admitted).toEqual([]);
@@ -58,7 +57,6 @@ describe("event-day request lanes (#544)", () => {
       code: "too_many_requests",
     });
     expect(admission.queuedCount).toBe(1);
-    // P0 is never rejected by the best-effort bound and takes the next slot.
     const operationalWaiting = track(admission, "operational", "P0");
     expect(admission.queuedCount).toBe(2);
     active.release();
@@ -78,14 +76,13 @@ describe("event-day request lanes (#544)", () => {
     const activeOperational = await admission.acquire("P0");
     await Promise.resolve();
 
-    // Reserved slot is taken by P0; the best-effort sponsor must keep waiting.
     expect(admission.activeCount).toBe(2);
     expect(admission.queuedCount).toBe(1);
     expect(admitted).toEqual([]);
 
     activeParticipant.release();
     await Promise.resolve();
-    // One slot is free but it is the reserved one, so P3 is still not admitted.
+    // The free slot is the reserved one.
     expect(admitted).toEqual([]);
 
     activeOperational.release();
@@ -157,8 +154,6 @@ describe("admission lease maximum hold time (#1367)", () => {
     const next = await waiting;
     expect(admission.activeCount).toBe(1);
 
-    // A request that completes after its lease expired must not free the
-    // slot now held by another request.
     leaked.release();
     leaked.release();
     expect(admission.activeCount).toBe(1);
@@ -249,7 +244,6 @@ describe("admission maximum wait (#1367)", () => {
     expect(await outcome).toBe("busy P3");
     expect(admission.queuedCount).toBe(0);
 
-    // The slot freed afterwards goes to nobody; the gate is idle again.
     active.release();
     expect(admission.activeCount).toBe(0);
   });

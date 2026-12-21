@@ -3,10 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { truncateAll } from "../helpers.js";
 
-/**
- * Scheduled reveal trigger for the public schedule (H47, H48; issue #80).
- * Mirrors test/challenges/lifecycle.test.ts's visibility-publisher test.
- */
+/** H47, H48, issue #80 */
 
 beforeEach(async () => {
   await truncateAll();
@@ -72,7 +69,6 @@ describe("schedule visibility publisher (H47, H48, issue #80)", () => {
     expect(audit.rows).toHaveLength(1);
     expect(audit.rows[0].action).toBe("scheduled_reveal");
 
-    // Re-running is a no-op: the gate (visibility='hidden') is consumed by the flip itself.
     const again = await runScheduleVisibilityPublisherOnce();
     expect(again.published).toEqual([]);
   });

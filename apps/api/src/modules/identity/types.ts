@@ -12,15 +12,10 @@ export type AccountRemovalEligibility = {
   reasonCode: "fresh_account" | "operational_history" | "inconsistent_operational_reference";
   accessRevoked: true;
   operationalHistoryRetained: boolean;
-  /** True while the configured event is live and the account has event history. */
   activeEventConsequences: boolean;
-  /** A live open door session must be closed before irreversible account closure. */
   requiresVenueExit: boolean;
-  /** Non-canonical operational rows exist without accreditation; reconcile safely. */
   integrityWarning: boolean;
-  /** Verified-primary-email self-service requests require a one-time PIN. */
   securityPinRequired: boolean;
-  /** Unverified real accounts must prove possession of their current password. */
   reauthenticationRequired: boolean;
 };
 
@@ -58,27 +53,18 @@ export interface RunAccountRemovalOptions {
   actorId: number | null;
   source: string;
   reason?: string;
-  /** One-time email PIN required for verified-primary-email self-service. */
   securityPin?: string;
-  /** Current credential for an unverified real self-service account. */
   reauthenticationPassword?: string;
-  /** An unverified account that never had a password has none to re-enter. */
   allowPasswordlessReauthentication?: boolean;
-  /** The authenticated session that initiated self-service removal, if known. */
   sessionToken?: string | null;
-  /** Admin routes can force the action only after the locked preflight agrees. */
   requestedAction?: AccountRemovalAction;
-  /** Internal queue jobs already have BullMQ retry semantics. */
   scheduleRetry?: boolean;
-  /** The self-service idempotency row remains in an identity-free scope. */
   preserveIdempotency?: {
     key: string;
     scope: string;
     completionScope: string;
   };
-  /** Internal retry guard: never restart a removal that was canceled. */
   retryOnlyPending?: boolean;
-  /** Internal worker handoff: provider invalidation already succeeded. */
   skipWalletProviderInvalidation?: boolean;
 }
 
@@ -94,11 +80,9 @@ export type OperationalSignals = {
 };
 
 export type RemovalVenueState = {
-  /** Raw door state: the latest door event is an `in`. */
   open: boolean;
-  /** Whether identity must remain available for a real or system exit. */
   requiresExit: boolean;
-  /** The latest H24 certainty window expired and no longer credits presence. */
+  /** H24 */
   expired: boolean;
 };
 

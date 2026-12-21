@@ -13,11 +13,7 @@ import { StaffRanking } from "./staff-ranking";
 import type { StatsChartType } from "./stats-chart";
 import { TopicSections } from "./topic-sections";
 
-/**
- * H27: after the event — evidence of participation and achievement: the
- * confirmed → accredited → attended figures (the KPI band), attendance curve,
- * time on site, and what was served and attended.
- */
+/** H27 */
 export function AfterPanel({
   stats,
   applicationStats,

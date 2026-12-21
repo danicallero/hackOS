@@ -4,10 +4,7 @@ import { ChoiceRow } from "@/components/common/form-rows";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * Who an RSVP is asked of (H59): the publicly visible roles, as rows of the card
- * whose switch revealed them. Holding any chosen role is enough to be asked.
- */
+/** H59: holding any chosen role is enough to be asked. */
 export function RsvpAudienceRows({
   id,
   value,

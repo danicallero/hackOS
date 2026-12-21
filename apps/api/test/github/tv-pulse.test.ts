@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { createUser, useTestApp } from "../helpers.js";
 
-/** Public TV pulse: totals, timeline and latest events (H18). */
+/** H18 */
 
 const getApp = useTestApp();
 

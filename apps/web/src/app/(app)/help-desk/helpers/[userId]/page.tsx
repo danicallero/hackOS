@@ -17,12 +17,7 @@ import type { HelperDetail } from "../../model";
 import { requestListSource } from "../../navigation";
 import { HelpdeskError, useHelpdesk } from "../../shared";
 
-/**
- * H63: a published helper is the same public profile people see after a
- * badge scan, plus the help desk's own facts: when they said they would be
- * around and whether they are scheduled and inside the venue right now.
- * Browsing creates no contact.
- */
+/** H63: browsing creates no contact. */
 export default function HelperPage() {
   const { userId } = useParams<{ userId: string }>();
   const { t } = useLocale();

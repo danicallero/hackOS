@@ -90,18 +90,19 @@ export async function publishDueWinners() {
   if (ids.length) await announcePublishedWinners();
   return ids;
 }
-/** Single nonprivileged projection: no winner property exists before publication (H60). */
+/** H60: no winner property exists before publication. */
 export async function visibleWinnerRows(
   db: Queryable,
   userId: number | null,
   projectIds?: number[],
-  /** The caller already ran the gallery audience check for the viewer this result is shared with. */
+  /**
+   * The caller already ran the gallery audience check for the viewer this result is shared with.
+   */
   accessChecked = false,
-  /** One challenge by id (its edition comes from its own row, not the viewed one). */
+  /** The edition comes from the challenge's own row, not the viewed one. */
   challengeId?: number,
 ) {
-  // By-id reads (projects, one challenge) answer per the row's own edition; the
-  // scoped list is checked once for the viewed edition (plan §4, H60).
+  // Plan §4, H60: by-id reads answer per the row's own edition.
   const byId = projectIds !== undefined || challengeId !== undefined;
   if (!accessChecked && !byId && !(await canViewGallery(db, userId))) return [];
   const { rows } = await db.query(
@@ -126,10 +127,7 @@ async function rowsInViewableEditions<T extends { eventKey: unknown }>(
     allowed.set(key, await canViewGallery(db, userId, key));
   return rows.filter((row) => allowed.get(String(row.eventKey)));
 }
-/**
- * Published winners once the viewer passes the gallery audience check. The
- * rows are identical for every allowed viewer, so one query serves them all.
- */
+/** Rows are identical for every allowed viewer, so one query serves them all. */
 export async function sharedVisibleWinnerRows(db: Queryable, userId: number | null) {
   if (!(await canViewGallery(db, userId))) return [];
   return sharedCache("public-content", "visible-winners", 15, () =>

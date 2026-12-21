@@ -1,10 +1,6 @@
 "use client";
 
-// Review detail (H46 gap-fill): the ficha behind a reviews-overview row —
-// project and team, the challenge's judging panel questions WITH the answers
-// recorded for this entry, the edit history, and two actions: correct the
-// evaluation out of band, or message the team (H29 queue channel) to call them
-// back. Visibility is scoped server-side exactly like the overview list.
+// H46, H29: visibility is scoped server-side like the overview list.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
@@ -59,7 +55,7 @@ export default function ReviewDetailPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  // Only the first load replaces the page with a spinner; a reload after saving keeps the form (and scroll) in place.
+  // Only the first load shows a spinner, so a reload after saving keeps the form and scroll.
   const load = useCallback(
     async (initial = true) => {
       if (!Number.isFinite(entryId)) return;
@@ -107,7 +103,7 @@ export default function ReviewDetailPage() {
         );
         await load(false);
       } catch {
-        // The promise toast already reports the failure.
+        // toast.promise rejects after showing the failure.
       } finally {
         setSaving(false);
       }
@@ -130,7 +126,7 @@ export default function ReviewDetailPage() {
       setMessage("");
       setMessageOpen(false);
     } catch {
-      // The promise toast already reports the failure.
+      // toast.promise rejects after showing the failure.
     } finally {
       setSending(false);
     }

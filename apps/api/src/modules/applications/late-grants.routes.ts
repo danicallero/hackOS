@@ -17,7 +17,7 @@ import {
   lateGrantSchema,
 } from "./schemas.js";
 
-/** H10/H12 (APPLICATIONS_DECIDE): late submission permits for existing accounts. */
+/** H10/H12 */
 export function registerLateGrantRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const guard = requireCapability(CAPABILITIES.APPLICATIONS_DECIDE);

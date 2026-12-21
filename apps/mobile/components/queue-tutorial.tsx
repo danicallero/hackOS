@@ -10,7 +10,6 @@ import { colors, space, type } from "@/theme";
 const ROOM: QueueRoom = { id: 1, name: "Room 2.4", location: "Floor 2" };
 const OTHER_ROOM: QueueRoom = { id: 2, name: "Room 2.0", location: "Floor 2" };
 
-/** Sample data for the mockups: the same row the queue screen draws. */
 export function sampleQueueEntry(step: QueueStep): QueueEntry {
   const base = {
     entryId: 1,
@@ -63,7 +62,6 @@ export function sampleQueueEntry(step: QueueStep): QueueEntry {
 
 type TourStep = "present" | "waiting" | "getReady" | "goToDoor" | "enterNow";
 
-/** The journey in the order a team lives it: joining, then each rung of the ladder it will see. */
 export const QUEUE_TUTORIAL_STEPS: readonly TourStep[] = [
   "present",
   "waiting",
@@ -103,10 +101,9 @@ const COPY: Record<
   enterNow: { title: "queueTourEnterNowTitle", body: "queueTourEnterNowBody" },
 };
 
-/** The numbers the waiting step draws in the row, in the order its notes list them. */
 const WAITING_MARKS: QueueMarks = { position: 1, eta: 2, rooms: 3 };
 
-/** The project screen's own tiles, so the first step shows the button the team actually presses. */
+/** The project screen's own tiles, so the button matches. */
 function PresentMockup() {
   const { t } = useLocale();
   return (
@@ -119,7 +116,6 @@ function PresentMockup() {
 
 function noop() {}
 
-/** The door's waiting advice, or what each number drawn in the waiting row means. */
 function StepGuidance({ step }: { step: TourStep }) {
   const { t } = useLocale();
   const { note, marks } = COPY[step];
@@ -146,7 +142,7 @@ function StepGuidance({ step }: { step: TourStep }) {
   );
 }
 
-/** H38: the queue's ladder, each step with the real row in that state. */
+/** H38 */
 export function QueueTutorial({ visible, onDismiss }: { visible: boolean; onDismiss: () => void }) {
   const { t } = useLocale();
   const steps = QUEUE_TUTORIAL_STEPS.map(

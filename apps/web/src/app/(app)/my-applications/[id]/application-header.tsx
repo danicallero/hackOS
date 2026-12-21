@@ -18,7 +18,7 @@ import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { statusLabel } from "../lib";
 
-/** H12: actionable drafts use a discard control in place of a duplicate state badge. */
+/** H12 */
 export function ApplicationHeader({
   title,
   description,
@@ -37,16 +37,16 @@ export function ApplicationHeader({
   title: string;
   description?: string;
   status?: string;
-  /** H12: a draft that can no longer be submitted. */
+  /** H12 */
   closed?: boolean;
-  /** H11: the form is a waitlist, so say so next to the title. */
+  /** H11 */
   waitlist?: boolean;
   canDiscard: boolean;
   discarding: boolean;
   disabled: boolean;
   onDiscard: () => Promise<void>;
   submittedAt: string | null;
-  /** H15: a confirmed place leads with its ticket; releasing it asks first. */
+  /** H15 */
   confirmed: boolean;
   releasing: boolean;
   onRelease: () => void;

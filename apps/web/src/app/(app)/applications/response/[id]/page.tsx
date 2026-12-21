@@ -1,6 +1,6 @@
 "use client";
 
-// H53/H13: resolve an audit response link into a workspace the viewer can open.
+// H53, H13
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";

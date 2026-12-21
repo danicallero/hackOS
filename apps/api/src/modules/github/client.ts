@@ -2,9 +2,6 @@ import { createHmac, createSign, timingSafeEqual } from "node:crypto";
 import { config } from "../../config.js";
 import { BadRequestError, ServiceUnavailableError } from "../../lib/errors.js";
 
-// Minimal GitHub App client: JWT app auth, installation tokens, the OAuth
-// user step that proves who is linking, and the few REST reads we need.
-
 const API = "https://api.github.com";
 const STATE_TTL_MS = 15 * 60 * 1000;
 
@@ -69,7 +66,7 @@ export async function installationToken(installationId: number): Promise<string>
   return res.token;
 }
 
-/** The OAuth `code` from the install redirect identifies the linking GitHub user. */
+/** The OAuth `code` proves who is linking. */
 export async function exchangeUserCode(code: string) {
   const res = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
@@ -128,8 +125,8 @@ export interface GithubPull {
 }
 
 /**
- * The newest 300 commits of the default branch since the window opens. The
- * webhook adds pushes (any branch) made after linking; nothing else is fetched.
+ * Only the default branch, newest 300 since the window opens; the webhook covers pushes made after
+ * linking.
  */
 export async function listCommits(
   installationId: number,
@@ -192,7 +189,7 @@ export function verifyWebhookSignature(raw: Buffer, header: string | undefined):
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Web pages an account link can start from; the callback returns to the same one. */
+/** The callback returns to the page the link started from. */
 export const RETURN_PATHS = {
   account: "/settings/profile?tab=account",
   "public-profile": "/settings/profile?tab=public",
@@ -200,7 +197,6 @@ export const RETURN_PATHS = {
 } as const;
 export type ReturnTo = keyof typeof RETURN_PATHS;
 
-/** Signed, expiring state binding the install redirect to one user and project. */
 export function signState(
   userId: number,
   repoId: number | null,
@@ -242,15 +238,15 @@ export function verifyState(state: string): {
   };
 }
 
-/** Where the callback sends a flow started in the mobile app (its URL scheme, see app.json). */
+/** The scheme is declared in the mobile app.json. */
 export const APP_CALLBACK_URL = "hackos://github-callback";
 
 export function installUrl(state: string): string {
   return `https://github.com/apps/${config.GITHUB_APP_SLUG}/installations/new?state=${encodeURIComponent(state)}`;
 }
 
-/** Account-only linking: GitHub asks the user to authorize the App, no repository involved. */
-/** `selectAccount` makes GitHub ask which account to use even when one is already signed in. */
+/** Account-only linking involves no repository. */
+/** Without `selectAccount`, GitHub silently reuses the signed-in account. */
 export function authorizeUrl(state: string, selectAccount = false): string {
   const redirect = `${config.BETTER_AUTH_URL}/api/github/callback`;
   return `https://github.com/login/oauth/authorize?client_id=${config.GITHUB_APP_CLIENT_ID}&redirect_uri=${encodeURIComponent(redirect)}&state=${encodeURIComponent(state)}${selectAccount ? "&prompt=select_account" : ""}`;

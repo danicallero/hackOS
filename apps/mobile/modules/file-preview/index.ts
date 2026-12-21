@@ -7,9 +7,9 @@ export interface RenderedPdf {
 }
 
 declare class FilePreviewModule extends NativeModule<Record<string, never>> {
-  /** iOS: Quick Look over the current screen, titled `title`; resolves when it closes. */
+  /** iOS only; resolves when Quick Look closes. */
   preview(fileUri: string, title: string): Promise<void>;
-  /** Android: the PDF's pages as JPEGs `widthPx` wide, via the platform PdfRenderer. */
+  /** Android only; JPEG pages `widthPx` wide. */
   renderPdf(fileUri: string, widthPx: number): Promise<RenderedPdf>;
 }
 

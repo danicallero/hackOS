@@ -33,20 +33,14 @@ import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import { type LiveActivityKit, withLiveActivityKit } from "./live-activity-kit";
 
 /**
- * H38 queue Live Activity (#966): the participant's nearest judging queue.
- * Each phase answers one question — waiting: "when am I up?" (ETA hero,
- * position secondary); called: "where do I go, since when?" (room, green,
- * count-up since the call); in room: "where am I" (calm, neutral). A three
- * stage track (In line → Called → In room) shows progress, filling each
- * segment from the server's counts (`queueTotal`, `calledAhead`).
+ * H38, #966: the participant's nearest judging queue.
  *
- * `'widget'` functions are serialized into the widget extension's own JS
- * runtime: they may only use `@expo/ui/swift-ui` components/modifiers and
- * cannot read anything declared outside the function, so every helper and
- * color lives inside it. Colors mirror `theme/colors.ts` (systemBlue /
- * systemGreen light/dark); the extension cannot import the app's tokens.
- * Fields and labels added after v1 are optional: an absent one hides its
- * element, never falls back to hardcoded copy.
+ * `'widget'` functions are serialized into the widget extension's own JS runtime: they may
+ * only use `@expo/ui/swift-ui` components/modifiers and cannot read anything declared outside
+ * the function, so every helper and color lives inside it. Colors mirror `theme/colors.ts`
+ * (systemBlue / systemGreen light/dark); the extension cannot import the app's tokens. Fields
+ * and labels added after v1 are optional: an absent one hides its element, never falls back to
+ * hardcoded copy.
  */
 export const QueueActivityLayout = withLiveActivityKit(
   (props: QueueLiveProps, environment: LiveActivityEnvironment, kit: LiveActivityKit) => {
@@ -164,14 +158,10 @@ export const QueueActivityLayout = withLiveActivityKit(
         />
       ) : null;
 
-    // Progress track: three nodes, two segments. Waiting is the long part of
-    // the journey, so "In line → Called" takes two thirds of the width. With no
-    // GeometryReader (and `containerRelativeFrame` needing iOS 17), the width
-    // comes from three equally flexible units: the first segment is two
-    // ProgressViews overlapped by 4 pt (one continuous bar, filled half by
-    // half), the second one. The label row repeats the same units, so each
-    // label stays under its node. Completed nodes/segments take the phase
-    // color; the current node is larger with a halo.
+    // Waiting is the long part of the journey, so "In line → Called" takes two thirds of the
+    // width. With no GeometryReader (`containerRelativeFrame` needs iOS 17) the width comes from
+    // three equally flexible units: the first segment is two ProgressViews overlapped by 4 pt, and
+    // the label row repeats the units so each label stays under its node.
     const track = (color: string | null, withLabels: boolean) => {
       const fill = color ?? neutral;
       const gap = (side: "leading" | "trailing" | "both") =>
@@ -396,8 +386,6 @@ export const QueueActivityLayout = withLiveActivityKit(
             : { width: 22, alignment: "center" },
     };
 
-    // Minimal: the climb to the front as a ring around the position, or the
-    // phase symbol once called.
     const minimal =
       called || inRoom ? (
         <Image systemName={symbol} color={symbolColor} size={14} />
@@ -494,8 +482,6 @@ export const QueueActivityLayout = withLiveActivityKit(
       </VStack>
     );
 
-    // Lock Screen: its own layout (not a notification clone), 14 pt margins,
-    // default background. Header, hero row, then the stage track.
     const header = (
       <HStack spacing={8}>
         <Image systemName={symbol} color={bannerColor ?? neutral} size={17} />
@@ -583,7 +569,6 @@ export const QueueActivityLayout = withLiveActivityKit(
           {text}
         </Text>
       ) : null;
-    // Waiting: position, then the estimate. Called: where to go. In room: the room.
     const watchHeroText = called
       ? `${labels.goTo} ${room}`.trim()
       : inRoom

@@ -55,7 +55,6 @@ export async function applyOrientationPolicy(
   }
 }
 
-/** Keeps the lock in step with the display as it folds, unfolds or moves between screens. */
 export function useOrientationPolicy(): void {
   useEffect(() => {
     void applyOrientationPolicy(orientationPolicy(Dimensions.get("screen")));

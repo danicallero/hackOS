@@ -36,26 +36,15 @@ import { extractDni, requireApplication } from "./forms.js";
 
 import type { FormSection, TemplateField } from "./schemas.js";
 
-/**
- * Duplicate applications (H13 review, H54 account removal). Reviewers see
- * pairs of responses that look like one person applying from two accounts,
- * dismiss the pair or propose a merge with answers chosen field by field. The
- * proposal is emailed to both addresses; the applicant keeps one account
- * (the other is deleted) or says they are different people. When one of the
- * two is already accepted, the reviewer instead asks whether to delete the
- * account of the other one (a removal proposal, answered the same way).
- */
+/** Duplicate applications (H13 review, H54 account removal). */
 
-/** How long the emailed merge link stays valid. */
 const PROPOSAL_DAYS = 14;
 
-/** Only undecided responses can be merged: a decision belongs to one account. */
+/** A decision belongs to one account, so only undecided responses can be merged. */
 const MERGEABLE_STATUSES = new Set(["draft", "review"]);
 
-/** A removal proposal keeps an accepted response and deletes the other account. */
 const ACCEPTED_STATUSES = new Set(["accepted", "confirmed", "accepted_internal"]);
 
-/** Open cases hide their pair from the candidate list. */
 const OPEN_STATUSES = ["dismissed", "pending", "kept_separate"];
 
 const fingerprintSql = (alias: string) =>
@@ -98,9 +87,8 @@ interface CaseRow {
 }
 
 /**
- * A proposal no longer matches the responses it was made from. A merge needs
- * both unchanged; a removal needs the deleted side unchanged and the kept one
- * still accepted. When the applicant chooses, both only have to stay accepted.
+ * A merge needs both responses unchanged; a removal needs the deleted side unchanged and the kept
+ * one still accepted. When the applicant chooses, both only have to stay accepted.
  */
 function isOutdated(
   row: Pick<CaseRow, "kind" | "kept_response_id" | "source_fingerprints">,
@@ -108,7 +96,6 @@ function isOutdated(
 ): boolean {
   return responses.some((response) => {
     if (response.id == null) return true;
-    // A side that may be kept only has to stay accepted (confirming is fine).
     if (
       row.kind === "remove" &&
       (row.kept_response_id == null || response.id === row.kept_response_id)
@@ -118,8 +105,6 @@ function isOutdated(
     return response.fingerprint !== row.source_fingerprints?.[String(response.id)];
   });
 }
-
-// ── detection read ────────────────────────────────────────────────────────────
 
 export interface DuplicateOverview {
   responses: Array<
@@ -236,8 +221,6 @@ export async function getDuplicateOverview(applicationId: number): Promise<Dupli
   };
 }
 
-// ── shared locking ──────────────────────────────────────────────────────────
-
 interface LockedResponse {
   id: number;
   user_id: number;
@@ -248,9 +231,7 @@ interface LockedResponse {
 }
 
 /**
- * Locks the two owners (account removal locks users before their responses,
- * so this order cannot deadlock with it) and then both responses of the form.
- * The pair must belong to the form and to two different active accounts.
+ * Account removal locks users before their responses; the same order here cannot deadlock with it.
  */
 async function lockPair(
   client: pg.PoolClient,
@@ -284,9 +265,6 @@ async function lockPair(
   return rows as [LockedResponse, LockedResponse];
 }
 
-// ── reviewer actions ──────────────────────────────────────────────────────────
-
-/** A reviewer marks a pair as two different people; it stops being suggested. */
 export async function dismissDuplicate(
   actorId: number,
   applicationId: number,
@@ -330,11 +308,7 @@ const hasValue = (value: unknown) =>
 
 const SHARE_SUFFIX = sponsorShareKey("");
 
-/**
- * The merged answers: each question takes the response the reviewer picked,
- * or the one that answered it. A file's sponsor-sharing consent travels with
- * the file it belongs to.
- */
+/** A file's sponsor-sharing consent travels with the file it belongs to. */
 export function mergeAnswers(
   first: { id: number; responses: Record<string, unknown> },
   second: { id: number; responses: Record<string, unknown> },
@@ -416,7 +390,7 @@ function proposalTemplate(proposal: Proposal): EmailPayload["template"] {
 
 type OwnerComms = Awaited<ReturnType<typeof loadUserComms>>;
 
-/** Which address stays is only named in a removal where an applicant must be told. */
+/** The kept address is only named in a removal where an applicant must be told. */
 function keptAddressVars(
   proposal: Proposal,
   owner: {
@@ -477,10 +451,7 @@ async function enqueueProposalEmails(
   }
 }
 
-/**
- * Inserts a pending case and emails each owner their own link. The removal
- * email names which address stays; any address but the recipient's is masked.
- */
+/** Any address but the recipient's own is masked. */
 async function insertProposal(
   client: pg.PoolClient,
   actorId: number,
@@ -503,10 +474,7 @@ export interface ProposeMergeInput {
   submitted_from_response_id: number;
 }
 
-/**
- * Stores the merge proposal and emails each owner a private link. Nothing is
- * changed on the responses until the applicant answers.
- */
+/** Nothing changes on the responses until the applicant answers. */
 export async function proposeDuplicateMerge(
   actorId: number,
   applicationId: number,
@@ -566,10 +534,8 @@ export async function proposeDuplicateMerge(
 }
 
 /**
- * An accepted response cannot be merged into. With one accepted response the
- * reviewer asks whether to delete the account of the other one; with both
- * accepted (only for the same DNI, the strongest signal) the applicant
- * chooses which account to keep. The kept response is left unchanged.
+ * An accepted response cannot be merged into, so these cases propose removing an account instead.
+ * Both accepted is only offered for a shared DNI, the strongest signal.
  */
 export async function proposeDuplicateRemoval(
   actorId: number,
@@ -599,7 +565,6 @@ export async function proposeDuplicateRemoval(
   });
 }
 
-/** Both responses carry the same DNI, from the answer or the account. */
 async function shareDni(
   client: pg.PoolClient,
   [first, second]: [LockedResponse, LockedResponse],
@@ -618,10 +583,7 @@ async function shareDni(
   return [...dnis(first)].some((dni) => theirs.has(dni));
 }
 
-/**
- * Withdraws a pending proposal (its links stop working) or undoes a
- * dismissal, so the pair is suggested again.
- */
+/** Cancelling a dismissal makes the pair show up again. */
 export async function cancelDuplicateCase(
   actorId: number,
   applicationId: number,
@@ -663,8 +625,6 @@ export async function cancelDuplicateCase(
   });
 }
 
-// ── applicant link ──────────────────────────────────────────────────────────
-
 interface TokenCase extends CaseRow {
   application_name: string;
   template: TemplateField[];
@@ -701,7 +661,7 @@ async function findCaseByToken(db: pg.Pool | pg.PoolClient, token: string, lock 
   return { row, side };
 }
 
-/** File answers show their file name: the other account's file is not downloadable here. */
+/** The other account's file is not downloadable here, so only its name is shown. */
 function displayAnswers(
   template: TemplateField[],
   responses: Record<string, unknown>,
@@ -739,7 +699,7 @@ export interface DuplicateMergeView {
   kind: CaseKind;
   application_name: string;
   you: Side;
-  /** A removal keeps this side's account; null lets the holder choose. */
+  /** null lets the holder choose. */
   kept: Side | null;
   accounts: Array<{ side: Side; email: string }>;
   template: TemplateField[];
@@ -749,7 +709,6 @@ export interface DuplicateMergeView {
   expires_at: Date | null;
 }
 
-/** The side a removal keeps; null when the applicant chooses (merge, or both accepted). */
 const keptSide = (row: CaseRow): Side | null =>
   row.kind !== "remove" || row.kept_response_id == null
     ? null
@@ -758,9 +717,7 @@ const keptSide = (row: CaseRow): Side | null =>
       : "second";
 
 /**
- * What the emailed link shows: both accounts and, for a merge, the merged
- * application. A removal shows no answers: the accepted application stays as
- * it is and its owner already sees it in their account.
+ * A removal shows no answers: the accepted application stays as it is and its owner already sees it.
  */
 export async function lookupDuplicateMerge(token: string): Promise<DuplicateMergeView> {
   const { row, side } = await findCaseByToken(pool, token);
@@ -794,9 +751,8 @@ export async function lookupDuplicateMerge(token: string): Promise<DuplicateMerg
 }
 
 /**
- * Files chosen from the account that will be deleted are copied under the
- * kept account first: removal deletes every upload of the deleted account.
- * Copies are keyed by case, so a retried decision rewrites the same objects.
+ * Removal deletes every upload of the deleted account, so chosen files are copied first. Keys carry
+ * the case id, so a retried decision rewrites the same objects.
  */
 async function copyDiscardedFiles(
   row: TokenCase,
@@ -899,9 +855,9 @@ async function deleteDiscardedResponse(
   await client.query(
     `UPDATE application_duplicate_cases
         SET status = $3, merged_responses = NULL, kept_response_id = $2,
-            resolved_at = now()
+            discarded_user_id = $4, resolved_at = now()
       WHERE id = $1`,
-    [caseId, kept.id, status],
+    [caseId, kept.id, status, discarded.user_id],
   );
   await audit(client, {
     actorId,
@@ -913,12 +869,7 @@ async function deleteDiscardedResponse(
   });
 }
 
-/**
- * The applicant's answer. Exactly one answer wins (the case row is locked).
- * A merge rewrites the kept response; a removal leaves the accepted one as
- * it is. Both delete the other response and then remove the other account
- * through the H54 removal flow.
- */
+/** H54: exactly one answer wins (the case row is locked). */
 export async function decideDuplicateMerge(
   token: string,
   input: DuplicateDecision,
@@ -975,18 +926,33 @@ export async function decideDuplicateMerge(
   });
 
   if (outcome.status !== "kept_separate") {
-    // The merged response is committed; the other account goes through the
-    // normal removal, which retries its own external cleanup on failure.
-    try {
-      await runAccountRemoval({
-        targetId: discardedUserId,
-        actorId: null,
-        source: "duplicate_merge",
-        requestedAction: "delete",
-      });
-    } catch (error) {
-      console.error(`[duplicates] removal of duplicate account ${discardedUserId} failed`, error);
-    }
+    // The merge is already committed, so a failed removal cannot fail the answer;
+    // resumeDuplicateRemovals starts it again.
+    await removeDiscardedAccount(discardedUserId);
   }
   return outcome;
+}
+
+async function removeDiscardedAccount(userId: number): Promise<void> {
+  try {
+    await runAccountRemoval({
+      targetId: userId,
+      actorId: null,
+      source: "duplicate_merge",
+      requestedAction: "delete",
+    });
+  } catch (error) {
+    console.error(`[duplicates] removal of duplicate account ${userId} failed`, error);
+  }
+}
+
+/** H13/H54: an answered case whose other account is still active never got its removal started. */
+export async function resumeDuplicateRemovals(): Promise<void> {
+  const { rows } = await pool.query<{ id: number }>(
+    `SELECT u.id
+       FROM application_duplicate_cases c
+       JOIN users u ON u.id = c.discarded_user_id
+      WHERE u.account_state = 'active'`,
+  );
+  for (const { id } of rows) await removeDiscardedAccount(id);
 }

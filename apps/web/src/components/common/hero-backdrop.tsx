@@ -3,16 +3,12 @@ import { cn } from "@/lib/utils";
 import { type Ambient, AmbientBackdrop } from "./ambient-backdrop";
 
 export interface HeroBackdropProps {
-  /** Washes the hero when there is no image; blue when unset. */
   color?: string | null;
-  /** The record's own image (project photo, person photo, company logo), blurred (H18, H44, H48). */
+  /** H18, H44, H48 */
   ambient?: Ambient;
 }
 
-/**
- * The tinted top of a record page: edge to edge, from the top of the window,
- * behind the sidebar. Siblings after it need `relative z-raised`.
- */
+/** Siblings after it need `relative z-raised`. */
 export function HeroBackdrop({
   color,
   ambient,

@@ -1,7 +1,5 @@
 "use client";
 
-// Editable option list for choice questions.
-
 import type { I18nText } from "@hackos/shared/questions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";

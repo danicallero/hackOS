@@ -4,7 +4,7 @@ import {
 } from "./application-review-fixture";
 import { expect, test } from "./fixtures";
 
-// H13: arrow navigation must not echo reviews or repeatedly reload the response list.
+// H13
 for (const peer of [false, true]) {
   const width = 1920;
   test(`arrow navigation settles with ${peer ? "two review tabs" : "one review tab"}`, async ({
@@ -36,7 +36,7 @@ for (const peer of [false, true]) {
         .click();
       await expect(page.getByRole("dialog", { name: "Avery Applicant" })).toBeVisible();
     }
-    // Keep observing after the UI settles to catch delayed save or reload loops.
+    // Delayed save or reload loops only show up after the UI settles.
     await page.waitForTimeout(1800);
     expect(errors).toEqual([]);
     expect(state.responseReads).toBe(peer ? 2 : 1);

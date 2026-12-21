@@ -7,7 +7,7 @@ import { useLocale } from "@/lib/i18n";
 import type { HelpRequest } from "../model";
 import { RequestForm } from "./request-form";
 
-/** H64: creation and editing share one side panel, pending boundary and draft-discard decision. */
+/** H64 */
 export function RequestEditor({
   open,
   onOpenChange,

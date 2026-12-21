@@ -1,6 +1,6 @@
 "use client";
 
-// The person's projects and their queue state across challenges (H16-H17).
+// H16-H17
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import Link from "next/link";

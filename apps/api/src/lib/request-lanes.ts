@@ -46,10 +46,6 @@ const P2_TOPICS: ReadonlySet<string> = new Set([
   SSE_TOPICS.CONTENT,
 ]);
 
-/**
- * Map a realtime topic to the service lane that owns its freshness work.
- * User and entry ids are intentionally not returned as metric labels.
- */
 export function laneForSseTopic(topic: string): RequestLane {
   if (P0_TOPICS.has(topic)) return "P0";
   if (topic.startsWith(SSE_TOPICS.QUEUE_REVIEW_PREFIX) || P1_TOPICS.has(topic)) return "P1";

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H48/H44: speakers and companies on schedule items, written and read back. */
+/** H48, H44 */
 
 const getApp = useTestApp();
 

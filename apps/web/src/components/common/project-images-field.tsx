@@ -1,8 +1,7 @@
 "use client";
 
-// H16: a project "images" answer is an ordered list of uploaded photo keys,
-// shown as a horizontal strip. The server sniffs every upload and accepts
-// photos only (apps/api/src/modules/projects/files.ts).
+// H16: the server sniffs every upload and accepts photos only
+// (apps/api/src/modules/projects/files.ts).
 
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
@@ -83,7 +82,6 @@ export function ProjectImagesField({
     try {
       for (const file of [...list].slice(0, MAX_IMAGES_PER_FIELD - keys.length)) {
         const body = new FormData();
-        // Shrunk on device to the field's cap instead of refused.
         body.append(
           "file",
           await compressPhoto(file, {

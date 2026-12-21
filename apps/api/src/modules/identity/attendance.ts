@@ -14,11 +14,8 @@ export async function attendanceKind(
   return rows[0]?.kind ?? null;
 }
 
-// H7: once any application of the CURRENT edition (not the viewed one: the
-// profile is global) has been accepted, a participant can no longer
-// self-edit identity/logistics fields (name, shirt size, dietary info) —
-// they're on the badge/certificate and drive shirt orders/catering headcounts
-// already committed to. Staff can still fix these via PATCH /api/users/:id.
+// H7: accepted name, shirt size and dietary data already drive badges, certificates and orders.
+// Checked against the current edition, not the viewed one, because the profile is global.
 export async function hasAcceptedApplication(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
     `SELECT 1 FROM application_responses r

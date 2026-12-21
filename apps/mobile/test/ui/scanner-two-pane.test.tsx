@@ -240,7 +240,6 @@ describe("scanner two panes (H22, H55)", () => {
     for (let round = 0; round < 2; round += 1) {
       await fireEvent.press(screen.getByText("view-people"));
       await fireEvent.press(await screen.findByText("close-finder"));
-      // The reader, its actions and the selected profile are all still on screen.
       expect(screen.getByText("scan-seven")).toBeTruthy();
       expect(screen.getByText("view-people")).toBeTruthy();
       expect(screen.getByText("profile-7-pane")).toBeTruthy();

@@ -17,7 +17,7 @@ export const pool = new pg.Pool({
 
 export type Queryable = pg.Pool | pg.PoolClient;
 
-/** pg-pool's own checkout-timeout message; the error handler answers it with 503. */
+/** Matches pg-pool's own checkout-timeout message; the error handler answers it with 503. */
 export const POOL_CONNECT_TIMEOUT_MESSAGE = "timeout exceeded when trying to connect";
 
 /**
@@ -87,7 +87,6 @@ pool.connect = ((callback?: ConnectCallback) => {
   return undefined;
 }) as typeof pool.connect;
 
-/** Live checkout-gate state, for readiness output (#1367). */
 export function checkoutGateHealth() {
   return checkoutGate.health();
 }

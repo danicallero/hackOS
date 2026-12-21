@@ -101,7 +101,7 @@ describe("H22-H26 native scanner snapshot", () => {
         id: mealId,
         name: "Dinner",
         category: "meal",
-        // H50 extension: mirrors the linked schedule item's translations.
+        // H50
         primaryLanguage: "es",
         nameI18n: {},
         descriptionI18n: {},

@@ -44,16 +44,15 @@ import { attendsAsParticipant } from "@/lib/onboarding-journey";
 import { cvErrorKey, deleteCv, pickCv, uploadCv } from "@/lib/profile-cv";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { useHelpDraftGuard } from "@/lib/use-help-draft-guard";
+import { useRead } from "@/lib/use-read";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
 const AVATAR_SIZE = 112;
-/** Height the floating share panel takes above the bottom inset. */
 const SHARE_PANEL_ROOM = 116;
 
-/** What sharing publishes: the one-to-one networking it is for, first. */
 const NOTICE = [
   {
     icon: "wave.3.right",
@@ -75,12 +74,7 @@ function asError(cause: unknown): Error {
   return cause instanceof Error ? cause : new Error(String(cause));
 }
 
-/**
- * #934, #935: the participant's public profile, the one people who scan their
- * wristband read. It is edited in place, social links included; "Preview" opens
- * the pending card in the screen a scan opens. A phone can upload a CV when the
- * application did not provide one.
- */
+/** #934, #935 */
 export default function NetworkingProfileScreen() {
   // The preview is read in the reader's own appearance.
   const [previewing, setPreviewing] = useState(false);
@@ -160,23 +154,12 @@ export default function NetworkingProfileScreen() {
   }, [load]);
 
   // The linked account is read on its own: the card omits it while hidden (#934).
-  const loadGithub = useCallback(async () => {
-    try {
-      setGithubAccount(await fetchGithubAccount());
-    } catch {
-      // Without it the row is just absent; the rest of the profile still edits.
-      setGithubAccount(null);
-    }
-  }, []);
-  useEffect(() => {
-    void loadGithub();
-  }, [loadGithub]);
-
+  const github = useRead(fetchGithubAccount, setGithubAccount);
   async function linkGithub(selectAccount: boolean) {
     setLinkingGithub(true);
     setFailure(null);
     try {
-      if (await linkGithubAccount(selectAccount)) await loadGithub();
+      if (await linkGithubAccount(selectAccount)) await github.retry();
     } catch (cause) {
       setFailure({ message: "networkingGithubLinkError", cause: asError(cause) });
     } finally {
@@ -224,7 +207,7 @@ export default function NetworkingProfileScreen() {
     }
   }
 
-  /** The CV file saves on its own, like the photo; only its sharing waits for Save. */
+  /** The CV file saves on its own; only its sharing waits for Save. */
   async function changeCv(action: "upload" | "remove") {
     if (cvBusy) return;
     setFailure(null);
@@ -334,8 +317,7 @@ export default function NetworkingProfileScreen() {
     const manageCv = current.cv?.source === "upload";
     const actions = (
       <View style={{ gap: 14 }}>
-        {/* The scanner's tile row: their favorite and note tiles, grayed and
-              inert here since they belong to whoever scans you (#934). */}
+        {/* #934: favorite and note belong to whoever scans you, so they are inert here. */}
         <View style={{ flexDirection: "row", gap: 10 }}>
           <View
             accessibilityElementsHidden
@@ -413,22 +395,27 @@ export default function NetworkingProfileScreen() {
         }
         edit={{
           linksEditor: (
-            <SocialLinksEditor
-              links={form.socials}
-              github={
-                githubAccount
-                  ? {
-                      ...githubAccount,
-                      shown: form.showGithub,
-                      onShown: (showGithub) => update({ showGithub }),
-                      onLink: (selectAccount) => void linkGithub(selectAccount),
-                      linking: linkingGithub,
-                    }
-                  : undefined
-              }
-              disabled={saving}
-              onChange={(socials) => update({ socials })}
-            />
+            <View style={{ gap: 12 }}>
+              {github.error ? (
+                <RequestFeedback error={github.error} onRetry={github.retry} />
+              ) : null}
+              <SocialLinksEditor
+                links={form.socials}
+                github={
+                  githubAccount
+                    ? {
+                        ...githubAccount,
+                        shown: form.showGithub,
+                        onShown: (showGithub) => update({ showGithub }),
+                        onLink: (selectAccount) => void linkGithub(selectAccount),
+                        linking: linkingGithub,
+                      }
+                    : undefined
+                }
+                disabled={saving}
+                onChange={(socials) => update({ socials })}
+              />
+            </View>
           ),
           headline: form.headline,
           bio: form.bio,
@@ -450,7 +437,7 @@ export default function NetworkingProfileScreen() {
     );
   }
 
-  /** Starting to share is consent, so the save that does it first shows what it publishes. */
+  /** Starting to share is consent, so that save first shows what it publishes. */
   function confirm() {
     if (!startsSharing) return void save();
     alert(t("networkingShare"), t("networkingAudience"), [
@@ -712,7 +699,7 @@ export default function NetworkingProfileScreen() {
           {profile && draft && stored ? (
             <>
               <View style={{ gap: 24 }}>{renderCard(profile, draft)}</View>
-              {/* H61: helpers extend this same profile; their help desk settings follow it. */}
+              {/* H61 */}
               <HelperProfileSection onProfileChange={setHelperProfile} />
             </>
           ) : failure?.message === "networkingLoadError" ? null : (

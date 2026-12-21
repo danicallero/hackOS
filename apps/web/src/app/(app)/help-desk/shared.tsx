@@ -17,7 +17,7 @@ import type { HelperCard, HelpTopic } from "./model";
 
 const expireHelpdesk = () => expireServerStatePrefix(["helpdesk"]);
 
-/** The directory is filtered in the browser, so it is read whole, one bounded page at a time. */
+/** Read whole (in bounded pages) because the browser filters it. */
 export function loadHelpers(signal?: AbortSignal): Promise<{ helpers: HelperCard[] }> {
   return loadAllPages((page) =>
     api
@@ -42,9 +42,7 @@ export function useHelpdesk<T>(
     {
       resourceKey: ["helpdesk", ...key],
       enabled,
-      // A change also reaches help desk views that are not mounted now (the
-      // list behind a request's page): their cached read must not look fresh
-      // when the person goes back to them.
+      // Unmounted help desk views must not treat their cached read as fresh.
       onEvent: expireHelpdesk,
       onResync: expireHelpdesk,
     },
@@ -52,13 +50,13 @@ export function useHelpdesk<T>(
   const timeSensitive = ["helpers", "helper", "coverage"].includes(String(key[0]));
   useEffect(() => {
     if (!enabled || !timeSensitive) return;
-    // H62/H67: a schedule boundary changes coverage without a domain mutation.
+    // H62, H67: a schedule boundary changes coverage without a domain mutation.
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") resource.refetch();
     }, 60_000);
     return () => window.clearInterval(timer);
   }, [enabled, timeSensitive, resource.refetch]);
-  // The caller's own refetch follows its mutation; do not wait for the stream to say so.
+  // Don't wait for the stream after the caller's own mutation.
   const liveRefetch = resource.refetch;
   const refetch = useCallback(() => {
     expireHelpdesk();
@@ -89,7 +87,7 @@ export function TopicsPicker({
   onChange: (topics: HelpTopic[]) => void;
   disabled?: boolean;
   id?: string;
-  /** Support profile only: eligible people may add topics to the catalog (the API refuses others). */
+  /** The API refuses ineligible people. */
   allowAdd?: boolean;
 }) {
   const { t } = useLocale();
@@ -99,7 +97,6 @@ export function TopicsPicker({
   const resource = useServerResource(["helpdesk", "topics", q, allowAdd], (signal) =>
     api.get<{ topics: HelpTopic[] }>("/api/helpdesk/topics", {
       signal,
-      // A request form only offers what a helper in the venue can help with.
       query: { q, limit: 50, available: allowAdd ? undefined : "1" },
     }),
   );

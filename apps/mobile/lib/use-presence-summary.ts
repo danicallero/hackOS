@@ -29,9 +29,11 @@ export function usePresenceSummary({
 }) {
   const [timeline, setTimeline] = useState<PresenceTimeline | null>(null);
 
+  const [error, setError] = useState<Error | null>(null);
   const requestRef = useRef(0);
   const load = useCallback(async () => {
     const request = ++requestRef.current;
+    setError(null);
     try {
       const next = await apiFetch<PresenceTimeline>(`/api/presence/timeline/${userId}`);
       if (request !== requestRef.current) return;
@@ -44,9 +46,9 @@ export function usePresenceSummary({
       onDivergence?.(
         detectPresenceDivergence(next.windows, doorState?.kind === "in" ? "out" : "in"),
       );
-    } catch {
-      // The dedicated presence subpage surfaces load errors with a retry;
-      // this summary just falls back to a dash rather than duplicating that UI.
+    } catch (cause) {
+      if (request !== requestRef.current) return;
+      setError(cause instanceof Error ? cause : new Error(String(cause)));
     }
   }, [onDoorState, onDivergence, userId]);
 
@@ -65,6 +67,7 @@ export function usePresenceSummary({
   );
 
   return {
+    error,
     refresh: load,
     timeline,
     guaranteedMinutes: guaranteedMinutesTotal(timeline?.windows ?? []),

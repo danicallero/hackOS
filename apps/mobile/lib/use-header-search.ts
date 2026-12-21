@@ -38,7 +38,6 @@ export function searchBarTextHandlers(setText: (text: string) => void) {
   };
 }
 
-/** Case-insensitive substring match over the given fields. */
 export function matchesQuery(query: string, ...fields: (string | null | undefined)[]): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;

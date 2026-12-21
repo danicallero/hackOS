@@ -1,7 +1,7 @@
 import { pool } from "../../src/db/pool.js";
 import { createUser } from "../helpers.js";
 
-/** Queue-suite fixtures (WS-B2). Direct SQL inserts — other modules' routes are out of scope. */
+/** Direct SQL inserts: other modules' routes are out of scope. */
 
 export async function createChallenge(
   overrides: Partial<{
@@ -29,13 +29,10 @@ export async function createChallenge(
   return rows[0].id;
 }
 
-/**
- * Several challenges authored by one enterprise, the valid shape for a
- * shared queue group.
- */
+/** One enterprise, the only valid shape for a shared queue group. */
 export async function createEnterpriseChallenges(
   count: number,
-  /** Per-challenge judging panels, index-aligned; omit for panel-less challenges. */
+  /** Index-aligned with the challenges; omit for panel-less ones. */
   panels: unknown[][] = [],
 ): Promise<{ enterpriseId: number; repId: number; challengeIds: number[] }> {
   const repId = await createUser();
@@ -86,11 +83,8 @@ export async function createRoom(
 }
 
 /**
- * Point a room at the queue group the challenge feeds — the room->challenge
- * link now goes through `room_queue_groups`. Also pools the room into the
- * challenge's enterprise (`room_enterprises`):
- * a room may only serve a queue_group belonging to the enterprise it is
- * pooled into, enforced by `room_queue_groups_enterprise_guard`.
+ * `room_queue_groups_enterprise_guard` requires the room to be pooled into the group's
+ * enterprise first.
  */
 export async function assignChallengeToRoom(roomId: number, challengeId: number): Promise<void> {
   await pool.query(
@@ -110,7 +104,6 @@ export async function assignChallengeToRoom(roomId: number, challengeId: number)
   );
 }
 
-/** The queue group a challenge feeds — its own 1:1 group unless merged. */
 export async function queueGroupOf(challengeId: number): Promise<number> {
   const { rows } = await pool.query(
     `SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $1`,
@@ -119,12 +112,7 @@ export async function queueGroupOf(challengeId: number): Promise<number> {
   return Number(rows[0].queue_group_id);
 }
 
-/**
- * Assign a room directly to a queue group (for merged, N>1 group tests).
- * Pools the room into the group's enterprise first (the guard requires
- * it) unless `skipPooling` is set, for tests that specifically exercise the
- * guard by pooling the room elsewhere first.
- */
+/** `skipPooling` is for tests of the enterprise guard itself. */
 export async function assignQueueGroupToRoom(
   roomId: number,
   queueGroupId: number,
@@ -145,7 +133,6 @@ export async function assignQueueGroupToRoom(
   );
 }
 
-/** Pool a room into an enterprise (`room_enterprises`) without touching its serving queue. */
 export async function poolRoomToEnterprise(roomId: number, enterpriseId: number): Promise<void> {
   await pool.query(
     `INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)
@@ -154,11 +141,7 @@ export async function poolRoomToEnterprise(roomId: number, enterpriseId: number)
   );
 }
 
-/**
- * Merge `challengeIds` into the queue group of the first one, simulating the
- * admin merge UI that does not exist yet — the only way to build an N>1 group
- * today. Returns that group's id.
- */
+/** Builds an N>1 group directly in SQL, without going through the merge endpoint. */
 export async function mergeChallengesIntoOneGroup(challengeIds: number[]): Promise<number> {
   const [primary, ...rest] = challengeIds;
   const { rows } = await pool.query(
@@ -175,11 +158,6 @@ export async function mergeChallengesIntoOneGroup(challengeIds: number[]): Promi
   return groupId;
 }
 
-/**
- * Put `userId` on the judge roster of the enterprise that authored
- * `challengeId` — the only way a judge is granted judging access now that
- * `enterprise_judges` replaced `room_judges`.
- */
 export async function addChallengeJudge(challengeId: number, userId: number): Promise<number> {
   const { rows } = await pool.query(
     `INSERT INTO enterprise_judges (enterprise_id, user_id)
@@ -193,7 +171,6 @@ export async function addChallengeJudge(challengeId: number, userId: number): Pr
   return rows[0]?.enterprise_id;
 }
 
-/** Repo + submissions rows for each member (creates users when not given). */
 export async function createRepoWithTeam(
   memberIds?: number[],
   name?: string,
@@ -212,7 +189,7 @@ export async function createRepoWithTeam(
   return { repoId, memberIds: members };
 }
 
-/** Direct waiting entry, bypassing the enqueue endpoint. */
+/** Bypasses the enqueue endpoint. */
 export async function enqueueRepo(
   challengeId: number,
   repoId: number,
@@ -245,8 +222,8 @@ export async function historyRows(entryId: number, action?: string) {
 }
 
 /**
- * Broadcast counter: sse.ts INCRs `sse:seq:<topic>` once per broadcast, so
- * the counter delta == number of broadcasts on that topic (invariant 5).
+ * sse.ts INCRs `sse:seq:<topic>` once per broadcast, so the delta counts broadcasts
+ * (plan/07 invariant 5).
  */
 export async function broadcastCount(topic: string): Promise<number> {
   const { valkey } = await import("../../src/lib/valkey.js");

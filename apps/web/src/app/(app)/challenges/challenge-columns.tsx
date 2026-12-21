@@ -12,7 +12,7 @@ export type ChallengeRow = SheetRow &
     Challenge,
     "title" | "title_i18n" | "description" | "description_i18n" | "prizes" | "observations"
   > & {
-    /** Absent on another company's challenge (H71). */
+    /** H71 */
     visibility?: Challenge["visibility"];
     available_from: string | null;
   };

@@ -54,9 +54,8 @@ export function ApplicationFileViewer({
     return () => document.removeEventListener("fullscreenchange", syncFullscreen);
   }, []);
 
-  // The viewer is mounted in each responsive layout and CSS hides all but one;
-  // a hidden iframe/img would still download the file, so only the laid-out
-  // instance loads it (#1227).
+  // A CSS-hidden iframe or img still downloads, so only the laid-out instance loads the file
+  // (#1227).
   const [laidOut, setLaidOut] = useState(false);
   useEffect(() => {
     const element = previewRef.current;
@@ -81,7 +80,7 @@ export function ApplicationFileViewer({
       if (document.fullscreenElement) await document.exitFullscreen();
       else await preview.requestFullscreen();
     } catch {
-      // Fullscreen can be denied by the browser or an embedding context.
+      // The browser or embedding page may deny fullscreen; the inline preview stays usable.
     }
   }
 

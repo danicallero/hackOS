@@ -16,10 +16,8 @@ function getOverlayContainer(anchor: HTMLElement | null) {
   const overlay = anchor?.closest<HTMLElement>(OVERLAY_CONTAINER_SELECTOR);
   if (!overlay) return null;
 
-  // Dialog, sheet and confirmation panels are flex containers. A portaled overlay
-  // rendered directly in them would become another flex item, so use their dedicated
-  // child layer instead. It stays inside Radix's active modal scope while
-  // remaining outside the panel's scrolling content.
+  // These panels are flex containers, where a portaled overlay would become a flex
+  // item. Their child layer stays inside the modal scope and outside the scroller.
   if (
     overlay.dataset.slot === "dialog-content" ||
     overlay.dataset.slot === "sheet-content" ||
@@ -69,21 +67,11 @@ export function assignRef<T>(ref: ForwardedRef<T>, value: T | null) {
 }
 
 /**
- * Where a Radix popover should be portaled when its trigger lives inside an
- * overlay such as a <Modal>/<Dialog>/<SidePanelEditor>, AlertModal, popover,
- * menu, or select.
- *
- * Body (the default) is outside the dialog's scroll-lock (react-remove-scroll),
- * so the option list silently refuses to scroll. Rendering inline instead keeps
- * it inside the lock, but the modal body's `overflow-y-auto` then clips the
- * list. The panel's portal layer is inside the lock and outside that scroller.
- * The panel only decides focus and scroll scope, never the list's size: using
- * it as a collision boundary squeezes the list into a short dialog
+ * Portal target for a popover whose trigger is inside an overlay. Body is outside
+ * the dialog's scroll lock, so lists there do not scroll; inline rendering is
+ * clipped by the modal body. The panel's portal layer avoids both. It must not be
+ * used as a collision boundary, which squeezes the list into a short dialog
  * (docs/design-web.md § Lists that open).
- *
- * Attach `ref` to any element inside the overlay and spread `portalProps` onto
- * the `Popover.Portal`. Outside an overlay the container is
- * undefined and the popover portals to the body as usual.
  */
 export function useDialogPortal() {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);

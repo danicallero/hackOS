@@ -6,19 +6,15 @@ import { getQueue, registerWorker } from "../../lib/queues.js";
 import { emitScheduleChanged, revealDueScheduleItems } from "./schedule.js";
 
 /**
- * Scheduled reveal trigger for schedule/activities (H47, H48; issue #80).
- * Audit finding: schedule rows carry publish_at, but nothing ever flipped
- * visibility when it matured, so a scheduled reveal was
- * invisible to open clients (H47 "se reflejen al momento") and untraceable
- * (H53). Mirrors challenges/visibility-publisher.ts: flip inside a
- * transaction, audit each id, broadcast once after commit.
+ * H47, H48, H53, issue #80: publish_at alone changes nothing; this flips visibility so open
+ * clients update and the reveal is audited.
  */
 
 const QUEUE_NAME = "schedule-visibility-publisher";
 
 export async function runScheduleVisibilityPublisherOnce(): Promise<{ published: number[] }> {
   const published = await withTransaction(async (client) => {
-    // A closed edition is read-only: nothing is revealed in it (multi-edition plan §3).
+    // A closed edition is read-only (multi-edition plan §3).
     if (await isScopedEditionClosed(client)) return [];
     const ids = await revealDueScheduleItems(client);
     await auditMany(

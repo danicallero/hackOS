@@ -6,7 +6,7 @@ import { runScheduleRemindersOnce } from "../../src/modules/notifications/schedu
 import { asUser, buildTestApp, createUser } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/** Phones schedule activity reminders themselves; the server push is only the fallback (H51, H59). */
+/** H51, H59 */
 
 let app: App;
 beforeAll(async () => {

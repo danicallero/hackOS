@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H12/H36: the application table shares the Users canvas, not a narrow form column.
+// H12/H36
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/**", async (route) => {
@@ -147,7 +147,7 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(search).not.toBeNull();
   expect(filter).not.toBeNull();
   expect(exportControl).not.toBeNull();
-  // H14: icon-only on narrow toolbars, a square at the touch-target size.
+  // H14
   expect(exportControl!.width).toBeGreaterThanOrEqual(44);
   expect(Math.abs(exportControl!.width - exportControl!.height)).toBeLessThan(1);
   const exportIcon = await page

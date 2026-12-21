@@ -15,18 +15,12 @@ import {
 } from "../../lib/route-policy.js";
 import { idParamSchema, PUBLIC_CATALOG_CACHE } from "./schemas.js";
 
-/**
- * A catalog of curated names (universities, degrees) that application answers
- * reference by id (H12). One definition keeps both catalogs behaving alike.
- */
+/** H12 */
 export interface NameCatalog {
   table: string;
-  /** Application form field kind whose answers store this catalog's ids. */
   fieldKind: string;
-  /** Singular noun in messages and in the audit entity type prefix. */
   noun: string;
   auditEntityType: string;
-  /** Plural noun used in route paths and the list response key. */
   plural: string;
   proposalRateLimitName: string;
 }
@@ -220,7 +214,7 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
     kind: "public",
     anonymousCategory: "public-content",
   } as const satisfies RouteAccessPolicy;
-  // Catalogs are global: their edits never touch an edition's rows.
+  // Catalogs are global, not per edition.
   const authenticated = {
     kind: "authenticated",
     edition: "global",
@@ -232,8 +226,7 @@ export function registerNameCatalogRoutes(app: FastifyInstance, catalog: NameCat
   } as const satisfies RouteAccessPolicy;
   const staff = { ...routeAccess(manageAccess), preHandler: manage };
 
-  // `ids` resolves stored ids by NAME so callers (staff response view, a
-  // reloaded draft) can render an id that falls outside the top-50 page.
+  // `ids` lets callers render a stored id that falls outside the top-50 page.
   r.get(
     `/api/public/${plural}`,
     {

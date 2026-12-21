@@ -59,7 +59,6 @@ export function QrCamera({
   nfcFirst?: boolean;
   hideNfc?: boolean;
   onOpenPeople?: () => void;
-  /** Stats and notices shown above the NFC-first surface (they scroll with it). */
   surfaceHeader?: (layout: OperatorLayout) => ReactNode;
 }) {
   const shouldAutoStartNfc = autoStartNfc || (nfcFirst && Platform.OS === "android");
@@ -223,7 +222,6 @@ function CameraPreview({
     });
   }, [requestPermission]);
   const frameSize = scanFrameSize(width, height);
-  // Use the same edge for the cutout and the corner strokes throughout the pulse.
   const frame = useDerivedValue(() => {
     const frameScale = idleScale.value;
     const size = frameSize * frameScale;
@@ -429,9 +427,7 @@ function CameraPreview({
       {isFocused || closing ? (
         <CameraView
           active={isFocused || closing}
-          // The preview only scans barcodes; it must never win hit-testing
-          // over the controls rendered above it (toolbar, queue, flashlight,
-          // and manual-entry buttons) on iOS 18's native camera surface.
+          // iOS 18: the camera preview must never win hit-testing over the controls above it.
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
           facing="back"

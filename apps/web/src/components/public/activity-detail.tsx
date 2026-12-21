@@ -58,7 +58,7 @@ function download(item: PublicScheduleItem) {
   URL.revokeObjectURL(url);
 }
 
-/** H45, H48: what an activity's panel says, flat, under its title and time. */
+/** H45, H48 */
 export function ActivityDetail({
   item,
   showResponsible,

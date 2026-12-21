@@ -13,10 +13,7 @@ import {
   updateEntry,
 } from "./service.js";
 
-/**
- * #935: scan lookups are capped per account so badge UIDs cannot be
- * enumerated; a busy attendee scans a few people a minute.
- */
+/** #935: scan lookups are capped per account so badge UIDs cannot be enumerated. */
 export const DIARY_SCAN_RATE_LIMIT = { windowSeconds: 60, max: 20 };
 
 function ownerOf(req: FastifyRequest): number {

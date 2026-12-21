@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H27: native legend linkage and theme changes must preserve chart paint.
+// H27
 test("statistics legends show counts and follow the active theme", async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -45,7 +45,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
     name: "Options for “T-shirt size distribution”",
     exact: true,
   });
-  // Bars are named on their axis; the legend belongs to the share view.
+  // Bars are named on their axis, so only the share view has a legend.
   await options.click();
   await page.getByRole("menuitemradio", { name: "Pie", exact: true }).click();
   const legend = chart.locator("svg text").filter({ hasText: /^M$/ }).last();
@@ -53,7 +53,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
   await expect(page.getByRole("list", { name: "T-shirt size distribution" })).toContainText(
     "M: 10",
   );
-  // The panel menu is the keyboard route to the legend's series.
+  // The panel menu is the keyboard route to the legend.
   const mediumFilter = page.getByRole("menuitemcheckbox", { name: "M", exact: true });
   await options.focus();
   await page.keyboard.press("Enter");
@@ -71,8 +71,8 @@ test("statistics legends show counts and follow the active theme", async ({ page
     await expect(mediumFilter).toHaveCount(0);
     return checked;
   };
-  // ECharts re-animates after each toggle and can miss a click that lands mid-transition;
-  // click only while the series is not yet in the target state, so a retry never overshoots.
+  // A click during ECharts' re-animation can be missed; clicking only while not yet in the
+  // target state means a retry never overshoots.
   const clickLegendUntil = async (checked: boolean) =>
     expect(async () => {
       if ((await mediumShown()) !== checked) {
@@ -102,8 +102,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
       "fill",
       theme === "dark" ? "rgb(250,250,250)" : "rgb(3,8,70)",
     );
-    // H27: hover the painted SVG text, using its own coordinate transform.
-    // WebKit's actionability quad can overlap the adjacent legend marker.
+    // H27: WebKit's actionability quad can overlap the adjacent marker, so hover the SVG text's own point.
     const legendPoint = await legend.evaluate((element) => {
       const text = element as SVGGraphicsElement;
       const box = text.getBBox();
@@ -136,7 +135,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
   await page.screenshot({ path: testInfo.outputPath("statistics-chart-hover.png") });
 });
 
-// H27: cumulative curves retain zero-growth days and expose the daily delta.
+// H27
 test("application time series show accumulated totals and daily increments", async ({
   page,
 }, testInfo) => {

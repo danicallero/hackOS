@@ -28,7 +28,7 @@ function byDay(items: RsvpItem[], language: string) {
   return days;
 }
 
-/** H59: the same yes/no/unsure editor in Account, next-entry and onboarding, one answer per activity. */
+/** H59 */
 export function RsvpFields({
   items,
   draft,
@@ -172,11 +172,7 @@ export function RsvpFields({
   );
 }
 
-/**
- * The answers as three pills rather than a segmented control: on a tinted card the system
- * control's track and thumb are both pale veils and the choice barely shows. Here the chosen
- * answer is solid light with dark text.
- */
+/** Not a segmented control: on a tinted card its track and thumb barely show the choice. */
 function AnswerPills({
   label,
   values,

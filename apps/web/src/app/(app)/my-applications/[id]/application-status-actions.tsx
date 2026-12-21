@@ -1,7 +1,6 @@
 "use client";
 
-// Applicant confirmation and outcome states (H12, H15): keep the place decision
-// separate from the editable answer form so each state remains easy to scan.
+// H12, H15
 
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";

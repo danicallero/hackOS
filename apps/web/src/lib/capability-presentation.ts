@@ -2,11 +2,7 @@ import { ALL_CAPABILITIES, CAPABILITIES, type Capability } from "@hackos/shared/
 import type { MessageKey, Translate } from "@/lib/i18n";
 import { normalizeSearchText } from "./search-text";
 
-/**
- * How capabilities are named on screen (H8): each one by what it lets a person
- * do, grouped under the menu section where that work happens. Keys never reach
- * the UI (docs/DESIGN.md §10).
- */
+/** H8: capability keys never reach the UI (docs/DESIGN.md §10). */
 const CAPABILITY_DESCRIPTION_KEYS: Record<Capability, MessageKey> = {
   [CAPABILITIES.HELPDESK_OFFER]: "capabilityDescriptionHelpdeskOffer",
   [CAPABILITIES.HELPDESK_REQUEST]: "capabilityDescriptionHelpdeskRequest",
@@ -52,7 +48,7 @@ const CAPABILITY_DESCRIPTION_KEYS: Record<Capability, MessageKey> = {
   [CAPABILITIES.EXPORTS_RUN]: "capabilityDescriptionExportsRun",
 };
 
-/** Menu section labels, in menu order. */
+/** In menu order. */
 const GROUP_LABEL_KEYS = [
   "helpDeskTitle",
   "workspaceApplications",
@@ -110,7 +106,7 @@ const CAPABILITY_GROUPS: Record<Capability, (typeof GROUP_LABEL_KEYS)[number]> =
   [CAPABILITIES.EXPORTS_RUN]: "workspaceAccessAudit",
 };
 
-/** What a capability lets someone do, or "" for one no longer in the catalog. */
+/** "" for a capability no longer in the catalog. */
 export function capabilityTitle(cap: string, t: Translate): string {
   const key = (CAPABILITY_DESCRIPTION_KEYS as Partial<Record<string, MessageKey>>)[cap];
   return key ? t(key) : "";
@@ -121,7 +117,6 @@ export interface CapabilityGroupEntry {
   capabilities: Capability[];
 }
 
-/** The whole catalog under its menu sections, preserving catalog order inside each. */
 export function capabilityGroups(): CapabilityGroupEntry[] {
   return GROUP_LABEL_KEYS.map((label) => ({
     label,
@@ -129,10 +124,6 @@ export function capabilityGroups(): CapabilityGroupEntry[] {
   }));
 }
 
-/**
- * Groups narrowed to the capabilities whose title or section matches `query`
- * (case- and accent-insensitive). Empty groups are dropped.
- */
 export function filterCapabilityGroups(query: string, t: Translate): CapabilityGroupEntry[] {
   const needle = normalizeSearchText(query);
   if (!needle) return capabilityGroups();

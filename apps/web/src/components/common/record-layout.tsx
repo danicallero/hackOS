@@ -5,10 +5,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { cn } from "@/lib/utils";
 import { HeroBackdrop, type HeroBackdropProps } from "./hero-backdrop";
 
-/**
- * 3–5 facts under a record's title (docs/ui-standard.md §1, T2): spacing
- * separates them, never a "·". Empty facts are dropped.
- */
+/** docs/ui-standard.md §1, T2: never separated by a "·". */
 export function KeyFacts({ children, className }: { children: ReactNode; className?: string }) {
   const facts = Children.toArray(children).filter((fact) => fact !== "");
   if (facts.length === 0) return null;
@@ -31,11 +28,7 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
   );
 }
 
-/**
- * T2 Record (docs/ui-standard.md §1): header, views, then a main column
- * (max 760) beside a sticky 360 px properties panel. Below `lg` the panel
- * goes on top, where `PropertyList` folds to three pairs.
- */
+/** docs/ui-standard.md §1, T2 */
 export function RecordLayout({
   header,
   views,
@@ -46,12 +39,10 @@ export function RecordLayout({
 }: {
   header: ReactNode;
   views?: ReactNode;
-  /** The `PropertyList` panel; omit for records with nothing to list. */
+  /** Omit for records with nothing to list. */
   aside?: ReactNode;
   children: ReactNode;
-  /** A workspace record whose main column takes the whole width. */
   wide?: boolean;
-  /** Tints the top of person, company and project pages. */
   backdrop?: HeroBackdropProps;
 }) {
   const top = (
@@ -76,7 +67,8 @@ export function RecordLayout({
             (wide ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-[minmax(0,760px)_360px]"),
         )}
       >
-        {/* A property row pads its text 6 px; pulling the panel up levels its first row with the main column's first line (docs/design-web.md, side-by-side columns). */}
+        {/* A property row pads its text 6px; pulling the panel up levels its first row with the
+            main column (docs/design-web.md, side-by-side columns). */}
         {aside && (
           <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
         )}

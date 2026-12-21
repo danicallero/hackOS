@@ -19,7 +19,6 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-/** `clamp(340, 38% of the window, 460)`, never leaving the detail pane under its minimum. */
 export function listPaneWidth(windowWidth: number, creaseGutter = 0): number {
   const wanted = clamp(Math.round(windowWidth * LIST_PANE.share), LIST_PANE.min, LIST_PANE.max);
   const room = windowWidth - creaseGutter - DETAIL_PANE_MIN_WIDTH;
@@ -41,7 +40,6 @@ export function resolveListPaneWidth(
   return listPaneWidth(windowWidth);
 }
 
-/** Columns of tiles at least `minTileWidth` wide that fit `availableWidth`, between 1 and `max`. */
 export function columnCount(
   availableWidth: number,
   minTileWidth: number,
@@ -53,7 +51,6 @@ export function columnCount(
   return clamp(fit, 1, Math.max(1, max));
 }
 
-/** Width of one tile in a row of `columns` filling `availableWidth`. */
 export function tileWidth(availableWidth: number, columns: number, gap: number): number {
   return Math.floor((availableWidth - gap * (columns - 1)) / columns);
 }

@@ -7,12 +7,8 @@ import { apiAssetUrl } from "@/lib/directory";
 import { mascotAvatarUrl } from "@/lib/mascot-avatar";
 
 /**
- * A person's account photo (#934). `image` is the authenticated
- * `/api/users/:id/photo` route the API returns; the object itself is never
- * public.
- *
- * Without a photo, during loading or after a failed load, the shared deterministic
- * mascot and independent background color represent the same person everywhere.
+ * #934. `image` is the authenticated photo route; the object itself is never public. The fallback
+ * mascot and color are deterministic, so one person looks the same everywhere.
  */
 export function UserAvatar({
   name,
@@ -30,7 +26,6 @@ export function UserAvatar({
   style?: React.CSSProperties;
   /** Next to a visible name the photo adds nothing for screen readers. */
   decorative?: boolean;
-  /** Current presence, announced by text and painted at the avatar edge. Omit when absent. */
   presenceLabel?: string;
 }) {
   const fallback = mascotAvatarChoice(userId, name);

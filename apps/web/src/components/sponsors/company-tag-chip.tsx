@@ -1,8 +1,6 @@
 "use client";
 
-// One company tag (#935) in a dense list: kind icon, optional staff label,
-// the serial number (NFC) or shortened token (QR), and a copy button for the
-// full code.
+// #935.
 
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";

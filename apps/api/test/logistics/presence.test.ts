@@ -152,9 +152,7 @@ describe("H24 presence scan + estimation", () => {
     const assignment = assignmentRows[0]?.badge_assigned_at;
     expect(assignment).toBeInstanceOf(Date);
     if (!assignment) throw new Error("Expected a badge assignment timestamp");
-    // F06 rejects timestamps before the current badge assignment. This is a
-    // valid delayed/manual signal that occurred after the current badge was
-    // issued, unlike the stale credential test above.
+    // F06: the timestamp must be after the current badge assignment.
     const past = new Date(assignment.getTime() + 1_000).toISOString();
 
     const ok = await app.inject({
@@ -185,7 +183,6 @@ describe("H24 presence scan + estimation", () => {
   it("occupancy estimate counts a just-arrived person and hours combine door+meal", async () => {
     const uid = await createUser();
     await assignBadge(uid, "P-3");
-    // arrived just now
     await app.inject({
       method: "POST",
       url: "/api/presence/scan",
@@ -193,8 +190,7 @@ describe("H24 presence scan + estimation", () => {
       payload: { badgeId: "P-3", kind: "in" },
     });
 
-    // Simulate the API clock lagging behind PostgreSQL. Live estimates must
-    // use the database clock or the just-committed scan is filtered out.
+    // The API clock may lag PostgreSQL; live estimates must use the database clock.
     const nodeNow = Date.now();
     vi.spyOn(Date, "now").mockReturnValue(nodeNow - 60_000);
 
@@ -211,7 +207,6 @@ describe("H24 presence scan + estimation", () => {
     const justArrivedHours = await userHours(uid, { actorId: null });
     expect(justArrivedHours.intervals).toHaveLength(1);
 
-    // a meal an hour ago also contributes to the hours estimate
     const meal = await createMeal();
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
@@ -248,8 +243,6 @@ describe("H24 presence scan + estimation", () => {
     });
     expect(firstIn.statusCode).toBe(200);
 
-    // A second `in` while the session is still open is rejected — the
-    // system never auto-closes it to make room.
     const dupeIn = await app.inject({
       method: "POST",
       url: "/api/presence/scan",
@@ -259,7 +252,6 @@ describe("H24 presence scan + estimation", () => {
     expect(dupeIn.statusCode).toBe(409);
     expect(dupeIn.json().error.code).toBe("conflict");
 
-    // Lookup surfaces the open session so staff know to reconcile first.
     const lookup1 = await app.inject({
       method: "POST",
       url: "/api/presence/lookup",
@@ -268,7 +260,6 @@ describe("H24 presence scan + estimation", () => {
     });
     expect(lookup1.json().openSince).not.toBeNull();
 
-    // An `out` with no open session is likewise rejected.
     const uid2 = await createUser();
     await assignBadge(uid2, "P-5");
     const orphanOut = await app.inject({
@@ -279,7 +270,6 @@ describe("H24 presence scan + estimation", () => {
     });
     expect(orphanOut.statusCode).toBe(409);
 
-    // Staff reconciles by closing the open session with a manual out...
     const close = await app.inject({
       method: "POST",
       url: "/api/presence/scan",
@@ -288,7 +278,6 @@ describe("H24 presence scan + estimation", () => {
     });
     expect(close.statusCode).toBe(200);
 
-    // ...after which a new entrance is accepted again.
     const secondIn = await app.inject({
       method: "POST",
       url: "/api/presence/scan",
@@ -319,10 +308,7 @@ describe("H24 presence scan + estimation", () => {
     const stale = await createUser();
     await assignBadge(stale, "P-7");
     const longAgo = new Date(Date.now() - 20 * 3_600_000).toISOString();
-    // F06 correctly rejects a scan timestamp before the current badge was
-    // assigned. Seed this reconciliation fixture directly so the test covers
-    // the stale-session read without pretending the current credential made
-    // that historical scan.
+    // Seeded directly: F06 rejects a scan predating the current badge.
     await pool.query(`INSERT INTO time_logs (user_id, kind, scanned_at) VALUES ($1, 'in', $2)`, [
       stale,
       longAgo,
@@ -360,7 +346,7 @@ describe("H24 presence scan + estimation", () => {
     const res = await app.inject({
       method: "GET",
       url: "/api/presence/estimate",
-      headers: asUser(doorStaff), // only PRESENCE_SCAN
+      headers: asUser(doorStaff),
     });
     expect(res.statusCode).toBe(200);
   });
@@ -513,7 +499,7 @@ describe("H24 raw scan admin (view/edit/delete)", () => {
     const patch = await app.inject({
       method: "PATCH",
       url: `/api/presence/logs/${logId}`,
-      headers: asUser(statsStaff), // stats-only, not presence:scan
+      headers: asUser(statsStaff),
       payload: { kind: "out" },
     });
     expect(patch.statusCode).toBe(403);
@@ -533,8 +519,7 @@ describe("H24 illegal in→in conflicts in the timeline", () => {
     const { pool } = await import("../../src/db/pool.js");
     const t0 = new Date(Date.now() - 4 * 3_600_000).toISOString();
     const t1 = new Date(Date.now() - 2 * 3_600_000).toISOString();
-    // The scan endpoint rejects in→in live; manual signal creation is the
-    // only way this state appears (e.g. staff deleted the out in between).
+    // The scan endpoint rejects in-in, so only manual signals can create it.
     for (const occurredAt of [t0, t1]) {
       const res = await app.inject({
         method: "POST",
@@ -563,7 +548,6 @@ describe("H24 illegal in→in conflicts in the timeline", () => {
       from: new Date(t0).toISOString(),
       to: new Date(t1).toISOString(),
     });
-    // The conflicted first window credits nothing; only the second counts.
     expect(body.windows[0]).toMatchObject({ status: "invalid", conflict: true });
     expect(body.windows[1]).toMatchObject({ status: "provisional", conflict: false });
     const hours = await app.inject({
@@ -669,7 +653,7 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
   it("closes open sessions at event_ends_at, audits them, and is idempotent", async () => {
     const uid = await createUser();
     const { pool } = await import("../../src/db/pool.js");
-    const endedAt = new Date(Date.now() - 3_600_000); // event ended an hour ago
+    const endedAt = new Date(Date.now() - 3_600_000);
     const enteredAt = new Date(endedAt.getTime() - 5 * 3_600_000).toISOString();
     await app.inject({
       method: "POST",
@@ -715,14 +699,12 @@ describe("H24 event-end automatic exit (product override: the one system-closed 
     const wentHome = await createUser();
     const { pool } = await import("../../src/db/pool.js");
     const endedAt = new Date(Date.now() - 2 * 3_600_000);
-    // teardown helper entered after the event officially ended
     await app.inject({
       method: "POST",
       url: `/api/presence/signals/${stillThere}`,
       headers: asUser(doorStaff),
       payload: { kind: "in", occurredAt: new Date(Date.now() - 3_600_000).toISOString() },
     });
-    // this one entered and left properly before the end
     for (const payload of [
       { kind: "in", occurredAt: new Date(endedAt.getTime() - 4 * 3_600_000).toISOString() },
       { kind: "out", occurredAt: new Date(endedAt.getTime() - 3_600_000).toISOString() },

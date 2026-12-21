@@ -12,11 +12,7 @@ import {
 
 const SCHEDULED = "scheduled";
 
-/**
- * Canonical publication control for records the API can keep hidden: published,
- * hidden, or hidden until a date. Scheduling is one of the choices, not a
- * setting buried under "hidden", so it is found where the state is chosen.
- */
+/** Scheduling is one of the choices, so it is found where the state is chosen. */
 export function PublicationControls<TVisible extends string>({
   id,
   visibility,

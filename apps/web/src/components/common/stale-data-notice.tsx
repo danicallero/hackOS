@@ -3,9 +3,8 @@ import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
 /**
- * Non-blocking marker that the data shown is older than the last failed refresh.
- * It floats over the viewport so a background refetch failure never moves the page (H72);
- * `inline` keeps it in flow for static documentation demos.
+ * H72: floats over the viewport so a background failure never moves the page; `inline` is for
+ * documentation demos.
  */
 export function StaleDataNotice({ onRetry, inline }: { onRetry: () => void; inline?: boolean }) {
   const { t } = useLocale();

@@ -16,7 +16,6 @@ import { DAY_MINUTES, daysFrom, eventDay, minuteOfDay, nextDayOf } from "./sched
 import { useDayLabel, useIntervalLabel } from "./schedule-view";
 
 const EDGE_PX = 8;
-/** Personal hours can fall at any time, so the whole day stays drawn. */
 const FULL_DAY = timeAxis([{ from: 0, to: DAY_MINUTES }], 60, "horizontal");
 
 type DragMode = "create" | "move" | "start" | "end";
@@ -32,15 +31,7 @@ const dayNumber = (day: string) =>
 const clock = (minute: number) =>
   `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
-/**
- * Planned availability (H62) as one line per event day on one continuous
- * time axis: drag across a line to mark when you are around (30-minute steps),
- * and continue onto the next line to cross midnight. Drag a marked stretch to
- * move it or either edge to change its time; press it to edit or remove it. The
- * time before `notBefore` is hatched and cannot be used. A plain press on an
- * empty spot opens the add dialog for that day, and the Add availability button
- * remains the keyboard route. With `readOnly` it only shows the lines.
- */
+/** H62: the Add availability button is the keyboard route. */
 export function AvailabilityTimeline({
   intervals,
   label,
@@ -57,7 +48,6 @@ export function AvailabilityTimeline({
 }: {
   intervals: AvailabilityInterval[];
   label?: string;
-  /** The event days to draw, each with a line even when empty. */
   days?: string[];
   /** Personal availability stays within the hacking days; opening hours may extend them. */
   fixedDays?: boolean;
@@ -68,7 +58,6 @@ export function AvailabilityTimeline({
   disabled?: boolean;
   readOnly?: boolean;
   onCreate?: (interval: AvailabilityInterval) => void;
-  /** A stretch moved or resized to this new range. */
   onChange?: (interval: AvailabilityInterval, next: AvailabilityInterval) => void;
   onAddDay?: (day: string) => void;
   onEdit?: (interval: AvailabilityInterval) => void;
@@ -94,7 +83,6 @@ export function AvailabilityTimeline({
   const sorted = [...spanDays].sort((a, b) => a.localeCompare(b));
   const first =
     fixedDays && days.length ? [...days].sort((a, b) => a.localeCompare(b))[0] : sorted[0];
-  // An interval ending exactly at midnight does not need the next day's line.
   const lastDay = sorted[sorted.length - 1];
   const rowDays =
     fixedDays && days.length
@@ -128,7 +116,6 @@ export function AvailabilityTimeline({
     return `${intervalLabel({ ...iv, nextDay: false })}${days > 0 ? ` (+${days})` : ""}`;
   };
 
-  /** The line and snapped minute under a pointer. */
   function locate(event: React.PointerEvent) {
     let row = 0;
     let best = Number.POSITIVE_INFINITY;
@@ -154,7 +141,7 @@ export function AvailabilityTimeline({
     setDrag({ mode, interval, anchor: abs, at: abs });
   }
 
-  /** H62: cap the preview and saved range at 24 actual hours, including DST. */
+  /** H62: 24 actual hours, DST included. */
   function preview(current: Drag): Span {
     const span =
       current.mode === "create"
@@ -206,7 +193,6 @@ export function AvailabilityTimeline({
     });
   }
 
-  // What is drawn: the stretches, the one being dragged where it would land, and the new one.
   const shown = intervals.map((iv) => {
     const span = spanOf(iv);
     if (drag && drag.interval === iv && drag.mode !== "create") {
@@ -301,7 +287,7 @@ export function AvailabilityTimeline({
                         "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left text-xs leading-8 font-medium tabular-nums text-ellipsis whitespace-nowrap",
                         shape,
                       );
-                      // The same tree while dragging (the tip stays closed), so the pressed element is never remounted.
+                      // The same tree while dragging, so the pressed element is never remounted.
                       const tip = (trigger: React.ReactNode) => (
                         <Tooltip key={key} open={live ? false : undefined}>
                           <TooltipTrigger asChild>{trigger}</TooltipTrigger>
@@ -344,7 +330,7 @@ export function AvailabilityTimeline({
                             begin(event, mode, iv);
                           }}
                           onClick={(event) => {
-                            // Keyboard activation; a pointer press is resolved when the pointer is released.
+                            // detail 0 is keyboard activation; pointer presses resolve on release.
                             if (event.detail === 0) onEdit?.(iv);
                           }}
                         >

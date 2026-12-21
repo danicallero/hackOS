@@ -30,13 +30,7 @@ const recipientKey = (item: Recipient) =>
   item.contact ? `user:${item.contact.userId}` : `email:${item.email?.toLowerCase()}`;
 const recipientLabel = (item: Recipient) => item.contact?.displayName ?? item.email ?? "";
 
-/**
- * H19: invite several teammates at once, like Photos' "Invite Participants":
- * round close and confirm in the header, an "Add:" field that turns each email
- * into a row, and the server's reason shown on the row that was refused.
- * People met at the event (badge scans in the diary) are suggested below the
- * field, filtered by what is typed, so most invites need no email at all.
- */
+/** H19. */
 export function InviteTeammatesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useLocale();
@@ -51,25 +45,29 @@ export function InviteTeammatesScreen() {
   const [contactsError, setContactsError] = useState<Error | null>(null);
   const loadContacts = useCallback(async () => {
     setContactsLoading(true);
-    // Suggestions are optional: a failed read leaves the email field as is.
-    void apiFetch<NativeProject>(`/api/me/projects/${id}`)
-      .then((project) => {
+    const results = await Promise.allSettled([
+      apiFetch<NativeProject>(`/api/me/projects/${id}`).then((project) => {
         const statuses: Record<number, "active" | "invited"> = {};
-        for (const member of project.members) {
+        for (const member of project?.members ?? []) {
           if (member.status === "active" || member.status === "invited") {
             statuses[member.userId] = member.status;
           }
         }
         setMemberStatus(statuses);
-      })
-      .catch(() => {});
-    await apiFetch<{ items: DiaryEntry[] }>("/api/me/diary")
-      .then((diary) => {
-        setContactsError(null);
+      }),
+      apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").then((diary) => {
         setContacts((diary?.items ?? []).flatMap((entry) => (entry.person ? [entry.person] : [])));
-      })
-      .catch((cause) => setContactsError(cause instanceof Error ? cause : new Error(String(cause))))
-      .finally(() => setContactsLoading(false));
+      }),
+    ]);
+    const failed = results.find((result) => result.status === "rejected");
+    setContactsError(
+      failed
+        ? failed.reason instanceof Error
+          ? failed.reason
+          : new Error(String(failed.reason))
+        : null,
+    );
+    setContactsLoading(false);
   }, [id]);
   useEffect(() => {
     void loadContacts();

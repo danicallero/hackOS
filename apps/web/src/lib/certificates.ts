@@ -23,11 +23,10 @@ export interface Certificate {
   variant: CertificateVariant;
   locale: Language;
   issuedAt: string;
-  /** The edition the certificate was issued for. */
   edition?: { eventKey: string; name: string };
   revokedAt: string | null;
   supersededAt: string | null;
-  /** Attendance changed since it was issued; Update replaces it with a new document. */
+  /** Attendance changed since issue. */
   outdated: boolean;
 }
 
@@ -75,7 +74,7 @@ export interface ParticipantQuery {
 export interface ParticipantPage {
   items: CertificateParticipant[];
   total: number;
-  /** Attendees per status after university and search, whatever the page. */
+  /** Counts ignore pagination. */
   counts: Record<ParticipantStatus, number>;
   universities: { id: number; name: string }[];
 }
@@ -89,13 +88,12 @@ export interface IssuedQuery {
   offset: number;
 }
 
-/** The API sorts by one column; the first sort key wins. */
+/** The API sorts by one column only. */
 function sortParams(sort: SortKey[]): { sort?: string; dir?: "asc" | "desc" } {
   const [first] = sort;
   return first ? { sort: first.id, dir: first.dir } : {};
 }
 
-/** Pending reviews first; with none waiting, show the people instead of an empty queue. */
 export function defaultParticipantStatus(counts: ParticipantPage["counts"] | undefined) {
   return counts && counts.review === 0 ? "participated" : "review";
 }
@@ -106,10 +104,7 @@ export interface CertificateEditionGroup {
   certificates: Certificate[];
 }
 
-/**
- * Valid certificates grouped by edition, newest edition first, or null when
- * they belong to at most one edition (the plain per-type list applies then).
- */
+/** Null with at most one edition: the plain per-type list applies. */
 export function groupCertificatesByEdition(
   certificates: Certificate[],
 ): CertificateEditionGroup[] | null {
@@ -130,7 +125,7 @@ export function groupCertificatesByEdition(
   return groups.size > 1 ? [...groups.values()] : null;
 }
 
-/** #1083: attendance certificates, as the participant and as staff. */
+/** #1083. */
 export const certificatesApi = {
   downloadEvidence: (userId: number) =>
     apiDownload(
@@ -160,7 +155,6 @@ export const certificatesApi = {
   ofUser: (userId: number) => api.get<CertificateOverview>(`/api/users/${userId}/certificates`),
   revoke: (id: number, reason: string) =>
     api.post<Certificate>(`/api/certificates/${id}/revoke`, { reason }),
-  /** The certificate's single stored copy, the same file its owner gets. */
   download: (id: number) => apiDownload(`/api/certificates/${id}/pdf`, `certificate-${id}.pdf`),
 };
 
@@ -184,7 +178,7 @@ export interface CertificateTypeInput {
 export interface CertificateType extends CertificateTypeInput {
   id: number;
   revision: number;
-  /** Why it cannot be issued to this person yet; null when available (only on a person's overview). */
+  /** Null when available; only on a person's overview. */
   availability?: string | null;
   legacyVariant: CertificateVariant | "accepted_spot" | null;
 }

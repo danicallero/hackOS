@@ -14,7 +14,7 @@ import { PublishProfileNotice } from "../../publish-profile-notice";
 import { RequestDetail } from "../../request-list";
 import { HelpdeskError, useHelpdesk } from "../../shared";
 
-/** H64-H66: one request, reached from a list or a notification link. */
+/** H64-H66 */
 export default function RequestPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLocale();
@@ -27,7 +27,6 @@ export default function RequestPage() {
     `/api/helpdesk/requests/${encodeURIComponent(id)}`,
   );
   const request = resource.data;
-  // Back to the reader's own list: their requests, else the helper inbox.
   const mine = requester && !(helper && request?.viewer.notified);
   const returnTo =
     source ?? (mine ? "/help-desk?tab=mine" : helper ? "/help-desk?tab=claims" : "/help-desk");

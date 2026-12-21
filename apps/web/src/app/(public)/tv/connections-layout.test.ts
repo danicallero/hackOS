@@ -70,7 +70,6 @@ describe("sponsor-heavy graphs", () => {
     const sections = detectSections(nodes, edges);
     expect(sections.length).toBeGreaterThanOrEqual(6);
     expect(sections[0].people.length).toBeLessThanOrEqual(60);
-    // Same sections whether or not the company links are present.
     expect(sections.map((s) => s.people)).toEqual(
       detectSections(nodes, personOnly).map((s) => s.people),
     );
@@ -99,7 +98,6 @@ describe("sponsor-heavy graphs", () => {
     const first = layoutGraph(nodes, edges);
     expect(performance.now() - started).toBeLessThan(1500);
     expect([...layoutGraph(nodes, edges)]).toEqual([...first]);
-    // A poll with the same content starting from the previous positions barely moves anything.
     const again = layoutGraph(nodes, edges, first);
     let moved = 0;
     for (const [id, p] of first) {
@@ -139,7 +137,7 @@ describe("layoutGraph spacing", () => {
     let closestPerson = Number.POSITIVE_INFINITY;
     for (const x of companies)
       for (const y of people) closestPerson = Math.min(closestPerson, dist(x, y));
-    // Unit-square distances: logos (r≈0.045) must not touch each other or a dot.
+    // Unit-square distances; logos have r≈0.045.
     expect(closestCompanies).toBeGreaterThan(0.09);
     expect(closestPerson).toBeGreaterThan(0.02);
   });
@@ -204,7 +202,6 @@ describe("layoutGraph", () => {
   });
 });
 
-/** Three tight cliques of people, each with its own company, joined by one bridge. */
 function cliques(size = 6) {
   const nodes: TvConnectionNode[] = [];
   const edges: TvConnectionEdge[] = [];
@@ -388,10 +385,9 @@ describe("label placement next to the dot", () => {
     const leaf = nodeRadius(1, "person", 1);
     const hub = nodeRadius(30, "person", 1);
     expect(hub / leaf).toBeGreaterThan(1.5);
-    // Readable from across the room: no person is smaller than 8 px per unit, no company than 34.
+    // Minimum size readable from across the room.
     expect(leaf).toBeGreaterThanOrEqual(8);
     expect(nodeRadius(0, "company", 1)).toBeGreaterThanOrEqual(34);
-    // Sponsors grow with the people connected to them, inside fixed bounds.
     expect(nodeRadius(300, "company", 1)).toBeGreaterThan(nodeRadius(10, "company", 1));
     expect(nodeRadius(100_000, "company", 1)).toBeLessThanOrEqual(52);
     expect(nodeRadius(10_000, "person", 1)).toBeLessThan(nodeRadius(0, "company", 1));
@@ -473,7 +469,6 @@ describe("snapshot updates", () => {
   });
 });
 
-/** Six planted communities of 25, a hub each linking across, a logo per community. */
 function plantedGraph() {
   const nodes: TvConnectionNode[] = [];
   const edges: TvConnectionEdge[] = [];
@@ -503,7 +498,6 @@ describe("community layout", () => {
     const ring = communityAnchors(6);
     expect(communityAnchors(6)).toEqual(ring);
     expect(ring).toHaveLength(6);
-    // Same normalized radius from the center, evenly spaced, first (biggest) at the top.
     const norm = ring.map((p) => Math.hypot((p.x - 0.5) / 0.4, (p.y - 0.5) / 0.3));
     for (const r of norm) expect(r).toBeCloseTo(1, 6);
     expect(ring[0].y).toBeLessThan(0.5);

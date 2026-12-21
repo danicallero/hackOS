@@ -1,7 +1,6 @@
 "use client";
 
-// The room list (H29, H46). docs/ui-standard.md §3: nothing is edited in a row;
-// the row opens the room's side panel, where its name, location and company change.
+// H29, H46. docs/ui-standard.md §3: nothing is edited in a row.
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";

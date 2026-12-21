@@ -1,11 +1,6 @@
 /**
- * Shared same-origin return-path guard (H1-H5, H9-H10): the only destinations
- * signup, login, verify-email, password recovery, and claim-account are ever
- * allowed to redirect to after finishing their own flow. A relative path
- * starting with a single `/` is same-origin by construction; anything else
- * (an absolute URL, or a protocol-relative `//host` which browsers resolve as
- * absolute) could send a user off-site and is rejected in favor of the
- * fallback (#188: return destinations must be same-origin guarded).
+ * H1-H5, H9-H10, #188: auth flows may only redirect to same-origin paths. `//host` is
+ * rejected because browsers resolve it as absolute.
  */
 function isSafeReturnPath(candidate: string | null | undefined): candidate is string {
   return (
@@ -21,7 +16,6 @@ export function safeReturnPath(candidate: string | null | undefined, fallback = 
   return fallback;
 }
 
-/** Appends `?next=<encoded>` to `href` when `next` is a safe same-origin path. */
 export function withReturnPath(href: string, next: string | null | undefined): string {
   if (!isSafeReturnPath(next)) return href;
   const separator = href.includes("?") ? "&" : "?";

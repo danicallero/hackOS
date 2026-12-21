@@ -1,7 +1,6 @@
 "use client";
 
-// #933: a sponsor representative's meal plan on the staff profile. Readable
-// with users:read, editable with meal-plans:manage (audited server-side).
+// #933. The API audits edits.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -38,8 +37,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
     [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED, EVENTS.DOMAIN_CHANGED],
     reload,
   );
-  // Only explicit answers: an unanswered meal stays absent until staff tick
-  // it, so saving never turns "no answer" into "not attending".
+  // Only explicit answers are sent, so saving never turns "no answer" into "not attending".
   const [edits, setEdits] = useState<{ userId: number; meals: Record<number, boolean> }>();
   const draft = edits?.userId === userId ? edits.meals : {};
   const [saving, setSaving] = useState(false);

@@ -71,10 +71,7 @@ const USER_TABS = [
   "activity",
 ] as const;
 
-/**
- * H7-H10, H22-H24: the one person record. People with only an accreditation
- * or presence capability get the same record reduced to what they may read.
- */
+/** H7-H10, H22-H24 */
 export default function UserProfilePage() {
   const { t } = useLocale();
   const userId = Number(useParams<{ id: string }>().id);
@@ -111,7 +108,7 @@ function PresenceState({ inside }: { inside: boolean | null }) {
   );
 }
 
-/** H22: what the desk checks before handing over a badge, as separate panel rows. */
+/** H22 */
 function accreditationProperties(card: AccreditationLookup | null, t: Translate) {
   return [
     <Property key="access" label={t("eventAccessProperty")}>
@@ -128,7 +125,7 @@ function accreditationProperties(card: AccreditationLookup | null, t: Translate)
   ];
 }
 
-/** The person's photo behind their record, else their mascot's color (H48). */
+/** H48 */
 function personBackdrop(userId: number, image: string | null | undefined) {
   const photo = image ? apiAssetUrl(image) : null;
   return {
@@ -137,7 +134,7 @@ function personBackdrop(userId: number, image: string | null | undefined) {
   };
 }
 
-/** #1083: the certificates view opens each person here, next to their presence evidence. */
+/** #1083: the certificates view links here. */
 function AttendanceView({ userId, user }: { userId: number; user?: UserDetail }) {
   const { t } = useLocale();
   const { canAny } = useSessionContext();
@@ -190,7 +187,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   );
   const { intolerances, error: dictionaryError, reload: reloadDictionary } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
-  // A toast, not a block above the header: the dictionary read settles after first paint (H72).
+  // A toast, not a block above the header, because this read settles after first paint (H72).
   useEffect(() => {
     if (!dictionaryError) return;
     showErrorToast(dictionaryError, t("couldNotLoadDictionary"), {
@@ -373,11 +370,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   );
 }
 
-/**
- * H8, H22-H25: the record as a desk reads it. Scanning volunteers get the
- * desk card (name, photo, badge, role); the accreditation desk adds what it
- * checks before handing over a badge and the badge actions.
- */
+/** H8, H22-H25 */
 function DeskRecord({
   userId,
   accreditation,
@@ -408,7 +401,7 @@ function DeskRecord({
   const lookupError = lookup.error;
   const reloadDesk = desk.reload;
   const reloadLookup = lookup.reload;
-  // Toasts, not blocks above the record: both reads settle after first paint (H72).
+  // Toasts, not blocks above the record, because these reads settle after first paint (H72).
   useEffect(() => {
     if (!deskError) return;
     showErrorToast(deskError, t("couldNotLoadUserProfile"), {
@@ -509,7 +502,6 @@ function DeskRecord({
           }
         />
       }
-      // Without presence there is nothing else to read, so the properties take the main column.
       aside={readsAttendance ? properties : undefined}
     >
       {readsAttendance ? <AttendanceView userId={userId} /> : properties}

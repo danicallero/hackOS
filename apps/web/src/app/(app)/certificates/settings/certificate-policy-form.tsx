@@ -69,7 +69,7 @@ const fromSettings = (settings: CertificateSettings): Values => ({
   issuerTaxId: settings.issuerTaxId ?? "",
 });
 
-/** The certificate policy (H24, #1083): when certificates are issued and by whom. */
+/** H24, #1083 */
 export function CertificatePolicyForm({
   settings,
   onSaved,

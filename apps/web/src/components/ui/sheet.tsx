@@ -55,8 +55,8 @@ function SheetContent({
   showCloseButton?: boolean
 }) {
   const focusRestore = useFocusRestore({ onOpenAutoFocus, onCloseAutoFocus })
-  // The unsaved-changes alert (#1180) is portaled outside this sheet; clicking
-  // it must not read as an outside dismissal that asks again.
+  // The unsaved-changes alert (#1180) is portaled outside this sheet; clicking it
+  // must not ask to dismiss again.
   const outsideGuard = useOutsideGuard({
     guardTarget: (target) =>
       closestMatches(

@@ -9,21 +9,15 @@ import type { StatisticsConfig, TemplateField } from "./schemas.js";
 import { type ApplicationRow, requireApplication } from "./service.js";
 
 /**
- * Pre-event statistics (H27, capability LOGISTICS_STATS). Counts by status,
- * the confirmation lifecycle, submission/confirmation time series (per day, per
- * hour-of-day, per day-of-week), time-to-confirm summary, an optional
- * template-field histogram, and shirt-size / food-intolerance distributions.
- *
- * Application-scope panels can select confirmed participants or every submitted
- * response; draft responses are excluded in both modes. Direct callers retain
- * the historical confirmed-only logistics default.
+ * Pre-event statistics (H27, LOGISTICS_STATS). Draft responses are always excluded; callers that do
+ * not choose a participant filter get confirmed participants only.
  */
 
 interface Counts {
   [status: string]: number;
 }
 
-/** A decline that was the applicant leaving the waitlist: no place was ever offered. */
+/** The applicant left the waitlist: no place was ever offered. */
 const LEFT_WAITLIST =
   "r.status = 'declined' AND r.waitlist_withdrawn_at IS NOT NULL AND r.declined_at = r.waitlist_withdrawn_at";
 
@@ -55,7 +49,7 @@ export type StatisticsPanelDecision = {
   state: "allow" | "deny" | "inherit";
 };
 
-/** H8 resolver: highest role position with an explicit decision wins. */
+/** H8: the highest role position with an explicit decision wins. */
 export function resolveStatisticsPanelDecisions(
   decisions: StatisticsPanelDecision[],
 ): Map<string, "allow" | "deny"> {
@@ -416,11 +410,7 @@ function toNum(v: unknown): number | null {
   return Number(v);
 }
 
-/**
- * Value histogram for one template field across all responses. Multiselect
- * values are exploded so each chosen option counts once. Field must exist in
- * the template.
- */
+/** Multiselect values are exploded so each chosen option counts once. */
 async function fieldHistogram(
   applicationId: number,
   template: TemplateField[],
@@ -445,10 +435,7 @@ async function fieldHistogram(
   };
 }
 
-/**
- * H27: the dashboard is driven by the form definition, not a hand-maintained
- * list of demographic fields.
- */
+/** H27: driven by the form definition, not a hand-maintained field list. */
 interface DistributionScope {
   applicationId: number;
   template: TemplateField[];
@@ -559,12 +546,7 @@ function participantStatuses(filter: StatisticsParticipantFilter): string {
   return filter.join(",");
 }
 
-/**
- * One query resolves every requested field: the fields form a relation joined
- * once to the responses, then each distribution kind aggregates its slice.
- * The number of statements is constant regardless of how many fields are
- * enabled (H27).
- */
+/** H27: the number of statements stays constant however many fields are enabled. */
 async function distributionBucketsMany(
   requests: DistributionRequest[],
 ): Promise<Array<Array<{ value: string; n: number }>>> {
@@ -701,9 +683,7 @@ function finishDistribution(
   return mergeConfiguredStatisticsBuckets(rows, options, kind);
 }
 
-/** Keep the configured value domain visible even when a value has no current
- * responses. Response-only values are retained for old form versions that
- * may contain an option removed from the current definition. */
+/** Response-only values are kept: old form versions may hold an option since removed. */
 export function mergeConfiguredStatisticsBuckets(
   rows: Array<{ value: string; n: number }>,
   options: Array<{ value: string }> = [],

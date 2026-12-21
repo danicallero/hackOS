@@ -1,6 +1,6 @@
 "use client";
 
-// Accreditation QR / badge (H22-H23, H28).
+// H22-H23, H28
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";

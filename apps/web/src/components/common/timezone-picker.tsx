@@ -1,9 +1,6 @@
 "use client";
 
-// Searchable timezone selector (settings audit: "replace free-form timezone
-// entry with a searchable timezone selector"). Built on the IANA list the
-// runtime already ships (Intl.supportedValuesOf), so it never drifts from
-// what the server accepts — no separate catalog to keep in sync.
+// Built on Intl.supportedValuesOf, so there is no zone catalog to keep in sync.
 
 import { useMemo, useState } from "react";
 import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
@@ -33,21 +30,17 @@ const FALLBACK_ZONES = [
 
 function allTimeZones(): string[] {
   try {
-    // Not in every TS lib target yet; supported by all runtimes this app ships on.
-    const list = (
-      Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
-    ).supportedValuesOf?.("timeZone");
-    if (list && list.length > 0) return list;
+    const list = Intl.supportedValuesOf("timeZone");
+    return list.length > 0 ? list : FALLBACK_ZONES;
   } catch {
-    // fall through to the static list
+    return FALLBACK_ZONES;
   }
-  return FALLBACK_ZONES;
 }
 
 function offsetLabel(zone: string): string {
   try {
-    // Not a display preset: we need the zone-name part ("GMT+2") of an arbitrary
-    // candidate zone, so the event zone cannot apply here.
+    // The zone-name part ("GMT+2") of an arbitrary candidate zone is needed, so no display preset
+    // or event zone applies.
     const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: zone,
       timeZoneName: "shortOffset",
@@ -70,7 +63,6 @@ export function TimezonePicker({
   "aria-describedby": ariaDescribedBy,
 }: {
   id?: string;
-  /** Selected IANA zone name (e.g. "Europe/Madrid"), or "" when unset. */
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;

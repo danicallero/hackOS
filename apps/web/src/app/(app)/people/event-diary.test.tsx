@@ -195,7 +195,6 @@ describe("EventDiary (#935)", () => {
     const rows = [...table().querySelectorAll("tbody tr")];
     expect(rows[0].className).toContain("cursor-pointer");
     expect(table().querySelector('a[href="/people/41"]')).not.toBeNull();
-    // A person who no longer shares a profile has no destination.
     expect(rows[1].className).not.toContain("cursor-pointer");
     await act(async () => (rows[0].querySelector("td") as HTMLElement).click());
     expect(navigation.push).toHaveBeenCalledWith("/people/41");

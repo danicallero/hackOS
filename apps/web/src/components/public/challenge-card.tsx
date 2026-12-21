@@ -7,11 +7,7 @@ import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
 import { displayText, type PublicChallenge } from "./public-types";
 
-/**
- * One challenge as a single tap target: the company mark, the title, a short
- * excerpt and, when there are prizes, a trophy line (H45, H47). No footer
- * button: the whole card is the link.
- */
+/** H45, H47 */
 export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
   const { t, language } = useLocale();
   const title = displayText(challenge.title, language);

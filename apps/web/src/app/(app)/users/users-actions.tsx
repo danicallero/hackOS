@@ -21,8 +21,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { UserListItem } from "@/lib/types";
 
-// H8/H10: directory actions are separate from search, filters and display fields.
-// On a phone the title row holds one menu, so Invite joins it (`onInvite`).
+// H8/H10
 export function UsersActions({
   users,
   onInvite,

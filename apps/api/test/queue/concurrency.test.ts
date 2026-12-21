@@ -13,12 +13,7 @@ import {
   historyRows,
 } from "./fixtures.js";
 
-/**
- * Concurrency proofs (plan/07 §2): every transition takes SELECT ... FOR
- * UPDATE on the entry (and room state), so parallel operators produce
- * exactly one winner and explicit 409s for the losers. Idempotency-Key
- * replays never re-execute.
- */
+/** plan/07 §2: parallel operators produce exactly one winner and explicit 409s. */
 
 let app: App;
 let operatorId: number;
@@ -96,10 +91,10 @@ describe("concurrent transitions: exactly one winner", () => {
     ]);
 
     const statuses = [a.statusCode, b.statusCode].sort();
-    expect(statuses).toEqual([200, 409]); // one winner, loser gets an explicit conflict
+    expect(statuses).toEqual([200, 409]);
 
     expect((await getEntry(entryId)).status).toBe("called");
-    expect(await historyRows(entryId)).toHaveLength(1); // exactly one history row
+    expect(await historyRows(entryId)).toHaveLength(1);
   });
 
   it("two operators bring different teams into the same room: one winner (one_active_per_room)", async () => {
@@ -139,7 +134,7 @@ describe("concurrent transitions: exactly one winner", () => {
       `SELECT count(*)::int AS n FROM queue_entries WHERE assigned_room_id = $1 AND status = 'in_room'`,
       [roomId],
     );
-    expect(rows[0].n).toBe(1); // DB partial index held
+    expect(rows[0].n).toBe(1);
   });
 
   it("two simultaneous no_show on the same entry: single winner, single ladder bump", async () => {
@@ -147,8 +142,8 @@ describe("concurrent transitions: exactly one winner", () => {
     const { repoId } = await createRepoWithTeam();
     const { repoId: refillRepoId } = await createRepoWithTeam();
     const entryId = await enqueueRepo(challengeId, repoId, 1);
-    // Keep the auto-refill from calling the no-show entry again before the
-    // losing request acquires its row lock.
+    // Keep the auto-refill from re-calling the no-show entry before the losing request locks
+    // its row.
     await enqueueRepo(challengeId, refillRepoId, 2);
     await app.inject({
       method: "POST",
@@ -174,12 +169,11 @@ describe("concurrent transitions: exactly one winner", () => {
 
     expect([a.statusCode, b.statusCode].sort()).toEqual([200, 409]);
     const entry = await getEntry(entryId);
-    expect(entry.call_count).toBe(1); // exactly one ladder increment
+    expect(entry.call_count).toBe(1);
     expect(await historyRows(entryId, "no_show")).toHaveLength(1);
   });
 
   it("H30 under parallelism: two rooms racing for teams that share a member -> only one gets called", async () => {
-    // ch1/room1 and ch2/room2 each hold a repo of the same person at position 1.
     const ch1 = await createChallenge();
     const ch2 = await createChallenge();
     const room1 = await createRoom({ maxInWaitingArea: 1 });
@@ -209,7 +203,6 @@ describe("concurrent transitions: exactly one winner", () => {
       }),
     ]);
 
-    // Both requests succeed HTTP-wise, but at most one may actually call a team.
     expect(a.statusCode).toBe(200);
     expect(b.statusCode).toBe(200);
     const calledCount = [a.json().called, b.json().called].filter(Boolean).length;
@@ -221,10 +214,7 @@ describe("concurrent transitions: exactly one winner", () => {
   });
 
   it("H30 backstop: same repo entered in two challenges with NO resolvable members -> only one gets called", async () => {
-    // Reproduces the reported bug: the H30 member-lock guard can't serialize
-    // when a repo has zero resolvable members (active membership rows
-    // withdrawn after the queue entry was created). The
-    // one_active_entry_per_repo partial index must catch it anyway.
+    // H30, GH-525: a repo with no resolvable members must still be called only once.
     const ch1 = await createChallenge();
     const ch2 = await createChallenge();
     const room1 = await createRoom({ maxInWaitingArea: 1 });
@@ -236,7 +226,7 @@ describe("concurrent transitions: exactly one winner", () => {
     const { rows } = await pool.query(`INSERT INTO repos (name) VALUES ($1) RETURNING id`, [
       `repo-no-members-${crypto.randomUUID().slice(0, 8)}`,
     ]);
-    const repoId = rows[0].id; // no membership rows at all
+    const repoId = rows[0].id;
 
     const eA = await enqueueRepo(ch1, repoId, 1);
     const eB = await enqueueRepo(ch2, repoId, 1);
@@ -269,7 +259,7 @@ describe("concurrent transitions: exactly one winner", () => {
       `SELECT count(*)::int AS n FROM queue_entries WHERE repo_id = $1 AND status IN ('called','in_room','presenting')`,
       [repoId],
     );
-    expect(activeRows[0].n).toBe(1); // DB partial index held
+    expect(activeRows[0].n).toBe(1);
   });
 });
 
@@ -299,9 +289,8 @@ describe("idempotent replay", () => {
     });
     expect(replay.statusCode).toBe(200);
     expect(replay.headers["idempotency-replayed"]).toBe("true");
-    expect(replay.json().entry.id).toBe(e1); // NOT the second team
+    expect(replay.json().entry.id).toBe(e1);
 
-    // second team untouched; exactly one call_next happened
     expect(await historyRows(e1, "call_next")).toHaveLength(1);
     const { pool } = await import("../../src/db/pool.js");
     const { rows } = await pool.query(

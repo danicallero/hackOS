@@ -37,13 +37,7 @@ import {
 } from "../schemas.js";
 import { isTranslationAvailable, translateAnnouncementContent } from "../translate/index.js";
 
-/**
- * H50 announcements: CRUD behind ANNOUNCEMENTS_MANAGE, a public visibility-windowed
- * feed, and per-user read markers. Create/update/delete broadcast
- * CONTENT_ANNOUNCEMENT on topic "content" for TV/panels (H41-H42 style live
- * refresh). When an opted-in announcement is visible, it fans out through
- * every recipient's enabled inbox/email/push preferences.
- */
+/** H50 */
 export function registerAnnouncementRoutes(app: FastifyInstance): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
   const publicAnnouncement = {

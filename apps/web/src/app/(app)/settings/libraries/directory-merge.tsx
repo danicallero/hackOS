@@ -9,7 +9,6 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { DirectoryDefinition, DirectoryEntry } from "./directory-definitions";
 
-/** Folds one directory entry into another that is kept. */
 export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () => void) {
   const { t } = useLocale();
   const { copy, Picker, path, pickerId } = definition;

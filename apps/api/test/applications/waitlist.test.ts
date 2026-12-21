@@ -6,7 +6,7 @@ import { renderEmailTemplate } from "../../src/modules/notifications/templates.j
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, getResponse } from "./fixtures.js";
 
-/** H11/H12/H13/H14: waitlist mode, moving reviewed responses to it, leaving it. */
+/** H11/H12/H13/H14 */
 
 const getApp = useTestApp();
 let decider: number;
@@ -196,7 +196,6 @@ describe("moving reviewed responses to the waitlist", () => {
     });
     expect(acceptWaitlisted.statusCode).toBe(409);
 
-    // Free the place, then the waitlisted response can be accepted and sent.
     await a.inject({
       method: "POST",
       url: `/api/responses/${first.responseId}/revert-decision`,

@@ -1,4 +1,4 @@
-/** Row shapes for raw SQL results (plan/07 §4 and the consolidated baseline schema). */
+// plan/07 §4
 
 export interface QueueEntryRow {
   id: number;

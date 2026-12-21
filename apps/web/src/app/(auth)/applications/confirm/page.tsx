@@ -35,7 +35,6 @@ interface ConfirmResult {
 const TOKEN_KEY = "confirmation-link-token";
 const INTENT_KEY = "confirmation-link-intent";
 
-/** Which notice to show about the session we just ended, if any. */
 type SessionNotice = "none" | "other_account";
 
 function ConfirmInner() {
@@ -129,8 +128,7 @@ function ConfirmInner() {
     void submit();
   }, [confirmAfterSignIn, confirmableToken, token, submit]);
 
-  // H15 / #369: preserve the ticket holder’s own session; close a different
-  // account’s session. Scoped Wallet requests always use the token’s owner.
+  // H15 / #369: keep the ticket holder's own session and close any other account's.
   useEffect(() => {
     if (state !== "done" || sessionStatus !== "authenticated" || endedSession.current) return;
     if (!me || !result) return;
@@ -330,7 +328,7 @@ function ConfirmInner() {
           />
         </div>
       )}
-      {/* H15: confirming is the moment to start onboarding; a sample of the card they'd share is the hook. */}
+      {/* H15 */}
       <section className="grid items-center gap-(--page-section-gap) border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-3">
           <h2 className="type-section-title text-balance">{t("confirmOnboardingTitle")}</h2>

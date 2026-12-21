@@ -38,9 +38,8 @@ import {
 } from "@/lib/shortcuts";
 
 /**
- * Title-first ranking (#1182): cmdk's default fuzzy match scatters letters
- * across the href and group labels, so "stats" matched unrelated pages and
- * outranked the real one. Keywords[0] is always the item title.
+ * #1182: cmdk's default fuzzy match scatters letters across href and group labels, so unrelated
+ * pages outrank the real one. Keywords[0] is always the item title.
  */
 export function rankDestination(_value: string, search: string, keywords: string[] = []): number {
   const query = normalizeSearchText(search);
@@ -53,10 +52,7 @@ export function rankDestination(_value: string, search: string, keywords: string
   return 0;
 }
 
-/**
- * Global keyboard shortcuts (#1182, docs/design-web.md § Keyboard shortcuts) and the quick-search
- * palette over the caller's sidebar destinations. Mounted once by AppShell.
- */
+/** #1182, docs/design-web.md § Keyboard shortcuts. Mounted once by AppShell. */
 export function CommandPalette() {
   const open = useCommandPaletteOpen();
   const { t } = useLocale();

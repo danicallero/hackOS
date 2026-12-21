@@ -11,10 +11,7 @@ export interface PersonGroup {
   name: string;
 }
 
-/**
- * Columns `roles` and `enterprises` for `users u`, what logistics lists filter
- * people by (H55). Only publicly visible roles: the ones an RSVP can be asked to.
- */
+/** H55: only publicly visible roles can be asked an RSVP. */
 export const PERSON_GROUPS_SQL = `
   COALESCE((SELECT jsonb_agg(jsonb_build_object('id', ro.id, 'name', ro.name) ORDER BY ro.position DESC)
               FROM roles ro
@@ -35,7 +32,6 @@ export interface OfferedPerson {
   kind: AttendanceKind | null;
 }
 
-/** Each person with the RSVPs offered to them, named in the viewer's language. */
 export async function withAnswers<T extends OfferedPerson>(
   viewerId: number,
   people: T[],
@@ -62,7 +58,7 @@ export async function withAnswers<T extends OfferedPerson>(
   }));
 }
 
-/** Everybody who is asked at least one RSVP, whatever their role, with their answers (H43, H55). */
+/** H43, H55 */
 export async function askedPeople(actorId: number, page: OptionalPage) {
   const eventKey = await currentEventKey(pool);
   const fixtureFilter = await fixtureReadFilter(pool, actorId, "u");

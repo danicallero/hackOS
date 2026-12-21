@@ -16,11 +16,7 @@ import type { SponsorPageKey } from "./sponsor-page-settings";
 
 const LONG_INSTRUCTIONS = 280;
 
-/**
- * H71: the organisation's instructions for a planning page and its deadline
- * (H73); nothing when neither is set. One collapsible line that remembers each
- * account's choice.
- */
+/** H71, H73 */
 export function PageInstructions({
   page,
   body,
@@ -33,8 +29,7 @@ export function PageInstructions({
   const { t, language } = useLocale();
   const me = useMe();
   const content = textForDisplay(body, language);
-  // Long instructions would push the page's work area below the fold, so they
-  // start folded until the account chooses otherwise.
+  // Long instructions would push the work area below the fold, so they start folded.
   const [open, setOpen] = usePersistedState(
     `sponsor-instructions:${me?.id ?? 0}:${page}`,
     content.length <= LONG_INSTRUCTIONS,

@@ -7,10 +7,7 @@ import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { colors, radius, type } from "@/theme";
 
-/**
- * H22–H26: manual entry card for Android and web, where there is no system text
- * prompt. iOS uses UIKit's own alert (`scanner-code-entry.ios.tsx`) (#935).
- */
+/** H22-H26, #935: Android and web; iOS prompts natively (`scanner-code-entry.ios.tsx`). */
 export function ScannerCodeCard({
   visible,
   onValue,
@@ -23,9 +20,8 @@ export function ScannerCodeCard({
   onValue: (value: string) => void;
   onClose: () => void;
   submitLabel?: string;
-  /** Defaults to the badge wording; the diary also accepts stand codes. */
   title?: string;
-  /** `null` leaves the field empty when the title already names it. */
+  /** `null` leaves the field empty. */
   placeholder?: string | null;
 }) {
   const { t } = useLocale();
@@ -68,7 +64,7 @@ export function ScannerCodeCard({
   }
   const cardStyle = {
     borderCurve: "continuous" as const,
-    // H22–H26: 16-point field curves plus the 16-point content inset.
+    // H22-H26
     borderRadius: radius.sheet,
     maxWidth: 390,
     overflow: "hidden" as const,

@@ -23,7 +23,6 @@ export function StatisticsExportPanel({
   open,
   onOpenChange,
 }: {
-  /** `null` when the page opens the panel itself through `open`. */
   trigger?: ReactNode | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;

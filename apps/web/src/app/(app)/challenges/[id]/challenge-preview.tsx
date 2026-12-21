@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import type { Challenge, Prize } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 
-/** H44: the public page as it would read with the editor's current, unsaved values. */
+/** H44 */
 export function ChallengePreview({
   enterprise,
   title,

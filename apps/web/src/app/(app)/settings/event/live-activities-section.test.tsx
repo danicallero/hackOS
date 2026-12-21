@@ -5,8 +5,7 @@ import { api } from "@/lib/api";
 import { NotificationsTab } from "./notifications-tab";
 import { sectionHarness } from "./notifications-test-harness";
 
-// #966: the Live Activities part of Notifications — priority is list order, every kind is
-// sent exactly once, and all edits share the section's one save (R011).
+// #966, R011
 
 vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), put: vi.fn() },
@@ -211,7 +210,6 @@ describe("LiveActivitiesTab", () => {
   it("edits a kind's timings inline, shows the range error and resets to the default", async () => {
     const user = userEvent.setup();
     await render();
-    // Only the deadline and accreditation editors carry timing fields.
     expect(section.container.querySelector("#live-activity-timing-deadlineLead")).toBeNull();
 
     await act(async () => user.click(rowButton("liveActivityKindDeadline")));

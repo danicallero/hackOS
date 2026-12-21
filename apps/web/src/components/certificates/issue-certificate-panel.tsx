@@ -29,7 +29,7 @@ import { HoursInput } from "./hours-input";
 
 const FORM_ID = "issue-certificate-form";
 
-/** #1083: account or named guest; a guest remains in the settings register. */
+/** #1083: a named guest has no account and is kept in the settings register. */
 export function IssueCertificatePanel({
   userId,
   onIssued,

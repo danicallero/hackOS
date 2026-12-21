@@ -161,7 +161,6 @@ describe("Stands page (#935)", () => {
     expect(rowText("Gamma")).toContain("standNotScannable");
     expect(container.querySelector("table [role=switch]")).toBeNull();
     expect(button("standsGenerateMissingQrCount(count=1)").disabled).toBe(false);
-    // Each tag shows its label, the full serial or a shortened QR token.
     expect(text).toContain("Lanyard Ana");
     expect(text).toContain("04A1B2C3D4E5F6");
     expect(text).toContain("STAND-…HT3W");

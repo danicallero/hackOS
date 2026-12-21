@@ -1,9 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef } from "react";
 
-/**
- * Slides rows to their new place when a ranking reorders. Rows must carry
- * `data-flip-key`; a row seen for the first time is left to its own entrance.
- */
+/** Rows must carry `data-flip-key`. */
 export function useFlipList(ref: RefObject<HTMLElement | null>, order: string) {
   const tops = useRef(new Map<string, number>());
   // biome-ignore lint/correctness/useExhaustiveDependencies: `order` is the signal that rows moved.

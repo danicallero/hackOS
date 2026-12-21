@@ -12,12 +12,7 @@ import { HelpGlassInk } from "./surface";
 
 type PickableChallenge = HelpChallenge & { mine?: boolean };
 
-/**
- * H65: the challenge a request is about, in the same searchable sheet as the
- * topic and project challenge pickers. One choice: tapping a row writes it to
- * the form's draft and closes the sheet; tapping the chosen one again leaves it unspecified. The requester's own
- * project challenges come first.
- */
+/** H65. */
 export function HelpChallengePickerScreen() {
   return (
     <HelpGlassInk>

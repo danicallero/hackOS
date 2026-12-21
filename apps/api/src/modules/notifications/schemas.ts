@@ -7,7 +7,6 @@ export const registerPushTokenBodySchema = z.object({
   platform: z.enum(["ios", "android"]).optional(),
 });
 
-/** Items a device schedules locally: id plus the start instant it computed the reminder from. */
 export const localRemindersBodySchema = z.object({
   token: z.string().min(1).max(500),
   leadMinutes: z.number().int().min(1).max(1440),
@@ -26,7 +25,7 @@ export const setPreferencesBodySchema = z.object({
   preferences: z.array(preferenceItemSchema).min(1),
 });
 
-/** First-run channel prompt: may be empty (the person kept every default). */
+/** Empty when the person kept every default. */
 export const notificationOnboardingBodySchema = z.object({
   preferences: z.array(preferenceItemSchema).max(20),
 });
@@ -59,11 +58,8 @@ const announcementBodyObjectSchema = z.object({
   screenPlacement: z.enum(["none", "embedded", "fullscreen"]).optional().default("none"),
   publishAt: z.iso.datetime({ offset: true }).nullable().optional(),
   expiresAt: z.iso.datetime({ offset: true }).nullable().optional(),
-  /** Current holders of these roles. Empty + no dietary filter + no recipients = everyone. */
   roleIds: z.array(z.number().int().positive()).max(100).optional().default([]),
-  /** Optional dietary filter, combined with roleIds when both are present. */
   intoleranceIds: z.array(z.number().int().positive()).max(100).optional().default([]),
-  /** Mutually exclusive with role/intolerance targeting — see the refine below. */
   recipientUserIds: z.array(z.number().int().positive()).optional().default([]),
   channels: z
     .array(notificationChannelSchema)
@@ -72,7 +68,6 @@ const announcementBodyObjectSchema = z.object({
     .default(["in_app", "email", "push"]),
 });
 
-/** Cross-field rules shared by create (full payload) and update (partial payload). */
 const targetingExclusivityRefine = (v: {
   roleIds?: number[];
   intoleranceIds?: number[];

@@ -3,11 +3,7 @@ import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUser, useTestApp } from "../helpers.js";
 
-/**
- * Projects and gallery per edition (H18, H20; docs/multi-edition-plan.md §4,
- * §8.2): lists scoped, by-id stable with the project's edition, closed-edition
- * projects public and read-only.
- */
+/** H18, H20; docs/multi-edition-plan.md §4, §8.2 */
 const getApp = useTestApp();
 
 async function repo(name: string, eventKey: string, status = "submitted"): Promise<number> {

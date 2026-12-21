@@ -12,12 +12,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/**
- * H59: audience scoping — staff always sees everything (never stored); an
- * item without audience is for everyone, otherwise only holders of one of its
- * `role:<id>` audiences see it. Plus the responsible-person ("owner") join
- * table and the staff-only `notes` field.
- */
+/** H59 */
 
 const getApp = useTestApp();
 
@@ -207,7 +202,7 @@ describe("schedule owner candidates (H59)", () => {
   it("SCHEDULE_MANAGE (without USERS_READ) can search for a colleague to assign", async () => {
     const a = await getApp();
     const admin = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    await createUser(); // some other user, distinguishable by email prefix below
+    await createUser();
     const target = await createUser();
     const { rows } = await pool.query(`SELECT email FROM users WHERE id = $1`, [target]);
     const emailPrefix = rows[0].email.slice(0, 6);
@@ -388,7 +383,6 @@ describe("bulk schedule publish-at (H59)", () => {
 });
 
 describe("hiding a published item sticks (H59 follow-up)", () => {
-  /** A revealed item keeps its publish_at, which is what makes re-hiding it delicate. */
   async function createRevealedItem(): Promise<number> {
     const id = await createItem({ title: "Already revealed", audiences: [] });
     await pool.query(`UPDATE schedule SET publish_at = now() - interval '1 hour' WHERE id = $1`, [

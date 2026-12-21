@@ -14,8 +14,6 @@ import {
 } from "../helpers.js";
 import { seedEventConfig } from "../rsvp-helpers.js";
 
-/** Per-activity RSVPs: eligibility, answers, locks, editions and counts. */
-
 let app: App;
 const HOUR = 3_600_000;
 
@@ -37,7 +35,6 @@ afterAll(async () => {
 
 type Kind = "participant" | "mentor" | "sponsor" | "staff";
 
-/** A user whose derived attendance kind is `kind` (participant-first). */
 async function person(kind: Kind | null, extra: { alsoSponsor?: boolean } = {}): Promise<number> {
   const userId = await createUser();
   const pool = await db();
@@ -46,7 +43,6 @@ async function person(kind: Kind | null, extra: { alsoSponsor?: boolean } = {}):
   if (kind === "mentor") await grantAttendeeRole(userId, "mentor");
   if (kind === "staff") await assignRole(userId, await createRole([], { eventAccess: true }));
   if (kind === "sponsor" || extra.alsoSponsor) {
-    // Sponsors, like everyone else, only exist for the edition with event access.
     if (kind === "sponsor") await assignRole(userId, await createRole([], { eventAccess: true }));
     const { rows } = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
       `Enterprise ${userId}`,
@@ -132,7 +128,6 @@ describe("eligibility", () => {
     const staff = await person("staff");
     const sponsor = await person("sponsor");
     const lunch = await activity({ kinds: ["sponsor", "mentor", "staff"] });
-    // Even a hand-edited settings row that asks participants is ignored.
     const forced = await activity({ kinds: ["participant", "sponsor"] });
 
     expect((await getItems(participant)).map((i) => i.activityId)).toEqual([]);
@@ -463,15 +458,13 @@ describe("event editions", () => {
        ON CONFLICT DO NOTHING`,
     );
     await pool.query(`UPDATE event_config SET event_key = 'next-edition' WHERE id = 1`);
-    // Activities and their settings belong to their edition (multi-edition):
-    // the new edition starts with nothing offered, and the old answer stays as history.
+    // H59: multi-edition: the new edition offers nothing and the old answer stays as history.
     expect(await getItems(sponsor)).toEqual([]);
     expect(await stored(sponsor)).toEqual([
       { activity_id: meal, event_key: "default", attending: true },
     ]);
 
-    // An activity created in the new edition is offered only once the person has
-    // access in that edition: last edition's event access is no evidence for it.
+    // Last edition's event access is no evidence for this one.
     const nextMeal = await activity({ kinds: ["sponsor"] });
     const { rows: scoped } = await pool.query(
       `SELECT event_key FROM activity_rsvp_settings WHERE activity_id = $1`,
@@ -480,8 +473,6 @@ describe("event editions", () => {
     expect(scoped).toEqual([{ event_key: "next-edition" }]);
     expect(await getItems(sponsor)).toEqual([]);
 
-    // Access in the new edition makes the item offered, unanswered, and an
-    // answer is stored under the new event key next to the old one.
     const { rows: enterprise } = await pool.query(
       `INSERT INTO enterprises (name) VALUES ('Next edition sponsor') RETURNING id`,
     );
@@ -564,7 +555,6 @@ describe("organizer settings", () => {
     );
     expect(rows[0].n).toBe(1);
 
-    // Names and date overrides reach the attendee; a non-meal activity may ask participants.
     const sponsor = await person("sponsor");
     const [item] = await getItems(sponsor);
     expect(item).toMatchObject({ name: "Lunch", date });
@@ -767,7 +757,6 @@ describe("GET /api/logistics/dietary", () => {
     const body = res.json();
     expect(body).toMatchObject({ people: 4, withRestrictions: 1, withNotes: 2 });
     expect(body.peopleByKind).toEqual({ participant: 1, sponsor: 1, mentor: 1, staff: 1 });
-    // The whole catalog, so nobody-declared entries read as 0 rather than missing.
     expect(body.byIntolerance).toEqual([
       { id: gluten, label: { es: "Gluten", en: "Gluten" }, n: 1 },
       { id: vegan, label: { es: "Vegana", en: "Vegan" }, n: 0 },
@@ -800,16 +789,16 @@ describe("GET /api/logistics/rsvps", () => {
     const yes = await person("sponsor");
     const no = await person("sponsor");
     const unsure = await person("mentor");
-    await person("mentor"); // never answers
+    await person("mentor");
     const fixture = await person("sponsor");
     await (await db()).query(`UPDATE users SET is_test_account = true WHERE id = $1`, [fixture]);
-    const staff = await person("staff"); // not asked
+    const staff = await person("staff");
 
     await putAnswers(yes, [{ activityId: meal, answer: "yes" }]);
     await putAnswers(no, [{ activityId: meal, answer: "no" }]);
     await putAnswers(unsure, [{ activityId: meal, answer: "unsure" }]);
     await putAnswers(fixture, [{ activityId: meal, answer: "yes" }]);
-    // Stale answers from people no longer eligible never count: a participant row and a staff row.
+    // Stale answers from people no longer eligible never count.
     const pool = await db();
     for (const userId of [await person("participant"), staff]) {
       await pool.query(
@@ -818,7 +807,6 @@ describe("GET /api/logistics/rsvps", () => {
         [userId, meal],
       );
     }
-    // A sponsor who also registered as participant stops being eligible.
     const promoted = await person("sponsor");
     await putAnswers(promoted, [{ activityId: meal, answer: "yes" }]);
     await grantAttendeeRole(promoted, "participant");
@@ -844,7 +832,6 @@ describe("GET /api/logistics/rsvps", () => {
       }),
     ]);
 
-    // The review-fixture operator sees only test accounts.
     const synthetic = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
     await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [synthetic]);
     const fixtureView = await app.inject({

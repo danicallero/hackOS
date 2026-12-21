@@ -21,11 +21,7 @@ import { fullName } from "./shared";
 
 const AVATAR = "size-14 ring-1 ring-border sm:size-16";
 
-/**
- * The person's account photo in the user-detail header (#934). User staff
- * (`users:write`, H8) open a menu on the photo itself to upload, replace or
- * remove it; everyone else sees the photo only.
- */
+/** #934. Editing needs `users:write` (H8). */
 export function UserPhoto({ user, onChanged }: { user: UserDetail; onChanged: () => unknown }) {
   const { t } = useLocale();
   const canWrite = useCan(CAPABILITIES.USERS_WRITE);

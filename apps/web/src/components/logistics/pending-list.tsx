@@ -4,7 +4,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
-/** A list still loading, or why it did not; Retry only where trying again can help. */
+/** Retry is offered only where it can help. */
 export function PendingList({
   error,
   fallback,

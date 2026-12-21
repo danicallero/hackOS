@@ -5,7 +5,6 @@ import { api } from "@/lib/api";
 import type { RsvpSettings } from "@/lib/rsvp";
 import { useServerResource } from "./use-server-resource";
 
-/** One schedule entry's RSVP settings with live counts (schedule:manage). */
 export function useRsvpSettings(scheduleId: number | null) {
   const { data, error, reload, mutate } = useServerResource(
     ["schedule", "rsvp", scheduleId] as const,

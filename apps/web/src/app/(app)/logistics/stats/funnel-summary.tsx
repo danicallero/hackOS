@@ -6,12 +6,7 @@ import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { ApplicationFunnel } from "./funnel";
 
-/**
- * H27 funnel summary. Open layout: total, the figures that matter, and a
- * places bar against capacity. Discards are listed by reason because "we
- * rejected them", "they declined their place" and "they left the waitlist"
- * mean different things (the last never had a place).
- */
+/** H27: discards are listed by reason because only some ever held a place. */
 export function FunnelSummary({
   funnel: f,
   className,
@@ -86,8 +81,7 @@ export function FunnelSummary({
     },
   ];
   const ungrouped = f.acceptedUnsent - acceptedWaves.reduce((sum, segment) => sum + segment.n, 0);
-  // H27: sent acceptances and confirmations are green. Internal decisions
-  // reserve capacity too, with amber segments for the pending waves.
+  // H27: internal decisions reserve capacity too.
   const places: Array<{
     key: string;
     label: string;
@@ -168,7 +162,7 @@ export function FunnelSummary({
           />
         )}
       </div>
-      {/* A cursor-following readout over unfocusable bar segments: ui/tooltip anchors to a trigger element, so it cannot follow the pointer. */}
+      {/* ui/tooltip anchors to a trigger element, so it cannot follow the pointer over these unfocusable segments. */}
       {hover && hovered && (
         <div
           role="tooltip"

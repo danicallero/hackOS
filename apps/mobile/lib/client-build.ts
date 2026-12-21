@@ -35,10 +35,8 @@ interface DeviceInfo {
 const headerSafe = (value: string) => value.replace(/[^\x20-\x7e]|[;()]/g, "").trim();
 
 /**
- * `hackOS/42 (iPhone 15 Pro; iOS 18.1)`: Better Auth stores the sign-in
- * request's user-agent on the session, and the web's Active devices list
- * (H4) names the phone from it. Empty when the model is unknown, which leaves
- * the platform's default user-agent in place.
+ * Better Auth stores the sign-in user-agent on the session, and the web's Active devices list (H4)
+ * names the phone from it.
  */
 export function deviceUserAgentHeaders(
   device: DeviceInfo = Device,
@@ -57,12 +55,12 @@ export function deviceUserAgentHeaders(
   return { "User-Agent": `${product} (${[named, system].filter(Boolean).join("; ")})` };
 }
 
-/** Every header that identifies this install to the API. */
 export function clientHeaders(): Record<string, string> {
   return {
     ...clientBuildHeaders(),
     ...deviceUserAgentHeaders(),
-    // Only the installed apps are answered the old way, and a browser preview would need CORS for it.
+    // Without this header the API answers an installed build the old way. A browser preview would
+    // need CORS for it.
     ...(Platform.OS === "web" ? {} : { [ROLE_AUDIENCES_HEADER]: "1" }),
   };
 }

@@ -1,12 +1,8 @@
 import { exportRsvpCsv, rsvpSummaries } from "../rsvps/summary.js";
 
 /**
- * Logistics read side of meal plans (#933), now a view over per-activity RSVPs
- * restricted to meal activities. Aggregates stay under `logistics:stats`; the
- * per-person CSV carries dietary data and needs `meal-plans:export`. The
- * counted people follow the RSVP eligibility rule (derived attendance kind in
- * the asked kinds, never participants), active, non-anonymized, on the
- * reader's side of the review fixture boundary.
+ * #933: per-person CSV carries dietary data, hence its own `meal-plans:export` capability;
+ * aggregates stay under `logistics:stats`.
  */
 
 export interface MealPlanSummary {
@@ -16,12 +12,9 @@ export interface MealPlanSummary {
   startsAt: string;
   attending: number;
   notAttending: number;
-  /** Stored "unsure" answers; they are neither attending nor unanswered. */
   unsure: number;
   unanswered: number;
-  /** Among people attending, one entry per declared intolerance. */
   intolerances: Array<{ id: number; label: Record<string, string>; n: number }>;
-  /** People attending with free-text dietary notes. */
   withNotes: number;
 }
 
@@ -44,7 +37,6 @@ export async function mealPlanSummaries(
   }));
 }
 
-/** Catering CSV for one meal: one row per eligible person attending. */
 export function exportMealPlanCsv(
   actorId: number,
   activityId: number,

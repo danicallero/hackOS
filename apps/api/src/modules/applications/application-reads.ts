@@ -4,8 +4,6 @@ import { isInvitedParticipant } from "./forms.js";
 import { grantedRoleNameSql } from "./granted-role.js";
 import { ACTIVE_LATE_GRANT } from "./late-grants.js";
 
-// ── read helpers ──────────────────────────────────────────────────────────────
-
 /**
  * H13/H14: staff-only JSON array of the rejections a response went through
  * before it came back as a draft, newest first. `alias` is the
@@ -21,7 +19,7 @@ export function previousRejectionsSql(alias: string): string {
            WHERE rr.response_id = ${alias}.id)`;
 }
 
-/** Applicant-facing status masks internal decisions as "review" until sent (H14). */
+/** H14: internal decisions read as "review" until sent. */
 export function maskStatus(status: string): string {
   if (
     status === "accepted_internal" ||
@@ -33,7 +31,7 @@ export function maskStatus(status: string): string {
   return status;
 }
 
-/** The only response columns an applicant may receive (H14). */
+/** H14 */
 const APPLICANT_FIELDS = [
   "id",
   "user_id",
@@ -59,10 +57,8 @@ const APPLICANT_FIELDS = [
 ];
 
 /**
- * Applicant-facing copy of a response row: allowed columns only, masked status,
- * and the rejection reason only once the rejection has been sent (H14),
- * including a sent reject-and-return, whose reason stays on the draft until
- * resubmission.
+ * H14: the rejection reason shows only once sent, including a sent reject-and-return, whose reason
+ * stays on the draft until resubmission.
  */
 export function maskResponse<T extends { status: string; rejection_reason?: string | null }>(
   row: T,
@@ -78,19 +74,13 @@ export function maskResponse<T extends { status: string; rejection_reason?: stri
   };
 }
 
-/**
- * Staff-facing list of one user's application responses (M3.3 — the profile's
- * Application tab). Unlike listMyResponses this keeps the REAL status (staff see
- * accepted_internal/rejected_internal), and includes the sent flag so the UI can
- * link straight into the review view for a modifiable, permission-guarded form.
- */
+/** Staff see the real status (accepted_internal, rejected_internal), unlike listMyResponses. */
 export async function listUserResponsesForStaff(userId: number): Promise<
   Array<{
     id: number;
     application_id: number;
     application_name: string;
-    /** H8: name of the form's highest-position granted role, or
-     *  null if it grants none — replaces the retired static `type` field. */
+    /** H8 */
     application_granted_role_name: string | null;
     status: string;
     decision_sent: boolean;

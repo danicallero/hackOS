@@ -49,8 +49,8 @@ async function decodeImageTint(uri: string): Promise<ImageReading | null> {
     for (const file of [original, thumbnail]) {
       try {
         if (file?.exists) file.delete();
-      } catch {
-        // A leftover cache file is cleared by the system.
+      } catch (error) {
+        console.warn("Could not delete a tint cache file", error);
       }
     }
   }
@@ -59,9 +59,8 @@ async function decodeImageTint(uri: string): Promise<ImageReading | null> {
 type Listener = () => void;
 
 /**
- * In-memory color per image URL (null = no usable color), with in-flight
- * work deduplicated and at most `concurrency` decodes running, each started
- * through `schedule` (off the interaction path) so lists never stutter.
+ * Decodes go through `schedule` (off the interaction path), at most `concurrency` at once, so lists
+ * never stutter.
  */
 export function createTintCache<T = string>(
   decode: (uri: string) => Promise<T | null>,
@@ -134,7 +133,6 @@ const cache = createTintCache(decodeImageTint, (run) => {
   else setTimeout(run, 0);
 });
 
-/** Compute a logo's or photo's color in the background, before its page opens. */
 export function prefetchImageTint(uri: string | null | undefined): void {
   void cache.prefetch(uri);
 }

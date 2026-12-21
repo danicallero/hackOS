@@ -30,9 +30,7 @@ export type EmptyArtKind =
   | "filters";
 
 /**
- * Loose, hand-drawn line doodles for empty states (docs/design-web.md § Empty, error and status): wobbly
- * strokes in the text color over one soft accent blob. They carry no meaning
- * of their own, so they are hidden from assistive technology.
+ * docs/design-web.md § Empty, error and status. Decorative, so hidden from assistive technology.
  */
 const GRIT = (
   <filter
@@ -403,7 +401,7 @@ export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: 
       strokeLinejoin="round"
       className={cn("h-32 w-44 shrink-0 text-foreground", className)}
     >
-      {/* A low-frequency displacement roughens every stroke like a pen on paper. */}
+      {/* Displacement roughens strokes like pen on paper. */}
       <filter
         id="empty-art-rough"
         filterUnits="userSpaceOnUse"

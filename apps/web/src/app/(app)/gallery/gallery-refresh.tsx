@@ -8,10 +8,8 @@ import { useEventSource } from "@/hooks/use-event-source";
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 
 /**
- * H17/H60: re-evaluate server projections after reveals, consent changes and
- * project edits. Driven only by the payload-free streams (and their resync
- * after a reconnect or long background); the server answers the refetches
- * from its shared gallery cache.
+ * H17, H60: the streams carry no payload; refetches are answered by the server's
+ * shared gallery cache.
  */
 export function GalleryRefresh() {
   const router = useRouter();

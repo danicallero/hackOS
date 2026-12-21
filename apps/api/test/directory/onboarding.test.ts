@@ -90,7 +90,6 @@ it("rejects malformed, required-skip, unfinished-fact and inapplicable decisions
   );
   expect(decided[0].status).toBe("declined");
   expect((await decide("welcome", { action: "skip" })).statusCode).toBe(409);
-  // Changing their mind is not a repeated decision, but only doing the step undoes turning it down.
   expect((await decide("welcome", { action: "complete" })).statusCode).toBe(200);
   expect((await decide("welcome", { action: "complete" })).statusCode).toBe(409);
 });

@@ -1,8 +1,6 @@
 "use client";
 
-// H50 announcement administration: create/edit/delete, recipients, publish/expiry
-// window and current/scheduled/expired status. Gated by announcements:manage;
-// consumes the CRUD API in apps/api/src/modules/notifications/routes/announcements.ts.
+// H50
 
 import { announcementLacksDestination, announcementToForm } from "@hackos/shared/announcement-form";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -126,8 +124,7 @@ export default function AnnouncementsPage() {
   const [editingItem, setEditingItem] = useState<Announcement | null>(null);
   const { open: editOpen, value: edited, key: editKey } = useOverlayPresence(editingItem);
 
-  // Soft, in-place refresh when another admin publishes/edits/deletes an
-  // announcement elsewhere (H50). A failed background refetch keeps the list (#1012).
+  // H50. A failed background refetch keeps the list (#1012).
   const {
     data,
     error,

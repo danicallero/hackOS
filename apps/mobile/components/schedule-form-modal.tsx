@@ -25,6 +25,7 @@ import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
   ChoiceRow,
@@ -70,22 +71,19 @@ import {
   translateScheduleContent,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
+import { useRead } from "@/lib/use-read";
 import { colors, radius, space, type } from "@/theme";
 
 const LANGUAGES: Language[] = ["es", "gl", "en"];
 
 type OptionSheetKind = "audience" | "publishing" | "attendance" | "people" | "staff";
 
-/** What a row shows of a chosen list: the first, and how many more. */
 const firstAndMore = (names: string[]) =>
   names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
 
-/** Width reserved at the leading edge of the Start/End card for the timeline dots. */
-/** The one column every leading icon and timeline mark is centred in, as wide as a row's glyph. */
 const ICON_COLUMN = 20;
 const TIMELINE_RAIL = ICON_COLUMN + space.md;
 
-/** A label with its control at the trailing edge, as Calendar lays out Starts, Ends and Repeat. */
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
   const ink = useInk();
   return (
@@ -114,7 +112,6 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-/** The timeline mark in a Start/End row's rail: a filled dot with a dotted tail, then a ring. */
 function TimelineMarker({ kind }: { kind: "start" | "end" }) {
   const ink = useInk();
   const center = 28;
@@ -165,7 +162,6 @@ function TimelineMarker({ kind }: { kind: "start" | "end" }) {
   );
 }
 
-/** A Start/End row: a single value with wheels under it on iOS, the date and time chips on Android. */
 function DateRow({
   label,
   value,
@@ -217,14 +213,8 @@ function DateRow({
   );
 }
 
-/** Width of the leading icon column of a form row, so separators start at the text. */
 const FIELD_ICON_SLOT = ICON_COLUMN + space.md;
 
-/**
- * One labelled row of a grouped form card: a leading symbol, then the field. `stacked` puts the
- * label above a wide control (date and time); `top` aligns the symbol with the first line of a
- * multiline field.
- */
 function FieldRow({
   icon,
   label,
@@ -299,20 +289,13 @@ function emptyForm(): ScheduleInput {
 }
 
 /**
- * H50 extension: `title`/`description` always resolve into the *viewer's*
- * own language, not the item's stored primary — editing an item authored in
- * another language shows/edits that viewer's translation (blank if none
- * exists yet), never a foreign-language value under a mismatched label.
- * Saving re-anchors primary_language to the editor's language server-side
- * (see the API's updateScheduleItem/reanchorPrimaryLanguage).
+ * H50: title/description are in the viewer's language, blank when untranslated, never another
+ * language under the wrong label. Saving re-anchors primary_language server-side.
  */
-/** The non-viewer locales' hand-edited/machine-translated title+description, including the item's original primary language if it isn't the viewer's own (H50 extension). */
+/** H50 */
 export { scheduleItemToForm, scheduleItemToTranslations } from "@hackos/shared/schedule-form";
 
-/**
- * Admin create/edit form (H59 3c) — same field set and validation as the
- * web app's ScheduleFormModal, not a reduced mobile form.
- */
+/** H59 3c: same fields and validation as the web app's ScheduleFormModal. */
 export function ScheduleFormModal({
   visible,
   onClose,
@@ -330,13 +313,10 @@ export function ScheduleFormModal({
   visible: boolean;
   onClose: () => void;
   placeholder?: ReactNode;
-  /** Present when editing; omit for create. */
   initial?: ScheduleInput;
   /**
-   * Present only when editing — same reason as scheduleId below. Already
-   * resolved into the *viewer's* language by scheduleItemToTranslations
-   * (H50 extension): editing an item authored in another language, this
-   * includes that original language as a normal translation entry.
+   * H50: already resolved to the viewer's language, so the original language arrives as a
+   * translation.
    */
   initialTranslations?: ScheduleTranslations;
   scheduleId?: number;
@@ -347,9 +327,7 @@ export function ScheduleFormModal({
     values: ScheduleInput,
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ) => Promise<AdminScheduleItem>;
-  /** Called after the item and its translations have both been persisted. */
   onSaved?: (item: AdminScheduleItem) => void | Promise<void>;
-  /** Editing only: offers deleting the entry, and is told once it is gone. */
   onDeleted?: (id: number) => void;
 }) {
   const { t, language: accountLanguage } = useLocale();
@@ -372,7 +350,6 @@ export function ScheduleFormModal({
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [openDateRow, setOpenDateRow] = useState<"start" | "end" | "publish" | null>(null);
 
-  /** One wheel at a time, eased open and closed. */
   function toggleDateRow(row: "start" | "end" | "publish") {
     setOpenDateRow((current) => (current === row ? null : row));
   }
@@ -417,45 +394,18 @@ export function ScheduleFormModal({
     setError(null);
   }, [ready, accountLanguage]);
 
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    void fetchScheduleAudienceRoles()
-      .then((list) => {
-        if (!cancelled) setRoles(list);
-      })
-      .catch(() => {
-        if (!cancelled) setRoles([]);
-      });
-    if (scheduleId) {
-      void fetchScheduleRsvp(scheduleId)
-        .then((settings) => {
-          if (cancelled) return;
-          setRsvpStored(settings);
-          setRsvpEnabled(settings.enabled);
-          setRsvpRoleIds(settings.roleIds);
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, scheduleId]);
-
-  useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    void fetchScheduleTranslateAvailability()
-      .then((available) => {
-        if (!cancelled) setTranslateAvailable(available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible]);
+  const roleRead = useRead(ready ? fetchScheduleAudienceRoles : null, setRoles);
+  const readRsvp = useCallback(() => fetchScheduleRsvp(scheduleId as number), [scheduleId]);
+  const rsvpRead = useRead(ready && scheduleId ? readRsvp : null, (settings) => {
+    setRsvpStored(settings);
+    setRsvpEnabled(settings.enabled);
+    setRsvpRoleIds(settings.roleIds);
+  });
+  const translateRead = useRead(
+    visible ? fetchScheduleTranslateAvailability : null,
+    setTranslateAvailable,
+  );
+  const failedRead = [roleRead, rsvpRead, translateRead].find((read) => read.error);
 
   const targetLanguages = LANGUAGES.filter((language) => language !== accountLanguage);
   // Automatic translation only ever fills a blank locale — once one has
@@ -485,7 +435,6 @@ export function ScheduleFormModal({
     }
   }
 
-  // The primary value lives on the item; every other language in the staged translations.
   const editingPrimary = editLanguage === accountLanguage;
   const titleValue = editingPrimary ? values.title : (translations[editLanguage]?.title ?? "");
   const descriptionValue = editingPrimary
@@ -531,7 +480,6 @@ export function ScheduleFormModal({
     />
   );
 
-  /** Moving the start carries the end along, so the duration is kept. */
   function changeStart(date: Date) {
     setValues((current) => {
       const shift = date.getTime() - new Date(current.startsAt).getTime();
@@ -894,6 +842,9 @@ export function ScheduleFormModal({
         sheetTint={sheetTint}
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
+        {failedRead?.error ? (
+          <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
+        ) : null}
         <GlassSection>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
             <TextInput
@@ -1067,14 +1018,13 @@ export function ScheduleFormModal({
   );
 }
 
-/** Every publicly visible role as a checkable row; `roles` is null while they load. */
+/** `roles` is null while loading. */
 function RoleChoices({
   roles,
   selectedIds,
   onChange,
   follows,
 }: {
-  /** The rows continue a card, under the control that revealed them. */
   follows?: boolean;
   roles: { id: number; name: string }[] | null;
   selectedIds: number[];
@@ -1102,7 +1052,7 @@ function RoleChoices({
   );
 }
 
-/** Negative, decrementing — real owner ids from the API are always positive. */
+/** Negative: real owner ids are positive. */
 let nextLocalOwnerId = -1;
 
 const ownerName = (owner: ScheduleOwner) =>
@@ -1110,10 +1060,8 @@ const ownerName = (owner: ScheduleOwner) =>
   ([owner.name, owner.surname].filter(Boolean).join(" ").trim() || owner.email || "");
 
 /**
- * Responsible-person picker. In create mode there's no `scheduleId` yet, so additions/removals
- * just mutate local state; the caller assigns the owners after the item is created. In edit mode
- * each change hits the owner endpoints immediately (mirrors the web admin table's picker). A
- * person without an account is added by typing the name.
+ * Without a `scheduleId` (create), owners stay local until the item exists; on edit each change
+ * hits the endpoints at once.
  */
 function OwnersField({
   owners,

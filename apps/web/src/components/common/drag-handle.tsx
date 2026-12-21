@@ -1,10 +1,6 @@
 "use client";
 
-// Generic drag-and-drop primitives shared by list builders (applications'
-// question builder, H11; the challenge judging panel builder): a keyboard-
-// and pointer-accessible drag handle, plus a thin wrapper around dnd-kit's
-// useSortable so callers stay focused on domain logic (which item moved
-// where) instead of dnd-kit's API.
+// H11
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -13,8 +9,7 @@ import { useSyncExternalStore } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { cn } from "@/lib/utils";
 
-/** Grip handle: pointer-draggable, and focusable/operable via keyboard (dnd-kit's
- *  KeyboardSensor wires Space/Enter to pick up, arrows to move, Escape to cancel). */
+/** dnd-kit's KeyboardSensor: Space/Enter picks up, arrows move, Escape cancels. */
 export function DragHandle({
   attributes,
   listeners,
@@ -40,8 +35,7 @@ export function DragHandle({
   );
 }
 
-/** Sortable wrapper for a list item. With an overlay, the active item keeps
- * its dimensions and marks the destination while siblings shift (issue #849). */
+/** #849: with an overlay, the active item keeps its dimensions and marks the destination. */
 export function SortableItem({
   id,
   data,
@@ -80,9 +74,7 @@ export function SortableItem({
   );
 }
 
-/** Standard drop animation for a `DragOverlay` clone: eases into its final
- *  slot instead of just vanishing, without the sidewaysScale dnd-kit uses by
- *  default (which reads as a jump on short list rows). */
+/** Without dnd-kit's default scale, which reads as a jump on short rows. */
 export const dragOverlayDropAnimation = {
   duration: 200,
   easing: "cubic-bezier(0.2, 0, 0, 1)",

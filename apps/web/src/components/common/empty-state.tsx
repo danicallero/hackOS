@@ -1,12 +1,7 @@
 import { cn } from "@/lib/utils";
 import { EmptyArt, type EmptyArtKind } from "./empty-art";
 
-/**
- * Quiet empty/zero state: a title, an optional line saying why, and at most one
- * action. Type and spacing carry the hierarchy; there is no icon or tinted
- * container (docs/design-web.md § Empty, error and status). Left-aligned with the page, one row below what
- * precedes it (docs/ui-standard.md §3); centred only on a page with nothing else.
- */
+/** docs/design-web.md § Empty, error and status; docs/ui-standard.md §3. */
 export function EmptyState({
   title,
   description,
@@ -16,17 +11,12 @@ export function EmptyState({
   art,
 }: {
   title: string;
-  /** Secondary line under the title, e.g. why the state is empty. */
   description?: string;
-  /** The one thing to do next, e.g. a "Create" button. */
   action?: React.ReactNode;
   className?: string;
-  /** Empty section under a heading: left-aligned quiet text, no vertical padding; with `art` it is centred in its section. */
+  /** With `art` it is centred in its section. */
   inline?: boolean;
-  /**
-   * A loose line doodle above the title, for an empty page or panel rather than
-   * an empty section. Without it the state is left-aligned; with it, centred.
-   */
+  /** For an empty page or panel rather than an empty section. */
   art?: EmptyArtKind;
 }) {
   if (inline)
@@ -43,7 +33,6 @@ export function EmptyState({
         {action}
       </div>
     );
-  // An illustrated empty state is the whole content of its page or panel: centred in the room left.
   const centered = art !== undefined;
   return (
     <div

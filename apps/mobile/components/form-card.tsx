@@ -32,8 +32,8 @@ export function immersiveHeaderFrame(side: { left: number; right: number }) {
 const TITLE_CONTROL_CLEARANCE = 72;
 
 /**
- * The grabber and a small title over a soft blur. The band takes its own touches, so dragging it
- * pulls the card down however far the form has scrolled.
+ * The band takes its own touches, so dragging it pulls the card down however far the form has
+ * scrolled.
  */
 export function ImmersiveHeader({
   ink,
@@ -104,12 +104,7 @@ export function ImmersiveHeader({
 /** Gap between the header's controls and a notice floating under them. */
 const NOTICE_GAP = 12;
 
-/**
- * H50, H55, H59: the one whole-screen form of the app (creators and editors): a card on its own
- * wash, grabber and centered title over a soft blur, X and checkmark as glass buttons, and rows
- * padded clear of the system's side column while the wash runs under it. Host it in a
- * `RisingFormCard` route, or push it through `/form-screen` (`FormModalShell` `immersive`).
- */
+/** H50, H55, H59. Host it in a `RisingFormCard` route or push it through `/form-screen`. */
 export function FormCard({
   ambient,
   headerBackdrop = ambient,
@@ -129,23 +124,17 @@ export function FormCard({
   scrollTestID,
   title,
 }: {
-  /** The wash painted behind the whole card, under the side column too. */
   ambient: ReactNode;
   /** What the header's blur shows through, when it differs from `ambient`. */
   headerBackdrop?: ReactNode;
   children: ReactNode;
   closeDisabled?: boolean;
-  /** The readable column the rows keep (`useParticipantLayout`). */
   contentKind?: ContentKind;
-  /** Extra room under the last row for something docked over the bottom (`overlay`). */
   contentRoom?: number;
   ink?: Ink;
-  /** Floats under the header's buttons, such as an error toast; `top` is where they end. */
   notice?: (top: number) => ReactNode;
-  /** Leaves the route; inside a sheet route the X animates the card away first. */
   onClose: () => void;
   onSave: () => void;
-  /** Drawn over the form and under the header, such as a panel docked at the bottom. */
   overlay?: ReactNode;
   saveDisabled: boolean;
   saveLabel?: string;
@@ -233,10 +222,8 @@ export function RisingFormCard({
   onClosed,
 }: {
   children: ReactNode;
-  /** Set once the form is done (saved): the card slides away, then `onClosed` pops the route. */
   closed?: boolean;
   dirty: boolean;
-  /** Leaves the route. */
   onClosed: () => void;
 }) {
   const [closing, setClosing] = useState(false);

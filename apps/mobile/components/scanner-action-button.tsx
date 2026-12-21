@@ -12,7 +12,6 @@ export interface ScannerActionButtonProps {
   onPress: () => void;
   disabled?: boolean;
   primary?: boolean;
-  /** `compact`: icon over a one-line label, three of them side by side in a short pane. */
   size?: "regular" | "large" | "compact";
   testID?: string;
 }

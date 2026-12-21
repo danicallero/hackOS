@@ -7,12 +7,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * A route with nothing to show inside the app shell (not found, no access, failed
- * to load): the same title row as a record, left-aligned, with its way back
- * (docs/ui-standard.md §3 States). The illustrated `FullPageError` is only for
- * failures outside the shell.
- */
+/** docs/ui-standard.md §3 States: `FullPageError` is only for failures outside the shell. */
 export function PageState({
   title,
   description,
@@ -22,7 +17,7 @@ export function PageState({
   title: string;
   description: string;
   action?: React.ReactNode;
-  /** The parent the page belongs to; home by default. */
+  /** Home by default. */
   back?: { href: string; label: string };
 }) {
   const { t } = useLocale();

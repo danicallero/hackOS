@@ -23,12 +23,10 @@ export interface DietEntry extends Person {
 
 export interface Diets {
   withNotes: number;
-  /** The whole catalog, most declared first, including entries nobody declared (n = 0). */
   byIntolerance: { id: number; label: Label; n: number }[];
   entries: DietEntry[];
 }
 
-/** Filter value of the people who wrote free-text notes, beside the catalog ids. */
 export const WITH_NOTES = "notes";
 
 /** Totals come from the first page; later pages only add entries. */
@@ -55,10 +53,7 @@ export const dietLabel = (label: Label, language: string) =>
 const dietNames = (entry: DietEntry, language: string) =>
   entry.intolerances.map((item) => dietLabel(item.label, language)).join(", ");
 
-/**
- * How many people follow each diet, each tile filtering the list below. Which
- * tiles there are depends on the whole data, so filtering never moves them.
- */
+/** The tiles depend on the whole data, so filtering never moves them. */
 export function DietTiles({
   diets,
   counts,
@@ -66,7 +61,7 @@ export function DietTiles({
   onToggle,
 }: {
   diets: Diets;
-  /** People per filter value under the other filters. */
+  /** Counted under the other filters. */
   counts: ReadonlyMap<string, number>;
   selected: readonly string[];
   onToggle: (value: string, label: string) => void;
@@ -149,7 +144,6 @@ const avatar = (entry: DietEntry) => (
   />
 );
 
-/** Who has each restriction, in the shape of the management tables (Rooms). */
 export function DietsTable({ people }: { people: DietEntry[] }) {
   const { t, language } = useLocale();
   const rolesOf = (entry: DietEntry) => optionNames(roleOptions(entry, t));

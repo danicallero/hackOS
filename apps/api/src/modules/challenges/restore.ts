@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { I18nText, Question } from "@hackos/shared/questions";
 import type { UpdateChallengeBody } from "./schemas.js";
 
-/** An edit as applied to the row; unlike the PATCH body it can clear a title or panel. */
+/** Unlike the PATCH body, a restore can clear a title or panel. */
 export type ChallengePatch = Omit<UpdateChallengeBody, "titleI18n" | "judgingPanelCriteria"> & {
   titleI18n?: I18nText | null | undefined;
   judgingPanelCriteria?: Question[] | null | undefined;
@@ -11,8 +11,8 @@ export type ChallengePatch = Omit<UpdateChallengeBody, "titleI18n" | "judgingPan
 type Row = Record<string, unknown>;
 
 /**
- * H74: the content of `snapshot` that differs from `current`. Unchanged fields
- * are left out, so owner and panel-lock rules only apply to what really moves.
+ * H74: unchanged fields are left out, so owner and panel-lock rules only apply to what really
+ * moves.
  */
 export function restorePatch(
   snapshot: Row,

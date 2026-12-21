@@ -2,7 +2,6 @@ import type { Language } from "@hackos/shared/locale";
 
 export { isLanguage } from "@hackos/shared/locale";
 
-/** BCP 47 tag each app language formats dates and numbers with. */
 export const LOCALE_CODES: Record<Language, string> = {
   es: "es-ES",
   gl: "gl-ES",

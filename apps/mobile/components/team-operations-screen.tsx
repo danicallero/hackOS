@@ -35,6 +35,7 @@ import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { nativeStackScreenOptions } from "@/lib/navigation";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -79,7 +80,6 @@ interface RoomView {
 }
 
 interface RepoChallenge {
-  /** The team's queue entry for this challenge. */
   entry_id: number;
   id: number;
   title: string;
@@ -112,10 +112,7 @@ const QUEUE_STAGE_RANK: Record<string, number> = {
   completed: 4,
 };
 
-/**
- * Challenges that share one queue are one place in line: every one of them
- * shows the team's furthest-along entry (status, rank, wait, room, calls).
- */
+/** Challenges sharing a queue are one place in line: each shows the furthest-along entry. */
 function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
   const canonical = new Map<number, RepoChallenge>();
   for (const challenge of challenges) {
@@ -149,7 +146,7 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
 
 type TeamLoadState = "loading" | "ready" | "missing" | "error";
 
-/** H21: search existing accounts before adding a team member. */
+/** H21 */
 function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled = true) {
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<MemberCandidate[]>([]);
@@ -210,7 +207,7 @@ function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled 
   };
 }
 
-/** H29/H31 operator team detail: the participant's own queue card, with the extra context an operator needs. */
+/** H29/H31 */
 export function TeamOperationsScreen() {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const listColumn = useOperatorListColumn();
@@ -1029,6 +1026,7 @@ function SwipeableMemberRow({
   if (!enabled) return <>{children}</>;
   return (
     <Swipeable
+      {...swipeGestureProps()}
       enabled
       rightThreshold={40}
       renderRightActions={(progress) => (

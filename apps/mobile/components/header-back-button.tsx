@@ -72,7 +72,6 @@ export function EntryBackToolbar({
   children,
 }: {
   fallback: Parameters<typeof safeBack>[1];
-  /** Extra left-group items (a title): a second left toolbar would replace this one. */
   children?: ReactNode;
 }) {
   const { t } = useLocale();

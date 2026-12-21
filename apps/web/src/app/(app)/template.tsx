@@ -1,12 +1,8 @@
 import { ViewTransition } from "react";
 
 /**
- * Crossfade of the content region between top-level routes. Templates remount
- * on every segment change, so this boundary enters/exits per navigation while
- * the shell and sidebar (the layout above) stay still. Timing and the
- * reduced-motion opt-out live in globals.css (`.route-enter`, `.route-exit`).
- * Unrelated transitions (dialogs, filters, Suspense inside a page) do not
- * animate this boundary (`default="none"`).
+ * Templates remount on every segment change, so this animates per navigation while the shell
+ * stays still. Timing and reduced motion are in globals.css (`.route-enter`, `.route-exit`).
  */
 export default function AppTemplate({ children }: { children: React.ReactNode }) {
   return (

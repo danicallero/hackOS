@@ -11,7 +11,6 @@ import { SNAP_MINUTES } from "@/lib/timeline-geometry";
 import { cn } from "@/lib/utils";
 import type { CalendarPiece, EditMode } from "./calendar-model";
 
-/** Pointer distance from a block's top or bottom edge that resizes instead of moving. */
 const EDGE_PX = 8;
 
 export function CalendarItem({

@@ -1,7 +1,6 @@
 "use client";
 
-// The guided tour of the judging demo (H29-H39): a popover that points at the
-// real controls and follows what the person does with them.
+// H29-H39
 
 import {
   useCallback,
@@ -20,13 +19,12 @@ import { judgingAnchorSelector } from "../judging-anchors";
 import type { JudgingDemoEngine, JudgingDemoSnapshot } from "./engine";
 import { resolveTourStep, TOUR_STEPS, type TourStep } from "./tour-steps";
 
-/** From this width the workspace fits the screen and the popover sits by the control. */
 const WIDE_QUERY = "(min-width: 1280px)";
 
 function selectors(step: TourStep, snapshot: JudgingDemoSnapshot): string {
   const team = step.team === "called" ? snapshot.calledIds[0] : snapshot.activeId;
   const entryId = step.team ? (team ?? undefined) : undefined;
-  // `|` separates alternatives in order; only the first anchor is a team's own.
+  // `|` separates alternatives; only the first anchor is per team.
   return step.anchors
     .map((anchor, index) => judgingAnchorSelector(anchor, index === 0 ? entryId : undefined))
     .join("|");
@@ -45,7 +43,6 @@ function findTarget(candidates: string): HTMLElement | null {
   return null;
 }
 
-/** The element a step points at, followed as the workspace re-renders. */
 function useTourTarget(candidates: string): HTMLElement | null {
   const [target, setTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -75,14 +72,12 @@ function useTourTarget(candidates: string): HTMLElement | null {
   return target;
 }
 
-/** Regions without a surface of their own, outlined further out. */
 const REGIONS = new Set(["waiting-room", "queue", "criteria"]);
-/** How long the ring and the popover glide to the next step's control. */
 const GLIDE_MS = 600;
 
 const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Ancestors that cut off what overflows them, so the ring is cut off the same way. */
+/** The ring must be clipped like its target. */
 function clippingAncestors(element: HTMLElement): HTMLElement[] {
   const found: HTMLElement[] = [];
   for (
@@ -96,21 +91,15 @@ function clippingAncestors(element: HTMLElement): HTMLElement[] {
   return found;
 }
 
-/**
- * One ring around the control the tour is on. When the step changes it glides
- * to the next control, and the popover with it, while the page scrolls there.
- */
 function TourRing({
   step,
   target,
   gliding,
   onSettled,
 }: {
-  /** Two steps can share a control, and each one's glide has to end. */
   step: string;
   target: HTMLElement | null;
   gliding: boolean;
-  /** The glide to this control is over. */
   onSettled: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -145,7 +134,6 @@ function TourRing({
       const y = rect.top - offset;
       const width = rect.width + offset * 2;
       const height = rect.height + offset * 2;
-      // Cut where the control is cut, with room for the ring itself.
       const room = offset + 2;
       ring.style.transform = `translate(${x}px, ${y}px)`;
       ring.style.width = `${width}px`;
@@ -186,7 +174,7 @@ function useIsWide(): boolean {
   );
 }
 
-/** Narrow screens: above the bottom edge, clear of the toasts at the top. */
+/** Above the bottom edge, clear of the toasts at the top. */
 const SCREEN_BOTTOM = {
   getBoundingClientRect: () => new DOMRect(window.innerWidth / 2, window.innerHeight, 0, 0),
 };
@@ -208,7 +196,7 @@ export function JudgingTour({
 
   const target = useTourTarget(selectors(step, snapshot));
   const wide = useIsWide();
-  // On from the step's change, before its control is found, so the first move glides too.
+  // Set on the step change, before the control is found, so the first move glides too.
   const [gliding, setGliding] = useState(false);
   const [glidingTo, setGlidingTo] = useState(step.id);
   const stopGliding = useCallback(() => setGliding(false), []);
@@ -233,7 +221,7 @@ export function JudgingTour({
     <Popover open onOpenChange={(open) => !open && onClose()}>
       <PopoverAnchor virtualRef={anchorRef} />
       <TourRing step={step.id} target={target} gliding={gliding} onSettled={stopGliding} />
-      {/* Room to scroll the last controls of the page above the popover. */}
+      {/* Room to scroll the last controls above the popover. */}
       <div aria-hidden="true" className="h-56 shrink-0 xl:hidden" />
       <PopoverContent
         data-judging-tour={step.id}

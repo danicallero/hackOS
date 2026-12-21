@@ -7,7 +7,7 @@ export interface AccountRemovalProgress {
   status: AccountRemovalProgressStatus;
 }
 
-/** H54: parse only the non-identifying progress marker, dropping extra fields. */
+/** H54: extra fields are dropped so only the non-identifying progress marker survives. */
 export function parseAccountRemovalProgress(raw: string | null): AccountRemovalProgress | null {
   try {
     if (!raw) return null;

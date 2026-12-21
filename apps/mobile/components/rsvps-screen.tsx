@@ -11,10 +11,7 @@ import { useMeContext } from "@/lib/me-context";
 import { useRsvps } from "@/lib/rsvps";
 import { space, type } from "@/theme";
 
-/**
- * H59: Account pushes this page. It reads as the onboarding's RSVP step, on the same ceremony
- * wash, so answering here or there looks like one thing.
- */
+/** H59 */
 export default function RsvpsScreen() {
   const { t } = useLocale();
   const { me, offline, refetch, loading, error } = useMeContext();

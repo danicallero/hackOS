@@ -56,19 +56,8 @@ import {
   SUPERADMIN_ROLE_NAME,
 } from "../role-authority.js";
 
-/**
- * Profile routes (H7).
- * - GET /api/me           — own data + derived illustrative role
- * - PATCH /api/me         — own data, RESTRICTED fields only (contact info,
- *   language, food intolerances, shirt size). Email, verification flags,
- *   badge, dni and notes are staff-only or system-only.
- * - GET /api/users/:id    — staff, USERS_READ
- * - PATCH /api/users/:id  — staff, USERS_WRITE; wider field set; audited.
- */
-
 const DIETARY_DATA_STATES = ["not_provided", "present"] as const;
 
-/** H8: a user's complete assigned-role set, for a secondary "all roles" list next to the single displayed role. */
 const assignedRoleSchema = z.object({
   id: z.number(),
   name: z.string(),
@@ -77,20 +66,17 @@ const assignedRoleSchema = z.object({
   eventAccess: z.boolean(),
 });
 
-/** Fields a user may edit on themself (H7: "consultar mis datos… y si detecto un error"). */
 const selfPatchSchema = z
   .object({
     name: z.string().min(1).max(200).optional(),
     surname: z.string().min(1).max(200).optional(),
     language: languageSchema.optional(),
-    // Logistics data a participant owns and manages on their own settings page.
     foodIntolerances: z.array(z.number().int()).optional(),
     foodIntoleranceNotes: z.string().max(2000).nullable().optional(),
     shirtSize: z.string().max(10).nullable().optional(),
   })
   .strict();
 
-/** Staff (USERS_WRITE) can additionally fix identity-critical fields. */
 const staffPatchSchema = selfPatchSchema
   .extend({
     dni: z.string().max(50).nullable().optional(),
@@ -180,7 +166,6 @@ const userResponseSchema = z.object({
   emailVerified: z.boolean(),
   name: z.string().nullable(),
   surname: z.string().nullable(),
-  // #934: the authenticated photo route, never a storage or public bucket URL.
   image: z.string().nullable(),
   dni: z.string().nullable(),
   badgeId: z.string().nullable(),
@@ -188,7 +173,6 @@ const userResponseSchema = z.object({
   foodIntolerances: z.array(z.number()),
   foodIntoleranceNotes: z.string().nullable(),
   dietaryDataState: z.enum(DIETARY_DATA_STATES),
-  // #933: last explicit dietary answer, including "no restrictions".
   dietaryConfirmedAt: z.string().nullable(),
   shirtSize: z.string().nullable(),
   notes: z.string().nullable(),
@@ -294,12 +278,10 @@ async function fetchUser(db: Queryable, userId: number, allowPending = false): P
   return rows[0] as UserRow;
 }
 
-/** Ordinary staff surfaces must not discover synthetic reviewer subjects. */
 async function assertProfileSubjectScope(actorId: number, subjectId: number): Promise<void> {
   await assertFixtureSubjectScope(pool, actorId, subjectId);
 }
 
-/** Read the Better Auth session credential without logging or persisting it. */
 async function sessionTokenFromRequest(req: FastifyRequest): Promise<string | null> {
   if (req.sessionToken) return req.sessionToken;
   const authorization = req.headers.authorization;
@@ -324,11 +306,6 @@ function changesDietary(patch: Record<string, unknown>, current: UserRow): boole
   );
 }
 
-/**
- * H7/M1.5: name, shirt size and dietary info are committed to badges, orders
- * and headcounts once an application is accepted. Only a changed value is
- * refused: the settings form submits every field.
- */
 async function assertProfileEditAllowed(
   db: Queryable,
   current: UserRow,
@@ -336,8 +313,7 @@ async function assertProfileEditAllowed(
 ): Promise<void> {
   const changed = (field: string, stored: unknown) =>
     patch[field] !== undefined && patch[field] !== stored;
-  // Dietary data may be written once after acceptance, while no answer
-  // exists; any recorded answer (even an empty one) locks it for good.
+  // H7: any recorded answer, even an empty one, locks it.
   const dietaryLocked =
     current.dietary_confirmed_at != null || current.dietary_data_state === "present";
   if (
@@ -402,7 +378,6 @@ function pendingTasksFor({
   return tasks;
 }
 
-/** Applies a validated patch inside a transaction, auditing when actor != target. */
 async function applyUserPatch(
   targetId: number,
   actorId: number,
@@ -422,7 +397,7 @@ async function applyUserPatch(
     );
     if (!beforeRows[0]) throw new NotFoundError("User not found", { userId: targetId });
     const before = beforeRows[0] as UserRow;
-    // Checked under the row lock so concurrent self-edits see each other.
+    // Under the row lock so concurrent self-edits see each other.
     if (enforceProfileLock) await assertProfileEditAllowed(client, before, patch);
 
     const sets: string[] = [];
@@ -459,8 +434,7 @@ async function applyUserPatch(
     }
     const after = afterRows[0] as UserRow;
 
-    // H7/H53: audit staff edits of somebody else's profile. Self-edits of
-    // benign fields don't need an audit row.
+    // H53
     if (actorId !== targetId) {
       const beforeAudit: Record<string, unknown> = {};
       const afterAudit: Record<string, unknown> = {};
@@ -484,10 +458,7 @@ async function applyUserPatch(
   });
 }
 
-/**
- * Owner decision on the object-first IA (H8, H22, H25): scanning volunteers
- * find people in the same People list, with only the fields a desk needs.
- */
+/** H22, H25 */
 const USER_LIST_CAPABILITIES = [
   CAPABILITIES.USERS_READ,
   CAPABILITIES.ACCREDIT_SCAN,
@@ -505,9 +476,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           code: "idempotency_key_required",
         });
       }
-      // Use the identity-free completion scope from the first insert. Removal
-      // may revoke the session before Fastify's onSend hook runs, so retries
-      // must be able to replay the boolean result without authentication.
+      // Removal may revoke the session before onSend stores the response, so retries must replay
+      // without authentication.
       req.idempotencyScope = completionScope;
       if (await replayCompletedIdempotency(req, reply, completionScope)) return;
       await assertActiveAuthenticatedUser(req);
@@ -519,11 +489,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     reply: FastifyReply,
   ): Promise<void> => {
     const idempotencyKey = req.headers["idempotency-key"];
-    // Keep cancellation replay rows user-scoped just like every other
-    // mutation when a client supplies a key. The request may be retried after
-    // the account returns to `active`, so the guard must replay before the
-    // state check in the route. Keep the key optional for existing recovery
-    // clients; keyed callers receive the stronger replay guarantee.
+    // A retry can arrive after the account is `active` again, so the guard must replay before the
+    // state check. The key stays optional for existing clients.
     if (typeof idempotencyKey === "string" && idempotencyKey.trim().length > 0) {
       req.idempotencyScope = `POST /api/me/anonymize/cancel u:${req.userId ?? "anon"}`;
     }
@@ -534,9 +501,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     req: FastifyRequest,
     reply: FastifyReply,
   ): Promise<void> => {
-    // Keep target-bearing admin idempotency rows addressable for scrubbing.
-    // The normal guard uses the route template for compatibility with other
-    // mutations; these account-removal rows are deleted with the target.
+    // User-scoped so these rows are deleted with the target.
     req.idempotencyScope = `${req.method} ${req.url} u:${req.userId ?? "anon"}`;
     await idempotencyGuard(req, reply);
   };
@@ -553,9 +518,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
   api.get(
     "/api/me",
     {
-      // A pending-exit account can sign in only to recover/cancel the
-      // request or sign out. All event operations still require an active
-      // account/capability; this route exposes the recovery state itself.
       preHandler: assertAuthenticatedProfileUser,
       config: routeAccess({ kind: "authenticated" }),
       schema: {
@@ -572,64 +534,31 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         summary: "Get my profile",
         response: {
           200: userResponseSchema.extend({
-            // H8 full-replacement: the caller's badge/wallet/scanner display
-            // label IS simply their highest-visible role's name — no
-            // separate category. Same field name/shape /api/users/:id
-            // exposes for any other user.
             visibleRoleName: z.string().nullable(),
-            // Effective capabilities (H8) so the web/mobile UI can gate by
-            // capability, never by the illustrative role (H55). Authoritative
-            // enforcement still happens on every guarded route server-side.
             capabilities: z.array(z.string()),
-            // H8: the caller's FULL assigned-role set (highest position
-            // first), additive next to `visibleRoleName` (the single highest-visible
-            // one). Always the caller's own roles, so system:superadmin is
-            // included when they actually hold it — nothing to hide from
-            // yourself.
             roles: z.array(assignedRoleSchema),
-            // Additive association facts (H55): a multi-capability account
-            // (e.g. sponsor rep + enterprise judge) needs both workspaces, which
-            // the single-priority `role` above can't represent on its own.
             isEnterpriseJudge: z.boolean(),
             isSponsorRep: z.boolean(),
-            // H73: the company of a representative of exactly one; its page
-            // is their "My company" destination.
+            // H73
             soleSponsorEnterpriseId: z.number().int().nullable(),
-            // An active, non-anonymized account with any assigned, non-deleted
-            // role whose eventAccess=true — drives ticket/wallet exposure and
-            // mobile-app entry.
+            // H55
             hasEventAccess: z.boolean(),
-            // issue #424: My project/My queue nav items are hidden until the
-            // caller actually has one — visible-but-empty misleads sponsors
-            // and participants who hold the capability but nothing to show.
+            // #424: a visible but empty nav item misleads.
             hasProject: z.boolean(),
             hasQueueItems: z.boolean(),
-            // My project stays visible without a project yet when H19
-            // self-creation is currently open to this caller — otherwise
-            // hiding it would remove their only entry point to create one.
+            // H19: otherwise the only entry point to create a project disappears.
             canCreateProject: z.boolean(),
-            // H7: once an application is accepted, name/shirt-size/dietary
-            // fields are no longer self-editable — the web/mobile settings
-            // form greys them out and points the participant at staff.
             profileLocked: z.boolean(),
-            // H7: dietary data stays editable after acceptance only until the
-            // first answer is ever written; from then on only staff change it.
             dietaryLocked: z.boolean(),
             hasStatisticsPanels: z.boolean(),
-            // #933: profile data the client should ask for on next entry.
             pendingProfileTasks: z.array(z.enum(PENDING_PROFILE_TASKS)),
             pendingRsvps: z.boolean(),
-            // H51: people with event access are asked once, on web and mobile,
-            // which channels reach them (email is opt-in for queue, reminders
-            // and challenges); false once answered on any device.
+            // H51
             notificationOnboardingRequired: z.boolean(),
-            // H45/H47: the event's IANA timezone. Every datetime web and mobile
-            // show or accept is this wall clock, never the device's; readable by
-            // any signed-in account (no capability), unlike GET /api/event.
+            // H45, H47: every client shows and accepts datetimes in this wall clock; no capability
+            // needed, unlike GET /api/event.
             eventTimezone: z.string(),
             attendanceKind: z.enum(["participant", "mentor", "sponsor", "staff"]).nullable(),
-            // Multi-edition: the edition the response is scoped to (X-Edition
-            // or the current one).
             edition: z
               .object({
                 eventKey: z.string(),
@@ -644,8 +573,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
     async (req) => {
       const userId = req.userId as number;
-      // One repeatable-read snapshot; set by BEGIN because the edition scope
-      // runs a statement first (docs/multi-edition-plan.md).
+      // Repeatable read is set by BEGIN because the edition scope runs a statement first
+      // (docs/multi-edition-plan.md).
       const profile = await withTransaction(
         async (client) => {
           const row = await fetchUser(client, userId, true);
@@ -667,8 +596,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
           const eventTimezone = await getEventTimezone(client);
           const currentAttendanceKind = await attendanceKind(client, userId);
           const scopedEdition = await readScopedEdition(client);
-          // H7: after acceptance dietary data may be written once; any recorded answer
-          // locks it, so a locked profile is never asked and only staff change it.
           const dietaryLocked =
             profileLocked &&
             (row.dietary_confirmed_at !== null || row.dietary_data_state === "present");
@@ -717,8 +644,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     "/api/me",
     {
       preHandler: requireAuth,
-      // H1: account/profile setup is allowed before primary-email
-      // verification; event transactions are guarded by the shared default.
       config: routeAccess({ kind: "authenticated", emailVerification: "none", edition: "global" }),
       schema: {
         summary: "Update my profile",
@@ -805,16 +730,12 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     async (req) => withTransaction((client) => issueRemovalPin(client, req.userId as number)),
   );
 
-  // Self-service deletion (H54). The server chooses the mode from the locked
-  // operational-history boundary; the mobile client never infers it from a
-  // badge flag or cached profile. A fresh account is fully deleted.
+  // H54: the server picks the mode from locked history; clients never infer it.
   api.delete(
     "/api/me",
     {
       preHandler: selfRemovalPreHandler("DELETE /api/me removal-complete"),
-      // Account removal is a security/privacy lifecycle action, not an event
-      // transaction, so an unverified account may still use it (H1, H54) after
-      // proving possession of its current credential.
+      // H1, H54: an unverified account may remove itself after proving its credential.
       config: routeAccess({ kind: "authenticated", emailVerification: "none", edition: "global" }),
       schema: {
         description:
@@ -856,9 +777,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Irreversible participant self-service anonymization (H54). The explicit
-  // confirmation body keeps a replayed/malformed request from becoming a
-  // destructive action, while the authenticated /me path prevents IDOR.
+  // H54: the confirmation body stops a replayed or malformed request from being destructive; /me
+  // prevents IDOR.
   api.post(
     "/api/me/anonymize",
     {
@@ -960,7 +880,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
       );
       const needle = q?.trim().replace(/\s+/g, " ") || null;
       const filter = needle ? likeTokens(needle) : null;
-      // `unaccent` makes name/surname matching accent-insensitive.
       const where = filter
         ? `WHERE account_state = 'active' AND anonymized_at IS NULL
              AND is_test_account = false
@@ -970,11 +889,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
              AND is_test_account = false`;
       const args = filter ? [filter, limit, offset] : [limit, offset];
       const p = filter ? 2 : 1;
-      // H8 full-replacement: a user's badge/wallet/scanner display label is
-      // simply their highest-visible role name — resolved in this same query
-      // via a single join against the bulk-resolution view (avoids an N+1 of
-      // getHighestVisibleRoleName() calls), the same view logistics/stats.ts
-      // and scanner-sync.ts use.
       const { rows } = await pool.query<UserRow & { role: string | null }>(
         `SELECT u.id, u.email, u.email_verified, u.name, u.surname, u.photo_key, u.badge_id, u.language,
                 u.shirt_size, u.food_intolerances, u.food_intolerance_notes,
@@ -1101,10 +1015,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         computeMembershipFlags(pool, req.params.id),
         attendanceKind(pool, req.params.id),
       ]);
-      // H8: system:superadmin is CLI-only and never advertised to a staff
-      // viewer browsing someone else's profile unless they themselves manage
-      // permissions — it carries no operational meaning to an ordinary
-      // USERS_READ viewer beyond "this account has every capability".
+      // H8: superadmin is shown only to viewers who manage permissions.
       const roles: AssignedRoleSummary[] = canSeeSuperadmin
         ? allRoles
         : allRoles.filter((r) => r.name !== SUPERADMIN_ROLE_NAME);
@@ -1248,8 +1159,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         return { role: req.body.role, ticketIssued: ticketAccess.eventAccess, ticketAccess };
       });
       if (result.ticketAccess.voidedPassIds.length > 0) {
-        // A classification change can also be a last-role removal in a
-        // customized installation; keep installed ticket passes in sync.
         await enqueueWalletSync(result.ticketAccess.voidedPassIds);
       }
       return { role: result.role, ticketIssued: result.ticketIssued };
@@ -1280,9 +1189,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Admin hard-delete (H54). The same locked server-side boundary is used as
-  // for /api/me; this endpoint is only the staff form of the fresh-account
-  // action and cannot be used to bypass anonymous retention.
   api.delete(
     "/api/users/:id",
     {
@@ -1318,12 +1224,8 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Change a user's PRIMARY email — staff utility (USERS_WRITE). `users.email`
-  // is a plain UNIQUE column, NOT a foreign key target: credential login keys
-  // the accounts row on user_id (accounts.account_id is the user id as text),
-  // and sessions/accounts reference users(id). So this is a single-column
-  // update — no cascading FK work — guarded by the primary-email uniqueness
-  // constraint. Audited (H53).
+  // `users.email` is not a foreign key target (accounts and sessions key on user id), so no
+  // cascade is needed.
   api.patch(
     "/api/users/:id/email",
     {
@@ -1370,7 +1272,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         );
         if (!beforeRows[0]) throw new NotFoundError("User not found", { userId: targetId });
         const before = beforeRows[0] as UserRow;
-        if (before.email === email) return before; // idempotent no-op
+        if (before.email === email) return before;
 
         const { rows: primaryClash } = await client.query(
           `SELECT id FROM users WHERE email = $1 AND id <> $2 LIMIT 1`,
@@ -1379,8 +1281,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         if (primaryClash.length > 0) {
           throw new ConflictError("That email already belongs to another account", { email });
         }
-        // The admin is asserting the corrected address, so it counts as verified
-        // (mirrors how staff-set contact data is trusted elsewhere in H7).
+        // An admin-asserted address counts as verified (H7).
         const { rows: afterRows } = await client.query(
           `UPDATE users SET email = $2, email_verified = true WHERE id = $1 RETURNING *`,
           [targetId, email],
@@ -1408,8 +1309,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Admin anonymization (H54). It uses the same transaction as self-service;
-  // there is no in-place synthetic user row and no identity lookup table.
+  // H54
   api.post(
     "/api/users/:id/anonymize",
     {
@@ -1445,10 +1345,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
   );
 
-  // A user's physical history (H24-H26): activity/meal passes, badge check-ins
-  // and door in/out scans — what the profile's "Activity" tab shows. Meals are
-  // activities (activity.category = 'meal'), so a repeated meal shows as
-  // multiple passes. Staff read (USERS_READ).
+  // H24, H26
   api.get(
     "/api/users/:id/activity",
     {
@@ -1492,7 +1389,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     async (req) => {
       const id = req.params.id;
       await assertProfileSubjectScope(req.userId as number, id);
-      await fetchUser(pool, id); // 404 if the user doesn't exist
+      await fetchUser(pool, id);
       const [passes, checkIns, doorScans] = await Promise.all([
         pool
           .query(
@@ -1557,8 +1454,7 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     },
   );
 
-  // A user's application responses (D): what the admin panel's "Applications" tab
-  // shows (H7). Review visibility follows the application response detail (H13).
+  // H13
   api.get(
     "/api/users/:id/responses",
     {
@@ -1600,7 +1496,6 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     async (req) => {
       const userId = req.params.id;
       await assertProfileSubjectScope(req.userId as number, userId);
-      // Verify user exists
       await fetchUser(pool, userId);
       const context = getRequestAuthorizationContext(req);
       const canReadReviews =

@@ -29,7 +29,7 @@ import {
 import { assertGalleryVisible, isArchivedEdition, projectPhase, projectViewer } from "./policy.js";
 import { addMyProjectChallenge } from "./service.js";
 
-/** Backstop for clock boundaries (winner reveal) that emit no event; events invalidate sooner (H18). */
+/** H18: backstop for clock boundaries (winner reveal) that emit no event. */
 const GALLERY_CACHE_TTL_SECONDS = 30;
 
 const params = z.object({ id: z.coerce.number().int().positive() });
@@ -227,17 +227,15 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
       await assertGalleryVisible(pool, q.userId);
       const phase = await projectPhase(pool);
       const viewer = await projectViewer(pool, q.userId);
-      // Plan §8.2: event_config's gallery rules govern the current edition only;
-      // an archived (closed, non-current) edition lists its submitted projects.
+      // Plan §8.2: gallery rules in event_config govern the current edition only.
       const draftVisibility = (await isArchivedEdition(pool)) ? "team_only" : phase.draftVisibility;
       const { page, pageSize, search, challengeId, winnersOnly } = q.query;
-      // One request computes the viewer-independent projection; every other
-      // phone in the same audience reads it from the shared cache (H18).
+      // H18: the viewer-independent projection is shared per audience.
       const shared = await sharedCache(
         "gallery",
         JSON.stringify([
           draftVisibility,
-          // Synthetic accounts see fixture projects only, everyone else real ones (H18).
+          // H18: synthetic accounts see only fixture projects, everyone else only real ones.
           viewer.fixtureMarker,
           // Attendance only changes the list while drafts are for attendees.
           draftVisibility === "attendees" ? viewer.attendee : null,
@@ -274,7 +272,7 @@ export function registerNativeProjectRoutes(app: FastifyInstance) {
           };
         },
       );
-      // Only the viewer's own projects differ (team content), so just those are read live.
+      // Only the viewer's own projects differ (team content).
       const own =
         q.userId === null || !shared.items.length
           ? []

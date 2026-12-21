@@ -23,8 +23,8 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-// Inline editors shared by the spreadsheet-like tables (H59, H72). `grid` is the
-// data-attribute prefix that keeps one table's keyboard navigation to itself.
+// H59, H72: `grid` is the data-attribute prefix that keeps one table's keyboard navigation to
+// itself.
 
 interface CellProps {
   grid: string;
@@ -33,14 +33,9 @@ interface CellProps {
   errorTitle: string;
 }
 
-/** `false` keeps the editor open. */
 type SaveResult = boolean | undefined;
 
-/**
- * Click (mouse or keyboard Enter/Space on the focused trigger) to edit; Enter or
- * blur commits, Escape reverts. `multiline` shows the whole value, and leaves
- * the vertical arrows and Shift+Enter to the text field.
- */
+/** `multiline` leaves the vertical arrows and Shift+Enter to the text field. */
 export function InlineTextCell({
   grid,
   value,
@@ -103,7 +98,6 @@ export function InlineTextCell({
   }
 
   const fieldProps = {
-    // The hook types its ref for inputs; a textarea takes the same ref.
     ref: inputRef as React.RefObject<(HTMLInputElement & HTMLTextAreaElement) | null>,
     "aria-label": fieldLabel,
     value: draft,
@@ -144,8 +138,7 @@ export function InlineTextCell({
       />
     );
   }
-  // Pops out over neighboring cells instead of clipping when the column is
-  // narrower than the content being edited (H59).
+  // H59: pops over neighbouring cells instead of clipping in a narrow column.
   return (
     <div
       className="bg-popover border-border absolute inset-y-0 left-0 z-sticky flex items-center rounded-control border shadow-floating"
@@ -173,17 +166,15 @@ export function InlineSelectCell({
   className,
   onSave,
 }: CellProps & {
-  /** Shows the whole value on as many lines as it needs. */
   wrap?: boolean;
-  /** Keeps the field's own frame, for a form-like panel rather than a table cell. */
+  /** For a form-like panel rather than a table cell. */
   framed?: boolean;
   className?: string;
   value: string | null | undefined;
   options: string[];
   labelForOption: (value: string) => string;
-  /** Replaces the plain label in the closed cell. */
   renderValue?: (value: string) => React.ReactNode;
-  /** Offers an empty choice, saved as `null`. */
+  /** The empty choice saves `null`. */
   emptyLabel?: string;
   onSave: (next: string | null) => Promise<SaveResult>;
 }) {
@@ -217,11 +208,11 @@ export function InlineSelectCell({
         // A combobox takes no name from its content, so the label repeats the visible value.
         aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? "—")}`}
         onKeyDown={(event) => {
-          // An open menu owns its keys; the grid arrows apply to the closed trigger.
+          // An open menu owns its keys.
           if (open && event.key !== "Tab") return;
           handleEditableTableGridKeyDown(event, grid);
         }}
-        // Not activated on arrival: an open menu swallows Tab, which would end the navigation here.
+        // Not activated on arrival: an open menu swallows Tab and would end the navigation here.
         {...{ [`data-${grid}-focusable`]: "true" }}
         className={cn(
           "w-full",

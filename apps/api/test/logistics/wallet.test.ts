@@ -25,12 +25,7 @@ import {
 } from "../helpers.js";
 import { assignBadge, createBadgePass, issueTicket } from "./fixtures.js";
 
-/**
- * H28. Uses real certs/keys from wallet-fixtures.ts, so this exercises the
- * actual openssl signing and RS256 JWT-signing code paths — not a mocked
- * stand-in. Only external HTTP (Google's OAuth + Wallet API, Apple's APNs)
- * is stubbed, same as test/notifications/push.test.ts.
- */
+/** H28: only Google's and Apple's network edges are stubbed. */
 
 const pushState = vi.hoisted(() => ({
   lastRequest: null as { path: string; topic: string; pushType: string } | null,
@@ -104,7 +99,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** wallet.ts's zip is hand-rolled STORE-only with no data descriptors — entries are back-to-back. */
+/** wallet.ts's zip is STORE-only without data descriptors, so entries are back-to-back. */
 function readStoredZipEntries(buf: Buffer): Record<string, Buffer> {
   const entries: Record<string, Buffer> = {};
   let offset = 0;
@@ -125,7 +120,7 @@ function pngDimensions(buf: Buffer) {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
-/** Regression check for the empty-signature bug: verifies the DER signature cryptographically matches the manifest. */
+/** Guards against an empty signature. */
 function assertValidDetachedSignature(manifest: Buffer, signature: Buffer) {
   expect(signature.length).toBeGreaterThan(0);
   const dir = mkdtempSync(join(tmpdir(), "hackos-sig-check-"));
@@ -174,9 +169,7 @@ describe("H28 Apple Wallet PassKit", () => {
     const entries = readStoredZipEntries(res.rawPayload);
     assertValidDetachedSignature(entries["manifest.json"]!, entries.signature!);
 
-    // PassKit refuses to render a pass whose bundle has no icon, even though
-    // it accepts the download and shows the "Add to Wallet" prompt — a bug
-    // that a status-code/signature-only check like the above would miss.
+    // PassKit accepts but never renders a bundle without an icon.
     const manifest = JSON.parse(entries["manifest.json"]!.toString());
     const imageFiles = [
       "icon.png",
@@ -257,14 +250,11 @@ describe("H28 Apple Wallet PassKit", () => {
     const entries = readStoredZipEntries(res.rawPayload);
     const pass = JSON.parse(entries["pass.json"]!.toString());
 
-    // The device appends `v1/...` to webServiceURL — baking `/v1` into it made
-    // Wallet call `/v1/v1/...`, so registrations 404'd and updates never
-    // reached devices (H28).
+    // H28: the device appends `v1/...` itself.
     expect(pass.webServiceURL).toMatch(/\/api\/wallet\/apple$/);
     expect(pass.relevantDate).toBe(new Date("2026-02-27T16:30:00+01:00").toISOString());
     expect(pass.eventTicket.headerFields[0]).toMatchObject({ key: "when" });
-    // No primaryFields: PassKit renders them overlaid on the strip image,
-    // which collided with the "hackUDC" branding baked into that artwork.
+    // PassKit would overlay primaryFields on the strip artwork.
     expect(pass.eventTicket.primaryFields).toBeUndefined();
     expect(pass.eventTicket.secondaryFields).toContainEqual({
       key: "name",
@@ -291,7 +281,6 @@ describe("H28 Apple Wallet PassKit", () => {
       label: "Email",
       value: "ada@test.local",
     });
-    // Custom front rows follow the auto-filled holder fields.
     expect(pass.eventTicket.auxiliaryFields.at(-1)).toEqual({
       key: "front-0",
       label: "Table",
@@ -320,8 +309,7 @@ describe("H28 Apple Wallet PassKit", () => {
         relevantText: "Facultade de Informática, UDC",
       },
     ]);
-    // Links the pass to the mobile app (H28): numeric Adam ID (coerced from
-    // the env string) + deep-link launch URL from MOBILE_APP_SCHEME.
+    // H28
     expect(pass.associatedStoreIdentifiers).toEqual([1234567890]);
     expect(pass.appLaunchURL).toBe("hackos://");
     expect(pass.foregroundColor).toBe("rgb(250,250,250)");
@@ -350,7 +338,6 @@ describe("H28 Apple Wallet PassKit", () => {
     const entries = readStoredZipEntries(res.rawPayload);
     const pass = JSON.parse(entries["pass.json"]!.toString());
 
-    // Overridden labels apply...
     expect(pass.eventTicket.secondaryFields).toContainEqual({
       key: "name",
       label: "Hacker",
@@ -361,7 +348,6 @@ describe("H28 Apple Wallet PassKit", () => {
       label: "Contact",
       value: "ada@test.local",
     });
-    // ...and untouched keys keep their default label.
     expect(pass.eventTicket.secondaryFields).toContainEqual({
       key: "role",
       label: "Role",
@@ -400,7 +386,6 @@ describe("H28 Apple Wallet PassKit", () => {
 
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
 
-    // A no-op save (identical values) must not bump update_tag or push.
     const noop = await app.inject({
       method: "PUT",
       url: "/api/event",
@@ -414,7 +399,6 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(afterNoop.rows[0].update_tag).toBe(before.rows[0].update_tag);
     expect(pushState.lastRequest).toBeNull();
 
-    // An actual change bumps update_tag and pushes registered devices.
     const changed = await app.inject({
       method: "PUT",
       url: "/api/event",
@@ -427,9 +411,7 @@ describe("H28 Apple Wallet PassKit", () => {
     ]);
     expect(afterChange.rows[0].update_tag).not.toBe(before.rows[0].update_tag);
 
-    // The queue job isn't executed inline in this test process — invoke the
-    // processor directly with the bumped pass id, same pattern the badge
-    // rotation sync test uses instead of waiting on worker timing.
+    // The queue job does not run in this process.
     const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
     await processWalletSync({ data: { passIds: [passId] } } as never);
     expect(pushState.lastRequest).toEqual({
@@ -474,7 +456,7 @@ describe("H28 Apple Wallet PassKit", () => {
     const deviceAudit = await pool.query(
       `SELECT action, actor_id, actor_kind FROM audit_log WHERE entity_type = 'wallet_pass_device'`,
     );
-    // H53: device registration is Wallet's own plumbing, never an audit event.
+    // H53
     expect(deviceAudit.rows).toEqual([]);
 
     const changed = await app.inject({
@@ -497,7 +479,6 @@ describe("H28 Apple Wallet PassKit", () => {
         });
         expect(res.statusCode).toBe(200);
       }
-      // Each line is printed quoted, so an embedded newline cannot forge an entry.
       expect(warn).toHaveBeenCalledWith(
         "wallet: device log:",
         JSON.stringify("Web service error: forged\nwallet: device log: fake"),
@@ -571,11 +552,7 @@ describe("H28 Apple Wallet PassKit", () => {
   it.each([
     0, 60_000,
   ])("reports an event-config bump with %i ms clock skew (H28 / #896)", async (clockSkew) => {
-    // Legacy regression: issuance wrote millisecond tags, bumps wrote
-    // second tags, and the endpoint compared them AS TEXT — so this exact
-    // sequence (poll, change event, poll again with the stored lastUpdated)
-    // could answer 204 and the device never refetched, which is how both
-    // APNs pushes and pull-to-refresh looked "broken".
+    // Mixed second and millisecond tags compared as text once answered 204 for changed passes.
     const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
     const { pool } = await import("../../src/db/pool.js");
     const uid = await createUser();
@@ -616,8 +593,7 @@ describe("H28 Apple Wallet PassKit", () => {
       payload: { pushToken: "push-poll" },
     });
 
-    // H28 / #896: model an issuance clock ahead of the database without
-    // relying on the machine's actual clock skew or elapsed test time.
+    // H28, #896: issuance clock ahead of the database.
     await pool.query(
       `UPDATE wallet_passes
           SET update_tag = ((extract(epoch FROM clock_timestamp()) * 1000)::bigint + $2)::text
@@ -625,22 +601,18 @@ describe("H28 Apple Wallet PassKit", () => {
       [uid, clockSkew],
     );
 
-    // First poll: device stores lastUpdated, as Wallet does.
     const first = await app.inject({
       method: "GET",
       url: `/api/wallet/apple/v1/devices/device-poll/registrations/${PASS_TYPE_IDENTIFIER}`,
     });
     const lastUpdated: string = first.json().lastUpdated;
 
-    // Nothing changed since → 204, so Wallet doesn't refetch pointlessly.
     const quiet = await app.inject({
       method: "GET",
       url: `/api/wallet/apple/v1/devices/device-poll/registrations/${PASS_TYPE_IDENTIFIER}?passesUpdatedSince=${lastUpdated}`,
     });
     expect(quiet.statusCode).toBe(204);
 
-    // Event config changes (what an organizer edits before wondering why
-    // their iPhone won't refresh)…
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
     const put = await app.inject({
       method: "PUT",
@@ -650,13 +622,11 @@ describe("H28 Apple Wallet PassKit", () => {
     });
     expect(put.statusCode).toBe(200);
 
-    // …and the bumped tag is canonical integer millis, strictly newer.
     const bumped = await pool.query(`SELECT update_tag FROM wallet_passes WHERE user_id = $1`, [
       uid,
     ]);
     expect(bumped.rows[0].update_tag).toMatch(/^\d{13,}$/);
 
-    // The incremental poll now MUST report the pass as changed.
     const afterChange = await app.inject({
       method: "GET",
       url: `/api/wallet/apple/v1/devices/device-poll/registrations/${PASS_TYPE_IDENTIFIER}?passesUpdatedSince=${lastUpdated}`,
@@ -665,8 +635,7 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(afterChange.json().serialNumbers.sort()).toEqual([serial, otherSerial].sort());
     expect(Number(afterChange.json().lastUpdated)).toBeGreaterThan(Number(lastUpdated));
 
-    // Repeated/concurrent bumps must advance even while the clock remains
-    // behind the tags and all passes must exceed the shared device cursor.
+    // Bumps must advance even while the clock trails the tags.
     const { bumpAllAppleWalletUpdateTags } = await import(
       "../../src/modules/logistics/wallet-passes.js"
     );
@@ -712,8 +681,7 @@ describe("H28 Apple Wallet PassKit", () => {
     });
     expect(unchanged.statusCode).toBe(304);
 
-    // Bump the tag past the device's copy (next full second, so the
-    // second-precision HTTP date comparison can't tie) → full 200 again.
+    // Next full second, so the second-precision HTTP date cannot tie.
     await pool.query(`UPDATE wallet_passes SET update_tag = $2 WHERE id = $1`, [
       pass.rows[0].id,
       String(Date.now() + 1500),
@@ -810,7 +778,7 @@ describe("H28 Apple Wallet PassKit", () => {
     );
     expect(passes.rows.map((r: { status: string }) => r.status)).toEqual(["voided", "active"]);
 
-    // H28 / #896: event-wide bumps include voided passes.
+    // H28, #896
     const { bumpAllAppleWalletUpdateTags } = await import(
       "../../src/modules/logistics/wallet-passes.js"
     );
@@ -1096,8 +1064,7 @@ describe("H28 Google Wallet", () => {
         .cardRowTemplateInfos,
     ).toHaveLength(3);
 
-    // Custom front rows ride on each object and are templated after the
-    // holder fields; overflow past the card's three rows stays in details.
+    // Overflow past three card rows stays in details.
     await pool.query(
       `UPDATE event_config SET pass_front_fields='[{"label":"Table","value":"B12"}]'::jsonb WHERE id=1`,
     );
@@ -1121,8 +1088,7 @@ describe("H28 Google Wallet", () => {
       body: "B12",
     });
 
-    // PATCH must explicitly clear fields removed in the editor; omission
-    // would leave a stale venue/date/image on already saved Google passes.
+    // PATCH must clear removed fields, or saved passes keep stale data.
     await pool.query(
       `UPDATE event_config SET event_starts_at=NULL, event_ends_at=NULL,
          hacking_starts_at=NULL, hacking_ends_at=NULL, venue_name=NULL,
@@ -1467,10 +1433,7 @@ describe("H28 badge rotation syncs both platforms", () => {
     });
     expect(rotate.statusCode).toBe(200);
 
-    // rotateBadge enqueues onto logistics.wallet-sync (a real BullMQ queue,
-    // not executed inline); invoke the processor directly with the voided
-    // ids, same pattern test/logistics/offline-wallet.test.ts uses for
-    // logistics.meal-scans, instead of waiting on worker timing.
+    // The queue job does not run in this process.
     const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
     await processWalletSync({ data: { passIds: [applePassId, googlePassId] } } as never);
 

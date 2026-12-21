@@ -1,9 +1,4 @@
-/**
- * Stable DOM hooks of the judging workspace (H29-H39), rendered as
- * `data-judging-anchor`. A guided tour or a test finds regions and actions
- * through these values, never through classes or copy. Rename one only
- * together with its consumers (`docs/judging-demo.md`).
- */
+/** H29-H39: rename an anchor only together with its consumers (docs/judging-demo.md). */
 export const JUDGING_ANCHORS = {
   room: "room",
   stats: "stats",
@@ -36,7 +31,6 @@ export const JUDGING_ANCHORS = {
 
 export type JudgingAnchor = (typeof JUDGING_ANCHORS)[keyof typeof JUDGING_ANCHORS];
 
-/** Props that mark an element as an anchor; `entryId` tells repeated rows apart. */
 export function judgingAnchor(anchor: JudgingAnchor, entryId?: number) {
   return { "data-judging-anchor": anchor, "data-entry-id": entryId };
 }

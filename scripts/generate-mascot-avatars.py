@@ -41,7 +41,7 @@ def save(image, name):
     image.quantize(256, method=Image.Quantize.FASTOCTREE).save(OUTPUT / name, optimize=True)
 
 
-# Remove the original portrait's blue matte, including blue antialiasing at edges.
+# The original portrait's blue matte includes blue antialiasing at the edges.
 original = Image.open(ROOT / "apps/web/public/onboarding/emilia-portrait.png").convert("RGBA")
 matte = original.getpixel((0, 0))[:3]
 pixels = []
@@ -92,7 +92,6 @@ for name, bounds, face in ARTWORK:
             lean = degrees if frame == "right" else -degrees
             before = art.size
             art = art.rotate(lean, resample=Image.Resampling.BICUBIC, expand=True)
-            # PIL turns counterclockwise about the center; follow the face through it.
             turn = math.radians(lean)
             dx = (face_x - 0.5) * before[0]
             dy = (face_y - 0.5) * before[1]

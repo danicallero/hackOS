@@ -270,7 +270,7 @@ export function WalletRuntimeEditor({
   }, [operation?.id, operation?.queued, t]);
   const report = (err: unknown) =>
     toast.error(apiErrorText(err, t, t("walletOperationError")), t("toastWalletSettings"));
-  // H28: the Wallet category owns one Save; artwork and delivery retain their distinct lifecycle.
+  // H28: the Wallet category owns one Save; artwork and delivery keep their own lifecycle.
   useEffect(() => {
     onDirtyChange(dirty);
     registerSave(

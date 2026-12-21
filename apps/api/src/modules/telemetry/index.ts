@@ -9,9 +9,8 @@ import {
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 
 /**
- * Browser refetch-storm observations (H38, H41-H42, #544). The enums are the
- * ingestion contract: they keep labels bounded and deliberately exclude
- * account ids, full URLs, user agents, project/team ids and arbitrary text.
+ * H38, H41-H42, #544: the enums bound label cardinality and exclude ids, URLs, user agents and free
+ * text.
  */
 export const browserRefetchStormBody = z.object({
   surface: z.enum(["participant-queue", "judging", "logistics", "public-tv", "content"]),

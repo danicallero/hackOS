@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ResetJudgingDataTab } from "./reset-judging-data-tab";
 
-// H53: the event-wide reset is one confirmation gated by the typed phrase.
+// H53
 
 const api = vi.hoisted(() => ({ post: vi.fn() }));
 vi.mock("@/lib/api", async (importOriginal) => ({

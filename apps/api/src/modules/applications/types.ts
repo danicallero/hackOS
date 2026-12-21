@@ -1,12 +1,6 @@
 import type { FormSection, TemplateField } from "./schemas.js";
 
-/**
- * Applications domain service (H11-H15, H27, H56). Holds the state-machine
- * transitions (plan/07 §3: draft -> review -> accepted|rejected; accepted ->
- * confirmed|declined|expired), the sensitive-data privacy semantics (H12)
- * and the confirm/decline/expire mechanics shared by the three confirmation
- * routes (H15) and the expirer worker (plan/07 §5.2).
- */
+/** Applications domain (H11-H15, H27, H56; state machine plan/07 §3, expirer §5.2). */
 
 export interface ApplicationRow {
   id: number;
@@ -24,7 +18,7 @@ export interface ApplicationRow {
   confirmation_window_hours: number;
   ask_shirt_size: boolean;
   ask_food_intolerances: boolean;
-  /** H11: new submissions join the waitlist instead of applying for a place. */
+  /** H11 */
   waitlist_enabled: boolean;
   created_at: Date;
 }
@@ -45,7 +39,7 @@ export interface ResponseRow {
   rejection_reason: string | null;
   submitted_at: Date | null;
   allow_resubmit_after_close: boolean;
-  /** H14: sending this internal rejection returns the response as a draft. */
+  /** H14 */
   return_on_send: boolean;
   auto_accept_on_resubmit: boolean;
   can_delete_draft?: boolean;

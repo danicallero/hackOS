@@ -3,19 +3,8 @@ import { config } from "../../config.js";
 import { emailTemplateExists, translateEmail } from "../../lib/i18n.js";
 
 /**
- * Email template registry (H52). Every outbox row for channel=email carries
- * `payload = { template: string, vars?: Record<string, unknown>, subject?,
- * body? }`. Other modules enqueue by naming a template + vars; they never
- * build HTML themselves. Templates live as i18next resources in
- * packages/shared/locales/*\/email.json, keyed by name under `mail.`/
- * `push.`, each with subject/body (or title/body) per language (en | es |
- * gl — H7 i18n). `payload.vars.language` is NOT the source of truth: the
- * dispatcher always resolves language from `users.language`, falling back
- * to "en" (plan/07 §2 i18n).
- *
- * Unknown template names fall back to `generic`, which renders the caller's
- * payload.subject/payload.body. Without either, the dispatcher parks the row
- * (`hasRenderableContent`).
+ * H52. `payload.vars` never chooses the language: it is `payload.language` when set, else
+ * `users.language`, else "en" (plan/07 §2).
  */
 
 export type { Language };
@@ -45,12 +34,10 @@ function escapeHtml(str: string): string {
     .replace(/"/g, "&quot;");
 }
 
-/** Where recipients write to: the configured Reply-To, else the organizers' address. */
 function contactEmail(): string {
   return config.MAIL_REPLY_TO || "hackudc@gpul.org";
 }
 
-/** The automated-message footer in `language`, shared by the HTML and plain-text parts. */
 export function renderEmailFooter(language: Language): string {
   return translateEmail("mail.footer", language, { contactEmail: contactEmail() });
 }
@@ -109,7 +96,6 @@ function headerMarkup(): string {
                 <!--<![endif]-->`;
 }
 
-/** First ~140 chars of the plain-text body, shown by inbox clients next to the subject. */
 function derivePreheader(plainText: string): string {
   const flat = plainText.replace(/\s+/g, " ").trim();
   return flat.length > 140 ? `${flat.slice(0, 139)}…` : flat;
@@ -192,7 +178,7 @@ function brandWrapHtml(
 </html>`;
 }
 
-// A whole line that is exactly a bare URL, or a [Label](url) markdown link.
+// A whole line that is a bare URL or a [Label](url) link.
 const BARE_URL_LINE = /^(https?:\/\/\S+)$/;
 const LABELED_LINK_LINE = /^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/;
 
@@ -212,19 +198,13 @@ function ctaButton(url: string, label: string): string {
 </table>`;
 }
 
-// A line that is only a short numeric code (security PIN) reads as a code, not a sentence.
 const CODE_LINE = /^\d{4,8}$/;
 
 function codeBlock(code: string): string {
   return `<p style="margin:4px 0 24px;"><span class="email-code" style="display:inline-block;padding:14px 20px;border:1px solid ${EMAIL_HAIRLINE};border-radius:${EMAIL_BUTTON_RADIUS}px;font-family:${EMAIL_MONO_FONT_STACK};font-size:28px;line-height:1;font-weight:600;letter-spacing:0.28em;color:${EMAIL_INK};">${escapeHtml(code)}</span></p>`;
 }
 
-/**
- * Renders the plain-text body to email-safe HTML. Paragraphs are split on blank
- * lines. A line that is a bare URL or a `[Label](url)` markdown link becomes a
- * tappable CTA button (raw wrapping URLs looked terrible on phones); everything
- * else is escaped text with `<br/>` for soft line breaks.
- */
+/** URL lines become buttons because wrapped raw URLs are unreadable on phones. */
 type WalletLinks = {
   appleUrl: unknown;
   googleUrl: unknown;
@@ -315,7 +295,6 @@ function renderBodyHtml(text: string, wallet?: WalletLinks): string {
     .join("\n");
 }
 
-/** Strips `[Label](url)` markdown links to `Label: url` for the plain-text part. */
 function bodyToPlainText(text: string): string {
   return text.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1: $2");
 }
@@ -323,25 +302,15 @@ function bodyToPlainText(text: string): string {
 export interface EmailPayload {
   template?: string;
   vars?: Record<string, unknown>;
-  /** Only consulted by the `generic` fallback when no registered template matches. */
+  /** Only used by the `generic` fallback. */
   subject?: string;
   body?: string;
-  /**
-   * Destination override (H1/H10 flows). When set, email is delivered here
-   * instead of users.email, such as an invite to an address not yet linked to
-   * the user row. Ignored by non-email channels.
-   */
+  /** H1/H10: e.g. an invite to an address not yet on the user row. Email only. */
   recipient?: string;
-  /**
-   * Language override. When set, wins over users.language for THIS message —
-   * useful when the user row's language isn't the right one for the flow
-   * (e.g. an invite before the recipient has chosen a language). Unsupported
-   * values fall back to en, same as users.language.
-   */
+  /** Wins over users.language, e.g. an invite before the recipient chose one. */
   language?: string;
 }
 
-/** True when the channel has a registered template or caller-written text to send. */
 export function hasRenderableContent(payload: EmailPayload, channel: "email" | "push"): boolean {
   if (typeof payload.subject === "string" || typeof payload.body === "string") return true;
   const { template } = payload;
@@ -399,7 +368,7 @@ function eventReminderWallet(payload: EmailPayload, language: Language): WalletL
   };
 }
 
-/** Renders subject/html/text for a template + language. Never throws — unknown template = generic. */
+/** Never throws: an unknown template renders as generic. */
 export function renderEmailTemplate(payload: EmailPayload, language: Language): RenderedEmail {
   const templateName = resolveTemplateName(payload, language);
   const vars: Record<string, unknown> = {
@@ -434,7 +403,7 @@ export function renderEmailTemplate(payload: EmailPayload, language: Language): 
   return { subject, html, text };
 }
 
-/** Uses action-first push copy when defined, otherwise preserves the email rendering. */
+/** Falls back to the email rendering. */
 export function renderPushTemplate(payload: EmailPayload, language: Language): RenderedPush {
   const exists =
     payload.template && emailTemplateExists(`push.${payload.template}.title`, language);

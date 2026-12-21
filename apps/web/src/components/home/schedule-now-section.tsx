@@ -17,7 +17,7 @@ import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, resolveScheduleText } from "@/lib/logistics";
 import { cn } from "@/lib/utils";
 
-/** H47: the viewer's own program feed, kept live for Home. */
+/** H47 */
 export function useViewerSchedule() {
   return useLiveQuery(
     logisticsApi.viewerSchedule,
@@ -51,7 +51,7 @@ function ScheduleRows({ items, live = false }: { items: PublicScheduleItem[]; li
   );
 }
 
-/** H47: what is happening now and what comes next, with the program's own rows. */
+/** H47 */
 export function ScheduleNowSection({
   schedule,
 }: {

@@ -267,7 +267,6 @@ describe("batch application export (H56)", () => {
       expect(renamed.statusCode, renamed.body).toBe(200);
     }
 
-    // Exercise the fallback for a response that has only the snapshot key.
     await pool.query(
       "UPDATE application_responses SET responses = responses - 'studies' - 'degree_name' WHERE id = $1",
       [oldResponse],
@@ -380,7 +379,7 @@ describe("batch application export (H56)", () => {
     );
     await createResponse(applicant, applicationId, {
       status: "accepted",
-      // Numeric strings are accepted for legacy rows as well as numeric picker values.
+      // Legacy rows store numeric answers as strings.
       responses: { university: String(universityId), degree: degreeId },
     });
 
@@ -501,7 +500,6 @@ describe("batch application export (H56)", () => {
       ].sort(),
     );
 
-    // The CSV is deflated; uploads are stored instead of re-compressed.
     const methods = await readZipMethods(all.rawPayload);
     for (const [name, method] of Object.entries(methods)) {
       expect(method, name).toBe(name === "applications.csv" ? 8 : 0);

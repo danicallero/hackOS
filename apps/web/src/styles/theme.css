@@ -22,7 +22,7 @@
 }
 
 :root {
-  /* Edition palette. Components consume the semantic aliases below. */
+  /* Components consume the semantic aliases below, not these. */
   --brand-ink: #030846;
   --brand-red: #bf2100;
   --brand-blue: #a3d5ff;
@@ -41,8 +41,7 @@
   --brand-display: "Arvo", Georgia, "Times New Roman", serif;
   --brand-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  /* Geometry stays compact for event operations. Brand actions (primary, secondary,
-     destructive) are pills; every control in a toolbar uses the control radius. */
+  /* Brand actions are pills; toolbar controls use the control radius. */
   --radius: 0.5rem;
   --space-related: 0.5rem;
   --space-within-section: 1rem;
@@ -82,8 +81,7 @@
   --z-toast: 100;
   /* Hero wash of a record with no colour of its own. */
   --hero-default: #007aff;
-  /* Elevation ladder (H72, H55; docs/design-web.md § Elevation ladder): light layers step darker
-     and carry a shadow; the contact shadow keeps the edge crisp on any tint. */
+  /* H72, H55, docs/design-web.md § Elevation ladder: the contact shadow keeps the edge crisp on any tint. */
   --hackos-shadow-floating:
     0 1px 2px color-mix(in srgb, var(--brand-ink) 10%, transparent),
     0 4px 12px color-mix(in srgb, var(--brand-ink) 14%, transparent);
@@ -106,10 +104,8 @@
   --font-size-meta: 0.8125rem;
   --line-height-meta: 1.125rem;
 
-  /* Elevation ladder. Light: the canvas is the brightest layer and each step up
-     is a deeper blue-grey tint of the brand, never a darker neutral. Dark flips
-     it: each step up is lighter. A fill that must stand apart from its
-     container (chip, table header, track) is --surface-inset. */
+  /* Elevation ladder: steps are brand blue-greys, never neutrals. --surface-inset is for
+     fills that must stand apart from their container. */
   --surface-canvas: var(--brand-cream);
   --surface-1: #e7eff7;
   --surface-2: #e0eaf5;

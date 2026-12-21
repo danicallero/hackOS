@@ -1,6 +1,6 @@
 import { afterEach, expect } from "vitest";
 
-/** Mailpit REST assertions use the same isolated inbox as the SMTP target (H52). */
+/** H52 */
 export const MAILPIT_BASE = process.env.TEST_MAILPIT_URL ?? "http://localhost:8025";
 
 export interface MailpitMessageSummary {

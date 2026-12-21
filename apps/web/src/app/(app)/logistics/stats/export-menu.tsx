@@ -14,23 +14,19 @@ import {
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 
-/** H27: the page's one Export, holding every export the reader may run. */
+/** H27 */
 export function StatsExportMenu({
   statistics,
   attendance,
   compact,
 }: {
-  /** The aggregated statistics export (`exports:run`). */
   statistics: boolean;
-  /** The after phase's attendance and staff scan CSVs. */
   attendance: boolean;
-  /** An icon trigger for narrow headers. */
   compact: boolean;
 }) {
   const { t } = useLocale();
   const [panelOpen, setPanelOpen] = useState(false);
   if (!statistics && !attendance) return null;
-  // With one export the button opens it directly; with two it opens the menu.
   const open = attendance ? undefined : () => setPanelOpen(true);
   const trigger = compact ? (
     <IconButton variant="outline" label={t("export")} onClick={open}>

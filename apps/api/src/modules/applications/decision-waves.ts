@@ -168,9 +168,8 @@ export async function placeInDecisionWave(
 }
 
 /**
- * H14: discard the active wave when nothing is pending in it. The previous wave
- * with pending decisions becomes active again and the wave number is released
- * for the next "new wave" (never below a number already used by a sent decision).
+ * H14: the wave number is released for the next new wave, never below one already used by a sent
+ * decision.
  */
 export async function deleteDecisionWave(
   actorId: number,
@@ -210,7 +209,7 @@ export async function deleteDecisionWave(
       applicationId,
       fallback.wave,
     ]);
-    // Release the number: the counter only needs to cover waves still referenced.
+    // The counter only needs to cover waves still referenced.
     await client.query(
       `UPDATE applications SET last_decision_wave = GREATEST(
            active_decision_wave,

@@ -29,6 +29,7 @@ import {
   translateAnnouncement,
 } from "@/lib/announcements-admin";
 import { useLocale } from "@/lib/i18n";
+import { useRead } from "@/lib/use-read";
 import { colors, type } from "@/theme";
 
 function channelLabel(channel: AnnouncementChannel, t: ReturnType<typeof useLocale>["t"]): string {
@@ -69,11 +70,7 @@ function targetingLabel(mode: TargetingMode, t: ReturnType<typeof useLocale>["t"
 
 export { announcementToForm } from "@hackos/shared/announcement-form";
 
-/**
- * Admin create/edit form (H50, DELTA 0601) — same field set and validation
- * as the web app's AnnouncementFormModal, not a reduced mobile form (mirrors
- * ScheduleFormModal's own precedent for this app).
- */
+/** H50, DELTA 0601: same field set and validation as the web AnnouncementFormModal. */
 export function AnnouncementFormModal({
   visible,
   onClose,
@@ -86,7 +83,6 @@ export function AnnouncementFormModal({
   visible: boolean;
   onClose: () => void;
   placeholder?: ReactNode;
-  /** Present when editing; omit for create. */
   initial?: AnnouncementInput;
   initialRecipients?: AnnouncementRecipient[];
   announcementId?: number;
@@ -158,20 +154,7 @@ export function AnnouncementFormModal({
     setError(null);
   }, [ready]);
 
-  useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    void fetchTranslateAvailability()
-      .then((available) => {
-        if (!cancelled) setTranslateAvailable(available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible]);
+  const translateRead = useRead(visible ? fetchTranslateAvailability : null, setTranslateAvailable);
 
   useEffect(() => {
     void targetingAttempt;
@@ -197,12 +180,7 @@ export function AnnouncementFormModal({
     };
   }, [targetingAttempt, visible]);
 
-  /**
-   * Staff can write the primary content in whichever of the three languages
-   * comes naturally — this picks the first non-empty language as the source
-   * and fills every still-empty one from it, never overwriting a field
-   * someone already typed into.
-   */
+  /** Never overwrites a field someone already typed into. */
   async function autoTranslate() {
     const content: Record<AnnouncementLanguage, { title: string; body: string }> = {
       es: { title: values.title, body: values.body },
@@ -315,6 +293,9 @@ export function AnnouncementFormModal({
       saveDisabled={Boolean(destinationProblem)}
       title={announcementId ? t("announcementEdit") : t("announcementAdd")}
     >
+      {translateRead.error ? (
+        <RequestFeedback error={translateRead.error} onRetry={translateRead.retry} />
+      ) : null}
       {targetingLoading ? <RequestFeedback loading compact /> : null}
       {targetingError ? (
         <RequestFeedback
@@ -741,7 +722,7 @@ export function AnnouncementFormModal({
   );
 }
 
-/** Specific-recipient picker — a recipient must be a real account, so there is no typed-name option. */
+/** A recipient must be a real account, so there is no typed-name option. */
 function RecipientsField({
   recipients,
   onChange,

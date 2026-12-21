@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useLocale } from "@/lib/i18n";
 
-/** Legal links closing every public surface; same container and type as `PublicTopBar`. A `mascot` stands on the footer's top line. */
+/** A `mascot` stands on the footer's top line. */
 export function PublicFooter({ mascot }: { mascot?: ReactNode }) {
   const { t } = useLocale();
   return (

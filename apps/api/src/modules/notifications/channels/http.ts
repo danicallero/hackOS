@@ -1,4 +1,3 @@
-/** Shared HTTP response validation for outbound channel adapters. */
 export async function assertOkResponse(res: Response, label: string): Promise<void> {
   if (!res.ok) {
     // Provider bodies can echo recipients, message fragments, or request

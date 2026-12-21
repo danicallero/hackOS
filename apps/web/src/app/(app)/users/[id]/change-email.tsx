@@ -16,7 +16,7 @@ import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { UserDetail } from "@/lib/types";
 
-/** H7: staff replace a person's sign-in email; a rare action, so it lives in the record menu. */
+/** H7 */
 export function useChangeEmail(
   user: UserDetail | null | undefined,
   onChanged: () => Promise<unknown>,

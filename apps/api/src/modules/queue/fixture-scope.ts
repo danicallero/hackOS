@@ -10,9 +10,8 @@ import {
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 
 /**
- * Multi-edition guard for by-id queue resources (H8): a row of another
- * edition than the viewed one answers 404 exactly like a missing row. A row
- * that does not exist at all is left to the caller's own verdict.
+ * H8: a row of another edition answers 404 exactly like a missing row, which is left to
+ * the caller's own verdict.
  */
 async function assertInViewedEdition(
   client: Queryable,
@@ -61,7 +60,6 @@ async function assertEnterpriseMatchesGroup(
   }
 }
 
-/** One set-based inspection for every serving room, without a query per room. */
 async function assertRoomsMatchGroup(
   client: Queryable,
   queueGroupId: number,
@@ -82,11 +80,7 @@ async function assertRoomsMatchGroup(
   }
 }
 
-/**
- * Resolve the marker for a complete queue group, including every entry's
- * repo marker. Queue transitions lock their entry/group before calling this;
- * keeping this check on that same client makes the boundary transaction-safe.
- */
+/** Takes the caller's client so the boundary holds inside its transaction. */
 export async function queueGroupFixtureMarker(
   client: Queryable,
   queueGroupId: number,
@@ -112,9 +106,8 @@ export async function queueGroupFixtureMarker(
     [queueGroupId],
   );
   const marker = rows[0];
-  // A queue group without a membership row is malformed, just like a group
-  // id that was deleted. Never let either case fall through to the real
-  // marker (`false`) — callers that carry queue payloads must fail closed.
+  // A group without a membership row is malformed; it must never read as the real marker
+  // (`false`).
   if (!marker) return null;
   if (marker.has_entry_marker_mismatch || (marker.has_synthetic && marker.has_real)) {
     throw mismatchedQueueGraph("Queue fixture markers must match", queueGroupId);
@@ -126,7 +119,6 @@ export async function queueGroupFixtureMarker(
   return marker.has_synthetic;
 }
 
-/** Read complete fixture markers for multiple groups, failing each inconsistent graph closed. */
 export async function queueGroupFixtureMarkers(
   client: Queryable,
   groupIds: readonly number[],
@@ -211,13 +203,8 @@ export type QueueChallengeFixtureScope = {
 };
 
 /**
- * Resolve a challenge's complete queue scope for challenge-only reads.
- *
- * Managed challenges must have one queue-group membership. If malformed data
- * reaches the database, callers must not silently fall back to challenge-only
- * filtering because that can expose a partial or mixed
- * queue. The group marker also validates every member challenge, enterprise,
- * and queued repository before the read proceeds.
+ * Malformed data must not fall back to challenge-only filtering, which could expose a
+ * partial or mixed queue.
  */
 async function resolveQueueChallengeScope(
   client: Queryable,
@@ -259,7 +246,6 @@ async function resolveQueueChallengeScope(
   };
 }
 
-/** Require a caller-supplied fixture marker to match the complete challenge scope. */
 export async function assertQueueChallengeReadScope(
   client: Queryable,
   challengeId: number,
@@ -308,11 +294,7 @@ async function assertRepoFixtureGraph(client: Queryable, repoId: number): Promis
 
 type ActorMarkerHint = boolean | Promise<boolean>;
 
-/**
- * The actor's synthetic marker as an already-started promise. Callers that
- * hold a request-scoped read pass it as `hint`; otherwise one read is issued
- * here and shared by every check in the assert (previously one per check).
- */
+/** One actor read shared by every check in an assert. */
 function actorMarker(
   client: Queryable,
   actorId: number,
@@ -323,19 +305,13 @@ function actorMarker(
   return marker;
 }
 
-/**
- * Assert an entry and its complete queue graph are in the actor's marker scope.
- * `actorIsSyntheticHint` lets a request-scoped caller reuse one actor read.
- */
 export async function assertQueueEntryScope(
   client: Queryable,
   actorId: number,
   entryId: number,
   actorIsSyntheticHint?: ActorMarkerHint,
 ): Promise<boolean> {
-  // One read serves both the entry-side fixture verdict and the queue-group
-  // lookup (they were two reads of the same row). Order of verdicts is kept:
-  // entry marker mismatch, actor side, missing group scope, group graph.
+  // Verdict order: entry marker mismatch, actor side, missing group scope, group graph.
   const { rows } = await client.query<{
     challenge_is_test_account: boolean;
     repo_is_test_account: boolean;
@@ -381,7 +357,6 @@ export async function assertQueueEntryScope(
   return actorIsSynthetic;
 }
 
-/** Assert a room's actor marker and every served queue group marker agree. */
 export async function assertQueueRoomScope(
   client: Queryable,
   actorId: number,
@@ -428,7 +403,6 @@ export async function assertQueueRoomScope(
   return actorIsSynthetic;
 }
 
-/** Assert a queue group, including all queued repos, is in actor scope. */
 export async function assertQueueGroupScope(
   client: Queryable,
   actorId: number,
@@ -451,7 +425,6 @@ export async function assertQueueGroupScope(
   return actorIsSynthetic;
 }
 
-/** Assert a challenge and its queue group are in actor scope. */
 export async function assertQueueChallengeScope(
   client: Queryable,
   actorId: number,
@@ -476,7 +449,6 @@ export async function assertQueueChallengeScope(
   return actorIsSynthetic;
 }
 
-/** Assert a repo and every queue entry referencing it are in actor scope. */
 export async function assertQueueRepoScope(
   client: Queryable,
   actorId: number,
@@ -523,7 +495,6 @@ export async function assertQueueRepoScope(
   return actorIsSynthetic;
 }
 
-/** Validate many repo graphs with the same verdicts as assertQueueRepoScope, in input order. */
 export async function assertQueueRepoScopes(
   client: Queryable,
   actorId: number,

@@ -4,7 +4,7 @@ import { pool } from "../../src/db/pool.js";
 import { createApplication } from "../applications/fixtures.js";
 import { asUser, createRole, createUser, useTestApp } from "../helpers.js";
 
-/** Multi-edition statistics (H27): application scopes follow the viewed edition. */
+/** H27 */
 
 const getApp = useTestApp();
 

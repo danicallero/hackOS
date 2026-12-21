@@ -5,12 +5,7 @@ import { createUser, truncateAll } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 import { googleProviderFetch, stubGoogleProvider } from "./google-provider-fixtures.js";
 
-/**
- * H28. Wallet operation delivery: eligibility is rechecked per pass, Apple
- * devices are pushed and pruned, Google alerts and refreshes go through the
- * provider API, and failures retry with backoff. Only Apple's and Google's
- * network edges are stubbed; the database is real.
- */
+/** H28 */
 
 const applePush = vi.hoisted(() => ({ outcomes: new Map<string, "gone" | "fail">() }));
 vi.mock("../../src/modules/logistics/apple-push.js", async (importOriginal) => {

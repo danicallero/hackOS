@@ -2,7 +2,7 @@ import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
-/** A company's row or record logo, with initials when none exists (H44). */
+/** H44 */
 export function CompanyMark({
   name,
   logoUrl,

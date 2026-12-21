@@ -11,11 +11,7 @@ import { useLocale } from "@/lib/i18n";
 import type { QueueSearchResult } from "@/lib/queue";
 import { entryLabel } from "./helpers";
 
-/**
- * H37 search-as-you-type. Each hit offers the two "add" actions from the story:
- * move to the top of the queue, or drop straight into the waiting room. Both
- * only ever MOVE the existing queue entry (never create a second evaluation).
- */
+/** H37: both actions move the existing entry, never creating a second evaluation. */
 export function TeamSearch({
   query,
   results,

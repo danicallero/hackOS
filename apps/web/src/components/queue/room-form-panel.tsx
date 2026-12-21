@@ -1,7 +1,6 @@
 "use client";
 
-// Focused room editor (H29, H46). The list owns quick edits; this panel owns
-// creation and detailed assignment controls.
+// H29, H46.
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";

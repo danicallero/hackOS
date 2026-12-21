@@ -20,7 +20,7 @@ const requireSharedChallenges: preHandlerHookHandler = async (request) => {
   }
 };
 
-/** H71: an explicit projection, so criteria, judging and operational columns can never leak through it. */
+/** H71: explicit projection so criteria, judging and operational columns cannot leak. */
 async function listOtherCompanyChallenges(userId: number) {
   const { rows } = await pool.query(
     `SELECT c.id, ent.id AS "enterpriseId", ent.name AS "enterpriseName", c.title, c.title_i18n,

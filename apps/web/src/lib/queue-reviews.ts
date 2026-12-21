@@ -35,7 +35,7 @@ export interface ReviewFilters {
 
 export const REVIEWS_PAGE_SIZE = 25;
 
-/** Query params shared by the list and the CSV export; empty filters are left out. */
+/** Shared by the list and the CSV export so both filter alike. */
 export function reviewFilterParams(filters: ReviewFilters): Record<string, string> {
   const params: Record<string, string> = {};
   for (const key of ["queueGroupId", "challengeId", "roomId", "judgeId", "status", "q"] as const) {

@@ -29,6 +29,7 @@ import { useMeContext } from "@/lib/me-context";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { showFailure } from "@/lib/show-failure";
 import type { StandSummary, StandTag } from "@/lib/stands";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { canManageStands } from "@/lib/tabs";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
 import { colors, type } from "@/theme";
@@ -38,14 +39,7 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 const CODE_FONT = Platform.select({ ios: "Menlo", default: "monospace" });
 const TAG_ICON = 32;
 
-/**
- * #935: one company's tags, pushed from Company tags. Scanning is turned on
- * or off here; "Link tag" reads an NFC tag or wristband at once (R008); a
- * tag is removed by swiping its row (or the VoiceOver/TalkBack action) after
- * a native confirmation. QR codes are generated and printed from the web.
- * Reads the staff list (`GET /api/enterprises/stands`), which carries the
- * scannable flag and every tag, so returning to the list shows the same data.
- */
+/** #935, R008: reads the staff list, so returning to it shows the same data. */
 export function StandDetailScreen() {
   const readable = useParticipantLayout("list");
   useColorScheme();
@@ -96,7 +90,6 @@ export function StandDetailScreen() {
     navigation.setOptions({ title });
   }, [navigation, title]);
 
-  /** Optimistic: flips at once and rolls back with an alert on failure. */
   async function setScannable(scannable: boolean) {
     if (!stand || scanBusy) return;
     const previous = stand.scannable;
@@ -296,16 +289,13 @@ function TagSection({
   );
 }
 
-/**
- * Swiping reveals Remove (full opacity from the first pixel, like the badge
- * row on a person); the tag is removed only after the confirmation.
- */
 function TagRow({ tag, busy, onRemove }: { tag: StandTag; busy: boolean; onRemove: () => void }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const { t } = useLocale();
   const removeLabel = t("standsRemoveTagFor", { code: tag.label ?? tag.code });
   return (
     <Swipeable
+      {...swipeGestureProps()}
       enabled={!busy}
       overshootRight={false}
       rightThreshold={40}

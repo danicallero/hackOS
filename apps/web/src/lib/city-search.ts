@@ -1,14 +1,8 @@
 import { canonicalCityAnswer } from "@hackos/shared/places";
 import { normalizeSearchText } from "@/lib/search-text";
 
-// City suggestions for CityPicker, fastest source first:
-//   1. a bundled index of ~1.2k Spanish places (data/cities.json, built by
-//      scripts/build-city-data.mjs) that answers instantly and offline;
-//   2. Photon (OpenStreetMap) when the index has no match;
-//   3. Open-Meteo geocoding when Photon fails or has nothing.
-// Only complete city/province/country records are suggested, in the canonical
-// spelling the API stores (@hackos/shared/places: "España", "Cataluña"), and
-// no third-party identifier is ever persisted.
+// Sources in order: bundled index (scripts/build-city-data.mjs), Photon, Open-Meteo.
+// No third-party identifier is ever persisted.
 
 export interface CityValue {
   city: string;
@@ -86,7 +80,7 @@ function countryName(code: string, language: string) {
   }
 }
 
-/** Instant suggestions from the bundled index. Rows are sorted by population. */
+/** Rows are sorted by population. */
 async function searchLocalCities(query: string, language: string): Promise<CityValue[]> {
   const [name, ...rest] = query.split(",");
   const needle = normalizeSearchText(name ?? "")
@@ -124,7 +118,7 @@ interface PhotonFeature {
 }
 
 async function fetchJson<T>(url: string, signal: AbortSignal): Promise<T> {
-  // Own timeout instead of AbortSignal.any (unavailable in Safari < 17.4).
+  // AbortSignal.any is unavailable in Safari < 17.4.
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REMOTE_TIMEOUT_MS);
   const forward = () => controller.abort();
@@ -187,9 +181,8 @@ const dedupe = (cities: CityValue[]) => {
 };
 
 /**
- * Local matches first; the live geocoders are only asked when the bundled
- * index knows nothing. `failed` is true only when every source that was
- * tried errored, so "no results" and "service down" stay distinguishable.
+ * `failed` only when every source tried errored, so "no results" and "service down"
+ * stay distinct.
  */
 export async function searchCities(
   query: string,

@@ -149,7 +149,6 @@ const TAG_RULES: readonly TagRule[] = [
   ["live-activities", underPrefix("/api/live-activities")],
 ];
 
-/** OpenAPI tag for a route template; the first matching rule wins. */
 function docsTagFor(url: string): DocsTag {
   return TAG_RULES.find(([, matches]) => matches(url))?.[0] ?? "api";
 }
@@ -373,7 +372,6 @@ function withAuthDocs(openapiObject: Record<string, unknown>): Record<string, un
   return openapiObject;
 }
 
-/** Serve the generated OpenAPI document and Swagger UI at /documentation. */
 /** `version` is read by the caller: `package.json` is a different relative path from `src/` and from the bundled `dist/`. */
 export async function registerApiDocs(app: FastifyInstance, version: string): Promise<void> {
   await app.register(swagger, {

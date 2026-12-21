@@ -221,10 +221,9 @@ default directory before legacy copies are removed; if several files exist,
 the newer one wins. The roster
 is intentionally removed only by `wipeAttendanceRoster()`, which deletes
 every table, removes any residual legacy cache copy, and retires the roster
-key. It is called from
-`components/account-screen.tsx`'s sign-out handler and the
-`storage-screen.tsx` "Storage" → "Clear cache" action
-(`lib/storage-usage.ts`'s `clearAllCaches`, operators only), and a fresh
+key. Every sign-out path
+calls it (`lib/storage-usage.ts`), a failed wipe is retried at the next launch,
+and so does "Storage" → "Clear cache" (operators only). A fresh
 `GET /api/scanner/snapshot` fully reconstructs it on next sign-in. Since
 encrypting `name`/`surname`/`email` rules out pushing search into SQL,
 `listScannerPeople` decrypts the (event-sized) roster once per call and

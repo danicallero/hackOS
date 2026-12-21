@@ -80,8 +80,7 @@ describe("public content catalog (H48, H49)", () => {
       `INSERT INTO users (email, email_verified) VALUES ('sponsor-hidden@test.local', true) RETURNING id`,
     );
 
-    // Enterprises are revealed by their OWN visibility window (H45), not by
-    // owning a published challenge.
+    // H45
     const entA = await pool.query(
       `INSERT INTO enterprises (name, logo_url, website, priority, visibility, available_from)
        VALUES ($1, $2, $3, 1, 'visible', now() - interval '1 hour') RETURNING id`,
@@ -96,8 +95,7 @@ describe("public content catalog (H48, H49)", () => {
       `INSERT INTO enterprises (name, logo_url) VALUES ($1, $2) RETURNING id`,
       ["Hidden Corp", "https://cdn.test/hidden.png"],
     );
-    // Visible with a future reveal trigger stays visible; the trigger only
-    // flips hidden rows when it matures.
+    // The trigger only flips hidden rows.
     await pool.query(
       `INSERT INTO enterprises (name, logo_url, visibility, available_from)
        VALUES ('Future Corp', 'https://cdn.test/future.png', 'visible', now() + interval '2 hours')`,

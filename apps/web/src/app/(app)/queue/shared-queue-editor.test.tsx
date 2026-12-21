@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SharedQueueEditor } from "./shared-queue-editor";
 
-// H46: a shared queue is created from one panel, its merged form following the chosen challenges.
+// H46
 
 const queue = vi.hoisted(() => ({
   previewQueueGroupMerge: vi.fn(),

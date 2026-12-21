@@ -23,7 +23,7 @@ const config = ts.getParsedCommandLineOfConfigFile(
 const program = ts.createProgram(files, { ...config?.options, noEmit: true });
 const checker = program.getTypeChecker();
 
-/** Every exported component's props: name to whether a caller must pass it. */
+/** Prop name to whether a caller must pass it. */
 const components = new Map<string, Map<string, boolean>>();
 for (const file of files) {
   const source = program.getSourceFile(file);
@@ -50,7 +50,6 @@ for (const file of files) {
   }
 }
 
-/** Rows that stand for a member of a prop's value, or for passed-through attributes. */
 const NOT_A_PROP = /[.…]|\[\]/;
 
 /** "PageRow href / title" documents `href` and `title` of `PageRow`. */

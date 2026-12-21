@@ -19,9 +19,9 @@ test("updates tab text during client-side navigation", async ({ page }) => {
   await page.goto("/login");
   const original = await page.getByRole("heading", { level: 1 }).innerText();
   await expect(page).toHaveTitle(`${original} | hackOS`);
-  // Streamed metadata owns the one <title>; mutate it only once it exists (#1479).
+  // Streamed metadata owns the one <title>, so mutate only once it exists (#1479).
   await expect(page.locator("title")).toHaveCount(1);
-  // H49/H55: reproduce metadata resolving after the client screen has mounted.
+  // H49/H55: metadata resolving after the client screen has mounted.
   await page.evaluate(() => {
     document.title = "hackOS — Hackathon management";
   });

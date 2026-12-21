@@ -13,7 +13,6 @@ import {
 } from "@/lib/storage-usage";
 import { isOperator } from "@/lib/tabs";
 
-/** Device-storage controls. Staff metrics live on the separate Statistics page. */
 export default function StorageScreen() {
   const { t } = useLocale();
   const { me, loading, error, refetch } = useMeContext();

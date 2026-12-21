@@ -11,16 +11,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/**
- * H8/H53/H54: anonymization must collapse the departing identity's own role
- * assignments to visible-only. The repo owner's explicit direction: keep the
- * coarse fact "was Staff" for reporting, never a hidden operational role's
- * name (e.g. a "Door Operator" role). The users row (and therefore every
- * user_roles row, via ON DELETE CASCADE) is fully removed by anonymization —
- * see apps/api/test/exports/deletion.test.ts — so the only place this
- * distinction can outlive the transaction is the permanent
- * anonymous_participants audit trail.
- */
+/** H8, H53, H54: hidden operational role names must not survive anonymization. */
 
 const getApp = useTestApp();
 let app: App;
@@ -40,7 +31,6 @@ describe("anonymization strips non-visible role assignments (H8, H53, H54)", () 
     await assignRole(target, visibleRole);
     await assignRole(target, hiddenRole);
 
-    // Force eligibility to "anonymize" (operational history via check_in_logs).
     await pool.query(`UPDATE users SET badge_id = 'B-ANON-ROLES' WHERE id = $1`, [target]);
     await pool.query(
       `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-ANON-ROLES', $2)`,
@@ -58,9 +48,6 @@ describe("anonymization strips non-visible role assignments (H8, H53, H54)", () 
 
     await processDataSubjectRequest(requestId);
 
-    // The users row (and every user_roles row referencing it, cascading) is
-    // fully gone regardless of role visibility — confirming no special-casing
-    // is needed for getEffectiveRole/getHighestVisibleRoleName post-anonymization.
     const { rows: userRows } = await pool.query(`SELECT id FROM users WHERE id = $1`, [target]);
     expect(userRows).toHaveLength(0);
     const { rows: roleRows } = await pool.query(`SELECT 1 FROM user_roles WHERE user_id = $1`, [

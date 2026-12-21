@@ -10,7 +10,7 @@ import {
   wifiJoinCode,
 } from "./tv";
 
-/** TV display logic (H41/H42) — the parts a projector can't be unit-tested on. */
+// H41/H42
 
 describe("TV control modes", () => {
   it("contains exactly the current runtime modes", () => {
@@ -30,7 +30,6 @@ describe("liveConfigFrom", () => {
   it("falls back to defaults for a missing or malformed payload", () => {
     expect(liveConfigFrom(null)).toEqual(DEFAULT_LIVE_CONFIG);
     expect(liveConfigFrom("nonsense")).toEqual(DEFAULT_LIVE_CONFIG);
-    // A half-written payload keeps every block it didn't mention.
     expect(liveConfigFrom({ sponsors: { show: false } })).toEqual({
       ...DEFAULT_LIVE_CONFIG,
       sponsors: { show: false },
@@ -44,12 +43,10 @@ describe("liveConfigFrom", () => {
       wifi: { show: true, showPassword: false },
     });
     expect(config.timer.target).toBe("hackingEndsAt");
-    // Whitespace-only labels read as "no label", not as an empty heading.
     expect(config.timer.label).toBeNull();
     expect(config.schedule.upcoming).toBe(3);
     expect(config.wifi.showPassword).toBe(false);
 
-    // An unknown target can't be honored, so the countdown keeps working.
     expect(liveConfigFrom({ timer: { target: "whenever" } }).timer.target).toBe("auto");
     expect(liveConfigFrom({ schedule: { upcoming: 0 } }).schedule.upcoming).toBe(
       DEFAULT_LIVE_CONFIG.schedule.upcoming,
@@ -155,10 +152,8 @@ describe("bestSponsorColumns", () => {
     bestSponsorColumns({ count: 6, width: 1200, height: 700, gap: 12, maxColumns: 6, ...over });
 
   it("takes the fewest columns whose rows still fit — the biggest logos", () => {
-    // 6 logos in a wide, shallow block: 2 columns would need 3 rows of
-    // ~400px-tall tiles (1200 tall) and overflow, so it steps up until they fit.
+    // Two columns would need three rows of tall tiles and overflow.
     expect(grid({ width: 1200, height: 700 })).toBe(3);
-    // Same six logos with room to breathe: two big columns.
     expect(grid({ width: 1200, height: 1400 })).toBe(2);
   });
 
@@ -172,9 +167,9 @@ describe("bestSponsorColumns", () => {
   });
 
   it("falls back to the cap when nothing fits, and copes with no measurement yet", () => {
-    // Too little height for any arrangement: the most columns overflow least.
+    // Nothing fits: the most columns overflow least.
     expect(grid({ count: 12, width: 600, height: 50, maxColumns: 4 })).toBe(4);
-    // Before the ResizeObserver has reported, render something sane.
+    // Before the ResizeObserver has reported.
     expect(grid({ width: 0, height: 0 })).toBe(2);
     expect(grid({ count: 0, width: 0, height: 0 })).toBe(2);
   });
@@ -194,8 +189,7 @@ describe("wifiJoinCode", () => {
   });
 
   it("escapes the characters that would otherwise end a field early", () => {
-    // A password containing ; : , " or a backslash must not truncate the
-    // payload — the scan would silently join with the wrong credentials.
+    // Unescaped, the scan would silently join with the wrong credentials.
     expect(wifiJoinCode({ ssid: "a;b", password: 'p:a,s"s\\word' })).toBe(
       'WIFI:T:WPA;S:a\\;b;P:p\\:a\\,s\\"s\\\\word;;',
     );

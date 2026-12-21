@@ -8,7 +8,7 @@ const messages = {
   gl: "Este grao úsase en solicitudes. Consolídao noutro grao antes de eliminalo.",
 };
 
-// H12/H54: deleting a shared degree explains consolidation and retains the record.
+// H12/H54
 for (const language of ["en", "es", "gl"] as const) {
   for (const width of [390, 1440]) {
     test(`used degree conflict preserves the record in ${language} at ${width}px`, async ({
@@ -46,7 +46,7 @@ for (const language of ["en", "es", "gl"] as const) {
       });
       await page.goto("/settings/libraries?tab=degrees");
       const row = page.locator("tr", { hasText: "Computer Engineering" });
-      // Destructive row actions live in the row menu, never inline (docs/ui-standard.md §3).
+      // docs/ui-standard.md §3
       await row
         .getByRole("button", {
           name: /^(Actions for|Acciones para|Accións para) Computer Engineering$/,

@@ -1,8 +1,6 @@
 "use client";
 
-// Review one submitted application response. Lives here rather than in
-// applications/[id] because users/[id] opens the same modal from a person's
-// profile, and a route's page.tsx must not be imported by another route.
+// Shared with users/[id], and a route's page.tsx must not be imported by another route.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
@@ -92,9 +90,7 @@ import { cn } from "@/lib/utils";
 
 const FILE_VIEWER_SIDE_STORAGE_KEY = "hackos.application-review.file-viewer-side";
 
-/** Shirt size/dietary data as read-only answer rows: it lives on the user row
- *  and is edited from the applicant's profile, so the shirt size shows as the
- *  stored text rather than the applicant form's size picker. */
+/** Read-only: shirt size and dietary data live on the user row and are edited from the profile. */
 function reviewLogisticsFields(
   askShirtSize: boolean,
   askFoodIntolerances: boolean,
@@ -123,7 +119,6 @@ function ReviewStatus({
   );
 }
 
-/** Average score, review reveal, and status pills for the active response. */
 function StatusPillsRow({
   response,
   st,
@@ -196,26 +191,21 @@ export function ReviewModal({
   open: boolean;
   response: ResponseRow;
   applicationId: number;
-  /** Waves a decision can be filed in; omitted where only the active one exists. */
   decisionWaves?: DecisionWaves;
   template: TemplateField[] | null;
-  /** The form's named sections (H11), so answers group the same way the
-   *  builder and applicant form do. */
+  /** H11 */
   sections?: FormSection[];
-  /** Whether this form asks for shirt size/dietary data (H12) — see `reviewLogisticsFields`. */
+  /** H12 */
   askShirtSize?: boolean;
   askFoodIntolerances?: boolean;
-  /** The form's standard review view: answer keys hidden unless "view all" is on (H13). */
+  /** H13 */
   reviewHiddenFields?: string[];
   onStandardViewSaved?: () => void;
   onClose: () => void;
   onChanged: () => void | Promise<void>;
   workspace?: ApplicationWorkspace;
-  /** Keeps the modal's familiar navigation set stable while a decision is made. */
   onDecisionStatusChange?: (status: ResponseRow["status"]) => void;
-  /** Prev/next paging over the caller's currently visible row order — omit
-   *  where there's no meaningful list to page through (e.g. a single-user
-   *  profile view). */
+  /** Omit where there is no list to page through. */
   onNavigate?: (direction: "prev" | "next") => void;
   canGoPrev?: boolean;
   canGoNext?: boolean;
@@ -250,9 +240,6 @@ export function ReviewModal({
   };
   const files = applicationFiles(answerFields, answerValues, lang);
 
-  // Seeded straight from response.reviews (already returned by both the list
-  // and detail endpoints) — no separate fetch needed to hydrate the reviewer's
-  // own row on open.
   const myReview = response.reviews.find((review) => review.author_id === me?.id);
   const reviewDraft = useReviewAutosave(
     response.id,
@@ -261,8 +248,7 @@ export function ReviewModal({
     () => void onChangedRef.current(),
   );
   const [busy, setBusy] = useState(false);
-  // The PUT replaces the whole responses object, so editValues seeds from every
-  // existing key, not just the ones the template shows.
+  // The PUT replaces the whole responses object, so every existing key is seeded.
   const [editing, setEditing] = useState(false);
   const [viewAll, setViewAll] = useState(false);
   const standardKey = reviewHiddenFields.join("\n");
@@ -271,7 +257,7 @@ export function ReviewModal({
   useEffect(() => setStandardHidden(reviewHiddenFields), [standardKey]);
   const reviewView = useReviewView(applicationId, standardHidden);
   const [savingStandardView, setSavingStandardView] = useState(false);
-  // Editing always exposes every answer; the compact view is read-only.
+  // Editing always exposes every answer.
   const compactView = !viewAll && !editing;
   const shownFields = compactView
     ? answerFields.filter((field) => !reviewView.hidden.has(field.key))
@@ -290,9 +276,8 @@ export function ReviewModal({
   const [fileViewerDragging, setFileViewerDragging] = useState(false);
   const [fileViewerSide, setFileViewerSide] = useState<FileViewerSide>("left");
   const [desktopFloating, setDesktopFloating] = useState(false);
-  // Only set true for a popup opened by clicking an answer's external link
-  // (see openReviewWindow) — a manual open from the panel's own button leaves
-  // the inline composer visible alongside the popup.
+  // Only for a popup opened from an answer's external link; a manual open keeps the inline
+  // composer.
   const [inlineReviewHidden, setInlineReviewHidden] = useState(false);
   const reviewWindowRef = useRef<Window | null>(null);
   const { windowOnLinks, changeWindowOnLinks } = useCompanionWindowPreference();
@@ -312,9 +297,7 @@ export function ReviewModal({
     if (existingWindow && !existingWindow.closed) existingWindow.close();
   };
 
-  // Refocusing this tab means the reviewer no longer needs the popup escape
-  // hatch; closing the modal (the "evaluation profile") means there's nothing
-  // left for the popup to review either way.
+  // Returning to this tab, or closing the modal, leaves the popup with nothing to do.
   useEffect(() => {
     function handleFocus() {
       if (document.visibilityState === "visible") closeReviewWindowRef.current?.();
@@ -335,7 +318,7 @@ export function ReviewModal({
   useEffect(() => {
     const savedSide = window.localStorage.getItem(FILE_VIEWER_SIDE_STORAGE_KEY);
     if (savedSide === "left" || savedSide === "right") {
-      // Restore the persisted viewer side after client mount.
+      // Read after mount to avoid a hydration mismatch.
       setFileViewerSide(savedSide);
     }
   }, []);
@@ -409,10 +392,7 @@ export function ReviewModal({
     window.localStorage.setItem(FILE_VIEWER_SIDE_STORAGE_KEY, side);
   }
 
-  // Mirrors score/notes/save-state to a same-origin popup opened via
-  // openReviewWindow (H: docked review composer popup). The popup does its
-  // own autosave independently — this tab only reflects what it broadcasts,
-  // never re-saves on its behalf, so the two never race to PUT the same row.
+  // The popup autosaves on its own; this tab only mirrors it, so the two never PUT the same row.
   useReviewSync(
     open ? applicationId : null,
     reviewDraft.responseId === response.id
@@ -487,7 +467,6 @@ export function ReviewModal({
     }
     setSavingEdit(true);
     try {
-      // PUT /api/responses/:id (APPLICATIONS_EDIT_RESPONSE) — audited server-side.
       await api.put(`/api/responses/${response.id}`, { responses: editValues });
       await onChanged();
       setEditing(false);
@@ -517,7 +496,6 @@ export function ReviewModal({
     }
   }
 
-  /** Runs a decision action, keeps the modal open, and optionally refreshes the parent. */
   async function run(
     label: string,
     fn: () => Promise<unknown>,
@@ -545,7 +523,6 @@ export function ReviewModal({
   async function saveStaffNotes() {
     setSavingNotes(true);
     try {
-      // PATCH /api/responses/:id/staff-notes (APPLICATIONS_REVIEW) — shared notes.
       await api.patch(`/api/responses/${response.id}/staff-notes`, {
         staff_notes: staffNotes.trim() || null,
       });
@@ -574,7 +551,7 @@ export function ReviewModal({
   }
 
   const st = modalStatus;
-  // A draft hasn't been submitted yet, so there's nothing for a reviewer to score.
+  // A draft has nothing to score.
   const canScore = canReview && st !== "draft";
   const reviewedByMe = response.reviews.some(
     (review) => review.author_id === me?.id && review.score != null,
@@ -622,8 +599,7 @@ export function ReviewModal({
       () => toast.error(t("couldNotCopyResponseLink")),
     );
   };
-  // Both send the applicant an email at once and have no undo endpoint, so they
-  // are confirmed in place rather than in a dialog stacked on this one (H13).
+  // Both email the applicant at once with no undo, so they are confirmed in place (H13).
   const pendingConfirmation =
     confirming === "revoke" && (st === "accepted" || st === "confirmed")
       ? "revoke"
@@ -650,22 +626,10 @@ export function ReviewModal({
       waves={decisionWaves}
     />
   ) : undefined;
-  // Suppressed only while a link-opened popup owns the composer (see
-  // openReviewWindow) — a manually opened one leaves this visible too.
   const showInlineReview = canScore && !inlineReviewHidden;
 
-  // Opens *only* the review composer (score + notes), not the application
-  // shell — the popup is a companion to this modal, not a second copy of it.
-  // Real-time sync back to this tab is over BroadcastChannel (useReviewSync
-  // below); both windows load the same minimal route so they share one
-  // implementation of the composer instead of two.
-  //
-  // `hideInline` distinguishes why the window opened: clicking an answer's
-  // external link is a navigation away from the review task, so the in-modal
-  // composer steps aside for the popup; clicking the panel's own external-link
-  // button is a deliberate "also open this externally" action and must not
-  // remove the composer the reviewer was just looking at. The inline panel
-  // comes back on its own once the popup/PiP window actually closes.
+  // `hideInline`: following an answer's external link leaves the review task, so the inline
+  // composer yields to the popup until it closes. The panel's own button keeps both.
   async function openReviewWindow(options: { hideInline?: boolean } = {}) {
     const existingWindow = reviewWindowRef.current;
     if (existingWindow && !existingWindow.closed) {
@@ -872,8 +836,7 @@ export function ReviewModal({
         }
       >
         {pendingConfirmation && reviewPage === "application" && (
-          // Zero-height and sticky: the confirmation floats over the top of the
-          // body wherever it is scrolled, instead of pushing the record down.
+          // Zero-height and sticky, so the confirmation floats instead of pushing the record down.
           <div className="sticky top-0 z-sticky h-0">
             <div className="bg-popover pb-(--space-related)">
               {pendingConfirmation === "revoke" && (

@@ -5,11 +5,8 @@ import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 
 /**
- * Deliberately does NOT import wallet-fixtures.ts — config.ts is a
- * module-level singleton parsed once at first import, so this file (which
- * vitest gives its own module graph, same as every other test file here)
- * is the only way to exercise the "provider not configured" path for real,
- * rather than mutating process.env after config has already been read.
+ * Must not import wallet-fixtures.ts: config is parsed once per module graph, so only a
+ * separate file can exercise the unconfigured path.
  */
 
 let app: App;

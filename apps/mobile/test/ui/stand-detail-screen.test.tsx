@@ -117,7 +117,6 @@ function acme(overrides: Partial<StandSummary> = {}): StandSummary {
 let stands: StandSummary[];
 let mutation: (path: string, init?: { method?: string }) => Promise<unknown>;
 
-/** Presses the confirmation's destructive button, as tapping Remove would. */
 async function confirmAlert() {
   const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
   await act(async () => buttons?.find((button) => button.style === "destructive")?.onPress?.());

@@ -25,7 +25,7 @@ export function EventTimer({
 }: {
   endsAt: string | null;
   className?: string;
-  /** Venue screens: each digit in its own fixed-width cell so the display never jitters. */
+  /** Fixed-width digit cells keep venue screens from jittering. */
   fixedCells?: boolean;
 }) {
   const now = useNow(1000);
@@ -42,10 +42,9 @@ type EventPhase =
   | { kind: "none" };
 
 /**
- * Before hacking_starts_at the countdown must not tick: it either sits frozen
- * on the full hacking_ends_at - hacking_starts_at span, or (if the organizer
- * opted in) counts down toward the start instead. Once hacking ends, the same
- * widget hands off to the judging window (queue_settings, H39) if one is set.
+ * Before hacking_starts_at the countdown must not tick: it holds the full span
+ * unless the organizer opted to count down to the start. After hacking ends it
+ * follows the judging window (queue_settings, H39).
  */
 function computeEventPhase(event: PublicEvent | null, now: number, t: Translate): EventPhase {
   if (!event) return { kind: "none" };
@@ -55,7 +54,6 @@ function computeEventPhase(event: PublicEvent | null, now: number, t: Translate)
   if (end === null) return { kind: "none" };
 
   if (start === null) {
-    // No start configured: keep the legacy plain countdown-to-end behavior.
     return {
       kind: "hacking-remaining",
       label: t("hackingEndsIn"),
@@ -101,7 +99,6 @@ function computeEventPhase(event: PublicEvent | null, now: number, t: Translate)
   return { kind: "none" };
 }
 
-/** Ticks every second so callers can decide whether/how to render the current phase. */
 export function useEventPhase(event: PublicEvent | null): EventPhase {
   const { t } = useLocale();
   const now = useNow(1000);

@@ -8,11 +8,8 @@ import type { ServerStateKey } from "@/lib/server-state";
 import { useLiveQuery } from "./use-live-query";
 
 /**
- * A staff-curated catalog (universities, degrees, food intolerances) that
- * refreshes in place when another admin edits any library. `loading` is true
- * only until the first rows paint; a failed background read keeps the rows
- * and flips `stale`, so `errorMessage` is set only when there is nothing to
- * show (or the resource is gone). `failureKey` names the fallback copy.
+ * A failed background read keeps the rows and sets `stale`; `errorMessage` appears
+ * only with nothing to show or when the resource is gone.
  */
 export function useLibraryList<T>(
   resourceKey: ServerStateKey,

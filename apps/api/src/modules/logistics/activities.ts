@@ -24,12 +24,12 @@ interface ScanResult {
   };
 }
 
-// ── H25 meals / H26 registrable activities: scan a badge ──────────────────
+// H25, H26
 
 interface ScanInput {
   badgeId?: string;
   ticketToken?: string;
-  /** The person the operator saw when scanning offline; a different owner rejects the scan. */
+  /** H54: the person the operator saw offline; a different badge owner rejects the scan. */
   expectedUserId?: number;
   allowRepeat: boolean;
   scannedAt?: Date;
@@ -39,7 +39,6 @@ interface ScanInput {
 
 type Db = Queryable;
 
-/** Returns whether the activity is a meal; throws unless it is scannable in the current edition. */
 async function assertScannableActivity(activityId: number): Promise<boolean> {
   const act = await pool.query(
     `SELECT id, category, requires_scan, event_key = current_edition() AS in_current_edition
@@ -47,7 +46,7 @@ async function assertScannableActivity(activityId: number): Promise<boolean> {
     [activityId],
   );
   if (!act.rows[0]) throw new NotFoundError("Activity not found");
-  // The activity's edition comes from its row; a scan only counts in its own edition.
+  // A scan only counts in the activity's own edition.
   if (!act.rows[0].in_current_edition) {
     throw new ConflictError("This activity belongs to another edition", { activityId });
   }
@@ -90,12 +89,9 @@ interface LockedUser {
   badge_assigned_at: Date | null;
 }
 
-// Serialize with account removal. The badge lookup happened before the
-// transaction, so the row lock/state check is the authoritative decision
-// for a stale or offline scan that races anonymization.
-//
-// The same locked row feeds the person card: it applies the same active,
-// non-anonymized filter loadPersonCard would, so a second read of the user is redundant.
+// Serialize with account removal: the badge was resolved before the transaction, so this locked
+// row is authoritative for stale or offline scans. Its filter matches loadPersonCard, so no
+// second user read.
 async function lockScannedUser(client: Db, userId: number, input: ScanInput): Promise<LockedUser> {
   const activeUser = await client.query<LockedUser>(
     `SELECT id, name, surname, food_intolerances, food_intolerance_notes, notes,
@@ -107,9 +103,7 @@ async function lockScannedUser(client: Db, userId: number, input: ScanInput): Pr
   );
   const lockedUser = activeUser.rows[0];
   if (!lockedUser) throw new NotFoundError("Badge not recognized");
-  // resolveByBadge ran before this transaction and can race a staff badge
-  // rotation. Re-check the current assignment while the user row is locked
-  // so an already-resolved old badge cannot write a post-rotation activity.
+  // A badge rotation can race the earlier resolveByBadge: re-check under the row lock.
   if (input.ticketToken) {
     // H25/H26: revalidate the scanned ticket under the account lock, also on offline replay.
     if ((await resolveByTicket(client, input.ticketToken)) !== userId) {
@@ -145,8 +139,8 @@ async function cardOf(client: Db, user: LockedUser): Promise<PersonCard> {
   };
 }
 
-// One read for both: under the (user, activity) advisory lock the replay probe
-// and the count describe the same moment.
+// One read under the (user, activity) advisory lock, so the replay probe and the count describe
+// the same moment.
 async function scanState(
   client: Db,
   input: ScanInput,
@@ -197,18 +191,8 @@ async function insertScanLog(
 }
 
 /**
- * Scan a badge at a meal (a category the shared registry marks `scan: "meal"`)
- * or any requires_scan activity
- * (H25, H26).
- *
- * - Everyone has the right to eat: no entitlement check gates meal scans.
- * - First scan auto-registers and reports firstTime.
- * - Every distinct scan creates an attendance record, including repeated
- *   meal scans. The operation is an event log, not a state transition or a
- *   one-serving entitlement (#775).
- *
- * Concurrency: a per (user, activity) advisory xact lock serializes parallel
- * scanners so two simultaneous first-time scans produce exactly one row.
+ * H25, H26: everyone has the right to eat, so no entitlement gates meals. Repeat scans are
+ * recorded on purpose: the log is an event log, not a one-serving entitlement (#775).
  */
 export async function activityScan(
   actorId: number | null,
@@ -219,7 +203,7 @@ export async function activityScan(
   const userId = await resolveScanSubject(input);
 
   const result = await withTransaction(async (client): Promise<ScanResult> => {
-    // Serialize concurrent scans of the same person+activity (H25 concurrency).
+    // H25
     await client.query(`SELECT pg_advisory_xact_lock($1, $2)`, [userId, activityId]);
     const lockedUser = await lockScannedUser(client, userId, input);
     if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);

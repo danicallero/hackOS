@@ -6,9 +6,7 @@ import { api } from "@/lib/api";
 import type { RoleSummary, UserListItem } from "@/lib/types";
 import { RoleEditor } from "./role-editor";
 
-// GrantRulesPanel (the Grant Rules tab's content) fetches its own data via
-// `api`; this suite only exercises drill-down navigation, so stub the API
-// surface it touches rather than pulling in a real fetch mock.
+// Stubbed because GrantRulesPanel fetches its own data.
 vi.mock("@/lib/api", () => ({
   api: {
     get: vi.fn((path: string) =>
@@ -33,7 +31,6 @@ class StubResizeObserver {
 (globalThis as typeof globalThis & { ResizeObserver: typeof ResizeObserver }).ResizeObserver =
   StubResizeObserver as unknown as typeof ResizeObserver;
 
-// The record's view comes from `?tab=` (useUrlTab); each test sets the URL it opens.
 let search = new URLSearchParams();
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("next/navigation", () => ({
@@ -49,14 +46,8 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => search,
 }));
 
-// Returns the raw message key (interpolating `{name}`-style values), which
-// keeps assertions readable without hand-maintaining a translation table.
-// `t` is a module-level constant (not created inside useLocale) so its
-// identity is stable across renders — the real useLocale memoizes it the
-// same way (useMemo), and GrantRulesPanel's data-loading effect depends on
-// it transitively (via a useCallback keyed on `t`); an unstable mock `t`
-// would re-fire that effect every render and hang the test in an infinite
-// loop.
+// `t` must keep a stable identity, like the real memoized one: GrantRulesPanel's load effect
+// depends on it and would otherwise loop.
 const t = (key: string, values?: Record<string, string | number>) =>
   values ? Object.entries(values).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), key) : key;
 vi.mock("@/lib/i18n", () => ({
@@ -139,7 +130,7 @@ describe("RoleEditor record (T2)", () => {
       ["membersTitle", "?tab=members", null],
       ["grantRulesTitle", "?tab=grantRules", null],
     ]);
-    // Views are links, not a master-detail tab strip (H8).
+    // H8
     expect(container.querySelector('[role="tablist"]')).toBeNull();
   });
 
@@ -149,7 +140,6 @@ describe("RoleEditor record (T2)", () => {
     const user = userEvent.setup();
     expect(container.textContent).toContain("capabilityDescriptionUsersRead");
     expect(container.textContent).not.toContain("users:read");
-    // The save bar appears only once something is unsaved.
     expect(container.querySelector("[data-contextual-save-bar]")).toBeNull();
     const usersReadRow = [...container.querySelectorAll("p")].find(
       (p) => p.textContent === "capabilityDescriptionUsersRead",
@@ -241,7 +231,6 @@ describe("RoleEditor members panel", () => {
     document.body.append(container);
     root = createRoot(container);
     onRemoveMember = vi.fn().mockResolvedValue(undefined);
-    // Mirrors page.tsx's real onRemoveMembers: parallel per-user DELETEs.
     onRemoveMembers = vi.fn(async (userIds: number[]) => {
       await Promise.all(
         userIds.map((userId) => api.delete(`/api/roles/${roleWithMembers.id}/users/${userId}`)),
@@ -283,7 +272,7 @@ describe("RoleEditor members panel", () => {
   it("selects 2 of 3 members and bulk-removes them, leaving the third", async () => {
     const user = userEvent.setup();
     const checkboxes = [...container.querySelectorAll('[role="checkbox"]')];
-    // First checkbox is "select all"; the next three are Ada, Bea, Cid in order.
+    // The first checkbox is "select all".
     await act(async () => user.click(checkboxes[1]));
     await act(async () => user.click(checkboxes[2]));
 
@@ -295,8 +284,7 @@ describe("RoleEditor members panel", () => {
     expect(api.delete).toHaveBeenCalledWith("/api/roles/1/users/20");
     expect(api.delete).not.toHaveBeenCalledWith("/api/roles/1/users/30");
 
-    // Cid's row is untouched — role.memberIds itself only changes once the
-    // parent re-syncs (applyRole), which this fixture doesn't simulate.
+    // role.memberIds only changes when the parent re-syncs, which this fixture does not simulate.
     expect(container.textContent).toContain("Cid");
   });
 });

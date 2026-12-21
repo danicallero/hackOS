@@ -15,7 +15,7 @@ import { toast } from "@/lib/toast";
 
 const SERVER_CONFIRMATION_PHRASE = "WIPE_Q_DATA";
 
-/** H16-H40/H53: the event-wide project/queue/judging recovery control. */
+/** H16-H40, H53 */
 export function ResetJudgingDataTab() {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);

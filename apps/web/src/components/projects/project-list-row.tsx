@@ -8,7 +8,7 @@ import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 import { cn } from "@/lib/utils";
 
-/** The first photo of the project's first photo field, as a list thumbnail (H16). */
+/** H16 */
 function coverPhoto(project: NativeProject) {
   for (const field of project.template)
     if (field.kind === "images") {
@@ -20,7 +20,7 @@ function coverPhoto(project: NativeProject) {
   return null;
 }
 
-/** H20: one project in a participant's list — name, state, a clipped summary and context. */
+/** H20 */
 export function ProjectListRow({
   project,
   href,

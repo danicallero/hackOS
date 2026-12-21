@@ -16,7 +16,7 @@ export function PresenceExportPanel({
   onOpenChange,
 }: {
   trigger?: ReactNode;
-  /** With `onOpenChange`, the panel is opened from elsewhere (a menu) and has no trigger. */
+  /** `onOpenChange` means a menu opens the panel, so it has no trigger. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
