@@ -296,6 +296,10 @@ export interface VariantNote {
   text: MessageKey;
 }
 
+export function booleanProp(name: string, description: MessageKey): PropRow {
+  return { name, type: "boolean", default: "false", description };
+}
+
 export interface ComponentDoc {
   /** "<Name> is used to …": one sentence, present tense. */
   purpose: MessageKey;
