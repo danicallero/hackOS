@@ -97,11 +97,11 @@ export function linkAlpha(
   if (companyDegree !== undefined) {
     // A sponsor is scanned by hundreds: its spokes are a whisper in the overview (shared
     // out over its degree) and only full strength where the section is lit.
-    if (mode === "dim") return 0.006;
+    if (mode === "dim") return 0.02;
     if (mode === "focus") return 0.4 / (1 + 0.05 * hub);
     return Math.min(0.03, 3 / Math.max(1, companyDegree));
   }
-  if (mode === "dim") return 0.025;
+  if (mode === "dim") return 0.06;
   if (mode === "focus") return 0.85 / (1 + 0.05 * hub);
   return 0.2 / (1 + 0.2 * hub);
 }
@@ -541,8 +541,8 @@ export function personRadius(degree: number): number {
  */
 export function nodeRadius(degree: number, kind: "person" | "company", unit: number): number {
   const d = Math.sqrt(Math.max(1, degree));
-  if (kind === "company") return unit * Math.min(60, PERSON_MAX + 4 + d * 1.5);
-  return unit * personRadius(degree);
+  if (kind === "company") return unit * Math.max(26, Math.min(60, PERSON_MAX + 4 + d * 1.5));
+  return unit * Math.max(6, personRadius(degree));
 }
 
 /** On-screen radius at a camera zoom: people scale with it, company squares only

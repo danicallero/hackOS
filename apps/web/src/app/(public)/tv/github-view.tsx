@@ -22,6 +22,7 @@ import {
   MiniLine,
   TV_TONE,
   TvBlock,
+  TvMarkIcon,
   useTvGithub,
   useTvPulse,
 } from "./tv-blocks";
@@ -96,25 +97,6 @@ function Chip({ delta, className }: { delta: number; className?: string }) {
 }
 
 /** Quiet header strip: the view title over a progress line that runs for the view's 14 s. */
-/** The commit mark stands in for the word wherever a column or a change counts commits. */
-function CommitMark({ label }: { label: string }) {
-  return (
-    <>
-      <GitCommitIcon className="size-[2.2em]" weight="bold" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </>
-  );
-}
-
-function PullRequestMark({ label }: { label: string }) {
-  return (
-    <>
-      <GitPullRequestIcon className="size-[2.2em]" weight="bold" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </>
-  );
-}
-
 function BoardHeader({ title, labels }: { title: string; labels?: React.ReactNode[] }) {
   return (
     <div className={cn(TV_TONE.blue, "shrink-0 border-b-[0.14em]", RULE)}>
@@ -154,8 +136,8 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
         title={title}
         labels={[
           "12 h",
-          <CommitMark key="c" label={t("githubCommits")} />,
-          <PullRequestMark key="p" label="PRs" />,
+          <TvMarkIcon key="c" icon={GitCommitIcon} label={t("githubCommits")} />,
+          <TvMarkIcon key="p" icon={GitPullRequestIcon} label="PRs" />,
           "vs 1 h",
         ]}
       />
@@ -240,7 +222,7 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
         <div className="grid grid-cols-[minmax(0,1fr)_5em] items-center gap-x-[1.5em] px-[1.5em] py-[0.7em]">
           <h2 className="font-display text-[2em] font-bold">{t("tvViewHeat")}</h2>
           <p className={cn(LABEL, "justify-self-end")}>
-            <CommitMark label={t("githubCommits")} />
+            <TvMarkIcon icon={GitCommitIcon} label={t("githubCommits")} />
           </p>
         </div>
       </div>
@@ -375,8 +357,8 @@ function PeopleBoard({ rows }: { rows: GithubRow[] }) {
         <div className={cn("grid items-center gap-x-[1.2em] px-[1.5em] py-[0.7em]", columns)}>
           <h2 className="font-display col-span-2 text-[2em] font-bold">{t("githubPeople")}</h2>
           {[
-            <CommitMark key="c" label={t("githubCommits")} />,
-            <PullRequestMark key="p" label="PRs" />,
+            <TvMarkIcon key="c" icon={GitCommitIcon} label={t("githubCommits")} />,
+            <TvMarkIcon key="p" icon={GitPullRequestIcon} label="PRs" />,
             t("tvMergedPullRequests"),
           ].map((label, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: fixed column positions.
@@ -514,7 +496,7 @@ function MoversBlock({
       >
         <span className="flex items-center justify-between gap-[1em]">
           {title}
-          <CommitMark label={t("githubCommits")} />
+          <TvMarkIcon icon={GitCommitIcon} label={t("githubCommits")} />
         </span>
       </h2>
       <ol className="px-[1.5em] py-[0.4em]">

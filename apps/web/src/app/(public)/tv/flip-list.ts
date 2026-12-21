@@ -18,7 +18,7 @@ export function useFlipList(ref: RefObject<HTMLElement | null>, order: string) {
       next.set(key, top);
       const before = tops.current.get(key);
       if (before === undefined || before === top) continue;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) continue;
+      if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) continue;
       row.animate(
         [{ transform: `translateY(${before - top}px)` }, { transform: "translateY(0)" }],
         { duration: 600, easing: "cubic-bezier(0.65, 0, 0.35, 1)" },

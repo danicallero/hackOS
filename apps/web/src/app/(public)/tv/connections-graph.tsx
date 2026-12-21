@@ -30,29 +30,31 @@ import {
   spawnPoint,
 } from "./connections-layout";
 
-/** Camera timing: a calm overview, then one section at a time. */
-export const OVERVIEW_DWELL_MS = 6_000;
-export const SECTION_DWELL_MS = 10_000;
-export const MOVE_MS = 1_600;
+/**
+ * Camera timing: one step (the overview, then each section) per wall-clock slot, so every
+ * screen shows the same group at the same moment and one progress strip can follow it.
+ */
+export const STEP_MS = 12_000;
+export const MOVE_MS = 1_200;
 /** Labels fade out this long before the camera starts to move. */
 export const LABEL_LEAD_MS = 300;
 /** A data update with the camera at rest: new nodes grow in, removed ones fade, kept ones glide. */
 export const DATA_MS = 1_000;
 
 /**
- * org-roam-ui look, always dark: the wall graph draws its own flat canvas whatever
- * the OS or app theme, so logos use their negative variant and nothing needs a
- * light twin. One quiet node color, no glow, no gradient.
+ * Brand night canvas: ink ground, sky-blue people, cream for what is lit, yellow for
+ * the people the screen names. Logos use their negative variant; no glow, no gradient.
  */
 const PALETTE = {
-  person: "#9aa8ff",
-  edge: "#a9b4e8",
-  foreground: "#e8ebff",
-  /** Light disc + ring behind a company without a (loadable) logo. */
-  neutral: "#e8ebff",
-  neutralRing: "#9aa8ff",
-  neutralText: "#161a33",
-  canvas: "#0b0c14",
+  person: "#a3d5ff",
+  edge: "#a3d5ff",
+  foreground: "#fafafa",
+  /** Plate behind a company without a (loadable) logo. */
+  neutral: "#fafafa",
+  neutralRing: "#a3d5ff",
+  neutralText: "#030846",
+  halo: "#030846",
+  canvas: "#030846",
   dark: true,
 } as const;
 type Palette = typeof PALETTE;
@@ -94,6 +96,24 @@ function useResolvedLogos(nodes: TvConnectionNode[], dark: boolean): Map<string,
   return resolved;
 }
 
+/** A company's name on its plate: at most two lines, split on a space. */
+export function plateLines(name: string): string[] {
+  const text = name.trim();
+  if (text.length <= 12) return [text];
+  const words = text.split(/\s+/);
+  if (words.length < 2) return [`${text.slice(0, 11)}…`];
+  let best = 1;
+  for (let i = 1; i < words.length; i++)
+    if (
+      Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length) <
+      Math.abs(words.slice(0, best).join(" ").length - words.slice(best).join(" ").length)
+    )
+      best = i;
+  return [words.slice(0, best).join(" "), words.slice(best).join(" ")].map((l) =>
+    l.length > 14 ? `${l.slice(0, 13)}…` : l,
+  );
+}
+
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Hidden tabs pause the camera; reduced motion keeps the steps but drops the animation. */
@@ -130,7 +150,7 @@ export function nodeScale(st: NodeState, company: boolean, zoom: number): number
   const base = company ? zoom ** -0.5 : zoom ** -0.3;
   return st.s * (base + ((company ? 0.4 : 1) / zoom - base) * st.d);
 }
-const DIM_ALPHA = 0.07;
+const DIM_ALPHA = 0.28;
 interface EdgeState {
   o: number;
   w: number;
@@ -141,10 +161,13 @@ export function ConnectionsGraph({
   nodes: inNodes,
   edges: inEdges,
   label,
+  onStep,
 }: {
   nodes: TvConnectionNode[];
   edges: TvConnectionEdge[];
   label: string;
+  /** Reports what the camera is on, so the screen can list it beside the graph. */
+  onStep?: (focus: { section: Section | null; slot: number; rotates: boolean }) => void;
 }) {
   const { ref, width, height } = useElementSize<HTMLDivElement>();
   const { visible, reduced } = usePlayback();
@@ -161,7 +184,7 @@ export function ConnectionsGraph({
     edges: new Map<string, EdgeState>(),
   });
   const palette: Palette = PALETTE;
-  const [cursor, setCursor] = useState(0);
+  const [slot, setSlot] = useState(() => Math.floor(Date.now() / STEP_MS));
   // The camera the labels were laid out for; they show only while the real camera is there.
   const [rest, setRest] = useState<{ step: number; camera: Camera } | null>(null);
   const [settled, setSettled] = useState(false);
@@ -193,7 +216,7 @@ export function ConnectionsGraph({
   // The tour is a cursor into the sequence: when a data change removes the section
   // being shown, the same slot now resolves to whatever section sits there, and the
   // camera simply eases to it from where it is.
-  const step = sequence[cursor % sequence.length] ?? -1;
+  const step = sequence[slot % sequence.length] ?? -1;
   const section: Section | null = sections[step] ?? null;
   const shownSection: Section | null = rest ? (sections[rest.step] ?? null) : null;
 
@@ -226,14 +249,24 @@ export function ConnectionsGraph({
     return map;
   }, [positions, width, height, unit]);
 
-  // Advance the sequence; a hidden tab holds still and resumes where it was.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `cursor` re-arms the timer when the loop wraps from one overview onto the next (same `step`)
+  // Advance on the wall-clock boundary; a hidden tab holds still and rejoins the clock when shown.
   useEffect(() => {
     if (!visible || sequence.length < 2) return;
-    const dwell = step === -1 ? OVERVIEW_DWELL_MS : SECTION_DWELL_MS;
-    const timer = window.setTimeout(() => setCursor((c) => c + 1), dwell + MOVE_MS);
+    const current = Math.floor(Date.now() / STEP_MS);
+    if (current !== slot) {
+      setSlot(current);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setSlot(Math.floor(Date.now() / STEP_MS)),
+      Math.max(50, (slot + 1) * STEP_MS - Date.now()),
+    );
     return () => window.clearTimeout(timer);
-  }, [visible, sequence.length, cursor, step]);
+  }, [visible, sequence.length, slot]);
+  const rotates = sequence.length > 1;
+  useEffect(() => {
+    onStep?.({ section, slot, rotates });
+  }, [onStep, section, slot, rotates]);
 
   const target = useMemo(
     () => cameraFor(section, world, width, height),
@@ -658,22 +691,29 @@ export function ConnectionsGraph({
               />
             ) : (
               <>
-                <circle
-                  r={r}
+                <rect
+                  x={-r * 1.5}
+                  y={-r * 0.75}
+                  width={r * 3}
+                  height={r * 1.5}
                   fill={palette.neutral}
                   stroke={palette.neutralRing}
-                  strokeWidth={r * 0.14}
+                  strokeWidth={r * 0.1}
                 />
-                <text
-                  dy="0.35em"
-                  textAnchor="middle"
-                  fontSize={r * 1.05}
-                  fontWeight={700}
-                  fontFamily="inherit"
-                  fill={palette.neutralText}
-                >
-                  {Array.from(node.label?.trim() ?? "")[0]?.toUpperCase() ?? ""}
-                </text>
+                {plateLines(node.label ?? "").map((line, index, all) => (
+                  <text
+                    key={line}
+                    y={(index - (all.length - 1) / 2) * r * 0.62}
+                    dy="0.35em"
+                    textAnchor="middle"
+                    fontSize={r * 0.56}
+                    fontWeight={700}
+                    fontFamily="inherit"
+                    fill={palette.neutralText}
+                  >
+                    {line}
+                  </text>
+                ))}
               </>
             )}
           </g>
@@ -728,12 +768,13 @@ export function ConnectionsGraph({
         priority: node.degree,
       });
     }
-    const fontSize = Math.max(14, 17 * unit);
+    const em = ref.current ? Number.parseFloat(getComputedStyle(ref.current).fontSize) || 16 : 16;
+    const fontSize = Math.max(18, em * 1.5);
     return {
       labels: selectLabels(candidates, width, height, fontSize, TV_NAMED_PER_SECTION, obstacles),
       fontSize,
     };
-  }, [rest, shownSection, world, width, height, nodes, unit]);
+  }, [rest, shownSection, world, width, height, nodes, unit, ref]);
 
   return (
     <div
@@ -766,11 +807,21 @@ export function ConnectionsGraph({
             }}
             fontFamily="inherit"
             fontSize={placed.fontSize}
-            fontWeight={500}
-            fill={palette.foreground}
+            fontWeight={700}
+            fill="#f5dc8f"
           >
             {placed.labels.map((l) => (
-              <text key={l.id} x={l.x} y={l.y} dy="0.35em" textAnchor={l.anchor}>
+              <text
+                key={l.id}
+                x={l.x}
+                y={l.y}
+                dy="0.35em"
+                textAnchor={l.anchor}
+                stroke={palette.halo}
+                strokeWidth={placed.fontSize * 0.28}
+                strokeLinejoin="round"
+                paintOrder="stroke"
+              >
                 {l.text}
               </text>
             ))}

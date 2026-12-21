@@ -1538,14 +1538,15 @@ the rules that bind UI work:
   external QR service, which both breaks on a venue with no uplink and hands the
   venue Wi-Fi password to a third party.
 - **Data visualizations are silent and guided.** The connections graph
-  (`(public)/tv/connections-view.tsx`) has no legend or stats row. A camera
-  tours the network on a timer — overview, then one community at a time with
-  its names and companies, the rest faded; there is no caption. Never hover, focus or roam. Labels are collision-free and capped,
+  (`(public)/tv/connections-view.tsx`) is a graph on an ink block beside the
+  totals and a list of who the camera is on. A camera tours the network on the
+  wall clock (12 s per step, one progress strip) — overview, then one community
+  at a time with its names and companies, the rest faded; there is no caption. Never hover, focus or roam. Labels are collision-free and capped,
   node positions stay stable between refreshes, the tour pauses while the page
   is hidden, and `prefers-reduced-motion` steps without animating. All
   people share one color and are sized strongly by degree; companies are their
-  logo (negative variant on dark, neutral initial disc as fallback). Dark is the
-  hero look, with a tuned light variant.
+  logo (negative variant on dark, a cream plate with the name as fallback). The
+  canvas is always the brand ink.
 - Semantic tokens and both color schemes apply as everywhere else — venues run
   screens in both.
 

@@ -1,6 +1,7 @@
 "use client";
 
 import type { TvPulse } from "@hackos/shared/tv-pulse";
+import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -88,6 +89,16 @@ export function TvBlock({
 export const TV_RULE = "border-(--brand-ink)";
 
 /** Thousands grouped for a wall: 12400 → 12.4k, so the figure stays one glance wide. */
+/** A Phosphor mark standing in for a word, with the word kept for screen readers. */
+export function TvMarkIcon({ icon: Icon, label }: { icon: PhosphorIcon; label: string }) {
+  return (
+    <>
+      <Icon className="size-[2.2em]" weight="bold" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </>
+  );
+}
+
 export function compactNumber(value: number): string {
   if (value >= 10_000) return `${Math.round(value / 100) / 10}k`;
   return String(value);
