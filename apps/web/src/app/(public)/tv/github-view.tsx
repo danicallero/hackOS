@@ -129,7 +129,7 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   const leader = shown[1]?.rank === 1 ? -1 : 0;
   return (
     <>
-      <BoardHeader title={title} labels={["12 h", t("githubCommits"), "PRs", "1 h"]} />
+      <BoardHeader title={title} labels={["12 h", t("githubCommits"), "PRs", "vs 1 h"]} />
       <ol
         ref={listRef}
         className="grid min-h-0 flex-1 content-start"
@@ -481,6 +481,9 @@ function MoversBlock({
         )}
       >
         {title}
+        <span className="block text-[0.85em] font-normal tracking-normal normal-case opacity-80">
+          {t("tvMoversHint")}
+        </span>
       </h2>
       <ol className="px-[1.5em] py-[0.4em]">
         {rows.length === 0 && (
