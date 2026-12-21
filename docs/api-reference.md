@@ -27,7 +27,6 @@ If this page disagrees with either, they win.
 | "What does module X own, module by module?" | this page, § Modules |
 | "Which capability guards which route?" | [`access-control-route-ledger.md`](./access-control-route-ledger.md) (generated) |
 | "How does background work / retries / the outbox work?" | [`background-workers.md`](./background-workers.md) |
-| "What changed recently, and why — a specific bug fix's rationale?" | [`audits/implementation-notes.md`](./audits/implementation-notes.md) (historical), [`projects.md`](./projects.md) |
 
 ## Shape of the system
 

@@ -696,7 +696,7 @@ suite alone.
 - `apps/web/src/app/(app)/users/review-accounts/page.tsx`: admin-only
   generation and safe usage-status control; operating instructions are in
   `docs/reviewer-fixtures.md`.
-- `docs/{audits/implementation-notes,mobile,mobile-release,background-workers,api-reference,README}.md`.
+- `docs/{mobile,mobile-release,background-workers,api-reference,README}.md`.
 
 ## Assumptions ledger
 

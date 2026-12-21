@@ -13,32 +13,45 @@ first** — it contains every non-negotiable convention, the layout, dev
 commands, and the documentation-sync rules. The rest of this file tells you
 *what else to read* before writing code.
 
-## Prescribed reading order
+## What to read
 
-1. **`CLAUDE.md`** — conventions every change must follow (traceability,
-   capability-based auth, audited mutations, transactional state transitions,
-   raw SQL, trilingual copy).
-2. **`plan/historias-hackos.md`** — the functional source of truth. If any
-   doc conflicts with this file, this file wins.
-3. **`plan/07-datos-relevantes-ers.md`** — hard invariants (permission model,
-   idempotency, concurrency, SSE broadcast rules).
-4. **`docs/README.md`** — documentation index. Read the module doc that
-   matches your task.
+Always, before writing code:
 
-## Domain-specific reads
+1. `CLAUDE.md`: conventions every change follows.
+2. `plan/07-datos-relevantes-ers.md`: hard invariants.
+3. `.claude/reflections/lessons.md`: past corrections.
+4. `HANDOFF.md` at the worktree root, if present.
 
-Before touching code in a domain, read the matching doc:
+Then only the row for your task. `plan/historias-hackos.md` is the functional
+source of truth and wins over every other doc; read the stories for your area
+(its "Story map" says where they are), not the whole file.
 
-| You're working on | Read |
+| You're working on | Stories | Read |
+|---|---|---|
+| Identity, roles, permissions | H1-H10 | `docs/api-reference.md`, `docs/directory.md`, `docs/account-deletion.md` |
+| Applications and enrollment | H11-H15, H56, H57, H75 | `docs/api-reference.md`, `docs/duplicate-applications.md`, `docs/form-libraries.md` |
+| Projects, gallery, winners | H16-H21, H60 | `docs/projects.md` |
+| Accreditation, meals, presence, wallet | H22-H28 | `docs/logistics-web.md`, `docs/catering-rsvp.md`, `docs/event-config-wallet.md` |
+| Queue, judging, rooms, TV | H29-H42 | `docs/background-workers.md`, `docs/queue-groups.md`, `docs/queue-operator.md`, `docs/tv-screens.md` |
+| Sponsors | H43-H46, H58, H68-H74 | `docs/sponsors.md`, `docs/sponsor-planning.md`, `docs/sponsor-planning-web.md` |
+| Schedule and public content | H47-H49, H59 | `docs/schedule-categories.md`, `docs/schedule-calendar.md` |
+| Notifications and email | H50-H52 | `docs/notifications.md`, `docs/live-activities.md` |
+| Help desk | H61-H67 | `docs/help-desk.md`, `docs/help-desk-contract.md` |
+| Audit and data export | H53, H54 | `docs/audit-trail.md` |
+
+Add for the surface you touch:
+
+| Surface | Read |
 |---|---|
-| `apps/api/src/modules/<domain>/` | `docs/api-reference.md` (module/convention map), then the module's own doc from `docs/README.md` (e.g. `docs/projects.md`, `docs/help-desk.md`) |
-| Queue / judging / rooms | `docs/background-workers.md` (tick model, event map) |
-| `apps/web/` | `apps/web/README.md` (component library, conventions) |
-| `apps/mobile/` | `docs/mobile.md` (what's built), `docs/mobile-release.md` (build/release) |
-| Any UI surface | `docs/DESIGN.md` (tokens, containers, accessibility, copy rules) |
-| Navigation | `docs/navigation.md` (capability → workspace mapping) |
-| Deployment / env vars | `deploy/README.md` + `docs/env-vars.md` |
-| Capabilities or events | `packages/shared/src/capabilities.ts` and `events.ts` (never inline strings) |
+| `apps/api` | `docs/api-reference.md` (module and convention map) |
+| `apps/web` | `.claude/reflections/lessons-web.md`, `apps/web/README.md`, `docs/ui-standard.md`, `docs/DESIGN.md` |
+| `apps/mobile` | `.claude/reflections/lessons-mobile.md`, `docs/mobile.md`, `docs/DESIGN.md` §12 |
+| Navigation | `docs/navigation.md` |
+| Deployment or env vars | `deploy/README.md`, `docs/env-vars.md` |
+| Capabilities or events | `packages/shared/src/capabilities.ts`, `events.ts` |
+
+`docs/README.md` indexes everything else. Verify behavior against the code; don't
+assume from doc titles or comments.
 
 ## Engineering discipline
 
@@ -80,13 +93,11 @@ out because agents skip them under time pressure:
 - **Rules** (`.claude/rules/`) hold operational policies that don't fit
   `CLAUDE.md` or `docs/`. It's currently empty — most rules already live in
   `CLAUDE.md`, `plan/`, or `docs/DESIGN.md`; check there first.
-- **Reflections** (`.claude/reflections/lessons.md`) are lessons learned from
-  user corrections. Read the entire file before changing code, docs, tests, or
-  configuration, then check the intended change and later diffs against each
-  applicable lesson throughout the task, as required by `CLAUDE.md`. If the
-  user corrects your approach mid-task, write or update a reflection per
-  `.claude/reflections/README.md` — but only if the lesson generalizes beyond
-  the current task; don't persist one-off instructions.
+- **Reflections** (`.claude/reflections/lessons*.md`) are lessons learned from
+  user corrections; check the intended change and later diffs against them, as
+  `CLAUDE.md` requires. If the user corrects your approach mid-task, write or
+  update one per `.claude/reflections/README.md`, only if it generalizes beyond
+  the current task.
 
 ## Instruction precedence
 
@@ -94,48 +105,18 @@ When instructions conflict, resolve in this order (most specific wins):
 
 1. The user's explicit instruction for the current task
 2. Platform/security constraints
-3. A module-specific rule you've found in code or `docs/`
-4. An active skill's `SKILL.md`
-5. `AGENTS.md` (this file)
-6. `.claude/rules/`
-7. `.claude/reflections/lessons.md`
-8. Conventions inferred from surrounding code
+3. `plan/` (functional behavior and invariants)
+4. `CLAUDE.md`
+5. A module-specific rule you've found in code or `docs/`
+6. An active skill's `SKILL.md`
+7. `AGENTS.md` (this file)
+8. `.claude/rules/`
+9. `.claude/reflections/lessons*.md`
+10. Conventions inferred from surrounding code
 
 A correction the user gives you for the current task does not silently
 rewrite a permanent rule — if it should, say so explicitly and update the
 canonical doc (see promotion path in `.claude/reflections/README.md`).
-
-## Startup flow for a new task
-
-```text
-Read AGENTS.md (this file, if not already in context)
-      │
-      ▼
-Read HANDOFF.md at the worktree root, if present (see "Handoff notes")
-      │
-      ▼
-Identify the affected domain/module
-      │
-      ├── matching docs/*.md section
-      ├── .claude/rules/ (if any apply)
-      ├── .claude/reflections/lessons.md (read in full; compare applicable lessons throughout)
-      └── .claude/skills/ (if a skill covers this workflow)
-      │
-      ▼
-Read the actual code for that module — don't assume from doc titles or
-comments; verify behavior against apps/api/src/modules/<domain>,
-apps/web/src/, or apps/mobile/ directly
-      │
-      ▼
-Make the change (code + the doc it affects, in the same commit — see
-CLAUDE.md's Documentation table)
-      │
-      ▼
-Run the validation for the area you touched (below)
-```
-
-Don't read the whole repo for every task — load only what the task's domain
-touches.
 
 ## Things not to do without understanding the consequences
 
@@ -172,7 +153,7 @@ must be able to continue with no other context. Include:
 
 ## Before you finish
 
-Before committing, run the focused tests for what you changed, then these from
+Before marking a PR ready, run the focused tests for what you changed, then these from
 the repo root, and ensure they pass. A run that hangs, is interrupted or
 reports failures is not validation: fix it or report the concrete blocker.
 

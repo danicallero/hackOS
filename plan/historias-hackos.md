@@ -15,6 +15,27 @@ check-in app, and the judging queue system) that shared no data.
 
 ---
 
+## Story map
+
+Numbers are stable and never reused, so a section can hold later ones.
+
+| Section | Stories |
+|---|---|
+| 1. Account & identity | H1-H10 (H6 retired) |
+| 2. Enrollment | H11-H15, H57, H75 |
+| 3. Teams and projects | H16-H21, H60 |
+| 4. Accreditation, meals & presence | H22-H28 |
+| 5. Queues & judging | H29-H40 |
+| 6. TV screens | H41, H42 |
+| 7. Sponsors | H43-H46, H56, H58, H68-H74 |
+| 8. Schedule & public content | H47-H49, H59 |
+| 9. Announcements & notifications | H50-H52 |
+| 10. Administration & audit | H53, H54 |
+| 11. Mobile | H55 |
+| 12. Help desk & helpers | H61-H67 |
+
+---
+
 ## 1. Account & identity
 
 Each account has an illustrative label (participant, staff, judge…) for
@@ -137,6 +158,18 @@ As a reviewer without decision-making rights I want to see the outbox
 understand where every application stands, without being able to send,
 resend, revert, re-accept, revoke, or override any decision — those actions
 stay restricted to whoever holds decision-making access.
+
+**H75. Waitlist a form**
+As administration I want to switch an enrollment form into waitlist mode, and
+move reviewed applicants to the waitlist, so a full event keeps the people it
+may still take. While the form is in waitlist mode and its window is open, a new
+applicant is told there is no place and must acknowledge it before submitting; a
+closed window still closes the form. Invited applicants and responses returned
+for a fix are unaffected. A waitlisted response holds no place and doesn't count
+against capacity. Moving a reviewed applicant there is an internal decision,
+invisible until sent (H14). When a place frees up, staff decide on them as
+usual. The applicant can leave the waitlist, which counts as declining and is
+reported separately. All of it is audited.
 
 ---
 
@@ -630,22 +663,3 @@ including how many helpers are scheduled at any given time and which categories 
 time I can also distinguish scheduled coverage from helpers actually inside
 the venue, using H24 presence rather than assuming everyone scheduled arrived.
 Mentor, sponsor and staff helpers all count toward coverage.
-
----
-
-## Proposed development order
-
-The queue block is non-negotiable. FastTrack must improve; the rest is optional.
-
-1. **Account, identity and permissions** (section 1)
-2. **Queues, judging and screens** (sections 5 and 6)
-3. **Enrollment** (section 2) and **teams and projects** (section 3) can run
-   in parallel with the above; winner publication (H60) can come later, before
-   the closing ceremony.
-4. **Accreditation and logistics** (section 4) and **public content and
-   schedule** (section 8).
-5. **Sponsors** (section 7), depending on company invitations (H9) and judging
-   being in place.
-6. **Full notifications** (section 9)
-7. **Mobile** (section 11) and **wallet passes** (H28), last, built on top of
-   what's already stable.

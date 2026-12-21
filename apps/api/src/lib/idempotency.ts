@@ -6,7 +6,7 @@ import { pool } from "../db/pool.js";
 import { ConflictError } from "./errors.js";
 
 /**
- * Idempotency contract (plan/03 Fase 0; plan/07 §2). Critical mutations —
+ * Idempotency contract (plan/07 §2). Critical mutations —
  * scanner flows (H22, H25, H26), queue transitions, spot confirmation —
  * accept an `Idempotency-Key` header. Same key + same request target/body replays
  * the stored response instead of re-executing; same key with a DIFFERENT
