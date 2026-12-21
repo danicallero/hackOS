@@ -475,7 +475,9 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../../docs/ui-
 `PageHeader`, `ListToolbar`, `PageSection`/`RowList`/`PageRow`, `Surface`
 (`components/ui/surface.tsx`), `RowGroup`/`Row` (`form-rows.tsx`), `FormActions`,
 `KpiStrip`, `ChartPanel`, `StatusBadge`, `CountChip`,
-`EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`, `Alert` (inline
+`EmptyState`, `DataTable`, `UnderlineNav`, `SegmentedControl`, `Modal`, `AlertModal`,
+`InlineConfirm` (the confirmation for an action started inside a dialog or
+side panel), `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError`,
 `FullPageError`,

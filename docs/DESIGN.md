@@ -858,7 +858,10 @@ without context are not an adequate mobile adaptation.
   Clicking outside, Escape, X and Cancel all dismiss through the same open
   change handler and restore focus to the trigger. Alert confirmations treat
   a backdrop click as Cancel; it never executes the destructive action.
-  A pending confirmation cannot dismiss while its mutation is in flight. A dirty editor must not silently
+  A pending confirmation cannot dismiss while its mutation is in flight.
+  A confirmation started inside a dialog or side panel is an `InlineConfirm`
+  in that surface (review: at the top of the body; side panel: in place of
+  its footer actions), with Cancel focused; never a second stacked dialog. A dirty editor must not silently
   discard input: retain it or use the existing discard guard. Pending writes
   cannot submit twice. Do not automatically close on a failed save.
 - Application review puts mobile candidate navigation beside Close. At 360 px
@@ -1012,7 +1015,7 @@ anything else.
 
 | Job | Use | Not |
 | --- | --- | --- |
-| Confirm an irreversible/destructive action | `AlertModal` | `Modal` with a red button, `window.confirm` |
+| Confirm an irreversible/destructive action | `AlertModal`; from inside a dialog or side panel, `InlineConfirm` | `Modal` with a red button, `window.confirm`, an `AlertModal` stacked on a dialog |
 | A short, self-contained dialog that passed the test above | `Modal` (controlled or `trigger`) | Hand-rolled Radix Dialog; anything the table above sends to a route |
 | A single-record editor opened from a list or workspace | `SidePanelEditor` | Recreating a right sheet's focus, close, header and footer behavior in a route component |
 | Report a failed load/submit in place | `ContextualError` (+ retry) | A toast alone |

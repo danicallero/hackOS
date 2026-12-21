@@ -19,9 +19,9 @@ import {
   type LibraryNames,
   loadLibraryNames,
 } from "@/components/applications/answers-export";
-import { AlertModal } from "@/components/common/alert-modal";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { Modal } from "@/components/common/modal";
+import { InlineConfirm } from "@/components/common/inline-confirm";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
@@ -274,7 +274,7 @@ export function DuplicatesTab({
       )}
 
       {compared && comparePair?.[0] && comparePair[1] && (
-        <CompareModal
+        <ComparePanel
           key={compareKey}
           open={compareOpen}
           applicationId={id}
@@ -309,7 +309,7 @@ function defaultSubmission(first: DuplicateResponse, second: DuplicateResponse):
   return second.submitted_at ? second.id : first.id;
 }
 
-function CompareModal({
+function ComparePanel({
   open,
   applicationId,
   first,
@@ -447,27 +447,53 @@ function CompareModal({
   const pair = [first, second] as const;
 
   return (
-    <Modal
+    <SidePanelEditor
       open={open}
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && pending === null && onClose()}
       title={t("duplicateCompareTitle")}
-      size="xl"
+      size="expanded"
       footer={
-        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <Button
-            variant="outline"
-            disabled={pending !== null}
-            loading={pending === "dismiss"}
-            onClick={() => void dismiss()}
-          >
-            {t("duplicateDismiss")}
-          </Button>
-          {canPropose && (
-            <Button disabled={pending !== null} onClick={() => setConfirmOpen(true)}>
-              {proposeLabel}
+        confirmOpen ? (
+          // A proposal emails both owners at once and has no undo (H13).
+          <InlineConfirm
+            className="w-full"
+            title={t(
+              choice
+                ? "duplicateChoiceConfirmTitle"
+                : removal
+                  ? "duplicateRemovalConfirmTitle"
+                  : "duplicateProposeConfirmTitle",
+            )}
+            description={t(
+              choice
+                ? "duplicateChoiceConfirmDesc"
+                : removal
+                  ? "duplicateRemovalConfirmDesc"
+                  : "duplicateProposeConfirmDesc",
+            )}
+            cancelLabel={t("cancel")}
+            confirmLabel={t("duplicateProposeSend")}
+            pending={pending === "propose"}
+            onCancel={() => setConfirmOpen(false)}
+            onConfirm={() => void propose()}
+          />
+        ) : (
+          <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+            <Button
+              variant="outline"
+              disabled={pending !== null}
+              loading={pending === "dismiss"}
+              onClick={() => void dismiss()}
+            >
+              {t("duplicateDismiss")}
             </Button>
-          )}
-        </div>
+            {canPropose && (
+              <Button disabled={pending !== null} onClick={() => setConfirmOpen(true)}>
+                {proposeLabel}
+              </Button>
+            )}
+          </div>
+        )
       }
     >
       <div className="space-y-(--page-section-gap)">
@@ -515,30 +541,7 @@ function CompareModal({
           />
         ))}
       </div>
-
-      <AlertModal
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t(
-          choice
-            ? "duplicateChoiceConfirmTitle"
-            : removal
-              ? "duplicateRemovalConfirmTitle"
-              : "duplicateProposeConfirmTitle",
-        )}
-        description={t(
-          choice
-            ? "duplicateChoiceConfirmDesc"
-            : removal
-              ? "duplicateRemovalConfirmDesc"
-              : "duplicateProposeConfirmDesc",
-        )}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("duplicateProposeSend")}
-        pending={pending === "propose"}
-        onConfirm={() => void propose()}
-      />
-    </Modal>
+    </SidePanelEditor>
   );
 }
 

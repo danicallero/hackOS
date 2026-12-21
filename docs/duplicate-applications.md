@@ -59,8 +59,8 @@ A case's `kind` is `merge` or `remove`.
   - both accepted, only with the same DNI (answer or account): no
     `kept_response_id`; the applicant chooses the account to keep.
 
-  Anything else is `duplicate_removal_not_applicable`. The compare dialog
-  offers the matching action instead of the merge, and none for two accepted
+  Anything else is `duplicate_removal_not_applicable`. The compare side
+  panel offers the matching action instead of the merge, and none for two accepted
   responses without a shared DNI.
 - The proposal emails each owner (`application.duplicate`;
   `application.duplicate_removal` naming the address that stays and the one
