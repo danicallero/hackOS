@@ -98,8 +98,8 @@ and `current`; in-page panels pass `value`/`onValueChange` inside a `Tabs`
 root and get the ARIA tabs pattern.
 
 **Toolbar.** `ListToolbar` only: `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
-all on one row. `SearchField` debounces 250 ms, writes `?q=`, clears with ✕ or
-Esc, `/` focuses it. `Filter` is a labelled button with a count. Toolbar
+all on one row. `SearchField` clears with ✕ or
+Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button with a count. Toolbar
 buttons are outline, never primary.
 
 **Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
@@ -202,7 +202,7 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 **Overlays.**
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
   list.
-- `Modal` (384 / 512 px) for a short decision.
+- `Modal` `sm`/`md` (384 / 512 px) for a short decision; `lg`/`xl` (672 / 896) only for the review tools in `docs/design-web.md`.
 - `AlertModal` for an irreversible action, naming the target and the
   consequence, with Cancel focused. A reversible one runs at once with Undo
   (§4). Started inside a dialog or side panel, the same confirmation is an

@@ -263,7 +263,6 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
       name: "children",
       type: "ReactNode (required)",
       description: "dsPropCountChipChildren",
-      required: true,
     },
     { name: "className", type: "string", description: "dsPropClassName" },
   ],

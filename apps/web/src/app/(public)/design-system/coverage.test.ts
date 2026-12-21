@@ -9,7 +9,7 @@ const SRC = resolve(process.cwd(), "src");
 const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
-  FixedDigits: "TV-only fixed-width digit cells; shown by the TV screens in the TV docs",
+  FixedDigits: "fixed-width digit cells used only by the TV clock and countdown",
   AppShell: "authenticated shell: wraps every page, shown whole by the patterns",
   AuthGuard: "redirect gate with no markup of its own",
   MaintenanceGate: "swaps the whole app for the maintenance screen",
@@ -58,7 +58,7 @@ const INTERNAL: Record<string, string> = {
   PublicationFormFields: "publication editor bound to the content model",
   FaqItemsDisplay: "sponsor FAQ model",
   TimeGridRows: "rows of TimeGrid",
-  TimeGrid: "scheduling grid fed by the schedule model; only the schedule pattern composes it",
+  TimeGrid: "planner canvas (T7 in docs/ui-standard.md), fed by schedule data",
   TemplateFieldControl:
     "needs an application template field definition; the application forms are its only use",
   QuestionField: "needs a judging question definition; the judging console is its only use",
@@ -72,12 +72,11 @@ const INTERNAL: Record<string, string> = {
   FileLink: "builds API download URLs and needs a stored file",
   GuestSpeakersField: "domain form bound to the speakers API",
   HeaderActions: "portals into the shell header, which the docs page does not have",
-  MultiSelectProperty: "variant of PropertyList saving through the API",
   SettingsLayout: "page-level layout with routing; the settings pattern shows it",
   DayHeading: "heading of TimeGrid",
-  FullPageError: "fills the whole window; the Error pages entry shows its copy and actions",
-  HeroBackdrop: "fixed to the window top; shown by the Record pattern",
-  AmbientBackdrop: "fixed to the window top; shown by the Record pattern",
+  FullPageError: "fills the whole window; rendered by the error routes",
+  HeroBackdrop: "fixed to the window top behind a record hero",
+  AmbientBackdrop: "fixed to the window top behind a record hero",
   OverlayClose: "close button of Dialog and Sheet, shown by them",
 };
 

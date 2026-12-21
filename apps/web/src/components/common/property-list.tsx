@@ -34,11 +34,7 @@ const OpenEditor = createContext<{
   setOpen: (id: string | null) => void;
 } | null>(null);
 
-/**
- * A record's properties (docs/ui-standard.md §3 Records): label 112 px, value
- * 14 px, 32 px rows. The only place a single field is edited in place, one
- * field at a time.
- */
+/** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
   fold = true,

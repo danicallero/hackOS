@@ -159,6 +159,7 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
       name: "value / onChange",
       type: "Record<es | gl | en, string>",
       description: "dsPropLocalizedFieldValueOnchange",
+      required: true,
     },
     {
       name: "multiline",
@@ -470,6 +471,7 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
       name: "items",
       type: "UnderlineNavLink[] | UnderlineNavTab[]",
       description: "dsPropUnderlineNavItems",
+      required: true,
     },
     {
       name: "value / onValueChange",
@@ -530,7 +532,12 @@ export const SEGMENTED_DOC: ComponentDoc = {
       description: "dsPropSegmentedValueOnvaluechange",
       required: true,
     },
-    { name: "items", type: "{ value, label }[] (2–4)", description: "dsPropSegmentedItems" },
+    {
+      name: "items",
+      type: "{ value, label }[] (2–4)",
+      description: "dsPropSegmentedItems",
+      required: true,
+    },
   ],
   guidelines: [
     { do: { text: "dsDocSegmentedControlDo1" }, dont: { text: "dsDocSegmentedControlDont1" } },

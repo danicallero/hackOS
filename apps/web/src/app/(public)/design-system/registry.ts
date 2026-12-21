@@ -123,6 +123,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("data", "row-actions", "RowActions"),
   component("data", "table-add-row", "TableAddRow"),
   component("data", "chart-panel", "ChartPanel"),
+  component("data", "property-list", "PropertyList"),
   component("data", "inline-text-cell", "InlineTextCell"),
   component("data", "inline-select-cell", "InlineSelectCell"),
   component("data", "editable-row-actions", "EditableRowActions"),

@@ -174,7 +174,7 @@ export const PROGRESS_DOC: ComponentDoc = {
   props: [
     { name: "value", type: "number", description: "dsPropProgressValue" },
     { name: "max", type: "number", default: "100", description: "dsPropProgressMax" },
-    { name: "aria-label", type: "string", description: "dsPropProgressLabel", required: true },
+    { name: "aria-label", type: "string", description: "dsPropProgressLabel" },
   ],
   related: ["spinner", "skeleton"],
 };
