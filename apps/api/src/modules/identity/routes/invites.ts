@@ -47,16 +47,7 @@ import {
 } from "./invite-link-response.js";
 import { findUserInviteLink, registerUserInviteLinkRoutes } from "./user-invite-links.js";
 
-/**
- * Whether an invited sponsor/staff account is asked for a shirt size and/or
- * dietary restrictions before claiming — event-configurable per kind, since
- * not every event caters on-site sponsors/staff (H10). `requireShirtSize`
- * blocks the claim when missing; `requireDietary` only controls whether the
- * claim form shows the dietary fields for this kind — like everywhere else
- * in the app (H12), dietary answers are never a hard block, since an
- * invitee may simply have none. Participants are unaffected: their shirt
- * size is always required, their dietary fields always shown.
- */
+/** H10, H12: `requireDietary` only shows the fields; dietary answers never block. */
 async function inviteRequirements(
   kind: "staff" | "sponsor" | "participant",
 ): Promise<{ requireShirtSize: boolean; requireDietary: boolean }> {
@@ -81,30 +72,12 @@ async function inviteRequirements(
 }
 
 /**
- * Invitations (H9, H10): admin creates an invite by email + kind
- * (staff | sponsor | participant); the invited person follows the link and
- * creates their OWN account (name, surname, password, food intolerances,
- * shirt size where applicable) — the admin never fills anyone's data in.
- *
- * Token storage: email_verification_tokens with type 'sponsor_invite'
- * (kind=sponsor, carries enterprise_id) or 'account_claim' (staff /
- * participant). The `kind` column tells acceptance which
- * profile fields to demand. Expired invite -> the org regenerates
- * (POST /:id/regenerate): new token row, old one stamped used (H9).
- * Reusable links live in enterprise_invite_links (the company-scoped H43
- * flow) or user_invite_links (the H10 staff/sponsor/participant flow); both
- * use the same acceptance endpoint and row-locked redemption rules.
- *
- * The invite email is queued through notification_outbox like every other
- * auth email. The invitee has no user row yet, and outbox.user_id is NOT
- * NULL -> the row is attached to the INVITING admin with the real recipient
- * in payload.recipient (see brief: payload carries template, recipient,
- * language, url; the notifications workstream owns delivery and must honor
- * payload.recipient over the user's own address for category 'auth' invites).
+ * H9, H10: the invitee has no user row yet and outbox.user_id is NOT NULL, so the email hangs
+ * off the inviting admin and the dispatcher must honor payload.recipient.
  */
 
 const INVITE_TTL_HOURS = 24 * 7;
-// Same lifetime as Better Auth's own sign-up verification link.
+// Matches Better Auth's sign-up verification link lifetime.
 const VERIFY_LINK_SECONDS = 3600;
 
 async function inviteEnterpriseName(enterpriseId: number | null): Promise<string | null> {
@@ -132,11 +105,9 @@ const inviteResponse = z.object({
   email: z.string(),
   kind: inviteKind,
   enterpriseId: z.number().nullable(),
-  // Roles the invitee is added to on acceptance (H8/H10). Values are roles.id.
   roleIds: z.array(z.number()),
   expiresAt: z.string(),
   usedAt: z.string().nullable(),
-  // token returned to the admin so the link can also be handed over manually
   token: z.string().nullable(),
 });
 
@@ -222,11 +193,7 @@ interface RedeemableInvite {
   kind: Kind;
 }
 
-/**
- * Locks and validates the invite behind `token` (H9/H10): one-use tokens and
- * bounded reusable links serialize on the row lock so exactly one redeemer wins.
- * Shared by account creation and linking an existing account.
- */
+/** Row lock: exactly one redeemer wins. */
 async function loadRedeemableInvite(
   client: Parameters<typeof lockRoleGraph>[0],
   token: string,
@@ -307,10 +274,7 @@ async function linkSponsorToEnterprise(
      )`,
     [enterpriseId, userId],
   );
-  // H8: the Sponsor role is granted through the generic
-  // role_grant_rules mechanism, not an ad hoc user_roles write. The
-  // enterprise is passed as context so an admin can additionally (or
-  // instead) configure a rule scoped to this one enterprise.
+  // H8: the enterprise is passed so rules can be scoped to it.
   await applyRoleGrantRule(client, userId, TRIGGER_EVENTS.SPONSOR_ENTERPRISE_LINKED, null, {
     enterpriseId,
   });
@@ -319,7 +283,6 @@ async function linkSponsorToEnterprise(
   });
 }
 
-/** The two reusable-link tables share one redemption shape (H9, H10, H43). */
 const LINK_TABLES = {
   enterprise: {
     redemptions: "enterprise_invite_link_redemptions",
@@ -349,11 +312,8 @@ async function recordLinkRedemption(
 }
 
 /**
- * H8/H10: pre-assigned roles (`role_ids` holds roles.id), assigned in the
- * active edition at redemption time (user_roles.event_key defaults to
- * current_edition(); protected roles stay global). Authority was checked when
- * the invitation was issued. A deleted role is skipped, implication rules
- * included: deletion revokes deferred grants.
+ * H8, H10: authority was checked at issuance. A deleted role is skipped with its implications,
+ * because deletion revokes deferred grants.
  */
 async function grantInviteRoles(
   client: InviteClient,
@@ -422,12 +382,7 @@ async function recordRedeemedLinks(
   if (userLink) await recordLinkRedemption(client, LINK_TABLES.user, userLink.id, target);
 }
 
-/**
- * Applies a validated invite to `userId`: consumes it, links the sponsor to
- * the enterprise, records link redemptions, grants the pre-assigned roles and
- * audits it (H8/H9/H10/H43). Runs on the caller's transaction so a freshly
- * created account and an existing account get identical entitlements.
- */
+/** H8, H9, H10, H43 */
 async function redeemInvite(
   client: InviteClient,
   redeemable: RedeemableInvite,
@@ -458,10 +413,7 @@ async function redeemInvite(
   const roleIds = invite?.role_ids ?? userLink?.role_ids ?? [];
   await grantInviteRoles(client, userId, roleIds);
 
-  // Every invite kind follows the same role-derived entitlement rule.
-  // This runs after both enterprise-triggered and pre-assigned role
-  // grants, so one invite cannot issue a ticket before its complete role
-  // set is visible to the reconciliation query.
+  // Must run after all role grants so the ticket reflects the complete role set.
   await reconcileTicketAccess(client, userId);
 
   await audit(client, {
@@ -569,8 +521,7 @@ async function applyInviteProfile(
   },
   emailBound: boolean,
 ): Promise<void> {
-  // An email-bound link proves mailbox ownership. A reusable link does
-  // not, so it gets the sign-up verification email.
+  // A reusable link does not prove mailbox ownership; an email-bound one does.
   await client.query(
     `UPDATE users
      SET email_verified = CASE WHEN $6 THEN true ELSE email_verified END,
@@ -626,8 +577,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
   registerUserInviteLinkRoutes(app);
   registerInviteDirectoryRoute(app);
 
-  // ── create (H10; H9/H43 use kind=sponsor + enterpriseId) ─────────────────
-
   api.post(
     "/api/invites",
     {
@@ -641,7 +590,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           email: z.string().email(),
           kind: inviteKind,
           enterpriseId: z.number().int().optional(),
-          // Roles pre-assigned on acceptance (H8/H10). Values are roles.id.
           roleIds: z.array(z.number().int()).default([]),
         }),
         response: { 201: inviteResponse },
@@ -662,8 +610,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         email,
       ]);
       if (existingUser.length > 0) {
-        // Admin-facing endpoint — enumeration safety doesn't apply here (H10
-        // admins hold INVITES_MANAGE); an explicit conflict beats a dead invite.
         throw new ConflictError("A user with this email already exists", { email });
       }
       if (enterpriseId !== undefined) {
@@ -677,8 +623,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       const type = kind === "sponsor" ? "sponsor_invite" : "account_claim";
 
       const row = await withTransaction(async (client) => {
-        // An invitation is a deferred membership assignment. Validate its
-        // targets while the graph is locked (H8/H10, H53).
+        // H53
         await lockRoleGraph(client);
         const wildcardAuthorized = await requireInviteRoleAuthority(
           client,
@@ -727,8 +672,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       });
     },
   );
-
-  // ── list invites, including their terminal audit states (H9/H10) ─────────
 
   api.get(
     "/api/invites",
@@ -793,8 +736,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── regenerate an expired/lost invite (H9) ───────────────────────────────
-
   api.post(
     "/api/invites/:id/regenerate",
     {
@@ -815,8 +756,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         const old = await loadInviteForUpdate(client, id);
         if (!old) throw new NotFoundError("Invite not found", { id });
         if (old.used_at !== null && old.user_id !== null) {
-          // user_id gets stamped on acceptance; used_at alone can also mean
-          // "superseded by an earlier regeneration"
           throw new ConflictError("Invite already accepted — nothing to regenerate", { id });
         }
         const currentWildcard = await requireInviteRoleAuthority(
@@ -826,8 +765,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
         );
         const wildcardAuthorized = old.wildcard_authorized || currentWildcard;
 
-        // Old token stops working immediately (H9: "si el enlace caducó, la
-        // organización puede generar otro" — one live link at a time).
+        // H9: one live link at a time.
         await client.query(
           `UPDATE email_verification_tokens SET used_at = now() WHERE id = $1 AND used_at IS NULL`,
           [id],
@@ -877,8 +815,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── expire — immediately invalidate an invite ─────────────────────────
-
   api.post(
     "/api/invites/:id/expire",
     {
@@ -916,8 +852,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       return reply.code(200).send({ success: true });
     },
   );
-
-  // ── renew — extend the existing token's window ────────────────────────
 
   api.post(
     "/api/invites/:id/renew",
@@ -972,8 +906,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── resend — re-queue the invite email with the same token ───────────
-
   api.post(
     "/api/invites/:id/resend",
     {
@@ -1024,14 +956,11 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── public: inspect an invite before accepting ───────────────────────────
-
   api.get(
     "/api/invites/lookup",
     {
       config: routeAccess({ kind: "token", policy: "invite-lookup" }),
-      // #538: unauthenticated, token-guarded — rate limited per IP against
-      // token-enumeration scanning.
+      // #538: unauthenticated; limits token enumeration.
       preHandler: rateLimitGuard("invite-lookup", { windowSeconds: 60, max: 30 }, keyByIp),
       schema: {
         summary: "Look up an invite",
@@ -1105,14 +1034,11 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── public: accept (H9/H10 — the invitee fills their own data) ───────────
-
   api.post(
     "/api/invites/accept",
     {
       config: routeAccess({ kind: "token", policy: "invite-accept" }),
-      // #538: unauthenticated, token-guarded account creation — rate limited
-      // per IP against token brute-forcing.
+      // #538: unauthenticated account creation; limits token brute force.
       preHandler: rateLimitGuard("invite-accept", { windowSeconds: 3600, max: 20 }, keyByIp),
       schema: {
         summary: "Accept an invite",
@@ -1127,8 +1053,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           language: languageSchema.optional(),
           foodIntolerances: z.array(z.number().int()).optional(),
           foodIntoleranceNotes: z.string().max(2000).nullable().optional(),
-          // Optional: only participants must supply a shirt size (enforced in the
-          // handler once we know the invite kind). Staff/sponsors can skip it.
           shirtSize: z.string().min(1).max(10).nullish(),
         }),
         response: {
@@ -1143,11 +1067,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { token, name, surname, password } = req.body;
 
-      // The whole acceptance, account creation included, runs in ONE
-      // transaction holding a FOR UPDATE lock on the email token or
-      // reusable-link row, so concurrent submits serialize: exactly one winner
-      // consumes a one-use invite (or advances a bounded redemption count), and
-      // the loser gets a 409 (plan/07 §2: one winner per transition).
+      // H9: the row lock makes concurrent submits yield one winner (plan/07 §2).
       const result = await withTransaction(async (client) => {
         const { invite, enterpriseLink, userLink, kind } = await loadRedeemableInvite(
           client,
@@ -1160,11 +1080,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
           });
         }
 
-        // Participants always require a shirt size (logistics — H12). Whether
-        // an invited sponsor/staff account must supply one too is
-        // event-configurable (H10). Dietary restrictions are collected
-        // whenever the event asks for them but — like everywhere else in the
-        // app (H12) — are never a hard block: an invitee may simply have none.
         const { requireShirtSize } = await inviteRequirements(kind);
         if (requireShirtSize && !req.body.shirtSize) {
           throw new BadRequestError("Shirt size is required", { field: "shirtSize" });
@@ -1191,8 +1106,6 @@ export function registerInviteRoutes(app: FastifyInstance): void {
       return reply.code(201).send(result);
     },
   );
-
-  // ── authenticated: accept onto an existing account ───────────────────────
 
   api.post(
     "/api/invites/link-account",

@@ -11,13 +11,8 @@ import type { GoogleObjectType, Purpose } from "./wallet-passes.js";
 import { PASS_TYPE_IDENTIFIER } from "./wallet-passes.js";
 
 /**
- * Notifies devices after a `wallet_passes` row is voided (H28: badge
- * rotation must push the update, not just wait for the next pull). Queued
- * rather than called inline — both APNs and the Google Wallet API are
- * external calls that shouldn't hold up the rotation request or its
- * transaction (plan/07 §2: heavy/external work belongs in a worker).
- * Follows the same ad hoc job-per-event pattern as `offline-meals.ts`
- * (`logistics.meal-scans`), not a repeat-poll like the notification outbox.
+ * H28, plan/07 §2: APNs and Google are external calls, so they run in a worker, off the
+ * rotation request.
  */
 
 const QUEUE_NAME = "logistics.wallet-sync";
@@ -90,7 +85,6 @@ async function refreshEventTicketClass(failures: unknown[]): Promise<void> {
   }
 }
 
-// One query for every apple pass's devices instead of one per pass (N+1).
 async function loadAppleDevices(passes: PassRow[]): Promise<Map<number, DeviceRow[]>> {
   const devicesByPassId = new Map<number, DeviceRow[]>();
   const applePassIds = passes.filter((pass) => pass.platform === "apple").map((pass) => pass.id);
@@ -142,10 +136,8 @@ async function syncGooglePass(
         pass.google_object_type ?? "generic",
       );
   } catch (err) {
-    // Google was configured when the pass was issued but no longer is —
-    // retrying won't help until redeploy, so log and move on instead of
-    // spinning BullMQ's retry budget on every future rotation. Only the
-    // invalidate path tolerates it; a refresh failure is retried.
+    // A provider unconfigured since issuance cannot succeed on retry, so invalidation is only
+    // logged; refresh failures retry.
     if (!refresh && err instanceof ServiceUnavailableError)
       console.warn("wallet: skipping Google sync,", err.message);
     else failures.push(err);
@@ -162,8 +154,7 @@ async function deleteUnregisteredDevices(unregistered: UnregisteredDevice[]): Pr
   );
 }
 
-// H28: finish the fan-out before failing so one provider/device cannot
-// block the others. BullMQ retries transient failures with backoff.
+// H28: finish the fan-out before failing so one device cannot block the others.
 function throwCollectedFailures(failures: unknown[]): void {
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) throw new AggregateError(failures, "Wallet sync failed");

@@ -38,7 +38,6 @@ const STATUS_BY_ACTION = {
   decline: "declined",
 } as const satisfies Record<Action, string>;
 
-/** The table requires a date on every deferral; this one never comes due. */
 const OPEN_ENDED = "infinity";
 
 function assertDecisionShape(action: Action, deferUntil: Date | undefined) {
@@ -48,10 +47,7 @@ function assertDecisionShape(action: Action, deferUntil: Date | undefined) {
     throw new BadRequestError("deferUntil must be future");
 }
 
-/**
- * Declining networking withdraws directory consent (H53: audited as the
- * consent change it is; the step decisions themselves are the person's own).
- */
+/** H53: audited as a consent change; the step decisions themselves are not. */
 async function withdrawDirectoryConsent(client: Queryable, userId: number) {
   const { rows } = await client.query<{ was_visible: boolean }>(
     `UPDATE user_public_profiles p SET directory_visible=false, consented_at=NULL
@@ -81,10 +77,6 @@ interface DecisionContext {
   recordedComplete: boolean;
 }
 
-/**
- * A step put off with Later is still open: it can be answered, or put off again. Somebody who
- * turned a step down can change their mind and do it.
- */
 function isDecidable({
   step,
   action,
@@ -134,7 +126,7 @@ function assertDecisionAllowed(context: DecisionContext) {
     });
 }
 
-/** H73: the companies a sponsor representative comes with in the current edition. */
+/** H73 */
 async function representedCompanies(userId: number): Promise<{ id: number; name: string }[]> {
   const { rows } = await pool.query<{ id: number; name: string }>(
     `SELECT DISTINCT e.id, e.name
@@ -192,7 +184,7 @@ export function registerOnboardingModule(app: FastifyInstance): void {
       const { action, deferUntil } = req.body;
       assertDecisionShape(action, deferUntil);
       const result = await withTransaction(async (client) => {
-        // The user lock covers a first decision with no state row to lock yet.
+        // The user lock covers a first decision, which has no state row to lock yet.
         const lockedUser = await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE", [
           userId,
         ]);

@@ -6,12 +6,7 @@ import { createRole, createUser } from "../helpers.js";
 import { getMailpitMessage, mailpitRecipient, waitForMailpit } from "./mailpit-helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/**
- * Activity reminder job (H51 "recordatorios de actividades concretas del
- * horario"; issue #80). Covers the due/retry/concurrent/expired/no-recipient
- * matrix the issue's AC calls out, mirroring
- * test/notifications/dispatcher.test.ts's style for the concurrency case.
- */
+/** H51, issue #80 */
 
 beforeEach(async () => {
   await resetNotificationsState();
@@ -27,8 +22,7 @@ afterAll(async () => {
 
 async function createScheduleItem(startsAt: Date, type: string | null = null): Promise<number> {
   const { rows } = await pool.query(
-    // A shown item needs at least one audience — schedule_visibility_requires_audience
-    // a reminder is something a participant opted into, so that's the tag.
+    // A shown item needs an audience (schedule_visibility_requires_audience).
     `INSERT INTO schedule (title, starts_at, ends_at, visibility, type, audiences)
      VALUES ($1, $2::timestamptz, $2::timestamptz + interval '1 hour', 'shown', $3, '{}')
      RETURNING id`,
@@ -37,7 +31,7 @@ async function createScheduleItem(startsAt: Date, type: string | null = null): P
   return rows[0].id;
 }
 
-/** Individual opt-in (H51 rework): membership marker, not a channel choice — see service.ts REMINDER_CHANNEL_CATEGORY. */
+/** H51 */
 async function optIn(userId: number, scheduleId: number): Promise<void> {
   await pool.query(
     `INSERT INTO notification_preferences (user_id, category, channel, enabled)
@@ -46,7 +40,7 @@ async function optIn(userId: number, scheduleId: number): Promise<void> {
   );
 }
 
-/** Kind opt-in (H51 rework): "remind me for every activity of this type". */
+/** H51 */
 async function optInKind(userId: number, type: string): Promise<void> {
   await pool.query(
     `INSERT INTO notification_preferences (user_id, category, channel, enabled)
@@ -55,7 +49,7 @@ async function optInKind(userId: number, type: string): Promise<void> {
   );
 }
 
-/** Restricts the shared reminder channel config to exactly `channels` (H51 rework). */
+/** H51 */
 async function setReminderChannels(userId: number, channels: string[]): Promise<void> {
   const allCandidates = ["in_app", "email", "push"];
   for (const channel of allCandidates) {

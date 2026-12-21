@@ -50,7 +50,7 @@ describe("GET /api/activities/scannable (H25/H26)", () => {
           requiresScan,
           startsAt: start.toISOString(),
           endsAt: new Date(start.getTime() + 60 * 60_000).toISOString(),
-          // A scannable item must be participant-visible (H59).
+          // H59
           audiences: [],
         },
       });
@@ -110,7 +110,6 @@ describe("GET /api/activities/scannable (H25/H26)", () => {
   it("lists meals and registrable activities with counts for a scan operator", async () => {
     const meal = await createMeal("Lunch");
     const talk = await createActivity({ requiresScan: true, name: "Talk" });
-    // Not scannable — must be excluded.
     await createActivity({ requiresScan: false, name: "Opening" });
 
     const a = await createUser();

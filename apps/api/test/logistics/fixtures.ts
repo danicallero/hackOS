@@ -3,7 +3,6 @@ import { ensureApplicationFormVersion, grantAttendeeRole } from "../helpers.js";
 
 let appSeq = 0;
 
-/** Create an activity directly (no activities CRUD in WS-C scope). */
 export async function createActivity(
   opts: { category?: string; requiresScan?: boolean; name?: string } = {},
 ): Promise<number> {
@@ -18,14 +17,7 @@ export async function createMeal(name = "Dinner"): Promise<number> {
   return createActivity({ category: "meal", requiresScan: true, name });
 }
 
-/**
- * Issue an entrance ticket for a user; returns the QR token. Also grants the
- * seeded Participant role (H8 full-replacement — identity/role.ts's
- * assignAttendeeRole), mirroring how a real ticket is never issued without
- * an event-bearing role — otherwise wallet-pass issuance would reject it as
- * not currently entitled, and badge/wallet/scanner code would show no role
- * name instead of "Participant".
- */
+/** A real ticket is never issued without an event-bearing role, so grant one (H8). */
 export async function issueTicket(userId: number, token?: string): Promise<string> {
   const t = token ?? `tkt-${crypto.randomUUID()}`;
   await pool.query(`INSERT INTO tickets (user_id, token) VALUES ($1, $2)`, [userId, t]);
@@ -33,7 +25,6 @@ export async function issueTicket(userId: number, token?: string): Promise<strin
   return t;
 }
 
-/** Assign a badge directly (bypasses the check-in flow, for presence/meal setup). */
 export async function assignBadge(userId: number, badgeId: string): Promise<void> {
   await pool.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [badgeId, userId]);
 }
@@ -66,7 +57,6 @@ export async function setIntolerances(
   );
 }
 
-/** An active Apple/Google badge pass (H28 hook), voided on rotation. */
 export async function createBadgePass(
   userId: number,
   platform: "apple" | "google" = "apple",
@@ -88,7 +78,6 @@ export async function createBadgePass(
   return rows[0].id;
 }
 
-/** Mark a user as a confirmed participant (for bulk-grant / lookup tests). */
 export async function makeConfirmed(userId: number): Promise<void> {
   appSeq += 1;
   const app = await pool.query(

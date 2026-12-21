@@ -20,10 +20,8 @@ import {
 } from "./fixtures.js";
 
 /**
- * #931: moving a team inside its queue was rejected as "busy in another
- * room" for reasons unrelated to another room. Reordering never calls a team,
- * so only a genuine evaluation elsewhere may block it; H30 still governs
- * every call.
+ * #931: reordering never calls a team, so only a genuine evaluation elsewhere may block
+ * it; H30 still governs every call.
  */
 
 let app: App;
@@ -53,7 +51,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** Queue with a paused room, so post-move top-ups cannot call anyone. */
+/** Paused so post-move top-ups cannot call anyone. */
 async function pausedQueue(name = "Sala Venus") {
   const challengeId = await createChallenge();
   const roomId = await createRoom({ name });
@@ -153,7 +151,6 @@ describe("real occupancy still blocks moves (#931, H30)", () => {
     expect(res.json().error.details).toMatchObject({ roomName: "Sala Mars", status: "in_room" });
     expect((await getEntry(entryId)).position).toBe(3);
 
-    // The block clears with the real occupancy: no stale state survives.
     expect((await post(`/api/queue/entries/${elsewhere}/start`, {}, judgeId)).statusCode).toBe(200);
     expect((await post(`/api/queue/entries/${elsewhere}/complete`, {}, judgeId)).statusCode).toBe(
       200,
@@ -188,7 +185,6 @@ describe("real occupancy still blocks moves (#931, H30)", () => {
     expect(await historyRows(winner)).toHaveLength(1);
     expect(await historyRows(loser)).toHaveLength(0);
 
-    // The loser cannot be reordered while the winner is being evaluated.
     const move = await post(`/api/queue/entries/${loser}/move-top`);
     expect(move.statusCode).toBe(409);
     expect(await historyRows(loser)).toHaveLength(0);
@@ -236,7 +232,6 @@ describe("busy indicator in the team lookup (#931)", () => {
     ).json()[0];
   }
 
-  /** A shared member's team, put in a room of another challenge. */
   async function occupySharedMember(status: "called" | "in_room") {
     const { challengeId } = await pausedQueue();
     const other = await pausedQueue("Sala Mars");

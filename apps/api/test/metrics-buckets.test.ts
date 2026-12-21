@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 const metrics = await import("../src/lib/metrics.js");
 
-/** Cumulative count of one `le` bucket for a route, read from the live registry. */
 async function bucketCount(route: string, le: string): Promise<number> {
   const values = (await metrics.httpRequestDurationSeconds.get()).values;
   const bucket = values.find(

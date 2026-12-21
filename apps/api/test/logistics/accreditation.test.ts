@@ -226,15 +226,11 @@ describe("H22 accreditation lookup + check-in", () => {
   });
 
   it("403 when the ticket's owner no longer has event access (revoked spot, stale QR)", async () => {
-    // The tickets row is permanent (plan/07 invariant 7) — a captured QR
-    // never itself expires. Once event access is gone, check-in must refuse
-    // it even though the token still resolves (H43).
+    // plan/07 invariant 7, H43
     const uid = await createUser();
     const token = await issueTicket(uid);
     const { pool } = await import("../../src/db/pool.js");
-    // issueTicket (fixtures.ts) now grants the seeded Participant role
-    // (H8 full-replacement) rather than writing manual_attendee_roles — undo
-    // that grant to simulate the same "no more event access" state.
+    // Undo the grant to simulate lost event access.
     await pool.query(
       `DELETE FROM user_roles ur USING roles r
         WHERE ur.role_id = r.id AND ur.user_id = $1 AND r.name = 'Participant'`,
@@ -435,12 +431,12 @@ describe("H22/H23 unified person search", () => {
     await pool.query(`UPDATE users SET surname = 'Hamilton' WHERE id = $1`, [uid]);
 
     for (const q of [
-      "hamil", // surname fragment
-      "MARGARET", // name, uppercased
-      "peggy@", // email fragment
-      "PEGGY@TEST.LOCAL", // full email, uppercased
-      "margaret ham", // name + surname
-      "Hamilton Margaret", // surname + name
+      "hamil",
+      "MARGARET",
+      "peggy@",
+      "PEGGY@TEST.LOCAL",
+      "margaret ham",
+      "Hamilton Margaret",
     ]) {
       const { results } = (await search(q)).json();
       expect(
@@ -495,8 +491,7 @@ describe("H22/H23 unified person search", () => {
   });
 
   it("a badge id matches its CURRENT holder even if it lingers in someone's history", async () => {
-    // Manufacture the ambiguous case directly: B-SHARED sits in alice's
-    // history but is bob's current badge — the current holder must win.
+    // The current holder must win over another person's history.
     const alice = await createUser({ name: "Alice" });
     const bob = await createUser({ name: "Bob" });
     const { pool } = await import("../../src/db/pool.js");

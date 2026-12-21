@@ -6,22 +6,18 @@ import { AppError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { currentEventKey } from "../event/context.js";
 
 /**
- * Mentor/helper profile (onboarding contract §5). Person-scoped, published per
- * event. Eligibility is only the effective `helpdesk:offer` capability (the
- * wildcard counts): no role, attendance-kind or networking prerequisite.
- * Losing the capability never deletes rows; the profile just stops being
- * offered and listed, and reappears unchanged if the capability returns.
+ * Onboarding contract §5: eligibility is only the effective `helpdesk:offer` capability (the
+ * wildcard counts). Losing it never deletes rows, so the profile reappears unchanged when the
+ * capability returns.
  */
 export const MENTOR_NOT_ELIGIBLE = "mentor_profile_not_eligible";
 
 export interface MentorProfile {
   eligible: boolean;
   published: boolean;
-  /** The person's categories (the help desk catalog), which is what a scan shows. */
   expertise: { id: number; label: string }[];
 }
 
-/** Effective holders of the capability, as a set-based fragment over `u` (users). */
 export const MENTOR_ELIGIBLE_SQL = `EXISTS (
   SELECT 1 FROM user_effective_capabilities c
    WHERE c.user_id = u.id AND c.capability IN ('${CAPABILITIES.HELPDESK_OFFER}', '${CAPABILITIES.ADMIN_ALL}'))`;
@@ -34,10 +30,7 @@ export async function isMentorEligible(db: Queryable, userId: number): Promise<b
   return rows[0]?.eligible === true;
 }
 
-/**
- * The stored profile with its eligibility. Expertise is the person's help desk
- * categories, edited with the helper profile (one catalog, H61).
- */
+/** H61 */
 export async function readMentorProfile(db: Queryable, userId: number): Promise<MentorProfile> {
   const eventKey = await currentEventKey(db);
   const { rows: head } = await db.query<{ eligible: boolean; published: boolean | null }>(
@@ -71,11 +64,7 @@ export interface MentorActor {
   source: "web" | "admin";
 }
 
-/**
- * Sets whether the person's mentor profile is published for the current event.
- * `changed` is false when the request repeats the stored state. Not eligible: 403
- * `mentor_profile_not_eligible`, the stored data untouched.
- */
+/** 403 `mentor_profile_not_eligible` leaves the stored data untouched. */
 export async function writeMentorProfile(
   userId: number,
   input: MentorProfileInput,
@@ -132,10 +121,7 @@ export async function getMentorProfile(userId: number): Promise<MentorProfile> {
   return readMentorProfile(pool, userId);
 }
 
-/**
- * What a scanner may read about a published, still-eligible mentor: the
- * expertise labels only, independent of the networking opt-in. Null otherwise.
- */
+/** Independent of the networking opt-in. */
 export async function readPublishedMentor(
   db: Queryable,
   userId: number,

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H52/H53: organizers edit the onboarding steps; only flow changes bump the revision. */
+/** H52/H53 */
 
 const getApp = useTestApp();
 

@@ -13,76 +13,69 @@
 export const CAPABILITIES = {
   ADMIN_ALL: "*",
 
-  // identity & permissions (H7, H8, H10)
+  // H7, H8, H10
   USERS_READ: "users:read",
   USERS_WRITE: "users:write",
   PERMISSIONS_MANAGE: "permissions:manage",
   INVITES_MANAGE: "invites:manage",
 
-  // applications (H11-H15)
-  APPLICATIONS_MANAGE: "applications:manage", // define forms, open/close
-  APPLICATIONS_REVIEW: "applications:review", // read + score submitted responses
-  APPLICATIONS_DECIDE: "applications:decide", // accept/reject, send decisions
-  APPLICATIONS_CONFIRM_OVERRIDE: "applications:confirm-override", // admin confirm/decline override (H15)
-  APPLICATIONS_EDIT_RESPONSE: "applications:edit-response", // edit any response's form data
-  STATISTICS_MANAGE: "statistics:manage", // configure per-panel statistics visibility
+  // H11-H15
+  APPLICATIONS_MANAGE: "applications:manage",
+  APPLICATIONS_REVIEW: "applications:review",
+  APPLICATIONS_DECIDE: "applications:decide",
+  APPLICATIONS_CONFIRM_OVERRIDE: "applications:confirm-override",
+  APPLICATIONS_EDIT_RESPONSE: "applications:edit-response",
+  STATISTICS_MANAGE: "statistics:manage",
 
-  // native projects (H16-H17, H21)
+  // H16-H17, H21
   PROJECTS_READ: "projects:read",
   PROJECTS_EDIT: "projects:edit",
 
-  // accreditation & logistics (H22-H26)
-  ACCREDIT_SCAN: "accredit:scan", // check-in + badge assignment/rotation
-  PRESENCE_SCAN: "presence:scan", // door in/out
-  ACTIVITY_SCAN: "activity:scan", // meals + registrable activities
-  LOGISTICS_STATS: "logistics:stats", // H24/H27 panels
-  INTOLERANCES_MANAGE: "intolerances:manage", // maintain the food-intolerance dictionary
+  // H22-H26
+  ACCREDIT_SCAN: "accredit:scan",
+  PRESENCE_SCAN: "presence:scan",
+  ACTIVITY_SCAN: "activity:scan",
+  LOGISTICS_STATS: "logistics:stats",
+  INTOLERANCES_MANAGE: "intolerances:manage",
   // sponsor meal plans (#933): per-person export carries dietary data, so it
   // is separate from the aggregate counts under LOGISTICS_STATS.
   MEAL_PLANS_EXPORT: "meal-plans:export",
-  MEAL_PLANS_MANAGE: "meal-plans:manage", // edit someone else's meal plan
+  MEAL_PLANS_MANAGE: "meal-plans:manage",
 
-  // queue & judging (H29-H40)
-  QUEUE_STATUS: "queue:status", // view your own queue status
-  QUEUE_OPERATE: "queue:operate", // call/skip/no-show/pause/requeue
-  QUEUE_ADMIN: "queue:admin", // rooms, assignments, settings, disqualify
-  JUDGE_PANEL: "judge:panel", // bring in / start / evaluate
+  // H29-H40
+  QUEUE_STATUS: "queue:status",
+  QUEUE_OPERATE: "queue:operate",
+  QUEUE_ADMIN: "queue:admin",
+  JUDGE_PANEL: "judge:panel",
   JUDGING_EXPORT: "judging:export",
 
-  // sponsors (H43-H46)
-  SPONSORS_MANAGE: "sponsors:manage", // org-side: enterprises and invites
+  // H43-H46
+  SPONSORS_MANAGE: "sponsors:manage",
 
-  // challenges (H43-H46, H8): split from SPONSORS_MANAGE so a role can create/
-  // edit/publish sponsor challenges without full enterprise/invite
-  // administration — held internally by Hacker Experience and Sponsors Team.
-  // A challenge's own enterprise still gates ownership-scoped edits via the
-  // relationship check in challenges/access.ts; this capability only widens
-  // WHO may attempt org-wide challenge management, same as SPONSORS_MANAGE
-  // and QUEUE_ADMIN already did.
+  // H8, H43-H46: split from SPONSORS_MANAGE so a role can manage challenges without
+  // enterprise/invite administration.
   CHALLENGES_MANAGE: "challenges:manage",
 
-  // content (H45, H47-H50)
-  SCHEDULE_READ: "schedule:read", // read-only full schedule (H48, H59); SCHEDULE_MANAGE implies it
+  // H45, H47-H50. SCHEDULE_MANAGE implies SCHEDULE_READ.
+  SCHEDULE_READ: "schedule:read",
   SCHEDULE_MANAGE: "schedule:manage",
   ANNOUNCEMENTS_MANAGE: "announcements:manage",
   TV_CONTROL: "tv:control",
 
-  // event settings (H45, H47, H19, H24, H42) — split from the former
-  // catch-all SCHEDULE_MANAGE gate on /api/event, one capability per
-  // settings tab so access can be granted per actual job (a venue lead
-  // isn't necessarily the wallet-pass designer).
-  EVENT_MANAGE: "event:manage", // identity + timing (name, tagline, timezone, event/hacking windows)
-  VENUE_MANAGE: "venue:manage", // venue name/GPS + Wi-Fi credentials
-  WALLET_MANAGE: "wallet:manage", // Apple Wallet pass fields/labels
-  PRESENCE_MANAGE: "presence:manage", // H24 automatic-presence policy
+  // One capability per event settings tab, so access follows the actual job (H45,
+  // H47, H19, H24, H42).
+  EVENT_MANAGE: "event:manage",
+  VENUE_MANAGE: "venue:manage",
+  WALLET_MANAGE: "wallet:manage",
+  PRESENCE_MANAGE: "presence:manage",
 
-  // help desk (H61-H67)
-  HELPDESK_OFFER: "helpdesk:offer", // own helper profile/availability, helper inbox, claim requests
-  HELPDESK_REQUEST: "helpdesk:request", // browse helpers, request help for yourself or your team
-  HELPDESK_COVERAGE: "helpdesk:coverage", // organizer coverage view (H67)
-  HELPDESK_MANAGE: "helpdesk:manage", // rename and merge categories
+  // H61-H67
+  HELPDESK_OFFER: "helpdesk:offer",
+  HELPDESK_REQUEST: "helpdesk:request",
+  HELPDESK_COVERAGE: "helpdesk:coverage",
+  HELPDESK_MANAGE: "helpdesk:manage",
 
-  // comms & admin (H50-H54)
+  // H50-H54
   NOTIFICATIONS_SEND: "notifications:send",
   AUDIT_READ: "audit:read",
   EXPORTS_RUN: "exports:run",

@@ -16,8 +16,7 @@ import {
   venueDirections,
 } from "./wallet-settings.js";
 
-// users.language is 'en' | 'es' | 'gl' (baseline schema) — the pass header's
-// month abbreviation follows the holder's language (H28).
+// H28: the month abbreviation follows the holder's language.
 const PASS_LOCALES: Record<string, string> = { en: "en-GB", es: "es-ES", gl: "gl-ES" };
 
 const TEAM_IDENTIFIER = config.APPLE_TEAM_IDENTIFIER ?? "LOCALTEAM";
@@ -133,12 +132,8 @@ async function loadEvent(settings: WalletSettings): Promise<PassEvent> {
   };
 }
 
-// The time printed on the pass is when attendees can arrive (doors open,
-// event_starts_at) — NOT hacking_starts_at, which is the countdown clock.
-// Falls back to the hacking start so passes issued before event_starts_at
-// is configured still carry a date. The end (multi-day aware, distinct from
-// hacking_ends_at) becomes the pass's expirationDate so Wallet stops
-// surfacing it afterwards.
+// Doors-open (event_starts_at), not the hacking countdown, is what the pass shows; hacking
+// start is the fallback.
 function eventTimes(event: Record<string, string | null | undefined>) {
   const startsAtRaw = event.event_starts_at ?? event.hacking_starts_at;
   return {
@@ -246,9 +241,8 @@ function backFields(ctx: PassContext) {
   ];
 }
 
-// Composed by hand ("20 feb, 2026") instead of toLocaleDateString: es/gl
-// locale styles insert prepositions ("6 de feb. de 2026") that overflow the
-// header field — only the month abbreviation itself is localized.
+// Not toLocaleDateString: es/gl add prepositions ("6 de feb. de 2026") that overflow the
+// header.
 function headerDate(d: Date, locale: string, timeZone: string) {
   const day = d.toLocaleString(locale, { day: "numeric", timeZone });
   const month = d.toLocaleString(locale, { month: "short", timeZone }).replace(/\./g, "");
@@ -256,10 +250,7 @@ function headerDate(d: Date, locale: string, timeZone: string) {
   return `${day} ${month}, ${year}`;
 }
 
-// Top corner of the pass, left-aligned within its field. Tickets: doors-open
-// time + date ("6 feb 2026" — month abbreviated in the holder's language).
-// Badges are not date-bound, so they say BADGE (the admin-customizable
-// badgeValue caption, uppercased) instead of a date.
+// Badges are not date-bound, so they show the badge caption instead of a date.
 function headerFields(ctx: PassContext) {
   const { pass, revoked, holder, event } = ctx;
   if (pass.purpose === "badge")
@@ -315,7 +306,7 @@ function venueLocations(event: PassEvent) {
   };
 }
 
-// H28: iOS 27 featured actions; back links remain available on older OS versions.
+// H28: back links remain for older iOS.
 function featuredActions(ctx: PassContext) {
   const { directionsUrl } = ctx.event;
   return [
@@ -326,10 +317,7 @@ function featuredActions(ctx: PassContext) {
   ];
 }
 
-// Links the pass to the hackOS mobile app (H28): Wallet shows the app on
-// the back of the pass (Open/Get button) and tapping it deep-links via
-// the app scheme. appLaunchURL is ignored by PassKit unless
-// associatedStoreIdentifiers is present, so both ride the same guard.
+// H28: PassKit ignores appLaunchURL without associatedStoreIdentifiers.
 function appLink(settings: WalletSettings) {
   if (!settings.appleAppStoreId) return {};
   return {
@@ -342,23 +330,17 @@ function barcodeFor(message: string) {
   return { message, format: "PKBarcodeFormatQR", messageEncoding: "iso-8859-1" };
 }
 
-// A pending account is allowed to fetch one already-voided pass only so
-// Apple Wallet can receive its revocation update. That response must not
-// be a last copy of the person's name, email, university, badge or ticket
-// token. The database row is still present during the external-cleanup
-// phase, so sanitize at the payload boundary as well as deleting it later.
+// A pending account may fetch one voided pass to receive the revocation; it must not be a last
+// copy of their identity.
 async function resolveHolderIdentity(pass: PassRow, holder: PassHolder, revoked: boolean) {
   if (revoked) return { fullName: "Pass revoked", barcode: "REVOKED", role: "Closed" };
   const identity = resolvePassIdentity(holder, pass.user_id, pass.purpose);
-  // H8 full-replacement: the pass's "role" field is simply the holder's
-  // highest-visible role name — no separate badge_category bucket. A holder
-  // with no visible role at all (e.g. a pure applicant) shows "Unassigned".
+  // H8
   const role = (await getHighestVisibleRoleName(pool, pass.user_id)) ?? "Unassigned";
   return { ...identity, role };
 }
 
-// Operator-supplied appleOptions may replace the back fields, but the
-// wallet-alert row always stays last so alert pushes keep targeting it.
+// The wallet-alert row stays last so alert pushes keep targeting it.
 function mergeAppleOptions(
   payload: { eventTicket: Record<string, unknown> },
   settings: WalletSettings,
@@ -409,10 +391,7 @@ export async function passPayload(pass: PassRow) {
     description: pass.purpose === "ticket" ? "hackOS ticket" : "hackOS badge",
     serialNumber: pass.serial_number,
     authenticationToken: pass.authentication_token,
-    // The device appends `v1/...` to webServiceURL itself (Apple's endpoint
-    // templates are `{webServiceURL}/v1/devices/...`), so the value must NOT
-    // include the version segment — with `/v1` here Wallet called
-    // `/v1/v1/...`, every registration 404'd, and updates never pushed (H28).
+    // H28: the device appends `v1/...` itself; including it here made every registration 404.
     webServiceURL: `${config.BETTER_AUTH_URL}/api/wallet/apple`,
     sharingProhibited: true,
     voided: revoked,
@@ -420,10 +399,7 @@ export async function passPayload(pass: PassRow) {
     ...(event.startsAt ? { relevantDate: event.startsAt.toISOString() } : {}),
     ...(event.endsAt ? { expirationDate: event.endsAt.toISOString() } : {}),
     ...venueLocations(event),
-    // No primaryFields: the embedded strip image already carries "hackUDC"
-    // branding text, and PassKit renders primaryFields overlaid on the strip —
-    // putting the name there made it visually collide with the artwork.
-    // Every auto-filled field is behind an admin show/hide toggle (H28).
+    // No primaryFields: PassKit overlays them on the strip artwork's branding text (H28).
     eventTicket: {
       ...(header.length > 0 ? { headerFields: header } : {}),
       secondaryFields: secondaryFields(ctx, fullName, role),
@@ -432,9 +408,6 @@ export async function passPayload(pass: PassRow) {
     },
     barcode: barcodeFor(barcode),
     barcodes: [barcodeFor(barcode)],
-    // #030846 is used for labels/headers and #fafafa for values such as the
-    // attendee name, email, role, and pass type, as specified by the pass
-    // design. #a3d5ff is the material background.
     foregroundColor: hexToRgb(settings.foregroundColor),
     backgroundColor: hexToRgb(settings.backgroundColor),
     labelColor: hexToRgb(settings.labelColor),

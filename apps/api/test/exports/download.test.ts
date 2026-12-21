@@ -11,7 +11,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/** H54: the export bundle download is proxied and re-checks auth every request. */
+/** H54 */
 
 let app: App;
 

@@ -11,8 +11,6 @@ import {
 } from "../helpers.js";
 import { admitParticipant } from "../projects/fixtures.js";
 
-/** Mentor/helper profile (onboarding contract §5): eligibility is only `helpdesk:offer`. */
-
 let app: App;
 let keySeq = 0;
 
@@ -21,7 +19,6 @@ beforeEach(async () => {
   app = await getApp();
 });
 
-/** A help desk category the person lists as an area (the mentor's expertise). */
 async function topic(userId: number, name: string) {
   await pool.query(`INSERT INTO helper_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [
     userId,

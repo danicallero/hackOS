@@ -48,7 +48,7 @@ export const applicationExportCatalogQuery = z.object({
   application_id: z.coerce.number().int().positive().optional(),
 });
 
-/** H56: every persisted response status that can be included in a batch export. */
+/** H56 */
 export const APPLICATION_EXPORT_STATUSES = [
   "draft",
   "review",

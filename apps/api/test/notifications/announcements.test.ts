@@ -14,11 +14,7 @@ import {
 } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/**
- * H50 announcements: capability-guarded CRUD with audit, the vigencia
- * window (publish_at/expires_at — DELTA(H50)), explicit notification delivery,
- * translations, screen placement, and per-user read markers.
- */
+/** H50, DELTA(H50) */
 
 let app: App;
 
@@ -255,7 +251,7 @@ describe("announcement CRUD (H50)", () => {
     });
     expect(updated.statusCode).toBe(200);
     expect(updated.json().title).toBe("after");
-    expect(updated.json().body).toBe("b"); // partial update keeps the rest
+    expect(updated.json().body).toBe("b");
 
     const contentBroadcasts = await broadcastCount("content");
     const del = await app.inject({
@@ -339,7 +335,6 @@ describe("visibility window (H50 vigencia — DELTA expires_at)", () => {
     expect(publicRes.json().items[0]).not.toHaveProperty("notify_users");
     expect(publicRes.json().items[0]).not.toHaveProperty("fanned_out_at");
 
-    // admin list still sees everything
     const adminRes = await app.inject({
       method: "GET",
       url: "/api/announcements",
@@ -364,16 +359,13 @@ describe("visibility window (H50 vigencia — DELTA expires_at)", () => {
     expect(created.fanned_out_at).toBeNull();
     expect(await outboxRowsFor()).toHaveLength(0);
 
-    // not due yet
     expect((await runAnnouncementsPublisherOnce()).published).toBe(0);
 
-    // cross into the window
     await pool.query(`UPDATE announcements SET publish_at = now() WHERE id = $1`, [created.id]);
     expect((await runAnnouncementsPublisherOnce()).published).toBe(1);
     const afterFirst = await outboxRowsFor();
     expect(afterFirst.length).toBeGreaterThan(0);
 
-    // second poll must not fan out again
     expect((await runAnnouncementsPublisherOnce()).published).toBe(0);
     expect(await outboxRowsFor()).toHaveLength(afterFirst.length);
   });
@@ -388,8 +380,7 @@ describe("visibility window (H50 vigencia — DELTA expires_at)", () => {
         payload: {
           title: "too late",
           body: "b",
-          // expires_at only stays meaningful for screen-placed rows (H50,
-          // a notify-only row can't carry one at all.
+          // H50: a notify-only row cannot carry expires_at.
           screenPlacement: "fullscreen",
           publishAt: iso(-120_000),
           expiresAt: iso(-60_000),
@@ -475,7 +466,7 @@ describe("role, dietary, and recipient targeting (H50, DELTA 0601)", () => {
   it("a specific-recipient announcement only reaches the listed accounts", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
     const targetId = await createUser();
-    await createUser(); // not targeted
+    await createUser();
 
     const res = await app.inject({
       method: "POST",

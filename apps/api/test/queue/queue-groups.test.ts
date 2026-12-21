@@ -4,10 +4,8 @@ import { pool } from "../../src/db/pool.js";
 import { createUser, truncateAll } from "../helpers.js";
 
 /**
- * Queue groups (H46): the enterprise-scoped grouping layer rooms and judging
- * queues attach to instead of a bare challenge_id. Nothing reads these tables
- * yet — these tests pin the schema invariants the follow-up routing PR relies
- * on: exactly one group per challenge, and a group never spanning enterprises.
+ * H46: schema invariants, exactly one group per challenge and no group spanning
+ * enterprises.
  */
 
 async function createEnterprise(): Promise<{ enterpriseId: number; sponsorId: number }> {

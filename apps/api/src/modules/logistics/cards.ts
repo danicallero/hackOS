@@ -2,13 +2,8 @@ import type { Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../lib/errors.js";
 
 /**
- * The "person card" a scanner shows staff: name, resolved food-intolerance
- * labels and profile notes (H22 accreditation, H25 meals). Intolerance ids on
- * `users.food_intolerances` are resolved to their i18n labels here so the
- * scanner never has to; the label jsonb ({en,es,gl}) is returned verbatim and
- * the client picks the language. A removal-pending participant is an exit-only
- * exception: the name is still needed to identify the person at the door, but
- * dietary and free-text profile data are no longer operationally necessary.
+ * H22, H25: a removal-pending participant is exit-only, so the name stays but dietary and
+ * profile data are withheld.
  */
 export interface PersonCard {
   userId: number;
@@ -17,7 +12,6 @@ export interface PersonCard {
   intolerances: { id: number; label: unknown }[];
   foodIntoleranceNotes: string | null;
   notes: string | null;
-  /** Present only for callers that explicitly request pending-exit metadata. */
   pendingExit?: boolean;
 }
 

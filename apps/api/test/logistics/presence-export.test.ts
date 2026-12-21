@@ -35,7 +35,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** assignBadge's trigger stamps badge_assigned_at at "now" — backdate it so backdated test scans aren't rejected as predating assignment. */
+/** Backdated test scans would otherwise predate the assignment stamped "now". */
 async function backdateBadgeAssignment(userId: number, at: Date): Promise<void> {
   await pool.query(`UPDATE users SET badge_assigned_at = $1 WHERE id = $2`, [at, userId]);
 }
@@ -167,10 +167,10 @@ describe("H24/H54 presence hours CSV export", () => {
     expect(summary).toBeDefined();
     expect(Number(summary?.[6])).toBeCloseTo(4, 1);
     expect(detail).toBeDefined();
-    expect(detail?.[7]).toBe(""); // no activity attributed to a pure door in/out window
-    expect(detail?.[10]).toBe("true"); // confirmed
-    expect(detail?.[11]).toBe("false"); // expired
-    expect(Number(detail?.[12])).toBeCloseTo(4, 1); // time_aggregated
+    expect(detail?.[7]).toBe("");
+    expect(detail?.[10]).toBe("true");
+    expect(detail?.[11]).toBe("false");
+    expect(Number(detail?.[12])).toBeCloseTo(4, 1);
 
     const filtered = await app.inject({
       method: "GET",
@@ -188,10 +188,8 @@ describe("H24/H54 presence hours CSV export", () => {
     await backdateBadgeAssignment(uid, new Date(Date.now() - 48 * 60 * 60 * 1000));
     const mealId = await createMeal("Lunch");
 
-    // Door entry now expires unconfirmed (no exit/activity within the 12h window).
     await doorScan("EXPORT-6", "in", new Date(Date.now() - 20 * 60 * 60 * 1000));
 
-    // A separate, recent, activity-only window that should surface with its name.
     const res = await app.inject({
       method: "POST",
       url: `/api/presence/signals/${uid}`,
@@ -215,12 +213,12 @@ describe("H24/H54 presence hours CSV export", () => {
 
     const expired = details.find((r) => r[11] === "true");
     expect(expired).toBeDefined();
-    expect(expired?.[7]).toBe(""); // no activity attributed to the plain door 'in'
-    expect(Number(expired?.[12])).toBe(0); // expired windows contribute zero hours
+    expect(expired?.[7]).toBe("");
+    expect(Number(expired?.[12])).toBe(0);
 
     const activityRow = details.find((r) => r[7] === "Lunch");
     expect(activityRow).toBeDefined();
-    expect(activityRow?.[11]).toBe("false"); // not expired
+    expect(activityRow?.[11]).toBe("false");
   });
 
   it("scopes the bulk export to userIds when given", async () => {

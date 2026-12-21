@@ -40,21 +40,16 @@ import {
 import type { QueueEntryRow } from "./types.js";
 
 /**
- * Runs a queue transition, then immediately tops up the affected room's waiting
- * area so a freed slot refills without waiting for the 5s pump (H29/H30/H35).
- * The room is captured BEFORE the transition (requeue/no-show null the entry's
- * assigned_room_id) with the post-transition room as fallback (manual-call from
- * `waiting` only gains a room after). Top-up is fire-and-forget — it never
- * fails the user's original action.
+ * H29, H30, H35: tops up the freed room without waiting for the pump. The room is read
+ * before the transition because requeue/no-show null the entry's assigned_room_id; the
+ * later value covers manual-call from `waiting`.
  */
 async function transitionAndTopUp(
   entryId: number,
   run: () => Promise<QueueEntryRow>,
 ): Promise<QueueEntryRow> {
-  // One cheap read for the pre-transition room. The fixture boundary is
-  // enforced by the route's contextual guard and again under the entry lock
-  // inside `run`, and the top-up resolves its own room marker, so no scope
-  // re-check is repeated here.
+  // The route's contextual guard and `run` (under the entry lock) enforce the fixture
+  // boundary.
   const { rows } = await pool.query(`SELECT assigned_room_id FROM queue_entries WHERE id = $1`, [
     entryId,
   ]);
@@ -65,11 +60,9 @@ async function transitionAndTopUp(
   return entry;
 }
 
-/** A top-of-challenge move should immediately fill any open waiting-room slot. */
 async function moveToTopAndTopUp(run: () => Promise<QueueEntryRow>): Promise<QueueEntryRow> {
   const entry = await run();
-  // H46: every room serving this challenge's queue_group has a slot that a
-  // top-of-queue move could fill.
+  // H46
   const { rows } = await pool.query(
     `SELECT rqg.room_id
        FROM queue_group_challenges self
@@ -82,11 +75,7 @@ async function moveToTopAndTopUp(run: () => Promise<QueueEntryRow>): Promise<Que
   return entry;
 }
 
-/**
- * Queue state machine transitions (H29-H35, H37). Every POST here is a
- * critical mutation: idempotencyGuard + withTransaction/FOR UPDATE inside
- * the service layer; exactly one queue_history row + one broadcast each.
- */
+/** H29-H35, H37 */
 export function registerEntriesRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
@@ -97,7 +86,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
   );
   const judge = requireEntryJudgeOrCapability(CAPABILITIES.JUDGE_PANEL);
 
-  // H29/H30: call the next eligible team of the room's shared queue(s).
+  // H29, H30
   typed.post(
     "/api/queue/rooms/:roomId/call-next",
     {
@@ -119,7 +108,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
     },
   );
 
-  // H31: "que entre" — notification only, no status transition.
+  // H31
   typed.post(
     "/api/queue/entries/:entryId/notify-enter",
     {
@@ -141,7 +130,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
     async (req) => notifyEnter(req.params.entryId, actor(req.userId)),
   );
 
-  // H29: remind a called team to come to the waiting room again; no status transition.
+  // H29
   typed.post(
     "/api/queue/entries/:entryId/remind-waiting",
     {
@@ -163,7 +152,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
     async (req) => remindWaitingRoom(req.params.entryId, actor(req.userId)),
   );
 
-  // H32: bring in (no clock) then start (clock running).
+  // H32
   typed.post(
     "/api/queue/entries/:entryId/bring-in",
     {
@@ -207,7 +196,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
     async (req) => startPresentation(req.params.entryId, actor(req.userId)),
   );
 
-  // #926: same contextual judge authorization and replay contract as start.
+  // #926
   for (const [action, paused] of [
     ["pause-timer", true],
     ["resume-timer", false],
@@ -258,10 +247,8 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H33: in_room|presenting -> called (top), keeps their turn. Re-queueing a
-  // team that already reached the room/stage is a judging decision — it lives
-  // in the Judging Panel only, never in the global Queue Operations view, so
-  // QUEUE_OPERATE alone is not enough here (#59).
+  // H33, #59: re-queueing a team that already reached the room is a judging decision, so
+  // QUEUE_OPERATE alone is not enough.
   typed.post(
     "/api/queue/entries/:entryId/send-back",
     {
@@ -287,7 +274,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H33: called -> waiting, top|bottom.
+  // H33
   typed.post(
     "/api/queue/entries/:entryId/requeue",
     {
@@ -313,7 +300,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H33: recover a forgotten team from a terminal state. Manual + audited.
+  // H33
   typed.post(
     "/api/queue/entries/:entryId/re-enter",
     {
@@ -331,7 +318,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       reEnter(req.params.entryId, actor(req.userId), req.body.position, req.body.reason),
   );
 
-  // H34: human no-show decision — operator AND judge views. Bottom + ladder.
+  // H34
   typed.post(
     "/api/queue/entries/:entryId/no-show",
     {
@@ -357,8 +344,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H37: send a searched team to the TOP of the challenge queue (release from
-  // `called` if needed). "Adding" only moves the existing entry.
+  // H37: "adding" only moves the existing entry.
   typed.post(
     "/api/queue/entries/:entryId/move-top",
     {
@@ -382,7 +368,6 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       moveToTopAndTopUp(() => moveToTop(req.params.entryId, actor(req.userId), req.body.reason)),
   );
 
-  // Drag-free reordering: put a team at an explicit place in its queue.
   typed.post(
     "/api/queue/entries/:entryId/move-to",
     {
@@ -408,7 +393,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // Voluntary "send me to the end" — no ladder penalty (plan/07 §4).
+  // plan/07 §4: no ladder penalty.
   typed.post(
     "/api/queue/entries/:entryId/skip",
     {
@@ -434,7 +419,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H34: manual disqualification for repeated no-shows. Audited.
+  // H34
   typed.post(
     "/api/queue/entries/:entryId/disqualify",
     {
@@ -472,7 +457,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H37: manually call ANY team to called or in_room regardless of position.
+  // H37
   typed.post(
     "/api/queue/entries/:entryId/manual-call",
     {
@@ -504,7 +489,7 @@ export function registerEntriesRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H34: per-entry requeue/no-show history (from queue_history).
+  // H34
   typed.get(
     "/api/queue/entries/:entryId/history",
     {

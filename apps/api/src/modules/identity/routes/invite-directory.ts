@@ -57,7 +57,7 @@ type Source = (typeof SOURCES)[number];
 const STATUS_RANK = `CASE status WHEN 'active' THEN 0 WHEN 'expired' THEN 1 WHEN 'exhausted' THEN 2
   WHEN 'used' THEN 3 ELSE 4 END`;
 
-// Whitelisted: the sort key is interpolated into SQL, never taken from input.
+// The sort expression is interpolated into SQL, so it must come from this whitelist.
 const SORT_EXPRESSIONS: Record<(typeof SORTS)[number], string> = {
   created: "created_at",
   recipient: "lower(email)",
@@ -72,9 +72,8 @@ const LINK_STATUS = `CASE
   ELSE 'active' END`;
 
 /**
- * The three invitation sources as one relation. $1 includes email invitations,
- * $2 limits user links to the sponsor links a sponsor manager may see, $3 is
- * the claim URL prefix links are searched by.
+ * $1 includes email invitations, $2 limits user links to sponsor links, $3 is the claim URL
+ * prefix used in search.
  */
 const UNIFIED = `
   SELECT 'email'::text AS source, t.id, t.email, NULL::text AS url, t.token,
@@ -172,7 +171,7 @@ async function redemptionsFor(
   return byLink;
 }
 
-/** Invitation workspace listing (H9, H10, H43): emails and reusable links paged together in SQL. */
+/** H9, H10, H43 */
 export function registerInviteDirectoryRoute(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const manage = requireAnyCapability(CAPABILITIES.INVITES_MANAGE, CAPABILITIES.SPONSORS_MANAGE);

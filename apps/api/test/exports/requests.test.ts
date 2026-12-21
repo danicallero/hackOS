@@ -11,7 +11,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/** H54 staff workflow: creating and tracking export/deletion requests. */
+/** H54 */
 
 let app: App;
 

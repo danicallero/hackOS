@@ -25,14 +25,7 @@ function hashRequest(body: unknown): string {
     .digest("hex");
 }
 
-/**
- * A first idempotent execution that never reaches idempotencyOnSend (dropped
- * connection, backgrounded app, server restart) leaves response_status NULL.
- * Without a staleness window that key would 409 "still in flight" forever —
- * which is exactly the offline scanner queue's stuck-forever failure mode,
- * since mobile reuses the persisted scan id as the Idempotency-Key on every
- * retry (H22, H25, H26).
- */
+/** H22, H25, H26: an execution that never completes must not 409 forever. */
 
 let app: App;
 let staff: number;
@@ -110,7 +103,6 @@ describe("idempotencyGuard staleness reclaim", () => {
     const hash = hashRequest(body);
 
     const { pool } = await import("../../src/db/pool.js");
-    // Simulate a first attempt that started 31s ago and never completed.
     await pool.query(
       `INSERT INTO idempotency_keys (key, scope, request_hash, created_at)
        VALUES ($1, $2, $3, now() - interval '31 seconds')`,

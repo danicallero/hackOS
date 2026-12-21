@@ -8,13 +8,8 @@ import type { Announcement } from "./announcements-service.js";
 import { fanOutAnnouncements } from "./announcements-service.js";
 
 /**
- * Scheduled-visibility publisher for announcements (H50; plan/07 §5.3 "publicador
- * de visibilidad programada", scoped here to announcements). Timed reveals
- * ("la cena está lista" scheduled ahead of time) can't fan out at create time
- * since publish_at is still in the future; this repeatable job polls for rows
- * that just crossed into their vigencia window and haven't been fanned out
- * yet. `FOR UPDATE SKIP LOCKED` gives the same no-double-send guarantee as
- * the outbox dispatcher if more than one worker process polls concurrently.
+ * H50, plan/07 §5.3: publish_at may be in the future at create time, so this job fans out rows that
+ * just became visible. FOR UPDATE SKIP LOCKED prevents double sends across workers.
  */
 
 const QUEUE_NAME = "announcements-publisher";

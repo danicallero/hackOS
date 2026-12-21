@@ -88,17 +88,11 @@ function actor(userId: number | null): number {
 
 const enterpriseParam = { source: "params", field: "id" } as const;
 
-/**
- * H43-H45: enterprise (sponsor) management and the public sponsor reveal.
- * Admins manage every enterprise incl. visibility/priority; sponsor reps edit
- * only their own profile. The public list is anonymous and driven by the
- * enterprise's own visibility window.
- */
+/** H43-H45 */
 export function registerSponsorRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const manage = requireCapability(CAPABILITIES.SPONSORS_MANAGE);
 
-  // Public logo grid for the website / TV.
   r.get(
     "/api/public/sponsors",
     {
@@ -163,7 +157,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Admin bulk visibility flip from the enterprises list (H45).
+  // H45
   r.post(
     "/api/enterprises/visibility",
     {
@@ -179,7 +173,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     async (req) => setEnterprisesVisibility(req.body.ids, req.body.visible, req.userId),
   );
 
-  // Manual order inside one priority tier (H45).
+  // H45
   r.post(
     "/api/enterprises/reorder",
     {
@@ -195,7 +189,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     async (req) => reorderEnterprises(req.body.ids, req.body.priority, req.userId),
   );
 
-  // A representative may act for several companies (H44, H68, H72).
+  // H44, H68, H72
   r.get(
     "/api/enterprises/mine",
     {
@@ -278,7 +272,6 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── M4: enterprise membership (the affiliated users) ────────────────────────
   r.get(
     "/api/enterprises/:id/members",
     {
@@ -343,9 +336,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── judge roster (DELTA(Hxx)) ───────────────────────────────────────────────
-  // Judges belong to an enterprise, not to a room: whoever is on this roster
-  // judges in every room currently serving one of the enterprise's challenges.
+  // Judges belong to an enterprise, not a room (H46).
   const judgePolicy = {
     kind: "contextual",
     policy: "enterprise-judge-manage",
@@ -424,9 +415,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── #935: company tags that attendees scan into their event diary ───────────
-  // A company's tags belong to the company, never to a representative's or
-  // participant's profile, and are staff-only (sponsors:manage).
+  // #935: company tags never sit on a person's profile and are staff-only (sponsors:manage).
   r.get(
     "/api/enterprises/:id/stand-tags",
     {
@@ -526,7 +515,6 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Staff company-tag management: which companies are scannable, codes for all.
   r.get(
     "/api/enterprises/stands",
     {
@@ -623,8 +611,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
     async (req, reply) => {
       const codes = await exportStandCodes(actor(req.userId), "svg");
-      // Every entry is a small in-memory string (no storage reads, unlike the
-      // file exports), so nothing can fail once the zip starts streaming.
+      // Entries are in-memory strings (no storage reads), so no entry can fail mid-stream.
       const archive = new ZipArchive({ zlib: { level: 9 } });
       for (const code of codes) {
         archive.append(standQrSvg(code.code, code.name), {
@@ -639,7 +626,6 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // A user's enterprise affiliations — for the profile's Enterprise view.
   r.get(
     "/api/users/:id/enterprises",
     {
@@ -655,11 +641,8 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     async (req) => ({ enterprises: await listUserEnterprises(req.params.id, actor(req.userId)) }),
   );
 
-  // Logo upload (H44 object storage) — the client POSTs the file as multipart;
-  // the API stores it (so the browser never needs to reach the object store,
-  // which is private behind the app network) and sets logo_url to the public
-  // URL. NOTE: for the logo to *display*, S3_PUBLIC_URL must be a
-  // browser-reachable host serving the bucket.
+  // H44: the browser uploads through the API because the object store is private; S3_PUBLIC_URL must be
+  // browser-reachable for the logo to display.
   r.post(
     "/api/enterprises/:id/logo",
     {
@@ -692,9 +675,7 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
     },
   );
 
-  // H58: sponsor-only logistics/FAQ page (venue, load-in window, merch
-  // drop-off, point of contact) — not the public site, and not everyone with
-  // portal access (judges are excluded; see requireSponsorPortalAccess).
+  // H58
   r.get(
     "/api/sponsor-faq",
     {

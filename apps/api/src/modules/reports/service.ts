@@ -16,10 +16,8 @@ export type ReportReason = (typeof REPORT_REASONS)[number];
 
 const reportKind = (repoId: number | null): ReportKind => (repoId === null ? "profile" : "project");
 
-/** A reporter may keep this many reports open at once. */
 const MAX_OPEN_REPORTS = 10;
 
-/** Which kinds of report a moderator may read and resolve, by capability. */
 export async function moderatedKinds(userId: number): Promise<ReportKind[]> {
   const context = createAuthorizationContext(userId, pool);
   const kinds: ReportKind[] = [];
@@ -35,11 +33,7 @@ interface NewReport {
   userId?: number;
 }
 
-/**
- * H18: an attendee reports a project page or a public profile they can see.
- * Targets the reporter cannot see answer 404, so a report cannot probe for
- * hidden content; reporting the same target twice returns the open report.
- */
+/** H18: invisible targets answer 404 so a report cannot probe hidden content. */
 export async function createReport(reporterId: number, input: NewReport) {
   if (!(await hasEventAccess(pool, reporterId))) {
     throw new ForbiddenError("Reporting is only available to event attendees");
@@ -120,7 +114,6 @@ interface ReportRow {
   target_surname: string | null;
 }
 
-/** Reports of the kinds the moderator holds the capability for, newest first. */
 export async function listReports(
   moderatorId: number,
   kinds: ReportKind[],
@@ -173,7 +166,7 @@ export async function listReports(
   return { items, ...(total === undefined ? {} : { total }) };
 }
 
-/** H18/H53: a moderator closes a report as actioned or dismissed, with an audit row. */
+/** H18/H53 */
 export async function resolveReport(
   moderatorId: number,
   kinds: ReportKind[],

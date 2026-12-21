@@ -13,7 +13,7 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/** Rooms & assignment admin, settings, enqueue (H29 admin surface, QUEUE_ADMIN). */
+/** H29 */
 
 let app: App;
 let adminId: number;
@@ -23,7 +23,7 @@ beforeEach(async () => {
   await truncateAll();
   const { valkey } = await import("../../src/lib/valkey.js");
   await valkey.flushdb();
-  // restore queue_settings defaults (truncateAll keeps the singleton row)
+  // truncateAll keeps the queue_settings singleton row.
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings SET handoff_buffer_minutes = 5, schedule_start_at = NULL,
@@ -529,7 +529,7 @@ describe("queue_settings singleton", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().pre_call_notification_eta_minutes).toBe(7);
 
-    // H53: audited with before/after, and the timings are range-checked.
+    // H53
     const { pool } = await import("../../src/db/pool.js");
     const { rows: audits } = await pool.query(
       `SELECT actor_id, before, after FROM audit_log WHERE entity_type = 'queue_settings'`,
@@ -599,7 +599,7 @@ describe("enqueue a challenge (H29 admin)", () => {
       `SELECT count(*)::int AS n FROM queue_entries WHERE challenge_id = $1`,
       [challengeId],
     );
-    expect(rows[0].n).toBe(2); // invariant 1: max one entry per (challenge, repo)
+    expect(rows[0].n).toBe(2); // plan/07 invariant 1.
   });
 
   it("enqueues submitted native challenge intent when no repo list is given (H21)", async () => {

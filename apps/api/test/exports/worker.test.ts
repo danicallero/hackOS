@@ -9,7 +9,7 @@ import {
 } from "../helpers.js";
 import { broadcastCount } from "./fixtures.js";
 
-/** H54: the data-subject-request worker's claim guard and failure handling. */
+/** H54 */
 
 beforeEach(async () => {
   await truncateAll();
@@ -50,7 +50,7 @@ describe("processDataSubjectRequest (H54)", () => {
     const broadcastsBefore = await broadcastCount("exports");
     await processDataSubjectRequest(requestId);
     const broadcastsAfter = await broadcastCount("exports");
-    expect(broadcastsAfter).toBe(broadcastsBefore); // no second completion broadcast
+    expect(broadcastsAfter).toBe(broadcastsBefore);
 
     const { rows: afterSecond } = await pool.query(
       `SELECT status, storage_key FROM data_subject_requests WHERE id = $1`,
@@ -63,8 +63,8 @@ describe("processDataSubjectRequest (H54)", () => {
     const { pool } = await import("../../src/db/pool.js");
     const { processDataSubjectRequest } = await import("../../src/modules/exports/worker.js");
 
-    // Bypass the service-level self-target guard by inserting directly, so
-    // anonymizeUser's own actorId===targetId check fires inside the worker.
+    // Inserted directly to bypass the service's self-target guard, so anonymizeUser's own check
+    // fires inside the worker.
     const target = await createUser();
     const { rows } = await pool.query(
       `INSERT INTO data_subject_requests (subject_user_id, requested_by, type) VALUES ($1, $1, 'deletion') RETURNING id`,

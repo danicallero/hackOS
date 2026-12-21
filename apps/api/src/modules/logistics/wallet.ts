@@ -26,19 +26,10 @@ import {
 import { readWalletArtwork, readWalletSettings } from "./wallet-settings.js";
 
 const execFileAsync = promisify(execFile);
-// Resolved from cwd, not import.meta.url: tsup bundles this module into a
-// single dist/server.js, which flattens its path depth relative to the
-// package root differently than the unbundled dev (tsx) run does. cwd is
-// the package root in both (pnpm --filter sets it in dev, WORKDIR /app in
-// prod), so it's the one thing that's consistent across both.
+// cwd, not import.meta.url: tsup flattens the bundle's depth, and cwd is the package root in
+// dev and prod.
 const ASSETS_DIR = join(process.cwd(), "assets", "apple-wallet");
-// PassKit silently refuses to install a pass whose bundle has no icon —
-// the "Add to Wallet" system prompt only checks the response's MIME type,
-// so a bundle missing icon.png still returns 200 but nothing ever appears.
-// logo/strip are optional visuals (carried over from the reference pkpass
-// generator this replaces) but embedded the same way. Keep the three strip
-// resolutions in the bundle: Wallet chooses the matching asset per device
-// scale, and falls back to a lower-resolution file only when necessary.
+// PassKit silently refuses a bundle without icon.png even though the download returns 200.
 const PASS_IMAGE_FILES = [
   "icon.png",
   "icon@2x.png",
@@ -56,10 +47,7 @@ function appleAuthToken(header: string | undefined): string {
   return header.slice(prefix.length);
 }
 
-/**
- * PassKit never has a hackOS browser session. Its `ApplePass` credential is
- * the pass-scoped web-service token embedded in the signed pass instead.
- */
+/** PassKit has no browser session; it authenticates with the pass-embedded token. */
 export const requireAppleWebServiceToken: preHandlerHookHandler = async (req) => {
   const token = appleAuthToken(req.headers.authorization);
   const { rowCount } = await pool.query(
@@ -111,9 +99,8 @@ async function resolveApplePass(
     if (lookup.passTypeIdentifier !== PASS_TYPE_IDENTIFIER) {
       throw new NotFoundError("Pass type not recognized");
     }
-    // A pending account's already-voided pass must remain fetchable long
-    // enough for Wallet to receive the revocation update. It cannot be used
-    // to register a new device or obtain a fresh pass.
+    // A pending account's voided pass stays fetchable so Wallet receives the revocation; it
+    // cannot register devices.
     return requirePassBySerial(lookup.serialNumber, lookup.authorization, true);
   }
   if (userId == null || purpose == null) throw new UnauthorizedError();
@@ -170,9 +157,7 @@ function manifestFor(files: { name: string; data: string | Buffer }[]): string {
   );
 }
 
-// modifiedAt drives the Last-Modified header on the webservice pass GET:
-// update_tag is integer epoch millis; an unparsable legacy tag degrades to
-// "now" (always modified) rather than breaking the fetch.
+// A legacy unparsable tag degrades to "always modified".
 function passModifiedAt(updateTag: PassRow["update_tag"]): Date {
   const tagMillis = Number(updateTag);
   return Number.isFinite(tagMillis) ? new Date(tagMillis) : new Date();
@@ -212,12 +197,7 @@ function decodePem(base64: string): string {
   return Buffer.from(base64, "base64").toString("utf8");
 }
 
-/**
- * Signs the manifest with the configured Pass Type ID certificate. Never
- * returns an empty/invalid signature — an unconfigured or broken signing
- * setup throws explicitly (H28: "production cannot serve unsigned Apple
- * passes"), in every environment, not just production.
- */
+/** H28: throws rather than ever serving an unsigned pass, in every environment. */
 async function signManifest(manifestJson: string): Promise<Buffer> {
   if (!config.appleWalletConfigured) {
     throw new ServiceUnavailableError(
@@ -281,9 +261,8 @@ export async function registerAppleDevice(input: {
 }): Promise<boolean> {
   const pass = await requirePassBySerial(input.serialNumber, input.authorization);
   return withTransaction(async (client) => {
-    // Serialize registration with removal. The pre-handler/initial lookup is
-    // only credential validation; this lock is the authoritative state check
-    // immediately before creating a device row.
+    // The earlier lookup only validates the credential; this lock is authoritative against
+    // account removal.
     const active = await client.query(
       `SELECT 1 FROM users
         WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -291,7 +270,7 @@ export async function registerAppleDevice(input: {
       [pass.user_id],
     );
     if (active.rowCount === 0) throw new UnauthorizedError();
-    // H53: device registration is Wallet's own plumbing, not an audit event.
+    // H53: device registration is plumbing, not an audit event.
     const r = await client.query(
       `INSERT INTO wallet_pass_devices (pass_id, device_library_identifier, push_token)
        VALUES ($1, $2, $3)
@@ -322,9 +301,7 @@ export async function appleChangedSerials(input: {
   passesUpdatedSince?: string;
 }) {
   if (input.passTypeIdentifier !== PASS_TYPE_IDENTIFIER) throw new UnauthorizedError();
-  // H28: Apple sends no pass token for collection polling. The device library
-  // identifier is the shared secret; registration and pass downloads still
-  // require their individual ApplePass credentials.
+  // H28: Apple sends no token when polling; the device library identifier is the shared secret.
   const devicePass = await pool.query(
     `SELECT 1
        FROM wallet_pass_devices d
@@ -335,13 +312,8 @@ export async function appleChangedSerials(input: {
     [input.deviceLibraryIdentifier],
   );
   if (devicePass.rowCount === 0) throw new UnauthorizedError();
-  // update_tag is integer epoch millis and MUST be compared
-  // numerically: older rows mixed seconds and milliseconds, and the
-  // device echoes back whatever lastUpdated we sent it previously — a text
-  // comparison across formats made this endpoint answer "nothing changed"
-  // for passes that HAD changed, breaking both push-triggered refetches and
-  // pull-to-refresh. A passesUpdatedSince we can't parse is treated as
-  // "send everything" rather than erroring the poll.
+  // update_tag must compare numerically: rows mixed seconds and milliseconds. An unparsable
+  // cursor means "send everything".
   const since = Number(input.passesUpdatedSince);
   const sinceParam =
     input.passesUpdatedSince !== undefined && Number.isFinite(since) ? since : null;
@@ -367,11 +339,8 @@ const APPLE_LOG_MAX_LINES = 50;
 const APPLE_LOG_MAX_LINE_LENGTH = 1000;
 
 export async function appleLog(logs: string[], authorization?: string) {
-  // Wallet reports its client-side errors here (bad webServiceURL, auth
-  // failures, refused updates...) — printing them is the only visibility we
-  // get into why a device isn't updating.
-  // The route is unauthenticated (PassKit sends no credential), so bound what
-  // a caller can print and quote each line so it cannot forge log entries.
+  // Device logs are the only visibility into update failures. The route is unauthenticated, so
+  // lines are bounded and quoted against log forging.
   for (const line of logs.slice(0, APPLE_LOG_MAX_LINES))
     console.warn("wallet: device log:", JSON.stringify(line.slice(0, APPLE_LOG_MAX_LINE_LENGTH)));
   if (!authorization?.startsWith("ApplePass ")) return {};
@@ -385,8 +354,7 @@ export async function appleLog(logs: string[], authorization?: string) {
       LIMIT 1`,
     [token],
   );
-  // An unknown or finalized pass gets no broadcast: never fall back to a
-  // global topic that could expose a synthetic batch to real operators.
+  // No global fallback topic: it could expose a synthetic batch to real operators.
   if (!rows[0]) return {};
   await broadcast(
     logisticsTopicForFixture(rows[0].is_test_account === true),

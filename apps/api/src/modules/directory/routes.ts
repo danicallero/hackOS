@@ -53,16 +53,12 @@ const usersWriter = {
   routeAccessPolicy: { kind: "capability" as const, capability: CAPABILITIES.USERS_WRITE },
 };
 
-/**
- * User-management staff act on someone's public profile within the same
- * synthetic-account boundary as every user edit (H8); unknown accounts are 404.
- */
+/** H8: same synthetic-account boundary as every user edit; unknown accounts are 404. */
 async function staffSubject(req: FastifyRequest<{ Params: { id: number } }>): Promise<number> {
   await assertFixtureSubjectScope(pool, req.userId as number, req.params.id);
   return req.params.id;
 }
 
-/** An attendee who saved this person in their diary by scanning them (#935). */
 const personReader = {
   routeAccessPolicy: {
     kind: "contextual" as const,
@@ -300,8 +296,8 @@ export function registerDirectoryRoutes(app: FastifyInstance): void {
     },
     async (req, reply) => {
       const { userId } = req.params;
-      // H61, H63: help desk readers may open a published helper's shared CV.
-      // H64, H66: a requester's shared CV, for the helpers their request reached.
+      // H61, H63: help desk readers may open a published helper's shared CV. H64, H66: helpers a
+      // request reached may open the requester's.
       const cv = (await mayOpenHelper(req, pool, userId))
         ? await getHelperCv(userId)
         : (await mayOpenRequester(req, pool, userId))

@@ -61,8 +61,7 @@ export async function createWalletOperation(
         AND EXISTS (SELECT 1 FROM user_event_access a WHERE a.user_id=u.id)`,
       [id, synthetic],
     );
-    // Only this operation's Apple recipients advance; the timestamp drives
-    // Last-Modified as well as the collection cursor. Preserve monotonic tags.
+    // Monotonic tags: the timestamp drives Last-Modified and the collection cursor.
     await client.query(
       `UPDATE wallet_passes p SET update_tag=GREATEST(
       (extract(epoch FROM clock_timestamp())*1000)::bigint, p.update_tag::numeric::bigint+1000,
@@ -138,7 +137,6 @@ async function holderStillEligible(delivery: Delivery): Promise<boolean> {
   return !!rowCount && delivery.status !== "voided";
 }
 
-/** Returns the reason the delivery was skipped, or null once every device was notified. */
 async function deliverToApple(delivery: Delivery): Promise<string | null> {
   if (!config.appleWalletConfigured) return "Apple Wallet is not configured";
   const devices = await pool.query(
@@ -210,7 +208,6 @@ async function deliver(
   delivery: Delivery,
   refreshedClasses: Map<string, Promise<void>>,
 ): Promise<void> {
-  // Account removal and entitlement are rechecked at delivery time.
   if (!(await holderStillEligible(delivery))) return closeDelivery(delivery, "skipped");
   if (delivery.platform === "apple") {
     const skipReason = await deliverToApple(delivery);
@@ -225,9 +222,9 @@ async function deliver(
 }
 
 export async function processWalletOperations(): Promise<number> {
-  // Closed editions are read-only: no deliveries are claimed for them (multi-edition plan §3).
+  // Closed editions are read-only (multi-edition plan §3).
   if (await isScopedEditionClosed(pool)) return 0;
-  // Claims have a lease so a restarted worker can resume durable deliveries.
+  // Claims are leased so a restarted worker resumes them.
   const refreshedClasses = new Map<string, Promise<void>>();
   for (let processed = 0; processed < BATCH_SIZE; processed++) {
     const delivery = await claimNextDelivery();

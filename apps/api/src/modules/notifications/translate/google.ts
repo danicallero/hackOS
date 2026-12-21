@@ -1,18 +1,13 @@
 import { assertOkResponse } from "../channels/http.js";
 
-/**
- * Google Cloud Translation v2 REST adapter. Exercised in tests via a
- * stubbed `global.fetch`, never a live network call — same convention as
- * the email adapter.
- */
+/** H50 */
 export async function translateViaGoogle(
   texts: string[],
   target: string,
   source: string,
   apiKey: string,
 ): Promise<string[]> {
-  // Google's v2 API auto-detects the source language when the field is
-  // omitted entirely — "auto" is not a valid value for it, unlike LibreTranslate.
+  // Google v2 rejects "auto": omit the field to auto-detect.
   const requestBody: Record<string, unknown> = { q: texts, target, format: "text" };
   if (source !== "auto") requestBody.source = source;
   const res = await fetch(

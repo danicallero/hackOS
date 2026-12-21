@@ -51,7 +51,6 @@ type QueueTopologySnapshot = {
   challengeIds: number[];
 };
 
-/** Snapshot queue memberships before/after room serving changes. */
 async function captureQueueTopology(
   client: Queryable,
   queueGroupIds: readonly (number | null | undefined)[],
@@ -90,15 +89,12 @@ async function emitQueueTopologyChanged(
   });
 }
 
-/** Rooms, assignment admin, room/queue settings, enqueue (H29 admin surface). */
 type AuditRequestContext = ReturnType<typeof auditRequest>;
 
-// Queue-group mutations lock groups before rooms. Resolve the current
-// serving link and target group set before taking the room lock so a
-// concurrent queue-room update cannot deadlock this enterprise-pool
-// assignment in the opposite order. A split/merge may have committed while
-// the lock acquisition waited, so the enterprise's groups are re-read after
-// those locks rather than trusting the pre-lock snapshot.
+/**
+ * Groups are locked before rooms, the order queue-group mutations use. A split/merge may
+ * commit while waiting, so the groups are re-read after locking.
+ */
 async function lockEnterpriseQueueGroups(
   client: PoolClient,
   roomId: number,
@@ -176,7 +172,7 @@ async function upsertRoomEnterprise(
   });
 }
 
-// Auto-resolve the serving queue only when it is unambiguous.
+// Only an unambiguous serving queue is resolved.
 async function syncServingQueue(
   client: PoolClient,
   userId: number,
@@ -205,8 +201,7 @@ async function syncServingQueue(
       [roomId, queueGroupId, userId],
     );
   } else if (beforeServing) {
-    // Ambiguous (0 or >1 queues) — clear a stale serving link rather
-    // than leave the room pointed at a queue outside its new pool.
+    // 0 or several queues: a stale link must not point outside the room's new pool.
     await client.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
   }
   if (Number(beforeServing?.queue_group_id) !== queueGroupId) {
@@ -249,8 +244,7 @@ async function assignRoomToEnterprisePool(
     groups,
     requestAudit,
   );
-  // Re-read the complete graph before committing so an existing-room
-  // marker mismatch can never be hidden by replacing one side of it.
+  // Checked again after the write so replacing one side cannot hide a marker mismatch.
   await assertFixtureQueueScope(client, userId, "room", roomId);
   const afterTopology = await captureQueueTopology(client, [queueGroupId]);
   return { roomId, enterpriseId, queueGroupId, beforeTopology, afterTopology };
@@ -259,7 +253,6 @@ async function assignRoomToEnterprisePool(
 export function registerRoomsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
-  // ── rooms CRUD ─────────────────────────────────────────────────────────
   typed.post(
     "/api/queue/rooms",
     {
@@ -279,8 +272,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           `INSERT INTO rooms (name, location) VALUES ($1, $2) RETURNING *`,
           [name, location ?? null],
         );
-        // A room is not eligible for auto-fill until a judge/operator explicitly
-        // resumes it from the judging panel.
+        // A room auto-fills only after a judge or operator resumes it.
         await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, true)`, [
           rows[0].id,
         ]);
@@ -434,7 +426,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // H29/H46: remove unused venue rooms without erasing judging history.
+  // H29, H46: never erases judging history.
   typed.delete(
     "/api/queue/rooms/:roomId",
     {
@@ -511,10 +503,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── room -> queue_group assignment (H46) ───────────────────────────────
-  // A room serves one enterprise's queue group; which challenges that group
-  // covers is the enterprise's business, not the room's. Assignable by a
-  // global queue/sponsor admin or by a rep of the group's own enterprise.
+  // H46: global queue/sponsor admins or reps of the group's enterprise.
   typed.get(
     "/api/queue/groups",
     {
@@ -537,13 +526,8 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── room -> enterprise pool assignment (H46) ────────────────────────────
-  // A room belongs to an enterprise's room pool; which of that enterprise's
-  // queues (if it runs more than one) the room actually serves is a separate,
-  // queue-scoped decision made from that queue's own page (Judging queues ->
-  // a queue -> Rooms), reachable by admins and the enterprise's own reps.
-  // Global-admin only: assigning a room to a company is a venue-planning
-  // call, not a judging-configuration one.
+  // H46: pooling a room into an enterprise is venue planning, so global admins only; which
+  // of its queues the room serves is set on that queue.
   typed.post(
     "/api/queue/rooms/:roomId/enterprise",
     {
@@ -566,8 +550,6 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         assignRoomToEnterprisePool(client, userId, roomId, enterpriseId, auditRequest(req)),
       );
       await emitQueueTopologyChanged(result.beforeTopology, result.afterTopology);
-      // The room's callable set may have just changed; fill its waiting area
-      // from the group it now serves rather than waiting for the next tick.
       if (result.queueGroupId != null) await scheduleTopUp(roomId);
       reply.code(201);
       return {
@@ -661,7 +643,6 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── room_queue_state settings ────────────────────────────────────────────
   typed.patch(
     "/api/queue/rooms/:roomId/state",
     {
@@ -713,7 +694,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H35: pause / resume ──────────────────────────────────────────────────
+  // H35
   typed.post(
     "/api/queue/rooms/:roomId/pause",
     {
@@ -774,13 +755,12 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     async (req) => {
       const userId = actor(req.userId);
       await resumeRoom(req.params.roomId, userId);
-      // H35: a resumed room fills back to capacity immediately, not on the tick.
+      // H35: fill at once, not on the next tick.
       await scheduleTopUp(req.params.roomId);
       return { roomId: req.params.roomId, isPaused: false };
     },
   );
 
-  // ── queue_settings singleton ──────────────────────────────────────────────
   typed.get(
     "/api/queue/settings",
     {
@@ -822,13 +802,12 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const row = await withTransaction((client) =>
         saveQueueSettings(client, actor(req.userId), req.body),
       );
-      // #966 (H38): the judging window gates the queue Live Activity.
+      // #966, H38: the judging window gates the queue Live Activity.
       await requestLiveActivitySync();
       return row;
     },
   );
 
-  // ── enqueue all repos of a challenge ─────────────────────────────────────
   typed.post(
     "/api/queue/challenges/:challengeId/enqueue",
     {

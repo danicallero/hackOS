@@ -1,6 +1,6 @@
 type TranslationMap = Record<string, string>;
 
-/** Per-locale text from an `*_i18n` JSON column, falling back to the legacy single-language column as English. */
+/** The legacy single-language column counts as English. */
 export function translationsOf(i18n: unknown, fallback: string | null): TranslationMap {
   const translations: TranslationMap = {};
   if (i18n && typeof i18n === "object" && !Array.isArray(i18n)) {

@@ -114,7 +114,7 @@ const translation = z
   .strict();
 export function registerWalletAdminRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  // Wallet settings are a singleton of the current edition (multi-edition plan).
+  // Singleton settings of the current edition (multi-edition plan).
   const capability = {
     kind: "capability",
     capability: CAPABILITIES.WALLET_MANAGE,

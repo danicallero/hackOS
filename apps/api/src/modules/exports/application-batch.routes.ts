@@ -196,7 +196,7 @@ interface ApplicationExportRequest {
   exclude_personal_data: boolean;
 }
 
-/** Profile/metadata columns that identify a person; refused when exporting without personal data. */
+/** Refused when exporting without personal data. */
 const PERSONAL_DATA_FIELDS = new Set([
   "profile:name",
   "profile:surname",
@@ -236,7 +236,6 @@ function fieldFromResponse(row: ApplicationExportRow, field: NormalizedField) {
     .map((key) => snapshot.find((candidate) => candidate.key === key))
     .find((candidate) => candidate && Object.hasOwn(row.responses, candidate.key));
 
-  // File sharing and option labels are tied to the submitted form snapshot.
   if (previous?.kind === "file" || !Object.hasOwn(row.responses, field.key)) {
     return previous ?? current;
   }
@@ -306,7 +305,7 @@ function libraryId(value: unknown): number | null {
   return null;
 }
 
-/** "A Coruña, A Coruña, España" from the structured city answer (H11). */
+/** H11 */
 function cityText(value: unknown): string {
   if (typeof value !== "object" || value === null) return String(value);
   const { city, province, country } = value as Record<string, unknown>;
@@ -456,7 +455,6 @@ async function readFormHistory(ids: number[]) {
   return { versions, renames };
 }
 
-/** Historical versions contribute fields the current template no longer has. */
 function indexFormSnapshots(
   byId: Map<number, ApplicationDefinition>,
   versions: Array<{ application_id: number; version: number; template: unknown }>,
@@ -498,8 +496,8 @@ function resolveRename(
   removed: TemplateField[],
   added: TemplateField[],
 ): { oldField?: TemplateField; newField?: TemplateField } {
-  // H56: older audits redacted the pair. A single recorded rename can
-  // still be resolved when the snapshots have exactly one removed and added key.
+  // H56: older audits redacted the pair; a rename is only recoverable when exactly one key was
+  // removed and one added.
   const canResolveRedacted =
     event.changes.length === 1 &&
     removed.length === 1 &&
@@ -733,7 +731,7 @@ function documentCandidate(
   anonymous: boolean,
 ): DocumentCandidate {
   const originalName = safeSegment(fileNameFromKey(fileKey));
-  // Uploaded file names often carry the applicant's name, so they are dropped too.
+  // Uploaded file names often carry the applicant's name.
   const extension = originalName.includes(".") ? `.${originalName.split(".").pop()}` : "";
   const archivePath = anonymous
     ? `documents/application-${row.application_id}/${row.response_id}/` +
@@ -779,8 +777,7 @@ function validateExportRequest(body: ApplicationExportRequest) {
   if (uniqueStatuses.length !== body.statuses.length) {
     throw new BadRequestError("Export statuses cannot be duplicated");
   }
-  // Keep this check close to the route so a future schema change cannot
-  // silently widen the SQL enum cast below.
+  // A status outside this list must never reach the SQL enum cast.
   if (uniqueStatuses.some((status) => !APPLICATION_EXPORT_STATUSES.includes(status))) {
     throw new BadRequestError("Unknown application response status");
   }
@@ -830,8 +827,7 @@ async function appendDocuments(
     try {
       const object = await getObject(document.fileKey);
       if (object.Body)
-        // Uploads are already compressed formats (PDF, images): storing them
-        // skips a pointless level-9 deflate that dominates large exports.
+        // PDFs and images are already compressed; deflating them dominates large exports.
         archive.append(object.Body as Readable, { name: document.archivePath, store: true });
     } catch (error) {
       log.warn(
@@ -842,9 +838,7 @@ async function appendDocuments(
   }
 }
 
-/** H56: configurable multi-application export. The response CSV is selected
- *  column-by-column and the optional documents folder applies the same
- *  applicant-consent rule as the per-field file export. */
+/** H56 */
 export function registerApplicationBatchExportRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 

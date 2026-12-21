@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
 import { admitParticipant, setHackingWindow } from "./fixtures.js";
 
-/** H16: the project form's description field is the project's description. */
+/** H16 */
 
 let app: App;
 let owner: number;
@@ -75,11 +75,9 @@ describe("Project description field (H16)", () => {
       headers: asUser(owner),
       payload: { responses: { about: "Answer written first" }, revision: 0 },
     });
-    // Read path: the answer wins even before any resync.
     await form([{ key: "about", kind: "textarea", project_description: true, label }]);
     const list = await app.inject({ url: "/api/me/projects", headers: asUser(owner) });
     expect(list.json().projects[0].description).toBe("Answer written first");
-    // Saving the form copies it into the stored column for every other reader.
     const { createUserWithCapabilities } = await import("../helpers.js");
     const { CAPABILITIES } = await import("@hackos/shared/capabilities");
     const staff = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);

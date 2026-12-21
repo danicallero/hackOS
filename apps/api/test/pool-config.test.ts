@@ -3,11 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
 import { isTimeoutError } from "../src/lib/db-errors.js";
 
-/**
- * #540: pool sizing/timeouts are env-driven, saturation makes callers wait
- * (not hang forever), and Postgres timeouts surface as classifiable errors.
- * Uses scratch pools, never the shared `pool` other suites depend on.
- */
+/** #540: scratch pools, never the shared `pool` other suites depend on. */
 
 const scratchPools: pg.Pool[] = [];
 function scratchPool(opts: Partial<pg.PoolConfig> = {}): pg.Pool {

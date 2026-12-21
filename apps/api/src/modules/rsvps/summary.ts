@@ -9,11 +9,8 @@ import { PERSON_GROUPS_SQL, type PersonGroup } from "./asked-people.js";
 import { mealKinds } from "./service.js";
 
 /**
- * Logistics read side of RSVPs. Counted people are active, non-anonymized
- * accounts on the reader's side of the review-fixture boundary, whose derived
- * attendance kind is in the activity's `kinds` or who hold one of its `role_ids` (meals never count a
- * participant): the same rule that decides who is offered the RSVP. Answers
- * from people no longer eligible, and from earlier editions, are not counted.
+ * Counts the same people who are offered the RSVP; answers from no-longer-eligible people and
+ * earlier editions are ignored.
  */
 
 export interface KindCounts {
@@ -32,15 +29,12 @@ export interface RsvpSummary extends KindCounts {
   isMeal: boolean;
   eligible: number;
   byKind: Partial<Record<AttendanceKind, KindCounts>>;
-  /** Among people attending, one entry per declared intolerance. */
   intolerances: Array<{ id: number; label: Record<string, string>; n: number }>;
-  /** People attending with free-text dietary notes. */
   withNotes: number;
 }
 
 const zero = (): KindCounts => ({ attending: 0, notAttending: 0, unsure: 0, unanswered: 0 });
 
-/** CTE `people`: eligible-side accounts with their derived kind. */
 async function peopleSql(actorId: number, eventKeyParam: string): Promise<string> {
   const fixtureFilter = await fixtureReadFilter(pool, actorId, "u");
   return `
@@ -178,10 +172,6 @@ function intoleranceLabel(label: Record<string, string>, language: string): stri
   return label[language] ?? label.en ?? label.es ?? Object.values(label)[0] ?? "";
 }
 
-/**
- * Catering CSV for one activity: one row per eligible person attending, with
- * kind, enterprise(s), intolerance labels (in `language`) and notes.
- */
 export async function exportRsvpCsv(
   actorId: number,
   activityId: number,
@@ -239,7 +229,7 @@ export async function exportRsvpCsv(
 
 export interface DietaryOverview {
   people: number;
-  /** Everyone considered, per attendance kind (kinds with nobody are omitted). */
+  /** Kinds with nobody are omitted. */
   peopleByKind: Partial<Record<AttendanceKind, number>>;
   withRestrictions: number;
   withNotes: number;
@@ -257,11 +247,8 @@ export interface DietaryOverview {
 }
 
 /**
- * Every current attendee's declared food intolerances and free-text notes, for
- * catering: the same people the RSVP counts consider (active, non-anonymized,
- * current attendance kind, reviewer-fixture boundary). Only people with
- * something to report are listed; `people` is everyone considered.
- * `byIntolerance` covers the whole catalog, so an entry nobody declared shows 0.
+ * Same population as the RSVP counts. `byIntolerance` covers the whole catalog, so undeclared
+ * entries show 0.
  */
 export async function dietaryOverview(
   actorId: number,

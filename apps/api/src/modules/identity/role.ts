@@ -2,23 +2,12 @@ import type { Queryable } from "../../db/pool.js";
 import { auditMany } from "../../lib/audit.js";
 import { ConflictError } from "../../lib/errors.js";
 
-/**
- * H8 full-replacement: the fixed admin/judge/sponsor/staff/mentor/
- * participant/unassigned bucket badge printing, wallet passes, scanner UI
- * and stats used to classify a user into (roles.badge_category) is retired —
- * a user's badge/wallet/scanner display label is simply the NAME of their
- * highest-position visible role, with no separate stored/selectable
- * category. The two seeded roles ('Mentor', 'Participant') that used to
- * carry a functional (not just cosmetic) badge_category are now identified
- * by name below.
- */
 const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
 
 export interface EffectiveRole {
   name: string;
 }
 
-/** H8: shared SQL projection for lists and individual public-role reads. */
 export function highestVisibleRoleNameSql(userRef: string): string {
   return `(SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id
     WHERE ur.user_id = ${userRef} AND (ur.event_key IS NULL OR ur.event_key = current_edition()) AND r.is_visible AND r.deleted_at IS NULL
@@ -44,15 +33,7 @@ export async function getEffectiveRole(
   return { name: row.name };
 }
 
-/**
- * Whether this user's effective role (see getEffectiveRole) is the seeded
- * Mentor or Participant role, by name — kept as its own lookup (not just
- * inlined into its callers) because the schedule module's audience
- * resolution (H59: a schedule item's `participant`/`mentor` audience
- * toggles) and the announcements audience resolver need exactly this
- * question. Mutually exclusive: a user holds at most one of these two roles
- * at a time (identity/role.ts's assignAttendeeRole enforces the switch).
- */
+/** H59 */
 export async function mentorOrParticipantType(
   db: Queryable,
   userId: number,
@@ -68,11 +49,7 @@ export async function mentorOrParticipantType(
   return null;
 }
 
-/**
- * H8's actual "public role" concept, name only — the badge/wallet/scanner/
- * stats display label for a user. See getEffectiveRole for the underlying
- * lookup.
- */
+/** H8 */
 export async function getHighestVisibleRoleName(
   db: Queryable,
   userId: number,
@@ -89,12 +66,6 @@ export interface AssignedRoleSummary {
   eventAccess: boolean;
 }
 
-/**
- * The user's complete assigned-role set (H8), highest position first — not
- * just the single displayed role `getHighestVisibleRoleName` returns above.
- * Used by /api/me and /api/users/:id to show a full role list alongside the
- * one prominent "displayed role" (issue: profile role-list display).
- */
 export async function getAssignedRoles(
   db: Queryable,
   userId: number,
@@ -125,13 +96,7 @@ export async function getAssignedRoles(
   );
 }
 
-/**
- * Association-based facts underlying the illustrative `role` above, exposed
- * independently so navigation (H8/H55, issue #187) can show every relevant
- * workspace for a multi-capability account instead of collapsing to one
- * illustrative label — a sponsor rep who is also a judge needs both the
- * sponsor and judging workspaces, not whichever `role` wins priority.
- */
+/** H55 */
 export async function computeMembershipFlags(
   db: Queryable,
   userId: number,
@@ -176,12 +141,8 @@ export async function computeMembershipFlags(
 }
 
 /**
- * Whether this user currently holds event access. The role flag is the one
- * entitlement source: any assigned, non-deleted role with `event_access =
- * true` is enough, and losing one of several such roles does not matter until
- * the last one is gone. `is_visible` and effective capabilities are unrelated
- * presentation/authorization concerns. Ticket and app-entry callers use this
- * same role-derived rule so they cannot drift into separate eligibility rules.
+ * `is_visible` and capabilities do not affect event access; ticket and app-entry callers must
+ * share this rule.
  */
 export async function hasEventAccess(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
@@ -194,18 +155,7 @@ export async function hasEventAccess(db: Queryable, userId: number): Promise<boo
   return rows.length > 0;
 }
 
-/**
- * H8/H10 full-replacement: grants the seeded Mentor/Participant role
- * that matches `category`, replacing the other of the two however it was
- * assigned (a re-classification switches
- * type, it doesn't stack both). This is the write-side counterpart to
- * mentorOrParticipantType — used by PUT /api/users/:id/attendee-role and
- * accreditation's walk-in classification. A genuinely explicit,
- * staff-driven classification is a real role grant, unlike the retired
- * applications.type guess. Caller must run this inside their own transaction
- * (client is expected to already hold a row lock on the user, same as both
- * call sites already do before this).
- */
+/** H8, H10: the caller must run this in a transaction holding the user row lock. */
 export async function assignAttendeeRole(
   client: Queryable,
   userId: number,
@@ -226,8 +176,7 @@ export async function assignAttendeeRole(
       { category },
     );
   }
-  // Drop the OTHER attendee role first (mentor <-> participant is a switch,
-  // not additive), whatever its `source`. H53: each removal is audited.
+  // H53
   const { rows: removed } = await client.query(
     `DELETE FROM user_roles ur
       USING roles r

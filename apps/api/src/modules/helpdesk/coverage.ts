@@ -8,12 +8,7 @@ import {
   presentSql,
 } from "./helpers.js";
 
-/**
- * H67 coverage: how many published helpers are scheduled across the event
- * and which topics they cover, plus — for now only — scheduled versus
- * actually present (H24) helpers. Everyone counted is a listed helper
- * (published and eligible); mentors, sponsors and staff all count.
- */
+/** H67, H24 */
 
 const MAX_SLOTS = 500;
 
@@ -63,10 +58,7 @@ const byScheduledThenName = (
   b: { scheduled: number; name: string },
 ) => b.scheduled - a.scheduled || a.name.localeCompare(b.name);
 
-// Default window: the event, else the span of every stated interval, else
-// today. Defaults snap outward to step boundaries (UTC), so slots read
-// 17:00-18:00 rather than starting at an arbitrary instant; an explicit
-// `from`/`to` is kept as given.
+// Defaults snap outward to UTC step boundaries; an explicit `from`/`to` is kept as given.
 function resolveWindow(
   opts: { from?: string; to?: string; stepMinutes: number },
   parsed: ParsedHelper[],
@@ -198,7 +190,6 @@ export async function coverageReport(opts: {
 
   const nowSnapshot = buildNowSnapshot(parsed, now);
 
-  // Topics that open requests ask for but no available helper covers now.
   const { rows: uncovered } = await pool.query<{ id: number; name: string }>(
     `SELECT DISTINCT t.id, t.name
        FROM help_requests hr

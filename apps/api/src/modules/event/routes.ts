@@ -30,20 +30,11 @@ import { propagateEventConfigChange } from "./propagate.js";
 import { type EventReminder, readEventReminder, saveEventReminder } from "./reminders.js";
 
 /**
- * Event-wide config (H45/H47). The hacking window is the publicly-"spoken"
- * countdown surfaced on the website and TV panels — distinct from the judging
- * window (queue_settings) and the agenda (schedule). Reads are resilient to a
- * missing singleton; writes upsert it.
- *
- * One row backs six independently-owned settings sections (identity/timing,
- * venue, wallet pass, presence policy, invited-account requirements, the
- * shirt-size catalog) — rather than splitting into six endpoints, GET/PUT
- * stay a single resource (matching how the merge logic below already treats
- * every field independently) and PUT enforces one capability per field
- * group at request time. See EVENT_SETTINGS_CAPABILITIES below.
+ * H45/H47, H8: six independently owned settings sections share one row and resource; PUT
+ * enforces one capability per field group.
  */
 
-/** Every writable field's owning capability (H8) — one entry per `eventConfigBody` key. */
+/** H8 */
 const EVENT_SETTINGS_CAPABILITIES: Record<string, Capability> = {
   name: CAPABILITIES.EVENT_MANAGE,
   eventKey: CAPABILITIES.EVENT_MANAGE,
@@ -82,7 +73,7 @@ const EVENT_SETTINGS_CAPABILITIES: Record<string, Capability> = {
   mealPlanCutoffHours: CAPABILITIES.INTOLERANCES_MANAGE,
 };
 
-/** Dates owned by other modules that `/api/event/dates` saves alongside (H11, H39). */
+/** H11, H39 */
 const FOREIGN_DATE_CAPABILITIES: Record<string, Capability> = {
   judgingStartsAt: CAPABILITIES.QUEUE_ADMIN,
   judgingEndsAt: CAPABILITIES.QUEUE_ADMIN,
@@ -93,12 +84,7 @@ const EVENT_SETTINGS_ANY_CAPABILITY = [
   ...new Set(Object.values(EVENT_SETTINGS_CAPABILITIES)),
 ] as Capability[];
 
-/**
- * Rejects the request unless the caller holds every field group's owning
- * capability for the fields actually present in the body — a wallet-only
- * admin can save `passBackFields` but gets a 403 naming the field/capability
- * if the same request also carries `venueName`.
- */
+/** H8 */
 export async function assertFieldCapabilities(
   context: AuthorizationContext,
   body: Record<string, unknown>,
@@ -106,7 +92,7 @@ export async function assertFieldCapabilities(
   const missing: { field: string; capability: Capability }[] = [];
   for (const field of Object.keys(body)) {
     const capability = EVENT_SETTINGS_CAPABILITIES[field] ?? FOREIGN_DATE_CAPABILITIES[field];
-    if (!capability) continue; // unknown keys are already rejected by .strict()
+    if (!capability) continue;
     if (!(await userHasCapability(context, capability))) {
       missing.push({ field, capability });
     }
@@ -124,8 +110,7 @@ const backFieldSchema = z.object({
   value: z.string().min(1).max(500),
 });
 
-// H28: front rows share the pass face with the auto-filled holder fields, so
-// they stay few and short; Wallet truncates anything longer.
+// H28
 const frontFieldSchema = z.object({
   label: z.string().min(1).max(40),
   value: z.string().min(1).max(80),
@@ -171,24 +156,21 @@ const eventConfigBody = z
     venueName: z.string().nullable().optional(),
     venueLatitude: z.number().min(-90).max(90).nullable().optional(),
     venueLongitude: z.number().min(-180).max(180).nullable().optional(),
-    // H42: shown on the venue screens (GET /api/tv/config), never on the
-    // public website feed.
+    // H42: venue screens only, never the public feed.
     wifiSsid: z.string().max(64).nullable().optional(),
     wifiPassword: z.string().max(128).nullable().optional(),
     passFrontFields: z.array(frontFieldSchema).max(4).optional(),
     passBackFields: z.array(backFieldSchema).max(20).optional(),
     passFieldLabels: passFieldLabelsSchema.optional(),
     passFieldVisibility: passFieldVisibilitySchema.optional(),
-    // H10: whether an invited sponsor/staff account must supply a shirt size,
-    // and whether their claim form shows dietary-restriction fields at all.
+    // H10
     requireSponsorShirtSize: z.boolean().optional(),
     requireSponsorDietary: z.boolean().optional(),
     requireStaffShirtSize: z.boolean().optional(),
     requireStaffDietary: z.boolean().optional(),
-    // #933: sponsor meal plans lock this many hours before each meal.
+    // #933
     mealPlanCutoffHours: z.number().int().min(0).max(168).optional(),
-    // H12: the options offered by every shirt-size picker in the app
-    // (applications, invite claim, profile self-edit, staff user-edit).
+    // H12
     shirtSizes: z
       .array(z.string().trim().min(1).max(10))
       .min(1)
@@ -275,7 +257,6 @@ export interface EventConfigRow {
 
 export type EventConfigBody = z.infer<typeof eventConfigBody>;
 
-// Fields where an explicit null clears the stored value.
 const CLEARABLE_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBody]> = [
   ["name", "name"],
   ["tagline", "tagline"],
@@ -300,7 +281,7 @@ const CLEARABLE_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBo
   ["shirt_sizes", "shirtSizes"],
 ];
 
-// Required columns: null falls back to the stored value like undefined does.
+// Required columns: null keeps the stored value.
 const REQUIRED_FIELDS: ReadonlyArray<[keyof EventConfigRow, keyof EventConfigBody]> = [
   ["event_key", "eventKey"],
   ["timezone", "timezone"],
@@ -325,9 +306,7 @@ function assertVenueCoordinatesPaired(next: EventConfigRow) {
     throw new BadRequestError("venueLatitude and venueLongitude must be set together");
 }
 
-// H12: shirt sizes are stored as plain text on users, so dropping (or
-// renaming) one still in use would orphan those people's value.
-// Reordering is always safe — order is just array position.
+// H12: sizes are plain text on users, so removing one in use would orphan values.
 async function assertShirtSizesRemovable(client: Queryable, before: string[], after: string[]) {
   const removedSizes = before.filter((s) => !after.includes(s));
   if (removedSizes.length === 0) return;
@@ -344,7 +323,7 @@ async function assertShirtSizesRemovable(client: Queryable, before: string[], af
   }
 }
 
-// Settings written outside the main upsert; columns are literals here, never request input.
+// Columns are literals, never request input.
 const EXTRA_SETTINGS: ReadonlyArray<[keyof EventConfigBody, string, string]> = [
   ["projectDraftsOpenAt", "project_drafts_open_at", "$1"],
   ["projectSubmissionsCloseAt", "project_submissions_close_at", "$1"],
@@ -383,12 +362,7 @@ export async function readConfig(db: Queryable = pool): Promise<EventConfigRow> 
   return rows[0] ?? DEFAULTS;
 }
 
-/**
- * The judging window (queue_settings.schedule_start_at/schedule_end_at) is
- * owned by the queue module (H39's room-pacing input) — this is a read-only
- * passthrough so the public countdown can show "judging starts/ends in" once
- * hacking_ends_at passes.
- */
+/** H39: owned by the queue module. */
 export async function readJudgingWindow(db: Queryable = pool): Promise<{
   judging_starts_at: string | null;
   judging_ends_at: string | null;
@@ -416,7 +390,7 @@ function toPublic(
     hackingStartsAt: row.hacking_starts_at,
     hackingEndsAt: row.hacking_ends_at,
     showStartCountdown: row.show_start_countdown,
-    // H19: public so participant clients know whether to offer self-creation.
+    // H19
     projectDraftsOpenAt: row.project_drafts_open_at,
     projectSubmissionsCloseAt: row.project_submissions_close_at,
     projectDraftVisibility: row.project_draft_visibility,
@@ -436,22 +410,14 @@ function toPublic(
     passBackFields: row.pass_back_fields,
     passFieldLabels: row.pass_field_labels,
     passFieldVisibility: row.pass_field_visibility,
-    // Read-only: the value the pass's "Organized by" back field is filled
-    // with (deploy-time APPLE_PASS_ORGANIZATION), surfaced so the settings
-    // page can show it instead of a mystery placeholder.
+    // Read-only deploy-time value, so the settings page can show it.
     organizerName: config.APPLE_PASS_ORGANIZATION,
-    // H12: public so every shirt-size picker (applications, invite claim,
-    // profile self-edit, staff user-edit) can render the same options.
+    // H12
     shirtSizes: row.shirt_sizes,
   };
 }
 
-/**
- * Everything toPublic returns plus the venue Wi-Fi credentials (H42). These
- * are deliberately absent from /api/public/event, which backs the public
- * website; the screens standing in the venue read them from /api/tv/config
- * instead, and the settings page from /api/event.
- */
+/** H42: Wi-Fi credentials are deliberately absent from /api/public/event. */
 function toAdmin(
   row: EventConfigRow,
   judging: { judging_starts_at: string | null; judging_ends_at: string | null },
@@ -479,34 +445,29 @@ function isKnownTimeZone(timeZone: string): boolean {
   }
 }
 
-/** Locks the singleton, so every writer of the event's settings runs one at a time (H45, H52). */
+/** H45, H52 */
 export async function lockEventConfig(client: Queryable): Promise<void> {
   await client.query("SELECT pg_advisory_xact_lock(603, 1)");
 }
 
-/** Validates, writes and audits a partial event config inside the caller's transaction (H45, H53). */
+/** H45, H53 */
 export async function saveEventConfig(
   client: PoolClient,
   actorId: number | null,
   b: EventConfigBody,
 ) {
-  // H45/H52: serialize singleton edits, including first-save scheduling.
+  // H45/H52: serialize edits, including first-save scheduling.
   await lockEventConfig(client);
   const current = await readConfig(client);
   const reminderBefore = await readEventReminder(client);
-  // A key change opens or activates the target edition FIRST: activation
-  // replaces the live row with that edition's saved values, so this
-  // request's edits must be computed from and written onto the target,
-  // never onto the edition being left. `current` stays the pre-change
-  // state for the audit `before` and the wallet diff.
+  // A key change activates the target edition first: activation replaces the live row, so edits
+  // must apply onto the target. `current` stays the pre-change state for audit and wallet diff.
   if (b.eventKey !== undefined && b.eventKey !== current.event_key) {
     if (current.event_key !== "default" && b.eventKey === "default") {
       throw new BadRequestError("The legacy default event key cannot be reused");
     }
-    // The first rename adopts the legacy default edition (its key
-    // cascades to every edition row). A later key opens or activates
-    // that edition through the edition lifecycle and leaves the
-    // previous one intact (docs/multi-edition-plan.md).
+    // The first rename adopts the legacy default edition; later keys open another and keep the
+    // previous one (docs/multi-edition-plan.md).
     await changeCurrentEditionKey(client, actorId, current.event_key, b.eventKey);
   }
   const base =
@@ -589,8 +550,7 @@ export async function saveEventConfig(
       next.require_staff_dietary,
       next.shirt_sizes,
       next.meal_plan_cutoff_hours,
-      // Explicit: the column default is the request-scoped edition, which
-      // is the one a key change just left behind.
+      // The column default is the request-scoped edition, which was just left behind.
       next.event_key,
     ],
   );
@@ -612,8 +572,7 @@ export async function saveEventConfig(
     action: "updated",
     changedFields: Object.keys(b),
     before: toAdmin(current, judging, reminderBefore),
-    // The Wi-Fi password is a credential: audit that it changed, never
-    // what it changed to.
+    // The Wi-Fi password is a credential: audit only that it changed.
     after: {
       ...toAdmin(rows[0], judging, reminder),
       wifiPassword: rows[0].wifi_password ? "***" : null,
@@ -629,17 +588,12 @@ export function registerEventRoutes(app: FastifyInstance): void {
     kind: "public",
     anonymousCategory: "public-content",
   } as const satisfies RouteAccessPolicy;
-  // Anyone who manages at least one event-settings section can read the
-  // whole config — the settings page fetches it once for every tab, and
-  // each tab's own visibility is what actually narrows what a given caller
-  // can see/edit (see assertFieldCapabilities for the write-side, per-field
-  // enforcement).
+  // Reads are open to any section manager; writes are enforced per field (H8).
   const eventSettingsRead = {
     kind: "capability",
     anyOf: EVENT_SETTINGS_ANY_CAPABILITY,
   } as const satisfies RouteAccessPolicy;
 
-  // Anonymous: the public countdown feed for web / TV.
   r.get(
     "/api/public/event",
     {

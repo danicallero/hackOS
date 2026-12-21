@@ -12,7 +12,7 @@ import {
   setAttemptReview,
 } from "./fixtures.js";
 
-/** H54: a subject's export bundle must never leak another user's data. */
+/** H54 */
 
 beforeEach(async () => {
   await truncateAll();
@@ -69,9 +69,6 @@ describe("buildExportBundle (H54)", () => {
     expect(serialized).not.toContain("Bob's Secret Repo");
     expect(serialized).not.toContain("TeamB");
 
-    // Sanity: judgeA's OWN submissions (none created here) would appear —
-    // confirmed indirectly by the absence of any judgingParticipation/projects
-    // entries for a user who only ever acted as staff.
     const bundle = bundleA as {
       judgingParticipation: unknown[];
       projects: { submissions: unknown[] };

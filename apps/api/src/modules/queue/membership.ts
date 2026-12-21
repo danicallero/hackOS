@@ -1,4 +1,4 @@
-/** One active native roster drives H30 collision guards and queue projections. */
+/** H30 */
 export const REPO_MEMBER_RELATION_SQL = `
  SELECT s.repo_id,s.user_id FROM submissions s
  JOIN users u ON u.id=s.user_id

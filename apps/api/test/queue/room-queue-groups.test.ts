@@ -22,10 +22,7 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/**
- * H46: rooms serve a queue_group, not a challenge. Tests cover both a single-
- * member group and a merged group with multiple challenges.
- */
+/** H46 */
 
 let app: App;
 let adminId: number;
@@ -50,7 +47,6 @@ describe("room-to-queue-group links", () => {
     const roomId = await createRoom();
     await assignChallengeToRoom(roomId, challengeId);
 
-    // The link still resolves to the same single challenge it used to.
     const { rows } = await pool.query(
       `SELECT qgc.challenge_id
          FROM room_queue_groups rqg
@@ -60,14 +56,13 @@ describe("room-to-queue-group links", () => {
     );
     expect(rows).toEqual([{ challenge_id: challengeId }]);
 
-    // A room can serve only one queue group at a time.
     const { rows: constraints } = await pool.query(
       `SELECT conname FROM pg_constraint WHERE conrelid = 'room_queue_groups'::regclass
         AND conname = 'room_queue_groups_room_id_unique'`,
     );
     expect(constraints).toHaveLength(1);
 
-    // No queue_group_id is ever null — the NOT NULL is the losslessness proof.
+    // The NOT NULL is the losslessness proof.
     const { rows: nulls } = await pool.query(
       `SELECT count(*)::int AS n FROM room_queue_groups WHERE queue_group_id IS NULL`,
     );
@@ -101,7 +96,6 @@ describe("1:1 group parity", () => {
     await enqueueRepo(challengeId, repoId, 1);
 
     const view = await roomView(roomId);
-    // The label still names the challenge itself, not the group.
     expect(view.challenge?.id).toBe(challengeId);
     expect(view.challenge?.title).toBe("Reto uno");
     expect(view.next).toHaveLength(1);
@@ -218,10 +212,8 @@ describe("merged N>1 group", () => {
 
     const userId = await createUser();
     const { repoId } = await createRepoWithTeam([userId]);
-    // Queued against only ONE of the group's challenges...
     await enqueueRepo(second, repoId, 1);
 
-    // ...yet callable from every room serving the group.
     const view = await roomView(roomA);
     expect(view.next.map((e: { repo_id: number }) => e.repo_id)).toEqual([repoId]);
 
@@ -240,20 +232,17 @@ describe("merged N>1 group", () => {
 
     const shared = await createRepoWithTeam();
     const other = await createRepoWithTeam();
-    // Two queue_entries rows — the schema still holds one per (challenge, repo).
     await enqueueRepo(first, shared.repoId, 1);
     await enqueueRepo(second, shared.repoId, 3);
     await enqueueRepo(first, other.repoId, 2);
 
     const view = await roomView(roomId);
-    // One line item per team, at the team's best position.
     expect(view.next.map((e: { repo_id: number }) => e.repo_id)).toEqual([
       shared.repoId,
       other.repoId,
     ]);
     expect(view.next[0]!.queued_challenge_ids.sort()).toEqual([first, second].sort());
 
-    // ...and counted once as pending work.
     expect((await roomPace(roomId)).pendingCount).toBe(2);
   });
 
@@ -296,7 +285,6 @@ describe("merged N>1 group", () => {
 
     const firstCall = await callNextForRoom(adminId, roomId);
     expect(firstCall?.repo_id).toBe(shared.repoId);
-    // The next call skips the team's second entry and moves on to the next team.
     const secondCall = await callNextForRoom(adminId, roomId);
     expect(secondCall?.repo_id).toBe(other.repoId);
 
@@ -333,9 +321,7 @@ describe("room -> enterprise pool assignment access", () => {
     const groupId = await queueGroupOf(challengeIds[0]!);
     const roomId = await createRoom();
 
-    // A sponsor rep manages their own queue group's challenges and judges,
-    // but not which rooms are pooled into their enterprise — that stays an
-    // admin call (H46).
+    // H46: pooling rooms into an enterprise stays an admin call.
     const asRep = await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${roomId}/enterprise`,

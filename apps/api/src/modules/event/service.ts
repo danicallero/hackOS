@@ -1,7 +1,7 @@
 import { config } from "../../config.js";
 import type { Queryable } from "../../db/pool.js";
 
-/** H45: other modules format event dates in the configured zone, never the host's. */
+/** H45: never the host's time zone. */
 export async function getEventTimezone(db: Queryable): Promise<string> {
   const { rows } = await db.query<{ timezone: string }>(
     "SELECT timezone FROM event_config WHERE id = 1",
@@ -9,7 +9,7 @@ export async function getEventTimezone(db: Queryable): Promise<string> {
   return rows[0]?.timezone || "UTC";
 }
 
-/** H45/H52: use the configured event identity, with the same fallback as Wallet. */
+/** H45/H52 */
 export async function getEventName(db: Queryable): Promise<string> {
   const { rows } = await db.query<{ name: string | null }>(
     "SELECT name FROM event_config WHERE id = 1",

@@ -1,11 +1,10 @@
-/** Public TV GitHub pulse contract shared by API and web (H18). */
+/** H18 */
 
 export interface TvPulseBucket {
   startsAt: string;
   commits: number;
   pullRequests: number;
   merged: number;
-  /** Distinct projects with a commit or PR in the slot. */
   projects: number;
 }
 

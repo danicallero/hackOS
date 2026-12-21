@@ -18,12 +18,7 @@ import { purgeReviewFixtureQueue } from "../review-fixture-queues.js";
 import { REVIEW_FIXTURE_ROLES } from "../review-fixture-roles.js";
 import { assignAttendeeRole } from "../role.js";
 
-/**
- * Synthetic accounts used in the same deployed hackOS instance. The scenario
- * keys and login email addresses are stable. Regeneration resets each account
- * and all of its synthetic state to the default scenario while the generation
- * counter keeps fixture data and operational handoffs auditable.
- */
+/** Scenario keys and login emails are stable so regeneration resets the same accounts. */
 const FIXTURE_DEFINITIONS = [
   {
     key: "participant-delete",
@@ -102,7 +97,6 @@ function requireFixturePassword(): string {
   return config.REVIEW_FIXTURE_PASSWORD;
 }
 
-/** Autocommits on its own connection; only ids returned by a fixture signup. */
 async function markSynthetic(userIds: number[]): Promise<void> {
   await pool.query(`UPDATE users SET is_test_account = true WHERE id = ANY($1::int[])`, [userIds]);
 }
@@ -130,14 +124,11 @@ async function createFixtureUser(
     throw new Error("Review fixture user was not created");
   }
 
-  // Better Auth has committed the user. Mark it synthetic outside this
-  // transaction too, so a rollback cannot leave a "real" account holding a
+  // Marked outside this transaction too, so a rollback cannot leave a real account holding a
   // reserved fixture login.
   await markSynthetic([userId]);
 
-  // The fixture workspace has no mailbox requirement. Mark the synthetic
-  // account verified and remove Better Auth's queued verification email; the
-  // configured static removal PIN is handled separately by removal-pin.ts.
+  // Fixtures have no mailbox.
   await client.query(
     `UPDATE users
         SET email_verified = true,
@@ -158,10 +149,7 @@ async function configureFixtureRole(
   client: import("pg").PoolClient,
   role: { name: string; position: number; capabilities: readonly string[] },
 ): Promise<number> {
-  // A low, dedicated position: a synthetic fixture role should never be able to
-  // out-rank a real admin/staff role, and nothing else needs to manage it via
-  // requireRoleMutationAuthority (fixtures are seeded by an already-wildcard-
-  // holding reviewer flow, not through the roles API).
+  // Low position so a fixture role never outranks a real one.
   const { rows } = await client.query<{ id: number }>(
     `INSERT INTO roles (name, position, event_access)
      VALUES ($1, $2, true)
@@ -229,7 +217,6 @@ async function configureFixtureParticipant(
   }
 }
 
-/** Create the participant-facing synthetic project and judging queue. */
 async function configureFixtureQueue(
   client: import("pg").PoolClient,
   userId: number,
@@ -293,14 +280,8 @@ async function configureFixtureQueue(
 type FixtureStage = "waiting" | "called" | "in_room" | "presenting" | "completed";
 
 /**
- * The demo graph of `participant-explorer`, a non-destructive account for
- * walking the app, and of the operator that runs it. One synthetic enterprise
- * owns three challenges: *Open* and *Design* share one queue (served by
- * *Review room A*) and *Hardware* has its own (served by *Review room B*).
- * Eight submitted projects, one draft, and a queue entry in every stage:
- * waiting (also in the shared queue), called, inside, presenting and scored.
- * Rooms carry no marker of their own; their scope is inferred from the queue
- * groups they serve, which are synthetic-only, so no real list shows them.
+ * Rooms carry no synthetic marker: they stay out of real lists because they serve only synthetic
+ * queue groups.
  */
 async function configureFixtureExplorer(
   client: import("pg").PoolClient,
@@ -341,7 +322,6 @@ async function configureFixtureExplorer(
     "A synthetic challenge with its own queue.",
   );
 
-  // Every challenge starts in its own 1:1 queue group. Open and Design share one.
   const groupOf = async (challengeId: number) =>
     one<{ id: number }>(
       `SELECT queue_group_id AS id FROM queue_group_challenges WHERE challenge_id = $1`,
@@ -566,8 +546,7 @@ async function cleanupFailedFixtureUsers(userIds: number[], log: FastifyBaseLogg
       }
     });
   } catch (error) {
-    // The caller rethrows the provisioning error. The rows are marked
-    // synthetic, so the next regeneration reuses them.
+    // The rows are marked synthetic, so the next regeneration reuses them.
     log.error({ err: error, userIds }, "review fixture cleanup failed");
   }
 }
@@ -575,7 +554,7 @@ async function cleanupFailedFixtureUsers(userIds: number[], log: FastifyBaseLogg
 type FixtureAccount = { id: number; email: string };
 type FixtureUserRow = { id: number; email: string; is_test_account: boolean };
 
-/** Staff operators come first: operator provenance must be gone before participants (H54 trigger invariant). */
+/** H54 trigger invariant: operator provenance must go before participants. */
 const staffFirst = (left: { kind: string }, right: { kind: string }) =>
   Number(right.kind === "staff") - Number(left.kind === "staff");
 
@@ -630,11 +609,8 @@ function assertFixtureLoginOwnership(
 }
 
 /**
- * A failed Better Auth signup can leave a committed synthetic user after the
- * surrounding transaction rolls back. Reuse those exact stable login addresses
- * when they are available; deleting a stable row and signing up again inside
- * this transaction would not work, because Better Auth writes through a
- * separate database connection.
+ * A failed signup can leave a committed synthetic user. It must be reused: Better Auth writes on
+ * another connection, so delete and re-signup inside this transaction cannot work.
  */
 async function resolveExistingFixtures(
   client: import("pg").PoolClient,
@@ -703,7 +679,6 @@ async function resolveExistingFixtures(
   return { existingByFixture, staleStableUsers };
 }
 
-/** Purge orphaned stable rows before resetting current rows, operator provenance first. */
 async function purgeStaleStableUsers(
   client: import("pg").PoolClient,
   staleStableUsers: FixtureUserRow[],
@@ -821,7 +796,6 @@ async function recordFixtureRegistry(
   }
 }
 
-/** Register the admin-only App Store/QA fixture regeneration endpoint. */
 export function registerReviewFixtureRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
 
@@ -850,15 +824,11 @@ export function registerReviewFixtureRoutes(app: FastifyInstance): void {
           await purgeStaleStableUsers(client, staleStableUsers);
           const created = await resetExistingFixtures(client, existingByFixture, password);
 
-          // Remove the previous synthetic queue/project graph before replacing
-          // its participant. This also cleans up the graph when a reviewer
-          // used the account's own deletion action before regeneration.
           for (const fixture of FIXTURE_DEFINITIONS) {
             await purgeReviewFixtureQueue(client, fixture.key);
           }
 
-          // Anonymous fixture subjects are synthetic QA state, not audit data
-          // to carry into the next reviewer generation.
+          // Synthetic anonymized subjects must not carry into the next generation.
           await client.query(`DELETE FROM anonymous_participants WHERE is_test_account = true`);
 
           await createMissingFixtures(client, created, createdUserIds, password);

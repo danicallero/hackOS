@@ -15,14 +15,7 @@ export interface MailMessage {
   attachments?: { filename: string; content: Buffer; cid: string; contentType: string }[];
 }
 
-/**
- * Resolved SMTP configuration used by the email channel.
- *
- * H52: the relay is fixed at deploy time via env vars (config.MAIL_PROVIDER
- * and SMTP settings, see src/config.ts). Relay settings are an ops change
- * (env + restart), not a runtime toggle, and there is no mail settings table
- * or admin endpoint.
- */
+/** H52: the relay is fixed at deploy time by env vars; there is no runtime mail settings table. */
 export interface MailConfig {
   provider: "smtp";
   fromAddress: string;
@@ -42,9 +35,8 @@ export interface MailConfig {
 }
 
 function mailConfigFromEnv(): MailConfig {
-  // Only the worker receives the mail env, so this is checked when mail is
-  // built rather than at boot: the placeholder sender must never go out in
-  // production (H52).
+  // H52: only the worker receives the mail env, so this is checked when mail is built, not at boot.
+  // The placeholder sender must never go out in production.
   if (config.isProd && !config.mailSenderConfigured) {
     throw new Error("Set MAIL_FROM_ADDRESS or MAIL_AUTH_FROM_ADDRESS in production");
   }
@@ -67,17 +59,13 @@ function mailConfigFromEnv(): MailConfig {
 }
 
 /**
- * One-to-one transactional emails: account mail (`auth.*`) and the admission
- * decision with its confirmation link and reminders, a reject-and-return
- * (H14, H15) and a duplicate-application merge, removal or choice link (H13). They leave from their own
- * sender so Gmail and others never learn them alongside the bulk notices
- * (announcements, event reminders) that go out from the notifications sender
- * and land in the Promotions tab.
+ * Account mail, decisions (H14, H15) and duplicate-application choices (H13) leave from their own
+ * sender so Gmail and others never learn them alongside bulk notices and file them as Promotions.
  */
 const TRANSACTIONAL_TEMPLATES =
   /^(auth\.|application\.(decision(\.|$)|confirmation|returned$|duplicate(_removal|_choice)?$))/;
 
-/** Address the admission decision leaves from, shown to applicants when they submit (H12, H14). */
+/** H12, H14: shown to applicants when they submit. */
 export function decisionSenderAddress(mail: MailConfig = mailConfigFromEnv()): string {
   return senderFor(mail, "application.decision").address;
 }
@@ -89,11 +77,7 @@ function senderFor(mail: MailConfig, template: string | undefined) {
   return { address: mail.fromAddress, name: mail.fromName };
 }
 
-/**
- * Sends one free-form notice to an address, straight through the relay and
- * from the notifications sender, so organizers can check delivery and
- * rendering. Not queued: the caller sees the relay's answer.
- */
+/** Not queued, so organizers see the relay's answer when checking delivery. */
 export async function sendNoticeEmail(
   to: string,
   notice: { subject: string; body: string; language?: string },
@@ -113,11 +97,7 @@ export async function sendNoticeEmail(
   });
 }
 
-/**
- * Dispatches one email outbox row (H52). Resolves the recipient's language
- * from `users.language` (never trusts payload.vars for that), renders the
- * template, and hands it to the configured SMTP relay.
- */
+/** H52: the language always comes from users.language, never payload.vars. */
 export async function sendEmail(
   db: Queryable,
   userId: number,
@@ -132,8 +112,7 @@ export async function sendEmail(
   const user = rows[0] as { email: string; language: string } | undefined;
   if (!user) throw new Error("sendEmail: recipient is no longer available");
 
-  // payload.recipient / payload.language override the user row (H1/H6/H10
-  // flows that mail an address or language not yet on the user record).
+  // H1/H6/H10: these flows mail an address or language not yet on the user record.
   const to = payload.recipient ?? user.email;
   const language = normalizeLanguage(payload.language ?? user.language);
   const reminder =

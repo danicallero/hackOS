@@ -12,13 +12,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/**
- * H50 extension: schedule items reuse the announcements translate provider
- * boundary (modules/notifications/translate/), but content-scoped and with
- * primary_language auto-set from the author's own account language rather
- * than a picker. Google Translate is stubbed via `global.fetch`, mirroring
- * announcements-translate.test.ts; no live network call.
- */
+/** H50 */
 
 let app: App;
 
@@ -56,7 +50,7 @@ function stubTranslateFetch() {
       q: string[];
       source?: string;
     };
-    expect(body.source).toBeUndefined(); // "auto" source is omitted entirely for Google
+    expect(body.source).toBeUndefined();
     const suffix = body.target.toUpperCase();
     return new Response(
       JSON.stringify({

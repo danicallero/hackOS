@@ -11,7 +11,7 @@ import {
   markNotificationUnread,
 } from "../service.js";
 
-/** H50/H51 in-app inbox: the outbox row itself is the inbox item, read_at is the read marker. */
+/** H50/H51 */
 export function registerInboxRoutes(app: FastifyInstance): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 

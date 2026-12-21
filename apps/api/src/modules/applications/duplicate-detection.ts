@@ -1,8 +1,5 @@
 /**
- * Duplicate-application detection (H13). Pure scoring over the responses of
- * one form: two responses are a candidate pair when they carry the same DNI
- * or when the applicants' names or email local parts are very similar. The
- * emails are always different (one account each), so the email signal
+ * Duplicate-application detection (H13). Emails always differ (one account each), so the email signal
  * compares the local part without separators, digits or a +tag.
  */
 
@@ -11,7 +8,6 @@ export interface DuplicateSubject {
   name: string | null;
   surname: string | null;
   email: string;
-  /** DNI answers from the response and the account; either may be empty. */
   dnis: Array<string | null>;
 }
 
@@ -25,10 +21,8 @@ export interface DuplicateCandidate {
   emailSimilarity: number;
 }
 
-/** Similarity at or above which a name or email alone flags a pair. */
 export const SIMILARITY_THRESHOLD = 0.85;
 
-/** Lowercase ASCII words: accents, punctuation and repeated spaces removed. */
 export function normalizeWords(value: string): string {
   return value
     .normalize("NFD")
@@ -38,14 +32,12 @@ export function normalizeWords(value: string): string {
     .trim();
 }
 
-/** A national ID compared without spaces, dots or dashes, upper case. */
 export function normalizeDni(value: string | null | undefined): string | null {
   if (!value) return null;
   const normalized = value.toUpperCase().replace(/[^A-Z0-9]/g, "");
   return normalized.length >= 6 ? normalized : null;
 }
 
-/** The comparable part of an address: local part before any +tag, letters only. */
 export function emailStem(email: string): string {
   const local = email.slice(0, Math.max(0, email.lastIndexOf("@"))).split("+")[0] ?? "";
   return normalizeWords(local).replace(/[^a-z]/g, "");
@@ -68,7 +60,7 @@ function size(grams: Bigrams): number {
   return total;
 }
 
-/** Sørensen–Dice coefficient over character bigrams, 0..1. */
+/** Sørensen-Dice coefficient, 0..1. */
 function dice(a: Bigrams, aSize: number, b: Bigrams, bSize: number): number {
   if (aSize === 0 || bSize === 0) return 0;
   let overlap = 0;
@@ -124,7 +116,7 @@ function nameSimilarity(a: Prepared, b: Prepared): number {
 
 const round = (value: number) => Math.round(value * 100) / 100;
 
-/** Every candidate pair, strongest first: a shared DNI, then the higher similarity. */
+/** A shared DNI ranks first, then the higher similarity. */
 export function findDuplicateCandidates(subjects: DuplicateSubject[]): DuplicateCandidate[] {
   const prepared = subjects.map(prepare);
   const candidates: DuplicateCandidate[] = [];
@@ -163,7 +155,6 @@ export function findDuplicateCandidates(subjects: DuplicateSubject[]): Duplicate
   );
 }
 
-/** The stable key of an unordered pair of responses. */
 export function pairKey(a: number, b: number): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
 }

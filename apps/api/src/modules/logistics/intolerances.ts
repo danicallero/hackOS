@@ -14,11 +14,8 @@ import {
 import { idParamSchema, PUBLIC_CATALOG_CACHE } from "./schemas.js";
 
 /**
- * Food-intolerance dictionary (H12/H25). Administration maintains the shared
- * catalog that the registration and profile pickers render; every entry
- * carries i18n labels. There is deliberately no FK from users.food_intolerances
- * (integer[]) to this table, so removing an entry is safe — stale ids simply
- * stop resolving in the meal-planning stats.
+ * H12/H25: no FK from users.food_intolerances (integer[]), so removing an entry is safe: stale
+ * ids stop resolving.
  */
 
 const idParam = idParamSchema;
@@ -52,7 +49,6 @@ export function registerIntoleranceRoutes(app: FastifyInstance): void {
     edition: "global",
   } as const satisfies RouteAccessPolicy;
 
-  // Public: the picker's option list.
   r.get(
     "/api/public/food-intolerances",
     {

@@ -10,9 +10,7 @@ import { CUTOFF_HOURS_SQL, mealKinds } from "./service.js";
 import { type RsvpSummary, rsvpSummaries } from "./summary.js";
 
 /**
- * Organizer RSVP settings of one schedule entry's activity (SCHEDULE_MANAGE).
- * Settings are per event key: switching edition starts with no settings while
- * every earlier answer and configuration stays as history.
+ * Settings are per event key: a new edition starts with none while earlier ones stay as history.
  */
 
 export interface RsvpSettings {
@@ -21,15 +19,14 @@ export interface RsvpSettings {
   isMeal: boolean;
   enabled: boolean;
   kinds: AttendanceKind[];
-  /** The roles asked: holding any of them is enough. */
+  /** Holding any of them is enough. */
   roleIds: number[];
   nameI18n: Record<string, string> | null;
   descriptionI18n: Record<string, string> | null;
   rsvpDate: string | null;
   closesAt: string | null;
-  /** What blank fields resolve to, so editors can show the effective values. */
+  /** What blank fields resolve to. */
   defaults: { name: string; description: string | null; date: string; closesAt: string };
-  /** Live counts for the current edition, same eligibility rule as the logistics summary. */
   counts: RsvpSummary | null;
 }
 
@@ -118,7 +115,6 @@ export function validateRsvpSettings(input: RsvpSettingsInput, isMeal: boolean):
   }
 }
 
-/** Every role an RSVP is asked of must be an existing, publicly visible one. */
 export async function assertRsvpRoles(db: Queryable, roleIds: readonly number[]): Promise<void> {
   if (roleIds.length === 0) return;
   const { rows } = await db.query<{ id: number }>(
@@ -141,8 +137,8 @@ function clean(map: Record<string, string> | null): Record<string, string> | nul
 }
 
 /**
- * Replaces the settings. Existing answers are never touched, and narrowing
- * `kinds` only stops counting/asking the excluded kinds.
+ * Existing answers are never touched; narrowing `kinds` only stops counting and asking the excluded
+ * kinds.
  */
 export async function putRsvpSettings(
   actorId: number,
@@ -197,7 +193,7 @@ export async function putRsvpSettings(
         next.closes_at,
       ],
     );
-    // Configuration is public event content (R033): safe to keep in the audit trail.
+    // R033: public event content, safe to keep in the audit trail.
     await audit(client, {
       actorId,
       entityType: "schedule",

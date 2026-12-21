@@ -41,11 +41,10 @@ import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
 import type { QueueEntryRow } from "./types.js";
 
-// ── H29/H30: call_next ──────────────────────────────────────────────────────
+// H29, H30
 
-/** Locks the room's queue state and returns it with the room row, both in the viewed edition. */
 async function lockRoomForCall(client: PoolClient, roomId: number) {
-  // Keep the queue-group lock ahead of the room-state lock used by room assignment.
+  // Queue-group lock before the room-state lock, the order room assignment uses.
   const groupRes = await client.query(
     `SELECT qg.max_in_waiting_area
        FROM room_queue_groups rqg
@@ -81,9 +80,7 @@ async function callFixtureMarker(
   roomId: number,
 ): Promise<boolean> {
   if (actorId != null) return assertQueueRoomScope(client, actorId, roomId);
-  // The automatic pump has no user marker. Resolve the room's complete
-  // graph instead of defaulting to the real queue, and fail closed on a
-  // mixed or markerless fixture graph.
+  // The pump has no user marker; a mixed or markerless graph fails closed.
   const roomMarker = await queueFixtureMarker(client, "room", roomId);
   if (roomMarker === null) {
     throw new ConflictError("Queue fixture markers must match", {
@@ -95,7 +92,7 @@ async function callFixtureMarker(
   return roomMarker;
 }
 
-/** False when an automatic call must silently do nothing; throws when a manual one is refused. */
+/** An automatic call is silently skipped where a manual one throws. */
 async function roomMayCall(
   client: PoolClient,
   state: { is_paused: boolean; max_in_waiting_area: number },
@@ -109,8 +106,8 @@ async function roomMayCall(
               AND (schedule_end_at IS NULL OR schedule_end_at > now()) AS window_open
          FROM queue_settings WHERE id = 1`,
     );
-    // H29/H35 (#544): re-check under the room-state lock so a pump that
-    // raced a pause/window boundary cannot call a team after the gate shut.
+    // H29, H35, #544: re-checked under the room-state lock against a racing pause or window
+    // close.
     if (state.is_paused || !settingsRows[0]?.window_open) return false;
   } else if (state.is_paused) {
     throw new ConflictError("Room is paused", { roomId });
@@ -134,18 +131,11 @@ async function roomMayCall(
 }
 
 /**
- * Ordering (H34 ladder): explicit priority first, then the no-show
- * ladder (more failed calls = lower priority, never eliminated), then
- * queue position. SKIP LOCKED: a candidate mid-transition in a parallel
- * call_next is simply not considered — the loser never blocks.
+ * H34 ladder: priority, then fewer failed calls (never eliminated), then position. SKIP
+ * LOCKED skips a candidate mid-transition elsewhere.
  *
- * H46 "call once" (§8 Q1): a repo already called, in a room, or judged for
- * ANOTHER of this group's challenges is done with the group — one panel,
- * one session, one call. Its remaining sibling entries drop out of the
- * candidate set rather than being called a second time. The NOT EXISTS can
- * never match for a 1:1 group (a repo has at most one entry per challenge,
- * so the only sibling is the row itself), so today's candidate list and
- * ordering are unchanged.
+ * H46 "call once": a repo already called, in a room or judged for another challenge of the
+ * group is not a candidate.
  */
 async function selectCallCandidates(
   client: PoolClient,
@@ -177,14 +167,14 @@ async function selectCallCandidates(
   return rows as QueueEntryRow[];
 }
 
-/** Calls one candidate into the room, or returns null to pass over it and keep its position. */
+/** null passes over the candidate, which keeps its position. */
 async function callCandidate(
   client: PoolClient,
   candidate: QueueEntryRow,
   roomId: number,
   fixtureMarker: boolean,
 ): Promise<QueueEntryRow | null> {
-  // H30/H38: an ineligible project is never called; skip, keep position.
+  // H30, H38
   if (await isRepoIneligibleForJudging(client, candidate.repo_id)) return null;
   if (
     await findBusyMemberEntry(client, candidate.repo_id, {
@@ -192,15 +182,11 @@ async function callCandidate(
       fixtureMarker,
     })
   )
-    return null; // H30: skip, keep position
+    return null; // H30
 
-  // H30 backstop (one_active_entry_per_repo, plan/07 §2): the guard above
-  // should already have caught this, but a repo with no resolvable
-  // members at check time could slip through it — the unique index is
-  // the structural guarantee. A savepoint is required here because a
-  // failed statement aborts the whole outer transaction in Postgres;
-  // without it a skip would just defer the crash to the next
-  // statement (H30, GH-525).
+  // H30, GH-525: one_active_entry_per_repo is the structural guarantee behind the guard. A
+  // failed statement aborts the whole transaction in Postgres, so the savepoint lets the
+  // next candidate be tried.
   await client.query(`SAVEPOINT call_next_candidate`);
   try {
     const res = await client.query(
@@ -220,10 +206,8 @@ async function callCandidate(
 }
 
 /**
- * Calls the next eligible `waiting` entry from any challenge assigned to
- * `roomId` into `called`. Skips (without losing queue position) any repo
- * blocked by H30. Returns null when the room is at capacity (unless
- * `force`) or no eligible candidate exists.
+ * Skips repos blocked by H30 without losing their position. null when the room is at
+ * capacity (unless `force`) or nobody is eligible.
  */
 export async function callNextForRoom(
   actorId: number | null,
@@ -236,17 +220,12 @@ export async function callNextForRoom(
     const fixtureMarker = await callFixtureMarker(client, actorId, roomId);
     if (!(await roomMayCall(client, state, roomId, fixtureMarker, opts))) return null;
 
-    // H46: the room's callable set is every challenge in the queue_group it
-    // serves — one challenge today, 1..N once groups are merged. call_next
-    // already selected across a list, so widening the list is all this needs.
+    // H46: every challenge of the served queue group.
     const challengeIds = await roomChallengeIds(client, roomId, fixtureMarker);
     if (challengeIds.length === 0) return null;
 
-    // H46 "call once": within one queue_group a repo is a single line item,
-    // however many of the group's challenges it applied to. `candidates` is
-    // already in queue order, so the first row per repo is the one the merged
-    // view shows and the only one callable; its siblings are passed over.
-    // No-op for every group today (1:1 groups can only yield one row per repo).
+    // H46 "call once": `candidates` is in queue order, so a repo's first row is the only
+    // callable one.
     const seenRepoIds = new Set<number>();
     for (const candidate of await selectCallCandidates(client, challengeIds, fixtureMarker)) {
       if (seenRepoIds.has(candidate.repo_id)) continue;
@@ -273,10 +252,10 @@ export async function callNextForRoom(
       });
       return called;
     }
-    return null; // nobody eligible right now — candidates keep their position
+    return null;
   });
   if (entry) {
-    // Realtime echo only after commit and off the response path.
+    // Published after commit, off the response path.
     const publish = publishCalled as (() => Promise<void>) | null;
     if (publish) await afterCommit(`call_next ${entry.id} publish`, publish);
     await signalChallengeQueueChanged(entry);
@@ -284,7 +263,7 @@ export async function callNextForRoom(
   return entry;
 }
 
-// ── H31: notify_enter (no status transition) ────────────────────────────────
+// H31
 
 export async function notifyEnter(entryId: number, actorId: number): Promise<QueueEntryRow> {
   const { entry, memberIds, eventPayload, fixtureMarker } = await withTransaction(
@@ -323,8 +302,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
         userRows.map((u: { id: number; name: string | null }) => [u.id, u.name]),
       );
 
-      // H31: "que entre" — routed through notify() (H51/H53) so it lands in the
-      // inbox and every configured channel, same as the initial call (H29/H38).
+      // H31
       await notifyMany(
         client,
         memberIds.map((userId) => ({
@@ -395,7 +373,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
   return entry;
 }
 
-/** H29: remind a team already in the waiting room to come to this room and wait. */
+/** H29 */
 export async function remindWaitingRoom(entryId: number, actorId: number): Promise<QueueEntryRow> {
   let publish: (() => Promise<void>) | null = null;
   const entry = await withTransaction(async (client) => {
@@ -437,7 +415,7 @@ export async function remindWaitingRoom(entryId: number, actorId: number): Promi
   return entry;
 }
 
-// ── H32: bring_in / start / complete ────────────────────────────────────────
+// H32
 
 export async function bringIn(entryId: number, actorId: number): Promise<QueueEntryRow> {
   return transitionEntry(async (client) => {
@@ -476,9 +454,8 @@ export async function bringIn(entryId: number, actorId: number): Promise<QueueEn
 }
 
 export async function startPresentation(entryId: number, actorId: number): Promise<QueueEntryRow> {
-  // #926: the frozen goal is computed before taking any lock, from an
-  // unlocked snapshot, and never blocks the start: a reassigned room or a
-  // pace failure falls back to the group's capped target inside the lock.
+  // #926: computed before any lock. The start never fails on it: without a pace the group's
+  // capped target applies.
   const snapshot = (
     await pool.query<{ assigned_room_id: number | null; challenge_id: number; marker: boolean }>(
       `SELECT qe.assigned_room_id, qe.challenge_id, r.is_test_account AS marker
@@ -488,15 +465,14 @@ export async function startPresentation(entryId: number, actorId: number): Promi
     )
   ).rows[0];
   const pacedSeconds = snapshot?.assigned_room_id
-    ? await roomPace(
-        snapshot.assigned_room_id,
-        snapshot.challenge_id,
-        pool,
-        snapshot.marker,
-        entryId,
-      )
+    ? await roomPace(snapshot.assigned_room_id, snapshot.challenge_id, snapshot.marker, entryId)
         .then((pace) => Math.round(pace.effectiveMinutesPerTeam * 60))
-        .catch(() => null)
+        .catch((err) => {
+          if (!(err instanceof NotFoundError)) {
+            console.error(`[queue] pace for entry ${entryId} unavailable`, err);
+          }
+          return null;
+        })
     : null;
   return transitionEntry(async (client) => {
     const entry = await lockEntry(client, entryId);
@@ -547,7 +523,7 @@ export async function startPresentation(entryId: number, actorId: number): Promi
   });
 }
 
-// #926: timer pause is independent of the H35 room pause and keeps occupancy.
+/** #926: independent of the H35 room pause; the room stays occupied. */
 export async function setPresentationPaused(
   entryId: number,
   actorId: number,
@@ -598,8 +574,7 @@ export async function completePresentation(
   actorId: number,
 ): Promise<QueueEntryRow> {
   return transitionEntry(async (client) => {
-    // Manual completion is also an evaluation boundary. Match structural
-    // queue edits' group-then-entry lock order before setting `completed`.
+    // Manual completion is an evaluation boundary: group lock before entry lock.
     await lockQueueGroupForEntry(client, entryId);
     const entry = await lockEntry(client, entryId);
     await assertEntryFixtureScope(client, actorId, entryId);
@@ -623,9 +598,9 @@ export async function completePresentation(
   });
 }
 
-// ── H33: send_back_to_waiting / requeue / re_enter ──────────────────────────
+// H33
 
-/** in_room|presenting -> called, TOP of the challenge's shared queue. */
+/** H33 */
 export async function sendBackToWaiting(
   entryId: number,
   actorId: number,
@@ -657,7 +632,7 @@ export async function sendBackToWaiting(
   });
 }
 
-/** called -> waiting, position top|bottom (plan/07 §4). */
+/** plan/07 §4 */
 export async function requeue(
   entryId: number,
   actorId: number,
@@ -669,9 +644,8 @@ export async function requeue(
     const fixtureMarker = await assertEntryFixtureScope(client, actorId, entryId);
     await assertEntryCanMove(client, entry, fixtureMarker);
     assertFrom(entry, ["called"], "requeue");
-    // "top" from the waiting room goes right behind the head of the queue (same as
-    // move_to_top): the head takes the slot this frees, instead of the same team
-    // being called straight back in by the top-up.
+    // "top" from the waiting room goes behind the head, which takes the freed slot, so the
+    // same team is not called straight back.
     const pos =
       position === "top"
         ? await placeEntryAtWaitingRank(client, entry.challenge_id, entryId, 2)

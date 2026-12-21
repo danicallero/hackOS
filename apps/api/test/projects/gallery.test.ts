@@ -142,7 +142,6 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     );
     if (audience !== "staff")
       expect(early.json().error.details.opensAt).toEqual(expect.any(String));
-    // Project staff review the gallery before it opens.
     expect((await get("/api/public/projects", staff)).statusCode).toBe(200);
     await pool.query(`UPDATE event_config SET project_gallery_opens_at=NULL`);
     expect((await get("/api/public/projects", staff)).statusCode).toBe(200);
@@ -208,7 +207,6 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     expect((await submit()).statusCode).toBe(200);
     expect((await mine()).responses.description).toBe("Fixed");
 
-    // After the submission close the submitted project stays as it is.
     await pool.query(
       `UPDATE event_config SET project_submissions_close_at=now()-interval '1 second'`,
     );
@@ -252,7 +250,6 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     const photoUrl = async () =>
       (await get(`/api/public/projects/${id}`)).json().members[0].photoUrl;
     expect(await photoUrl()).toBeNull();
-    // A visible profile that hides its photo still hides it on projects.
     await pool.query(
       `INSERT INTO user_public_profiles(user_id,directory_visible,show_photo,consented_at) VALUES($1,true,false,now())`,
       [owner],
@@ -260,7 +257,6 @@ describe("Gallery phase/consent/snapshot policy (#1008,#1009)", () => {
     expect(await photoUrl()).toBeNull();
     await pool.query(`UPDATE user_public_profiles SET show_photo=true WHERE user_id=$1`, [owner]);
     expect(await photoUrl()).toContain(`/members/${owner}/photo`);
-    // Hiding the whole profile hides the photo too, including the photo route.
     await pool.query(`UPDATE user_public_profiles SET directory_visible=false WHERE user_id=$1`, [
       owner,
     ]);

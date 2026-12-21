@@ -135,7 +135,7 @@ export async function listReviewFieldLeases(entryId: number): Promise<ReviewFiel
   return rows.map(leaseRow);
 }
 
-/** Enforced inside the review-save transaction; UI state alone is not a lock. */
+/** UI state alone is not a lock. */
 export async function assertTextFieldLeases(
   client: Queryable,
   entryId: number,

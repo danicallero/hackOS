@@ -7,7 +7,6 @@
  */
 export const CLOCK_SKEW_TOLERANCE_MS = 60_000;
 
-/** True if `date` is further in the future than clock skew can explain. */
 export function isImplausiblyFuture(date: Date, referenceMs = Date.now()): boolean {
   return date.getTime() > referenceMs + CLOCK_SKEW_TOLERANCE_MS;
 }

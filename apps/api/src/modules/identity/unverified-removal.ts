@@ -6,31 +6,20 @@ import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { runAccountRemoval } from "./removal.js";
 
 /**
- * "I didn't create this account" (H1, H54). Every verification reminder
- * carries a single-use link that lets the person behind the address delete an
- * account that was opened with it and never verified. The link replaces the
- * emailed security PIN of ordinary self-service removal (it was itself sent to
- * the unverified address, so a PIN would prove nothing), but the account's
- * current password is still required when the account has one: the link
- * alone only identifies the account. An account that never had a password has
- * nothing to re-enter, so it is deleted after the page's confirmation.
- *
- * Only accounts that are still unverified qualify. Once the address is
- * verified the link stops working and removal goes through the regular
- * PIN-protected flow.
+ * H1, H54: the link only identifies the account; the current password is still required if one
+ * exists. It replaces the PIN, which would prove nothing at an unverified address. It stops
+ * working once verified.
  */
 
 const TOKEN_TTL_DAYS = 30;
 const PASSWORD_ATTEMPTS = { windowSeconds: 3600, max: 10 };
 
-/** A web-app URL for `path`, tolerating a trailing slash on `WEB_URL`. */
 export function webUrl(path: string): string {
   let base = config.WEB_URL;
   while (base.endsWith("/")) base = base.slice(0, -1);
   return `${base}${path}`;
 }
 
-/** Mints removal links in the same transaction as the reminders. */
 export async function issueUnverifiedRemovalLinks(
   db: Queryable,
   users: readonly { id: number; email: string }[],
@@ -89,7 +78,6 @@ async function resolveTarget(token: string): Promise<RemovalTarget> {
   return { userId: row.user_id, email: row.email, passwordRequired: row.password_required };
 }
 
-/** Which account the link would delete, so the page can ask for confirmation. */
 export async function describeUnverifiedRemoval(
   token: string,
 ): Promise<{ email: string; passwordRequired: boolean }> {
@@ -97,7 +85,6 @@ export async function describeUnverifiedRemoval(
   return { email, passwordRequired };
 }
 
-/** Deletes the account the token names after verifying its current password. */
 export async function removeUnverifiedAccount(token: string, password?: string): Promise<void> {
   const target = await resolveTarget(token);
   const limit = await consumeRateLimit(
@@ -108,9 +95,7 @@ export async function removeUnverifiedAccount(token: string, password?: string):
   if (!limit.allowed) {
     throw new TooManyRequestsError("Too many attempts — try again later.", limit.retryAfterSeconds);
   }
-  // The password check and the verified-email re-check both run inside the
-  // removal transaction under the user-row lock, so a concurrent verification
-  // cannot slip past the PIN requirement.
+  // Rechecked under the user-row lock so a concurrent verification cannot skip the PIN.
   const result = await runAccountRemoval({
     targetId: target.userId,
     actorId: target.userId,

@@ -11,8 +11,6 @@ import {
 } from "../helpers.js";
 import { admitParticipant, createChallenge } from "../projects/fixtures.js";
 
-/** #934, #935: the owner's public profile and the saved-person card. */
-
 const VISIBLE = {
   directoryVisible: true,
   showSurname: false,
@@ -38,7 +36,7 @@ async function person(name: string, surname: string, email = `${crypto.randomUUI
     [email, name, surname, `DNI-${crypto.randomUUID()}`, `B-${crypto.randomUUID()}`],
   );
   const id = rows[0].id as number;
-  // #934: a stored photo key; the object itself is exercised in profile-files.test.ts.
+  // The object itself is covered by profile-files.test.ts.
   await pool.query(`UPDATE users SET photo_key = $2, photo_updated_at = now() WHERE id = $1`, [
     id,
     `profiles/${id}/photo/${"a".repeat(32)}.png`,
@@ -57,7 +55,6 @@ function putProfile(userId: number, payload: Record<string, unknown>, key = `k-$
   });
 }
 
-/** Saves `target` in the reader's diary, as a badge scan would (#935). */
 async function save(target: number, as = reader) {
   await pool.query(`INSERT INTO diary_entries (owner_id, target_user_id) VALUES ($1, $2)`, [
     as,
@@ -227,8 +224,7 @@ describe("public profile owner routes (#934)", () => {
       `UPDATE users SET account_state = 'removal_pending', removal_started_at = now() WHERE id = $1`,
       [me],
     );
-    // The H1 caller gate answers 404 for a removal-pending caller; the service keeps an
-    // explicit 409 for any caller that reaches it.
+    // The H1 gate answers 404 before the service's 409 can.
     expect((await putProfile(me, VISIBLE)).statusCode).toBe(404);
     const { updateMyPublicProfile } = await import("../../src/modules/directory/service.js");
     await expect(updateMyPublicProfile(me, VISIBLE)).rejects.toMatchObject({ statusCode: 409 });
@@ -475,7 +471,6 @@ describe("saved profile reads (#934, #935)", () => {
   it("has no listing, and reads only people the caller saved, with event access", async () => {
     const me = await person("Ana", "Pérez");
     await putProfile(me, VISIBLE);
-    // The browsable directory is retired (#935): people are added only by scanning.
     expect((await app.inject({ url: "/api/directory", headers: asUser(reader) })).statusCode).toBe(
       404,
     );
@@ -483,7 +478,6 @@ describe("saved profile reads (#934, #935)", () => {
     await save(me);
     expect((await card(me)).statusCode).toBe(200);
 
-    // Admins and user staff hold no browsing shortcut either.
     const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
     await admitParticipant(admin);
     expect((await card(me, admin)).statusCode).toBe(404);
@@ -738,7 +732,6 @@ describe("moderation and removal (#934)", () => {
     const admin = await createUserWithCapabilities(["*"]);
     const me = await person("Ana", "Pérez");
     await putProfile(me, VISIBLE);
-    // Operational history forces the anonymize path rather than a plain delete.
     await pool.query(`UPDATE users SET badge_id = 'B-DIR-ANON' WHERE id = $1`, [me]);
     await pool.query(
       `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-DIR-ANON', $2)`,

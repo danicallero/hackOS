@@ -34,11 +34,9 @@ import { activeLateGrant } from "./late-grants.js";
 import type { ApplicationRow, ResponseRow } from "./types.js";
 import { isWaitlistActive } from "./waitlist.js";
 
-// ── create / update draft (H12) ──────────────────────────────────────────────
+// H12
 
-// 409 if the window is closed (H12), unless the user is an invited participant
-// (they can always create drafts) or holds a late submission permit for this
-// form (H10, H12).
+// H10, H12
 async function assertDraftWindowOpen(
   client: PoolClient,
   app: ApplicationRow,
@@ -58,7 +56,6 @@ async function updateExistingDraft(
   invited: boolean,
   responses: Record<string, unknown>,
 ): Promise<ResponseRow> {
-  // Existing draft stays editable until submit; anything past draft is locked.
   if (existing.status !== "draft") {
     throw new ConflictError("This application has already been submitted", {
       status: existing.status,
@@ -91,9 +88,8 @@ export async function saveDraft(
   responses: Record<string, unknown>,
 ): Promise<ResponseRow> {
   return withTransaction(async (client) => {
-    // Removal owns the user row before it scrubs application responses. Keep
-    // the same user-first lock order here so a draft cannot be inserted or
-    // updated after the account enters removal_pending.
+    // Removal locks the user row before scrubbing responses; the same order here stops a draft being
+    // written after the account enters removal_pending.
     const { rows: userRows } = await client.query(
       `SELECT id FROM users
         WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -123,7 +119,9 @@ export async function saveDraft(
   });
 }
 
-/** H12: returning a response clears submitted_at, so audit history owns this boundary. */
+/**
+ * H12: returning a response clears submitted_at, so only audit history still knows it was submitted.
+ */
 export async function canDeleteDraft(
   db: Queryable,
   response: Pick<ResponseRow, "id" | "status" | "submitted_at">,
@@ -138,7 +136,7 @@ export async function canDeleteDraft(
   return !rows[0].submitted;
 }
 
-/** H12: owners may discard preparation, never a submitted or returned response. */
+/** H12 */
 export async function deleteDraft(userId: number, applicationId: number): Promise<void> {
   await withTransaction(async (client) => {
     const user = await client.query(
@@ -181,7 +179,7 @@ export async function deleteDraft(userId: number, applicationId: number): Promis
   });
 }
 
-// ── submit (H12) ─────────────────────────────────────────────────────────────
+// H12
 
 interface SubmitInput {
   responses?: Record<string, unknown>;
@@ -202,7 +200,7 @@ interface SubmitContext {
   lateGrant: LateGrant;
 }
 
-/** The enum value stored for an outcome; the API reports `accepted` instead. */
+/** The API reports `accepted` for this stored value. */
 const STORED_STATUS: Record<SubmissionOutcome, string> = {
   confirmed: "confirmed",
   accepted: "accepted_internal",
@@ -221,7 +219,7 @@ async function requireVerifiedSubmitter(
     [userId],
   );
   if (!rows[0]) throw new NotFoundError("User not found");
-  // plan/07 invariant 6: no advancing past submitted without a verified email.
+  // plan/07 invariant 6
   if (!rows[0].email_verified) {
     throw new ForbiddenError("Verify your email before submitting", {
       code: "email_not_verified",
@@ -277,7 +275,6 @@ async function requireResponseFormVersion(
   return rows[0];
 }
 
-/** Food data comes from the submission, falling back to the response's own answers. */
 function foodFromSubmission(input: SubmitInput, merged: Record<string, unknown>) {
   const intolerances =
     input.food_intolerances.length > 0
@@ -290,7 +287,7 @@ function foodFromSubmission(input: SubmitInput, merged: Record<string, unknown>)
   };
 }
 
-/** Invited participants gave shirt and food at invite accept; reuse their user row. */
+/** Invited participants gave shirt and food when accepting the invite. */
 async function resolveFoodData(
   client: PoolClient,
   userId: number,
@@ -328,7 +325,7 @@ async function validateSubmittedAnswers(
   return stripDietaryResponses(merged);
 }
 
-// Sensitive/logistics data lives on the user row, not the response (H12).
+// H12: sensitive data lives on the user row, not the response.
 async function saveSubmitterLogistics(
   client: PoolClient,
   app: ApplicationRow,
@@ -370,9 +367,8 @@ async function lockApplication(client: PoolClient, applicationId: number): Promi
 }
 
 /**
- * H11/H12: a form in waitlist mode holds no place for this applicant, who must
- * have been told so before submitting. Invited participants, late permit
- * holders and responses staff returned for a fix skip it.
+ * H11/H12: invited participants, late permit holders and responses returned for a fix skip the
+ * waitlist.
  */
 async function resolveSubmissionOutcome(
   client: PoolClient,
@@ -401,9 +397,7 @@ async function resolveSubmissionOutcome(
   return { app: locked, outcome: "waitlist" };
 }
 
-// Auto-confirm: reconcile the role-derived ticket, stamp confirmed_at, and
-// audit confirmed. The invite acceptance path assigns the role; this
-// transition only makes the response state durable.
+// The invite acceptance already assigned the role; this only makes the response state durable.
 async function confirmInvitedSubmission(
   client: PoolClient,
   userId: number,
@@ -432,7 +426,7 @@ async function applyOutcomeEffects(
   response: ResponseRow,
 ): Promise<void> {
   if (outcome === "accepted") await sendOne(client, ctx.userId, response, app);
-  // H11: applying while the waitlist is on lands on the waitlist and says so.
+  // H11
   if (outcome === "waitlist") {
     await notifyWaitlisted(client, response, app, await loadUserComms(client, ctx.userId));
   }
@@ -458,17 +452,13 @@ export async function submitResponse(
     const merged = { ...existing.responses, ...(input.responses ?? {}) };
     const shirtSize = input.shirt_size ?? (merged.shirt_size as string | undefined);
     if (input.shirt_size) merged.shirt_size = input.shirt_size;
-    // Invited participants skip the required check and keep existing values.
     if (!invited && app.ask_shirt_size && !shirtSize) {
       throw new BadRequestError("Shirt size is required for this application type", {
         code: "shirt_size_required",
       });
     }
     const food = await resolveFoodData(client, userId, input, merged, invited);
-    // If the form carries a national-ID question (key "dni", any case), mirror
-    // its answer onto users.dni — a first-class identity field, like shirt size
-    // and food intolerances above (M1: the "DNI" sync; "DNA" in the brief was a
-    // typo for DNI). Only non-empty string answers overwrite an existing value.
+    // H12: a `dni` answer (any key casing) also updates users.dni; a blank one never overwrites it.
     const dni = extractDni(merged);
     const storedResponses = await validateSubmittedAnswers(
       client,

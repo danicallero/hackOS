@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, createResponse, sampleTemplate } from "./fixtures.js";
 
-/** H11, H12, H53: a form update writes only what it was given and audits what changed. */
+/** H11, H12, H53 */
 
 const getApp = useTestApp();
 
@@ -207,7 +207,7 @@ describe("updating a form", () => {
       `SELECT after FROM audit_log WHERE entity_type='application' AND entity_id=$1 AND action='updated'`,
       [String(applicationId)],
     );
-    // Rename pairs are redacted in the audit trail (H56).
+    // H56: rename pairs are redacted.
     expect(rows[0].after.fieldRenames).toEqual([{ from: "[private]", to: "[private]" }]);
   });
 

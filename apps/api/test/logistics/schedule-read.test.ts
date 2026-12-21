@@ -5,10 +5,7 @@ import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
 
-/**
- * H8/H48/H59: `schedule:read` shows the full run-of-show (hidden, staff-only,
- * notes, owners) without any write access; `schedule:manage` implies read.
- */
+/** H8, H48, H59 */
 
 let app: App;
 

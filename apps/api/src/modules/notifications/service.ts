@@ -7,34 +7,22 @@ import { hasEventAccess } from "../identity/role.js";
 import { type EmailPayload, normalizeLanguage, renderEmailTemplate } from "./templates.js";
 
 /**
- * Public contract for the rest of the codebase (H51, H52, plan/07 §5.4):
+ * `notify` only inserts outbox rows after applying H51 preferences; the dispatcher sends them (H52,
+ * plan/07 §5.4).
  *
- *   import { notify } from "../notifications/service.js";
- *   await notify(client, { userId, category: "application.decision", payload: {...} });
- *
- * `notify` expands the requested channels through H51 preferences and
- * inserts one `notification_outbox` row per resulting channel — it never
- * sends anything itself, that's the dispatcher's job (dispatcher.ts). Siblings
- * that already insert outbox rows directly (raw INSERT) keep working: this is
- * a convenience wrapper over the same table, not a required entry point.
- *
- * Category 'queue' is the one operational exception (H51: "los avisos
- * operativos de mi turno de cola no son opcionales") — in-app and push always
- * fire, and email follows EMAIL_OPT_IN_CATEGORIES (always on without a device).
+ * `queue` is the operational exception (H51): in-app and push always fire, and email cannot be
+ * switched off without a push device.
  */
 
 export type NotificationChannel = "in_app" | "email" | "push";
 const ALL_CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
-/** Channels used when a caller doesn't name any explicitly. */
 export const DEFAULT_CHANNELS: NotificationChannel[] = ALL_CHANNELS;
 
 export const QUEUE_CATEGORY = "queue";
 export const QUEUE_STAFF_CATEGORY = "queue.staff";
 /**
- * Shared channel config for every activity reminder (H51 rework): individual
- * (`schedule:<id>`) and kind (`schedule:type:<kind>`) opt-ins only decide
- * WHICH activities a user is reminded about — this category decides on
- * WHICH channels, for all of them at once. See schedule-reminders.ts.
+ * H51: `schedule:<id>` and `schedule:type:<kind>` rows only choose which activities remind; this
+ * category chooses the channels for all of them.
  */
 export const REMINDER_CHANNEL_CATEGORY = "schedule";
 
@@ -43,13 +31,12 @@ export interface NotifyOptions {
   category: string;
   channels?: NotificationChannel[];
   payload: unknown;
-  /** Optional actor boundary for staff-triggered notifications. */
+  /** For staff-triggered notifications. */
   actorId?: number;
-  /** Explicit fixture marker for system/queue fan-out without an actor. */
+  /** For system fan-out without an actor. */
   fixtureMarker?: boolean;
 }
 
-/** True when this person has at least one registered push device (mobile app signed in). */
 export async function hasPushDevice(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
     `SELECT EXISTS (SELECT 1 FROM push_tokens WHERE user_id = $1) AS present`,
@@ -58,10 +45,6 @@ export async function hasPushDevice(db: Queryable, userId: number): Promise<bool
   return rows[0]?.present === true;
 }
 
-/**
- * Pure channel expansion shared by the single and batched resolvers.
- * `overrides` is the user's explicit rows for the category (channel -> enabled).
- */
 function applyChannelRules(
   category: string,
   candidates: NotificationChannel[],
@@ -81,13 +64,6 @@ function applyChannelRules(
   });
 }
 
-/**
- * Expands `candidates` per H51 preferences: no explicit row = default enabled;
- * explicit row governs. Email-opt-in categories (see EMAIL_OPT_IN_CATEGORIES)
- * default email to "only without a push device"; the mandatory `queue`
- * category additionally never leaves someone unreachable: without a push
- * device its email cannot be switched off, so the notice always has a channel.
- */
 export async function resolveChannels(
   db: Queryable,
   userId: number,
@@ -112,7 +88,7 @@ interface ResolveChannelsRequest {
   candidates: NotificationChannel[];
 }
 
-/** Set-based `resolveChannels`: two queries for the whole batch, results in request order. */
+/** H51 */
 export async function resolveChannelsMany(
   db: Queryable,
   requests: ResolveChannelsRequest[],
@@ -160,7 +136,6 @@ export async function resolveChannelsMany(
   );
 }
 
-/** True when the payload names a template but no subject, so the inbox row needs pre-rendering. */
 function needsInboxRendering(payload: unknown): payload is EmailPayload & Record<string, unknown> {
   if (typeof payload !== "object" || payload === null) return false;
   const p = payload as EmailPayload & Record<string, unknown>;
@@ -168,13 +143,8 @@ function needsInboxRendering(payload: unknown): payload is EmailPayload & Record
 }
 
 /**
- * The in_app row IS the inbox item (dispatchInApp just fans it out over SSE,
- * unrendered) and the inbox UI reads `payload.subject`/`payload.body`
- * directly — but callers that only name a `template` + `vars` (the pattern
- * every other channel uses, see templates.ts) never set those. Pre-render
- * them here so a caller can pass one payload shape and land readably on
- * every channel, in_app included, without knowing about templates itself.
- * Callers that already set an explicit subject/body keep it verbatim.
+ * The inbox UI reads `payload.subject`/`body`, so a template-only payload is rendered up front.
+ * Explicit text is kept.
  */
 function renderInboxPayload(
   payload: EmailPayload & Record<string, unknown>,
@@ -184,18 +154,13 @@ function renderInboxPayload(
   return { ...payload, subject: rendered.subject, body: rendered.text };
 }
 
-/** Enqueues outbox rows for `opts.userId`, one per resolved channel. Returns the inserted row ids. */
 export async function notify(db: Queryable, opts: NotifyOptions): Promise<number[]> {
   return (await notifyMany(db, [opts]))[0] as number[];
 }
 
 /**
- * Set-based `notify` for fan-out loops: same checks and semantics per item
- * (FOR SHARE active-user lock, fixture/actor scope, H51 channel resolution,
- * inbox pre-rendering, one outbox row per channel) in a constant number of
- * queries regardless of batch size. Returns the inserted ids per item, in
- * input order. Throws the same errors `notify` would for the first offending
- * item; callers run in a transaction, so a throw leaves nothing enqueued.
+ * `notify` for fan-outs: same checks per item in a constant number of queries. A throw leaves nothing
+ * enqueued because callers run in a transaction.
  */
 type NotifyUser = { id: number; is_test_account: boolean; language: string | null };
 
@@ -209,7 +174,6 @@ function assertNotifyTargetsScoped(items: NotifyOptions[], userById: Map<number,
   }
 }
 
-// Actor boundary (same rules as assertFixtureSubjectScope).
 async function assertNotifyActorsScoped(
   db: Queryable,
   items: NotifyOptions[],
@@ -265,10 +229,8 @@ function expandOutboxRows(
 
 export async function notifyMany(db: Queryable, items: NotifyOptions[]): Promise<number[][]> {
   if (items.length === 0) return [];
-  // Removal takes the same row lock before changing account_state. This share
-  // lock prevents a caller that is already in a transaction from enqueueing a
-  // new identity-bearing notification after closure has committed (H54).
-  // Locked in id order so concurrent batches cannot deadlock each other.
+  // H54: removal takes the same row lock, so no identity-bearing notification is enqueued after closure.
+  // Locked in id order so concurrent batches cannot deadlock.
   const userIds = [...new Set(items.map((i) => i.userId))].sort((a, b) => a - b);
   const { rows: userRows } = await db.query<{
     id: number;
@@ -318,21 +280,13 @@ export async function notifyMany(db: Queryable, items: NotifyOptions[]): Promise
   return ids;
 }
 
-// ── H51 preferences API ─────────────────────────────────────────────────────
-
 interface PreferenceRow {
   category: string;
   channel: NotificationChannel;
   enabled: boolean;
 }
 
-/**
- * Static categories every user can see in the matrix even with zero override
- * rows. `schedule` is the shared channel config for all activity reminders
- * (H51 rework); the per-activity/per-kind opt-in rows themselves
- * (`schedule:<id>`, `schedule:type:<kind>`) are membership markers, not
- * channel rows, and stay out of this table.
- */
+/** H51: the per-activity opt-in rows are membership markers, not channel rows, so they stay out. */
 export const STATIC_CATEGORIES = [
   "announcements",
   "application",
@@ -370,11 +324,7 @@ export async function getPreferences(
   };
 }
 
-/**
- * Stores the channel choices from the first-run prompt and stamps the user as
- * onboarded so no device asks again. Idempotent: a repeat call keeps the
- * first timestamp.
- */
+/** Idempotent: a repeat call keeps the first timestamp. */
 export async function completeNotificationOnboarding(
   db: Queryable,
   authorization: AuthorizationContext,
@@ -447,8 +397,6 @@ export async function setPreferences(
   );
 }
 
-// ── in-app inbox (H50, H51) ─────────────────────────────────────────────────
-
 export interface InboxItem {
   id: number;
   category: string;
@@ -497,7 +445,7 @@ export async function markNotificationRead(
   return rows[0];
 }
 
-/** H51: clears the read marker so an inbox item counts as unread again (idempotent). */
+/** H51 */
 export async function markNotificationUnread(
   db: Queryable,
   userId: number,
