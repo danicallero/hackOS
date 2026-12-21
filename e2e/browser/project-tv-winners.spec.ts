@@ -62,6 +62,18 @@ test("TV reveals published winners without a mode change", async ({ page }, info
       });
     if (path === "/api/tv/config") return route.fulfill({ json: { language: "en", wifi: null } });
     if (path === "/api/tv/rooms") return route.fulfill({ json: { rooms: [] } });
+    if (path === "/api/tv/github")
+      return route.fulfill({ json: { challenges: [], projects: [], people: [] } });
+    if (path === "/api/tv/connections")
+      return route.fulfill({ json: { nodes: [], edges: [], truncated: false } });
+    if (path === "/api/tv/pulse")
+      return route.fulfill({
+        json: {
+          window: { from: null, to: null },
+          totals: { commits: 0, pullRequests: 0, merged: 0, activeTeams: 0 },
+          buckets: [],
+        },
+      });
     if (path === "/api/me")
       return route.fulfill({ status: 401, json: { error: { code: "unauthenticated" } } });
     return route.fulfill({ json: { items: [] } });

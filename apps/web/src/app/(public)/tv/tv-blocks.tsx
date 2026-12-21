@@ -108,6 +108,7 @@ export function MiniLine({
   className?: string;
   strong?: boolean;
 }) {
+  if (series.length === 0) return null;
   const max = Math.max(1, ...series);
   const step = 100 / Math.max(1, series.length - 1);
   const coords = series.map((value, index) => [index * step, 46 - (value / max) * 42] as const);
