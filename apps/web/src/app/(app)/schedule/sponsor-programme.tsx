@@ -24,11 +24,7 @@ import { type SponsorProgrammeData, type SponsorSlot, sponsorSlotsApi } from "@/
 import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
-import {
-  ConfirmSlotTakeaway,
-  SlotAssignment,
-  useSlotAssignment,
-} from "./schedule-sponsorship-section";
+import { SlotAssignment, takeawayLabel, useSlotAssignment } from "./schedule-sponsorship-section";
 import { type HourLook, hourRange, SponsorHours } from "./sponsor-hours";
 import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
@@ -178,12 +174,10 @@ function AssignSlotModal({
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const assignment = useSlotAssignment(slot.id, slot.claimedBy);
-  const [confirming, setConfirming] = useState(false);
-  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirming);
   const [saving, setSaving] = useState(false);
+  const takeaway = takeawayLabel(assignment);
 
   async function save() {
-    setConfirming(false);
     setSaving(true);
     try {
       await sponsorSlotsApi.assignAsStaff(slot.id, {
@@ -212,25 +206,17 @@ function AssignSlotModal({
             {t("cancel")}
           </Button>
           <Button
+            variant={takeaway ? "destructive" : "default"}
             loading={saving}
             disabled={!assignment.dirty}
-            onClick={() => (assignment.takesSlotAway ? setConfirming(true) : void save())}
+            onClick={() => void save()}
           >
-            {t("save")}
+            {t(takeaway ?? "save")}
           </Button>
         </>
       }
     >
       <SlotAssignment assignment={assignment} />
-      {confirmed && (
-        <ConfirmSlotTakeaway
-          key={confirmKey}
-          open={confirmOpen}
-          assignment={assignment}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => void save()}
-        />
-      )}
     </Modal>
   );
 }

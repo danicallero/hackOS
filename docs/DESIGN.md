@@ -837,10 +837,10 @@ without context are not an adequate mobile adaptation.
 
 ### Overlay geometry and content ownership
 
-- The live statistics activity chart can expand to the viewport minus 32 px,
-  using the shared modal focus and close controls. This is a focused read-only
-  chart view, not a record editor.
-- The CV viewer is the other read-only document view: up to 1152 px wide and
+- A meal's or activity's live statistics are a route
+  (`/logistics/stats/{meals,activities}/:id`), not a dialog: several sections
+  of its own data that operators link to and keep open.
+- The CV viewer is the read-only document view: up to 1152 px wide and
   the viewport height minus 32 px on desktop, the whole screen below `sm`,
   with the PDF as its only content.
 - Modal `lg` (672 px) and `xl` (896 px) exist only for the specialized review

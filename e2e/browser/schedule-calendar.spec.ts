@@ -79,7 +79,7 @@ async function setup(page: import("@playwright/test").Page, canManage: boolean) 
   return { items, updates };
 }
 
-test("calendar retains view and supports drag, keyboard and confirmation", async ({ page }) => {
+test("calendar retains view and supports drag, keyboard and undo", async ({ page }) => {
   const { updates } = await setup(page, true);
   const first = page.getByRole("button", { name: /^Opening workshop,/ });
   const second = page.getByRole("button", { name: /^Parallel session,/ });
@@ -92,28 +92,37 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   });
   await page.reload();
   await expect(first).toBeVisible();
+  // H59: a published activity moves at once; the toast's Undo writes the old time back.
   await first.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expect.poll(() => updates.length).toBe(1);
+  expect(updates[0]).toMatchObject({
+    startsAt: "2026-10-13T10:30:00.000Z",
+    endsAt: "2026-10-13T12:30:00.000Z",
+  });
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await page.screenshot({
-    path: "artifacts/schedule-calendar-confirm.png",
+    path: "artifacts/schedule-calendar-undo.png",
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  expect(updates).toHaveLength(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => updates.length).toBe(2);
+  expect(updates[1]).toMatchObject({
+    startsAt: "2026-10-13T10:00:00.000Z",
+    endsAt: "2026-10-13T12:00:00.000Z",
+  });
   await first.focus();
   await page.keyboard.press("Shift+ArrowDown");
-  await page.getByRole("button", { name: "Change time" }).click();
-  await expect.poll(() => updates.length).toBe(1);
-  expect(updates[0]).toMatchObject({ endsAt: "2026-10-13T12:30:00.000Z" });
+  await expect.poll(() => updates.length).toBe(3);
+  expect(updates[2]).toMatchObject({ endsAt: "2026-10-13T12:30:00.000Z" });
   const box = await second.boundingBox();
   if (!box) throw new Error("Missing calendar item");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(() => updates.length).toBe(2);
+  await expect.poll(() => updates.length).toBe(4);
   // The planner scrolls inside its own viewport; bring the moved block's bottom edge into it.
   await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const resized = await second.boundingBox();
@@ -124,7 +133,11 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
     steps: 4,
   });
   await page.mouse.up();
-  await expect.poll(() => updates.length).toBe(3);
+  await expect.poll(() => updates.length).toBe(5);
+  // The Undo toast sits over the toolbar's end until it expires.
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
+    timeout: 10_000,
+  });
   await page.getByRole("radio", { name: "List", exact: true }).check({ force: true });
   await expect(page.getByRole("table")).toBeVisible();
   await page.screenshot({
@@ -164,9 +177,9 @@ test("dragging a free range prefills the creation form and clicking opens an act
   await expect(page.locator("#schedule-title")).toHaveValue("Opening workshop");
   await page.getByRole("dialog").locator('input[type="time"]').first().fill("09:30");
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("alertdialog")).toBeVisible();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
 });
 
 test("an activity can be dragged onto another day", async ({ page }) => {

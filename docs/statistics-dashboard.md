@@ -11,7 +11,10 @@ The scope filter uses the shared `CountChip` for its active-filter count, includ
 
 The web dashboard uses `GET /api/statistics/scopes` to populate the scope
 selector, `POST /api/statistics/query` to request the selected panel data, and
-`/api/statistics/access` for every scope/panel visibility override.
+`/api/statistics/access` for every scope/panel visibility override. Those
+overrides are edited in a side panel (⋯ → Panel visibility, one scope selected);
+removing a role's exceptions applies at once and its toast offers Undo, which
+writes the removed panel states back.
 
 The application detail page also queries the `overview` panel through this shared
 endpoint for its counts strip (H13/H27), using the application scope and the same
@@ -69,7 +72,9 @@ hourly series come from `hourly` in `GET /api/logistics/stats`: UTC-hour
 buckets of accreditations (`users.badge_assigned_at`), meal servings and
 activity scans, which the client localizes.
 
-Selecting a meal or activity opens a full-window detail with
+Selecting a meal or activity opens its own page
+(`/logistics/stats/meals/:id`, `/logistics/stats/activities/:id`, gated by
+`logistics:stats`, back to the During tab) with
 live servings/scans, distinct people, repeats, and two ring charts. The coverage
 chart intersects activity attendees with the current presence estimate: both
 segments refer to people currently at the event, rather than subtracting all
