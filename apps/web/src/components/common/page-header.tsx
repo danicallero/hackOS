@@ -89,6 +89,9 @@ export function PageHeader({
     );
   }
 
+  // On phones only the title row makes room for the sidebar control; the lines under it
+  // return to the page's left edge, where the actions and content start.
+  const underTrigger = reserveNavigation && !leading && "max-md:-ml-(--shell-trigger-room)";
   const heading = (
     <Heading className={cn("type-page-title min-w-0 text-balance max-md:wrap-anywhere")}>
       {narrowTitle ? (
@@ -145,13 +148,15 @@ export function PageHeader({
             {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>
           {(state || meta) && (
-            <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1")}>
+            <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", underTrigger)}>
               {state}
               {meta}
             </div>
           )}
           {description && (
-            <p className={cn("max-w-prose text-muted-foreground text-pretty text-sm")}>
+            <p
+              className={cn("max-w-prose text-muted-foreground text-pretty text-sm", underTrigger)}
+            >
               {description}
             </p>
           )}

@@ -31,7 +31,7 @@ import {
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { IssueCertificateDialog } from "./issue-certificate-dialog";
+import { IssueCertificatePanel } from "./issue-certificate-panel";
 
 const PAGE_SIZE = 15;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -150,7 +150,7 @@ export function IssuedCertificates() {
     <PageSection
       prominent
       title={t("certificateIssuedRegister")}
-      action={<IssueCertificateDialog onIssued={issued.reload} />}
+      action={<IssueCertificatePanel onIssued={issued.reload} />}
     >
       <ListToolbar
         search={{

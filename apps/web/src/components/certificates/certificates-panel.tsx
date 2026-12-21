@@ -42,7 +42,8 @@ import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { IssueCertificateDialog } from "./issue-certificate-dialog";
+import { HoursInput } from "./hours-input";
+import { IssueCertificatePanel } from "./issue-certificate-panel";
 
 /**
  * #1083: one row per certificate type. Download issues the document the first
@@ -186,7 +187,7 @@ export function CertificatesPanel({
                 {t("certificatePersonEvidenceCsv")}
               </Button>
             )}
-            <IssueCertificateDialog userId={staffUserId} onIssued={() => void load()} />
+            <IssueCertificatePanel userId={staffUserId} onIssued={() => void load()} />
           </div>
         )}
       </div>
@@ -203,7 +204,7 @@ export function CertificatesPanel({
                     <p className="text-muted-foreground text-sm">
                       {[cert.activityName, dateFormat.format(new Date(cert.issuedAt))]
                         .filter(Boolean)
-                        .join(" · ")}
+                        .join(", ")}
                     </p>
                   </div>
                   <Button
@@ -234,7 +235,7 @@ export function CertificatesPanel({
                   {cert && (
                     <p className="text-muted-foreground text-sm">
                       {dateFormat.format(new Date(cert.issuedAt))}
-                      {cert.outdated && ` · ${t("certificateOutdated")}`}
+                      {cert.outdated && `, ${t("certificateOutdated")}`}
                     </p>
                   )}
                   {blocked && type.availability && (
@@ -296,7 +297,7 @@ export function CertificatesPanel({
                       dateFormat.format(new Date(cert.issuedAt)),
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </span>
                   {cert.revokedAt ? (
                     <StatusBadge tone="danger">{t("certificateRevoked")}</StatusBadge>
@@ -331,7 +332,7 @@ export function CertificatesPanel({
             <p className="text-muted-foreground text-sm tabular-nums">
               {t("certificateHoursSoFar", { hours: String(eligibility.hours) })}
               {eligibility.certifiedHours != null &&
-                ` · ${t("certificateAwardedHours", { hours: String(eligibility.certifiedHours) })}`}
+                `, ${t("certificateAwardedHours", { hours: String(eligibility.certifiedHours) })}`}
             </p>
             {eligibility.approval && (
               <p className="text-muted-foreground text-sm">
@@ -343,19 +344,12 @@ export function CertificatesPanel({
           <div className="@container">
             <div className="grid items-start gap-4 @lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
               <div className="space-y-2">
-                <Label htmlFor="certificate-award-hours" className="sr-only">
-                  {t("certificateCertifiedHours")}
-                </Label>
-                <Input
+                <Label htmlFor="certificate-award-hours">{t("columnHours")}</Label>
+                <HoursInput
                   id="certificate-award-hours"
-                  type="number"
-                  min={0.01}
-                  max={999}
-                  step={0.01}
                   value={awardInput}
                   onChange={(e) => setCertifiedHours(e.target.value)}
                   disabled={pending !== null}
-                  className="tabular-nums"
                 />
               </div>
               <div className="space-y-2">
@@ -368,7 +362,7 @@ export function CertificatesPanel({
                   disabled={pending !== null}
                 />
               </div>
-              <div className="@lg:pt-[1.75rem]">
+              <div className="@lg:pt-5.5">
                 <SubmitButton
                   pending={pending === "approve"}
                   disabled={

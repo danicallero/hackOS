@@ -7,7 +7,7 @@ import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { useLocale } from "@/lib/i18n";
 
 const FACTS =
-  "text-muted-foreground flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs wrap-anywhere";
+  "text-muted-foreground flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs wrap-anywhere [&_[data-tone]]:text-xs";
 
 /** A management table's row on a phone: the record and its menu, then its facts on one wrapping line. */
 export function MobileRow({

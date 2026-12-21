@@ -1,10 +1,11 @@
 "use client";
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Popover as PopoverPrimitive } from "radix-ui";
 import { createContext, useContext, useId } from "react";
 import { Button } from "@/components/ui/button";
+import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
 import {
   Command,
   CommandEmpty,
@@ -162,7 +163,7 @@ export function ComboboxShell({
   };
 
   const caret = (
-    <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
+    <CaretDownIcon aria-hidden="true" className={selectChevron} />
   );
 
   return (
@@ -182,7 +183,7 @@ export function ComboboxShell({
             type="button"
             variant="outline"
             className={cn(
-              "w-full min-w-0 max-w-full justify-between rounded-control font-normal",
+              pickerTrigger,
               className,
             )}
           >

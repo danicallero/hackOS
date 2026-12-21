@@ -34,7 +34,6 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
         ],
         total: 1,
       };
-    if (path === "/api/admin/review-fixtures") body = { generation: 0, accounts: [] };
     await route.fulfill({ json: body });
   });
   await page.goto("/users");
@@ -55,10 +54,11 @@ test("users actions fit and mobile tags follow the column selection", async ({ p
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await more.click();
-  await page.getByRole("menuitem", { name: webEn.reviewFixturesButton }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: webEn.reviewFixturesButton })).toHaveAttribute(
+    "href",
+    "/users/review-accounts",
+  );
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
   // #1486: one layout in the DOM per breakpoint, so a person's name appears once.
   const mobileProject = test.info().project.name === "mobile-chromium";
   await expect(page.locator("table")).toHaveCount(mobileProject ? 0 : 1);
