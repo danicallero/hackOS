@@ -1,14 +1,18 @@
 "use client";
 
+import type { TvPulse } from "@hackos/shared/tv-pulse";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
+import { useMemo } from "react";
 import { FixedDigits } from "@/components/common/fixed-digits";
 import type { PublicEvent } from "@/components/public/public-types";
+import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { CountdownHeader } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import {
+  type GithubChallenge,
   type GithubProject,
   type GithubRow,
   MiniLine,
@@ -69,7 +73,61 @@ function Change({ delta, className }: { delta: number; className?: string }) {
   );
 }
 
-function Board({ rows }: { rows: GithubProject[] }) {
+interface TickerRow extends GithubRow {
+  key: string;
+  series: number[];
+  delta: number;
+}
+
+const VIEW_SECONDS = 14;
+const HOURS = 12;
+
+type ViewId = "projects" | "positions" | "challenges" | "index" | "people";
+
+function ViewMarks({ views, current }: { views: ViewId[]; current: ViewId }) {
+  return (
+    <span className="ml-[1em] inline-flex gap-[0.35em]" aria-hidden="true">
+      {views.map((view) => (
+        <span
+          key={view}
+          className={cn(
+            "inline-block size-[0.45em] transition-colors duration-(--tv-motion-update)",
+            view === current ? "bg-(--brand-red)" : "bg-(--brand-cream)/30",
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+function BoardTitle({
+  title,
+  views,
+  current,
+}: {
+  title: string;
+  views: ViewId[];
+  current: ViewId;
+}) {
+  return (
+    <h2 className="font-display col-span-2 flex items-center text-[1.75em] font-bold">
+      {title}
+      <ViewMarks views={views} current={current} />
+    </h2>
+  );
+}
+
+function TickerBoard({
+  title,
+  rows,
+  views,
+  current,
+}: {
+  title: string;
+  rows: TickerRow[];
+  views: ViewId[];
+  current: ViewId;
+}) {
   const { t } = useLocale();
   const shown = ranked(rows.slice(0, BOARD_ROWS));
   // A tie at the top has no single leader to highlight.
@@ -77,11 +135,11 @@ function Board({ rows }: { rows: GithubProject[] }) {
   const label =
     "text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-60";
   return (
-    <TvBlock tone="ink" className="flex min-h-0 min-w-0 flex-[2.2] flex-col">
+    <>
       <div
         className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]")}
       >
-        <h2 className="font-display col-span-2 text-[1.75em] font-bold">{t("tvProjects")}</h2>
+        <BoardTitle title={title} views={views} current={current} />
         <p className={cn(label, "justify-self-center")}>12 h</p>
         <p className={cn(label, "justify-self-end")}>{t("githubCommits")}</p>
         <p className={cn(label, "justify-self-end")}>1 h</p>
@@ -94,7 +152,7 @@ function Board({ rows }: { rows: GithubProject[] }) {
       >
         {shown.map(({ row, rank }, index) => (
           <li
-            key={row.name}
+            key={row.key}
             className={cn(
               BOARD_ROW,
               "border-b border-(--brand-cream)/15 last:border-b-0",
@@ -123,6 +181,306 @@ function Board({ rows }: { rows: GithubProject[] }) {
           </li>
         ))}
       </ol>
+    </>
+  );
+}
+
+/** Rank of each project at every hour of the trend, from what the ranking already sends. */
+function rankHistory(projects: GithubProject[]) {
+  const totals = projects.map((project) => {
+    const after = Array.from({ length: HOURS }, (_, hour) =>
+      project.series.slice(hour + 1).reduce((sum, value) => sum + value, 0),
+    );
+    return { project, totals: after.map((later) => project.commits - later) };
+  });
+  return totals.map(({ project }, index) => ({
+    project,
+    ranks: Array.from({ length: HOURS }, (_, hour) => {
+      const mine = totals[index]?.totals[hour] ?? 0;
+      return (
+        1 +
+        totals.filter(
+          (other, otherIndex) =>
+            otherIndex !== index &&
+            ((other.totals[hour] ?? 0) > mine ||
+              ((other.totals[hour] ?? 0) === mine && otherIndex < index)),
+        ).length
+      );
+    }),
+  }));
+}
+
+/** Bump chart: one line per project showing its place at each of the last 12 hours. */
+function PositionsBoard({
+  projects,
+  views,
+  current,
+}: {
+  projects: GithubProject[];
+  views: ViewId[];
+  current: ViewId;
+}) {
+  const { t } = useLocale();
+  const lines = rankHistory(projects.slice(0, 8)).map((line) => ({
+    ...line,
+    ranks: line.ranks.map((rank) => Math.min(rank, 8)),
+  }));
+  const count = lines.length;
+  const y = (rank: number) => ((rank - 0.5) / count) * 100;
+  const ordered = [...lines].sort((a, b) => (a.ranks[HOURS - 1] ?? 0) - (b.ranks[HOURS - 1] ?? 0));
+  return (
+    <>
+      <div
+        className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]")}
+      >
+        <BoardTitle title={t("tvViewPositions")} views={views} current={current} />
+        <p className="col-span-3 justify-self-end text-[1.1em] font-semibold tracking-[0.06em] uppercase opacity-60">
+          12 h
+        </p>
+      </div>
+      <div className="flex min-h-0 flex-1 px-[1.5em] py-[1.2em]">
+        <div className="relative min-w-0 flex-1">
+          <svg
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 size-full overflow-visible"
+            aria-hidden="true"
+          >
+            {lines.map((line, index) => {
+              const first = ordered[0]?.project.name === line.project.name;
+              const points = line.ranks.map(
+                (rank, hour) => `${(hour / (HOURS - 1)) * 100},${y(rank)}`,
+              );
+              return (
+                <polyline
+                  key={line.project.name}
+                  points={points.join(" ")}
+                  fill="none"
+                  stroke={
+                    first
+                      ? "var(--brand-red)"
+                      : index % 2
+                        ? "var(--brand-blue)"
+                        : "var(--brand-cream)"
+                  }
+                  strokeOpacity={first ? 1 : 0.7}
+                  strokeWidth={first ? 6 : 3.5}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              );
+            })}
+          </svg>
+        </div>
+        <ol
+          className="grid w-[15em] shrink-0 pl-[1.5em]"
+          style={{ gridTemplateRows: `repeat(${count}, minmax(0, 1fr))` }}
+        >
+          {ordered.map((line) => (
+            <li
+              key={line.project.name}
+              className="font-display flex min-w-0 items-center gap-[0.6em] text-[1.6em] font-bold"
+            >
+              <span className="opacity-60">{line.ranks[HOURS - 1]}</span>
+              <span className="min-w-0 flex-1">
+                <MarqueeText text={line.project.name} />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </>
+  );
+}
+
+/** The index: every commit of the event as one running total, with the headline figures above it. */
+function IndexBoard({
+  pulse,
+  views,
+  current,
+}: {
+  pulse: TvPulse | null;
+  views: ViewId[];
+  current: ViewId;
+}) {
+  const { t } = useLocale();
+  const totals = pulse?.totals ?? { commits: 0, pullRequests: 0, merged: 0, activeTeams: 0 };
+  const running = useMemo(() => {
+    let sum = 0;
+    return (pulse?.buckets ?? []).map((bucket) => {
+      sum += bucket.commits;
+      return sum;
+    });
+  }, [pulse]);
+  const figures: [string, number][] = [
+    [t("githubCommits"), totals.commits],
+    [t("githubPullRequests"), totals.pullRequests],
+    [t("tvMergedPullRequests"), totals.merged],
+    [t("tvActiveTeams"), totals.activeTeams],
+  ];
+  return (
+    <>
+      <div
+        className={cn(BOARD_ROW, "shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]")}
+      >
+        <BoardTitle title={t("tvViewIndex")} views={views} current={current} />
+      </div>
+      <div className="grid shrink-0 grid-cols-4 gap-x-[1em] px-[1.5em] pt-[1.2em]">
+        {figures.map(([label, value]) => (
+          <div key={label}>
+            <p className="text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-60">
+              {label}
+            </p>
+            <FixedDigits
+              text={String(value)}
+              className="font-display text-[3.6em] leading-[1.1] font-bold"
+            />
+          </div>
+        ))}
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <MiniLine
+          series={running.length > 1 ? running : [0, 0]}
+          className="absolute inset-0 size-full text-(--brand-blue)"
+        />
+      </div>
+    </>
+  );
+}
+
+function PeopleBoard({
+  rows,
+  views,
+  current,
+}: {
+  rows: GithubRow[];
+  views: ViewId[];
+  current: ViewId;
+}) {
+  const { t } = useLocale();
+  const shown = ranked(rows.slice(0, BOARD_ROWS));
+  const label =
+    "justify-self-end text-[1.1em] font-semibold tracking-[0.06em] whitespace-nowrap uppercase opacity-60";
+  const columns = "grid-cols-[2em_minmax(0,1fr)_6em_6em_8em]";
+  return (
+    <>
+      <div
+        className={cn(
+          "grid items-center gap-x-[1.2em] px-[1.5em] shrink-0 border-b-[0.14em] border-(--brand-cream)/30 py-[0.7em]",
+          columns,
+        )}
+      >
+        <BoardTitle title={t("githubPeople")} views={views} current={current} />
+        <p className={label}>{t("githubCommits")}</p>
+        <p className={label}>PRs</p>
+        <p className={label}>{t("githubMerged")}</p>
+      </div>
+      <ol
+        className="grid min-h-0 flex-1"
+        style={{
+          gridTemplateRows: `repeat(${Math.max(BOARD_MIN_ROWS, shown.length)}, minmax(0, 1fr))`,
+        }}
+      >
+        {shown.map(({ row, rank }) => (
+          <li
+            key={row.name}
+            className={cn(
+              "grid items-center gap-x-[1.2em] px-[1.5em] border-b border-(--brand-cream)/15 last:border-b-0",
+              columns,
+            )}
+          >
+            <span className="font-display text-[1.9em] font-bold">{rank}</span>
+            <span className="font-display min-w-0 text-[2em] font-bold">
+              <MarqueeText text={row.name} />
+            </span>
+            {[row.commits, row.pullRequests, row.merged].map((value, index) => (
+              <FixedDigits
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed positional columns.
+                key={index}
+                text={String(value)}
+                className="font-display justify-self-end text-[2.1em] font-bold"
+              />
+            ))}
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function challengeRows(challenges: GithubChallenge[]): TickerRow[] {
+  return challenges.map((challenge) => ({
+    key: String(challenge.id),
+    name: challenge.title,
+    series: challenge.series,
+    commits: challenge.commits,
+    pullRequests: 0,
+    merged: 0,
+    delta: challenge.delta,
+  }));
+}
+
+function projectRows(projects: GithubProject[]): TickerRow[] {
+  return projects.map((project) => ({ ...project, key: project.name }));
+}
+
+/** Views with data only, so the indicator and the rotation never show an empty board. */
+function availableViews(data: {
+  projects: GithubProject[];
+  people: GithubRow[];
+  challenges: GithubChallenge[];
+}): ViewId[] {
+  const views: ViewId[] = [];
+  if (data.projects.length > 0) views.push("projects");
+  if (data.projects.length >= 3) views.push("positions");
+  if (data.challenges.filter((challenge) => challenge.commits > 0).length >= 2)
+    views.push("challenges");
+  views.push("index");
+  if (data.people.length > 0) views.push("people");
+  return views;
+}
+
+function RotatingBoard({
+  data,
+  pulse,
+}: {
+  data: { projects: GithubProject[]; people: GithubRow[]; challenges: GithubChallenge[] };
+  pulse: TvPulse | null;
+}) {
+  const { t } = useLocale();
+  const now = useNow(1000);
+  const views = availableViews(data);
+  // Wall-clock driven, so every screen in the venue shows the same view at the same moment.
+  const current = views[Math.floor(now / (VIEW_SECONDS * 1000)) % views.length] ?? "index";
+  return (
+    <TvBlock tone="ink" className="flex min-h-0 min-w-0 flex-[2.2] flex-col">
+      <div
+        key={current}
+        className="flex min-h-0 flex-1 flex-col motion-safe:animate-[tv-view-in_var(--tv-motion-scene)_var(--tv-ease-in-out)]"
+      >
+        {current === "projects" && (
+          <TickerBoard
+            title={t("tvProjects")}
+            rows={projectRows(data.projects)}
+            views={views}
+            current={current}
+          />
+        )}
+        {current === "challenges" && (
+          <TickerBoard
+            title={t("tvViewChallenges")}
+            rows={challengeRows(data.challenges)}
+            views={views}
+            current={current}
+          />
+        )}
+        {current === "positions" && (
+          <PositionsBoard projects={data.projects} views={views} current={current} />
+        )}
+        {current === "index" && <IndexBoard pulse={pulse} views={views} current={current} />}
+        {current === "people" && <PeopleBoard rows={data.people} views={views} current={current} />}
+      </div>
     </TvBlock>
   );
 }
@@ -235,7 +593,7 @@ export function GithubView({
             {data ? (
               <>
                 <div className={cn("flex min-h-0 flex-1", portrait ? "flex-col" : "flex-row")}>
-                  <Board rows={data.projects} />
+                  <RotatingBoard data={data} pulse={pulse} />
                   <aside className="flex min-h-0 min-w-0 flex-1 flex-col border-l-[0.14em] border-(--brand-ink)">
                     <RisingTile rows={data.projects} />
                     <PeopleList rows={data.people} />

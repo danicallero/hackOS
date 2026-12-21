@@ -294,6 +294,7 @@ describe("GitHub webhook and ranking", () => {
     const res = await server.inject({ method: "GET", url: "/api/tv/github" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
+    expect(body.challenges).toEqual([]);
     expect(body.people).toEqual([
       { name: "ada", commits: 2, pullRequests: 0, merged: 0 },
       { name: "bob", commits: 1, pullRequests: 1, merged: 1 },

@@ -455,7 +455,19 @@ export interface ProjectLeaderboardRow extends LeaderboardRow {
   delta: number;
 }
 
+export interface ChallengeLeaderboardRow {
+  id: number;
+  title: string;
+  projects: number;
+  commits: number;
+  series: number[];
+  delta: number;
+}
+
 const TREND_HOURS = 12;
+const TOP_CHALLENGES = 8;
+
+const hourlyChange = (line: number[]) => (line.at(-1) ?? 0) - (line.at(-2) ?? 0);
 
 /**
  * Projects and people ranked by commits inside the activity window, each row
@@ -525,10 +537,45 @@ export async function leaderboard() {
     line[row.slot] = row.commits;
     series.set(row.name, line);
   }
+  const challengeScope =
+    "ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
+  const challengeRows = await pool.query(
+    `SELECT ch.id, ch.title, count(DISTINCT pc.repo_id)::int AS projects, count(c.sha)::int AS commits
+       FROM project_challenges pc
+       JOIN challenges ch ON ch.id = pc.challenge_id
+       JOIN repos r ON r.id = pc.repo_id
+       LEFT JOIN github_commits c ON c.repo_id = r.id AND ${inWindow("c.committed_at")}
+      WHERE ${challengeScope}
+      GROUP BY ch.id, ch.title ORDER BY commits DESC, ch.title LIMIT ${TOP_CHALLENGES}`,
+    window,
+  );
+  const challengeIds = (challengeRows.rows as { id: number }[]).map((row) => row.id);
+  const challengeTrend = await pool.query(
+    `SELECT pc.challenge_id AS id, (${TREND_HOURS} - 1 - floor(extract(epoch FROM (now() - c.committed_at)) / 3600))::int AS slot,
+            count(*)::int AS commits
+       FROM project_challenges pc JOIN repos r ON r.id = pc.repo_id
+       JOIN github_commits c ON c.repo_id = r.id
+      WHERE pc.challenge_id = ANY($1::int[]) AND r.is_test_account = false AND r.event_key = current_edition()
+        AND c.committed_at > now() - interval '${TREND_HOURS} hours' AND c.committed_at <= now()
+      GROUP BY pc.challenge_id, slot`,
+    [challengeIds],
+  );
+  const challengeSeries = new Map<number, number[]>();
+  for (const row of challengeTrend.rows as { id: number; slot: number; commits: number }[]) {
+    const line = challengeSeries.get(row.id) ?? new Array<number>(TREND_HOURS).fill(0);
+    line[row.slot] = row.commits;
+    challengeSeries.set(row.id, line);
+  }
   return {
+    challenges: (challengeRows.rows as Omit<ChallengeLeaderboardRow, "series" | "delta">[]).map(
+      (row): ChallengeLeaderboardRow => {
+        const line = challengeSeries.get(row.id) ?? new Array<number>(TREND_HOURS).fill(0);
+        return { ...row, series: line, delta: hourlyChange(line) };
+      },
+    ),
     projects: (projects.rows as LeaderboardRow[]).map((row): ProjectLeaderboardRow => {
       const line = series.get(row.name) ?? new Array<number>(TREND_HOURS).fill(0);
-      return { ...row, series: line, delta: line[TREND_HOURS - 1] - line[TREND_HOURS - 2] };
+      return { ...row, series: line, delta: hourlyChange(line) };
     }),
     people: people.rows as LeaderboardRow[],
   };

@@ -394,7 +394,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Read the GitHub activity ranking",
         description:
-          "Projects and people ranked by commits inside the hacking window; every row also carries its pull requests and how many were merged. Each project also carries its commits per hour for the last 12 hours and the change against the hour before. Shared cache, 15 s.",
+          "Projects and people ranked by commits inside the hacking window; every row also carries its pull requests and how many were merged. Each project also carries its commits per hour for the last 12 hours and the change against the hour before. Challenges carry their projects, commits and the same trend. Shared cache, 15 s.",
       },
     },
     () => sharedCache("tv", "github", 15, leaderboard),

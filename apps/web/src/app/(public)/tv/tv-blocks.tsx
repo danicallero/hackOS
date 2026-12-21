@@ -238,7 +238,16 @@ export interface GithubProject extends GithubRow {
   /** Commits in the last hour minus the hour before. */
   delta: number;
 }
+export interface GithubChallenge {
+  id: number;
+  title: string;
+  projects: number;
+  commits: number;
+  series: number[];
+  delta: number;
+}
 export interface GithubActivity {
+  challenges: GithubChallenge[];
   projects: GithubProject[];
   people: GithubRow[];
 }
