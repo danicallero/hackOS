@@ -3362,6 +3362,7 @@
   "surfaceTagline": "Crea en equipo en A Coruña",
   "surfaceEditorWidth": "Ancho del editor",
   "surfaceOpenConfirmation": "Abrir confirmación",
+  "surfaceOpenInlineConfirmation": "Confirmar en el sitio",
   "surfaceConfirmDecision": "Ocultar aviso",
   "exportMenuDataGroup": "Datos",
   "exportMenuApplicationData": "Datos de solicitudes (CSV)",

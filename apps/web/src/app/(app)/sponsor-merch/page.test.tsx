@@ -22,7 +22,8 @@ vi.mock("@/lib/api", () => {
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }) }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+const viewport = vi.hoisted(() => ({ mobile: false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => viewport.mobile }));
 vi.mock("@/lib/viewed-edition", () => ({ subscribeViewedEdition: () => () => {} }));
 vi.mock("@/components/common/page-header", () => ({
   PageHeader: ({
@@ -48,6 +49,7 @@ let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.resetAllMocks();
+  viewport.mobile = false;
   // Persisted filters/sort/page live in web storage; a leftover value would leak
   // into the next test's rows.
   window.sessionStorage.clear();
@@ -58,7 +60,7 @@ beforeEach(() => {
         ? { body: { en: "Bring items", es: "", gl: "" } }
         : path.includes("/versions")
           ? {
-              total: 1,
+              total: 2,
               versions: [
                 {
                   id: 11,
@@ -68,6 +70,18 @@ beforeEach(() => {
                   snapshot: { item: "Deleted Tote", location: "totebag", observations: "" },
                   previousSnapshot: null,
                   createdAt: "2026-12-13T10:00:00.000Z",
+                  name: "Pat",
+                  surname: "Rep",
+                  restorable: true,
+                },
+                {
+                  id: 10,
+                  merchId: 7,
+                  enterpriseId: 1,
+                  action: "created",
+                  snapshot: { item: "Deleted Tote", location: "stand", observations: "" },
+                  previousSnapshot: null,
+                  createdAt: "2026-12-12T10:00:00.000Z",
                   name: "Pat",
                   surname: "Rep",
                   restorable: true,
@@ -313,6 +327,7 @@ describe("sponsor merchandising page", () => {
     });
     expect(await document.body.textContent).toContain("Deleted Tote");
     expect(document.body.textContent).toContain("merchHistoryDeleted");
+    expect(document.body.textContent).not.toContain("restoreMerchVersionDesc");
     await act(async () => {
       await user.click(
         [...document.body.querySelectorAll("button")].find((button) =>
@@ -320,12 +335,16 @@ describe("sponsor merchandising page", () => {
         )!,
       );
     });
-    const confirm = [...document.body.querySelectorAll("fieldset")].find(
-      (fieldset) => fieldset.querySelector("legend")?.textContent === "restoreVersionTitle",
-    )!;
+    const confirm = document.body.querySelector('section[aria-label="restoreVersionTitle"]')!;
     expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
     expect(confirm.closest('[data-slot="sheet-content"]')).not.toBeNull();
     expect(document.activeElement?.textContent).toBe("cancel");
+    expect(confirm.textContent).toContain("restoreMerchVersionDesc");
+    const otherRestores = [...document.body.querySelectorAll("button")].filter((button) =>
+      button.textContent?.startsWith("restore "),
+    );
+    expect(otherRestores.length).toBeGreaterThan(0);
+    expect(otherRestores.every((button) => button.disabled)).toBe(true);
     await act(async () => {
       await user.click(
         [...confirm.querySelectorAll("button")].find((button) => button.textContent === "restore")!,
@@ -354,11 +373,12 @@ describe("sponsor merchandising page", () => {
     await act(async () => {
       await user.click(restoreButton());
     });
-    expect(document.body.textContent).toContain("restoreVersionTitle");
+    const confirm = () => document.body.querySelector('section[aria-label="restoreVersionTitle"]');
+    expect(confirm()).not.toBeNull();
     await act(async () => {
       await user.keyboard("{Escape}");
     });
-    expect(document.body.textContent).not.toContain("restoreVersionTitle");
+    expect(confirm()).toBeNull();
     expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull();
     expect(document.activeElement).toBe(restoreButton());
     expect(api.post).not.toHaveBeenCalled();
@@ -373,6 +393,22 @@ describe("sponsor merchandising page", () => {
     });
     await click("versionHistory");
     expect(reads()).toBe(2);
+  });
+  it("frames the record panel's choices as full-width fields, never a chip beside a chevron (H72)", async () => {
+    twoCompanies();
+    viewport.mobile = true;
+    await renderPage();
+    await click(buttons().find((button) => button.textContent === "PinsAcme")!);
+    const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+    const triggers = [...sheet.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')];
+    expect(triggers).toHaveLength(2);
+    for (const trigger of triggers) {
+      expect(trigger.classList).toContain("w-full");
+      expect(trigger.classList).not.toContain("w-fit");
+      expect(trigger.classList).not.toContain("border-0");
+    }
+    expect(triggers[1].textContent).toBe("merchStand");
+    expect(triggers[1].querySelector(".rounded-full")).toBeNull();
   });
   it("offers retry for a transient load error", async () => {
     const { ApiError } = await import("@/lib/api");

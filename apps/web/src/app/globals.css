@@ -805,10 +805,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     backdrop-filter: none;
     background-color: var(--background);
   }
-
-  [data-slot="sheet-content"] {
-    background-color: var(--popover);
-  }
 }
 
 /* H49/H55: anchors clear public sticky chrome and expose programmatic heading focus. */

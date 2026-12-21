@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { InlineConfirm } from "@/components/common/inline-confirm";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
@@ -114,7 +115,7 @@ export function VersionHistoryPanel({
         cancelRestore();
       }}
       title={t("versionHistory")}
-      description={description}
+      description={restoreWarning}
       trigger={trigger}
       size="wide"
     >
@@ -169,35 +170,42 @@ export function VersionHistoryPanel({
                 </dl>
               ) : null}
               {selected?.id === entry.id ? (
-                <RestoreConfirm
-                  warning={restoreWarning}
-                  error={restoreError}
-                  pending={pending}
-                  restorable={entry.restorable}
-                  onCancel={cancelRestore}
-                  onConfirm={() => void restore()}
-                />
+                <div className="space-y-3 pt-2">
+                  <InlineConfirm
+                    title={t("restoreVersionTitle")}
+                    description={description}
+                    cancelLabel={t("cancel")}
+                    confirmLabel={t("restore")}
+                    pending={pending}
+                    onCancel={cancelRestore}
+                    onConfirm={() => void restore()}
+                  />
+                  {restoreError && <ContextualError message={restoreError} />}
+                </div>
               ) : (
-                <Button
-                  ref={(node) => {
-                    if (node) restoreButtons.current.set(entry.id, node);
-                    else restoreButtons.current.delete(entry.id);
-                  }}
-                  type="button"
-                  variant="outline"
-                  disabled={!entry.restorable || pending}
-                  onClick={() => {
-                    setRestoreError(null);
-                    idempotencyKey.current = null;
-                    setSelected(entry);
-                  }}
-                >
-                  {t("restore")}
-                  <span className="sr-only">
-                    {" "}
-                    {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}
-                  </span>
-                </Button>
+                <div className="pt-2">
+                  <Button
+                    ref={(node) => {
+                      if (node) restoreButtons.current.set(entry.id, node);
+                      else restoreButtons.current.delete(entry.id);
+                    }}
+                    type="button"
+                    variant="outline"
+                    // H74: one confirmation at a time, the other entries wait until it is answered.
+                    disabled={!entry.restorable || selected !== null}
+                    onClick={() => {
+                      setRestoreError(null);
+                      idempotencyKey.current = null;
+                      setSelected(entry);
+                    }}
+                  >
+                    {t("restore")}
+                    <span className="sr-only">
+                      {" "}
+                      {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}
+                    </span>
+                  </Button>
+                </div>
               )}
             </li>
           ))}
@@ -216,49 +224,5 @@ export function VersionHistoryPanel({
         </ol>
       )}
     </SidePanelEditor>
-  );
-}
-
-/** H74: the confirmation stays in the entry it restores, inside the panel, never a second dialog. */
-function RestoreConfirm({
-  warning,
-  error,
-  pending,
-  restorable,
-  onCancel,
-  onConfirm,
-}: {
-  warning?: string;
-  error: string | null;
-  pending: boolean;
-  restorable: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const { t } = useLocale();
-  const cancel = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancel.current?.focus(), []);
-  return (
-    <fieldset className="min-w-0 rounded-control border border-border/60 p-3">
-      <legend className="float-left mb-3 w-full type-label">{t("restoreVersionTitle")}</legend>
-      <div className="clear-both space-y-3">
-        {warning && <p className="text-muted-foreground text-xs">{warning}</p>}
-        {error && <ContextualError message={error} />}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button
-            ref={cancel}
-            type="button"
-            variant="outline"
-            disabled={pending}
-            onClick={onCancel}
-          >
-            {t("cancel")}
-          </Button>
-          <Button type="button" loading={pending} disabled={!restorable} onClick={onConfirm}>
-            {t("restore")}
-          </Button>
-        </div>
-      </div>
-    </fieldset>
   );
 }

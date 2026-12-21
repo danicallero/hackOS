@@ -3362,6 +3362,7 @@
   "surfaceTagline": "Build together in A Coruña",
   "surfaceEditorWidth": "Editor width",
   "surfaceOpenConfirmation": "Open confirmation",
+  "surfaceOpenInlineConfirmation": "Confirm in place",
   "surfaceConfirmDecision": "Dismiss notice",
   "exportMenuDataGroup": "Data",
   "exportMenuApplicationData": "Application data (CSV)",
