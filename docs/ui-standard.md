@@ -177,9 +177,10 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
   list.
 - `Modal` (384 / 512 px) for a short decision.
 - `AlertModal` for an irreversible action, naming the target and the
-  consequence, with Cancel focused.
-- A dialog that needs scrolling or a second dialog becomes a page. Never raw
-  `ui/dialog`.
+  consequence, with Cancel focused. A reversible one runs at once with Undo
+  (§4).
+- A dialog that needs scrolling or a second dialog becomes a page. A
+  confirmation inside a panel unfolds in the panel. Never raw `ui/dialog`.
 
 **States.**
 - Empty: `EmptyState` only, left-aligned (max 464 px), one row of margin

@@ -9,8 +9,8 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { Modal } from "@/components/common/modal";
 import type { RowAction } from "@/components/common/row-actions";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
 import {
@@ -352,12 +352,12 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         </div>
       )}
       {detailRow && (
-        <Modal
+        <SidePanelEditor
           key={detailKey}
           open={detailOpen}
           onOpenChange={(open) => !open && setOpenId(null)}
           title={table.rowName(detailRow)}
-          size="lg"
+          size="wide"
         >
           <dl className="divide-y divide-border/60">
             <div className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
@@ -410,14 +410,13 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
               </div>
             ))}
           </dl>
-        </Modal>
+        </SidePanelEditor>
       )}
       {draft && add && (!inlineEditing || isMobile) && (
-        <Modal
+        <SidePanelEditor
           open
           onOpenChange={(open) => !open && !saving && setDraft(null)}
           title={add.label}
-          size="lg"
           footer={
             <>
               <Button variant="outline" disabled={saving} onClick={() => setDraft(null)}>
@@ -470,7 +469,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                 </div>
               ))}
           </div>
-        </Modal>
+        </SidePanelEditor>
       )}
       {children}
     </div>

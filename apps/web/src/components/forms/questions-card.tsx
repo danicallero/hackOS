@@ -31,7 +31,7 @@ import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { FieldEditor } from "@/components/forms/field-editor/field-editor";
 import { AddFieldMenu } from "@/components/forms/field-editor/field-kinds";
 import { SectionEditor } from "@/components/forms/field-editor/section-editor";
-import { FieldPreviewRow, FormPreviewModal } from "@/components/forms/form-preview";
+import { FieldPreviewRow, FormPreviewSheet } from "@/components/forms/form-preview";
 import {
   DragHandle,
   DroppableBlock,
@@ -39,6 +39,7 @@ import {
   SortableField,
   SortableSection,
 } from "@/components/forms/questions-dnd";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Surface } from "@/components/ui/surface";
@@ -213,7 +214,6 @@ export function QuestionsCard({
   );
   const [preview, setPreview] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [missingReservedKeys, setMissingReservedKeys] = useState<string[] | null>(null);
   const { intolerances } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
   const dndSensors = useSortableSensors();
@@ -250,6 +250,13 @@ export function QuestionsCard({
     ),
   ];
   const previewSections = withLogisticsSection(sections, hasLogisticsFields);
+
+  // H11/H12: a form without the reserved profile keys still saves; it only stops syncing them.
+  const presentKeys = new Set(fields.map((f) => f.key.trim().toLowerCase()));
+  const missingReservedKeys =
+    saveDefinition || fields.length === 0
+      ? []
+      : RESERVED_FIELD_KEYS.map((r) => r.key).filter((k) => !presentKeys.has(k));
 
   const blocks = buildBlocks(fields, sections);
   const ungroupedBlock = blocks[0];
@@ -522,20 +529,10 @@ export function QuestionsCard({
       toast.error(err, t("saveQuestions"));
       return;
     }
-    // Nudge (not block) toward wiring up the reserved profile-autofill keys
-    // (H11/H12) — a form missing them still works, it just won't sync DNI etc.
-    // with the applicant's profile, so this is skippable.
-    const presentKeys = new Set(fields.map((f) => f.key.trim().toLowerCase()));
-    const missing = RESERVED_FIELD_KEYS.map((r) => r.key).filter((k) => !presentKeys.has(k));
-    if (!saveDefinition && missing.length > 0) {
-      setMissingReservedKeys(missing);
-      return;
-    }
     void doSave();
   }
 
   async function doSave() {
-    setMissingReservedKeys(null);
     setSaving(true);
     setSaveState("saving");
     try {
@@ -636,7 +633,7 @@ export function QuestionsCard({
             projectMode={Boolean(saveDefinition)}
             onSelect={(kind) => requestLibraryAction(() => add(kind))}
           />
-          <FormPreviewModal
+          <FormPreviewSheet
             open={preview}
             onOpenChange={setPreview}
             name={form.name}
@@ -703,17 +700,6 @@ export function QuestionsCard({
             </CollapsibleContent>
           </Collapsible>
         )}
-        <AlertModal
-          open={missingReservedKeys !== null}
-          onOpenChange={(open) => !open && setMissingReservedKeys(null)}
-          title={t("missingReservedKeyTitle")}
-          description={t("missingReservedKeyDesc", {
-            keys: missingReservedKeys?.join(", ") ?? "",
-          })}
-          cancelLabel={t("back")}
-          confirmLabel={t("saveAnyway")}
-          onConfirm={() => void doSave()}
-        />
         {fields.length === 0 && sections.length === 0 ? (
           <EmptyState
             art="list"
@@ -877,6 +863,14 @@ export function QuestionsCard({
           </DndContext>
         )}
       </div>
+      {missingReservedKeys.length > 0 && (
+        <Alert variant="warning" role="status" className="mt-(--space-within-section)">
+          <AlertTitle>{t("missingReservedKeyTitle")}</AlertTitle>
+          <AlertDescription>
+            {t("missingReservedKeyDesc", { keys: missingReservedKeys.join(", ") })}
+          </AlertDescription>
+        </Alert>
+      )}
       <ActionGroup className="form-action-footer justify-end">
         <SaveStatus state={saving ? "saving" : saveState} showIcon={!saving} className="mr-auto" />
         {libraryDirty && (

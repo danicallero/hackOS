@@ -35,7 +35,9 @@ not enforced during autosave. A submitted project is frozen for participants
 409 `project_frozen`. Inside the submission window a member calls
 `POST /api/me/projects/:id/withdraw-submission` (`canWithdraw`), which returns the
 project to a plain draft (`submitted_at` cleared, so the deadline still binds),
-then edits and submits again. Leaving, deleting and withdrawing from a challenge
+then edits and submits again. The web runs the withdrawal at once and offers Undo
+in its toast, which submits the project again; the deadline window that allows the
+withdrawal also allows that resubmission. Leaving, deleting and withdrawing from a challenge
 stay available. Staff with `projects:edit` return a submitted project with
 `POST /api/projects/:id/unlock` (`decision: "unlock"`, reason required), which
 keeps `submitted_at` so the team may resubmit after the deadline; staff edits

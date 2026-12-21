@@ -844,7 +844,9 @@ without context are not an adequate mobile adaptation.
   the viewport height minus 32 px on desktop, the whole screen below `sm`,
   with the PDF as its only content.
 - Modal `lg` (672 px) and `xl` (896 px) exist only for the specialized review
-  tools. Modal width is capped by viewport minus 32 px, height by
+  tools listed under Maintained exceptions. A record's detail, a preview or an
+  editor that wants more than `md` is a `SidePanelEditor` (`wide`/`expanded`) or
+  a route; reaching for `lg` is the sign that it outgrew the dialog. Modal width is capped by viewport minus 32 px, height by
   `100dvh - 32px`; the body is the only scrolling region. Side panels use a
   12 px desktop inset; below `sm` they take the full viewport and respect the
   bottom safe area.
@@ -987,6 +989,26 @@ match:
 Two smells that mean a dialog has outgrown itself: it scrolls internally on a
 laptop, or it contains its own tabs, its own list *and* its own form. Both mean
 it should have been a route.
+
+**One overlay at a time.** A `Modal` or `AlertModal` never opens from inside
+another `Modal`, `AlertModal` or `SidePanelEditor`. A confirmation that belongs
+to something in a panel unfolds in place, next to that thing (version history's
+Restore), with Cancel focused and Escape cancelling it before it closes the
+panel. A step that needs a second dialog means the first one should have been a
+panel or a route. A dialog opened while a panel is open counts too, even when
+its JSX sits beside the panel's. `components/common/modal-nesting.test.ts` fails
+on a dialog written inside another overlay's JSX (its props included); its
+baseline lists the nestings that predate the rule and only shrinks.
+
+**Reversible actions undo, they do not confirm.** `AlertModal` is only for an
+action that cannot be taken back: deleting, sending, resetting, anything whose
+reverse the API does not offer. When an endpoint or an opposite transition can
+restore the previous state (archive and unarchive, withdraw and submit again,
+a property set back to its old value), run the action at once and show a toast
+whose action is Undo (`toast.success(message, { action: { label: t("undo"),
+onClick } })`, 6 s), naming the consequence in the message. Undo calls the
+reverse through the same checks; when it fails, its error is shown like any other.
+Never offer Undo the API cannot honour.
 
 ### Side-panel editor anatomy
 
@@ -1577,7 +1599,8 @@ architecture: [`mobile.md`](./mobile.md).**
     is a compact row under it, never a pill.
   - Activities on a person or company are such rows (title, date and place).
     The timeline and its cards belong to the agenda only.
-  - Long lists show three entries and open the rest in a glass sheet.
+  - Long lists show three entries and open the rest in a glass sheet; the web's
+    `LimitedSection` unfolds the rest in place instead.
   - Controls float on glass; the title joins them once it scrolls away.
   - Web mirrors them with `components/common/page-section.tsx` (`PageSection`,
     `RowList`, `PageRow`, `LimitedSection`), `ChallengeRow` and

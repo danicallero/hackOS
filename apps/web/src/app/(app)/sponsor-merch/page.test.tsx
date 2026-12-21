@@ -320,13 +320,15 @@ describe("sponsor merchandising page", () => {
         )!,
       );
     });
+    const confirm = [...document.body.querySelectorAll("fieldset")].find(
+      (fieldset) => fieldset.querySelector("legend")?.textContent === "restoreVersionTitle",
+    )!;
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(confirm.closest('[data-slot="sheet-content"]')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe("cancel");
     await act(async () => {
       await user.click(
-        [
-          ...document.body
-            .querySelector('[data-slot="alert-dialog-content"]')!
-            .querySelectorAll("button"),
-        ].find((button) => button.textContent === "restore")!,
+        [...confirm.querySelectorAll("button")].find((button) => button.textContent === "restore")!,
       );
     });
     expect(api.post).toHaveBeenCalledWith(
@@ -338,6 +340,28 @@ describe("sponsor merchandising page", () => {
     );
     const reads = vi.mocked(api.get).mock.calls.map(([path]) => String(path));
     expect(reads.filter((path) => path === "/api/sponsor-merch")).toHaveLength(2);
+  });
+  it("cancels a restore with Escape and keeps the history panel open (H74)", async () => {
+    await renderPage();
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(container.querySelector('button[aria-label="versionHistory"]')!);
+    });
+    const restoreButton = () =>
+      [...document.body.querySelectorAll("button")].find((button) =>
+        button.textContent?.startsWith("restore "),
+      )!;
+    await act(async () => {
+      await user.click(restoreButton());
+    });
+    expect(document.body.textContent).toContain("restoreVersionTitle");
+    await act(async () => {
+      await user.keyboard("{Escape}");
+    });
+    expect(document.body.textContent).not.toContain("restoreVersionTitle");
+    expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull();
+    expect(document.activeElement).toBe(restoreButton());
+    expect(api.post).not.toHaveBeenCalled();
   });
   it("reloads the history each time the panel is opened (H74)", async () => {
     await renderPage();
