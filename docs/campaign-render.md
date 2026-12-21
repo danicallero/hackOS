@@ -71,10 +71,10 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 
 | Field | Max | Shown as |
 |---|---|---|
-| `headline` (required) | 40 | Arvo capitals in the bubble, at the poster's size; a word too long for the line shrinks it |
+| `headline` (required) | 40 | Arvo capitals in the bubble, at the poster's size; shrunk until it takes two lines and no word is cut |
 | `edition` | 20 | Red tag beside the lockup |
-| `lead` | 120 | Paragraph under the bubble |
-| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)» |
+| `lead` | 120 | Paragraph under the bubble; in 16:9 a long one shrinks to keep two lines |
+| `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
 | `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address |
 | `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out |
 | `stamp` | 24 | The round stamp on the address card; its first word small and the rest large |
@@ -91,7 +91,8 @@ copy of its own.
   text, then the address card, Emilia on the streetlight beside the QR card, and the
   organizer row at the bottom, with the post going behind it. The square has no height left
   under the text, so its QR card docks on the frame's right edge beside the facts, with the
-  address card under it; every format shows the code at 300 px or more.
+  address card under it; with the published text
+  every format shows the code at 300 px or more, and with the longest texts at 290 or more.
 - **QR code.** Generated, not shipped as art: see the QR block below.
 - **8 seconds.** The lockup, bubble, facts, QR and address come in during the first second,
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From

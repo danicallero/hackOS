@@ -91,8 +91,8 @@ export interface PosterLayout {
   frame: Box;
   bubble: Box;
   headline: { size: number; lines: number };
-  lead: Box & { lines: number };
-  facts: Box & { columns: 1 | 2 };
+  lead: Box & { size: number };
+  facts: Box & { columns: 1 | 2; size: number };
   qr: Box;
   shrimp: Box;
   pill: Box;
@@ -128,15 +128,25 @@ const BADGE_RATIO = 688 / 392.79;
 
 /** About how wide a character is, as a share of the font size, to estimate line counts. */
 const ARVO_CAPS = 0.64;
+const ARVO_WIDTH = 0.55;
 const INTER_WIDTH = 0.5;
+/** How full a wrapped line gets before its next word moves down. */
+const LINE_FILL = 0.94;
+/** A fact's icon and the gap after it. */
+const FACT_ICON = 54;
 
 const lineCount = (chars: number, size: number, charWidth: number, width: number) =>
   Math.max(1, Math.ceil((chars * size * charWidth) / width));
 
-/** The headline's size: the poster's 88, shrunk until its longest word fits on a line. */
+/** As on the poster: the bubble holds two lines. */
+const HEADLINE_LINES = 2;
+
+/** The headline's size: the poster's, shrunk until it takes two lines and no word is cut. */
 export function headlineSize(headline: string, lineWidth: number): number {
   const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length));
-  return Math.min(HEADLINE_SIZE, Math.floor(lineWidth / (longest * ARVO_CAPS)));
+  let size = Math.min(HEADLINE_SIZE, Math.floor(lineWidth / (longest * ARVO_CAPS)));
+  while (size > 1 && headlineLines(headline, size, lineWidth) > HEADLINE_LINES) size -= 1;
+  return size;
 }
 
 /** The headline's line width inside a bubble: the bubble less its sparkles. */
@@ -158,6 +168,24 @@ function headlineLines(headline: string, size: number, width: number): number {
   return lines;
 }
 
+/** The poster's lead takes two lines: its size, less for a longer text. */
+const posterLeadSize = (lead: string, width: number) =>
+  Math.min(
+    LEAD_SIZE,
+    Math.floor((2 * width * LINE_FILL) / (Math.max(1, lead.length) * INTER_WIDTH)),
+  );
+
+/** The facts' size: the poster's, shrunk until the longest one fits its column. */
+export function factSize(fields: Record<string, string>, columns: 1 | 2, width: number): number {
+  const given = FACTS.map((name) => fields[name]).filter((value) => value);
+  const sizes = given.map((value, index) => {
+    const first = index % columns === 0;
+    const column = columns === 1 ? width : first ? FACT_COLUMN - 20 : width - FACT_COLUMN;
+    return Math.floor((column - FACT_ICON) / ((value?.length ?? 1) * ARVO_WIDTH));
+  });
+  return Math.min(FACT_SIZE, ...sizes);
+}
+
 /** The 16:9 poster, as published. */
 function posterBlocks(fields: Record<string, string>) {
   const size = headlineSize(fields.headline ?? "", headlineWidth(1040));
@@ -172,9 +200,16 @@ function posterBlocks(fields: Record<string, string>) {
       top: 530,
       width: 800,
       height: 82,
-      lines: lineCount(fields.lead?.length ?? 0, LEAD_SIZE, INTER_WIDTH, 800),
+      size: posterLeadSize(fields.lead ?? "", 800),
     },
-    facts: { left: 140, top: 644, width: 900, height: 124, columns: 2 as const },
+    facts: {
+      left: 140,
+      top: 644,
+      width: 900,
+      height: 124,
+      columns: 2 as const,
+      size: factSize(fields, 2, 900),
+    },
     qr: { left: 1322, top: 211, ...QR_CARD },
     shrimp: { left: 1320, top: 118, ...SHRIMP },
     pill: { left: 1320, top: 749, ...PILL },
@@ -247,7 +282,7 @@ function stackBlocks(
     top: bubble.top + bubble.height + 50,
     width: textWidth,
     height: leadLines * LEAD_LINE,
-    lines: leadLines,
+    size: LEAD_SIZE,
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
   const columns: 1 | 2 = textWidth >= FACT_COLUMN + 330 ? 2 : 1;
@@ -258,6 +293,7 @@ function stackBlocks(
     width: textWidth,
     height: rows * FACT_ROW,
     columns,
+    size: factSize(fields, columns, textWidth),
   };
   const frame = {
     left,
@@ -591,9 +627,9 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #tail { position: absolute; fill: ${c.cream}; }
       .spark { position: absolute; width: 41px; height: 58px; fill: none; stroke: ${c.sky}; stroke-width: 6; stroke-linecap: round; }
       .spark.flip { transform: scaleX(-1); }
-      #lead { font: 400 ${px(LEAD_SIZE)}/${px(LEAD_LINE)} Inter, sans-serif; }
+      #lead { font: 400 ${px(layout.lead.size)}/${px(LEAD_LINE)} Inter, sans-serif; }
       #facts { list-style: none; display: grid; grid-template-columns: repeat(${layout.facts.columns}, auto);
-        justify-content: start; column-gap: 0; row-gap: ${px(FACT_ROW - 44)}; font: 700 ${px(FACT_SIZE)}/44px Arvo, serif; }
+        justify-content: start; column-gap: 0; row-gap: ${px(FACT_ROW - 44)}; font: 700 ${px(layout.facts.size)}/44px Arvo, serif; }
       #facts.cols-2 { grid-template-columns: ${px(FACT_COLUMN)} auto; }
       #facts li { display: flex; align-items: center; gap: 20px; white-space: nowrap; }
       #facts small { font-size: 0.8em; }

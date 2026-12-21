@@ -122,6 +122,31 @@ describe("announcement template", () => {
     expect(layout.qr.width * layout.scale).toBeGreaterThanOrEqual(300);
   });
 
+  it.each(CAMPAIGN_FORMAT_IDS)("holds the longest texts in %s", (formatId) => {
+    const layout = layoutOf(formatId, {
+      ...fields,
+      headline: "Últimas plazas para inscribirse en marzo",
+      lead: "x".repeat(120),
+      edition: "x".repeat(20),
+      place: "x".repeat(36),
+      people: "x".repeat(20),
+    });
+    // The place ends before the second column's icon, and the lead before the facts.
+    expect(layout.facts.size * 36 * 0.55 + 54).toBeLessThan(
+      layout.facts.columns === 2 ? 555 : layout.facts.width + 1,
+    );
+    const leadLines = Math.ceil((120 * layout.lead.size * 0.5) / layout.lead.width);
+    expect(layout.lead.top + leadLines * 41).toBeLessThan(layout.facts.top);
+    expect(layout.headline.lines).toBeLessThanOrEqual(2);
+    expect(layout.headline.size * layout.headline.lines * 1.07).toBeLessThan(layout.bubble.height);
+    for (const box of textBlocks(layout)) expect(inside(box, layout.safe)).toBe(true);
+    for (const box of [layout.lead, layout.facts, layout.pill, layout.footer]) {
+      expect(overlap(box, layout.qr)).toBe(false);
+    }
+    expect(overlap(layout.frame, layout.footer)).toBe(false);
+    expect(layout.qr.width * layout.scale).toBeGreaterThan(290);
+  });
+
   it("docks the square's QR code on the frame's edge, beside the text", () => {
     const layout = layoutOf("square");
     expect(layout.qr.left + layout.qr.width).toBeCloseTo(layout.frame.left + layout.frame.width);
@@ -141,6 +166,12 @@ describe("announcement template", () => {
     expect(headlineSize("¡INSCRIPCIONES ABIERTAS!", 780)).toBe(87);
     expect(headlineSize("HackUDC", 780)).toBe(90);
     expect(headlineSize("SUPERCALIFRAGILISTIC", 780)).toBeLessThan(65);
+  });
+
+  it("keeps the poster's sizes for the published text", () => {
+    const { lead, facts } = layoutOf("screen");
+    expect(lead.size).toBe(30);
+    expect(facts.size).toBe(32);
   });
 
   it("refuses words the poster cannot hold", () => {
