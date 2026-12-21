@@ -18,12 +18,12 @@ import { TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 /** A page holds at most this many rooms: past it, cards would drop under a readable size. */
 export const ROOMS_PER_PAGE = 15;
 const PAGE_MS = 15_000;
-/** The ink behind the grid shows through a 0.14em gap, so every boundary is drawn once. */
+/** Ink between the rooms of one queue; the queues themselves sit on cream, so each reads as its own dark block. */
 const SEAM = "gap-[0.3em]";
 /** Between queues the seam is heavier, so a shared queue reads as one block. */
-const GROUP_SEAM = "gap-x-[0.8em] gap-y-[1.4em]";
+const GROUP_SEAM = "gap-[1em]";
 /** Rooms of one queue use the same column gap as queues, so columns line up across rows. */
-const ROOM_SEAM = "gap-x-[0.8em] gap-y-[0.3em]";
+const ROOM_SEAM = "gap-x-[0.8em] gap-y-[0.8em]";
 
 export interface RoomGroup {
   id: string;
@@ -241,7 +241,7 @@ function GroupBlock({
   const challenge = group.challenge;
   return (
     <article
-      className={cn("flex min-h-0 min-w-0 flex-col bg-(--brand-ink)", SEAM)}
+      className={cn("flex min-h-0 min-w-0 flex-col bg-(--brand-ink) p-[0.4em]", SEAM)}
       style={{ gridColumn: `span ${span}`, gridRow: `span ${rows}` }}
     >
       {challenge && (
@@ -354,7 +354,7 @@ export function RoomsView({
             ) : (
               <>
                 <div
-                  className={cn("grid min-h-0 flex-1 bg-(--brand-ink) pb-[0.8em]", GROUP_SEAM)}
+                  className={cn("grid min-h-0 flex-1 bg-(--brand-cream) p-[1em]", GROUP_SEAM)}
                   style={{
                     gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
                     gridAutoRows: "minmax(0, 1fr)",
