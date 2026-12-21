@@ -12,6 +12,7 @@ import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useSideRegion } from "@/lib/side-region";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, space, type } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 /** How far below its place the bar title starts: it rises this much over the scroll that hands over. */
 const RISE = 16;
@@ -126,7 +127,10 @@ export function ScrollBarTitle({
       {android ? (
         <Animated.View
           pointerEvents="none"
-          style={[{ height, left: 0, position: "absolute", right: 0, top: 0, zIndex: 5 }, band]}
+          style={[
+            { height, left: 0, position: "absolute", right: 0, top: 0, zIndex: zIndex.band },
+            band,
+          ]}
         >
           <TopEdgeBlur strong height={height} backdrop={backdrop} />
         </Animated.View>
@@ -144,7 +148,7 @@ export function ScrollBarTitle({
               position: "absolute",
               right,
               top: barTop,
-              zIndex: 6,
+              zIndex: zIndex.bandContent,
             },
             name,
           ]}
@@ -179,7 +183,7 @@ export function ScrollBarTitle({
               right,
               top: barTop,
               transform: [{ translateY: 0 }],
-              zIndex: 6,
+              zIndex: zIndex.bandContent,
             },
             diffuse,
           ]}

@@ -53,7 +53,7 @@ export function SpeakerStack({
       aria-label={names}
       title={names}
       className={cn(
-        "inline-flex items-center -space-x-1.5",
+        "inline-flex items-center -space-x-(--space-related)",
         large && "relative z-sticky rounded-full bg-background p-0.5",
         className,
       )}
@@ -134,7 +134,12 @@ export function ScheduleLinks({
   const enterprises = item.enterprises ?? [];
   if (speakers.length === 0 && guests.length === 0 && enterprises.length === 0) return null;
   return (
-    <span className={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5", className)}>
+    <span
+      className={cn(
+        "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-(--space-related)",
+        className,
+      )}
+    >
       <SpeakerStack speakers={speakers} guests={guests} max={maxSpeakers} />
       <CompanyMarks enterprises={enterprises} />
     </span>

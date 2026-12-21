@@ -12,7 +12,9 @@ vi.mock("./marquee-text", () => ({
 vi.mock("./connections-graph", () => ({ ConnectionsGraph: () => <div data-testid="graph" /> }));
 const locale = vi.hoisted(() => ({ t: (key: string) => key, language: "en" }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => locale }));
+vi.mock("./live-screen", () => ({ CountdownHeader: () => null }));
 vi.mock("@/lib/tv", () => ({
+  DEFAULT_LIVE_CONFIG: {},
   getTvConnections: () =>
     Promise.resolve({
       nodes: [{ id: "a", kind: "person", label: "A", degree: 1 }],

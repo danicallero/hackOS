@@ -16,7 +16,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => env.path,
   useSearchParams: () => new URLSearchParams(env.search),
 }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({
+  useCan: (cap: string) => env.caps.includes(cap),
   useSessionContext: () => ({
     can: (cap: string) => env.caps.includes(cap),
     canAny: (...caps: string[]) => caps.some((cap) => env.caps.includes(cap)),

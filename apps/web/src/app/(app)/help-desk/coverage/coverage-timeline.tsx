@@ -36,16 +36,16 @@ export function CoverageTimeline({
   const nowMs = Date.parse(nowAt);
   return (
     <figure className="min-w-0 space-y-3">
-      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-        <span className="inline-flex items-center gap-1.5">
+      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 text-xs">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-mark" />
           {t("helpDeskScheduledCount")}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-warning inline-block h-0.5 w-3 rounded-full" />
           {t("helpDeskNoHelpersScheduled")}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-foreground inline-block h-3 w-px" />
           {t("now")}
         </span>

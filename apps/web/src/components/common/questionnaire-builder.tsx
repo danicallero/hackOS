@@ -561,7 +561,7 @@ function JudgingQuestionRow({
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`question-${index}-label-${loc}`}>
                   {t("labelField")} ({loc.toUpperCase()})
                 </Label>
@@ -576,7 +576,7 @@ function JudgingQuestionRow({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`question-${index}-description-${loc}`}>
                   {t("descriptionLabel")} ({loc.toUpperCase()})
                 </Label>
@@ -888,7 +888,7 @@ function TaggedControl({
   const Control = textarea ? Textarea : Input;
   return (
     <div className="space-y-1">
-      <div className="flex min-h-5 items-center gap-1.5">
+      <div className="flex min-h-5 items-center gap-(--space-related)">
         <span className="text-muted-foreground text-xs font-medium">{tag}</span>
         {hint && <FieldHint text={hint} />}
       </div>
@@ -916,7 +916,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex min-h-5 items-center gap-1.5">
+      <div className="flex min-h-5 items-center gap-(--space-related)">
         <Label htmlFor={id}>{label}</Label>
         {hint && <FieldHint text={hint} />}
       </div>

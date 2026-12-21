@@ -29,7 +29,7 @@ export function LogoFields({
     enterprise.logo_negative_url !== enterprise.logo_url ? enterprise.logo_negative_url : null;
   const shared = { form, enterprise, onChanged };
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <LogoVariant {...shared} variant="default" stored={enterprise.logo_url} />
       <LogoVariant {...shared} variant="negative" stored={ownDark} />
     </div>

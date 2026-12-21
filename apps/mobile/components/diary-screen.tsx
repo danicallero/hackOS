@@ -75,6 +75,7 @@ import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, type } from "@/theme";
+import { fixedTitle } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -762,7 +763,7 @@ export function DiaryScreen() {
                 // A fixed color, not the dynamic label: iOS 26 flips a bar
                 // item's light/dark appearance with what scrolls behind it,
                 // which turned the title white over the blue scan pill.
-                color: colorScheme === "dark" ? "#ffffff" : "#000000",
+                color: fixedTitle[colorScheme === "dark" ? "dark" : "light"],
                 fontSize: (windowWidth < FULL_TITLE_MIN_WIDTH ? type.title2 : type.title).fontSize,
                 fontWeight: "700",
               }}

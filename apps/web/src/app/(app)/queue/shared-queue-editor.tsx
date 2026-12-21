@@ -144,7 +144,7 @@ export function SharedQueueEditor({
         </>
       }
     >
-      <div className="space-y-6">
+      <div className="space-y-(--page-section-gap)">
         <div className="space-y-2">
           <Label htmlFor={`queue-name-${enterprise.id}`}>{t("queueName")}</Label>
           <Input

@@ -128,7 +128,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
           <SkeletonForm fields={3} />
         </SkeletonRegion>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           <div className="space-y-2">
             <Label htmlFor="slot-claim-limit">{t("slotClaimLimitPerCompany")}</Label>
             <Input
@@ -144,7 +144,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
           {saved.companies.length > 0 && (
             <fieldset className="space-y-2">
               <legend className="type-label">{t("slotClaimLimitByCompany")}</legend>
-              <ul className="space-y-1.5">
+              <ul className="space-y-(--space-related)">
                 {saved.companies.map((company) => {
                   const raw = companyLimits[company.id] ?? "";
                   return (

@@ -1,10 +1,11 @@
 "use client";
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
-import { Brand } from "@/components/common/brand";
+import { EventLockup } from "@/components/common/brand";
 import { useNow } from "@/hooks/use-now";
 import { useTvScale } from "@/hooks/use-tv-scale";
 import { cn } from "@/lib/utils";
+import { TV_OUTLINE, TV_TONE } from "./tv-blocks";
 
 /**
  * The frame every TV view renders inside (H41: adapt to whatever screen is on
@@ -20,6 +21,8 @@ import { cn } from "@/lib/utils";
  * Tailwind's rem-based steps, which would stay pinned to the browser root and
  * ignore the screen entirely.
  */
+import { TvMark } from "./tv-mark";
+
 export function TvScreen({
   children,
   className,
@@ -56,61 +59,96 @@ export function TvScreen({
   );
 }
 
-// Intentionally the display device's own clock and locale, not the event zone: a TV
+// Intentionally the display device's own clock, always 24 h, not the event zone: a TV
 // header tells the room what time its screen thinks it is.
-const clockFormatter = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+const clockFormatter = new Intl.DateTimeFormat(undefined, {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
 /** Wall clock, shared by every TV header. Ticks on the minute, not the second. */
 function TvClock({ className }: { className?: string }) {
   const now = new Date(useNow(30_000));
   return (
     <time className={cn("font-mono tabular-nums", className)} dateTime={now.toISOString()}>
-      {clockFormatter.format(now)}
+      {clockFormatter.formatToParts(now).map((part, index) =>
+        part.type === "literal" ? (
+          <span
+            // biome-ignore lint/suspicious/noArrayIndexKey: fixed positions of one formatted time.
+            key={index}
+            className="motion-safe:animate-[tv-blink_1s_steps(1,end)_infinite]"
+          >
+            {part.value}
+          </span>
+        ) : (
+          part.value
+        ),
+      )}
     </time>
   );
 }
 
 /**
- * Standard header: who we are on the left, what this screen is plus the time
- * on the right. `eventName` replaces the product wordmark when the organizer
- * has named the event — on a venue wall the hackathon's name is the useful one.
+ * Standard header: the event on an ink band with a live marker, then what this
+ * screen is and the time on a yellow block. `eventName` replaces the product
+ * wordmark when the organizer has named the event — on a venue wall the
+ * hackathon's name is the useful one.
  */
 export function TvHeader({
   title,
   icon: Icon,
   eventName,
-  compact = false,
+  children,
 }: {
   title?: string;
   icon?: PhosphorIcon;
   eventName?: string | null;
-  /** Rooms fit their dense card grid with a slightly shorter version of the
-   * same bar; the information and hierarchy never change between modes. */
-  compact?: boolean;
+  /** Extra blocks between the title and the clock, e.g. the hacking countdown. */
+  children?: React.ReactNode;
 }) {
   return (
     <header
       className={cn(
-        // A narrow screen puts the title and clock on their own line rather than cut the event name.
-        "flex shrink-0 flex-wrap items-center justify-between gap-x-[1.5em] gap-y-[0.5em] border-b",
-        compact ? "px-[1.5em] py-[0.8em]" : "px-[2.5em] py-[1.5em]",
+        // One fixed height so the bar never jumps when the mode changes.
+        "flex h-[6em] shrink-0 items-stretch border-b-[0.14em] border-(--brand-ink) bg-(--brand-ink)",
       )}
     >
-      {eventName ? (
-        <span className="line-clamp-2 min-w-[10em] flex-1 text-[1.5em] font-semibold">
-          {eventName}
-        </span>
-      ) : (
-        <Brand className="text-[1.25em]" />
+      <div className={cn(TV_TONE.ink, "flex min-w-0 flex-1 items-center gap-[1em]", "px-[1.5em]")}>
+        <EventLockup className="h-[3.4em] shrink-0" />
+        <TvMark />
+        <span className="sr-only">{eventName}</span>
+      </div>
+      {title && (
+        <div
+          className={cn(
+            TV_TONE.cream,
+            "flex shrink-0 items-center gap-[0.5em] border-l-[0.14em] border-(--brand-ink)",
+            "px-[2em]",
+          )}
+        >
+          {Icon && <Icon className="size-[1.6em] shrink-0" aria-hidden="true" />}
+          <h1 className="font-display text-[1.6em] font-bold text-balance">{title}</h1>
+        </div>
       )}
-      <div className="flex shrink-0 items-center gap-[1em]">
-        {title && (
-          <div className="flex items-center gap-[0.5em]">
-            {Icon && <Icon className="size-[1.5em] shrink-0" aria-hidden="true" />}
-            <h1 className="text-[1.75em] font-semibold text-balance">{title}</h1>
-          </div>
+      {children && (
+        <div
+          className={cn(
+            TV_TONE.yellow,
+            "flex shrink-0 items-stretch border-l-[0.14em] border-(--brand-ink)",
+          )}
+        >
+          {children}
+        </div>
+      )}
+      <div
+        className={cn(
+          TV_TONE.red,
+          "flex shrink-0 items-center border-l-[0.14em] border-(--brand-ink)",
+          "px-[1.5em]",
         )}
-        <TvClock className="shrink-0 text-[1.5em] font-semibold" />
+      >
+        <TvClock className="text-[2.6em] font-bold" />
       </div>
     </header>
   );
@@ -127,7 +165,9 @@ export function TvBody({ children, className }: { children: React.ReactNode; cla
 
 export function TvEmpty({ text }: { text: string }) {
   return (
-    <div className="text-muted-foreground grid flex-1 place-items-center rounded-[0.75em] border p-[2em] text-center text-[1.75em]">
+    <div
+      className={`${TV_TONE.cream} ${TV_OUTLINE} font-display grid flex-1 place-items-center p-[2em] text-center text-[1.75em]`}
+    >
       {text}
     </div>
   );

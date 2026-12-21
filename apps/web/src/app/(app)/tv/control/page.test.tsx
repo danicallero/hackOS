@@ -19,6 +19,7 @@ vi.mock("@/hooks/use-event-source", () => ({
     return { connected: true };
   },
 }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({ useCan: () => true }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/i18n", () => {
@@ -52,6 +53,14 @@ beforeEach(() => {
       return { mode: "live", payload: null, broadcastAt: null, source: "default" };
     if (path === "/api/tv/config") return { wifi: null, language: null };
     if (path === "/api/public/event") return { name: "Event" };
+    if (path === "/api/tv/github") return { projects: [], people: [] };
+    if (path === "/api/tv/connections") return { nodes: [], edges: [] };
+    if (path === "/api/tv/pulse")
+      return {
+        window: {},
+        totals: { commits: 0, pullRequests: 0, merged: 0, activeTeams: 0 },
+        buckets: [],
+      };
     return { items: [] };
   }) as typeof api.get);
   container = document.createElement("div");

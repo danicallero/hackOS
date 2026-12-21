@@ -3,6 +3,7 @@ import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { AndroidFilterMenu } from "@/components/native-ui";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors } from "@/theme/colors";
+import { radius } from "@/theme/tokens";
 
 export interface FilterMenuProps {
   items: Array<{
@@ -65,7 +66,7 @@ export function FilterMenu({
       colorScheme={colorScheme}
       glassEffectStyle="regular"
       isInteractive
-      style={{ width: 48, height: 48, borderRadius: 24 }}
+      style={{ width: 48, height: 48, borderRadius: radius.full }}
     >
       {content}
     </GlassView>

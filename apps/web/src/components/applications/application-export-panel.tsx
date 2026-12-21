@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { api, apiDownload, parseExportFailures } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -420,7 +421,11 @@ export function ApplicationExportPanel({
         </>
       }
     >
-      <form id="application-export-form" onSubmit={handleExport} className="space-y-6">
+      <form
+        id="application-export-form"
+        onSubmit={handleExport}
+        className="space-y-(--page-section-gap)"
+      >
         {catalogLoading && <p className="text-muted-foreground text-sm">{t("loading")}</p>}
 
         {catalogError && (
@@ -606,7 +611,7 @@ export function ApplicationExportPanel({
                   </Button>
                 </div>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-(--space-related)">
                 <Label htmlFor="application-export-field-search">
                   {t("applicationExportFieldSearch")}
                 </Label>
@@ -738,40 +743,31 @@ export function ApplicationExportPanel({
               </div>
             </fieldset>
 
-            <fieldset className="space-y-3">
-              <legend className="type-meta font-medium text-foreground">
-                {t("applicationExportFiles")}
-              </legend>
-              <div className="space-y-2">
-                {(
-                  [
-                    ["none", "applicationExportFilesNone", "applicationExportFilesNoneDesc"],
-                    ["all", "applicationExportFilesAll", "applicationExportFilesAllDesc"],
-                    ["shared", "applicationExportFilesShared", "applicationExportFilesSharedDesc"],
-                  ] as const
-                ).map(([value, labelKey, descriptionKey]) => (
-                  <label
-                    key={value}
-                    className="flex items-start gap-3 rounded-control border border-border px-3 py-2.5 hover:bg-muted/50"
-                  >
-                    <input
-                      type="radio"
-                      name="application-export-documents"
-                      value={value}
-                      checked={documents === value}
-                      onChange={() => setDocuments(value)}
-                      className="mt-1 size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-medium">{t(labelKey)}</span>
-                      <span className="text-muted-foreground block text-sm text-pretty">
-                        {t(descriptionKey)}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <RadioGroup
+              label={t("applicationExportFiles")}
+              showLabel
+              labelClassName="type-meta text-foreground"
+              name="application-export-documents"
+              variant="card"
+              value={documents}
+              onValueChange={setDocuments}
+            >
+              <RadioOption
+                value="none"
+                label={t("applicationExportFilesNone")}
+                description={t("applicationExportFilesNoneDesc")}
+              />
+              <RadioOption
+                value="all"
+                label={t("applicationExportFilesAll")}
+                description={t("applicationExportFilesAllDesc")}
+              />
+              <RadioOption
+                value="shared"
+                label={t("applicationExportFilesShared")}
+                description={t("applicationExportFilesSharedDesc")}
+              />
+            </RadioGroup>
 
             {catalog.applications.length === 0 && (
               <p className="text-muted-foreground text-sm">

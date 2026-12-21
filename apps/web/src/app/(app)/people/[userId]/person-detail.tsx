@@ -193,7 +193,7 @@ function PersonProfileHeader({
 }) {
   const { t } = useLocale();
   return (
-    <header className="space-y-5">
+    <header className="space-y-(--page-section-gap)">
       <PageTitle title={entry.displayName} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {context}

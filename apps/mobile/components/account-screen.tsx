@@ -10,6 +10,7 @@ import { type ComponentProps, useCallback, useEffect, useRef, useState } from "r
 import {
   type ColorValue,
   type LayoutChangeEvent,
+  Linking,
   Platform,
   Pressable,
   Text,
@@ -51,6 +52,7 @@ import { apiFetch } from "@/lib/api";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
+import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { haptic } from "@/lib/haptics";
 import { type Lang, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -148,6 +150,7 @@ export default function AccountScreen() {
   const [refreshingAccount, setRefreshingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<Error | null>(null);
+  const [applicationsError, setApplicationsError] = useState<Error | null>(null);
   const highlight = useNotificationsHighlight(
     page.scrollTo,
     page.viewportHeight,
@@ -187,6 +190,15 @@ export default function AccountScreen() {
       setLanguageError(cause instanceof Error ? cause : new Error(t("accountLanguageError")));
     } finally {
       setSavingLanguage(false);
+    }
+  }
+
+  async function openApplications() {
+    try {
+      await Linking.openURL(`${EVENT_WEBSITE_URL}/my-applications`);
+      setApplicationsError(null);
+    } catch (cause) {
+      setApplicationsError(cause instanceof Error ? cause : new Error(String(cause)));
     }
   }
 
@@ -331,6 +343,9 @@ export default function AccountScreen() {
               onRetry={languageRetry ? () => void changeLanguage(languageRetry) : undefined}
             />
           ) : null}
+          {applicationsError ? (
+            <RequestFeedback error={applicationsError} onRetry={() => void openApplications()} />
+          ) : null}
           {offline ? (
             <StaleDataBanner updatedAt={staleSince} />
           ) : error ? (
@@ -407,6 +422,13 @@ export default function AccountScreen() {
               />
             )}
             {/* #934, #935: always available, not tied to the event window. */}
+            <Separator inset={ROW_ICON_INSET} />
+            <AccountSubpageRow
+              label={t("accountMyApplications")}
+              icon="doc.text"
+              external
+              onPress={() => void openApplications()}
+            />
             <Separator inset={ROW_ICON_INSET} />
             <AccountSubpageRow
               label={t("accountNetworkingProfile")}
@@ -665,22 +687,24 @@ function AccountSubpageRow({
   label,
   icon,
   iconColor,
+  external = false,
   onPress,
 }: {
   label: string;
   icon: Parameters<typeof InfoRow>[0]["icon"];
   iconColor?: ColorValue;
+  external?: boolean;
   onPress: () => void;
 }) {
   return (
     <PressableFeedback
       feedback="opacity"
       accessibilityLabel={label}
-      accessibilityRole="button"
+      accessibilityRole={external ? "link" : "button"}
       onPress={onPress}
     >
       <InfoRow
-        accessoryIcon="chevron.right"
+        accessoryIcon={external ? "arrow.up.right" : "chevron.right"}
         icon={icon}
         iconColor={iconColor}
         label={label}

@@ -51,6 +51,7 @@ import {
 } from "@/theme";
 import { androidHeaderShadow, noTextShadow } from "@/theme/android-header";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
+import { zIndex } from "@/theme/tokens";
 
 export function Section({
   title,
@@ -657,7 +658,7 @@ export function LegacyScreenHeader({
   const hairlineStyle = useAnimatedStyle(() => ({ opacity: titleFade ? titleFade.get() : 0 }));
 
   return (
-    <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: topInset, zIndex: 10 }}>
+    <View style={{ gap: 8, paddingHorizontal: 16, paddingTop: topInset, zIndex: zIndex.control }}>
       <Animated.View
         key={searchOpen && searchEnabled ? "search" : "actions"}
         entering={reducedMotion ? undefined : FadeIn.duration(180)}
@@ -757,7 +758,7 @@ export function LegacyScreenHeader({
                   colorScheme="auto"
                   glassEffectStyle="regular"
                   isInteractive
-                  style={{ borderRadius: 22, height: 44, width: 44 }}
+                  style={{ borderRadius: radius.full, height: 44, width: 44 }}
                 >
                   <LegacyHeaderIconButton
                     icon="magnifyingglass"
@@ -844,7 +845,7 @@ export function LegacyHeaderIconButton({
       style={({ pressed }) => ({
         alignItems: "center",
         cursor: "pointer",
-        borderRadius: 22,
+        borderRadius: radius.full,
         height: 44,
         justifyContent: "center",
         opacity: pressed ? 0.6 : 1,
@@ -942,7 +943,7 @@ export function AndroidDetailHeader({
         right: 0,
         ...androidHeaderShadow,
         top: 0,
-        zIndex: 10,
+        zIndex: zIndex.control,
       }}
     >
       <LegacyBackButton onPress={onBack} />
@@ -1175,12 +1176,12 @@ export function FloatingGlassButton({
       glassEffectStyle="regular"
       isInteractive
       style={{
-        borderRadius: 22,
+        borderRadius: radius.full,
         height: 44,
         position: "absolute",
         top,
         width: 44,
-        zIndex: 200,
+        zIndex: zIndex.viewerControl,
         ...(side === "left"
           ? { left: CONTROL_INSET + inset.left }
           : { right: CONTROL_INSET + inset.right }),
@@ -1197,7 +1198,7 @@ export function FloatingGlassButton({
           flex: 1,
           justifyContent: "center",
           cursor: disabled ? "auto" : "pointer",
-          borderRadius: 22,
+          borderRadius: radius.full,
           opacity: disabled ? 0.4 : 1,
         }}
       >

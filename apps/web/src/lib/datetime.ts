@@ -84,6 +84,8 @@ const DATE_PRESETS = {
   dateLong: { day: "numeric", month: "long", year: "numeric" },
   /** "Sat, 14:30" */
   weekdayClock: { weekday: "short", hour: "2-digit", minute: "2-digit" },
+  /** "Sat, 14:30", always 24-hour. */
+  weekdayClock24: { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false },
   /** "Mon" */
   weekday: { weekday: "short" },
   /** "Mon 05/01" */

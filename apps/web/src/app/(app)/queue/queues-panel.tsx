@@ -112,7 +112,7 @@ export function QueuesPanel() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       {enterprises.map((enterprise) => (
         <EnterpriseQueuesCard
           key={enterprise.enterpriseId}

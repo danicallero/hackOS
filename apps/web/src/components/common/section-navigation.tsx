@@ -4,10 +4,12 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
+import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { UserCircleIcon } from "@phosphor-icons/react/dist/csr/UserCircle";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { HelperCard } from "@/app/(app)/help-desk/model";
+import { usePublishProfileHref } from "@/app/(app)/help-desk/publish-profile-notice";
 import { HelpdeskClosedNotice } from "@/app/(app)/help-desk/requests/closed-notice";
 import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-action";
 import { loadHelpers, useHelpdesk } from "@/app/(app)/help-desk/shared";
@@ -23,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
@@ -260,11 +263,19 @@ function HelpDeskNavigation() {
 }
 
 /** H61/H67: Hours, Coverage and the caller's own support profile live in the header's options menu. */
-function HelpDeskOptions() {
+function HelpDeskOptions({ withPublish = false }: { withPublish?: boolean }) {
   const { t } = useLocale();
   const { can } = useSessionContext();
   const own = useOwnHelperProfile();
+  const publishHref = usePublishProfileHref();
+  const publish = withPublish ? publishHref : null;
   const entries = [
+    {
+      href: publish ?? "",
+      label: t("helpDeskPublishProfile"),
+      icon: UploadSimpleIcon,
+      visible: publish !== null,
+    },
     {
       href: "/help-desk/hours",
       label: t("helpDeskHours"),
@@ -289,8 +300,14 @@ function HelpDeskOptions() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label={t("helpDeskOptions")} variant="outline">
+        <IconButton label={t("helpDeskOptions")} variant="outline" className="relative">
           <GearSixIcon aria-hidden="true" />
+          {publish && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 right-1 size-2 rounded-full bg-warning"
+            />
+          )}
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -316,18 +333,22 @@ export function HelpDeskSectionHeader({
   actions?: React.ReactNode;
 }) {
   const { t } = useLocale();
+  const isMobile = useIsMobile();
   return (
     <div className="space-y-(--page-section-gap)" style={SECTION_HEADER_TRANSITION}>
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}
-        secondaryActions={
-          <>
-            {actions}
-            <HelpDeskOptions />
-          </>
+        secondaryActions={!isMobile && <HelpDeskOptions withPublish={Boolean(actions)} />}
+        primaryAction={!isMobile && <RequestHelpAction />}
+        mobileAction={
+          isMobile && (
+            <div className="flex items-center gap-2">
+              <HelpDeskOptions withPublish={Boolean(actions)} />
+              <RequestHelpAction compact />
+            </div>
+          )
         }
-        primaryAction={<RequestHelpAction />}
         nav={<HelpDeskNavigation />}
       />
       <HelpDeskClosed />

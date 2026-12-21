@@ -181,7 +181,7 @@ export function PersonMobileRow({
         href && "hover:bg-muted/50 has-[a:active]:bg-muted",
       )}
     >
-      <div className="flex items-start justify-between gap-2.5">
+      <div className="flex items-start justify-between gap-3">
         {person && href ? (
           <Link
             href={href}
@@ -195,7 +195,7 @@ export function PersonMobileRow({
         <div className="relative z-raised shrink-0">{row.actions}</div>
       </div>
       {(details || row.note) && (
-        <div className="space-y-1.5 pl-13 text-sm">
+        <div className="space-y-(--space-related) pl-13 text-sm">
           {person?.projects.map((project) => (
             <p key={`${project.kind}-${project.id}`} className="wrap-break-word">
               {project.name}

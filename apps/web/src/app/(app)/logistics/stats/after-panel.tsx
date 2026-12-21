@@ -47,7 +47,7 @@ export function AfterPanel({
   const hoursLoaded = !loading && !error;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       <KpiStrip
         label={t("phaseAfter")}
         items={[

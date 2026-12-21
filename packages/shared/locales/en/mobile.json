@@ -167,6 +167,7 @@
   "accountLegalTitle": "Legal",
   "accountPrivacyPolicy": "Privacy policy",
   "accountTerms": "Terms and conditions",
+  "accountMyApplications": "My applications",
   "legalLicenses": "Open-source licenses",
   "sessionTitle": "Session",
   "sessionActive": "Signed in on this device as {email}.",

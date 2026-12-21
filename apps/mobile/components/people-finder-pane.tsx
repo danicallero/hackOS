@@ -11,6 +11,7 @@ import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
 import type { ScannerPerson } from "@/lib/scanner-types";
 import { colors, motion } from "@/theme";
 import { FINDER_HEADER_TOP } from "@/theme/layout-scan-pane";
+import { zIndex } from "@/theme/tokens";
 
 /**
  * H22-H26, H55: the people finder as a self-contained pane that pushes in from the right edge over
@@ -73,7 +74,7 @@ export function PeopleFinderPane({
           position: "absolute",
           right: 0,
           top: 0,
-          zIndex: 40,
+          zIndex: zIndex.drawer,
         },
         animatedStyle,
       ]}

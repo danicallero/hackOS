@@ -28,6 +28,7 @@ jest.mock("@/theme/colors", () => ({
     {},
     { get: (_target, key) => (key === "transparent" ? "transparent" : "#808080") },
   ),
+  fixedTitle: { light: "#000000", dark: "#ffffff" },
 }));
 // The iOS build mounts each pane as a native stack; jest renders its contract: the host's props.
 jest.mock("@/components/pane-native-stack", () => ({

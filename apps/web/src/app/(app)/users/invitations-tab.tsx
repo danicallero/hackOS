@@ -8,7 +8,13 @@ import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
+import {
+  type Column,
+  DataTable,
+  ROW_META,
+  type SortKey,
+  SortMenu,
+} from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
@@ -237,7 +243,7 @@ export function InvitationsScreen({
   const inviteDialog = <InviteUserDialog onChanged={reload} sponsorOnly={sponsorOnly} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <PageHeader
         title={t("workspacePeople")}
         nav={nav}
@@ -245,6 +251,8 @@ export function InvitationsScreen({
         primaryAction={!isMobile && inviteDialog}
       />
       <ListToolbar
+        actions={isMobile && <SortMenu columns={columns} sort={sort} onSortChange={changeSort} />}
+        actionsBeforeFilters
         search={{
           id: "invitation-search",
           label: t("searchByEmailType"),
@@ -346,6 +354,7 @@ export function InvitationsScreen({
         data={shown?.items ?? []}
         sort={sort}
         onSortChange={changeSort}
+        externalMobileSort
         getRowId={(row) => `${row.source}:${row.id}`}
         onRowClick={setSelected}
         skeletonMeta
@@ -409,7 +418,7 @@ export function InvitationsScreen({
         }
       >
         {selected && (
-          <div className="space-y-6">
+          <div className="space-y-(--page-section-gap)">
             <dl className="grid gap-3 text-sm">
               <div>
                 <dt className="text-muted-foreground">{t("colType")}</dt>

@@ -395,8 +395,8 @@ export function ProjectEditor({
       {editing ? (
         <PageLayout>
           {header}
-          <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-            <div className="min-w-0 space-y-6">
+          <div className="grid items-start gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+            <div className="min-w-0 space-y-(--page-section-gap)">
               <DetailsSection
                 title={project.sections.length ? undefined : t("projectDetailsTitle")}
               >
@@ -404,7 +404,7 @@ export function ProjectEditor({
                   <ContextualError message={draft.error} onRetry={() => void draft.save()} />
                 )}
                 {error && <ContextualError message={error} />}
-                <div className="space-y-8">
+                <div className="space-y-(--page-section-gap)">
                   {project.canEdit && (
                     <div className="space-y-2">
                       <Label htmlFor="project-edit-name">{t("projectNameLabel")}</Label>
@@ -428,7 +428,7 @@ export function ProjectEditor({
                   {groupApplicationFields(project.template, project.sections).map(
                     (group, index) => (
                       <section
-                        className="space-y-5 border-t border-border/60 pt-6 first:border-0 first:pt-0"
+                        className="space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap) first:border-0 first:pt-0"
                         key={group.section?.key ?? index}
                       >
                         {group.section && (
@@ -495,8 +495,8 @@ export function ProjectEditor({
                 </div>
               </DetailsSection>
             </div>
-            <div className="min-w-0 space-y-8">
-              <div className="min-w-0 space-y-8">
+            <div className="min-w-0 space-y-(--page-section-gap)">
+              <div className="min-w-0 space-y-(--page-section-gap)">
                 <PageSection
                   prominent
                   title={t("surfaceTeam")}

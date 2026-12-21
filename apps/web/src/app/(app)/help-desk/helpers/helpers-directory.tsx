@@ -226,7 +226,7 @@ export function HelpersDirectory({
               href={helperHref(helper)}
               className="focus-visible:ring-ring block space-y-2 px-2 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2.5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 {identity(helper)}
                 {helper.visibleRoleName ? (
                   <span className="text-muted-foreground text-sm">{helper.visibleRoleName}</span>

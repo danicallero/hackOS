@@ -82,7 +82,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <PageSection
         prominent
         title={t("rolesTitle")}
@@ -126,7 +126,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
               <li key={r.id} className="flex items-center justify-between gap-3 py-2">
                 <Link
                   href={`/permissions/${r.id}`}
-                  className="inline-flex min-h-(--target-min) items-center gap-1.5 text-sm hover:underline"
+                  className="inline-flex min-h-(--target-min) items-center gap-(--space-related) text-sm hover:underline"
                 >
                   <ShieldIcon aria-hidden="true" className="size-3" />
                   {r.name}
@@ -154,7 +154,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         {user.capabilities.length === 0 ? (
           <EmptyState art="shield" inline title={t("noCapabilities")} />
         ) : (
-          <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <ul className="grid gap-x-(--page-section-gap) gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
               <li key={c}>{capabilityTitle(c, t)}</li>
             ))}

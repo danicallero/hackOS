@@ -9,6 +9,7 @@ const SRC = resolve(process.cwd(), "src");
 const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
+  FixedDigits: "TV-only fixed-width digit cells; shown by the TV screens in the TV docs",
   AppShell: "authenticated shell: wraps every page, shown whole by the patterns",
   AuthGuard: "redirect gate with no markup of its own",
   MaintenanceGate: "swaps the whole app for the maintenance screen",
@@ -34,6 +35,12 @@ const INTERNAL: Record<string, string> = {
   HomeSectionHeader: "session-bound section header; documented as UnderlineNav",
   ProjectsSectionHeader: "session-bound section header; documented as UnderlineNav",
   HelpDeskSectionHeader: "session-bound section header; documented as UnderlineNav",
+  SortMenu: "narrow-list sort control of DataTable; shown through DataTable",
+  ComboboxShell: "popover frame of the pickers; shown through TimezonePicker and MultiSelect",
+  ComboboxTrigger: "trigger slot of ComboboxShell; shown through TimezonePicker",
+  ComboboxAnchor: "anchor slot of ComboboxShell; shown through MultiSelect",
+  ComboboxItem: "option row of ComboboxShell; shown through TimezonePicker",
+  Dot: "bare tone marker inside StatusDot; shown on the StatusDot page",
   DegreePicker: "loads the degree list for the session's university",
   UniversityPicker: "loads the university list from the API",
   CityPicker: "searches cities through the API",

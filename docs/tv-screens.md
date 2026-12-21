@@ -50,12 +50,12 @@ screen cannot grant judging access.
 
 | Mode | Shows |
 | --- | --- |
-| `live` | The everyday screen: countdown + upcoming schedule + sponsor grid + Wi-Fi, each block individually toggleable |
-| `rooms` | Per-room judging grid: presenting now, waiting room, next in queue (H41) |
+| `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (white logos on ink) and the Wi-Fi name, password and QR |
+| `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and, in yellow, who must be at the door. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
 | `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
-| `wifi` | Full-screen network name + password |
-| `github` | Top committers and pull-request authors, per person and per project team, from `GET /api/tv/github` (polled every 15 s); see [GitHub activity](./github-activity.md) |
+| `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
+| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens, plus the run of active hours), hour by hour (busiest hour, projects active now, merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column keeps the three biggest risers and fallers against the previous hour and an hourly volume chart, and a blue tape of every project passes along the bottom with a strip filling left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
 Only the seven modes above are valid in a Valkey selection. Migration 0404
@@ -310,8 +310,11 @@ totem then matches a 1080p panel instead of rendering at 0.56x, which is what
 
 Titles (challenge, room, event name) wrap to two lines before they end in an
 ellipsis. Other text that overflows uses `MarqueeText` (`marquee-text.tsx`) —
-on a kiosk nobody can reveal the rest. Every marquee on the page moves on one
-shared clock.
+on a kiosk nobody can reveal the rest. Overflowing text rests flush left, then
+takes one eased lap leftward (2.5 em/s, 75% of each cycle) and lands back on the
+same pose; fades at the edges replace hard clipping. Each text keeps its own
+phase, so marquees never move in lockstep. Reduced motion wraps the full text
+instead. Static labels stay outside the component and only the value scrolls.
 
 Blocks that can't be sized by text alone measure their own box and decide:
 the agenda splits its height into rows (bounded, so a tall screen doesn't turn
@@ -400,3 +403,19 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
   describe the full eligible graph.
 - **Never in the body:** names the wall does not draw, user ids, emails, notes, stars, timestamps.
 <!-- END connections-graph-api -->
+
+## Brand blocks, clock and motion
+
+All TV sizing is in `em` (1em = 16px at 1080p). Surfaces are flat brand
+blocks (ink, red, blue, cream, yellow) separated by one hairline or an ink gap;
+yellow marks "now" (countdown, current agenda item, who is at the door), red is
+the single live accent. The clock is always 24 h. Arvo has no tabular figures,
+so changing numbers use `FixedDigits` (fixed-width cells). Motion tokens
+`--tv-motion-update/move/scene/attention` and `--tv-ease-in-out` in
+`styles/theme.css` are slower than the app's, because a wall is read from far
+away. `TvMark` (the little TV with antennas) sits next to the event lockup in
+the header.
+
+### Motion on the boards (H18, H41)
+
+Figures on the boards ease from the old value to the new one (`CountUp`), ranked rows slide to their new place when the order changes (`useFlipList`), and every rotating screen shows a strip that fills over its turn (`RotationProgress`: GitHub views, room pages, winner pages). The winners page reveals the lowest place first and the winner last. All of it is off under `prefers-reduced-motion`.

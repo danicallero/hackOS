@@ -15,7 +15,7 @@ export interface ListSelection {
 }
 
 /** The search field's width, shared with `SkeletonToolbar`. */
-export const TOOLBAR_SEARCH = "w-full @3xl:w-[clamp(20rem,32cqw,25rem)]";
+export const TOOLBAR_SEARCH = "min-w-0 flex-1 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
 
 /**
  * The one control row above a list (docs/ui-standard.md §3):

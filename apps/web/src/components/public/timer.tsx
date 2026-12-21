@@ -1,5 +1,6 @@
 "use client";
 
+import { FixedDigits } from "@/components/common/fixed-digits";
 import { useNow } from "@/hooks/use-now";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { PublicEvent } from "./public-types";
@@ -17,9 +18,19 @@ function formatted(ms: number | null) {
   return [hours, minutes, seconds % 60].map((part) => String(part).padStart(2, "0")).join(":");
 }
 
-export function EventTimer({ endsAt, className }: { endsAt: string | null; className?: string }) {
+export function EventTimer({
+  endsAt,
+  className,
+  fixedCells = false,
+}: {
+  endsAt: string | null;
+  className?: string;
+  /** Venue screens: each digit in its own fixed-width cell so the display never jitters. */
+  fixedCells?: boolean;
+}) {
   const now = useNow(1000);
-  return <time className={className}>{formatted(remaining(endsAt, now))}</time>;
+  const text = formatted(remaining(endsAt, now));
+  return <time className={className}>{fixedCells ? <FixedDigits text={text} /> : text}</time>;
 }
 
 type EventPhase =
@@ -101,19 +112,23 @@ export function EventPhaseDisplay({
   phase,
   className,
   labelClassName = "text-muted-foreground text-sm",
+  fixedCells = false,
 }: {
   phase: EventPhase;
   className?: string;
   labelClassName?: string;
+  fixedCells?: boolean;
 }) {
   if (phase.kind === "none") return null;
   return (
     <>
       <p className={labelClassName}>{phase.label}</p>
       {phase.kind === "hacking-frozen" ? (
-        <time className={className}>{formatted(phase.ms)}</time>
+        <time className={className}>
+          {fixedCells ? <FixedDigits text={formatted(phase.ms)} /> : formatted(phase.ms)}
+        </time>
       ) : (
-        <EventTimer endsAt={phase.target} className={className} />
+        <EventTimer endsAt={phase.target} className={className} fixedCells={fixedCells} />
       )}
     </>
   );

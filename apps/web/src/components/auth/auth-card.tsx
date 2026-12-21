@@ -35,7 +35,7 @@ export function AuthCard({
     <Surface
       padding="none"
       className={cn(
-        "shadow-floating flex w-full flex-col gap-6 py-6",
+        "shadow-floating flex w-full flex-col gap-(--page-section-gap) py-6",
         wide ? "max-w-3xl" : "max-w-md",
       )}
     >

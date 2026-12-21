@@ -45,7 +45,7 @@ import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors } from "@/theme/colors";
+import { colors, fixedTitle } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { screenGutter } from "@/theme/layout";
 import { PANE_TITLE_TOP, useActivityPaneLayout } from "@/theme/layout-activity-pane";
@@ -516,7 +516,7 @@ export function ActivitiesScreen({
                     // A fixed color, not the dynamic label: iOS 26 flips a bar
                     // item's light/dark appearance with what scrolls behind it,
                     // which turned the title white for a moment.
-                    color: colorScheme === "dark" ? "#ffffff" : "#000000",
+                    color: fixedTitle[colorScheme === "dark" ? "dark" : "light"],
                     fontSize: type.title.fontSize,
                     fontWeight: "700",
                   }}

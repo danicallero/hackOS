@@ -5,23 +5,11 @@
 // runtime already ships (Intl.supportedValuesOf), so it never drifts from
 // what the server accepts — no separate catalog to keep in sync.
 
-import { CaretUpDownIcon } from "@phosphor-icons/react/dist/csr/CaretUpDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { Popover as PopoverPrimitive } from "radix-ui";
 import { useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { useDialogPortal } from "@/hooks/use-dialog-portal";
+import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
+import { CommandGroup } from "@/components/ui/command";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
-import { cn } from "@/lib/utils";
 
 const FALLBACK_ZONES = [
   "UTC",
@@ -77,23 +65,24 @@ export function TimezonePicker({
   onChange,
   disabled,
   className,
+  placeholder,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }: {
   id?: string;
   /** Selected IANA zone name (e.g. "Europe/Madrid"), or "" when unset. */
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
-  /**
-   * Set true when this lives inside a <Modal>/<Dialog>, <SidePanelEditor>, or
-   * another overlay so the popover stays in that surface via `useDialogPortal`.
-   */
   className?: string;
+  placeholder?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
 }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const zones = useMemo(() => allTimeZones(), []);
-  const { ref: anchorRef, portalProps } = useDialogPortal();
 
   const filtered = useMemo(() => {
     const q = normalizeSearchText(query);
@@ -105,68 +94,43 @@ export function TimezonePicker({
 
   const currentOffset = value ? offsetLabel(value) : "";
 
-  function select(zone: string) {
-    onChange(zone);
-    setOpen(false);
-  }
-
-  const content = (
-    <PopoverPrimitive.Content
-      align="start"
-      sideOffset={4}
-      collisionPadding={8}
-      className="pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden"
-    >
-      <Command shouldFilter={false}>
-        <CommandInput
-          placeholder={t("searchTimezonePlaceholder")}
-          value={query}
-          onValueChange={setQuery}
-        />
-        <CommandList className="max-h-64 min-h-0 flex-1">
-          {filtered.length === 0 && <CommandEmpty>{t("noTimezoneMatch")}</CommandEmpty>}
-          <CommandGroup>
-            {filtered.map((zone) => (
-              <CommandItem key={zone} value={zone} onSelect={() => select(zone)}>
-                <CheckIcon
-                  aria-hidden="true"
-                  className={cn("size-4", zone === value ? "opacity-100" : "opacity-0")}
-                />
-                <span className="flex-1 truncate">{zone.replace(/_/g, " ")}</span>
-                <span className="text-muted-foreground text-xs tabular-nums">
-                  {offsetLabel(zone)}
-                </span>
-              </CommandItem>
-            ))}
-          </CommandGroup>
-        </CommandList>
-      </Command>
-    </PopoverPrimitive.Content>
-  );
-
   return (
-    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
-      <PopoverPrimitive.Trigger asChild>
-        <Button
-          id={id}
-          ref={anchorRef}
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          className={cn("w-full justify-between rounded-control font-normal", className)}
-        >
-          <span className={cn("flex-1 truncate text-left", !value && "text-muted-foreground")}>
-            {value ? value.replace(/_/g, " ") : t("selectTimezonePlaceholder")}
-          </span>
-          <span className="flex shrink-0 items-center gap-2">
-            {currentOffset && (
-              <span className="text-muted-foreground text-xs tabular-nums">{currentOffset}</span>
-            )}
-            <CaretUpDownIcon aria-hidden="true" className="text-muted-foreground size-4" />
-          </span>
-        </Button>
-      </PopoverPrimitive.Trigger>
-      <PopoverPrimitive.Portal {...portalProps}>{content}</PopoverPrimitive.Portal>
-    </PopoverPrimitive.Root>
+    <ComboboxShell
+      open={open}
+      onOpenChange={setOpen}
+      label={value ? value.replace(/_/g, " ") : null}
+      placeholder={placeholder ?? t("selectTimezonePlaceholder")}
+      adornment={
+        currentOffset && (
+          <span className="text-muted-foreground text-xs tabular-nums">{currentOffset}</span>
+        )
+      }
+      searchPlaceholder={t("searchTimezonePlaceholder")}
+      query={query}
+      onQueryChange={setQuery}
+      empty={t("noTimezoneMatch")}
+      disabled={disabled}
+      className={className}
+      id={id}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
+    >
+      <CommandGroup>
+        {filtered.map((zone) => (
+          <ComboboxItem
+            key={zone}
+            selected={zone === value}
+            value={zone}
+            onSelect={() => {
+              onChange(zone);
+              setOpen(false);
+            }}
+          >
+            <span className="flex-1 truncate">{zone.replace(/_/g, " ")}</span>
+            <span className="text-muted-foreground text-xs tabular-nums">{offsetLabel(zone)}</span>
+          </ComboboxItem>
+        ))}
+      </CommandGroup>
+    </ComboboxShell>
   );
 }

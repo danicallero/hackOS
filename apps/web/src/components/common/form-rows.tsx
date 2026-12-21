@@ -119,7 +119,7 @@ export function FieldRow({
   return (
     <FieldControlContext.Provider value={field}>
       {settings ? (
-        <div className="min-w-0 space-y-1.5 py-2">
+        <div className="min-w-0 space-y-(--space-related) py-2">
           <Label htmlFor={id}>{label}</Label>
           <div className="flex min-w-0 items-center gap-2 *:min-w-0">{children}</div>
           {hint && (
@@ -133,7 +133,7 @@ export function FieldRow({
         <Row
           error={error}
           errorId={`${id}-error`}
-          className="flex-col items-stretch gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          className="flex-col items-stretch gap-(--space-related) py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
         >
           <span className="min-w-0">
             <Label htmlFor={id} className="font-normal">

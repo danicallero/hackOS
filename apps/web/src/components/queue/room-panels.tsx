@@ -50,7 +50,7 @@ export function AssignmentsEditor({
   const canPickEnterprise = enterprises.length > 0;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-(--page-section-gap)">
       <div className="space-y-2">
         <Label id={`room-enterprise-label-${roomId}`}>{t("roomEnterpriseLabel")}</Label>
         {canPickEnterprise ? (

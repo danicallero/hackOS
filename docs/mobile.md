@@ -12,6 +12,12 @@ from (`EAS_BUILD_GIT_COMMIT_HASH`, `GITHUB_SHA`, or the local checkout).
 The Account connection warning appears below the profile identity header, before
 the profile fields, so it stays outside the avatar’s cutout transition.
 
+**My applications.** Account's Profile section has a row that opens the signed-in
+person's applications on the web (H12-H15); there is no native applications screen.
+
+**Stacking.** `zIndex` in `theme/tokens.ts` is the only ladder for numeric stacking;
+never write a literal `zIndex`.
+
 **Developer API mode.** Seven taps on the understated installed-version footer in Account
 or Sign in reveals a confirmation that switches between production
 (`api.hackudc.com`) and development (`api.dani.md`). The choice is persisted

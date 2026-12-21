@@ -92,7 +92,7 @@ export function PasswordRow() {
         icon={KeyIcon}
       >
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-(--page-section-gap)">
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}

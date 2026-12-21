@@ -54,6 +54,7 @@ import { clearAccountData } from "@/lib/storage-usage";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { colors, ROW_MIN_HEIGHT, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
 /** Red: what this page does cannot be undone. */
 const WASH = "destructive";
@@ -812,7 +813,7 @@ function RemovalPage({
                 bottom: 0,
                 gap: space.md,
                 position: "absolute",
-                zIndex: 7,
+                zIndex: zIndex.bandControl,
                 paddingBottom: keyboardVisible
                   ? space.sm
                   : Math.max(insets.bottom, tabBarBottomInset) + space.sm,

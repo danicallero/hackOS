@@ -194,7 +194,11 @@ export function MentorProfileEditor({
   }
 
   return (
-    <form onSubmit={save} className="space-y-5" aria-label={t("mentorProfileTitle")}>
+    <form
+      onSubmit={save}
+      className="space-y-(--page-section-gap)"
+      aria-label={t("mentorProfileTitle")}
+    >
       {!guidedPhase && (
         <ShareToggleCard
           checked={shownPublished}
@@ -205,7 +209,7 @@ export function MentorProfileEditor({
         />
       )}
       {saveBar && viewPublished && <div>{viewPublished}</div>}
-      <div hidden={guidedPhase === "when"} className="space-y-5">
+      <div hidden={guidedPhase === "when"} className="space-y-(--page-section-gap)">
         {helper && (
           <div className="space-y-2">
             <div className="flex items-center gap-1">

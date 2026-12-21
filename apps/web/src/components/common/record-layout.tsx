@@ -22,7 +22,7 @@ export function KeyFacts({ children, className }: { children: ReactNode; classNa
       {facts.map((fact) => (
         <li
           key={isValidElement(fact) ? fact.key : String(fact)}
-          className="flex min-w-0 items-center gap-1.5 wrap-anywhere [&_svg]:size-3.5"
+          className="flex min-w-0 items-center gap-(--space-related) wrap-anywhere [&_svg]:size-3.5"
         >
           {fact}
         </li>
@@ -73,9 +73,7 @@ export function RecordLayout({
         className={cn(
           "relative z-raised grid min-w-0 items-start gap-(--page-section-gap)",
           aside &&
-            (wide
-              ? "lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10"
-              : "lg:grid-cols-[minmax(0,760px)_360px] lg:gap-10"),
+            (wide ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-[minmax(0,760px)_360px]"),
         )}
       >
         {/* A property row pads its text 6 px; pulling the panel up levels its first row with the main column's first line (docs/DESIGN.md, side-by-side columns). */}
@@ -83,7 +81,10 @@ export function RecordLayout({
           <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
         )}
         <div
-          className={cn("min-w-0 space-y-(--page-section-gap)", !aside && !wide && "max-w-[760px]")}
+          className={cn(
+            "min-w-0 space-y-(--page-section-gap)",
+            !aside && !wide && "max-w-(--page-width-record)",
+          )}
         >
           {children}
         </div>

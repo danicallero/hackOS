@@ -13,6 +13,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { radius, type } from "@/theme";
 import { type ContentKind, useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
 /** Height below the card's top inset that the title bar and its fade cover; rows rest under it. */
 export const IMMERSIVE_HEADER_BAND = 72;
@@ -57,7 +58,13 @@ export function ImmersiveHeader({
       <CardDragArea>
         <View
           collapsable={false}
-          style={{ height: top + 44, position: "absolute", top: 0, zIndex: 6, ...frame.band }}
+          style={{
+            height: top + 44,
+            position: "absolute",
+            top: 0,
+            zIndex: zIndex.bandContent,
+            ...frame.band,
+          }}
         >
           {grabber && !grabberDrawn ? (
             <View

@@ -254,8 +254,8 @@ export function StandTagsCard({
                       title={`${enterpriseName} QR`}
                       level="Q"
                       marginSize={1}
-                      bgColor="#ffffff"
-                      fgColor="#000000"
+                      bgColor="var(--print)"
+                      fgColor="var(--print-ink)"
                       size={56}
                     />
                   </div>

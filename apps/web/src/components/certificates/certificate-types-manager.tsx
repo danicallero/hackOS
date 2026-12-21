@@ -279,9 +279,9 @@ function DefinitionEditor({
     </div>
   );
   return (
-    <form onSubmit={(event) => void save(event)} className="space-y-5">
+    <form onSubmit={(event) => void save(event)} className="space-y-(--page-section-gap)">
       {error && <ContextualError message={error} />}
-      <fieldset disabled={pending} className="space-y-5">
+      <fieldset disabled={pending} className="space-y-(--page-section-gap)">
         <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
         <SegmentedControl
           label={t("language")}

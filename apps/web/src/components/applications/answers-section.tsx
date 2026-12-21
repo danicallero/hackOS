@@ -99,7 +99,7 @@ export function AnswersSection({
                     const birthYear = value as unknown;
                     if (compactView && f.kind === "birth_year" && typeof birthYear === "number") {
                       return (
-                        <div key={f.key} className="space-y-1.5">
+                        <div key={f.key} className="space-y-(--space-related)">
                           <Label htmlFor={`review-age-${f.key}`}>{t("reviewAgeLabel")}</Label>
                           <Input
                             id={`review-age-${f.key}`}

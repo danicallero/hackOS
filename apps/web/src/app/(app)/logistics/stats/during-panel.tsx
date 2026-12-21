@@ -163,7 +163,7 @@ export function DuringPanel({
   const served = data?.meals.reduce((sum, meal) => sum + meal.served, 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       <KpiStrip
         label={t("phaseDuring")}
         items={[

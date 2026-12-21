@@ -101,7 +101,7 @@ function Delivery({ announcement }: { announcement: Announcement }) {
   // docs/ui-standard.md §3: no notification leaves the cell blank.
   if (state === "none") return null;
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-(--space-related)">
       {state === "delivered" ? (
         <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
       ) : (

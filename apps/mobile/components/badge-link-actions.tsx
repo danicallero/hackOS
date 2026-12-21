@@ -92,7 +92,7 @@ export function BadgeLinkActions({
         <GlassView
           isInteractive={!disabled}
           glassEffectStyle="regular"
-          style={{ width: 50, height: 50, borderRadius: 25, overflow: "hidden" }}
+          style={{ width: 50, height: 50, borderRadius: radius.full, overflow: "hidden" }}
         >
           <MenuTriggerIcon
             icon="ellipsis"

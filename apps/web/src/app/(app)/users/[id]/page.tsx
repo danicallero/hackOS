@@ -230,7 +230,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             state={<PresenceState inside={accreditation.inside} />}
             facts={
               <KeyFacts>
-                <span key="email" className="flex items-center gap-1.5">
+                <span key="email" className="flex items-center gap-(--space-related)">
                   {user.email}
                   {!user.emailVerified && (
                     <StatusBadge tone="warning">{t("unverified")}</StatusBadge>

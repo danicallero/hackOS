@@ -81,7 +81,7 @@ const editSchema = z.object({
   mandatory: z.boolean(),
 });
 type EditValues = z.infer<typeof editSchema>;
-const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
+const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-(--page-section-gap)";
 const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners", "publish"] as const;
 /** Links to the tabs this editor used to have. */
 const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
@@ -320,7 +320,7 @@ export function EditCard({
           {tab === "content" && (
             <div>
               {generalDisabled ? (
-                <div className="space-y-8 py-6">
+                <div className="space-y-(--page-section-gap) py-6">
                   <Alert>
                     <InfoIcon aria-hidden="true" />
                     <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
@@ -335,7 +335,7 @@ export function EditCard({
               ) : (
                 <>
                   <EditorSection title={t("challengeTextsTitle")}>
-                    <div className="space-y-5">
+                    <div className="space-y-(--page-section-gap)">
                       <MultilingualInput
                         label={t("titleLabel")}
                         value={titleI18n}
@@ -378,7 +378,7 @@ export function EditCard({
                 onChange={setQuestions}
               />
               <EditorSection title={t("judgingTimingTitle")}>
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-(--page-section-gap) sm:grid-cols-2">
                   <div className="space-y-2">
                     <div className="flex items-center gap-1">
                       <p className="type-label">{t("presentationTimePerTeam")}</p>
@@ -441,7 +441,7 @@ export function EditCard({
             <div>
               {canAdmin ? (
                 <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
-                  <div className="space-y-5">
+                  <div className="space-y-(--page-section-gap)">
                     <PublicationFormFields
                       id="challenge-publication"
                       form={form}
@@ -720,7 +720,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
               challengeId={challengeId}
               excludeIds={winners.map((winner) => winner.repoId)}
               disabled={busy}
-              onSelect={(repoId) => void addWinner(repoId)}
+              onChange={(repoId) => void addWinner(repoId)}
             />
           </div>
         </div>

@@ -20,6 +20,12 @@ function buildConfig(t: Translate): Record<QueueStatus, { label: string; tone: T
   };
 }
 
+/** Label and tone of a stage; an unrecognized value shows as itself, neutral. */
+export function useQueueStage(status: QueueStatus | string): { label: string; tone: Tone } {
+  const { t } = useLocale();
+  return buildConfig(t)[status as QueueStatus] ?? { label: status, tone: "neutral" };
+}
+
 export function QueueStatusBadge({
   status,
   className,
@@ -29,12 +35,10 @@ export function QueueStatusBadge({
   status: QueueStatus | string;
   className?: string;
 }) {
-  const { t } = useLocale();
-  const config = buildConfig(t);
-  const cfg = config[status as QueueStatus] ?? { label: status, tone: "neutral" as Tone };
+  const stage = useQueueStage(status);
   return (
-    <StatusBadge tone={cfg.tone} className={className}>
-      {cfg.label}
+    <StatusBadge tone={stage.tone} className={className}>
+      {stage.label}
     </StatusBadge>
   );
 }
@@ -52,14 +56,10 @@ export function QueueStatusDot({
   tone?: Tone;
   className?: string;
 }) {
-  const { t } = useLocale();
-  const cfg = (status ? buildConfig(t)[status as QueueStatus] : undefined) ?? {
-    label: status ?? "",
-    tone: "neutral" as Tone,
-  };
+  const stage = useQueueStage(status ?? "");
   return (
-    <StatusDot tone={tone ?? cfg.tone} className={className}>
-      {label ?? cfg.label}
+    <StatusDot tone={tone ?? stage.tone} className={className}>
+      {label ?? stage.label}
     </StatusDot>
   );
 }

@@ -9,10 +9,10 @@ import { setupJudging } from "./judging-helpers";
 test("saves judging edits and displays save failures once", async ({ page }) => {
   const judging = await setupJudging(page);
   const { patches } = judging;
-  // View project is a standing option in the desk's menu.
+  // Show project details is a standing option in the desk's menu.
   const toggleViewProject = async () => {
     await page.locator(judgingAnchorSelector(JUDGING_ANCHORS.viewProject)).click();
-    await page.getByRole("menuitemcheckbox", { name: "View project", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show project details", exact: true }).click();
     await expect(page.getByRole("menu")).toHaveCount(0);
   };
   await page.goto("/judging");
@@ -23,7 +23,7 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await expect(page.getByRole("link", { name: "Demo video", exact: true })).toHaveCount(0);
   await expect(page.getByText("42", { exact: true })).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-view.png", fullPage: true });
-  // The card never shows project information; View project does.
+  // The card never shows project information; Show project details does.
   await expect(page.getByText("TypeScript, PostgreSQL", { exact: true })).toBeHidden();
   await expect(page.getByText("A project with real-time collaboration.")).toBeHidden();
   await toggleViewProject();
