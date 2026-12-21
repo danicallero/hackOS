@@ -94,7 +94,11 @@ export function SidePanelEditor({
               ))}
             <span className="heading-label min-w-0 break-words">{title}</span>
           </SheetTitle>
-          {description && <SheetDescription>{description}</SheetDescription>}
+          {description && (
+            <SheetDescription className="max-h-[4.5rem] overflow-y-auto wrap-anywhere">
+              {description}
+            </SheetDescription>
+          )}
         </SheetHeader>
         <div ref={bodyRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-5">
           {children}

@@ -7,11 +7,11 @@
 import { EVENTS } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -41,7 +41,6 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { EMPTY_PANEL, entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
-import { JudgingEmptyState } from "./judging-empty-state";
 import { type JudgingApi, useJudgingSource } from "./judging-source";
 
 /** Quiet period after the last edit before a draft is saved (H36). */
@@ -496,11 +495,7 @@ export function ReviewForm({
             <SkeletonForm fields={3} />
           </SkeletonRegion>
         ) : panel.length === 0 ? (
-          <JudgingEmptyState
-            className="flex-1"
-            icon={ListChecksIcon}
-            title={t("noJudgingCriteria")}
-          />
+          <EmptyState inline className="flex-1" title={t("noJudgingCriteria")} />
         ) : (
           <div className="space-y-5">
             <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
