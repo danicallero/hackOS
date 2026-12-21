@@ -82,7 +82,7 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
 }
 
 const DETAIL_ROW =
-  "grid gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline";
+  "grid gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline";
 
 /**
  * A planning sheet where each company keeps its rows and, once shared, reads the
