@@ -75,7 +75,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
   evaluación como obligatorios por defecto. Mientras el equipo se prepara, dejar
   «Empezar» como única acción principal.
 
-![Evaluación sin puntuar con «Enviar evaluación» activo](./audits/images/usability/judge-submit-empty.png)
+![Evaluación sin puntuar con «Enviar evaluación» activo](./images/usability/judge-submit-empty.png)
 
 <a id="p2"></a>
 
@@ -95,7 +95,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
   sin ningún destino. La frase de destinos debe nombrar solo los elegidos. Un aviso
   antiguo sin destino muestra «Sin destinatarios» en vez de «En directo».
 
-![Aviso en directo y sin enviar](./audits/images/usability/announcement-live-unsent.png)
+![Aviso en directo y sin enviar](./images/usability/announcement-live-unsent.png)
 
 <a id="p3"></a>
 
@@ -113,7 +113,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
   pausa» y un botón principal «Reanudar», con `JudgingEmptyState`. El botón de la
   barra lleva texto mientras la sala está en pausa.
 
-![Sala en pausa sin indicarlo](./audits/images/usability/judge-room-paused.png)
+![Sala en pausa sin indicarlo](./images/usability/judge-room-paused.png)
 
 <a id="p4"></a>
 
@@ -136,9 +136,9 @@ tarea y preguntas abiertas que no mencionaban el problema.
   las filas del Programa. La cuenta atrás dice qué termina. Los datos ya existen en
   Mis solicitudes, Mis proyectos y Programa.
 
-![Inicio de una participante con el equipo en la puerta de la sala](./audits/images/usability/home-participant.png)
+![Inicio de una participante con el equipo en la puerta de la sala](./images/usability/home-participant.png)
 
-![Inicio de alguien que acaba de crear la cuenta](./audits/images/usability/home-applicant.png)
+![Inicio de alguien que acaba de crear la cuenta](./images/usability/home-applicant.png)
 
 <a id="p5"></a>
 
@@ -156,7 +156,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
   solicitudes», con el botón que lleva a Mentoría. Mostrar el texto de «Tu
   solicitud» solo a quien la hizo.
 
-![Detalle de una petición visto por una mentora](./audits/images/usability/mentor-request.png)
+![Detalle de una petición visto por una mentora](./images/usability/mentor-request.png)
 
 <a id="p6"></a>
 
@@ -174,9 +174,9 @@ tarea y preguntas abiertas que no mencionaban el problema.
   principal con texto y recuento: «Comunicar oleada 1 (12)». Ocultar las oleadas
   mientras solo haya una.
 
-![Ficha con el menú de decisión abierto](./audits/images/usability/application-decide.png)
+![Ficha con el menú de decisión abierto](./images/usability/application-decide.png)
 
-![Bandeja de salida](./audits/images/usability/application-outbox.png)
+![Bandeja de salida](./images/usability/application-outbox.png)
 
 ## 3. Prioridad media
 
@@ -191,7 +191,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Propuesta:** «Mi sala», «Colas» y «Resultados», con el mismo nombre en el menú y
   en el título de la página. Necesita decisión ([§5](#5-decisiones-pendientes)).
 
-![Menú de evaluación abierto](./audits/images/usability/queue-overview.png)
+![Menú de evaluación abierto](./images/usability/queue-overview.png)
 
 <a id="p8"></a>
 
@@ -203,7 +203,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Propuesta:** con una sola empresa, llamar al destino «Mi empresa» y no mostrar el
   enlace de vuelta. Con varias, todo queda como está.
 
-![Ficha de empresa vista por su representante](./audits/images/usability/sponsor-company.png)
+![Ficha de empresa vista por su representante](./images/usability/sponsor-company.png)
 
 <a id="p9"></a>
 
@@ -217,7 +217,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Propuesta:** usar la descripción actual como título, traducir los grupos con los
   nombres del menú y mostrar primero lo que el rol tiene permitido.
 
-![Permisos de un rol](./audits/images/usability/permissions.png)
+![Permisos de un rol](./images/usability/permissions.png)
 
 <a id="p10"></a>
 
@@ -235,9 +235,9 @@ tarea y preguntas abiertas que no mencionaban el problema.
   `DESIGN.md` §10: acreditación, mentor, punto de ayuda, asistencia. Reservar
   «solicitud» para la plaza y usar «petición» para la ayuda.
 
-![Tarjeta de acreditación en la Cartera](./audits/images/usability/wallet-badge.png)
+![Tarjeta de acreditación en la Cartera](./images/usability/wallet-badge.png)
 
-![Formulario para pedir ayuda](./audits/images/usability/help-request.png)
+![Formulario para pedir ayuda](./images/usability/help-request.png)
 
 <a id="p11"></a>
 
@@ -272,7 +272,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Propuesta:** indicar la fecha de apertura si existe. Si no la hay, quitar el
   destino del menú para quien todavía no tiene plaza.
 
-![Proyectos para quien aún no tiene plaza](./audits/images/usability/applicant-projects.png)
+![Proyectos para quien aún no tiene plaza](./images/usability/applicant-projects.png)
 
 <a id="p14"></a>
 
@@ -285,7 +285,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Propuesta:** mostrar lo publicado como texto, no como campos desactivados, y usar
   `Alert` con la forma de pedir el cambio. Activar «Guardar» solo si hay cambios.
 
-![Reto publicado visto por la empresa](./audits/images/usability/sponsor-challenge-frozen.png)
+![Reto publicado visto por la empresa](./images/usability/sponsor-challenge-frozen.png)
 
 <a id="p15"></a>
 
@@ -295,7 +295,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Qué confunde:** nada dice que sea para añadir jueces.
 - **Propuesta:** «Añadir juez» y etiqueta «Juez» en la fila.
 
-![Miembros de una empresa](./audits/images/usability/sponsor-members.png)
+![Miembros de una empresa](./images/usability/sponsor-members.png)
 
 <a id="p16"></a>
 
@@ -307,7 +307,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Propuesta:** etiqueta en el idioma activo y, debajo, el tipo y la obligatoriedad,
   como ya hace el formulario de proyectos.
 
-![Panel de evaluación de un reto](./audits/images/usability/sponsor-judging-panel.png)
+![Panel de evaluación de un reto](./images/usability/sponsor-judging-panel.png)
 
 <a id="p17"></a>
 
@@ -320,7 +320,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 - **Propuesta:** con permiso, un enlace directo al programa; sin él, «Pide a la
   organización que active el registro». Sin actividad elegida, ocultar los recuentos.
 
-![Actividades para el voluntariado](./audits/images/usability/volunteer-activities.png)
+![Actividades para el voluntariado](./images/usability/volunteer-activities.png)
 
 ## 4. Prioridad baja
 
@@ -332,7 +332,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 «Registrar entrada» y, al lado, «Escaneo en puerta» es la entrada de verdad. Usar
 «Asignar acreditación» en el botón.
 
-![Asignación de acreditación](./audits/images/usability/accreditation.png)
+![Asignación de acreditación](./images/usability/accreditation.png)
 
 <a id="p19"></a>
 
@@ -342,7 +342,7 @@ tarea y preguntas abiertas que no mencionaban el problema.
 si abre ya o nunca. Usar `nullOption` de `DateTimeInput`, como en las fechas de los
 formularios de solicitud.
 
-![Plazos de proyectos](./audits/images/usability/project-phases.png)
+![Plazos de proyectos](./images/usability/project-phases.png)
 
 <a id="p20"></a>
 
@@ -352,7 +352,7 @@ formularios de solicitud.
 siguiente equipo que entre». Decir «Has evaluado a todos los equipos» y enlazar a los
 resultados si la persona puede verlos.
 
-![Cola terminada](./audits/images/usability/judge-queue-done.png)
+![Cola terminada](./images/usability/judge-queue-done.png)
 
 <a id="p21"></a>
 
@@ -361,7 +361,7 @@ resultados si la persona puede verlos.
 `/judging` a 390 px. H36. **S**. El botón flotante del menú queda encima de la esquina
 del selector. Reservar su hueco, como hace `PageHeader` en las demás páginas.
 
-![Sala en el móvil](./audits/images/usability/judge-mobile.png)
+![Sala en el móvil](./images/usability/judge-mobile.png)
 
 <a id="p22"></a>
 
@@ -378,7 +378,7 @@ invitar, mostrar «Invitar usuario» como acción principal.
 botones de subir. La ficha de la empresa ya lo resuelve con vista previa, «Subir
 logo» y «Usar una URL»: reutilizar ese control.
 
-![Alta de empresa](./audits/images/usability/enterprise-new.png)
+![Alta de empresa](./images/usability/enterprise-new.png)
 
 <a id="p24"></a>
 

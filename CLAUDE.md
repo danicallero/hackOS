@@ -4,7 +4,7 @@
 > writing code. This file contains the conventions themselves.
 
 Hackathon management platform: one API replacing four legacy tools. **Functional
-source of truth: `plan/historias-hackos.md`** (user stories H1-H67; H6 retired). If docs
+source of truth: `plan/historias-hackos.md`** (user stories H1-H75; H6 retired). If docs
 conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.md`.
 
 ## Layout
@@ -71,8 +71,9 @@ tokens and `apps/web/src/lib/brand-artwork.ts`, never hard-coded files.
 
 ## Reflections are a required check
 
-Before changing code, docs, tests, or configuration, read the entire
-`.claude/reflections/lessons.md`. Compare the intended change with every
+Before changing code, docs, tests, or configuration, read all of
+`.claude/reflections/lessons.md`, plus `lessons-web.md` before touching `apps/web`
+and `lessons-mobile.md` before touching `apps/mobile`. Compare the intended change with every
 applicable active lesson before editing, then re-check the actual diff against
 those lessons after substantial edits and before validation or commit/PR. Apply
 each lesson's validation steps when they fit the change; if a lesson conflicts
@@ -100,7 +101,8 @@ check in the work process for the whole task, not only at startup.
   `03xx` projects · `04xx` queue/judging · `05xx` logistics ·
   `06xx` notifications · `07xx` sponsors/content · `08xx` roles/permissions
   (H8 rework replacing the capability-group model — see
-  `apps/api/src/lib/capabilities.ts`) · `09xx` help desk (H61-H67) · `10xx` editions (multi-edition, `docs/multi-edition-plan.md`).
+  `apps/api/src/lib/capabilities.ts`) · `09xx` help desk (H61-H67) · `10xx` editions (multi-edition, `docs/multi-edition-plan.md`) and the
+  sponsor and RSVP work built on them.
 - Document schema deltas vs `plan/schema-boceto.dbml` with a `DELTA(Hxx)`
   comment in the migration.
 - Tables with `updated_at` need the `set_updated_at` trigger (see 0001).
@@ -142,10 +144,10 @@ everything configurable comes from `src/config.ts` (zod-validated env).
 
 ## Pull requests and merges
 
-- **An implementation or issue-fix request includes its draft PR.** After the
-  change is validated, open the PR without waiting to be asked ("PR" alone
-  means open it now) and report the URL; skip it only when the user asked for
-  local-only work.
+- **An implementation or issue-fix request includes its draft PR.** Open it as
+  soon as there is a first commit, without waiting to be asked, so parallel work
+  can see it; say in the body what is still unchecked, and report the URL. Skip
+  it only when the user asked for local-only work.
 - **Open every pull request as a draft** (`gh pr create --draft` or the
   GitHub UI). Mark it ready for review only when the change is ready for the
   full CI matrix; draft updates intentionally run only lightweight checks.

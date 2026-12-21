@@ -10,7 +10,7 @@ import { invalidateSharedCache } from "./shared-cache.js";
 import { valkey, valkeySub } from "./valkey.js";
 
 /**
- * SSE hub (plan/03 Fase 0 contract, H41-H42). Publishers call `broadcast`;
+ * SSE hub (H41-H42). Publishers call `broadcast`;
  * every API instance relays via Valkey pub/sub (`sse:<namespace>:<topic>`) to its local
  * connections, so TVs and panels can hit any instance behind a balancer.
  *

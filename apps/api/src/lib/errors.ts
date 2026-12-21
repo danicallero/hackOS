@@ -3,7 +3,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { MAINTENANCE_CODE, MAINTENANCE_STATUS } from "@hackos/shared/maintenance";
 
 /**
- * Explicit business-error model (plan/02: "estados de error explícitos, sin
+ * Explicit business-error model ("estados de error explícitos, sin
  * silencios"). Route handlers throw AppError subclasses; the global error
  * handler in app.ts maps them to a stable JSON shape:
  *

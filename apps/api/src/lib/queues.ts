@@ -5,7 +5,7 @@ import { captureError } from "./logging.js";
 import { jobFailures } from "./metrics.js";
 
 /**
- * BullMQ scaffolding (plan/01: API = Fastify + BullMQ over Valkey).
+ * BullMQ scaffolding.
  *
  * Modules declare queues + processors via `registerWorker`. In dev/test the
  * API process runs them inline (config.workersInline); in production the

@@ -6,7 +6,7 @@ humans and agents: every section opens with a one-line summary, tokens carry
 their intent and boundaries (not just values), and components come with the
 decision logic for when to use them.
 
-Product behavior stays owned by `plan/historias-hackos.md` (H1–H59). This doc
+Product behavior stays owned by `plan/historias-hackos.md` (H1–H75). This doc
 owns *how things look, read, and feel*.
 
 ## Product brief
@@ -41,7 +41,7 @@ capabilities add tools, they never switch identities.
 | [13. Definition of done](#13-definition-of-done-for-ui-work) | The checklist every UI change must pass |
 | [14. Implementation hotspots](#14-implementation-hotspots) | File map for every concern above |
 | [15. Don'ts](#15-donts) | The short list of things this system never does |
-| [16. History](#16-history) | Where this doc came from |
+| [16. Schedule, inbox, account](#16-schedule-inbox-and-account-composition) | Category colours, sibling-route navigation, wallet on wide screens |
 
 ## 1. Principles
 
@@ -1663,7 +1663,9 @@ architecture: [`mobile.md`](./mobile.md).**
   solid fill or hard clip, and no native bar added just to get a background. If
   the strength or reach is off, tune its height; do not swap the technique.
   Android paints the page color instead. Native large-title bars keep UIKit's
-  own scroll edge effect.
+  own scroll edge effect. A screen with a native transparent header uses iOS 26's
+  soft scroll edge instead (`ScrollEdge` in `components/scroll-edge.tsx`,
+  `fixedScrollHeaderOptions`) and draws no band of its own.
   Android has no live blur there: pass the page's wash as `backdrop` so the band
   matches the page, and never give a content page an opaque header bar.
   The profile page (`ProfilePage`) has no native bar to take the system edge, so its band is
@@ -2139,17 +2141,7 @@ The system never does these. Treat a diff that introduces one as a bug:
 11. No UI that makes a locally queued scan look server-confirmed, or an
     internal decision look communicated.
 
-## 16. History
-
-This document absorbs the former `design-system-migration.md`, the UX/UI
-audit, and its agent launch guide, delivered through the UX audit epic
-([#197](https://github.com/danicallero/hackOS/issues/197), issues #185–#196):
-shared tokens/surfaces/hierarchy (#185), accessible data and error states
-(#186), capability-based workspaces (#187), identity/application continuity
-(#188–#189), queue/judging states (#190), scanner sync truth (#191), the
-sponsor/programme/statistics/settings workspaces (#192–#195), and the
-copy/localization sweep (#196). The audit narrative and per-issue sequencing
-live in those GitHub issues; the durable rules all live here.
+## 16. Schedule, inbox and account composition
 
 Web schedule categories use dedicated `--schedule-*` tokens, never operational status
 colors: activity slate, meals green, workshops purple, talks blue, ceremonies gold,

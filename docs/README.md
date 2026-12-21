@@ -2,7 +2,7 @@
 
 Living documentation for how the current code implements the product. The
 normative functional source of truth remains `plan/historias-hackos.md`
-(stories H1–H74) and `plan/07-datos-relevantes-ers.md` (hard invariants);
+(stories H1–H75) and `plan/07-datos-relevantes-ers.md` (hard invariants);
 this folder explains *how* the code implements the relevant slices. If a doc
 here disagrees with `plan/`, the plan wins and the doc (or the code) is the bug.
 
@@ -38,7 +38,6 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 | [Database schema](./database-schema.md) | Generated ERD and the migration identity/checksum rules |
 | [Design system, UI & UX](./DESIGN.md) | Tokens, colour, type, brand, accessibility and copy rules for every surface |
 | [Web UI standard](./ui-standard.md) | The web component contract: page types, sizes, components, action intention, motion, enforced bans |
-| [UI audit](./ui-audit.md) | Open deviations from the design rules, with their status |
 | [Navigation](./navigation.md) | Capability-to-workspace mapping on web and tabs on mobile |
 | [Test coverage and execution](./testing.md) | Suite inventory, coverage map and runtime policy |
 | [UI testing](./ui-testing.md) | Browser and native UI tests, selectors, and screenshots on UI PRs |
@@ -128,7 +127,3 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Observability and incidents](./observability.md) | Alerts and their runbooks, public probe, error logs, fault drills, launch checklist |
 | [Production capacity](./production-capacity.md) | The 500-connection model, RAM ceilings, Grafana signals |
 | [Big-event readiness](./big-event-readiness.md) | Pre-event checklist for ~600 concurrent identities |
-
-### Historical
-
-Closed audits and task plans, not required reading: [`audits/README.md`](./audits/README.md).
