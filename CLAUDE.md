@@ -67,6 +67,13 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
     list, and follow `docs/design-web.md` § Lists that open. Any change to an overlay
     primitive runs `e2e/browser/overlay-lists.spec.ts`.
 
+12. **A reported defect is a class, not a spot.** Before fixing, search web,
+    mobile and API for the same failure. Fix it in the shared component or hook,
+    fix every other occurrence in the same change, and add what stops it coming
+    back: a test or lint check, or a rule in the owning doc when neither can
+    express it. Report what you searched and what you found. Only the user
+    narrows a fix to one place.
+
 ## Brand assets are not open-licensed
 
 The code is AGPL, but the HackUDC/GPUL brand and artwork (logos, hexagon,
