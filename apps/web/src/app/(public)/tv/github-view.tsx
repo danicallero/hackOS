@@ -33,7 +33,7 @@ const TAPE_ITEM_EM = 16;
 const TAPE_MIN_ITEMS = 10;
 const RULE = "border-(--brand-ink)";
 /** One grid for the labels and every row, so each figure sits under its label. */
-const BOARD_COLUMNS = "grid-cols-[3em_minmax(0,1fr)_12em_8em_7em]";
+const BOARD_COLUMNS = "grid-cols-[3em_minmax(0,1fr)_10em_7em_6em_7em]";
 const BOARD_ROW = cn("grid items-center gap-x-[1.2em] px-[1.5em]", BOARD_COLUMNS);
 const LABEL = "text-[1.4em] font-semibold tracking-[0.08em] whitespace-nowrap uppercase";
 
@@ -139,7 +139,7 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   const leader = shown[1]?.rank === 1 ? -1 : 0;
   return (
     <>
-      <BoardHeader title={title} labels={["12 h", t("githubCommits"), "1 h"]} />
+      <BoardHeader title={title} labels={["12 h", t("githubCommits"), "PRs", "1 h"]} />
       <ol
         className="grid min-h-0 flex-1 content-start"
         style={{
@@ -179,6 +179,10 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
               <FixedDigits
                 text={String(row.commits)}
                 className="font-display justify-self-end text-[3.2em] font-bold"
+              />
+              <FixedDigits
+                text={String(row.pullRequests)}
+                className="font-display justify-self-end text-[2.2em] font-bold"
               />
               <Chip
                 delta={row.delta}
@@ -416,7 +420,7 @@ function challengeRows(challenges: GithubChallenge[]): TickerRow[] {
     name: challenge.title,
     series: challenge.series,
     commits: challenge.commits,
-    pullRequests: 0,
+    pullRequests: challenge.pullRequests,
     merged: 0,
     delta: challenge.delta,
   }));
@@ -471,11 +475,13 @@ function MoversBlock({
   rows: GithubProject[];
   tone: "yellow" | "red";
 }) {
-  if (rows.length === 0) return null;
   return (
     <TvBlock tone={tone} className={cn("shrink-0 border-b-[0.14em]", RULE)}>
       <h2 className={cn(LABEL, "px-[1.5em] pt-[0.8em] pb-[0.2em]")}>{title}</h2>
       <ol className="px-[1.5em] pb-[0.6em]">
+        {rows.length === 0 && (
+          <li className="font-display py-[0.4em] text-[1.9em] font-bold opacity-70">=</li>
+        )}
         {rows.map((row) => (
           <li
             key={row.name}

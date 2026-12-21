@@ -251,6 +251,7 @@ export interface GithubChallenge {
   title: string;
   projects: number;
   commits: number;
+  pullRequests: number;
   series: number[];
   delta: number;
 }

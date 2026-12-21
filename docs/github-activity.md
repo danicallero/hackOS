@@ -116,7 +116,8 @@ Each project row also carries `series` (commits per hour for the last 12 hours,
 oldest first) and `delta` (commits in the last hour minus the hour before),
 which the stock-board view draws as a trend line and a change arrow. `challenges`
 (up to 8, from `project_challenges`) carry their project count, commits and the
-same `series` and `delta`; a project in several challenges counts in each.
+same `series` and `delta`; a project in several challenges counts in each, and mandatory challenges (the
+ones for everyone) are left out of the ranking.
 Fixture projects are excluded. Select it on `/tv/control` as **GitHub activity**.
 
 `GET /api/tv/pulse` (same access and cache) feeds the pulse view: `totals`

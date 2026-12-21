@@ -460,6 +460,7 @@ export interface ChallengeLeaderboardRow {
   title: string;
   projects: number;
   commits: number;
+  pullRequests: number;
   series: number[];
   delta: number;
 }
@@ -538,13 +539,15 @@ export async function leaderboard() {
     series.set(row.name, line);
   }
   const challengeScope =
-    "ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
+    "ch.mandatory = false AND ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
   const challengeRows = await pool.query(
-    `SELECT ch.id, ch.title, count(DISTINCT pc.repo_id)::int AS projects, count(c.sha)::int AS commits
+    `SELECT ch.id, ch.title, count(DISTINCT pc.repo_id)::int AS projects, count(DISTINCT (c.repo_id, c.sha))::int AS commits,
+            count(DISTINCT (p.repo_id, p.number))::int AS "pullRequests"
        FROM project_challenges pc
        JOIN challenges ch ON ch.id = pc.challenge_id
        JOIN repos r ON r.id = pc.repo_id
        LEFT JOIN github_commits c ON c.repo_id = r.id AND ${inWindow("c.committed_at")}
+       LEFT JOIN github_pull_requests p ON p.repo_id = r.id AND ${inWindow("p.opened_at")}
       WHERE ${challengeScope}
       GROUP BY ch.id, ch.title ORDER BY commits DESC, ch.title LIMIT ${TOP_CHALLENGES}`,
     window,
