@@ -274,7 +274,7 @@ function PositionsBoard({
           </svg>
         </div>
         <ol
-          className="grid w-[15em] shrink-0 pl-[1.5em]"
+          className="grid w-[19em] shrink-0 pl-[1.5em]"
           style={{ gridTemplateRows: `repeat(${count}, minmax(0, 1fr))` }}
         >
           {ordered.map((line) => (
