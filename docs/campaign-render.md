@@ -11,7 +11,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | Blocks any template can draw: today `qr.ts`, a QR code generated from the request |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, and `text-fit.ts`, which measures text and shrinks it to its block |
 | `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` is the first campaign piece, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -72,12 +72,12 @@ poster's own ink, `#141244`, and sky gradient. One template covers every registr
 | Field | Max | Shown as |
 |---|---|---|
 | `headline` (required) | 40 | Arvo capitals in the bubble, at the poster's size; shrunk until it takes two lines and no word is cut |
-| `edition` | 20 | Red tag beside the lockup |
+| `edition` | 20 | Red tag beside the lockup, shrunk to end in the safe zone |
 | `lead` | 120 | Paragraph under the bubble; in 16:9 a long one shrinks to keep two lines |
 | `place`, `people`, `dates`, `duration` | 36, 20, 28, 20 | Facts with a map, people, calendar and clock icon, read across in two columns; a closing `(…)` is set smaller, as «(UDC)», and a long one shrinks all four to fit its column |
-| `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address |
+| `infoLabel`, `cta` | 24, 24 | The navy address card: a small label and the web address, shrunk to end before the stamp; without a web address the label takes its place |
 | `qr` | 120 | What the QR code opens; without it, the web address with `https://` added. With neither, the QR card and the shrimp are left out |
-| `stamp` | 24 | The round stamp on the address card; its first word small and the rest large |
+| `stamp` | 24 | The round stamp on the address card; its first word small and the rest large, on one row or two, shrunk to stay inside its ring |
 | `organizer`, `partners` | 16, 16 | The labels over GPUL and over UDC and AMTEGA |
 
 A field over its maximum is refused before the engine starts, like an unknown one; a field
@@ -116,6 +116,15 @@ with the same error correction (Q), so a worn print or a sticker over a corner s
   web address with `https://` added when it has no scheme. A template that draws a QR code
   lists `qr` among its fields and leaves the code out when this returns null.
 - Text from 1 to 300 characters; a template sets a lower maximum when its code is small.
+
+### Text fit (`src/blocks/text-fit.ts`)
+
+A template returns its HTML without a browser, so it measures text with the advances of the
+brand fonts (Arvo bold; Inter 400, 600 and 700), kept as a table in the file. `fitSize` gives
+the size at which a text fits one line, `fitLines` at which it fits several without cutting a
+word, and `wrappedLines` how many it takes. Accents add no width, kerning is ignored and an
+unknown character counts as a full em, so a measure is never short. Any text with a maximum
+length needs one of them, or room for its widest letters.
 
 ## Running it
 

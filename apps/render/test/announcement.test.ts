@@ -4,11 +4,13 @@ import {
   type CampaignFormatId,
 } from "@hackos/shared/campaign-render";
 import { describe, expect, it } from "vitest";
+import { textWidth } from "../src/blocks/text-fit.js";
 import { HACKUDC_2027 } from "../src/brand/hackudc-2027.js";
 import { BrandStage } from "../src/brand/library.js";
 import {
   announcementTemplate,
   type Box,
+  fitStamp,
   headlineSize,
   type PosterLayout,
   posterLayout,
@@ -131,12 +133,7 @@ describe("announcement template", () => {
       place: "x".repeat(36),
       people: "x".repeat(20),
     });
-    // The place ends before the second column's icon, and the lead before the facts.
-    expect(layout.facts.size * 36 * 0.55 + 54).toBeLessThan(
-      layout.facts.columns === 2 ? 555 : layout.facts.width + 1,
-    );
-    const leadLines = Math.ceil((120 * layout.lead.size * 0.5) / layout.lead.width);
-    expect(layout.lead.top + leadLines * 41).toBeLessThan(layout.facts.top);
+    expect(layout.lead.top + layout.lead.height).toBeLessThanOrEqual(layout.facts.top);
     expect(layout.headline.lines).toBeLessThanOrEqual(2);
     expect(layout.headline.size * layout.headline.lines * 1.07).toBeLessThan(layout.bubble.height);
     for (const box of textBlocks(layout)) expect(inside(box, layout.safe)).toBe(true);
@@ -145,6 +142,66 @@ describe("announcement template", () => {
     }
     expect(overlap(layout.frame, layout.footer)).toBe(false);
     expect(layout.qr.width * layout.scale).toBeGreaterThan(290);
+  });
+
+  it.each(CAMPAIGN_FORMAT_IDS)("ends the edition tag of %s in the safe zone", (formatId) => {
+    for (const edition of ["Quinta edición 2027", "WWWWWWWWWWWWWWWWWWWW"]) {
+      const { tag, safe, badge } = layoutOf(formatId, { ...fields, edition });
+      expect(inside(tag, safe)).toBe(true);
+      expect(overlap(tag, badge)).toBe(false);
+      const text = textWidth("interBold", edition.toUpperCase(), 0.01) * tag.size;
+      expect(text + 84).toBeLessThanOrEqual(tag.width + 0.5);
+    }
+  });
+
+  it.each(CAMPAIGN_FORMAT_IDS)("ends the web address of %s before the stamp", (formatId) => {
+    const cta = "hackudc.gpul.org/inscrib";
+    const { html } = compose(formatId, { ...fields, cta });
+    const { pill, stamp } = layoutOf(formatId, { ...fields, cta });
+    const size = Number(/id="cta" style="font-size:(\d+)px"/.exec(html)?.[1]);
+    const end = pill.left + 28 + textWidth("interBold", cta) * size;
+    expect(size).toBeGreaterThan(20);
+    expect(end).toBeLessThan(stamp.x - stamp.r);
+  });
+
+  it.each([
+    "Rexístrate agora",
+    "Últimas prazas libres",
+    "Agora",
+    "Inscricións abertas xa",
+    "WWWWWWWWWWWWWWWWWWWWWWWW",
+  ])("keeps the stamp text «%s» inside its ring", (text) => {
+    const { small, large } = fitStamp(text);
+    const rows = [
+      ...(small ? [{ ...small, height: small.size * 1.1, spacing: 0.04 }] : []),
+      ...large.rows.map((row) => ({ text: row, size: large.size, height: large.size, spacing: 0 })),
+    ];
+    let y = -rows.reduce((sum, row) => sum + row.height, 0) / 2;
+    for (const row of rows) {
+      const edge = Math.abs(y + row.height / 2) + row.size * 0.36;
+      const half = (textWidth("interBold", row.text, row.spacing) * row.size) / 2;
+      expect(Math.hypot(half, edge)).toBeLessThan(64);
+      y += row.height;
+    }
+    expect(rows.map((row) => row.text).join(" ")).toBe(text.toUpperCase());
+  });
+
+  it("draws the stamp and the small label without a web address", () => {
+    const { cta: _, ...rest } = fields;
+    const { html } = compose("story", { ...rest, qr: "https://hackudc.com" });
+    expect(html).toContain('id="stamp"');
+    expect(html).toMatch(/id="cta"[^>]*>Máis info en:</);
+    expect(html).toContain('id="qr"');
+  });
+
+  it("asks only for the font weights the library loads", () => {
+    const { html } = compose("screen");
+    const asked = [...html.matchAll(/font: (\d00) /g)].map((match) => match[1]);
+    const loaded = new Set(
+      [...html.matchAll(/font-weight: (\d00); src/g)].map((match) => match[1]),
+    );
+    expect(asked.length).toBeGreaterThan(5);
+    for (const weight of asked) expect(loaded).toContain(weight);
   });
 
   it("docks the square's QR code on the frame's edge, beside the text", () => {
@@ -163,7 +220,7 @@ describe("announcement template", () => {
   });
 
   it("sets the headline at the poster's size and shrinks it for a long word", () => {
-    expect(headlineSize("¡INSCRIPCIONES ABIERTAS!", 780)).toBe(87);
+    expect(headlineSize("¡INSCRIPCIONES ABIERTAS!", 780)).toBe(88);
     expect(headlineSize("HackUDC", 780)).toBe(90);
     expect(headlineSize("SUPERCALIFRAGILISTIC", 780)).toBeLessThan(65);
   });
@@ -191,7 +248,7 @@ describe("announcement template", () => {
   it("sets a closing parenthesis smaller and the stamp's first word small", () => {
     const { html } = compose("screen");
     expect(html).toContain("Facultade Informática <small>(UDC)</small>");
-    expect(html).toContain("<small>Rexístrate</small><b>agora</b>");
+    expect(html).toMatch(/<small [^>]*>REXÍSTRATE<\/small><b [^>]*>AGORA<\/b>/);
   });
 
   it("shows each fact it was given with its icon, and only those", () => {

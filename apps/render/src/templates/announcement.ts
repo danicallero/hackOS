@@ -1,5 +1,6 @@
 import type { CampaignFormat } from "@hackos/shared/campaign-render";
 import { qrSvg, qrTarget } from "../blocks/qr.js";
+import { fitLines, fitSize, textWidth, wrappedLines } from "../blocks/text-fit.js";
 import type { BrandAsset, BrandLibrary, BrandStage } from "../brand/library.js";
 import { type CampaignTemplate, escapeHtml, type TemplateInput } from "./template.js";
 
@@ -88,6 +89,8 @@ export interface PosterLayout {
   /** The format's safe zone, in design units. */
   safe: Box;
   lockup: Box;
+  /** The edition tag beside the lockup; no wider than its text. */
+  tag: Box & { size: number };
   frame: Box;
   bubble: Box;
   headline: { size: number; lines: number };
@@ -126,62 +129,60 @@ const SHRIMP = { width: 210, height: 117 };
 const BADGE_WIDTH = 100;
 const BADGE_RATIO = 688 / 392.79;
 
-/** About how wide a character is, as a share of the font size, to estimate line counts. */
-const ARVO_CAPS = 0.64;
-const ARVO_WIDTH = 0.55;
-const INTER_WIDTH = 0.5;
-/** How full a wrapped line gets before its next word moves down. */
-const LINE_FILL = 0.94;
 /** A fact's icon and the gap after it. */
 const FACT_ICON = 54;
 
-const lineCount = (chars: number, size: number, charWidth: number, width: number) =>
-  Math.max(1, Math.ceil((chars * size * charWidth) / width));
+/** The edition tag: its notched ends, its text and the space between the letters. */
+const TAG = { height: 56, padding: 84, size: 34, letterSpacing: 0.01 };
+/** The address card's padding, and what it keeps clear before the stamp's edge. */
+const PILL_PADDING = 28;
+const STAMP_GAP = 8;
+const CTA_SIZE = 38;
+const INFO_SIZE = 21;
+const LABEL_SIZE = 19;
 
-/** As on the poster: the bubble holds two lines. */
-const HEADLINE_LINES = 2;
+/** As on the poster: the bubble and the 16:9 lead hold two lines. */
+const TWO_LINES = 2;
 
 /** The headline's size: the poster's, shrunk until it takes two lines and no word is cut. */
-export function headlineSize(headline: string, lineWidth: number): number {
-  const longest = Math.max(1, ...headline.split(/\s+/).map((word) => word.length));
-  let size = Math.min(HEADLINE_SIZE, Math.floor(lineWidth / (longest * ARVO_CAPS)));
-  while (size > 1 && headlineLines(headline, size, lineWidth) > HEADLINE_LINES) size -= 1;
-  return size;
+export const headlineSize = (headline: string, lineWidth: number): number =>
+  fitLines("arvoBold", headline.toUpperCase(), {
+    max: HEADLINE_SIZE,
+    room: lineWidth,
+    lines: TWO_LINES,
+  });
+
+/** The edition tag, shrunk to end before `right`. */
+function editionTag(edition: string | undefined, lockup: Box, right: number) {
+  const left = lockup.left + lockup.width + TAG_GAP;
+  const text = (edition ?? "").toUpperCase();
+  const { letterSpacing } = TAG;
+  const size = fitSize("interBold", text, {
+    max: TAG.size,
+    room: right - left - TAG.padding,
+    letterSpacing,
+  });
+  const width = edition ? TAG.padding + size * textWidth("interBold", text, letterSpacing) : 0;
+  return { left, top: lockup.top + 38, width, height: TAG.height, size };
 }
 
 /** The headline's line width inside a bubble: the bubble less its sparkles. */
 const headlineWidth = (bubbleWidth: number) => bubbleWidth - 260;
 
-function headlineLines(headline: string, size: number, width: number): number {
-  const words = headline.split(/\s+/).filter(Boolean);
-  let lines = 1;
-  let used = 0;
-  for (const word of words) {
-    const span = (word.length + (used > 0 ? 1 : 0)) * size * ARVO_CAPS;
-    if (used > 0 && used + span > width) {
-      lines += 1;
-      used = word.length * size * ARVO_CAPS;
-    } else {
-      used += span;
-    }
-  }
-  return lines;
-}
+const headlineLines = (headline: string, size: number, room: number) =>
+  wrappedLines("arvoBold", headline.toUpperCase(), { size, room });
 
 /** The poster's lead takes two lines: its size, less for a longer text. */
-const posterLeadSize = (lead: string, width: number) =>
-  Math.min(
-    LEAD_SIZE,
-    Math.floor((2 * width * LINE_FILL) / (Math.max(1, lead.length) * INTER_WIDTH)),
-  );
+const posterLeadSize = (lead: string, room: number) =>
+  fitLines("interRegular", lead, { max: LEAD_SIZE, room, lines: TWO_LINES });
 
 /** The facts' size: the poster's, shrunk until the longest one fits its column. */
 export function factSize(fields: Record<string, string>, columns: 1 | 2, width: number): number {
-  const given = FACTS.map((name) => fields[name]).filter((value) => value);
+  const given = FACTS.map((name) => fields[name]).filter((value) => value !== undefined);
   const sizes = given.map((value, index) => {
     const first = index % columns === 0;
     const column = columns === 1 ? width : first ? FACT_COLUMN - 20 : width - FACT_COLUMN;
-    return Math.floor((column - FACT_ICON) / ((value?.length ?? 1) * ARVO_WIDTH));
+    return fitSize("arvoBold", value, { max: FACT_SIZE, room: column - FACT_ICON });
   });
   return Math.min(FACT_SIZE, ...sizes);
 }
@@ -190,8 +191,11 @@ export function factSize(fields: Record<string, string>, columns: 1 | 2, width: 
 function posterBlocks(fields: Record<string, string>) {
   const size = headlineSize(fields.headline ?? "", headlineWidth(1040));
   const lines = headlineLines(fields.headline ?? "", size, headlineWidth(1040));
+  const lockup = { left: 140, top: 44, ...LOCKUP };
   return {
-    lockup: { left: 140, top: 44, ...LOCKUP },
+    lockup,
+    // It ends before the shrimp on the QR card.
+    tag: editionTag(fields.edition, lockup, 1300),
     frame: { left: 82, top: 112, width: 1146, height: 685 },
     bubble: { left: 110, top: 200, width: 1040, height: 280 },
     headline: { size, lines },
@@ -249,9 +253,10 @@ function stackBlocks(
     height: BADGE_WIDTH * BADGE_RATIO,
   };
   // The badge hangs from the top edge; the lockup row moves under it when they would meet.
-  const tagEnd = left + 58 + LOCKUP.width + TAG_GAP + tagWidth(fields.edition);
-  const clear = tagEnd < badge.left - 12 || safe.top >= badge.height + 12;
+  const tagEnd = editionTag(fields.edition, { left: left + 58, top: 0, ...LOCKUP }, right);
+  const clear = tagEnd.left + tagEnd.width < badge.left - 12 || safe.top >= badge.height + 12;
   const lockup = { left: left + 58, top: clear ? safe.top : badge.height + 12, ...LOCKUP };
+  const tag = editionTag(fields.edition, lockup, right);
   const bubbleWidth = frameWidth - 56;
   const size = headlineSize(fields.headline ?? "", headlineWidth(bubbleWidth));
   const lines = headlineLines(fields.headline ?? "", size, headlineWidth(bubbleWidth));
@@ -273,27 +278,27 @@ function stackBlocks(
     width: dockedSide,
     height: dockedHeight,
   };
-  const textWidth = dock ? dockedQr.left - 40 - (left + 58) : inner;
+  const columnWidth = dock ? dockedQr.left - 40 - (left + 58) : inner;
   const leadLines = fields.lead
-    ? lineCount(fields.lead.length, LEAD_SIZE, INTER_WIDTH, textWidth)
+    ? wrappedLines("interRegular", fields.lead, { size: LEAD_SIZE, room: columnWidth })
     : 0;
   const lead = {
     left: left + 58,
     top: bubble.top + bubble.height + 50,
-    width: textWidth,
+    width: columnWidth,
     height: leadLines * LEAD_LINE,
     size: LEAD_SIZE,
   };
   const factCount = FACTS.filter((name) => fields[name]).length;
-  const columns: 1 | 2 = textWidth >= FACT_COLUMN + 330 ? 2 : 1;
+  const columns: 1 | 2 = columnWidth >= FACT_COLUMN + 330 ? 2 : 1;
   const rows = Math.ceil(factCount / columns);
   const facts = {
     left: left + 58,
     top: lead.top + lead.height + (leadLines > 0 ? 34 : 0),
-    width: textWidth,
+    width: columnWidth,
     height: rows * FACT_ROW,
     columns,
-    size: factSize(fields, columns, textWidth),
+    size: factSize(fields, columns, columnWidth),
   };
   const frame = {
     left,
@@ -350,6 +355,7 @@ function stackBlocks(
   };
   return {
     lockup,
+    tag,
     frame,
     bubble,
     headline: { size, lines },
@@ -365,9 +371,6 @@ function stackBlocks(
     badge,
   };
 }
-
-/** About how wide the edition tag is, by its text. */
-const tagWidth = (edition: string | undefined) => (edition ? 84 + edition.length * 34 * 0.62 : 0);
 
 /** Design width per stacked format: the poster's blocks fit across with the safe margins. */
 function stackCanvasWidth({ width, height }: CampaignFormat): number {
@@ -410,6 +413,7 @@ export function posterLayout(format: CampaignFormat, fields: Record<string, stri
       },
       ...blocks,
       lockup: move(blocks.lockup),
+      tag: move(blocks.tag),
       frame: move(blocks.frame),
       bubble: move(blocks.bubble),
       lead: move(blocks.lead),
@@ -474,7 +478,7 @@ const FACTS = ["place", "people", "dates", "duration"] as const;
 
 /** A closing parenthesis part is set smaller, as «(UDC)» on the poster. */
 function factText(value: string): string {
-  return escapeHtml(value).replace(/\(([^)]*)\)/g, "<small>($1)</small>");
+  return escapeHtml(value).replace(/\(([^()]*)\)/g, "<small>($1)</small>");
 }
 
 function facts(fields: Record<string, string>, layout: PosterLayout): string {
@@ -507,12 +511,13 @@ function footer(input: TemplateInput, layout: PosterLayout): string {
     img(brand, need(library.partners, name, library), box, name);
   const top = f.top;
   const left = f.left;
-  const organizer = fields.organizer
-    ? `<span class="label" style="left:${px(left + 61)};top:${px(top + 10)}">${escapeHtml(fields.organizer)}</span>`
-    : "";
-  const partners = fields.partners
-    ? `<span class="label" style="left:${px(left + 243)};top:${px(top + 10)}">${escapeHtml(fields.partners)}</span>`
-    : "";
+  // The organizer's label ends before the divider and the partners' before the card's edge.
+  const label = (text: string | undefined, x: number, room: number) =>
+    text
+      ? `<span class="label" style="left:${px(x)};top:${px(top + 10)};font-size:${px(fitSize("interSemibold", text, { max: LABEL_SIZE, room }))}">${escapeHtml(text)}</span>`
+      : "";
+  const organizer = label(fields.organizer, left + 61, 122);
+  const partners = label(fields.partners, left + 243, 340);
   return `<div id="footer" class="card in" style="${at(f)}"></div>
       ${organizer}${partners}
       ${partner("gpul", { left: left + 61, top: top + 38, width: 75, height: 76 })}
@@ -558,25 +563,96 @@ function qr(input: TemplateInput, layout: PosterLayout): string {
       ${img(brand, need(brand.library.characters, "shrimp", brand.library), layout.shrimp, "shrimp")}`;
 }
 
+/** The address card and its stamp; each shows whenever it has text of its own. */
 function address(fields: Record<string, string>, layout: PosterLayout): string {
-  if (!fields.cta) return "";
-  const p = layout.pill;
-  const label = fields.infoLabel
-    ? `<span id="info-label">${escapeHtml(fields.infoLabel)}</span>`
-    : "";
-  const stamp = fields.stamp
-    ? `<div id="stamp" style="left:${px(layout.stamp.x - layout.stamp.r)};top:${px(layout.stamp.y - layout.stamp.r)};width:${px(2 * layout.stamp.r)};height:${px(2 * layout.stamp.r)}"><span>${stampText(fields.stamp)}</span></div>`
-    : "";
-  return `<div id="pill" class="slide" style="${at(p)}">${label}<span id="cta">${escapeHtml(fields.cta)}</span></div>${stamp}`;
+  return `${pill(fields, layout)}${stamp(fields.stamp, layout)}`;
 }
 
-/** The stamp sets its first word small and the rest large, as «REGÍSTRATE / AHORA». */
-function stampText(text: string): string {
-  const [first, ...rest] = text.trim().split(/\s+/);
-  const small = `<small>${escapeHtml(first ?? "")}</small>`;
-  return rest.length > 0
-    ? `${small}<b>${escapeHtml(rest.join(" "))}</b>`
-    : `<b>${escapeHtml(first ?? "")}</b>`;
+/** The web address under its small label, or the label alone in the address's place. */
+function pill(fields: Record<string, string>, layout: PosterLayout): string {
+  const main = fields.cta ?? fields.infoLabel;
+  if (!main) return "";
+  const { width } = layout.pill;
+  const stampLeft = layout.stamp.x - layout.stamp.r - layout.pill.left;
+  const room = fields.stamp ? stampLeft - STAMP_GAP - PILL_PADDING : width - 2 * PILL_PADDING;
+  const size = fitSize("interBold", main, { max: CTA_SIZE, room });
+  const label = fields.cta ? fields.infoLabel : undefined;
+  const labelSize = fitSize("interRegular", label ?? "", { max: INFO_SIZE, room });
+  const labelSpan = label
+    ? `<span id="info-label" style="font-size:${px(labelSize)}">${escapeHtml(label)}</span>`
+    : "";
+  return `<div id="pill" class="slide" style="${at(layout.pill)}">${labelSpan}<span id="cta" style="font-size:${px(size)}">${escapeHtml(main)}</span></div>`;
+}
+
+/** Inside the stamp's ring, with a little air. */
+const STAMP_INNER = STAMP_R - 8;
+const STAMP_LARGE = 31;
+const STAMP_SMALL = 19;
+const STAMP_SPACING = 0.04;
+
+export interface StampText {
+  small: { text: string; size: number } | null;
+  large: { rows: string[]; size: number };
+}
+
+/** The widest a row can be when its capitals, centered at `y`, stay inside the ring. */
+function chord(y: number, size: number): number {
+  const edge = Math.abs(y) + size * 0.37;
+  return edge < STAMP_INNER ? 2 * Math.sqrt(STAMP_INNER ** 2 - edge ** 2) : 0;
+}
+
+/** The rows at one size, or null when any of them would cross the ring. */
+function stampAt(first: string | null, rows: string[], size: number): StampText | null {
+  const smallMax = (size * STAMP_SMALL) / STAMP_LARGE;
+  const smallHeight = first ? smallMax * 1.1 : 0;
+  const top = -(smallHeight + rows.length * size) / 2;
+  const fits = rows.every(
+    (row, index) =>
+      textWidth("interBold", row) * size <= chord(top + smallHeight + (index + 0.5) * size, size),
+  );
+  if (!fits) return null;
+  if (!first) return { small: null, large: { rows, size } };
+  const smallSize = fitSize("interBold", first, {
+    max: Math.floor(smallMax),
+    room: chord(top + smallHeight / 2, smallMax),
+    letterSpacing: STAMP_SPACING,
+  });
+  // The first word may shrink a little on its own; past that, every row shrinks.
+  if (smallSize < Math.floor(smallMax * 0.8)) return null;
+  return { small: { text: first, size: smallSize }, large: { rows, size } };
+}
+
+/**
+ * The stamp sets its first word small and the rest large, as «REGÍSTRATE / AHORA», on one
+ * row or two, whichever is larger inside the ring.
+ */
+export function fitStamp(stampField: string): StampText {
+  const words = stampField.trim().toUpperCase().split(/\s+/);
+  const first = words.length > 1 ? (words[0] ?? null) : null;
+  const rest = first ? words.slice(1) : words;
+  const splits = rest.map((_, index) =>
+    [rest.slice(0, index).join(" "), rest.slice(index).join(" ")].filter(Boolean),
+  );
+  for (let size = STAMP_LARGE; size > 1; size -= 1) {
+    for (const rows of splits) {
+      const fitted = stampAt(first, rows, size);
+      if (fitted) return fitted;
+    }
+  }
+  return { small: null, large: { rows: [words.join(" ")], size: 1 } };
+}
+
+function stamp(text: string | undefined, layout: PosterLayout): string {
+  if (!text) return "";
+  const { x, y, r } = layout.stamp;
+  const { small, large } = fitStamp(text);
+  const first = small
+    ? `<small style="font-size:${px(small.size)}">${escapeHtml(small.text)}</small>`
+    : "";
+  const rows = large.rows
+    .map((row) => `<b style="font-size:${px(large.size)}">${escapeHtml(row)}</b>`)
+    .join("");
+  return `<div id="stamp" style="${at({ left: x - r, top: y - r, width: 2 * r, height: 2 * r })}"><span>${first}${rows}</span></div>`;
 }
 
 function header(input: TemplateInput, layout: PosterLayout): string {
@@ -587,7 +663,7 @@ function header(input: TemplateInput, layout: PosterLayout): string {
   const logo = need(library.logos, "horizontal-cream", library);
   const logoWidth = (logoHeight * logo.width) / logo.height;
   const edition = fields.edition
-    ? `<span id="edition" style="left:${px(lockup.left + lockup.width + TAG_GAP)};top:${px(lockup.top + 38)}">${escapeHtml(fields.edition)}</span>`
+    ? `<span id="edition" style="left:${px(layout.tag.left)};top:${px(layout.tag.top)};font-size:${px(layout.tag.size)}">${escapeHtml(fields.edition)}</span>`
     : "";
   return `<div id="lockup" style="${at(lockup)}">${img(brand, logo, { left: (lockup.width - logoWidth) / 2, top: (lockup.height - logoHeight) / 2, width: logoWidth, height: logoHeight }, "logo")}</div>${edition}`;
 }
@@ -617,8 +693,8 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #lockup { background: ${c.ink}; border-radius: 26px; }
       #lockup img { position: absolute; }
       #qr-code svg { display: block; width: 100%; height: 100%; }
-      #edition { height: 56px; padding: 0 44px 0 40px; display: flex; align-items: center;
-        background: ${c.red}; color: ${c.cream}; font: 800 34px/1 Inter, sans-serif;
+      #edition { height: ${px(TAG.height)}; padding: 0 44px 0 40px; display: flex; align-items: center;
+        background: ${c.red}; color: ${c.cream}; font: 700 34px/1 Inter, sans-serif;
         text-transform: uppercase; letter-spacing: 0.01em; white-space: nowrap;
         clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 50%, calc(100% - 22px) 100%, 0 100%, 22px 50%); }
       #bubble { background: ${c.cream}; border-radius: 999px; display: flex; align-items: center; justify-content: center; }
@@ -637,14 +713,16 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
         stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
       #pill { background: ${c.ink}; color: ${c.cream}; border-radius: 30px; padding: 18px 28px;
         display: flex; flex-direction: column; justify-content: center; gap: 4px; }
-      #info-label { font: 500 21px/1.2 Inter, sans-serif; }
+      #info-label { font: 400 21px/1.2 Inter, sans-serif; }
       #cta { font: 700 38px/1.1 Inter, sans-serif; white-space: nowrap; }
+      #info-label { white-space: nowrap; }
       #stamp { border-radius: 50%; background: ${c.sky}; border: 6px solid ${c.cream};
         display: flex; align-items: center; justify-content: center; }
       #stamp span { display: flex; flex-direction: column; align-items: center; transform: rotate(8deg);
         text-transform: uppercase; line-height: 1; }
-      #stamp small { font: 800 19px/1.1 Inter, sans-serif; letter-spacing: 0.04em; }
-      #stamp b { font: 800 31px/1 Inter, sans-serif; }
+      #stamp small { font: 700 19px/1.1 Inter, sans-serif; letter-spacing: 0.04em; }
+      #stamp small, #stamp b { white-space: nowrap; }
+      #stamp b { font: 700 31px/1 Inter, sans-serif; }
       .label { font: 600 19px/1 Inter, sans-serif; }
       #divider { width: 2px; background: ${c.sky}; }
       #post { background: #b51f24; }
