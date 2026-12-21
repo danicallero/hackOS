@@ -31,7 +31,6 @@ import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import {
   BARE_FIELD,
@@ -80,14 +79,13 @@ import type { RsvpKind } from "@/lib/rsvp";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { LANGUAGES, useScheduleContent } from "./schedule-content-section";
 import { CoordinatorField, type PendingOwner, useCoordinators } from "./schedule-coordinator-field";
 import { ScheduleLinksFields, useScheduleLinks } from "./schedule-links-fields";
 import {
-  ConfirmSlotTakeaway,
   SponsorshipFields,
   sponsorMode,
+  takeawayLabel,
   useSlotAssignment,
 } from "./schedule-sponsorship-section";
 
@@ -306,7 +304,6 @@ export function ScheduleFormModal({
   scheduleId,
   claim = null,
   onAssigned,
-  confirmTimeChange = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -340,17 +337,10 @@ export function ScheduleFormModal({
   claim?: { id: number; name: string } | null;
   /** H68: called after the slot changes hands, which happens after `onSubmit`. */
   onAssigned?: () => void;
-  confirmTimeChange?: boolean;
 }) {
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
-  const [confirming, setConfirming] = useState<"retime" | "release" | null>(null);
-  const {
-    open: releaseOpen,
-    value: releasing,
-    key: releaseKey,
-  } = useOverlayPresence(confirming === "release");
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial.publishAt));
   const coordinators = useCoordinators(scheduleId);
   const { resetPending } = coordinators;
@@ -419,22 +409,11 @@ export function ScheduleFormModal({
     };
   }, [initial, initialTranslations, scheduleId, accountLanguage, resetPending]);
 
-  async function submit(confirmed: ReadonlySet<"retime" | "release"> = new Set()) {
+  const assigning = sponsorMode(values) === "slot" && assignment.dirty;
+  const takeaway = assigning ? takeawayLabel(assignment) : null;
+
+  async function submit() {
     if (showFirstError()) return;
-    const assigning = sponsorMode(values) === "slot" && assignment.dirty;
-    if (
-      !confirmed.has("retime") &&
-      confirmTimeChange &&
-      values.visibility !== "hidden" &&
-      (values.startsAt !== initial.startsAt || values.endsAt !== initial.endsAt)
-    ) {
-      setConfirming("retime");
-      return;
-    }
-    if (!confirmed.has("release") && assigning && assignment.takesSlotAway) {
-      setConfirming("release");
-      return;
-    }
     const prepared = prepareScheduleSubmission(values, translations);
     if (!prepared) return;
     setPending(true);
@@ -750,8 +729,12 @@ export function ScheduleFormModal({
             <Button variant="outline" onClick={() => void requestClose(false)} disabled={pending}>
               {t("cancel")}
             </Button>
-            <SubmitButton pending={pending} onClick={() => void submit()}>
-              {t("save")}
+            <SubmitButton
+              variant={takeaway ? "destructive" : "default"}
+              pending={pending}
+              onClick={() => void submit()}
+            >
+              {t(takeaway ?? "save")}
             </SubmitButton>
           </>
         )
@@ -1073,31 +1056,6 @@ export function ScheduleFormModal({
             </Row>
           </RowGroup>
         </>,
-      )}
-
-      <AlertModal
-        open={confirming === "retime"}
-        title={t("scheduleCalendarConfirmTitle")}
-        description={t("scheduleCalendarConfirmDescription")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("scheduleCalendarConfirm")}
-        onOpenChange={() => setConfirming(null)}
-        onConfirm={() => {
-          setConfirming(null);
-          void submit(new Set(["retime"]));
-        }}
-      />
-      {releasing && (
-        <ConfirmSlotTakeaway
-          key={releaseKey}
-          open={releaseOpen}
-          assignment={assignment}
-          onCancel={() => setConfirming(null)}
-          onConfirm={() => {
-            setConfirming(null);
-            void submit(new Set(["retime", "release"]));
-          }}
-        />
       )}
     </SidePanelEditor>
   );

@@ -15,7 +15,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { ClaimLimitDialog } from "./claim-limit-dialog";
+import { ClaimLimitPanel } from "./claim-limit-panel";
 import { ScheduleExportDialog } from "./schedule-export-dialog";
 import type { TableConfig } from "./schedule-table-config";
 
@@ -80,7 +80,7 @@ export function ScheduleHeader({
         secondaryActions={!isMobile && overflow}
       />
       {displayedDialog === "claimLimit" && (
-        <ClaimLimitDialog key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
+        <ClaimLimitPanel key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
       )}
       {displayedDialog === "export" && (
         <ScheduleExportDialog

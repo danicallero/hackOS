@@ -60,3 +60,19 @@ it("opens multilingual content in a language containing text (H44)", async () =>
   act(() => root.unmount());
   container.remove();
 });
+
+it("summarises a merged criterion without a known type without a stray comma (H46)", async () => {
+  // Pre-H44 panels reach the shared-queue merge unvalidated, so a criterion may lack a kind.
+  const legacy = {
+    key: "impact",
+    label: { en: "Impact", es: "Impacto", gl: "Impacto" },
+    required: true,
+  } as unknown as Question;
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(<JudgingPanelBuilder value={[legacy]} onChange={vi.fn()} />));
+  expect(getByText(container, "required").textContent).toBe("required");
+  act(() => root.unmount());
+  container.remove();
+});

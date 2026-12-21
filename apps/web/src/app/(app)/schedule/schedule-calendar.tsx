@@ -4,7 +4,6 @@ import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-k
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import {
@@ -29,7 +28,6 @@ import {
 } from "@/lib/timeline-geometry";
 import { toast } from "@/lib/toast";
 import type { PublicEvent } from "@/lib/types";
-import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 import { dayInstant } from "../help-desk/schedule";
 import { CalendarItem } from "./calendar-item";
@@ -47,6 +45,7 @@ import {
   visualPiece,
 } from "./calendar-model";
 import { scheduleDayLabel } from "./schedule-model";
+import { offerRetimeUndo } from "./schedule-retime";
 
 /** Pointer travel below this, on both axes, is a click. */
 const CLICK_SLOP_PX = 4;
@@ -118,9 +117,7 @@ export function ScheduleCalendar({
   const zone = useEventTimeZone();
   const [extraDay, setExtraDay] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [confirm, setConfirm] = useState<{ item: PublicScheduleItem; range: Range } | null>(null);
   const [refocus, setRefocus] = useState<{ id: number } | null>(null);
-  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirm);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const saving = useRef(false);
@@ -203,6 +200,7 @@ export function ScheduleCalendar({
     try {
       onUpdate?.(await logisticsApi.updateSchedule(item.id, range));
       setRefocus({ id: item.id });
+      if (item.visibility === "shown") offerRetimeUndo(t, item, (restored) => onUpdate?.(restored));
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotMoveScheduleItem")), t("toastMoveActivity"));
     } finally {
@@ -220,8 +218,7 @@ export function ScheduleCalendar({
       Date.parse(range.endsAt) === Date.parse(item.endsAt)
     )
       return;
-    if (item.visibility === "shown") setConfirm({ item, range });
-    else void save(item, range);
+    void save(item, range);
   }
   function finish(event: React.PointerEvent) {
     if (!drag) return;
@@ -276,7 +273,10 @@ export function ScheduleCalendar({
           ))}
         </ul>
         {canEdit && (
-          <label htmlFor={extraDayId} className="flex items-center gap-2 text-sm">
+          <label
+            htmlFor={extraDayId}
+            className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap"
+          >
             {t("scheduleCalendarAddDay")}
             <DateTimeInput
               id={extraDayId}
@@ -372,27 +372,6 @@ export function ScheduleCalendar({
             }}
           />
         </fieldset>
-      )}
-      {confirmed && (
-        <AlertModal
-          key={confirmKey}
-          open={confirmOpen}
-          title={t("scheduleCalendarConfirmTitle")}
-          description={t("scheduleCalendarConfirmDescription")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("scheduleCalendarConfirm")}
-          onOpenChange={(open) => {
-            if (open) return;
-            setConfirm(null);
-            setRefocus({ id: confirmed.item.id });
-          }}
-          onConfirm={() => {
-            const { item, range } = confirmed;
-            setConfirm(null);
-            setRefocus({ id: item.id });
-            void save(item, range);
-          }}
-        />
       )}
     </div>
   );

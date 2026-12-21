@@ -841,10 +841,10 @@ without context are not an adequate mobile adaptation.
 
 ### Overlay geometry and content ownership
 
-- The live statistics activity chart can expand to the viewport minus 32 px,
-  using the shared modal focus and close controls. This is a focused read-only
-  chart view, not a record editor.
-- The CV viewer is the other read-only document view: up to 1152 px wide and
+- A meal's or activity's live statistics are a route
+  (`/logistics/stats/{meals,activities}/:id`), not a dialog: several sections
+  of its own data that operators link to and keep open.
+- The CV viewer is the read-only document view: up to 1152 px wide and
   the viewport height minus 32 px on desktop, the whole screen below `sm`,
   with the PDF as its only content.
 - Modal `lg` (672 px) and `xl` (896 px) exist only for the specialized review
@@ -937,7 +937,9 @@ explain the available retry/reload path, never silently overwrite another edit.
   with an action opens expanded and stays long enough to discover/use it;
   a long/essential explanation opens expanded too. Touch must not need hover.
   Use an action only for a real Undo, Retry or relevant destination. No pretend
-  Undo for an irreversible operation. Critical failure, conflict and partial
+  Undo for an irreversible operation. An Undo for a change made in a workspace or side
+  panel (calendar retime, panel visibility) sits at `bottom-center`, so it never
+  covers the header actions or the panel's close control it follows. Critical failure, conflict and partial
   batch results remain inline/durable; a toast is never their only channel.
 - Toast headings identify the action, bodies explain the outcome. Reuse the
   shared adapter's queue limits, reduced motion, focus behavior and localized
@@ -1001,7 +1003,9 @@ Its title/description header and action footer stay fixed; only the form body
 scrolls. The trigger belongs at the trailing edge of its action group so the
 direction of travel (page → panel) is visually predictable. On narrow screens,
 the same primitive may use the platform's full-height sheet behavior rather
-than squeezing a desktop panel into the viewport.
+than squeezing a desktop panel into the viewport. A short editor (a few fields or rows) sets
+`fitContent`: on desktop the panel ends with its footer instead of running to
+the bottom of the viewport, and still scrolls its body once it reaches it.
 
 **Never put a table, a live-updating list, or a record's primary content in a
 dialog.** A queue, a roster, a set of results are things people scan, sort and
@@ -1012,7 +1016,7 @@ anything else.
 
 | Job | Use | Not |
 | --- | --- | --- |
-| Confirm an irreversible/destructive action | `AlertModal` | `Modal` with a red button, `window.confirm` |
+| Confirm an irreversible/destructive action | `AlertModal` (Cancel then the confirm action, in that order at every width; stacked on phones) | `Modal` with a red button, `window.confirm` |
 | A short, self-contained dialog that passed the test above | `Modal` (controlled or `trigger`) | Hand-rolled Radix Dialog; anything the table above sends to a route |
 | A single-record editor opened from a list or workspace | `SidePanelEditor` | Recreating a right sheet's focus, close, header and footer behavior in a route component |
 | Report a failed load/submit in place | `ContextualError` (+ retry) | A toast alone |

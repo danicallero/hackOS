@@ -413,7 +413,9 @@ function QuestionRowPreview({ question, index }: { question: Question; index: nu
           {question.label[language]?.trim() || question.label.en || `Field ${index + 1}`}
         </div>
         <div className="text-muted-foreground text-xs">
-          {questionTypeLabel(question.kind, t)}, {t(question.required ? "required" : "optional")}
+          {[questionTypeLabel(question.kind, t), t(question.required ? "required" : "optional")]
+            .filter(Boolean)
+            .join(", ")}
         </div>
       </div>
     </div>
