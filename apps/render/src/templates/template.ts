@@ -32,6 +32,8 @@ export interface CampaignTemplate {
   optionalImages?: readonly string[];
   /** Tighter than the request's 500 characters where the layout only fits so much text. */
   fieldMaxLength?: Readonly<Record<string, number>>;
+  /** Fields that are not free text: what they must match, and how the refusal says it. */
+  fieldRules?: Readonly<Record<string, { pattern: RegExp; hint: string }>>;
   compose(input: TemplateInput): string;
 }
 

@@ -92,6 +92,11 @@ describe("renderCampaign", () => {
       { template: "announcement", fields: { headline: "a".repeat(41) } },
       "fewer characters in headline (40)",
     ],
+    ...["0", "-3", "080", "1.5", "80 ", "ochenta"].map((count): [string, object, string] => [
+      `"${count}" as a number of places`,
+      { template: "places-left", fields: { count } },
+      "a whole number from 1 to 9999 in count",
+    ]),
   ])("refuses %s before starting the engine", async (_, change, message) => {
     const attempt = renderCampaign(
       { ...request, ...change },

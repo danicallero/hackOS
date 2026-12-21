@@ -105,6 +105,7 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
     throw new RenderRequestError(`Template "${template.id}" needs ${missing.join(", ")}`);
   }
   checkLengths(template, fields);
+  checkRules(template, fields);
 }
 
 async function readImages(
@@ -139,6 +140,15 @@ function checkLengths(template: CampaignTemplate, fields: Record<string, string>
   if (tooLong.length > 0) {
     const detail = tooLong.map((name) => `${name} (${limits[name]})`).join(", ");
     throw new RenderRequestError(`Template "${template.id}" allows fewer characters in ${detail}`);
+  }
+}
+
+function checkRules(template: CampaignTemplate, fields: Record<string, string>) {
+  for (const [name, { pattern, hint }] of Object.entries(template.fieldRules ?? {})) {
+    const value = fields[name];
+    if (value !== undefined && !pattern.test(value)) {
+      throw new RenderRequestError(`Template "${template.id}" takes ${hint} in ${name}`);
+    }
   }
 }
 

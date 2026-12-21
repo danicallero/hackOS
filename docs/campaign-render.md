@@ -11,8 +11,8 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, and `text-fit.ts`, which measures text and shrinks it to its block |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` is the first campaign piece, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, and `box.ts`, which places a block |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` and `places-left` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -100,6 +100,40 @@ copy of its own.
   the shrimp perches, the stamp spins in and Emilia sways; the still is taken at 4 s. From
   7.2 s everything fades, so the last frame matches the first and a screen can loop the MP4.
 
+### `places-left`
+
+How many places are left, a copy of the covers HackUDC made for the last weeks of the 2027
+registration: the group photo under navy, the status pill, a huge number in the amber of the
+beacon between its words, the date, place and red web address, and Emilia with the V16
+beacon lit.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `count` (required) | 1 to 9999 | The number; anything but a whole number in that range is refused |
+| `before`, `after` | 20, 24 | The words over and under the number, in Arvo capitals of one size. Either can be missing, because the order changes with the language: «Quedan / 80 / plazas», "80 / places left" |
+| `status` | 32 | The amber pill at the top, with its light |
+| `dates` | 28 | The date, on one line |
+| `place` | 48 | The line under the date; on two lines when one would be too small |
+| `cta` | 24 | The web address, in the red pill |
+| `qr` | 120 | What a QR code opens. Unlike in `announcement`, the web address alone does not add a code, because the covers have none |
+
+The `photo` image is optional (`--image photo=group.jpg`). It fills the frame at any
+proportion, cropped around its center, and the navy over it follows the texts: at least 80 %
+opaque under each of them, which keeps 4.5:1 for the texts and 3:1 for the number over a plain
+white photo, and nearly clear over the people. Without it the ground is plain navy with the
+beam of the beacon, and Emilia grows into the free space. A photo of people needs their
+permission to be published and never goes in the repo.
+
+- **Layout by shape.** Wide formats put the texts on the left, the date and address in a row
+  at the bottom and Emilia on the right; the others stack them, with Emilia in the bottom
+  right corner. The sizes are the covers', and shrink to the safe zone. With a QR code Emilia
+  stands on its card, or beside it when wide. Any other size works too (a test covers
+  1200×627).
+- **8 seconds.** The beacon turns once a second for the whole video, under the three flashes
+  a second of WCAG 2.3.1. The words come in, the number lands at 0.7 s and everything is
+  settled at 2.3 s; the still is taken at 4 s. From 7.2 s the texts fade, so the last frame
+  matches the first, with the photo and Emilia, and a screen can loop the MP4.
+
 ## Blocks
 
 ### QR code (`src/blocks/qr.ts`)
@@ -161,6 +195,15 @@ command gives each with `--image name=path`: a PNG, JPEG or WebP file, checked b
 The composition gets a copy, and the result records it as `input:<name>` with its SHA-256,
 never its path.
 
+```sh
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template places-left --format story --locale es --output mp4 --image photo=group.jpg \
+  --field status="La baliza está encendida" --field before=Quedan --field count=80 \
+  --field after=plazas --field dates="26–28 FEB 2027" \
+  --field place="A Coruña · 5ª edición · 500 hackers" --field cta=hackudc.com \
+  --out renders/places-left-story.mp4
+```
+
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
 allows, wrong extension) or the engine
@@ -183,7 +226,7 @@ fails. A relative `--out` is taken from the folder the command was run in. `--ti
 
 - The isolated render container, its memory and CPU limits and the ARM64 check of the
   staging host belong to the second milestone, after the question on where it runs.
-- The sponsor, places-left counter and information templates come in their own PRs, as
+- The sponsor and information templates come in their own PRs, as
   does a 1.91:1 format for LinkedIn and link previews; `sample` stays as a neutral smoke test.
 - A reduced-motion still and a preview with play, pause and scrubbing belong to the lab
   PRs; today the PNG is the still at 4 s.
