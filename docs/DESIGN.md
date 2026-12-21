@@ -161,7 +161,7 @@ Motion, contrast and transparency follow the system preferences, in
 - `prefers-contrast: more` darkens `--border` and `--muted-foreground` and
   makes `--ring` the full foreground color, in both themes.
 - `prefers-reduced-transparency: reduce` makes blurred or translucent surfaces
-  (public top bar, notification trigger, sheet) opaque. The dimming scrim
+  (public top bar, notification trigger) opaque. The dimming scrim
   behind modals is not a surface and stays.
 - **Route transitions.** Navigating between top-level routes crossfades the
   content region only: `(app)/template.tsx` wraps the page in React's
@@ -966,8 +966,8 @@ contract), which wins over this table; inventory in `apps/web/README.md`; live
 examples in `/design-system`.**
 
 Shared dialogs and sheets (H55) use the shadcn New York/Radix backdrop:
-`bg-black/50`, without backdrop blur. Dialog content uses the opaque `bg-popover`
-surface so underlying page text cannot interfere with the dialog. Both backdrop and content use
+`bg-black/50`, without backdrop blur. Dialog and sheet content use the opaque
+`bg-popover` surface so underlying page text cannot interfere with the panel. Both backdrop and content use
 `z-index: 50`; the portal renders the content after the backdrop.
 
 ### Is it a dialog at all?
