@@ -99,7 +99,7 @@ type PulseKey = "commits" | "pullRequests" | "merged" | "projects";
  * Decorative line of one real per-slot series, in the tile's own text colour so
  * it reads on every tone while staying behind the figure.
  */
-function MiniLine({ series, className }: { series: number[]; className?: string }) {
+export function MiniLine({ series, className }: { series: number[]; className?: string }) {
   const max = Math.max(1, ...series);
   const step = 100 / Math.max(1, series.length - 1);
   const coords = series.map((value, index) => [index * step, 46 - (value / max) * 42] as const);
@@ -232,8 +232,14 @@ export interface GithubRow {
   pullRequests: number;
   merged: number;
 }
+export interface GithubProject extends GithubRow {
+  /** Commits per hour for the last 12 hours, oldest first. */
+  series: number[];
+  /** Commits in the last hour minus the hour before. */
+  delta: number;
+}
 export interface GithubActivity {
-  projects: GithubRow[];
+  projects: GithubProject[];
   people: GithubRow[];
 }
 

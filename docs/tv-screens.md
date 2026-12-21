@@ -55,7 +55,7 @@ screen cannot grant judging access.
 | `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
 | `wifi` | Full-screen network name + password and QR |
-| `github` | One ranking table for projects and one for people, each row with commits, pull requests and merged, from `GET /api/tv/github` (polled every 15 s); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline (commits, pull requests, merged, active projects per slot) |
+| `github` | A stock-exchange board (H18, H41): projects as tickers with rank, a 12 h commit trend line, commits and the change against the previous hour (arrow up in yellow, down in orange), the fastest riser, the top three people, the activity pulse and a tape of every project passing along the bottom. The top bar carries the hacking countdown. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
 Only the seven modes above are valid in a Valkey selection. Migration 0404

@@ -299,8 +299,22 @@ describe("GitHub webhook and ranking", () => {
       { name: "bob", commits: 1, pullRequests: 1, merged: 1 },
     ]);
     expect(body.projects).toEqual([
-      { name: "Team A", commits: 2, pullRequests: 0, merged: 0 },
-      { name: "Team B", commits: 1, pullRequests: 1, merged: 1 },
+      {
+        name: "Team A",
+        commits: 2,
+        pullRequests: 0,
+        merged: 0,
+        series: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+        delta: 2,
+      },
+      {
+        name: "Team B",
+        commits: 1,
+        pullRequests: 1,
+        merged: 1,
+        series: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        delta: 1,
+      },
     ]);
   });
 });

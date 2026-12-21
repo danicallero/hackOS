@@ -219,7 +219,7 @@ function SegmentBar({ progress, label }: { progress: number; label: string }) {
  * The hacking countdown, living in the top bar: the label small above the
  * digits and a progress bar along the bottom edge of the block.
  */
-function CountdownHeader({
+export function CountdownHeader({
   config,
   event,
 }: {

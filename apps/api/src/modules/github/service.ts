@@ -448,6 +448,15 @@ export interface LeaderboardRow {
   merged: number;
 }
 
+export interface ProjectLeaderboardRow extends LeaderboardRow {
+  /** Commits per hour for the last TREND_HOURS hours, oldest first. */
+  series: number[];
+  /** Commits in the last hour minus the hour before: the "price change" on the TV board. */
+  delta: number;
+}
+
+const TREND_HOURS = 12;
+
 /**
  * Projects and people ranked by commits inside the activity window, each row
  * carrying its pull requests and merged pull requests too, so one row tells
@@ -500,8 +509,27 @@ export async function leaderboard() {
       window,
     ),
   ]);
+  const names = (projects.rows as LeaderboardRow[]).map((row) => row.name);
+  const trend = await pool.query(
+    `SELECT r.name, (${TREND_HOURS} - 1 - floor(extract(epoch FROM (now() - c.committed_at)) / 3600))::int AS slot,
+            count(*)::int AS commits
+       FROM github_commits c JOIN repos r ON r.id = c.repo_id
+      WHERE ${scope} AND r.name = ANY($1::text[])
+        AND c.committed_at > now() - interval '${TREND_HOURS} hours' AND c.committed_at <= now()
+      GROUP BY r.name, slot`,
+    [names],
+  );
+  const series = new Map<string, number[]>();
+  for (const row of trend.rows as { name: string; slot: number; commits: number }[]) {
+    const line = series.get(row.name) ?? new Array<number>(TREND_HOURS).fill(0);
+    line[row.slot] = row.commits;
+    series.set(row.name, line);
+  }
   return {
-    projects: projects.rows as LeaderboardRow[],
+    projects: (projects.rows as LeaderboardRow[]).map((row): ProjectLeaderboardRow => {
+      const line = series.get(row.name) ?? new Array<number>(TREND_HOURS).fill(0);
+      return { ...row, series: line, delta: line[TREND_HOURS - 1] - line[TREND_HOURS - 2] };
+    }),
     people: people.rows as LeaderboardRow[],
   };
 }

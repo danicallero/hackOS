@@ -1069,6 +1069,7 @@
   "tvUnitMinutes": "min",
   "tvUnitSeconds": "sec",
   "tvPulseLegend": "Commits and PRs per time slot",
+  "tvRising": "Rising",
   "tvTopProjects": "Most active projects",
   "tvProjects": "Projects",
   "githubMerged": "merged",

@@ -112,6 +112,9 @@ reading.
 per person (GitHub login) and per team (project name) for commits, and for pull
 requests opened with how many were merged. Only activity inside the hacking
 window counts (`hacking_starts_at`/`hacking_ends_at`, else the event window).
+Each project row also carries `series` (commits per hour for the last 12 hours,
+oldest first) and `delta` (commits in the last hour minus the hour before),
+which the stock-board view draws as a trend line and a change arrow.
 Fixture projects are excluded. Select it on `/tv/control` as **GitHub activity**.
 
 `GET /api/tv/pulse` (same access and cache) feeds the pulse view: `totals`
