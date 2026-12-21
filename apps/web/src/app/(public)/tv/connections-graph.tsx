@@ -297,7 +297,8 @@ export function ConnectionsGraph({
     [section],
   );
 
-  const dark = true;
+  // Logos sit on a cream plate, so the plain variant is the one that reads.
+  const dark = false;
   const logos = useResolvedLogos(nodes, dark);
   const degrees = useMemo(() => new Map(nodes.map((n) => [n.id, n.degree])), [nodes]);
   // Links fade by their most connected *person*: hub bundles stay faint.
@@ -681,14 +682,25 @@ export function ConnectionsGraph({
             transform={`translate(${st.x} ${st.y}) scale(${nodeScale(st, true, zoom)})`}
           >
             {logo ? (
-              <image
-                href={logo}
-                x={-r}
-                y={-r}
-                width={r * 2}
-                height={r * 2}
-                preserveAspectRatio="xMidYMid meet"
-              />
+              <>
+                <rect
+                  x={-r}
+                  y={-r}
+                  width={r * 2}
+                  height={r * 2}
+                  fill={palette.neutral}
+                  stroke={palette.neutralRing}
+                  strokeWidth={r * 0.08}
+                />
+                <image
+                  href={logo}
+                  x={-r * 0.78}
+                  y={-r * 0.78}
+                  width={r * 1.56}
+                  height={r * 1.56}
+                  preserveAspectRatio="xMidYMid meet"
+                />
+              </>
             ) : (
               <>
                 <rect
