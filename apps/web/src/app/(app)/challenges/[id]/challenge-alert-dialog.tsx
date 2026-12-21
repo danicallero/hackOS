@@ -2,7 +2,8 @@
 
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useState } from "react";
-import { Modal } from "@/components/common/modal";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -38,8 +39,11 @@ export function ChallengeAlertDialog({
     Object.values(title).every((value) => value.trim()) &&
     Object.values(body).every((value) => value.trim());
 
-  async function send() {
-    if (!complete) return;
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    // The panel is portaled out of the challenge editor's form, but React still bubbles submit to it.
+    event.stopPropagation();
+    if (!complete || sending) return;
     setSending(true);
     try {
       const result = await api.post<{ recipients: number }>(
@@ -65,55 +69,61 @@ export function ChallengeAlertDialog({
 
   return (
     <>
-      <Button variant="ghost" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
         <MegaphoneIcon aria-hidden="true" className="size-4" />
         {t("sendChallengeAlert")}
       </Button>
-      <Modal
+      <SidePanelEditor
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={(next) => {
+          if (!sending) setOpen(next);
+        }}
         title={t("sendChallengeAlert")}
         description={t("challengeAlertRecipients")}
         footer={
-          <Button disabled={sending || !complete} onClick={send} loading={sending}>
+          <SubmitButton form="challenge-alert-form" disabled={!complete} pending={sending}>
             {sending ? t("sending") : t("send")}
-          </Button>
+          </SubmitButton>
         }
       >
-        {canTargetParticipants && (
-          <label className="flex items-center gap-2 text-sm" htmlFor="alert-all-participants">
-            <Checkbox
-              checked={allParticipants}
-              id="alert-all-participants"
-              onCheckedChange={(checked) => setAllParticipants(checked === true)}
-            />
-            {t("challengeAlertAllParticipants")}
-          </label>
-        )}
-        <div className="space-y-4 overflow-y-auto pr-1">
+        <form id="challenge-alert-form" onSubmit={send} className="space-y-6">
+          {canTargetParticipants && (
+            <label className="flex items-center gap-2 text-sm" htmlFor="alert-all-participants">
+              <Checkbox
+                checked={allParticipants}
+                id="alert-all-participants"
+                onCheckedChange={(checked) => setAllParticipants(checked === true)}
+              />
+              {t("challengeAlertAllParticipants")}
+            </label>
+          )}
           {(["en", "es", "gl"] as const).map((language) => (
-            <fieldset className="space-y-2" key={language}>
-              <legend className="type-label">{t(languageKeys[language])}</legend>
-              <Label htmlFor={`alert-title-${language}`}>{t("challengeAlertTitle")}</Label>
-              <Input
-                id={`alert-title-${language}`}
-                onChange={(event) =>
-                  setTitle((value) => ({ ...value, [language]: event.target.value }))
-                }
-                value={title[language]}
-              />
-              <Label htmlFor={`alert-body-${language}`}>{t("messageLabel")}</Label>
-              <Textarea
-                id={`alert-body-${language}`}
-                onChange={(event) =>
-                  setBody((value) => ({ ...value, [language]: event.target.value }))
-                }
-                value={body[language]}
-              />
+            <fieldset className="space-y-4" key={language}>
+              <legend className="type-subheading">{t(languageKeys[language])}</legend>
+              <div className="space-y-2">
+                <Label htmlFor={`alert-title-${language}`}>{t("challengeAlertTitle")}</Label>
+                <Input
+                  id={`alert-title-${language}`}
+                  onChange={(event) =>
+                    setTitle((value) => ({ ...value, [language]: event.target.value }))
+                  }
+                  value={title[language]}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor={`alert-body-${language}`}>{t("messageLabel")}</Label>
+                <Textarea
+                  id={`alert-body-${language}`}
+                  onChange={(event) =>
+                    setBody((value) => ({ ...value, [language]: event.target.value }))
+                  }
+                  value={body[language]}
+                />
+              </div>
             </fieldset>
           ))}
-        </div>
-      </Modal>
+        </form>
+      </SidePanelEditor>
     </>
   );
 }

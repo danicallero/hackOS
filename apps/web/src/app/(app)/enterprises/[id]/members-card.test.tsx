@@ -84,6 +84,24 @@ describe("company members (H43, H46)", () => {
     expect(node.textContent).not.toContain("representativeCount");
   });
 
+  it("discloses a representative's invite links inline under the heading", async () => {
+    vi.mocked(api.get).mockResolvedValue([]);
+    await render(false);
+    const toggle = [...node.querySelectorAll("button")].find(
+      (b) => b.textContent === "inviteLink",
+    )!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(node.textContent).not.toContain("createLink");
+    await click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    const region = document.getElementById(toggle.getAttribute("aria-controls")!);
+    expect(node.contains(region)).toBe(true);
+    expect(region?.textContent).toContain("createLink");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    await click(toggle);
+    expect(node.textContent).not.toContain("createLink");
+  });
+
   it("stops a representative creating links at the limit", async () => {
     await render(false, 1);
     await click([...node.querySelectorAll("button")].find((b) => b.textContent === "inviteLink")!);

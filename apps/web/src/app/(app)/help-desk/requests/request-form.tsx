@@ -1,10 +1,8 @@
 "use client";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { FieldError } from "@/components/common/form-rows";
 import { SwitchRow } from "@/components/profile/public-profile-form";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -25,17 +23,24 @@ import { useLocale } from "@/lib/i18n";
 import type { HelpChallengeOption, HelpRequest, HelpTopic } from "../model";
 import { HelpdeskError, TopicsPicker } from "../shared";
 import { HelpdeskClosedNotice } from "./closed-notice";
-/** Creates a request, or with `request` edits an open one (it moves to the end of the queue). */
+/**
+ * Creates a request, or with `request` edits an open one (it moves to the end of the queue).
+ * The submit control lives in the owning editor's footer, linked by `id`.
+ */
 export function RequestForm({
+  id: formId,
   onSaved,
   request,
   onDirtyChange,
   onPendingChange,
+  onBlockedChange,
 }: {
+  id?: string;
   onSaved: () => void;
   request?: HelpRequest;
   onDirtyChange?: (dirty: boolean) => void;
   onPendingChange?: (pending: boolean) => void;
+  onBlockedChange?: (blocked: boolean) => void;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -47,7 +52,6 @@ export function RequestForm({
   const [preferSponsor, setPreferSponsor] = useState(request?.preferSponsor ?? false);
   const [description, setDescription] = useState(request?.description ?? "");
   const [location, setLocation] = useState(request?.location ?? "");
-  const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
   // Only creating is closed outside the opening hours; editing an open request keeps working.
@@ -73,12 +77,17 @@ export function RequestForm({
   useEffect(() => {
     onPendingChange?.(pending);
   }, [pending, onPendingChange]);
+  const blocked = closed || topics.length > 5;
+  useEffect(() => {
+    onBlockedChange?.(blocked);
+  }, [blocked, onBlockedChange]);
   useEffect(
     () => () => {
       onDirtyChange?.(false);
       onPendingChange?.(false);
+      onBlockedChange?.(false);
     },
-    [onDirtyChange, onPendingChange],
+    [onDirtyChange, onPendingChange, onBlockedChange],
   );
   const mine = challenges.data?.challenges.filter((item) => item.mine) ?? [];
   const rest = challenges.data?.challenges.filter((item) => !item.mine) ?? [];
@@ -99,10 +108,8 @@ export function RequestForm({
         await api.post("/api/helpdesk/requests", {
           ...body,
         });
-      setConfirming(false);
       onSaved();
     } catch (err) {
-      setConfirming(false);
       setError(err);
     } finally {
       setPending(false);
@@ -110,12 +117,12 @@ export function RequestForm({
   }
   return (
     <form
+      id={formId}
       className="space-y-(--page-section-gap)"
       onSubmit={(event) => {
         event.preventDefault();
-        if (pending || closed || (request && !dirty)) return;
-        if (request) setConfirming(true);
-        else void save();
+        if (pending || blocked || (request && !dirty)) return;
+        void save();
       }}
     >
       <fieldset className="space-y-(--page-section-gap)" disabled={pending}>
@@ -209,25 +216,6 @@ export function RequestForm({
           <HelpdeskClosedNotice schedule={hours.data} />
         </div>
       )}
-      <div className="flex justify-end">
-        <Button
-          type="submit"
-          loading={pending}
-          disabled={(!!request && !dirty) || topics.length > 5 || closed}
-        >
-          {t(request ? "saveChanges" : "helpDeskSend")}
-        </Button>
-      </div>
-      <AlertModal
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t("helpDeskEdit")}
-        description={t("helpDeskEditConfirm")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("helpDeskEditAndMove")}
-        pending={pending}
-        onConfirm={() => void save()}
-      />
     </form>
   );
 }

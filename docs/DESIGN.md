@@ -866,6 +866,8 @@ without context are not an adequate mobile adaptation.
   Clicking outside, Escape, X and Cancel all dismiss through the same open
   change handler and restore focus to the trigger. Alert confirmations treat
   a backdrop click as Cancel; it never executes the destructive action.
+  Dialog actions read in one order at every width: Cancel, then the
+  confirming action; below `sm` they stack in that same order.
   A pending confirmation cannot dismiss while its mutation is in flight.
   A confirmation started inside a dialog or side panel is an `InlineConfirm`
   in that surface, with Cancel focused; never a second stacked dialog. In the

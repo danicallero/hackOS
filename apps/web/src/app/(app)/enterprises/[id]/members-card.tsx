@@ -4,10 +4,11 @@
 // are listed so they can be removed; the UI does not create those links.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
@@ -21,6 +22,7 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { UserList } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { mutateMembership } from "./membership-mutation";
 import { RepresentativeInvites } from "./representative-invites";
 
@@ -52,6 +54,8 @@ export function MembersCard({
   const [selectedUserId, setSelectedUserId] = useState("");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [invitesOpen, setInvitesOpen] = useState(false);
+  const invitesId = useId();
   const base = `/api/enterprises/${enterpriseId}`;
   const addLabel = t("addMemberLabel");
 
@@ -122,10 +126,25 @@ export function MembersCard({
             </Button>
           </>
         ) : (
-          <RepresentativeInvites enterpriseId={enterpriseId} atLimit={atLimit} />
+          <Button
+            type="button"
+            variant="link"
+            aria-expanded={invitesOpen}
+            aria-controls={invitesOpen ? invitesId : undefined}
+            onClick={() => setInvitesOpen((open) => !open)}
+          >
+            {t("inviteLink")}
+            <CaretDownIcon
+              aria-hidden="true"
+              className={cn("size-4 transition-transform", invitesOpen && "rotate-180")}
+            />
+          </Button>
         )
       }
     >
+      {!canManage && invitesOpen && (
+        <RepresentativeInvites id={invitesId} enterpriseId={enterpriseId} atLimit={atLimit} />
+      )}
       {representativeLimit !== null && (
         <p className="type-meta text-muted-foreground min-h-4 tabular-nums">
           {data && t("representativeCount", { count: representatives, limit: representativeLimit })}

@@ -31,7 +31,9 @@ the selected room (H35). With no paused rooms, that group and action are absent.
 
 Queue operators, queue administrators, panel judges and judges of the room's
 enterprise can pause and resume a room; the judging screen shows the control to
-exactly those people.
+exactly those people. Pause applies at once, and its toast offers Undo, which
+resumes the room. Sending a team in the room back to waiting keeps its
+confirmation: it clears the presentation clock, which nothing restores.
 
 Each room lane contains the room name, its queue name, the **At the door**
 waiting list, and the numbered **Next in queue** list. The active/paused group

@@ -54,8 +54,20 @@ afterEach(async () => {
   container.remove();
   vi.unstubAllGlobals();
 });
+function renderForm(onSaved = vi.fn()) {
+  return act(async () =>
+    root.render(
+      <>
+        <RequestForm id="help-form" request={request} onSaved={onSaved} />
+        <button type="submit" form="help-form">
+          saveChanges
+        </button>
+      </>,
+    ),
+  );
+}
 describe("request editing (H64/H65)", () => {
-  it("warns about moving to the FIFO tail before saving and retains challenge sponsor preference", async () => {
+  it("saves an edit directly and retains challenge sponsor preference", async () => {
     const onSaved = vi.fn();
     let complete: (value: unknown) => void = () => {};
     vi.mocked(api.patch).mockReturnValue(
@@ -63,15 +75,10 @@ describe("request editing (H64/H65)", () => {
         complete = resolve;
       }),
     );
-    await act(async () => root.render(<RequestForm request={request} onSaved={onSaved} />));
+    await renderForm(onSaved);
     await act(async () => userEvent.type(getByLabelText(container, "helpDeskDescription"), " now"));
     await act(async () => userEvent.click(getByRole(container, "button", { name: "saveChanges" })));
-    expect(api.patch).not.toHaveBeenCalled();
-    const warning = getByRole(document.body, "alertdialog");
-    expect(warning.textContent).toContain("helpDeskEditConfirm");
-    await act(async () =>
-      userEvent.click(getByRole(warning, "button", { name: "helpDeskEditAndMove" })),
-    );
+    expect(document.querySelector("[role=alertdialog]")).toBeNull();
     expect(api.patch).toHaveBeenCalledExactlyOnceWith("/api/helpdesk/requests/12", {
       topicIds: [3],
       other: false,
@@ -80,24 +87,20 @@ describe("request editing (H64/H65)", () => {
       description: "Debug a model   now",
       location: "Table 9",
     });
-    expect(
-      getByRole(warning, "button", { name: "helpDeskEditAndMove" }).hasAttribute("disabled"),
-    ).toBe(true);
     expect(container.querySelector('[role="combobox"]')?.hasAttribute("disabled")).toBe(true);
+    await act(async () => userEvent.click(getByRole(container, "button", { name: "saveChanges" })));
+    expect(api.patch).toHaveBeenCalledOnce();
     await act(async () => complete({}));
     expect(onSaved).toHaveBeenCalledOnce();
   });
   it("does not move an unchanged edit to the end of the queue", async () => {
-    await act(async () => root.render(<RequestForm request={request} onSaved={vi.fn()} />));
-    expect(getByRole(container, "button", { name: "saveChanges" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    await renderForm();
     await act(async () => userEvent.click(getByRole(container, "button", { name: "saveChanges" })));
     expect(api.patch).not.toHaveBeenCalled();
-    expect(document.querySelector("[role=alertdialog]")).toBeNull();
   });
-  it("clears sponsor preference when the challenge is removed and allows canceling the queue warning", async () => {
-    await act(async () => root.render(<RequestForm request={request} onSaved={vi.fn()} />));
+  it("clears sponsor preference when the challenge is removed", async () => {
+    vi.mocked(api.patch).mockResolvedValue({});
+    await renderForm();
     await act(async () =>
       userEvent.click(getByRole(container, "combobox", { name: "helpDeskChallenge" })),
     );
@@ -108,12 +111,10 @@ describe("request editing (H64/H65)", () => {
     expect(preference.getAttribute("aria-checked")).toBe("false");
     expect(preference.hasAttribute("disabled")).toBe(true);
     await act(async () => userEvent.click(getByRole(container, "button", { name: "saveChanges" })));
-    await act(async () =>
-      userEvent.click(
-        getByRole(getByRole(document.body, "alertdialog"), "button", { name: "cancel" }),
-      ),
+    expect(api.patch).toHaveBeenCalledWith(
+      "/api/helpdesk/requests/12",
+      expect.objectContaining({ challengeId: null, preferSponsor: false }),
     );
-    expect(api.patch).not.toHaveBeenCalled();
     expect(api.post).not.toHaveBeenCalled();
   });
 });
