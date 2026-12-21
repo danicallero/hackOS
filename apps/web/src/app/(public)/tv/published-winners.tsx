@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import type { PublicEvent } from "@/components/public/public-types";
 import { usePublishedWinners } from "@/hooks/use-published-winners";
 import { useLocale } from "@/lib/i18n";
+import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
+import { CountdownHeader } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { TvBody, TvHeader, TvScreen } from "./tv-screen";
 
@@ -27,7 +29,9 @@ export function PublishedWinners({
   const visible = winners.slice((page % pages) * count, ((page % pages) + 1) * count);
   return (
     <TvScreen>
-      <TvHeader eventName={event.name} />
+      <TvHeader eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
       <TvBody>
         <h1 className="mb-[1em] text-[2em] font-semibold text-balance">{t("winnersTabLabel")}</h1>
         <ol className="grid min-h-0 flex-1 gap-[1em]">

@@ -207,9 +207,10 @@ function SegmentBar({ progress, label }: { progress: number; label: string }) {
           left: `calc(2em + (100% - 4em - ${SEGMENT_SIZE}) * ${current / (SEGMENTS - 1)})`,
         }}
       >
-        <span key={current} className="block size-full motion-safe:animate-[tv-hop_900ms_ease-out]">
-          <span className="block size-full bg-(--brand-red) motion-safe:animate-[tv-bob_1100ms_linear_900ms_infinite]" />
-        </span>
+        <span
+          key={current}
+          className="block size-full bg-(--brand-red) motion-safe:animate-[tv-hop_900ms_ease-out]"
+        />
       </span>
     </div>
   );

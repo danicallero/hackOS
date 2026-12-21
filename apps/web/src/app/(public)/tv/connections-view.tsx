@@ -7,9 +7,10 @@ import { Spinner } from "@/components/common/spinner";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 import { useLocale } from "@/lib/i18n";
-import { getTvConnections } from "@/lib/tv";
+import { DEFAULT_LIVE_CONFIG, getTvConnections } from "@/lib/tv";
 import { ConnectionsGraph } from "./connections-graph";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
+import { CountdownHeader } from "./live-screen";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 
 /** Poll window; each cycle waits a random time inside it so screens drift apart. */
@@ -111,7 +112,9 @@ export function ConnectionsView({
     <TvScreen className="dark bg-background text-foreground">
       {() => (
         <>
-          <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name} />
+          <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name}>
+            <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+          </TvHeader>
           <TvBody className="relative gap-[1em] p-[1.5em]">
             {!data ? (
               failed ? (

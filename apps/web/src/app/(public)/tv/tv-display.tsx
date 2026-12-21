@@ -23,6 +23,7 @@ import { fetchPublicAnnouncements } from "@/lib/public-content";
 import { getAllRoomViews, type RoomView } from "@/lib/queue";
 import {
   bestSponsorColumns,
+  DEFAULT_LIVE_CONFIG,
   DEFAULT_ROTATION_SECONDS,
   getTvState,
   getTvVenueConfig,
@@ -35,7 +36,7 @@ import { announcementContent } from "./announcement-content";
 import { ConnectionsView } from "./connections-view";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { GithubView } from "./github-view";
-import { LiveScreen, ScheduleBlock } from "./live-screen";
+import { CountdownHeader, LiveScreen, ScheduleBlock } from "./live-screen";
 import { PublishedWinners } from "./published-winners";
 import { RoomsView } from "./rooms-view";
 import { SponsorMark } from "./sponsor-mark";
@@ -90,7 +91,9 @@ function ScheduleView({
   const { t } = useLocale();
   return (
     <TvScreen>
-      <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name} />
+      <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
       <TvBody className="gap-[1em] p-0">
         {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
         <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col border-0 p-[2em]">
@@ -127,7 +130,9 @@ function SponsorsView({
   });
   return (
     <TvScreen>
-      <TvHeader eventName={event.name} />
+      <TvHeader eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
       <TvBody className="gap-[1em]">
         {sponsors.length ? (
           // The whole screen belongs to the logos here: tiles split it evenly
@@ -182,7 +187,9 @@ function WifiView({
     <TvScreen>
       {({ portrait }) => (
         <>
-          <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name} />
+          <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name}>
+            <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+          </TvHeader>
           <TvBody className="items-center justify-center">
             {/* Two equal ways in — scan it, or read it — set side by side and
                 centered as one block, rather than a small card adrift in a
@@ -247,7 +254,9 @@ function FullscreenAnnouncement({
   const content = announcementContent(announcement, language);
   return (
     <TvScreen>
-      <TvHeader eventName={event.name} />
+      <TvHeader eventName={event.name}>
+        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+      </TvHeader>
       <TvBody className="items-center justify-center">
         <article className="max-w-[55em] text-center">
           <h1 className="font-display text-[4em] leading-tight font-bold text-balance">

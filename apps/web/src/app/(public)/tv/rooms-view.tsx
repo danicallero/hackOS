@@ -6,8 +6,10 @@ import type { PublicAnnouncement, PublicEvent } from "@/components/public/public
 import { useNow } from "@/hooks/use-now";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { RoomView } from "@/lib/queue";
+import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
+import { CountdownHeader } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { TV_TONE, type TvTone } from "./tv-blocks";
 import { TvEmpty, TvHeader, TvScreen } from "./tv-screen";
@@ -345,7 +347,9 @@ export function RoomsView({
               title={t("judgingRoomsTitle")}
               icon={UsersIcon}
               eventName={event.name}
-            />
+            >
+              <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
+            </TvHeader>
             {page.length === 0 ? (
               <div className="flex min-h-0 flex-1 flex-col p-[1.5em]">
                 {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}

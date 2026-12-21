@@ -911,15 +911,3 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     transform: translateY(0);
   }
 }
-
-@keyframes tv-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-    animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1);
-  }
-  40% {
-    transform: translateY(-0.3em);
-    animation-timing-function: cubic-bezier(0.7, 0, 0.8, 0.3);
-  }
-}

@@ -7,7 +7,8 @@ import { ConnectionsView } from "./connections-view";
 
 const { getTvConnections } = vi.hoisted(() => ({ getTvConnections: vi.fn() }));
 
-vi.mock("@/lib/tv", () => ({ getTvConnections }));
+vi.mock("@/lib/tv", () => ({ getTvConnections, DEFAULT_LIVE_CONFIG: {} }));
+vi.mock("./live-screen", () => ({ CountdownHeader: () => null }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
