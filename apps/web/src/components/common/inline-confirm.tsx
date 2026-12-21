@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 /**
  * Confirms an irreversible action from inside a dialog or side panel, where a
@@ -36,15 +36,15 @@ export function InlineConfirm({
   }, []);
 
   return (
-    <Alert
-      variant={destructive ? "destructive" : "default"}
-      role="group"
+    <section
       aria-label={title}
-      className={className}
+      className={cn(
+        "flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4",
+        className,
+      )}
     >
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>{description}</AlertDescription>
-      <div className="col-start-2 mt-2 flex flex-wrap justify-end gap-2">
+      <p className="text-foreground text-sm">{description}</p>
+      <div className="flex flex-wrap justify-end gap-2">
         <Button
           ref={cancelRef}
           type="button"
@@ -63,6 +63,6 @@ export function InlineConfirm({
           {confirmLabel}
         </Button>
       </div>
-    </Alert>
+    </section>
   );
 }
