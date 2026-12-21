@@ -5,14 +5,15 @@ import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { useRef } from "react";
 import { FixedDigits } from "@/components/common/fixed-digits";
-import type { PublicEvent } from "@/components/public/public-types";
+import type { PublicEvent, PublicSponsor } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
-import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
+import type { PublicScheduleItem } from "@/lib/logistics";
+import { DEFAULT_LIVE_CONFIG, type TvVenueConfig } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./count-up";
 import { useFlipList } from "./flip-list";
-import { CountdownHeader } from "./live-screen";
+import { CountdownHeader, ScheduleBlock, SponsorStrip, WifiBlock } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import {
@@ -521,35 +522,6 @@ function MoversBlock({
   );
 }
 
-/** The same commits and PRs per slot as the hour-by-hour view, kept beside every other view. */
-function VolumeBlock({ pulse }: { pulse: TvPulse | null }) {
-  const { t } = useLocale();
-  const slots = pulse?.buckets ?? [];
-  const max = Math.max(1, ...slots.map((slot) => slot.commits + slot.pullRequests));
-  return (
-    <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col px-[1.5em] py-[0.8em]">
-      <h2 className={LABEL}>{t("tvVolume")}</h2>
-      <div className="flex min-h-0 flex-1 items-end gap-[0.3em] pt-[0.6em]" aria-hidden="true">
-        {slots.map((slot, index) => (
-          <div key={slot.startsAt} className="flex h-full min-w-0 flex-1 flex-col justify-end">
-            <span
-              className="block bg-(--brand-blue) transition-[height] duration-(--tv-motion-move) ease-(--tv-ease-in-out)"
-              style={{ height: `${(slot.pullRequests / max) * 100}%` }}
-            />
-            <span
-              className={cn(
-                "block min-h-[0.2em] transition-[height] duration-(--tv-motion-move) ease-(--tv-ease-in-out)",
-                index === slots.length - 1 ? "bg-(--brand-yellow)" : "bg-(--brand-ink)",
-              )}
-              style={{ height: `${(slot.commits / max) * 100}%` }}
-            />
-          </div>
-        ))}
-      </div>
-    </TvBlock>
-  );
-}
-
 /** The tape under the board: movers first, every project as name, commits and hourly change. */
 function Tape({ rows }: { rows: GithubProject[] }) {
   if (rows.length === 0) return null;
@@ -575,7 +547,7 @@ function Tape({ rows }: { rows: GithubProject[] }) {
     <div
       className={cn(
         TV_TONE.blue,
-        "relative flex shrink-0 items-center overflow-hidden border-t-[0.14em] py-[0.8em]",
+        "relative flex shrink-0 items-center overflow-hidden border-b-[0.14em] py-[0.8em]",
         RULE,
       )}
     >
@@ -592,9 +564,15 @@ function Tape({ rows }: { rows: GithubProject[] }) {
 
 export function GithubView({
   event,
+  schedule,
+  sponsors,
+  venue,
   invalidation = 0,
 }: {
   event: PublicEvent;
+  schedule: PublicScheduleItem[];
+  sponsors: PublicSponsor[];
+  venue: TvVenueConfig | null;
   invalidation?: number;
 }) {
   const { t } = useLocale();
@@ -628,10 +606,11 @@ export function GithubView({
           <TvBody className="p-0">
             {data ? (
               <>
+                <Tape rows={data.projects} />
                 <div
                   className={cn(
                     "grid min-h-0 flex-1",
-                    portrait ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_28em]",
+                    portrait ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_32%]",
                   )}
                 >
                   <RotatingBoard data={data} pulse={pulse} current={current} slot={slot} />
@@ -644,15 +623,29 @@ export function GithubView({
                   >
                     <MoversBlock title={t("tvRising")} rows={up} tone="yellow" />
                     <MoversBlock title={t("tvFalling")} rows={down} tone="ink" />
-                    {!portrait && <VolumeBlock pulse={pulse} />}
+                    {!portrait && (
+                      <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col p-[1.5em]">
+                        <ScheduleBlock
+                          schedule={schedule}
+                          visible={3}
+                          timezone={event.timezone}
+                          grow
+                        />
+                      </TvBlock>
+                    )}
                   </aside>
                 </div>
-                <Tape rows={data.projects} />
               </>
             ) : (
               <TvEmpty text={t("githubNoActivity")} />
             )}
           </TvBody>
+          {(sponsors.length > 0 || venue?.wifi) && (
+            <footer className={cn("flex shrink-0 items-stretch border-t-[0.14em]", RULE)}>
+              <SponsorStrip sponsors={sponsors} compact />
+              <WifiBlock venue={venue} showPassword />
+            </footer>
+          )}
         </>
       )}
     </TvScreen>

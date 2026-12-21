@@ -31,9 +31,8 @@ export function WifiQr({
     <div className={cn("rounded-[0.75em] bg-print p-[0.75em] shadow-floating", className)}>
       <QRCodeSVG
         value={wifiJoinCode(wifi)}
-        // Read from meters away by phones held at an angle: the stronger error
-        // correction survives that better than the density saving is worth.
-        level="Q"
+        // Lowest correction: fewer, larger modules let a small code on the wall still scan from afar.
+        level="L"
         marginSize={0}
         bgColor="#ffffff"
         fgColor="#000000"

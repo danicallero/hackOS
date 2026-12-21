@@ -276,7 +276,13 @@ const TICKER_ITEM_EM = 13;
 const TICKER_MIN_ITEMS = 12;
 
 /** Sponsor logos on an ink strip, all drawn solid white, passing continuously. */
-function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
+export function SponsorStrip({
+  sponsors,
+  compact = false,
+}: {
+  sponsors: PublicSponsor[];
+  compact?: boolean;
+}) {
   const { t } = useLocale();
   if (sponsors.length === 0) return null;
   const repeats = Math.max(1, Math.ceil(TICKER_MIN_ITEMS / sponsors.length));
@@ -289,7 +295,10 @@ function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
       <li
         key={`${key}-${suffix}`}
         aria-hidden={suffix === "b" ? true : undefined}
-        className="flex h-[3.2em] w-[10em] shrink-0 items-center justify-center"
+        className={cn(
+          "flex shrink-0 items-center justify-center",
+          compact ? "h-[2.2em] w-[7em]" : "h-[3.2em] w-[10em]",
+        )}
       >
         <SponsorMark
           sponsor={sponsor}
@@ -307,7 +316,12 @@ function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
       >
         {t("sponsors")}
       </h2>
-      <div className="relative flex min-w-0 flex-1 items-center overflow-hidden py-[0.9em]">
+      <div
+        className={cn(
+          "relative flex min-w-0 flex-1 items-center overflow-hidden",
+          compact ? "py-[0.5em]" : "py-[0.9em]",
+        )}
+      >
         <ul
           className="flex w-max gap-[3em] px-[1.5em] motion-safe:animate-[tv-ticker_1s_linear_infinite]"
           style={{ animationDuration: `${seconds}s` }}
@@ -320,7 +334,7 @@ function SponsorStrip({ sponsors }: { sponsors: PublicSponsor[] }) {
   );
 }
 
-function WifiBlock({
+export function WifiBlock({
   venue,
   showPassword,
 }: {
@@ -331,17 +345,17 @@ function WifiBlock({
   if (!wifi) return null;
   return (
     <div
-      className={cn(TV_TONE.ink, "flex shrink-0 items-stretch gap-[1.5em] px-[1.8em] py-[0.7em]")}
+      className={cn(TV_TONE.ink, "flex shrink-0 items-stretch gap-[1.2em] px-[1.4em] py-[0.4em]")}
     >
       {/* Network on top, password below, the join code in the corner: the
           credentials are the one thing every attendee needs from the wall. */}
       <div className="flex min-w-0 flex-col justify-between gap-[0.4em]">
-        <p className="text-[1.75em] font-bold whitespace-nowrap">{wifi.ssid}</p>
+        <p className="text-[1.3em] font-bold whitespace-nowrap">{wifi.ssid}</p>
         {showPassword && wifi.password && (
-          <p className="font-mono text-[1.75em] font-bold whitespace-nowrap">{wifi.password}</p>
+          <p className="font-mono text-[1.3em] font-bold whitespace-nowrap">{wifi.password}</p>
         )}
       </div>
-      <WifiQr wifi={wifi} size="6em" className="shrink-0 self-end p-[0.4em]" />
+      <WifiQr wifi={wifi} size="4.2em" className="shrink-0 self-end p-[0.3em]" />
     </div>
   );
 }

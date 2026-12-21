@@ -425,7 +425,16 @@ function TvView({
       );
     if (mode === "wifi")
       return <WifiView venue={data.venue} event={data.event} announcement={embeddedAnnouncement} />;
-    if (mode === "github") return <GithubView event={data.event} invalidation={invalidation} />;
+    if (mode === "github")
+      return (
+        <GithubView
+          event={data.event}
+          schedule={data.schedule}
+          sponsors={data.sponsors}
+          venue={data.venue}
+          invalidation={invalidation}
+        />
+      );
     if (mode === TV_CONNECTIONS_MODE)
       return (
         <ConnectionsView
