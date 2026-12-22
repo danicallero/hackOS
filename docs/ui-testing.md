@@ -96,7 +96,9 @@ run nightly (and on manual dispatch) in the informational `Browser cross-engine
 trigger and is not a required check. Browser jobs use the Ubuntu 24.04 runner
 image rather than the moving `ubuntu-latest` label. The nightly shards run inside
 the official Playwright container matching the version in `pnpm-lock.yaml`, so no
-browser or system library is installed during the run (#1546).
+browser or system library is installed during the run (#1546). WebKit runs
+headed under `xvfb-run`: its headless Linux build crashes the page while a dialog
+animates in.
 Like the Chromium PR subset it serves
 the production build (`next build` + `next start`, via `E2E_WEB_URL`); on the
 dev server WebKit sometimes took over five seconds to commit a client-side
