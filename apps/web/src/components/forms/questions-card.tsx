@@ -19,7 +19,12 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
-import { BuilderList, BuilderRowPreview } from "@/components/common/builder-row";
+import {
+  BuilderList,
+  BuilderRowPreview,
+  closeForDrag,
+  rowUnderPointer,
+} from "@/components/common/builder-row";
 import { SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
@@ -457,6 +462,7 @@ export function QuestionsCard({
 
   function handleDragStart(event: DragStartEvent) {
     const type = event.active.data.current?.type;
+    if (event.active.id === activeFieldId) closeForDrag(event, () => setActiveFieldId(null));
     if (type === "section" || type === "field") {
       setDragActive({ id: String(event.active.id), type });
     }
@@ -568,7 +574,14 @@ export function QuestionsCard({
                 count={block.fields.length}
                 primaryLocale={language}
                 existingKeys={fields.filter((f) => f._id !== field._id).map((f) => f.key)}
-                dragHandle={<DragHandle {...drag} label={t("dragToReorder")} />}
+                dragHandle={
+                  <DragHandle
+                    {...drag}
+                    label={t("dragToReorder")}
+                    // Dragging closes the question, which would lose its unsaved library edits.
+                    disabled={libraryDirty && activeFieldId === field._id}
+                  />
+                }
                 projectMode={Boolean(saveDefinition)}
                 formId={form.id}
                 onLibraryDirtyChange={setLibraryDirty}
@@ -696,6 +709,7 @@ export function QuestionsCard({
         ) : (
           <DndContext
             sensors={dndSensors}
+            modifiers={[rowUnderPointer]}
             collisionDetection={questionCollision}
             onDragStart={handleDragStart}
             onDragEnd={handleDragEnd}

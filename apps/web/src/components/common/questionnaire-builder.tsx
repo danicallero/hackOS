@@ -21,11 +21,12 @@ import { ToggleLeftIcon } from "@phosphor-icons/react/dist/csr/ToggleLeft";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useMemo, useRef, useState } from "react";
 import {
-  BuilderEditorHeader,
   BuilderList,
   BuilderRow,
   BuilderRowMenu,
   BuilderRowPreview,
+  closeForDrag,
+  rowUnderPointer,
   toggleInPlace,
 } from "@/components/common/builder-row";
 import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/drag-handle";
@@ -279,6 +280,8 @@ export function JudgingPanelBuilder({
   };
 
   function handleDragStart(event: DragStartEvent) {
+    if (activeIndex !== null && value[activeIndex]?.key === event.active.id)
+      closeForDrag(event, () => setActiveIndex(null));
     setDragId(String(event.active.id));
   }
 
@@ -336,6 +339,7 @@ export function JudgingPanelBuilder({
   return (
     <DndContext
       sensors={dndSensors}
+      modifiers={[rowUnderPointer]}
       collisionDetection={closestCenter}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
@@ -442,7 +446,7 @@ function JudgingQuestionRow({
 
   if (!active) {
     return (
-      <div ref={cardRef}>
+      <div ref={cardRef} data-builder-item="">
         <BuilderRow
           icon={icon}
           title={questionTitle(question, language)}
@@ -450,7 +454,7 @@ function JudgingQuestionRow({
           dragHandle={dragHandle}
           menu={menu}
           disabled={disabled}
-          onOpen={() => toggleInPlace(cardRef, onActivate)}
+          onToggle={() => toggleInPlace(cardRef.current, onActivate)}
         />
       </div>
     );
@@ -465,13 +469,15 @@ function JudgingQuestionRow({
     });
 
   return (
-    <div ref={cardRef} className="bg-background @container rounded-surface">
-      <BuilderEditorHeader
+    <div ref={cardRef} data-builder-item="" className="bg-background @container rounded-surface">
+      <BuilderRow
+        open
         icon={icon}
         title={questionTypeLabel(question.kind, t)}
+        meta=""
         dragHandle={dragHandle}
         menu={menu}
-        onClose={() => toggleInPlace(cardRef, onDeactivate)}
+        onToggle={() => toggleInPlace(cardRef.current, onDeactivate)}
       />
       <div className="space-y-4 px-4 pb-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 @2xl:grid-cols-[minmax(0,1fr)_12rem_auto]">

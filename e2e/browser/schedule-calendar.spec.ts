@@ -17,6 +17,8 @@ const sample = (id: number, title: string, start: string, end: string, visibilit
   descriptionI18n: {},
 });
 
+const centre = (box: { y: number; height: number }) => box.y + box.height / 2;
+
 async function setup(page: import("@playwright/test").Page, canManage: boolean) {
   const items = [
     sample(1, "Opening workshop", "2026-10-13T10:00:00.000Z", "2026-10-13T12:00:00.000Z", "shown"),
@@ -213,5 +215,128 @@ test("read-only calendar does not expose retiming controls", async ({ page }) =>
     path: "artifacts/schedule-calendar-readonly.png",
     fullPage: true,
     animations: "disabled",
+  });
+});
+
+test("a dragged activity shows its new time and stays there while it saves", async ({ page }) => {
+  await setup(page, true);
+  let finish = () => {};
+  const saving = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  let fail = false;
+  await page.route("**/api/schedule/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    await saving;
+    if (fail) return route.fulfill({ status: 500, json: { error: "internal_error" } });
+    return route.fallback();
+  });
+  fail = true;
+  const second = page.getByRole("button", { name: /^Parallel session,/ });
+  await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const box = (await second.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 48, { steps: 4 });
+  await expect(page.locator("[data-calendar-preview]")).toContainText("11:30–13:30");
+  await page.screenshot({ path: "artifacts/schedule-calendar-drag.png", animations: "disabled" });
+  await page.mouse.up();
+  await expect(second).toHaveAccessibleName(/11:30–.*13:30/);
+  finish();
+  await expect(second).toHaveAccessibleName(/11:00–.*13:00/);
+});
+
+test("the calendar scrolls while something is held at its edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await setup(page, true);
+  const grid = page.locator("[data-time-grid]");
+  await grid.evaluate((element) => element.scrollTo(0, 0));
+  const first = page.getByRole("button", { name: /^Opening workshop,/ });
+  const item = (await first.boundingBox())!;
+  const box = (await grid.boundingBox())!;
+  await page.mouse.move(item.x + item.width / 2, item.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(item.x + item.width / 2, box.y + box.height - 6, { steps: 4 });
+  await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(60);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator("[data-calendar-preview]")).toHaveCount(0);
+});
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
+
+  test("the calendar controls take one row and the legend one line", async ({ page }) => {
+    const { items } = await setup(page, true);
+    for (const [index, type] of ["meal", "talk", "ceremony", "games", "deadline"].entries())
+      items.push({
+        ...sample(10 + index, type, "2026-10-13T14:00:00.000Z", "2026-10-13T15:00:00.000Z"),
+        type,
+      });
+    await page.reload();
+    const view = (await page.getByRole("radio", { name: "Calendar" }).locator("..").boundingBox())!;
+    const day = (await page.getByText("Add day", { exact: true }).boundingBox())!;
+    expect(Math.abs(centre(view) - centre(day))).toBeLessThan(2);
+    const legend = page.getByRole("list").filter({ hasText: "Ceremony" });
+    expect((await legend.boundingBox())!.height).toBeLessThan(28);
+    expect(await legend.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    await page.screenshot({ path: "artifacts/schedule-calendar-mobile.png" });
+    await page.getByLabel("Add day").fill("2026-10-15");
+    await expect(page.locator("[data-calendar-track]")).toHaveCount(2);
+  });
+
+  test("a swipe scrolls, a tap opens and a hold moves the activity", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "Touch input goes through the DevTools protocol");
+    const { updates } = await setup(page, true);
+    const grid = page.locator("[data-time-grid]");
+    const first = page.getByRole("button", { name: /^Opening workshop,/ });
+    await grid.evaluate((element) => element.scrollTo(0, 0));
+    const client = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: y === undefined ? [] : [{ x, y }],
+      });
+    let box = (await first.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const slide = async (from: number, to: number) => {
+      for (let step = 1; step <= 10; step += 1)
+        await send("touchMove", from + ((to - from) * step) / 10);
+    };
+    await send("touchStart", box.y + 60);
+    await slide(box.y + 60, box.y - 40);
+    await send("touchEnd");
+    await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(40);
+    expect(updates).toHaveLength(0);
+    // A touch during the momentum only stops it.
+    await grid.evaluate(
+      (element) =>
+        new Promise<void>((resolve) => {
+          let last = -1;
+          const settle = () => {
+            if (element.scrollTop === last) return resolve();
+            last = element.scrollTop;
+            setTimeout(settle, 150);
+          };
+          settle();
+        }),
+    );
+
+    await grid.evaluate((element) => element.scrollTo(0, 0));
+    box = (await first.boundingBox())!;
+    await send("touchStart", box.y + 60);
+    await expect(page.locator("[data-calendar-preview]")).toBeVisible();
+    await slide(box.y + 60, box.y + 108);
+    await page.screenshot({ path: "artifacts/schedule-calendar-touch.png" });
+    await send("touchEnd");
+    await expect.poll(() => updates.length).toBe(1);
+    expect(updates[0]).toMatchObject({ startsAt: "2026-10-13T10:30:00.000Z" });
+    expect(await grid.evaluate((element) => element.scrollTop)).toBe(0);
+
+    await first.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 });

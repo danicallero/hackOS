@@ -136,13 +136,23 @@ test("a question and a section are moved with a finger (H11)", async ({ page }, 
     return route.fulfill({ json: {} });
   });
   await page.goto("/applications/1?tab=builder");
+  await page.getByRole("button", { name: "Edit: Alpha", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Collapse question" })).toBeVisible();
   const question = page.getByRole("button", { name: "Drag to reorder", exact: true });
   await expect(question).toHaveCount(3);
-  let drop = await touchDrag(
-    page,
-    centre(await question.first().boundingBox()),
-    centre(await question.nth(2).boundingBox()),
-  );
+  const from = centre(await question.first().boundingBox());
+  // Where Gamma is once Alpha has closed.
+  const editor = (await page.locator("[data-field-id]").first().boundingBox())!;
+  const gamma = centre(await question.nth(2).boundingBox());
+  const to = { x: gamma.x, y: gamma.y - (editor.height - 56) };
+  let drop = await touchDrag(page, from, to);
+  // An open question closes as it is picked up and travels as a row.
+  await expect(page.getByRole("button", { name: "Collapse question" })).toHaveCount(0);
+  const preview = page.locator("[inert][aria-hidden=true]");
+  expect((await preview.boundingBox())!.height).toBeLessThan(80);
+  await expect
+    .poll(async () => Math.abs(centre(await preview.boundingBox()).y - to.y))
+    .toBeLessThan(4);
   await page.screenshot({ path: info.outputPath("question-drag.png") });
   await drop();
   const second = page.getByRole("region", { name: "Two", exact: true });
@@ -164,4 +174,68 @@ test("a question and a section are moved with a finger (H11)", async ({ page }, 
     await page.getByRole("button", { name: "Save questions", exact: true }).click();
     expect(saved?.sections.map((s) => s.key)).toEqual(["two", "one"]);
   }).toPass();
+});
+
+test("an open judging criterion closes and moves with the mouse, even scrolled past its top (H44)", async ({
+  page,
+}) => {
+  const criterion = (key: string) => ({
+    key,
+    kind: "single_choice",
+    label: label(key),
+    required: true,
+  });
+  const options = Array.from({ length: 20 }, (_, i) => ({ value: `o${i}`, label: label(`O${i}`) }));
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me/public-profile") return route.fallback();
+    if (path === "/api/me")
+      return route.fulfill({ json: { ...shellUser, capabilities: [], isSponsorRep: true } });
+    if (path === "/api/challenges/1")
+      return route.fulfill({
+        json: {
+          id: 1,
+          title: "Best hack",
+          description: "",
+          criteria: "",
+          prizes: [],
+          judging_panel_criteria: ["Impact", "Design", "Track"].map((key) => ({
+            ...criterion(key),
+            options,
+          })),
+          title_i18n: null,
+          description_i18n: null,
+          criteria_i18n: null,
+          target_seconds_per_team: 300,
+          max_in_waiting_area: 2,
+          visibility: "hidden",
+          available_from: null,
+        },
+      });
+    if (path === "/api/challenges/1/winners") return route.fulfill({ json: { winners: [] } });
+    return route.fulfill({ json: { items: [], total: 0, repos: [] } });
+  });
+  await page.goto("/challenges/1?tab=judging");
+  await page.getByRole("button", { name: "Edit: Design", exact: true }).click();
+  await page.getByRole("button", { name: "Add option" }).scrollIntoViewIfNeeded();
+  const handle = page.getByRole("button", { name: "Drag to reorder", exact: true }).nth(1);
+  const start = centre(await handle.boundingBox());
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x, start.y + 10, { steps: 3 });
+  await expect(page.getByRole("button", { name: "Collapse question" })).toHaveCount(0);
+  const preview = page.locator("[inert][aria-hidden=true]");
+  await expect
+    .poll(async () => Math.abs(centre(await preview.boundingBox()).y - start.y - 10))
+    .toBeLessThan(4);
+  const target = centre(
+    await page.getByRole("button", { name: "Edit: Impact", exact: true }).boundingBox(),
+  );
+  await page.mouse.move(start.x, target.y, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.getByRole("button", { name: /^Edit: / })).toHaveText([
+    /Design/,
+    /Impact/,
+    /Track/,
+  ]);
 });
