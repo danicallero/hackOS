@@ -770,6 +770,7 @@ Table event_config {
   shirt_sizes "text[]" [not null, default: `'{XS,S,M,L,XL,XXL}'::text[]`]
   show_start_countdown boolean [not null, default: `false`]
   tagline text
+  tagline_i18n jsonb [note: 'H49: {"en","es","gl"} tagline; tagline mirrors the first non-empty one.']
   timezone text [not null, default: `'Europe/Madrid'::text`]
   tv_language text
   updated_at "timestamp with time zone" [not null, default: `now()`]
