@@ -1,11 +1,7 @@
 import { verifyPassword } from "better-auth/crypto";
 import type { Queryable } from "../../db/pool.js";
 
-/**
- * Whether `password` matches the user's Better Auth email/password credential.
- * Used to re-authenticate sensitive actions (H54 account removal, H28 signing
- * out other devices). A user without a credential password never matches.
- */
+/** H28, H54: a user without a credential password never matches. */
 export async function matchesCredentialPassword(
   db: Queryable,
   userId: number,

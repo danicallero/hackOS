@@ -15,9 +15,8 @@ interface PublishedWinner {
 const NO_WINNERS: PublishedWinner[] = [];
 
 /**
- * H60: only the published projection may feed public screens; never private
- * editor caches. A failed read is reported in `error` instead of reading as
- * "no winners".
+ * H60: public screens use only the published projection. A failed read is `error`,
+ * never "no winners".
  */
 export function usePublishedWinners(path: string): {
   winners: PublishedWinner[];

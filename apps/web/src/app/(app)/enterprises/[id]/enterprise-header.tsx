@@ -5,6 +5,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
+import { PageSection } from "@/components/common/page-section";
 import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyRecordHeader } from "@/components/sponsors/company-record-header";
@@ -12,24 +13,30 @@ import { Button } from "@/components/ui/button";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { isScheduled, textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
+import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
-import type { Enterprise } from "../shared";
+import { initials } from "@/lib/initials";
 import type { EnterpriseDialogKind } from "./enterprise-dialogs";
 
-/**
- * The company record's header, the same anatomy attendees see on its page
- * (H43, H44, H73): logo (a control that replaces it), name, publication state
- * and key facts. Publication is staff's to set, so representatives don't see
- * it (H45). A representative's only company has no way back.
- */
+/** H43, H44, H73: publication is staff's to set, so representatives don't see it (H45). */
 export function EnterpriseHeader({
   enterprise,
   canManage,
   onEdit,
+  about,
+  headingLevel = 1,
+  backHref,
+  backLabel,
+  embedded = false,
 }: {
   enterprise: Enterprise;
   canManage: boolean;
   onEdit: (kind: EnterpriseDialogKind) => void;
+  about?: React.ReactNode;
+  headingLevel?: 1 | 2;
+  backHref?: string;
+  backLabel?: string;
+  embedded?: boolean;
 }) {
   const { t, language } = useLocale();
   const ownCompanyId = useOwnCompanyId();
@@ -43,93 +50,65 @@ export function EnterpriseHeader({
     </StatusBadge>
   );
   return (
-    <CompanyRecordHeader
-      company={{
-        name: enterprise.name,
-        logoUrl: enterprise.logo_url,
-        logoNegativeUrl: enterprise.logo_negative_url,
-        website: enterprise.website,
-      }}
-      context={
-        ownCompanyId !== enterprise.id ? (
-          <BackLink href="/enterprises" label={t("enterprises")} />
-        ) : undefined
-      }
-      logo={
-        <PlainButton
-          type="button"
-          onClick={() => onEdit("logo")}
-          aria-label={t("uploadLogo")}
-          title={t("uploadLogo")}
-          className="button-interaction group relative block rounded-surface"
-        >
-          <CompanyMark
-            name={enterprise.name}
-            logoUrl={enterprise.logo_url}
-            logoNegativeUrl={enterprise.logo_negative_url}
-          />
-          <span className="bg-background absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border">
-            <CameraIcon aria-hidden="true" className="size-3" />
-          </span>
-        </PlainButton>
-      }
-      state={
-        canManage && (
+    <div className="grid items-start gap-x-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <CompanyRecordHeader
+        company={{
+          name: enterprise.name,
+          logoUrl: enterprise.logo_url,
+          logoNegativeUrl: enterprise.logo_negative_url,
+          website: enterprise.website,
+        }}
+        context={
+          backHref ? (
+            <BackLink href={backHref} label={backLabel ?? t("enterprises")} useOrigin={!embedded} />
+          ) : !embedded && ownCompanyId !== enterprise.id ? (
+            <BackLink href="/enterprises" label={t("enterprises")} />
+          ) : undefined
+        }
+        about={about}
+        headingLevel={headingLevel}
+        logo={
           <PlainButton
             type="button"
-            className="button-interaction rounded-control"
-            onClick={() => onEdit("publication")}
+            onClick={() => onEdit("logo")}
+            aria-label={`${t("uploadLogo")}: ${initials(enterprise.name)}`}
+            title={t("uploadLogo")}
+            className="button-interaction group relative block rounded-surface"
           >
-            {state}
+            <CompanyMark
+              name={enterprise.name}
+              logoUrl={enterprise.logo_url}
+              logoNegativeUrl={enterprise.logo_negative_url}
+              size="large"
+            />
+            <span className="bg-background absolute -right-1.5 -bottom-1.5 flex size-5 items-center justify-center rounded-full border">
+              <CameraIcon aria-hidden="true" className="size-3" />
+            </span>
           </PlainButton>
-        )
-      }
-      facts={[
-        <span key="kind">
-          {t(
-            enterprise.kind === "collaborator"
-              ? "enterpriseKindCollaborator"
-              : "enterpriseKindSponsor",
-          )}
-        </span>,
-        canManage && enterprise.priority != null && (
-          <span key="priority">
-            {t("priorityLabel")} {enterprise.priority}
-          </span>
-        ),
-      ]}
-      primaryAction={
-        <Button type="button" variant="outline" onClick={() => onEdit("details")}>
-          <PencilSimpleIcon aria-hidden="true" />
-          {t("edit")}
-        </Button>
-      }
-    />
+        }
+        state={canManage && state}
+        primaryAction={
+          <Button type="button" variant="outline" onClick={() => onEdit("details")}>
+            <PencilSimpleIcon aria-hidden="true" />
+            {t("edit")}
+          </Button>
+        }
+      />
+    </div>
   );
 }
 
-/** What the company says about itself, and the links to fill what is missing (H44, H73). */
-export function EnterpriseAbout({
-  enterprise,
-  onEdit,
-}: {
-  enterprise: Enterprise;
-  onEdit: (kind: EnterpriseDialogKind) => void;
-}) {
+/** H44, H73 */
+export function EnterpriseAbout({ enterprise }: { enterprise: Enterprise }) {
   const { t, language } = useLocale();
   const [expanded, setExpanded] = useState(false);
   const description = textForDisplay(
     enterprise.description_i18n ?? enterprise.description ?? "",
     language,
   );
-  const missing = [
-    !enterprise.logo_url && { kind: "logo" as const, label: t("uploadLogo") },
-    !description && { kind: "details" as const, label: t("addDescriptionAction") },
-    !enterprise.website && { kind: "details" as const, label: t("addWebsiteAction") },
-  ].filter((item) => item !== false);
-  if (!description && missing.length === 0) return null;
+  if (!description) return null;
   return (
-    <div className="max-w-[760px] space-y-1">
+    <PageSection prominent title={t("descriptionLabel")}>
       {description && (
         <>
           <p
@@ -153,15 +132,6 @@ export function EnterpriseAbout({
           )}
         </>
       )}
-      {missing.length > 0 && (
-        <div className="flex flex-wrap gap-x-4">
-          {missing.map((item) => (
-            <Button key={item.label} type="button" variant="link" onClick={() => onEdit(item.kind)}>
-              {item.label}
-            </Button>
-          ))}
-        </div>
-      )}
-    </div>
+    </PageSection>
   );
 }

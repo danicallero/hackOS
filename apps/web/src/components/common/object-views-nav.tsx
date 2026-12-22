@@ -5,7 +5,7 @@ import { useLocale } from "@/lib/i18n";
 import { allowedViews, type ObjectView } from "@/lib/object-views";
 import { useSessionContext } from "@/lib/session";
 
-/** The views of one object's list the caller may open; one view needs no switcher. */
+/** One permitted view needs no switcher. */
 export function ObjectViewsNav({
   views,
   current,

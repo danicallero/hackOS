@@ -1,159 +1,125 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
-const MARQUEE_PAUSE_MS = 1600;
-const MARQUEE_PIXELS_PER_SECOND = 45;
+/** In em, so the reading speed is the same at any TV scale (H41). */
+const SPEED_EM_PER_S = 2.5;
+const GAP_EM = 3;
+const FADE_EM = 1;
+const REST_SHARE = 0.25;
 
-/** Shared clock so every marquee on the page moves in lockstep instead of
- * each finishing its own trip whenever: all wait together, all set off
- * together (each at its own natural speed), the shorter ones hold at the end
- * until the longest one catches up, all wait together again, then all
- * return together the same way. One coordinator per page is exactly what we
- * want here — there is only ever one TV screen mounted per tab. */
-class MarqueeCoordinator {
-  private overflows = new Map<symbol, number>();
-  private listeners = new Set<() => void>();
-  private maxOverflow = 0;
-
-  report(key: symbol, overflow: number) {
-    if (overflow > 0) this.overflows.set(key, overflow);
-    else this.overflows.delete(key);
-    this.recompute();
+const REST = REST_SHARE * 100;
+const MARQUEE_CSS = `
+@property --tv-marquee-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes tv-marquee-lap {
+  0%, ${REST}% { transform: translateX(0); animation-timing-function: cubic-bezier(0.35, 0, 0.65, 1); }
+  100% { transform: translateX(-50%); }
+}
+@keyframes tv-marquee-fade {
+  0%, ${REST}% { --tv-marquee-fade: 0px; }
+  ${REST + 4}%, 96% { --tv-marquee-fade: ${FADE_EM}em; }
+  100% { --tv-marquee-fade: 0px; }
+}
+[data-tv-marquee="overflow"] {
+  --tv-marquee-mask: linear-gradient(to right, transparent 0, #000 var(--tv-marquee-fade), #000 calc(100% - ${FADE_EM}em), transparent 100%);
+  -webkit-mask-image: var(--tv-marquee-mask);
+  mask-image: var(--tv-marquee-mask);
+  animation: tv-marquee-fade var(--tv-marquee-cycle) linear var(--tv-marquee-delay) infinite both;
+}
+[data-tv-marquee="overflow"] > [data-tv-marquee-track] {
+  animation: tv-marquee-lap var(--tv-marquee-cycle) linear var(--tv-marquee-delay) infinite both;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-tv-marquee="overflow"] {
+    white-space: normal; text-wrap: balance; overflow-wrap: anywhere;
+    -webkit-mask-image: none; mask-image: none; animation: none;
   }
+  [data-tv-marquee="overflow"] > [data-tv-marquee-track] { display: inline; white-space: normal; animation: none; }
+  [data-tv-marquee-copy] { display: none; }
+}
+`;
 
-  remove(key: symbol) {
-    this.overflows.delete(key);
-    this.recompute();
-  }
-
-  private recompute() {
-    let max = 0;
-    for (const value of this.overflows.values()) max = Math.max(max, value);
-    if (max !== this.maxOverflow) {
-      this.maxOverflow = max;
-      for (const listener of this.listeners) listener();
-    }
-  }
-
-  subscribe(listener: () => void) {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  get maxTravelMs() {
-    return (this.maxOverflow / MARQUEE_PIXELS_PER_SECOND) * 1000;
-  }
+/** Deterministic, so a re-render does not reshuffle the phase. */
+function phaseOf(text: string): number {
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return (hash >>> 0) / 2 ** 32;
 }
 
-const marqueeCoordinator = new MarqueeCoordinator();
+type Lap = { cycleS: number; delayS: number };
 
-/** Kiosk-only alternative to a static `truncate` ellipsis (H41: nobody can
- * hover, click, or scroll to read the rest). Only when the text actually
- * overflows its box, scroll it into view on a loop: pause at the start,
- * scroll to reveal the clipped tail, pause there, scroll back, repeat. Text
- * that already fits never animates. Every overflowing text on the page moves
- * on the same shared clock (see MarqueeCoordinator) rather than each running
- * its own independent, out-of-phase loop. */
+/** H41: nobody can hover or scroll a TV to read an ellipsized name. */
 export function MarqueeText({ text, className }: { text: string; className?: string }) {
   const containerRef = useRef<HTMLSpanElement>(null);
   const textRef = useRef<HTMLSpanElement>(null);
-  const animationRef = useRef<Animation | null>(null);
-  // Use state instead of ref to avoid render-time assignment: the coordinator
-  // registration key must be available synchronously and never change.
-  const registrationKey = useState(() => Symbol("marquee"))[0];
+  const [lap, setLap] = useState<Lap | null>(null);
 
-  // `text` isn't read in the effect body, but a same-size container swapping
-  // to different-length content (e.g. a new presenting team) must still
-  // retrigger measurement. `registrationKey` is a stable state-initialized
-  // symbol that never changes, listed only so exhaustive-deps is satisfied.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: text isn't read in the body but must still retrigger measurement on content change.
   useLayoutEffect(() => {
     const container = containerRef.current;
-    const el = textRef.current;
-    const key = registrationKey;
-    if (!container || !el || !key) return;
-
-    let ownOverflow = 0;
-
-    const applyAnimation = () => {
-      animationRef.current?.cancel();
-      el.style.transform = "translateX(0)";
-      if (ownOverflow <= 1) return;
-      const ownTravel = (ownOverflow / MARQUEE_PIXELS_PER_SECOND) * 1000;
-      // A marquee is always part of the coordinator's maximum, but retain
-      // its own travel as a floor while measurements settle.
-      const maxTravel = Math.max(ownTravel, marqueeCoordinator.maxTravelMs);
-      const total = MARQUEE_PAUSE_MS * 2 + maxTravel * 2;
-      // Own forward travel ends at o2; shorter texts then hold at full
-      // offset until o3 (when the longest text arrives). Both pauses (o1-o0,
-      // o4-o3) are shared by every instance. The return trip mirrors this.
-      // Firefox validates offsets strictly. The longest marquee's o5 is
-      // mathematically 1, but floating-point division can produce a value
-      // just above 1, which makes Element.animate() throw and prevents the
-      // TV screen from loading.
-      const boundedOffset = (value: number) => Math.min(1, Math.max(0, value));
-      const o1 = boundedOffset(MARQUEE_PAUSE_MS / total);
-      const o2 = boundedOffset((MARQUEE_PAUSE_MS + ownTravel) / total);
-      const o3 = boundedOffset((MARQUEE_PAUSE_MS + maxTravel) / total);
-      const o4 = boundedOffset((MARQUEE_PAUSE_MS + maxTravel + MARQUEE_PAUSE_MS) / total);
-      const o5 = boundedOffset(
-        (MARQUEE_PAUSE_MS + maxTravel + MARQUEE_PAUSE_MS + ownTravel) / total,
-      );
-      const offset = `translateX(-${ownOverflow}px)`;
-      animationRef.current = el.animate(
-        [
-          { transform: "translateX(0)", offset: 0 },
-          { transform: "translateX(0)", offset: o1 },
-          { transform: offset, offset: o2 },
-          { transform: offset, offset: o3 },
-          { transform: offset, offset: o4 },
-          { transform: offset, offset: o5 },
-          { transform: "translateX(0)", offset: 1 },
-        ],
-        {
-          duration: total,
-          iterations: Number.POSITIVE_INFINITY,
-          easing: "cubic-bezier(0.42, 0, 0.58, 1)",
-        },
-      );
-    };
+    const label = textRef.current;
+    if (!container || !label) return;
 
     const measure = () => {
-      ownOverflow = el.scrollWidth - container.clientWidth;
-      marqueeCoordinator.report(key, ownOverflow);
-      applyAnimation();
+      const fontPx = Number.parseFloat(getComputedStyle(container).fontSize) || 16;
+      const textPx = label.getBoundingClientRect().width;
+      if (textPx - container.clientWidth <= 1) {
+        setLap(null);
+        return;
+      }
+      const lapS = (textPx / fontPx + GAP_EM) / SPEED_EM_PER_S;
+      const cycleS = Math.round((lapS / (1 - REST_SHARE)) * 100) / 100;
+      // Negative delay, so some texts are already moving when the screen appears.
+      const delayS = -Math.round(phaseOf(text) * cycleS * 100) / 100;
+      setLap((current) =>
+        current?.cycleS === cycleS && current.delayS === delayS ? current : { cycleS, delayS },
+      );
     };
 
     measure();
-    // Re-applies with the new shared pace whenever the page-wide longest
-    // overflow changes (a longer/shorter name appears elsewhere).
-    const unsubscribe = marqueeCoordinator.subscribe(applyAnimation);
     const observer = new ResizeObserver(measure);
     observer.observe(container);
-    observer.observe(el);
-    return () => {
-      animationRef.current?.cancel();
-      observer.disconnect();
-      unsubscribe();
-      marqueeCoordinator.remove(key);
-    };
-  }, [text, registrationKey]);
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [text]);
+
+  const style = lap
+    ? ({
+        "--tv-marquee-cycle": `${lap.cycleS}s`,
+        "--tv-marquee-delay": `${lap.delayS}s`,
+      } as CSSProperties)
+    : undefined;
+  const gap = (
+    <span
+      data-tv-marquee-copy
+      aria-hidden="true"
+      className="inline-block"
+      style={{ width: `${GAP_EM}em` }}
+    />
+  );
 
   return (
-    // `overflow-hidden` clips vertically as well as horizontally: with a tight
-    // line-height it shaves the descenders of g/j/p and the accents of Á/Ó,
-    // which on a wall reads as broken text. The leading below leaves room for
-    // both, so only the intended horizontal clipping ever happens.
+    // The leading keeps descenders and accents inside the clip.
     <span
       ref={containerRef}
+      data-tv-marquee={lap ? "overflow" : "fit"}
+      style={style}
       className={cn("block overflow-hidden leading-[1.35] whitespace-nowrap", className)}
     >
-      <span ref={textRef} className="inline-block whitespace-nowrap will-change-transform">
-        {text}
+      <style href="tv-marquee" precedence="default">
+        {MARQUEE_CSS}
+      </style>
+      <span data-tv-marquee-track className="inline-block whitespace-nowrap will-change-transform">
+        <span ref={textRef}>{text}</span>
+        {lap && (
+          <>
+            {gap}
+            <span data-tv-marquee-copy aria-hidden="true">
+              {text}
+            </span>
+            {gap}
+          </>
+        )}
       </span>
     </span>
   );

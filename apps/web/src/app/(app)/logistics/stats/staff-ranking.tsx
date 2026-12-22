@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { SearchField } from "@/components/common/search-field";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useLocale } from "@/lib/i18n";
@@ -9,7 +10,7 @@ import { logisticsApi, type StaffScanRankingRow } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
 import { errorMessage } from "./model";
 
-/** H27: who scanned how much, under the after phase's Team topic. */
+/** H27 */
 export function StaffRanking() {
   const { t } = useLocale();
   const search = useListSearch();
@@ -76,7 +77,7 @@ export function StaffRanking() {
   ];
 
   if (!loading && !error && rows.length === 0)
-    return <p className="text-muted-foreground text-sm">{t("noStaffScansYet")}</p>;
+    return <EmptyState inline art="scanQr" title={t("noStaffScansYet")} />;
 
   return (
     <div className="space-y-4">
@@ -91,7 +92,10 @@ export function StaffRanking() {
         data={rows.filter((row) => matchesSearch(`${row.name} ${row.surname}`, search.query))}
         getRowId={(row) => String(row.staffId)}
         loading={loading}
-        error={error ? { message: error, onRetry: load } : undefined}
+        empty={{ title: t("noStaffScansYet"), art: "scanQr" }}
+        error={
+          error ? { title: t("couldNotLoadStatistics"), cause: error, onRetry: load } : undefined
+        }
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
       />

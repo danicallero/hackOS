@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
@@ -7,8 +8,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -19,6 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -88,7 +89,7 @@ export function TeamQueueSearch({
   onChanged: () => void;
   onClose: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [query, setQuery] = useState("");
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
   const [memberships, setMemberships] = useState<RepoChallenge[]>([]);
@@ -249,9 +250,7 @@ export function TeamQueueSearch({
               </PlainButton>
             ))
           ) : (
-            <p className="text-muted-foreground px-3 py-2 text-sm">
-              {t("queueTeamSearchNoMatches")}
-            </p>
+            <EmptyLine>{t("queueTeamSearchNoMatches")}</EmptyLine>
           )}
         </div>
       )}
@@ -276,8 +275,7 @@ export function TeamQueueSearch({
             <div className="divide-border divide-y border-y">
               {memberships.map((entry) => {
                 const eta = etaLabel(entry, t);
-                // #931: the API reports occupancy through shared members too,
-                // so the state is visible before a move is attempted (H30).
+                // #931, H30: occupancy includes shared members.
                 const { blocksMove, evaluating } = membershipBusyState(entry);
                 return (
                   <div
@@ -309,7 +307,11 @@ export function TeamQueueSearch({
                             className="text-xs"
                           >
                             {t(evaluating ? "queueBusyEvaluatingIn" : "queueBusyWaitingAt", {
-                              room: entry.busy_room_name,
+                              room: resolveMirroredText(
+                                entry.busy_room_name,
+                                entry.busy_room_name_i18n,
+                                language,
+                              ),
                             })}
                           </StatusBadge>
                         )}
@@ -355,6 +357,7 @@ function TeamQueueActions({
   ) => void;
   t: Translate;
 }) {
+  const { language } = useLocale();
   const showMove =
     canOperate && entry.position != null && ["waiting", "called"].includes(entry.status);
   const canMove = showMove && !beingEvaluatedInAnotherRoom;
@@ -364,7 +367,7 @@ function TeamQueueActions({
   const canDisqualify = canAdmin && !["completed", "disqualified"].includes(entry.status);
   const busyReason = t("queueActionBlockedBusy");
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
+    <div className="flex shrink-0 flex-wrap items-center gap-(--space-related) sm:justify-end">
       {showManualCall && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -379,21 +382,23 @@ function TeamQueueActions({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {entry.judging_rooms.map((room) => (
-              <DropdownMenuItem
-                key={room.id}
-                disabled={!callableRoomIds?.has(room.id)}
-                title={
-                  callableRoomIds?.has(room.id)
-                    ? t("queueManualAddToRoom", { room: room.name })
-                    : busyReason
-                }
-                onSelect={() => onAction("manual-call", room.id)}
-              >
-                <DoorOpenIcon aria-hidden="true" className="size-4" />
-                {room.name}
-              </DropdownMenuItem>
-            ))}
+            {entry.judging_rooms
+              .map((room) => resolveRoom(room, language))
+              .map((room) => (
+                <DropdownMenuItem
+                  key={room.id}
+                  disabled={!callableRoomIds?.has(room.id)}
+                  title={
+                    callableRoomIds?.has(room.id)
+                      ? t("queueManualAddToRoom", { room: room.name })
+                      : busyReason
+                  }
+                  onSelect={() => onAction("manual-call", room.id)}
+                >
+                  <DoorOpenIcon aria-hidden="true" className="size-4" />
+                  {room.name}
+                </DropdownMenuItem>
+              ))}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

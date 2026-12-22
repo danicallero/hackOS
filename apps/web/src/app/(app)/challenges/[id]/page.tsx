@@ -3,12 +3,12 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
+import { PageState } from "@/components/common/page-state";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
@@ -16,8 +16,10 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -32,6 +34,7 @@ export default function ChallengeDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const { t, language } = useLocale();
+  const [alertOpen, setAlertOpen] = useState(false);
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(
     CAPABILITIES.SPONSORS_MANAGE,
@@ -39,10 +42,8 @@ export default function ChallengeDetailPage() {
     CAPABILITIES.CHALLENGES_MANAGE,
   );
   const canAlert = canAdmin || Boolean(me?.isSponsorRep);
-  // Staff return to the Challenges list; a representative to their portal.
   const backHref = canAdmin ? "/challenges" : sponsorLogisticsHref("challenges");
   const validId = Number.isFinite(id);
-  // Soft, in-place refresh when another admin edits this challenge elsewhere.
   // A failed background refetch keeps the loaded challenge (#1012).
   const {
     data: challenge,
@@ -64,23 +65,14 @@ export default function ChallengeDetailPage() {
   }
 
   if (!validId || shownError || !challenge) {
-    if (!notFound) {
-      return (
-        <ContextualError
-          message={errorMsg || t("couldNotLoadChallenge")}
-          onRetry={() => refetch()}
-        />
-      );
-    }
     return (
-      <div className="space-y-6">
-        <BackLink href={backHref} label={t("challenges")} />
-        <EmptyState
-          art="warning"
-          title={t("challengeNotFoundTitle")}
-          description={errorMsg || t("challengeNotLoadedDesc")}
-        />
-      </div>
+      <PageState
+        art={notFound ? "lost" : "warning"}
+        title={t(notFound ? "challengeNotFoundTitle" : "couldNotLoadChallenge")}
+        description={errorMsg || t("challengeNotLoadedDesc")}
+        back={{ href: backHref, label: t("challenges") }}
+        onRetry={notFound ? undefined : () => void refetch()}
+      />
     );
   }
 
@@ -116,16 +108,33 @@ export default function ChallengeDetailPage() {
               <>
                 {preview}
                 {canAlert && (
-                  <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
+                  <ChallengeAlertDialog
+                    challengeId={id}
+                    canTargetParticipants={canAdmin}
+                    open={alertOpen}
+                    onOpenChange={setAlertOpen}
+                  />
                 )}
-                {menuItems && (
+                {(menuItems || canAlert) && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <IconButton label={t("moreActions")} variant="outline">
+                      <IconButton
+                        label={t("moreActions")}
+                        variant="outline"
+                        className={menuItems ? undefined : "md:hidden"}
+                      >
                         <DotsThreeIcon aria-hidden="true" />
                       </IconButton>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">{menuItems}</DropdownMenuContent>
+                    <DropdownMenuContent align="end">
+                      {canAlert && (
+                        <DropdownMenuItem className="md:hidden" onSelect={() => setAlertOpen(true)}>
+                          <MegaphoneIcon aria-hidden="true" />
+                          {t("sendChallengeAlert")}
+                        </DropdownMenuItem>
+                      )}
+                      {menuItems}
+                    </DropdownMenuContent>
                   </DropdownMenu>
                 )}
               </>

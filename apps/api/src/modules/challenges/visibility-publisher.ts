@@ -2,14 +2,12 @@ import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
 import { auditMany } from "../../lib/audit.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
+import { publishDueWinners } from "../projects/winner-publication.js";
 import { revealDueEnterprises } from "../sponsors/service.js";
 import { revealDueChallenges } from "./service.js";
-import { publishDueWinners } from "./winner-publication.js";
 
 /**
- * Scheduled reveal trigger (H45). Visibility itself is explicit: public routes
- * read only the visible/hidden flag. This job merely flips hidden rows whose
- * reveal trigger has matured, identically for challenges and enterprises.
+ * H45: public routes read only the visible/hidden flag; this job flips it when the trigger matures.
  */
 
 const QUEUE_NAME = "scheduled-visibility-publisher";

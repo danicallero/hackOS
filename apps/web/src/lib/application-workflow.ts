@@ -19,7 +19,6 @@ export function availableApplicationWorkspaces(
   ];
 }
 
-/** First accessible workspace, preserving builder → review → decision priority. */
 export function defaultApplicationWorkspace(
   capabilities: ApplicationWorkspaceCapabilities,
 ): "builder" | ApplicationWorkspace | null {
@@ -33,12 +32,11 @@ const WORKSPACE_STATUSES: Record<ApplicationWorkspace, ReadonlySet<string>> = {
   sent: new Set(["accepted", "rejected", "confirmed", "declined", "expired"]),
 };
 
-/** Status filter options for a workspace — only statuses that tab can show. */
 export function statusesForWorkspace(workspace: ApplicationWorkspace): string[] {
   return [...WORKSPACE_STATUSES[workspace]];
 }
 
-/** Response statuses in workflow order (H12-H15): sort lists by this, not by key. */
+/** H12-H15: sort by this, not by status key. */
 export const APPLICATION_STATUS_ORDER: readonly string[] = [
   "draft",
   "review",
@@ -68,16 +66,14 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 /**
- * Staff-facing tone for a response status. A declined seat is neutral (the
- * applicant's own choice, not a failure); unsent internal decisions and
- * expiries are warnings. This is the one table: the applicant list, users
- * directory and review views previously disagreed on declined/accepted.
+ * The one tone table for staff views. A declined seat is the applicant's choice,
+ * not a failure.
  */
 export function applicationStatusTone(status: string): Tone {
   return STATUS_TONE[status] ?? "neutral";
 }
 
-/** `returnOnSend` marks an unsent reject-and-return (H14). */
+/** H14. */
 export function applicationStatusLabel(status: string, t: Translate, returnOnSend = false): string {
   if (status === "rejected_internal" && returnOnSend) return t("rejectedForResubmission");
   const labels: Record<string, string> = {
@@ -110,15 +106,28 @@ export function generatedFieldKey(label: string, existing: string[] = []): strin
   return `${base}_${suffix}`;
 }
 
-export function applicantTimelineState(status: string, submittedAt: string | null) {
-  const decisionReached = ["accepted", "rejected", "confirmed", "declined", "expired"].includes(
-    status,
-  );
-  return {
-    application: true,
-    submitted: Boolean(submittedAt),
-    review: Boolean(submittedAt),
-    decision: decisionReached,
-    place: ["confirmed", "declined", "expired"].includes(status),
-  };
+export type ApplicantStepState = "done" | "current" | "ended" | "upcoming";
+
+/**
+ * H12, H14, H15: the current step is the one still waiting on someone. An application that stops
+ * ends on the step that stopped it, so it never reads as a place won.
+ */
+export function applicantTimeline(
+  status: string,
+): Record<"application" | "review" | "place", ApplicantStepState> {
+  switch (status) {
+    case "draft":
+      return { application: "current", review: "upcoming", place: "upcoming" };
+    case "accepted":
+      return { application: "done", review: "done", place: "current" };
+    case "confirmed":
+      return { application: "done", review: "done", place: "done" };
+    case "rejected":
+      return { application: "done", review: "ended", place: "upcoming" };
+    case "declined":
+    case "expired":
+      return { application: "done", review: "done", place: "ended" };
+    default:
+      return { application: "done", review: "current", place: "upcoming" };
+  }
 }

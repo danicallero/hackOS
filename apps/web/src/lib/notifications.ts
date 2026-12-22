@@ -1,9 +1,4 @@
-/**
- * Typed client for the notifications/announcements/audit API (H50, H51,
- * H53). Thin wrappers over `@/lib/api` mirroring the read shapes in
- * `apps/api/src/modules/notifications/*`. Keep these in sync with the
- * backend; when a shape is unclear, read the module.
- */
+// H50, H51, H53: shapes mirror apps/api/src/modules/notifications.
 import { api } from "./api";
 import { loadAllPages } from "./load-all-pages";
 import type { Language } from "./types";
@@ -41,7 +36,7 @@ export type { AnnouncementFormValues as AnnouncementInput } from "@hackos/shared
 
 import type { AnnouncementFormValues as AnnouncementInput } from "@hackos/shared/announcement-form";
 
-/** The outbox row itself IS the inbox item; `read_at` doubles as the read marker. */
+/** The outbox row is the inbox item; `read_at` is the read marker. */
 export interface InboxItem {
   id: number;
   category: string;
@@ -68,7 +63,7 @@ export interface PreferencesResponse {
   overrides: PreferenceOverride[];
 }
 
-/** Categories every user sees in the matrix even with zero override rows (mirrors service.ts STATIC_CATEGORIES). "schedule" is the shared channel config for all activity reminders (H51 rework). */
+/** Listed even with no override rows; mirrors STATIC_CATEGORIES in the API service (H51). */
 export const STATIC_CATEGORIES = [
   "announcements",
   "application",
@@ -91,7 +86,7 @@ export interface AuditRow {
   actor_email: string | null;
   entity_type: string;
   entity_id: string;
-  /** Current name of a catalog subject (university, enterprise, …), when it has one. */
+  /** Current name, which may differ from the one recorded at the time. */
   entity_label?: string | null;
   action: string;
   source: string | null;
@@ -140,15 +135,6 @@ export const notificationsApi = {
     }),
   targetingOptions: () =>
     api.get<{ roles: Array<{ id: number; name: string }> }>("/api/announcements/targeting-options"),
-
-  translateAvailability: () =>
-    api.get<{ available: boolean }>("/api/announcements/translate-availability"),
-  translateAnnouncement: (body: {
-    title: string;
-    body: string;
-    sourceLanguage: Language;
-    targetLanguages: Language[];
-  }) => api.post<{ translations: AnnouncementTranslations }>("/api/announcements/translate", body),
 
   listInbox: (opts: { unread?: boolean; limit: number; offset: number }) =>
     api.get<{ items: InboxItem[]; total: number }>("/api/me/notifications", {

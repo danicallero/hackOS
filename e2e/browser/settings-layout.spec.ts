@@ -2,7 +2,7 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H3/H51: focused password editing and per-category delivery preferences.
+// H3/H51
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/**", async (route) => {
     if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
@@ -224,7 +224,7 @@ test("changes optional channels while queue email stays on without a device", as
   await page.screenshot({ path: `artifacts/settings/channels-${test.info().project.name}.png` });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
-  // Queue calls only offer email, locked on while no mobile device is registered (H51).
+  // H51: locked on while no mobile device is registered.
   await page.getByRole("button", { name: /Notification channels for Queue/i }).click();
   const queueEmail = page.getByRole("menuitemcheckbox", { name: "Email", exact: true });
   await expect(page.getByRole("menuitemcheckbox")).toHaveCount(1);
@@ -237,7 +237,7 @@ test("changes optional channels while queue email stays on without a device", as
   });
 });
 
-// #932: /settings/event is a plain list of sections; each opens with ?tab=<section>.
+// #932
 test("event settings fit the viewport", async ({ page }) => {
   await page.goto("/settings/event");
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
@@ -263,8 +263,7 @@ test("event settings fit the viewport", async ({ page }) => {
   });
 });
 
-// H19/H24/H28/H42: every settings category, including the expanded Wallet editor.
-// Projects and presence settings moved to their object's gear; old links land there.
+// H19/H24/H28/H42: projects and presence settings moved to their object's gear.
 const MOVED_SECTIONS = {
   projects: /\/projects\/settings$/,
   presence: /\/certificates\/settings\?tab=presence$/,
@@ -289,9 +288,9 @@ for (const tab of [
     if (tab in MOVED_SECTIONS)
       await expect(page).toHaveURL(MOVED_SECTIONS[tab as keyof typeof MOVED_SECTIONS]);
     await expect(panel.getByRole("heading").first()).toBeVisible();
-    // A settings section saves from one contextual bar that appears only once edited.
+    // H19: the save bar appears only once a section is edited.
     await expect(page.locator("[data-contextual-save-bar]")).toHaveCount(0);
-    // Only sections with their own views (e.g. Wallet) still show a tab bar.
+    // Only sections with their own views have a tab bar.
     const selectedTab = page.getByRole("tab", { selected: true });
     if ((await selectedTab.count()) > 0)
       await expect

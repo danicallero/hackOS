@@ -113,7 +113,7 @@ describe("acceptance confirmation", () => {
     expect(container.textContent).toContain("Ada Lovelace");
     expect(container.querySelector('[data-testid="ticket-qr"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="wallet-buttons"]')).not.toBeNull();
-    // H15: a sample of the card they'd share sits beside the onboarding prompt.
+    // H15
     expect(container.querySelector('[data-testid="share-preview"]')).not.toBeNull();
     await act(async () => {
       [...container.querySelectorAll("button")]

@@ -8,7 +8,6 @@ const LINES = 4;
 
 const textStyle = { color: colors.label, fontSize: type.callout.fontSize, lineHeight: 23 } as const;
 
-/** Plain readable text, clamped with a trailing More when it runs long. */
 export function ExpandableText({
   text,
   centred = false,

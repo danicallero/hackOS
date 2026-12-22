@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { JourneyLoading } from "@/components/onboarding/journey/journey-stage";
+import { JourneyLoading } from "@/components/journey/journey-stage";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 
 export default function OnboardingPage() {

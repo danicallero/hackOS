@@ -13,7 +13,7 @@ import {
   getEntry,
 } from "./fixtures.js";
 
-/** Bad input is refused where it enters (H29, H36, H39), and freed slots refill (H29). */
+/** H29, H36, H39 */
 
 const getApp = useTestApp();
 let app: App;

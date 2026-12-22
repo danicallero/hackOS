@@ -114,6 +114,20 @@ describe("Reports inbox (H18)", () => {
     expect(api.patch).toHaveBeenLastCalledWith("/api/content-reports/4", { status: "dismissed" });
   });
 
+  it("keeps a report it just closed in place, as closed, when the open list drops it (H55)", async () => {
+    const user = userEvent.setup();
+    await render();
+    vi.mocked(api.patch).mockImplementation(async () => {
+      resource.data = { items: [] };
+      return {};
+    });
+    await act(async () => user.click(button("reportMarkHandled")));
+    expect(container.querySelector('ul[aria-label="contentReports"]')?.textContent).toContain(
+      "reportStatusActioned",
+    );
+    expect(button("reportMarkHandled")).toBeUndefined();
+  });
+
   it("keeps the state of a closed report and offers nothing more to do", async () => {
     resource.data = { items: [{ ...report, status: "actioned" }] };
     await render();

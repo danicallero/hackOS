@@ -1,13 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idParams } from "../../lib/schemas.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import {
   assertCanManageEnterpriseJudging,
   requireEnterpriseJudgeManager,
-} from "../sponsors/access.js";
+} from "../sponsor-access/access.js";
 import { actor, auditRequest } from "./actor.js";
 import { assertQueueGroupScope } from "./fixture-scope.js";
 import {
@@ -34,7 +34,6 @@ import { clearQueueGroup, enqueueQueueGroup } from "./service.js";
 const enterpriseParam = { source: "params", field: "id" } as const;
 const enterpriseIdParam = idParams;
 
-/** Scope, existence and enterprise-manager checks shared by every queue-group route. */
 async function authorizeQueueGroup(req: FastifyRequest, queueGroupId: number): Promise<boolean> {
   const fixtureMarker = await assertQueueGroupScope(pool, req.userId as number, queueGroupId);
   const enterpriseId = await queueGroupEnterpriseId(pool, queueGroupId);
@@ -44,10 +43,8 @@ async function authorizeQueueGroup(req: FastifyRequest, queueGroupId: number): P
 }
 
 /**
- * Queue-group configuration (H46): merging an enterprise's challenges into
- * one shared judging queue, splitting them back apart, and reviewing the
- * merged judging form. Enterprise-scoped and gated by the same grant as the
- * judge roster — a global queue/sponsor admin, or the enterprise's own reps.
+ * H46: gated like the judge roster, to global queue/sponsor admins or the enterprise's
+ * own reps.
  */
 export function registerQueueGroupRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
@@ -270,9 +267,9 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
       schema: {
         params: queueGroupIdParam,
         body: updateQueueGroupBody,
-        summary: "Rename a judging queue or edit a shared queue's judging form",
+        summary: "Update a judging queue",
         description:
-          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form; a one-challenge queue keeps that challenge's form. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
+          "Saves the queue name judges, teams and venue screens see. A shared queue may also update its single judging form and the number of called teams each serving room holds; leaving the room limit empty uses each room's existing setting. Permitted for a global queue/sponsor administrator or a representative of the group's enterprise.",
       },
     },
     async (req) => {
@@ -281,6 +278,7 @@ export function registerQueueGroupRoutes(app: FastifyInstance): void {
         queueGroupId: req.params.queueGroupId,
         displayName: req.body.displayName,
         criteria: req.body.criteria,
+        maxInWaitingArea: req.body.maxInWaitingArea,
         actorId: actor(req.userId),
         request: auditRequest(req),
       });

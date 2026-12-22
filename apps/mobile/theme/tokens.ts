@@ -1,6 +1,6 @@
 /**
  * Non-color design tokens (H55, H59). Colors live in `theme/colors.ts`,
- * Dynamic Type caps in `theme/dynamic-type.ts`. `docs/DESIGN.md` §12 explains
+ * Dynamic Type caps in `theme/dynamic-type.ts`. `docs/design-mobile.md` explains
  * how the three fit together; screens import from `@/theme`.
  */
 import type { TextStyle } from "react-native";
@@ -37,6 +37,23 @@ export const radius = {
 } as const;
 
 /**
+ * Stacking ladder, low to high. Each step names a role; compare only within one stacking
+ * context. `bandContent` and `bandControl` sit over a screen's `band` (blur or title surface,
+ * whose own zIndex reaches past its wrapper on Android).
+ */
+export const zIndex = {
+  raised: 1,
+  band: 5,
+  bandContent: 6,
+  bandControl: 7,
+  control: 10,
+  overlay: 20,
+  scannerControl: 30,
+  drawer: 40,
+  viewerControl: 200,
+} as const;
+
+/**
  * Apple's text styles. `compact` (14) is the app's one off-ramp step for
  * dense secondary lines. Weight is part of the style so a role never drifts.
  */
@@ -56,7 +73,6 @@ export const type = {
 
 export type TypeVariant = keyof typeof type;
 
-/** Durations (ms) and springs shared by every animation so motion feels related. */
 /** Gap between a sheet's corner and its round header control, so the control sits concentric with the corner. */
 export const CONTROL_INSET = 20;
 
@@ -90,7 +106,7 @@ export const pointer = {
   focusRingOffset: 2,
 } as const;
 
-/** Minimum touch target (Apple HIG 44 pt; Android 48 dp is covered by hitSlop). */
+/** Apple HIG minimum touch target. */
 export const MIN_TARGET = 44;
 
 /**

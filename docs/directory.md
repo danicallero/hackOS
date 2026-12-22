@@ -18,7 +18,7 @@ location note, bio, links and CV) from My profile
 is uploaded at the top of the Personal details section of the Account tab, because it
 is the account's photo everywhere, not only on the public profile; the Public profile tab offers the same upload at its top. The mobile app
 edits the same photo from the Account avatar and the networking profile editor
-(`docs/mobile.md`).
+(`docs/mobile/profiles.md`).
 
 **A photo added from the public profile is shown on it.** Adding or replacing the
 photo in the public profile editor (web tab, web onboarding step, mobile networking
@@ -81,7 +81,7 @@ regains focus after a while. A 403 (no event access) hides the
 section; any other load failure shows an inline error with Retry, not a toast.
 
 Module: `apps/api/src/modules/directory/` (the photo routes live in
-`identity/routes/photo.ts`; shared storage helpers in `lib/profile-files.ts`).
+`account/routes/photo.ts`; shared storage helpers in `lib/profile-files.ts`).
 Tests: `apps/api/test/directory/api.test.ts` and
 `apps/api/test/directory/profile-files.test.ts`.
 
@@ -114,7 +114,7 @@ Tests: `apps/api/test/directory/mentor-profile.test.ts`.
 ## Mobile and the confirmation invite
 
 The mobile app edits the same profile from Account ("Edit networking profile",
-see [`mobile.md`](./mobile.md)): it opens on the `preview` card exactly as
+see [`mobile/profiles.md`](./mobile/profiles.md)): it opens on the `preview` card exactly as
 scanners see it, with the opt-in switch always available, and a pencil edits it
 in place (headline, location note, bio, and an eye on the surname, photo,
 project and CV that greys what is hidden). Social links are edited in place too (type and address, up to six; empty rows are omitted on save). GitHub remains managed by the linked account. The CV follows
@@ -202,6 +202,11 @@ authenticated route `/api/users/<id>/photo?v=<op prefix>`; the web prefixes it
 with the API origin (`apiAssetUrl` in `apps/web/src/lib/directory.ts`) so the
 session cookie travels with the image request.
 
+Lists of people (company members, RSVPs, dietary entries, the logistics people
+finder, speaker pickers) attach it with `withPhotoUrls` / `readablePhotoUrls`
+(`directory/photo-links.ts`). They return `null` for a photo this reader could
+not open, so a list never reveals that a private photo exists.
+
 Besides the owner, staff and readers who saved the person, any signed-in user may read a
 shared photo (`show_photo` on a visible profile) while the person speaks at a shown,
 participant-visible schedule item or represents a visible company (H44, H48): that is
@@ -261,9 +266,13 @@ unsaved, and no field is added by this rule.
 | `projects[]` `{kind, id, name}` | every active `submissions` → `repos` (`kind: "project"`), then every active, unlinked `planned_work_groups` membership (`kind: "workGroup"`), each by id | `show_project` |
 | `project` | deprecated: the first of `projects` (or `null`), kept for app builds that predate the list | `show_project` |
 | `challenges[]` `{id, name}` | published, non-test challenges of any of those projects (`queue_entries`) or groups (`planned_work_group_challenges`) | `show_project` |
-| `activities[]` `{id, title, startsAt, endsAt, location}` | shown schedule items the person speaks at (`schedule_speakers`, H48), by start time; only items visible to the participant audience with a due `publishAt` | always (`[]` when none) |
+| `activities[]` `{id, title, startsAt, endsAt, location, locationI18n}` | shown schedule items the person speaks at (`schedule_speakers`, H48), by start time; only items visible to the participant audience with a due `publishAt` | always (`[]` when none) |
 | `enterprises[]` `{id, name, logoUrl, logoNegativeUrl}` | every visible, non-synthetic company the person is a sponsor member of (`sponsors`, H44; a person can have several rows), oldest membership first, once each | always (`[]` when none) |
 | `helpTopics[]` `{id, name}` | the person's help desk categories (`helper_topics`, H61; [`help-desk.md`](./help-desk.md)) | their helper profile is published (`[]` otherwise) |
+
+The public profile and scanned person record show all `projects[]` entries
+together under Projects. `kind` distinguishes link behavior, not a separate
+visible category.
 
 Nothing else leaves the module: no email, DNI, badge, intolerances,
 university, size, application state, roles or capabilities, presence, test
@@ -362,15 +371,15 @@ open it; the API answers the same 404 to anyone else. A person opened without
 a diary entry shows no CV row, favorite star, note or remove action: those
 need the reader's diary entry.
 
-The profile is a T2 record (`docs/ui-standard.md` §1, H48): the way back, the
-40 px avatar, the name and one state (inside the venue) on the title row, the
-headline and location as key facts, then the main column beside a properties
-panel with the visible role, the social links and the CV. Company rows use the dark
-logo variant on dark backgrounds, including the helper affiliation row. Back links
-follow the shared in-app history stack, so profiles and companies return to their
-actual origin. Company representative links also carry `?company=<id>` as the
-fallback for a new tab or refresh (including error states); otherwise direct
-profile visits return to Contacts.
+The web reader follows the mobile profile card: a large centered avatar and name,
+then presence, headline, location and social/CV actions. The bio and identity
+links share the About section; company, talk, helper, project and challenge
+sections follow in reading order. A published helper's role stays in the
+properties panel. Company rows use the dark logo variant on dark backgrounds,
+including the helper affiliation row. Back links follow the shared in-app
+history stack, so profiles and companies return to their actual origin. Company
+representative links also carry `?company=<id>` as the fallback for a new tab or
+refresh (including error states); otherwise direct profile visits return to Contacts.
 
 Every CV link on the web (the person page, the owner's file name and the
 "View CV" link of the My profile preview) opens the shared viewer

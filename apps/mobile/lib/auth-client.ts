@@ -1,5 +1,6 @@
 import { expoClient } from "@better-auth/expo/client";
 import { REQUEST_TIMEOUT_MS } from "@hackos/shared/request-timeout";
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
@@ -7,7 +8,7 @@ import { resetCoachMarks } from "@/lib/coach-mark";
 import { clearHelpListPrefs } from "@/lib/help-list-prefs";
 import { clearPeopleListPrefs } from "@/lib/people-list-prefs";
 import { clearScheduleListPrefs } from "@/lib/schedule-list-prefs";
-import type { ApiMode } from "./api-mode";
+import type { ApiMode } from "./api-mode-types";
 import { clientHeaders } from "./client-build";
 import { resetViewedEdition } from "./edition";
 import { API_URL } from "./env";
@@ -18,12 +19,8 @@ const STORAGE_PREFIX = "hackos";
 let activeStoragePrefix = STORAGE_PREFIX;
 
 /**
- * Better Auth client for the Expo app (H4, H55). Points at the same Better
- * Auth instance as `apps/web/src/lib/auth-client.ts`, but sessions live in
- * `expo-secure-store` instead of a browser cookie jar — the `expoClient`
- * plugin pairs with the server's `expo()` plugin
- * (apps/api/src/modules/identity/auth.ts) to stamp the app's custom scheme
- * on the Origin header and manage the deep-link auth redirect.
+ * H4, H55. `expoClient` keeps the session in SecureStore and pairs with the server's `expo()`
+ * plugin (apps/api/src/modules/identity/auth.ts).
  */
 function createMobileAuthClient(mode: ApiMode = "production") {
   activeStoragePrefix = mode === "development" ? "hackos-dev" : STORAGE_PREFIX;
@@ -86,14 +83,19 @@ const CHUNK_MARKER = "\u0001ba-chunks:";
 async function deleteStoredKey(key: string): Promise<void> {
   try {
     await SecureStore.deleteItemAsync(key);
-  } catch {
-    // Local sign-out must never fail: SecureStore errors are swallowed so a
-    // device without reachable storage still lands on the sign-in screen.
+  } catch (error) {
+    // Local sign-out must never fail on unreachable storage.
+    console.warn("Could not delete a session key", error);
   }
 }
 
 async function clearSecureStoreSessionKey(baseKey: string): Promise<void> {
-  const stored = await SecureStore.getItemAsync(baseKey);
+  let stored: string | null = null;
+  try {
+    stored = await SecureStore.getItemAsync(baseKey);
+  } catch (error) {
+    console.warn("Could not read a session key", error);
+  }
   if (stored?.startsWith(CHUNK_MARKER)) {
     const count = Number(stored.slice(CHUNK_MARKER.length));
     if (Number.isInteger(count) && count > 0) {
@@ -105,7 +107,6 @@ async function clearSecureStoreSessionKey(baseKey: string): Promise<void> {
   await deleteStoredKey(baseKey);
 }
 
-/** Wipes the on-device session's SecureStore keys. */
 async function clearStoredSession(): Promise<void> {
   try {
     await Promise.all([
@@ -116,75 +117,61 @@ async function clearStoredSession(): Promise<void> {
       clearPeopleListPrefs(),
       clearScheduleListPrefs(),
     ]);
-  } catch {
-    // Swallowed — see deleteStoredKey.
+  } catch (error) {
+    console.warn("Could not clear the stored session", error);
   }
 }
 
-/** Wipes the in-memory Better Auth session atom. */
 function clearSessionAtom(): void {
   try {
     const sessionAtom = authClient.$store.atoms.session;
     sessionAtom.set({ ...sessionAtom.get(), data: null, error: null, isPending: false });
-  } catch {
-    // Swallowed — the atom is only a mirror; storage is already cleared.
+  } catch (error) {
+    console.warn("Could not clear the session atom", error);
   }
 }
 
-/** Wipes the on-device session (SecureStore keys + in-memory session atom). */
 async function clearLocalSession(): Promise<void> {
   await clearStoredSession();
   clearSessionAtom();
 }
 
-/**
- * H4/#757: provide an immediate local escape when a sign-out attempt has
- * already failed in the UI. SecureStore cleanup continues in the background,
- * but navigation must never depend on it completing.
- */
+/** H4/#757: navigation must never wait for SecureStore cleanup. */
 export function forceLocalSignOut(): void {
   void clearStoredSession();
   clearSessionAtom();
   void notifySignOut();
 }
 
-/** Best-effort server-side revocation, fired after the device is signed out. */
 async function revokeServerSession(sessionCookie: string): Promise<void> {
   try {
-    await authClient.$fetch(`${API_URL.replace(/\/+$/, "")}/api/auth/sign-out`, {
+    await authClient.$fetch(`${withoutTrailingSlashes(API_URL)}/api/auth/sign-out`, {
       method: "POST",
       onRequest: ({ headers }) => headers.set("cookie", sessionCookie),
     });
-  } catch {
-    // Best effort — the device is already signed out locally; a failed server
-    // revocation must never surface as an error to the user.
+  } catch (error) {
+    console.warn("Server session revocation failed", error);
   }
 }
 
-/** Local-first sign-out for an endpoint switch; server revocation is best effort. */
 export function signOutForEnvironmentChange(): void {
   let sessionCookie = "";
   try {
     sessionCookie = authClient.getCookie();
-  } catch {
-    // Local cleanup still lets the user switch if SecureStore is unavailable.
+  } catch (error) {
+    console.warn("Could not read the session cookie", error);
   }
   forceLocalSignOut();
   if (sessionCookie) void revokeServerSession(sessionCookie);
 }
 
-/**
- * Signs out locally first and immediately: clears the on-device session so a
- * user is never stuck signed-in-looking when the server is unreachable, then
- * tells the shared /api/me store to clear, then revokes the server session as
- * a fire-and-forget request that never blocks or reports an error.
- */
+/** Local-first: an unreachable server must never leave the user looking signed in. */
 export async function signOut(): Promise<Awaited<ReturnType<typeof authClient.signOut>>> {
   let sessionCookie = "";
   try {
     sessionCookie = authClient.getCookie();
-  } catch {
-    // Swallowed — see deleteStoredKey.
+  } catch (error) {
+    console.warn("Could not read the session cookie", error);
   }
   await clearLocalSession();
   // Listener cleanup that still needs this session (#966: switching off the

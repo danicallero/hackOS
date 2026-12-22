@@ -356,14 +356,11 @@ describe("NetworkingProfileScreen", () => {
     await screen.findByLabelText("networkingHeadline");
     await fireEvent.press(screen.getByRole("button", { name: "networkingLinkAdd" }));
     expect(screen.getByLabelText("networkingLinkUrl 1")).toBeTruthy();
-    // A new row takes the first unused network and only asks for its handle, as on web.
     await fireEvent.changeText(
       screen.getByLabelText("networkingLinkUrl 1"),
       "https://www.linkedin.com/in/ada",
     );
-    // Only the handle: no address that wraps.
     expect(screen.getByLabelText("networkingLinkUrl 1").props.value).toBe("ada");
-    // Switching to Instagram from the network menu keeps the handle.
     await fireEvent.press(screen.getByRole("menuitem", { name: "Instagram" }));
     expect(screen.getByLabelText("networkingLinkUrl 1").props.value).toBe("ada");
     await fireEvent.changeText(screen.getByLabelText("networkingLinkUrl 1"), "@lovelace");
@@ -437,7 +434,6 @@ describe("NetworkingProfileScreen", () => {
     await screen.findByLabelText("networkingHeadline");
     await fireEvent.press(await screen.findByRole("button", { name: "networkingGithubLink" }));
     expect(mockLinkGithubAccount).toHaveBeenCalledWith(false);
-    // The row comes back usable for another attempt; the failure banner reports it.
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "networkingGithubLink" }).props.accessibilityState

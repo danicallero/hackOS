@@ -3,16 +3,15 @@ import type { AttendanceKind } from "@hackos/shared/onboarding";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
-import { currentEventKey } from "../event/context.js";
+import { currentEventKey } from "../../lib/event-context.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { broadcastRsvpSettings } from "./broadcast.js";
 import { CUTOFF_HOURS_SQL, mealKinds } from "./service.js";
 import { type RsvpSummary, rsvpSummaries } from "./summary.js";
 
 /**
- * Organizer RSVP settings of one schedule entry's activity (SCHEDULE_MANAGE).
- * Settings are per event key: switching edition starts with no settings while
- * every earlier answer and configuration stays as history.
+ * Settings are per event key: a new edition starts with none while earlier ones stay as history.
  */
 
 export interface RsvpSettings {
@@ -21,15 +20,14 @@ export interface RsvpSettings {
   isMeal: boolean;
   enabled: boolean;
   kinds: AttendanceKind[];
-  /** The roles asked: holding any of them is enough. */
+  /** Holding any of them is enough. */
   roleIds: number[];
   nameI18n: Record<string, string> | null;
   descriptionI18n: Record<string, string> | null;
   rsvpDate: string | null;
   closesAt: string | null;
-  /** What blank fields resolve to, so editors can show the effective values. */
+  /** What blank fields resolve to. */
   defaults: { name: string; description: string | null; date: string; closesAt: string };
-  /** Live counts for the current edition, same eligibility rule as the logistics summary. */
   counts: RsvpSummary | null;
 }
 
@@ -118,7 +116,6 @@ export function validateRsvpSettings(input: RsvpSettingsInput, isMeal: boolean):
   }
 }
 
-/** Every role an RSVP is asked of must be an existing, publicly visible one. */
 export async function assertRsvpRoles(db: Queryable, roleIds: readonly number[]): Promise<void> {
   if (roleIds.length === 0) return;
   const { rows } = await db.query<{ id: number }>(
@@ -141,8 +138,8 @@ function clean(map: Record<string, string> | null): Record<string, string> | nul
 }
 
 /**
- * Replaces the settings. Existing answers are never touched, and narrowing
- * `kinds` only stops counting/asking the excluded kinds.
+ * Existing answers are never touched; narrowing `kinds` only stops counting and asking the excluded
+ * kinds.
  */
 export async function putRsvpSettings(
   actorId: number,
@@ -197,7 +194,7 @@ export async function putRsvpSettings(
         next.closes_at,
       ],
     );
-    // Configuration is public event content (R033): safe to keep in the audit trail.
+    // R033: public event content, safe to keep in the audit trail.
     await audit(client, {
       actorId,
       entityType: "schedule",
@@ -211,3 +208,48 @@ export async function putRsvpSettings(
   await broadcastRsvpSettings([activityId]);
   return getRsvpSettings(actorId, scheduleId);
 }
+
+/** Blank names fall back to the schedule item's, so only written ones need translations. */
+export const rsvpTexts: LocalizedContentSource = {
+  type: "rsvp",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT st.activity_id, a.name, st.name_i18n, st.description_i18n
+         FROM activity_rsvp_settings st JOIN activities a ON a.id = st.activity_id
+        WHERE st.event_key = current_edition() AND st.enabled ORDER BY a.name, a.id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.activity_id),
+      label: row.name,
+      content: { name: row.name_i18n, description: row.description_i18n },
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT st.name_i18n, st.description_i18n, a.schedule_id
+           FROM activity_rsvp_settings st JOIN activities a ON a.id = st.activity_id
+          WHERE st.activity_id = $1 AND st.event_key = current_edition() FOR UPDATE OF a, st`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Schedule entry has no activity", { id });
+      const { schedule_id: scheduleId, ...before } = rows[0];
+      const next = change({ name: before.name_i18n, description: before.description_i18n });
+      const after = { name_i18n: next.name, description_i18n: next.description };
+      await client.query(
+        `UPDATE activity_rsvp_settings SET name_i18n = $2, description_i18n = $3
+          WHERE activity_id = $1 AND event_key = current_edition()`,
+        [id, after.name_i18n, after.description_i18n],
+      );
+      await audit(client, {
+        actorId,
+        entityType: "schedule",
+        entityId: scheduleId,
+        action: "rsvp_settings.updated",
+        before,
+        after,
+      });
+    });
+    await broadcastRsvpSettings([Number(id)]);
+  },
+};

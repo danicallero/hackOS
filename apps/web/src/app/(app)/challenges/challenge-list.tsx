@@ -6,14 +6,13 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { VisibilityBadge } from "@/components/common/publication-status";
-import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,14 +31,12 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type Challenge, textForDisplay, textForSearch } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { challengesResource, enterprisesResource, fetchListResource } from "@/lib/list-resources";
+import type { SponsorPage } from "@/lib/sponsor-page";
 import { toast } from "@/lib/toast";
 
 type Company = { id: number; name: string };
 
-/**
- * Challenges for staff: every company's challenges as one index; the row
- * opens the challenge record, where it is edited (object-first IA, H44, H71).
- */
+/** H44, H71 */
 export function StaffChallengeList({
   companyId,
   canCreate,
@@ -51,7 +48,7 @@ export function StaffChallengeList({
 }) {
   const { t, language } = useLocale();
   const router = useRouter();
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const resource = challengesResource(true);
   const { data, error, loading, stale, refetch } = useLiveQuery(
     (signal) => fetchListResource<{ challenges: Challenge[] }>(resource, signal),
@@ -125,34 +122,24 @@ export function StaffChallengeList({
   ];
 
   const create = canCreate && (
-    <IconButton
-      size={isMobile ? "icon" : "default"}
-      label={t("newChallenge")}
-      onClick={() => setCreating(true)}
-    >
+    <Button onClick={() => setCreating(true)}>
       <PlusIcon aria-hidden="true" />
-      {!isMobile && t("newChallenge")}
-    </IconButton>
+      {t("newChallenge")}
+    </Button>
   );
   const filtered = query.trim().length > 0 || companies.length > 0;
 
+  const settings = portal.data && (
+    <SponsorPageSettings
+      page="challenges"
+      settings={portal.data}
+      canManage={canManagePortal}
+      onChange={() => void portal.reload()}
+    />
+  );
   return (
     <>
-      <PageHeader
-        title={t("challenges")}
-        primaryAction={!isMobile && create}
-        mobileAction={isMobile && create}
-        secondaryActions={
-          portal.data && (
-            <SponsorPageSettings
-              page="challenges"
-              settings={portal.data}
-              canManage={canManagePortal}
-              onChange={() => void portal.reload()}
-            />
-          )
-        }
-      />
+      <PageHeader title={t("challenges")} primaryAction={create} secondaryActions={settings} />
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
       <div className="space-y-4">
         <ListToolbar
@@ -196,12 +183,13 @@ export function StaffChallengeList({
           error={
             error && data === null
               ? {
-                  message: apiErrorText(error, t, t("couldNotLoadChallenges")),
+                  title: t("couldNotLoadChallenges"),
+                  cause: error,
                   onRetry: () => refetch(),
                 }
               : undefined
           }
-          empty={{ title: t("noChallengesYetTitle"), art: "trophy" }}
+          empty={{ title: t("noChallengesYetTitle"), art: "challenges" }}
           filteredEmpty={{
             active: filtered,
             onClear: () => {
@@ -223,7 +211,7 @@ export function StaffChallengeList({
   );
 }
 
-/** A challenge starts with its company and a title; the record holds the rest (H44). */
+/** H44 */
 function NewChallengeModal({
   open,
   onOpenChange,

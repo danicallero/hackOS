@@ -6,7 +6,7 @@ import {
   templateSchema,
 } from "./forms.js";
 
-/** Native project lifecycle and configuration (#1006–#1009). */
+/** #1006-#1009 */
 export const PROJECT_STATUSES = ["draft", "submitted"] as const;
 export const PROJECT_MEMBER_STATUSES = ["invited", "active", "declined"] as const;
 export const PROJECT_TIMING_PREFERENCES = ["no_preference", "early", "middle", "late"] as const;

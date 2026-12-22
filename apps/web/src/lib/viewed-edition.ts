@@ -1,11 +1,8 @@
 import { invalidateAllServerState } from "./server-state";
 
 /**
- * The edition this browser is viewing (docs/multi-edition-plan.md). `null` is
- * the current edition: no `X-Edition` header is sent. The choice is mirrored
- * in a browser-session cookie so server-rendered pages (the gallery) forward
- * the same edition; it never outlives the browser session, and every sign-in
- * and sign-out starts again in the latest active edition.
+ * `null` is the current edition and sends no `X-Edition` header (docs/multi-edition-plan.md).
+ * The session cookie lets server-rendered pages forward the same choice; sign-in and sign-out reset it.
  */
 export const VIEWED_EDITION_COOKIE = "hackos-edition";
 
@@ -41,10 +38,6 @@ export function subscribeViewedEdition(listener: () => void): () => void {
   };
 }
 
-/**
- * Switch edition. Everything read so far belongs to the previous one, so
- * cached reads are dropped and subscribers (session facts) refetch.
- */
 export function setViewedEdition(eventKey: string | null): void {
   if (viewed === eventKey) return;
   viewed = eventKey;
@@ -53,7 +46,7 @@ export function setViewedEdition(eventKey: string | null): void {
   for (const listener of listeners) listener();
 }
 
-/** Back to the current edition (sign-in/sign-out). Identity changes already drop caches. */
+/** Identity changes already drop caches, so none are dropped here. */
 export function resetViewedEdition(): void {
   viewed = null;
   writeCookie(null);

@@ -2,28 +2,21 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
-import { Spinner } from "@/components/common/spinner";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PendingRemovalScreen } from "@/components/layout/pending-removal-screen";
 import { OnboardingEntry } from "@/components/onboarding/onboarding-entry";
+import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
 /**
- * Gates the authed area. While the session resolves we show a spinner; if the
- * user isn't authenticated we bounce them to /login. The API is still the real
- * authority — this only keeps unauthenticated users out of the shell.
+ * The API is the real authority; this only keeps signed-out users out of the shell.
  *
- * The page the person was trying to reach is carried through as `next`
- * (#188): a deep link into the app while logged out — including an
- * already-used verification link, which Better Auth answers as success
- * without auto-signing in (H2) — must not silently strand the person on a
- * bare /login with no way back to what they were doing. Read straight from
- * `window.location` (rather than `useSearchParams`) so this global guard
- * doesn't force every authenticated page into a Suspense boundary.
+ * `next` keeps a signed-out deep link (#188), including an already-used verification link, which
+ * Better Auth answers as success without signing in (H2). It is read from `window.location` because
+ * `useSearchParams` would force every authenticated page into a Suspense boundary.
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { me, refresh, status, error } = useSessionContext();
@@ -45,9 +38,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   if (unreachable) {
     return (
       <main className="flex min-h-dvh items-center justify-center px-4">
-        <ContextualError
+        <LoadFailure
           className="max-w-md"
-          message={apiErrorText(error, t, t("pageCouldNotLoad"))}
+          title={t("pageCouldNotLoad")}
+          error={error}
           onRetry={() => void refresh()}
         />
       </main>

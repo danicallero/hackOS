@@ -209,3 +209,22 @@ describe("schedule read/manage split (H48, H59)", () => {
     expect(result.overflow).toEqual(["queue", "account"]);
   });
 });
+
+describe("primary and overflow tabs never overlap (H55)", () => {
+  const sets: [string, string[]][] = [
+    ["participant", []],
+    ["scanner operator", [CAPABILITIES.ACCREDIT_SCAN, CAPABILITIES.PRESENCE_SCAN]],
+    ["queue-only operator", [CAPABILITIES.QUEUE_OPERATE]],
+    ["operator and queue", [CAPABILITIES.ACTIVITY_SCAN, CAPABILITIES.QUEUE_OPERATE]],
+    ["admin wildcard", [CAPABILITIES.ADMIN_ALL]],
+  ];
+
+  for (const [name, capabilities] of sets) {
+    it(`lists each key once for a ${name}`, () => {
+      const tabs = visibleTabs(capabilities);
+      expect(new Set(tabs).size).toBe(tabs.length);
+      const primary = new Set<string>(primaryTabs(capabilities));
+      expect(overflowTabs(capabilities).filter((key) => primary.has(key))).toEqual([]);
+    });
+  }
+});

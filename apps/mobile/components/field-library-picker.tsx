@@ -10,11 +10,7 @@ import { radius, type } from "@/theme/tokens";
 import { RowButton } from "./project-ui";
 import { SymbolView } from "./symbol";
 
-/**
- * H11/H16: one question catalog, unlimited proposals and selections. The
- * field shows its selection as one row; choosing opens a sheet with search, so
- * a long catalog never stretches the form.
- */
+/** H11/H16. */
 export function FieldLibraryPicker({
   libraryId,
   title,

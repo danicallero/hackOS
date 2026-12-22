@@ -30,60 +30,26 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
+import { scanFailureText } from "@/lib/api-error-reason";
 import { eventDayKey, formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { durationMinutes, guaranteedMinutesTotal } from "@/lib/presence-timeline";
+import type {
+  CertaintyWindow,
+  PresenceSignal,
+  PresenceTimeline,
+  SignalKind,
+} from "@/lib/presence-types";
 import { enqueueLocalScan, pendingScans } from "@/lib/scanner-db";
 import type { ScanPayload } from "@/lib/scanner-types";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { has } from "@/lib/tabs";
 import { useScannerSync } from "@/lib/use-scanner";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
-
-export type SignalKind = "in" | "out" | "activity";
-
-export interface PresenceSignal {
-  id: number;
-  source: "door" | "activity" | "help";
-  /** "help" is a help desk contact (H65), shown in the timeline but never edited here. */
-  kind: SignalKind | "help";
-  occurredAt: string;
-  activityId: number | null;
-  activityName: string | null;
-  category: string | null;
-  notes: string | null;
-  // null = system-generated (event-end automatic exit)
-  recordedBy: { userId: number; name: string | null; surname: string | null } | null;
-}
-
-export interface CertaintyWindow {
-  start: string;
-  deadline: string;
-  securedUntil: string | null;
-  status: "secured" | "provisional" | "invalid";
-  openedBy: "in" | "activity";
-  closedBy: SignalKind | null;
-  conflict: boolean;
-}
-
-// Illegal in→in pair (H24): the fix must land strictly inside (from, to).
-export interface PresenceConflict {
-  firstLogId: number;
-  secondLogId: number;
-  from: string;
-  to: string;
-}
-
-export interface PresenceTimeline {
-  certaintyWindowMinutes: number;
-  activities: Array<{ id: number; name: string; category: string }>;
-  signals: PresenceSignal[];
-  conflicts: PresenceConflict[];
-  windows: CertaintyWindow[];
-}
 
 interface SignalDraft {
   signal: PresenceSignal | null;
@@ -104,22 +70,13 @@ export function PresenceManagement({
   onFocusedSignalLayout,
 }: {
   userId: number;
-  /** Snapshot badge used to identify queued deletes after the local roster changes. */
   badgeId?: string | null;
   refreshKey?: string;
-  /** Reports the server's last door log so the register can derive its direction from ground truth. */
   onDoorState?: (state: { kind: "in" | "out"; at: string } | null) => void;
-  /** Hides the summary card for an unaccredited person with no signals yet — nothing to summarize. */
   accredited: boolean;
-  /**
-   * Opens the editor pre-filled once, as soon as the timeline first loads —
-   * for a deep link from the profile's quick register (a backfilled entry,
-   * or a backdated fix for a session that timed out uncredited).
-   */
+  /** Opens the editor once the timeline first loads (deep link from the quick register). */
   initialDraft?: { kind: "in" | "out"; occurredAt: Date };
-  /** Deep-link target from the staff scan history. */
   focusSignal?: { id: number; source: "door" | "activity" };
-  /** Lets the owning profile scroll the deep-linked signal into view. */
   onFocusedSignalLayout?: (target: View) => void;
 }) {
   useColorScheme();
@@ -221,7 +178,10 @@ export function PresenceManagement({
               const stored = (await pendingScans(ownerUserId)).find((scan) => scan.id === scanId);
               if (stored?.status === "failed") {
                 void haptic("error");
-                alert(t("presenceCouldNotDelete"), stored.lastError ?? undefined);
+                alert(
+                  t("presenceCouldNotDelete"),
+                  stored.lastError ? scanFailureText(stored.lastError, t) : undefined,
+                );
               } else {
                 void haptic("warning");
               }
@@ -245,7 +205,7 @@ export function PresenceManagement({
         signal,
         window: signal.kind === "out" ? null : (wins[windowIndex++] ?? null),
       }))
-      .reverse(); // newest first
+      .reverse();
   })();
 
   const groups = groupRowsByDay(rows, language, t);
@@ -257,7 +217,7 @@ export function PresenceManagement({
           <InfoRow
             icon="checkmark.seal.fill"
             label={t("presenceGuaranteedHours")}
-            value={timeline ? formatMinutes(guaranteedMinutes, t) : "—"}
+            value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
             valueStyle={{ color: colors.success, fontVariant: ["tabular-nums"], fontWeight: "700" }}
           />
         </Section>
@@ -453,7 +413,6 @@ interface DayGroup {
   items: TimelineRow[];
 }
 
-/** Buckets the (already newest-first) rows by calendar day, "Today"/"Yesterday" first. */
 function groupRowsByDay(
   rows: TimelineRow[],
   language: string,
@@ -499,13 +458,6 @@ function iconForSignal(signal: PresenceSignal): {
     : { icon: "arrow.left.to.line", background: colors.warning };
 }
 
-/**
- * The action panel revealed by swiping a card left, matching the OS
- * notification center's swipe-to-clear gesture: the whole card slides as one
- * layer (Swipeable's own transform on its child) to uncover these buttons —
- * they're at full opacity from the first pixel of drag, never fading in
- * separately, so nothing ever looks like it's floating above them.
- */
 function SignalCardActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
   const { t } = useLocale();
   return (
@@ -591,8 +543,7 @@ function SignalCard({
     ? [signal.recordedBy.name, signal.recordedBy.surname].filter(Boolean).join(" ")
     : null;
 
-  // The status pill only shows for outcomes that need a second look — any
-  // secured window (whether it reached the full duration or not) gets none.
+  // Secured windows get no status pill.
   const status = !window
     ? null
     : window.conflict
@@ -601,10 +552,7 @@ function SignalCard({
         ? { label: t("presenceInvalid"), tone: "destructive" as const }
         : null;
 
-  // Never hardcoded: both sides of the meter come straight from this
-  // window's own start/deadline/securedUntil instants, so a config change to
-  // the certainty-window duration is reflected automatically, including for
-  // windows opened under a since-changed policy.
+  // Derived from the window's own instants, so windows opened under an older policy stay correct.
   const totalMinutes = window ? durationMinutes(window.start, window.deadline) : 0;
   const elapsedMinutes = !window
     ? 0
@@ -754,6 +702,7 @@ function SignalCard({
     >
       {editable ? (
         <Swipeable
+          {...swipeGestureProps()}
           renderRightActions={() => <SignalCardActions onEdit={onEdit} onDelete={onDelete} />}
           rightThreshold={40}
           overshootRight={false}
@@ -767,7 +716,6 @@ function SignalCard({
   );
 }
 
-/** Maps the editor's draft state to the right queue-backed create/edit payload. */
 function buildDraftPayload(draft: SignalDraft, userId: number, notes: string | null): ScanPayload {
   const occurredAt = draft.occurredAt.toISOString();
   if (!draft.signal) {
@@ -792,9 +740,6 @@ function buildDraftPayload(draft: SignalDraft, userId: number, notes: string | n
       notes,
     };
   }
-  // An existing door signal only ever swaps entry↔exit (never becomes
-  // "activity") — see the `kinds` list below, which restricts this case to
-  // ["in", "out"].
   const direction = draft.kind === "activity" ? undefined : draft.kind;
   return {
     kind: "presence_signal_edit_door",
@@ -805,12 +750,7 @@ function buildDraftPayload(draft: SignalDraft, userId: number, notes: string | n
   };
 }
 
-/**
- * The activity a manual signal points at. A native `MenuView` was fine while
- * the list was short, but the timeline offers every scannable activity of the
- * event — too many to scan visually and impossible to filter — so this is a
- * sheet with its own search field on both platforms.
- */
+/** A sheet with search: the event's activities are too many for a `MenuView`. */
 function ActivityPicker({
   activities,
   selectedId,
@@ -857,7 +797,7 @@ function ActivityPicker({
           numberOfLines={accessibilityText ? undefined : 1}
           style={{ ...type.callout, color: colors.label, flex: 1 }}
         >
-          {selected ? `${selected.name} · ${selected.category}` : t("presenceChooseActivity")}
+          {selected ? `${selected.name}, ${selected.category}` : t("presenceChooseActivity")}
         </Text>
         <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
       </PressableFeedback>
@@ -933,7 +873,7 @@ function ActivityPicker({
                         numberOfLines={accessibilityText ? undefined : 1}
                         style={{ ...type.callout, color: colors.label, flex: 1 }}
                       >
-                        {`${activity.name} · ${activity.category}`}
+                        {`${activity.name}, ${activity.category}`}
                       </Text>
                       {activity.id === selectedId ? (
                         <SymbolView name="checkmark" tintColor={colors.accent} size={15} />
@@ -1000,7 +940,10 @@ function SignalEditor({
         await sync.sync();
         const stored = (await pendingScans(ownerUserId)).find((scan) => scan.id === scanId);
         if (stored?.status === "failed") {
-          alert(t("presenceCouldNotSave"), stored.lastError ?? undefined);
+          alert(
+            t("presenceCouldNotSave"),
+            stored.lastError ? scanFailureText(stored.lastError, t) : undefined,
+          );
         }
       })().catch(() => alert(t("presenceCouldNotSave")));
       await onSaved();
@@ -1011,11 +954,9 @@ function SignalEditor({
     }
   }
 
-  // An activity-sourced signal always stays an activity — only which
-  // activity it belongs to can change, so there's nothing to pick here.
+  // An activity signal stays an activity.
   const isLockedToActivity = draft.signal?.source === "activity";
-  // Editing a door-sourced signal only ever swaps entry↔exit; conversion to
-  // an activity point is only offered when creating a brand-new signal.
+  // A door signal only swaps entry/exit; only a new signal can be an activity point.
   const kinds: SignalKind[] = !draft.signal ? ["in", "activity", "out"] : ["in", "out"];
   const kindLabels: Record<SignalKind, string> = {
     in: t("presenceSignalEntry"),

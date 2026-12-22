@@ -6,11 +6,7 @@ import type { Visibility } from "@/lib/challenges";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * Visibility and delayed-publication fields bound to a form that has
- * `visibility` and `availableFrom` (a datetime-local string). Showing a record
- * clears its scheduled date; scheduling starts from the current time (H45, H48).
- */
+/** H45, H48: showing a record clears its scheduled date. */
 export function PublicationFormFields<
   T extends FieldValues & { visibility: Visibility; availableFrom: string },
 >({

@@ -1,16 +1,9 @@
 import { ACTIVITY_KINDS, type ActivityKind } from "@hackos/shared/activity-kinds";
 import type { ScannerActivity } from "@/lib/scanner-types";
 
-/**
- * An activity that already started still counts as "the one happening now"
- * for this long. Beyond it the list stops pointing at a session nobody is
- * scanning into any more and looks ahead to the next one instead — the
- * snapshot carries no end time (see scanner-sync.ts), so this stands in for
- * one.
- */
+/** The scanner snapshot carries no end time, so this stands in for one. */
 const STILL_RUNNING_MS = 2 * 60 * 60 * 1000;
 
-/** The kinds present in `items`, ordered as the activity editor orders them. */
 export function activityKinds(items: ScannerActivity[], locale?: string): string[] {
   const present = new Set(items.map((item) => item.category));
   const known = ACTIVITY_KINDS.filter((kind) => present.has(kind));
@@ -32,11 +25,7 @@ export function filterActivities(
   });
 }
 
-/**
- * The activity closest to `now`: the one running right now if there is one,
- * otherwise the next to start. Returns null once everything is far enough in
- * the past that pointing at it would be noise.
- */
+/** Null once everything is too far in the past to be worth pointing at. */
 export function closestActivity(
   items: ScannerActivity[],
   now: number,
@@ -64,10 +53,8 @@ export function closestActivity(
 }
 
 /**
- * Whether two loads produced the same list. The activities screen reloads
- * from SQLite on every 15s sync tick; committing a fresh array each time
- * would re-render every row (and bounce the scroll offset under the large
- * title) for data that almost never changes.
+ * A fresh array on each 15s sync tick would re-render every row and bounce the scroll offset under
+ * the large title.
  */
 export function sameActivities(a: ScannerActivity[], b: ScannerActivity[]): boolean {
   if (a === b) return true;

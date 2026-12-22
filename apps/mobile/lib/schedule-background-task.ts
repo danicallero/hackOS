@@ -1,7 +1,6 @@
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { useEffect } from "react";
-import { Platform } from "react-native";
 import { restoreApiMode } from "./api-mode";
 import { refreshScheduleCache } from "./schedule";
 import { canScanActivities } from "./tabs";
@@ -17,23 +16,18 @@ export const SCHEDULE_REFRESH_TASK = "hackos-schedule-refresh";
 /** The shortest interval BGTaskScheduler and WorkManager accept, in minutes. */
 const MINIMUM_INTERVAL = 15;
 
-const supported = Platform.OS === "android" || Platform.OS === "ios";
-
-if (supported) {
-  TaskManager.defineTask(SCHEDULE_REFRESH_TASK, async () => {
-    // A headless launch mounts no provider to apply the chosen API endpoint.
-    await restoreApiMode();
-    return (await refreshScheduleCache())
-      ? BackgroundTask.BackgroundTaskResult.Success
-      : BackgroundTask.BackgroundTaskResult.Failed;
-  });
-}
+TaskManager.defineTask(SCHEDULE_REFRESH_TASK, async () => {
+  // A headless launch mounts no provider to apply the chosen API endpoint.
+  await restoreApiMode();
+  return (await refreshScheduleCache())
+    ? BackgroundTask.BackgroundTaskResult.Success
+    : BackgroundTask.BackgroundTaskResult.Failed;
+});
 
 // Serialized: an unregister overtaking a pending register would leave the task on.
 let pending: Promise<void> = Promise.resolve();
 
 function setScheduleRefresh(enabled: boolean): void {
-  if (!supported) return;
   pending = pending
     .then(() =>
       enabled

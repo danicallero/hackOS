@@ -11,13 +11,13 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureQueueScope,
   assertFixtureRoomEnterpriseScope,
 } from "../../lib/fixture-queue-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { actor, auditRequest } from "./actor.js";
 import {
   broadcastQueueEvent,
@@ -33,6 +33,7 @@ import {
 import { listManageableQueueGroups } from "./group-merge.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { scheduleTopUp } from "./pump.js";
+import { roomTextsOf, roomTextValues } from "./room-texts.js";
 import {
   assignRoomEnterpriseBody,
   challengeIdParam,
@@ -51,7 +52,6 @@ type QueueTopologySnapshot = {
   challengeIds: number[];
 };
 
-/** Snapshot queue memberships before/after room serving changes. */
 async function captureQueueTopology(
   client: Queryable,
   queueGroupIds: readonly (number | null | undefined)[],
@@ -90,15 +90,33 @@ async function emitQueueTopologyChanged(
   });
 }
 
-/** Rooms, assignment admin, room/queue settings, enqueue (H29 admin surface). */
 type AuditRequestContext = ReturnType<typeof auditRequest>;
 
-// Queue-group mutations lock groups before rooms. Resolve the current
-// serving link and target group set before taking the room lock so a
-// concurrent queue-room update cannot deadlock this enterprise-pool
-// assignment in the opposite order. A split/merge may have committed while
-// the lock acquisition waited, so the enterprise's groups are re-read after
-// those locks rather than trusting the pre-lock snapshot.
+/** Groups are locked before rooms, the order queue-group mutations use. */
+async function lockRoomAndServingQueues(client: PoolClient, userId: number, roomId: number) {
+  const { rows: serving } = await client.query<{ queue_group_id: number }>(
+    `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
+    [roomId],
+  );
+  if (serving.length) {
+    await client.query(
+      `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
+      [serving.map((row) => row.queue_group_id)],
+    );
+  }
+  const { rows } = await client.query(
+    `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+    [roomId],
+  );
+  if (!rows[0]) throw new NotFoundError("Room not found", { roomId });
+  await assertFixtureQueueScope(client, userId, "room", roomId);
+  return rows[0];
+}
+
+/**
+ * Groups are locked before rooms, the order queue-group mutations use. A split/merge may
+ * commit while waiting, so the groups are re-read after locking.
+ */
 async function lockEnterpriseQueueGroups(
   client: PoolClient,
   roomId: number,
@@ -176,7 +194,7 @@ async function upsertRoomEnterprise(
   });
 }
 
-// Auto-resolve the serving queue only when it is unambiguous.
+// Only an unambiguous serving queue is resolved.
 async function syncServingQueue(
   client: PoolClient,
   userId: number,
@@ -205,8 +223,7 @@ async function syncServingQueue(
       [roomId, queueGroupId, userId],
     );
   } else if (beforeServing) {
-    // Ambiguous (0 or >1 queues) — clear a stale serving link rather
-    // than leave the room pointed at a queue outside its new pool.
+    // 0 or several queues: a stale link must not point outside the room's new pool.
     await client.query(`DELETE FROM room_queue_groups WHERE room_id = $1`, [roomId]);
   }
   if (Number(beforeServing?.queue_group_id) !== queueGroupId) {
@@ -249,8 +266,7 @@ async function assignRoomToEnterprisePool(
     groups,
     requestAudit,
   );
-  // Re-read the complete graph before committing so an existing-room
-  // marker mismatch can never be hidden by replacing one side of it.
+  // Checked again after the write so replacing one side cannot hide a marker mismatch.
   await assertFixtureQueueScope(client, userId, "room", roomId);
   const afterTopology = await captureQueueTopology(client, [queueGroupId]);
   return { roomId, enterpriseId, queueGroupId, beforeTopology, afterTopology };
@@ -259,7 +275,6 @@ async function assignRoomToEnterprisePool(
 export function registerRoomsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
-  // ── rooms CRUD ─────────────────────────────────────────────────────────
   typed.post(
     "/api/queue/rooms",
     {
@@ -269,18 +284,17 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: createRoomBody,
         summary: "Create a judging room",
         description:
-          "Creates a named judging room in the paused state. Location is optional; the room's numeric id is its stable internal identifier.",
+          "Creates a named judging room in the paused state. The name and the optional location are one text or one per language (`nameI18n`, `locationI18n`); the room's numeric id is its stable internal identifier.",
       },
     },
     async (req, reply) => {
-      const { name, location } = req.body;
       const room = await withTransaction(async (client) => {
         const { rows } = await client.query(
-          `INSERT INTO rooms (name, location) VALUES ($1, $2) RETURNING *`,
-          [name, location ?? null],
+          `INSERT INTO rooms (name, name_i18n, location, location_i18n)
+           VALUES ($1, $2, $3, $4) RETURNING *`,
+          roomTextValues(req.body),
         );
-        // A room is not eligible for auto-fill until a judge/operator explicitly
-        // resumes it from the judging panel.
+        // A room auto-fills only after a judge or operator resumes it.
         await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, true)`, [
           rows[0].id,
         ]);
@@ -289,7 +303,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           entityType: "room",
           entityId: rows[0].id,
           action: "create",
-          after: { name: rows[0].name, location: rows[0].location },
+          after: roomTextsOf(rows[0]),
           ...auditRequest(req),
         });
         return rows[0];
@@ -396,7 +410,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: updateRoomBody,
         summary: "Update a judging room",
         description:
-          "Updates the room's name, optional location, or legacy status field. The numeric room id remains unchanged.",
+          "Updates the room's name and optional location (one text, or one per language in `nameI18n` and `locationI18n`), or the legacy status field. The numeric room id remains unchanged.",
       },
     },
     async (req) => {
@@ -412,10 +426,10 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         if (!existing) throw new NotFoundError("Room not found");
         await assertFixtureQueueScope(client, userId, "room", req.params.roomId);
         const { rows } = await client.query(
-          `UPDATE rooms SET name = $1, location = $2, status = $3 WHERE id = $4 RETURNING *`,
+          `UPDATE rooms SET name = $1, name_i18n = $2, location = $3, location_i18n = $4, status = $5
+            WHERE id = $6 RETURNING *`,
           [
-            fields.name ?? existing.name,
-            fields.location === undefined ? existing.location : fields.location,
+            ...roomTextValues(fields, existing),
             fields.status ?? existing.status,
             req.params.roomId,
           ],
@@ -425,8 +439,8 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           entityType: "room",
           entityId: req.params.roomId,
           action: "update",
-          before: { name: existing.name, location: existing.location, status: existing.status },
-          after: { name: rows[0].name, location: rows[0].location, status: rows[0].status },
+          before: { ...roomTextsOf(existing), status: existing.status },
+          after: { ...roomTextsOf(rows[0]), status: rows[0].status },
           ...auditRequest(req),
         });
         return rows[0];
@@ -434,7 +448,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // H29/H46: remove unused venue rooms without erasing judging history.
+  // H29, H46: never erases judging history.
   typed.delete(
     "/api/queue/rooms/:roomId",
     {
@@ -451,24 +465,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const { roomId } = req.params;
       const userId = actor(req.userId);
       const result = await withTransaction(async (client) => {
-        const { rows: servingSnapshot } = await client.query<{ queue_group_id: number }>(
-          `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
-          [roomId],
-        );
-        if (servingSnapshot.length) {
-          await client.query(
-            `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
-            [servingSnapshot.map((row) => row.queue_group_id)],
-          );
-        }
-        const room = (
-          await client.query(
-            `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [roomId],
-          )
-        ).rows[0];
-        if (!room) throw new NotFoundError("Room not found", { roomId });
-        await assertFixtureQueueScope(client, userId, "room", roomId);
+        const room = await lockRoomAndServingQueues(client, userId, roomId);
         const { rows } = await client.query(
           `SELECT EXISTS(SELECT 1 FROM queue_entries WHERE assigned_room_id = $1)
                OR EXISTS(SELECT 1 FROM judging_session WHERE room_id = $1) AS in_use`,
@@ -511,10 +508,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── room -> queue_group assignment (H46) ───────────────────────────────
-  // A room serves one enterprise's queue group; which challenges that group
-  // covers is the enterprise's business, not the room's. Assignable by a
-  // global queue/sponsor admin or by a rep of the group's own enterprise.
+  // H46: global queue/sponsor admins or reps of the group's enterprise.
   typed.get(
     "/api/queue/groups",
     {
@@ -537,13 +531,8 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── room -> enterprise pool assignment (H46) ────────────────────────────
-  // A room belongs to an enterprise's room pool; which of that enterprise's
-  // queues (if it runs more than one) the room actually serves is a separate,
-  // queue-scoped decision made from that queue's own page (Judging queues ->
-  // a queue -> Rooms), reachable by admins and the enterprise's own reps.
-  // Global-admin only: assigning a room to a company is a venue-planning
-  // call, not a judging-configuration one.
+  // H46: pooling a room into an enterprise is venue planning, so global admins only; which
+  // of its queues the room serves is set on that queue.
   typed.post(
     "/api/queue/rooms/:roomId/enterprise",
     {
@@ -566,8 +555,6 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         assignRoomToEnterprisePool(client, userId, roomId, enterpriseId, auditRequest(req)),
       );
       await emitQueueTopologyChanged(result.beforeTopology, result.afterTopology);
-      // The room's callable set may have just changed; fill its waiting area
-      // from the group it now serves rather than waiting for the next tick.
       if (result.queueGroupId != null) await scheduleTopUp(roomId);
       reply.code(201);
       return {
@@ -594,29 +581,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const { roomId } = req.params;
       const userId = actor(req.userId);
       const result = await withTransaction(async (client) => {
-        const { rows: servingSnapshot } = await client.query<{ queue_group_id: number }>(
-          `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
-          [roomId],
-        );
-        const groupIdsToLock = [
-          ...new Set(servingSnapshot.map((row) => Number(row.queue_group_id))),
-        ]
-          .filter(Number.isFinite)
-          .sort((a, b) => a - b);
-        if (groupIdsToLock.length) {
-          await client.query(
-            `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
-            [groupIdsToLock],
-          );
-        }
-        const room = (
-          await client.query(
-            `SELECT id FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [roomId],
-          )
-        ).rows[0];
-        if (!room) throw new NotFoundError("Room not found", { roomId });
-        await assertFixtureQueueScope(client, userId, "room", roomId);
+        await lockRoomAndServingQueues(client, userId, roomId);
         const beforePool = (
           await client.query(`SELECT * FROM room_enterprises WHERE room_id = $1 FOR UPDATE`, [
             roomId,
@@ -661,7 +626,6 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── room_queue_state settings ────────────────────────────────────────────
   typed.patch(
     "/api/queue/rooms/:roomId/state",
     {
@@ -713,7 +677,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H35: pause / resume ──────────────────────────────────────────────────
+  // H35
   typed.post(
     "/api/queue/rooms/:roomId/pause",
     {
@@ -774,13 +738,12 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
     async (req) => {
       const userId = actor(req.userId);
       await resumeRoom(req.params.roomId, userId);
-      // H35: a resumed room fills back to capacity immediately, not on the tick.
+      // H35: fill at once, not on the next tick.
       await scheduleTopUp(req.params.roomId);
       return { roomId: req.params.roomId, isPaused: false };
     },
   );
 
-  // ── queue_settings singleton ──────────────────────────────────────────────
   typed.get(
     "/api/queue/settings",
     {
@@ -822,13 +785,12 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const row = await withTransaction((client) =>
         saveQueueSettings(client, actor(req.userId), req.body),
       );
-      // #966 (H38): the judging window gates the queue Live Activity.
+      // #966, H38: the judging window gates the queue Live Activity.
       await requestLiveActivitySync();
       return row;
     },
   );
 
-  // ── enqueue all repos of a challenge ─────────────────────────────────────
   typed.post(
     "/api/queue/challenges/:challengeId/enqueue",
     {

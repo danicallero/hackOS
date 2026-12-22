@@ -11,7 +11,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/** H27: saving a certificate type validates its shape before writing. */
+/** H27 */
 
 let app: App;
 let staff: number;

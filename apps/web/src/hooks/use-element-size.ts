@@ -2,12 +2,6 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 
-/**
- * The element's own box, kept current through a ResizeObserver. For layouts
- * that can only be decided once the available space is known — a TV sponsor
- * grid picking the fewest columns whose rows still fit, say — rather than
- * guessed from breakpoints.
- */
 export function useElementSize<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });

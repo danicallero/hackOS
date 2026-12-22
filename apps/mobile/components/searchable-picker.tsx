@@ -24,10 +24,7 @@ import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/**
- * The inset search field Android shows where iOS uses the native header
- * search (R025): one field leading the list, never both.
- */
+/** R025: one search field, never both this and the native header one. */
 export function SearchField({
   placeholder,
   autoFocus,
@@ -64,10 +61,7 @@ export function SearchField({
   );
 }
 
-/**
- * A choice in an inset-grouped list, as in Settings: the trailing checkmark
- * marks it, a lock marks a choice that cannot be undone here.
- */
+/** A lock marks a choice that cannot be undone here. */
 export function CheckRow({
   label,
   detail,
@@ -78,14 +72,12 @@ export function CheckRow({
   leading,
   onPress,
 }: {
-  /** An avatar or logo before the label. */
   leading?: ReactNode;
   label: string;
   detail?: string;
   selected: boolean;
   locked?: boolean;
   disabled?: boolean;
-  /** This row's change is being saved: a spinner takes the checkmark's place. */
   busy?: boolean;
   onPress?: () => void;
 }) {
@@ -134,23 +126,16 @@ export function CheckRow({
   );
 }
 
-/** Heights of a searching list: what is chosen above, then its results (with "Add"). */
 export type SearchExtent = { lead: number; results: number };
 
 export const NO_EXTENT: SearchExtent = { lead: 0, results: 0 };
 
-/** A searching list reports its heights so the sheet can keep the results clear of the keyboard. */
+/** So the sheet can keep the results clear of the keyboard. */
 export const SearchLead = createContext<(extent: SearchExtent) => void>(() => {});
 
-/** The system search field that floats on top of the iOS keyboard. */
 const SEARCH_FIELD_CLEARANCE = 64;
 
-/**
- * A sheet that picks from a searchable catalog (project challenges, help
- * topics): inline title, native header search on iOS, the inset field on
- * Android. Close (xmark, leading) dismisses and calls `onDiscard` so a picker
- * that edits a draft can restore it; the checkmark (trailing) confirms.
- */
+/** Close calls `onDiscard` so a draft picker can restore; the checkmark confirms. */
 export function SearchablePickerSheet({
   title,
   searchPlaceholder,
@@ -168,14 +153,12 @@ export function SearchablePickerSheet({
   searchPlaceholder: string;
   query: string;
   onQuery: (text: string) => void;
-  /** Close: undo this visit's edits before the sheet dismisses. */
   onDiscard?: () => void;
-  /** The checkmark saves through this instead of just dismissing; the sheet stays open until it navigates. */
+  /** The sheet stays open until this navigates. */
   onConfirm?: () => void;
   confirmDisabled?: boolean;
-  /** Holds the sheet open while a save is in flight. */
   closeDisabled?: boolean;
-  /** For pickers whose choices apply as they are tapped: there is nothing to cancel. */
+  /** Choices apply as tapped, so there is nothing to cancel. */
   hideClose?: boolean;
   glassBackground?: boolean;
   children: ReactNode;

@@ -7,7 +7,7 @@ import {
   parseMemorySample,
   refreshServiceMemory,
 } from "../src/lib/container-memory.js";
-import { register } from "../src/lib/metrics.js";
+import { register } from "../src/runtime/metrics.js";
 
 const valid = {
   timestamp: 100,

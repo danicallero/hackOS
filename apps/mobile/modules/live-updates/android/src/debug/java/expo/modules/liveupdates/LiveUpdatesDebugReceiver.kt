@@ -6,8 +6,8 @@ import android.content.Intent
 import android.util.Log
 
 /**
- * Debug-only (#966): posts sample Live Updates from adb; see docs/mobile.md
- * "Android Live Updates". Example:
+ * Debug-only (#966): posts sample Live Updates from adb; see
+ * docs/mobile/live-updates-android.md. Example:
  *
  *   adb shell am broadcast -a expo.modules.liveupdates.DEBUG_SHOW -p com.hackudc.os \
  *     --es id queue:judging --es title "Judging queue" --es chip "#4" --es icon queue
@@ -36,8 +36,6 @@ class LiveUpdatesDebugReceiver : BroadcastReceiver() {
         shortCriticalText = intent.getStringExtra("chip"),
         countdownTo = if (countdownSeconds > 0) System.currentTimeMillis() + countdownSeconds * 1000L else null,
         countUpFrom = if (countUpSeconds > 0) System.currentTimeMillis() - countUpSeconds * 1000L else null,
-        // One-segment track; the real multi-segment tracks and the custom
-        // card come from the JS mapping (dev samples).
         progress = if (progressMax > 0) {
           LiveUpdateProgress(
             value = intent.getIntExtra("progress", 0),

@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
-// H36: exercise score-only saves, text blur, lease conflicts and retry in the real UI.
+// H36
 for (const layout of ["on", "off"]) {
   test(`judging cards share one left edge, expanded ${layout} (R017)`, async ({ page }) => {
     await setupJudging(page, {
@@ -82,8 +82,7 @@ for (const layout of ["on", "off"]) {
         })(),
       };
     });
-    // Challenges that share the room's queue are all being judged now, so they lead (H29).
-    // They are named, never the shared queue that groups them.
+    // H29: challenges sharing the room's queue are named, never the shared queue that groups them.
     await expect(page.getByRole("definition").filter({ hasText: "FOSS" })).toHaveText(
       "FOSS, Rookie, Best use of AI, Sustainability",
     );

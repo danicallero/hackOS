@@ -36,21 +36,15 @@ export default function ProfileSettingsPage() {
   return <ProfileSettings me={me} isPureApplicant={isPureApplicant} />;
 }
 
-/** Links saved before the sections were renamed open the same content. */
+/** Links saved before the sections were renamed. */
 const LEGACY_TABS: Record<string, ProfileTabId> = {
-  // The help desk settings live under Mentoring (H61).
+  // H61
   "help-desk": "mentoring",
   personal: "account",
   preferences: "account",
 };
 
-/**
- * Profile and account (H28, #1083) on the settings template (docs/ui-standard.md
- * §1 T4): what others see (Public profile, Mentoring), what is yours for the
- * event (RSVP, Wallet) and the account itself. `?tab=` opens one section beside
- * the section navigation; each editable section saves from the contextual save
- * bar, and leaving it with unsaved edits asks first.
- */
+/** H28, #1083 */
 function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boolean }) {
   const { t } = useLocale();
   const searchParams = useSearchParams();
@@ -137,7 +131,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
         key={shown.id}
         className={
           shown.id === "account" || shown.id === "wallet"
-            ? "@3xl/settings:grid @3xl/settings:grid-cols-2 @3xl/settings:gap-6 @3xl/settings:space-y-0"
+            ? "@3xl/settings:grid @3xl/settings:grid-cols-2 @3xl/settings:gap-(--page-section-gap) @3xl/settings:space-y-0"
             : undefined
         }
       >
@@ -155,11 +149,7 @@ function ProfileSettings({ me, isPureApplicant }: { me: Me; isPureApplicant: boo
   );
 }
 
-/**
- * One part of a profile section, titled above its content: the parts hold
- * wide content (passes, the share image, device lists), so they keep the
- * section's full width and one left edge instead of an annotation column.
- */
+/** Full width rather than an annotation column: the parts hold wide content. */
 function ProfilePart({
   title,
   children,
@@ -176,8 +166,8 @@ function ProfilePart({
       data-enter=""
       className={
         wide
-          ? "min-w-0 space-y-3 border-t pt-6 first:border-t-0 first:pt-0 @3xl/settings:col-span-2"
-          : "min-w-0 space-y-3 border-t pt-6 first:border-t-0 first:pt-0"
+          ? "min-w-0 space-y-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0 @3xl/settings:col-span-2"
+          : "min-w-0 space-y-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0"
       }
     >
       {title && (

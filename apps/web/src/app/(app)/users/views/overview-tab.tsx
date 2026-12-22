@@ -5,6 +5,7 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Kpi, KpiStrip } from "@/components/common/kpi-strip";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import {
   type AccreditationRoleCount,
@@ -54,12 +55,11 @@ export function OverviewTab() {
     { ...presenceQuery, resourceKey: ["logistics", "presence", "conflicts"] },
   );
 
-  // H24/H27: each read model keeps its own failure and retry path so one
-  // outage cannot make another operational dataset look empty or unknown.
+  // H24/H27: separate failure and retry per read, so one outage cannot make other data look empty.
   const loadError = (
     query: { error: unknown; refetch: () => void },
     fallback = t("attendanceDataUnavailable"),
-  ) => queryLoadError(query.error, t, fallback, query.refetch);
+  ) => queryLoadError(query.error, fallback, query.refetch);
   const sessionsError = loadError(sessions);
   const repairsError = loadError(repairs);
   const openSessions = sessions.data ?? [];
@@ -77,7 +77,7 @@ export function OverviewTab() {
           {
             id: "accredited",
             label: t("accredited"),
-            value: accreditation.data?.reduce((total, item) => total + item.count, 0) ?? "—",
+            value: accreditation.data?.reduce((total, item) => total + item.count, 0) ?? null,
             href: "/logistics/presence?tab=people",
           },
         ]
@@ -87,7 +87,7 @@ export function OverviewTab() {
           {
             id: "present",
             label: t("presentEstimate"),
-            value: estimate.data?.presentCount ?? "—",
+            value: estimate.data?.presentCount ?? null,
             context: estimate.connected ? undefined : t("reconnectsAutomatically"),
             href: canScanDoor ? "/logistics/presence?tab=hours" : undefined,
           },
@@ -98,8 +98,18 @@ export function OverviewTab() {
   return (
     <>
       <KpiStrip label={t("logisticsOverview")} items={figures} />
-      {canAccredit && accreditationError && <ContextualError {...accreditationError} />}
-      {canReadPresence && estimateError && <ContextualError {...estimateError} />}
+      {canAccredit && accreditationError && (
+        <ContextualError
+          message={apiErrorText(accreditationError.cause, t, accreditationError.title)}
+          onRetry={accreditationError.onRetry}
+        />
+      )}
+      {canReadPresence && estimateError && (
+        <ContextualError
+          message={apiErrorText(estimateError.cause, t, estimateError.title)}
+          onRetry={estimateError.onRetry}
+        />
+      )}
       {canReadPresence && (
         <>
           <ReviewList

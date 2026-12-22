@@ -1,12 +1,9 @@
 import { activityKind, toActivityKind } from "@hackos/shared/activity-kinds";
-import type { SymbolViewProps } from "@/components/symbol";
+import type { SymbolViewProps } from "expo-symbols";
 
 /**
- * SF Symbol for a schedule item's category (Android aliases live in
- * components/symbol.tsx, where the registry's symbols are mandatory at
- * compile time). Categories this build doesn't know — older rows, retired
- * kinds — get `fallback`. The cast is unavoidable: expo-symbols' name union
- * isn't referenceable from the shared package.
+ * Unknown categories (older rows, retired kinds) get `fallback`. The shared package types `symbol`
+ * as a string, hence the cast.
  */
 export function activityKindSymbol(
   category: string | null | undefined,

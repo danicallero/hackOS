@@ -13,14 +13,14 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { scheduleDays } from "@/components/help-desk/schedule";
+import { useDayLabel, useIntervalLabel } from "@/components/help-desk/schedule-view";
+import { loadHelpers, useHelpdesk } from "@/components/help-desk/shared";
 import { useEventTimeZone } from "@/lib/event-time";
+import type { HelperCard } from "@/lib/help-desk";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
-import type { HelperCard } from "../model";
-import { scheduleDays } from "../schedule";
-import { useDayLabel, useIntervalLabel } from "../schedule-view";
-import { loadHelpers, useHelpdesk } from "../shared";
 
 const NOW_FILTERS = {
   all: "helpDeskFilterAll",
@@ -28,14 +28,12 @@ const NOW_FILTERS = {
   present: "helpDeskPresent",
 } as const satisfies Record<string, MessageKey>;
 
-/** H63: published helpers, found by name or category, without scanning a badge. */
-/** The same directory for people asking for help and as a People view for staff (H63). */
+/** H63 */
 export function HelpersDirectory({
   header,
   personHref,
 }: {
   header: React.ReactNode;
-  /** Staff open the person's record instead of their public helper profile. */
   personHref?: (userId: number) => string;
 }) {
   const { t } = useLocale();
@@ -124,7 +122,6 @@ export function HelpersDirectory({
       options: Object.entries(NOW_FILTERS).map(([value, label]) => ({ value, label: t(label) })),
     },
   ];
-  /** The next interval that has not ended, as "Sat, 27 Feb, 10:00–13:00". */
   const nextAvailability = (helper: HelperCard) => {
     const nowMs = Date.now();
     for (const day of scheduleDays(helper.availability, zone)) {
@@ -182,7 +179,7 @@ export function HelpersDirectory({
   ];
   const filtered = Boolean(query.trim()) || roles.length > 0 || topics.length > 0 || now !== "all";
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {header}
       <div className="space-y-4">
         <ListToolbar
@@ -205,11 +202,11 @@ export function HelpersDirectory({
           loading={helpers.loading}
           error={
             helpers.error
-              ? { message: t("helpDeskLoadError"), onRetry: helpers.refetch }
+              ? { title: t("helpDeskLoadError"), cause: helpers.error, onRetry: helpers.refetch }
               : undefined
           }
           empty={{
-            title: t(query ? "helpDeskNoMatches" : "helpDeskNoHelpers"),
+            title: t("helpDeskNoHelpers"),
             art: "people",
           }}
           filteredEmpty={{
@@ -226,7 +223,7 @@ export function HelpersDirectory({
               href={helperHref(helper)}
               className="focus-visible:ring-ring block space-y-2 px-2 py-3 outline-none focus-visible:ring-2 focus-visible:ring-inset"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2.5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 {identity(helper)}
                 {helper.visibleRoleName ? (
                   <span className="text-muted-foreground text-sm">{helper.visibleRoleName}</span>

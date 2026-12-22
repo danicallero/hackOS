@@ -1,7 +1,7 @@
 import client from "@prometheus-io/client";
 import type { FastifyRequest } from "fastify";
-import { TooManyRequestsError } from "./errors.js";
-import { register } from "./metrics.js";
+import { TooManyRequestsError } from "../runtime/errors.js";
+import { register } from "../runtime/metrics.js";
 import { valkey } from "./valkey.js";
 
 /**
@@ -91,21 +91,14 @@ export async function consumeRateLimit(
   }
 }
 
-/** `req.ip` (Fastify already resolves this per `config.trustProxy`). */
 export function keyByIp(req: FastifyRequest): string {
   return req.ip;
 }
 
-/** Authenticated staff user, falling back to IP if somehow unauthenticated. */
 export function keyByUser(req: FastifyRequest): string {
   return req.userId !== null ? `u:${req.userId}` : req.ip;
 }
 
-/**
- * Fastify preHandler factory. Compose alongside other preHandlers (capability
- * checks, `idempotencyGuard`) exactly like the rest of this codebase does —
- * e.g. `preHandler: [rateLimitGuard(...), accredit, idempotencyGuard]`.
- */
 export function rateLimitGuard(
   bucket: string,
   rule: RateLimitRule,

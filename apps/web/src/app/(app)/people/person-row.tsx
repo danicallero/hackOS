@@ -11,7 +11,7 @@ import { type I18nText, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { getPublicChallenges } from "@/lib/public-content";
 import { cn } from "@/lib/utils";
 
-/** A public profile card (`DirectoryEntry`, #934), as `GET /api/me/diary` carries it. */
+/** #934 */
 export interface DirectoryEntry {
   userId: number;
   displayName: string;
@@ -22,7 +22,6 @@ export interface DirectoryEntry {
   challenges: { id: number; name: string }[];
 }
 
-/** Localized challenge title by id; the API's `name` is the fallback. */
 export type ChallengeName = (challenge: { id: number; name: string }) => string;
 
 interface ChallengeOption {
@@ -30,7 +29,7 @@ interface ChallengeOption {
   title: I18nText;
 }
 
-/** Avatar, name and headline; the whole row is the link, not this name. */
+/** The whole row is the link, not this name. */
 function Person({ entry }: { entry: DirectoryEntry }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -58,7 +57,7 @@ export function Challenges({
   entry: Pick<DirectoryEntry, "challenges">;
   nameOf: ChallengeName;
 }) {
-  if (entry.challenges.length === 0) return <span className="text-muted-foreground">—</span>;
+  if (entry.challenges.length === 0) return null;
   return (
     <span className="text-muted-foreground wrap-break-word text-sm">
       {entry.challenges.map((challenge) => nameOf(challenge)).join(", ")}
@@ -66,21 +65,11 @@ export function Challenges({
   );
 }
 
-/** The private note under a saved person's name. */
-function NoteLine({ note }: { note: string }) {
-  return (
-    <p className="text-muted-foreground line-clamp-2 text-sm whitespace-pre-line wrap-break-word">
-      {note}
-    </p>
-  );
-}
-
-/** A saved person row: identity first, then the diary actions. */
 export interface PersonRowModel {
   key: string;
   /** null for a saved person who no longer shares a profile. */
   person: DirectoryEntry | null;
-  note: string | null;
+  note: React.ReactNode;
   actions: React.ReactNode;
 }
 
@@ -95,12 +84,11 @@ function Unavailable({ t }: { t: Translate }) {
   );
 }
 
-/** Desktop columns of the diary's People tab (#934, #935). */
+/** #934, #935 */
 export function personColumns<R extends PersonRowModel>(
   t: Translate,
   nameOf: ChallengeName,
 ): Column<R>[] {
-  const dash = <span className="text-muted-foreground">—</span>;
   return [
     {
       id: "name",
@@ -109,11 +97,7 @@ export function personColumns<R extends PersonRowModel>(
       cell: (row) => (
         <div className="min-w-0 space-y-1">
           {row.person ? <Person entry={row.person} /> : <Unavailable t={t} />}
-          {row.note && (
-            <div className="pl-13">
-              <NoteLine note={row.note} />
-            </div>
-          )}
+          {row.note && <div className="pl-13">{row.note}</div>}
         </div>
       ),
     },
@@ -125,14 +109,12 @@ export function personColumns<R extends PersonRowModel>(
           <span className="wrap-break-word">
             {row.person.projects.map((project) => project.name).join(", ")}
           </span>
-        ) : (
-          dash
-        ),
+        ) : null,
     },
     {
       id: "challenges",
       header: t("challenges"),
-      cell: (row) => (row.person ? <Challenges entry={row.person} nameOf={nameOf} /> : dash),
+      cell: (row) => (row.person ? <Challenges entry={row.person} nameOf={nameOf} /> : null),
     },
     {
       id: "location",
@@ -140,9 +122,7 @@ export function personColumns<R extends PersonRowModel>(
       cell: (row) =>
         row.person?.locationNote ? (
           <span className="wrap-break-word">{row.person.locationNote}</span>
-        ) : (
-          dash
-        ),
+        ) : null,
     },
     {
       id: "actions",
@@ -157,10 +137,6 @@ export function personHref(row: PersonRowModel): string | null {
   return row.person ? `/people/${row.person.userId}` : null;
 }
 
-/**
- * Narrow-screen person row: the whole row is the link (stretched over it, with
- * a full-width hover and pressed state); the trailing actions sit above it.
- */
 export function PersonMobileRow({
   row,
   t,
@@ -181,7 +157,7 @@ export function PersonMobileRow({
         href && "hover:bg-muted/50 has-[a:active]:bg-muted",
       )}
     >
-      <div className="flex items-start justify-between gap-2.5">
+      <div className="flex items-start justify-between gap-3">
         {person && href ? (
           <Link
             href={href}
@@ -195,7 +171,7 @@ export function PersonMobileRow({
         <div className="relative z-raised shrink-0">{row.actions}</div>
       </div>
       {(details || row.note) && (
-        <div className="space-y-1.5 pl-13 text-sm">
+        <div className="space-y-(--space-related) pl-13 text-sm">
           {person?.projects.map((project) => (
             <p key={`${project.kind}-${project.id}`} className="wrap-break-word">
               {project.name}
@@ -216,17 +192,14 @@ export function PersonMobileRow({
               <span className="min-w-0 wrap-break-word">{person.locationNote}</span>
             </p>
           )}
-          {row.note && <NoteLine note={row.note} />}
+          {row.note}
         </div>
       )}
     </div>
   );
 }
 
-/**
- * Localized challenge titles from `GET /api/public/challenges`, shared by the
- * diary's people rows and stand album (#935). The API's `name` is the fallback.
- */
+/** #935 */
 export function useChallengeNames() {
   const { language } = useLocale();
   const [challenges, setChallenges] = useState<ChallengeOption[]>([]);
@@ -236,9 +209,7 @@ export function useChallengeNames() {
       .then((r) => {
         if (!cancelled) setChallenges(r.items);
       })
-      .catch(() => {
-        // Titles fall back to the API's names.
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

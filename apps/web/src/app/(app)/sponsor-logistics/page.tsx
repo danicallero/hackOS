@@ -2,10 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
 import {
@@ -22,24 +21,28 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorLogisticsTab, sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { ChallengesSheet } from "../challenges/challenges-sheet";
+import { SponsorProgramme } from "../schedule/sponsor-programme";
 import { SponsorScheduleTab } from "../schedule/sponsor-slots-view";
 import { MerchSheet } from "../sponsor-merch/merch-sheet";
+import CompaniesTab from "./companies-tab";
 import { RsvpTab } from "./rsvp-tab";
 import { useSponsorLogistics } from "./tabs";
 
-/**
- * A company member's portal (H55, H58, H68, H71, H72); staff are sent to each
- * object's own home by the layout. The layout owns the header.
- */
+/** H55, H73 */
 export default function SponsorLogisticsPage() {
   const { current } = useSponsorLogistics();
+  const requestedCompanyId = Number(useSearchParams().get("company")) || undefined;
   if (!current) return null;
-  if (current.scope === "all" && current.tab === "challenges")
-    return <ChallengesSheet scope="all" />;
-  return <CompanyView key={current.tab} tab={current.tab} />;
+  const tab = current.tab;
+  if (tab === "company") return <CompaniesTab />;
+  if (current.scope === "all") {
+    if (tab === "schedule") return <SponsorProgramme nav={null} />;
+    return <ScopedView tab={tab} scope="all" companyId={requestedCompanyId} />;
+  }
+  return <CompanyView key={tab} tab={tab} />;
 }
 
-/** `?company=<enterpriseId>` opens the view on that company, once: the address must not keep reapplying it. */
+/** Applied once: the address must not keep reapplying it. */
 function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
   const router = useRouter();
   const requested = Number(useSearchParams().get("company")) || undefined;
@@ -50,8 +53,8 @@ function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
   return companyId;
 }
 
-/** The companies the person represents, each named once there are several (H44, H68, H72). */
-function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
+/** H44, H68, H72 */
+function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) {
   const { t } = useLocale();
   const linked = useLinkedCompany(tab);
   const { data, error, refetch } = useMyEnterprises();
@@ -65,13 +68,14 @@ function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
       );
     const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
+      <PageState
+        title={t("couldNotLoadYourEnterprise")}
+        description={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
         onRetry={transient ? () => void refetch() : undefined}
       />
     );
   }
-  if (data.length === 0) return <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
+  if (data.length === 0) return <PageState art="shop" title={t("notInAnyEnterprise")} />;
   const companies = data.map(({ id, name }) => ({ id, name }));
   const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
   if (tab === "schedule") return <CompanyTalks companies={companies} companyId={companyId} />;
@@ -86,7 +90,7 @@ function CompanyView({ tab }: { tab: SponsorLogisticsTab }) {
 
 type Company = { id: number; name: string };
 
-/** Talks are booked for one company at a time, picked in the header when there are several (H44, H68). */
+/** H44, H68 */
 function CompanyTalks({ companies, companyId }: { companies: Company[]; companyId?: number }) {
   const { t } = useLocale();
   const [chosen, setChosen] = usePersistedState<number | null>("sponsor-talks:company", null);
@@ -133,7 +137,7 @@ function ScopedView({
   scope,
   companyId,
 }: {
-  tab: Exclude<SponsorLogisticsTab, "schedule">;
+  tab: Exclude<SponsorLogisticsTab, "company" | "schedule">;
   scope: SheetScope;
   companyId?: number;
 }) {
@@ -146,7 +150,9 @@ function ScopedView({
     <Sheet
       scope={scope}
       companyId={companyId}
-      header={(actions) => <PageHeader title={title} secondaryActions={actions} />}
+      header={(actions, create) => (
+        <PageHeader title={title} secondaryActions={actions} primaryAction={create} />
+      )}
     />
   );
 }

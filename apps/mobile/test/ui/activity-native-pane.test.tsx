@@ -200,9 +200,7 @@ describe("embedded activity scanner as a native stack (H22, H26, H55)", () => {
         selected: false,
       }),
     );
-    // Actions keep their glass; only the title item hides its shared background.
     expect(status).not.toHaveProperty("hidesSharedBackground");
-    // The sheet is hosted without a trigger of its own: the bar item is the only control.
     expect(mockStatusProps.triggerless).toBe(true);
     expect(mockStatusProps.open).toBe(false);
     await act(async () => status?.onPress?.());
@@ -222,7 +220,6 @@ describe("embedded activity scanner as a native stack (H22, H26, H55)", () => {
     await fireEvent.press(await screen.findByRole("button", { name: "scannerViewPeople" }));
     expect(mockPane?.pushed.open).toBe(true);
     expect(screen.queryByText("rn-finder")).toBeNull();
-    // The back item is an icon-only circle, without the "Activities" text.
     expect(mockPane?.pushed.options).toEqual({ headerBackButtonDisplayMode: "minimal" });
 
     const finder = mockPane?.pushed.render() as { props: Record<string, unknown> };

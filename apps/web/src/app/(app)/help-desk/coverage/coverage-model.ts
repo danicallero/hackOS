@@ -1,9 +1,8 @@
-import type { CoverageReport, HelpTopic } from "../model";
-import { eventDay, minuteOfDay } from "../schedule";
+import { eventDay, minuteOfDay } from "@/components/help-desk/schedule";
+import type { CoverageReport, HelpTopic } from "@/lib/help-desk";
 
 export type CoverageSlot = CoverageReport["slots"][number];
 
-/** A report slot placed on its event day. */
 export interface PlacedSlot extends CoverageSlot {
   /** Minutes after the event-zone midnight. */
   minute: number;
@@ -17,7 +16,7 @@ export interface CoverageDay {
   gaps: number;
 }
 
-/** H67: the report's slots grouped by the event day they start on. */
+/** H67 */
 export function coverageDays(report: CoverageReport, timeZone: string): CoverageDay[] {
   const days = new Map<string, PlacedSlot[]>();
   for (const slot of report.slots) {
@@ -45,7 +44,6 @@ export interface TopicCoverage extends HelpTopic {
   uncovered: boolean;
 }
 
-/** Per-topic coverage, gaps first, then by covered time. */
 export function topicCoverage(report: CoverageReport): TopicCoverage[] {
   const topics = new Map<number, TopicCoverage>();
   const entry = (topic: HelpTopic) => {

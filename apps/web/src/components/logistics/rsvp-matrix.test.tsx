@@ -22,6 +22,7 @@ const member = (items: Member["items"]): Member => ({
   userId: 1,
   name: "Ana",
   surname: null,
+  photoUrl: null,
   items,
 });
 const item = {

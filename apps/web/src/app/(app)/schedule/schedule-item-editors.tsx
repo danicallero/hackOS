@@ -12,8 +12,9 @@ import {
   scheduleDuplicateForm,
   scheduleItemToForm,
 } from "./schedule-form-modal";
+import { offerRetimeUndo, retimed } from "./schedule-retime";
 
-/** H48/H59: the edit and duplicate editors of the run-of-show. */
+/** H48, H59 */
 export function ScheduleItemEditors({
   editingItem,
   setEditingItem,
@@ -48,15 +49,19 @@ export function ScheduleItemEditors({
           initialTranslations={scheduleItemToTranslations(edited, language)}
           initialSpeakers={edited.speakers}
           scheduleId={edited.id}
-          confirmTimeChange={edited.visibility === "shown"}
           claim={edited.claimedBy}
           onAssigned={onSaved}
           onSubmit={async (values) => {
             const updated = await logisticsApi.updateSchedule(edited.id, cleanScheduleForm(values));
-            toast.success(t("scheduleItemUpdated"), { compactTitle: t("toastSaveActivity") });
+            if (
+              edited.visibility === "shown" &&
+              updated.visibility === "shown" &&
+              retimed(edited, updated)
+            )
+              offerRetimeUndo(t, edited, onSaved);
+            else toast.success(t("scheduleItemUpdated"), { compactTitle: t("toastSaveActivity") });
             setEditingItem(null);
-            // A full edit can move the item to a different day/audience, so
-            // a full reload (not a local patch) keeps grouping/filtering correct.
+            // A full edit can change the day or audience, so reload rather than patch locally.
             onSaved();
             return updated;
           }}

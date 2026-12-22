@@ -3,7 +3,7 @@ import { pool } from "../../db/pool.js";
 import { recordsToCsv, toCsv } from "../../lib/csv.js";
 import { staffScanRanking } from "../logistics/scan-log.js";
 
-/** H54: operational CSV exports, staff-wide (not scoped to one subject). */
+/** H54: staff-wide, not scoped to one subject. */
 
 export async function exportAttendanceCsv(): Promise<string> {
   const { rows } = await pool.query(

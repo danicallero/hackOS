@@ -17,7 +17,7 @@ import { space } from "@/theme";
 const TOP_ROWS = 5;
 const tabular: TextStyle = { fontVariant: ["tabular-nums"] };
 
-/** H27: the event as a whole, for staff who hold `logistics:stats`, read at a glance on a phone. */
+/** H27: requires `logistics:stats`. */
 export function EventStatistics({ stats }: { stats: EventStats }) {
   const { t, language } = useLocale();
   const roles = attendanceByRole(stats.attendanceByRole);

@@ -10,7 +10,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** H44/H45/H48/H59: a company's page and the schedule items tied to it. */
+/** H44/H45/H48/H59 */
 
 const getApp = useTestApp();
 

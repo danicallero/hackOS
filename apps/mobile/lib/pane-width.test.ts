@@ -1,3 +1,4 @@
+import { participantLayout } from "@/theme/layout-participant";
 import {
   badgeFitsBesideTitle,
   columnCount,
@@ -5,8 +6,7 @@ import {
   listPaneWidth,
   resolveListPaneWidth,
   tileWidth,
-} from "@/lib/pane-width";
-import { participantLayout } from "@/theme/layout-participant";
+} from "@/theme/pane-width";
 
 describe("listPaneWidth", () => {
   it("is a share of the window between 340 and 460", () => {

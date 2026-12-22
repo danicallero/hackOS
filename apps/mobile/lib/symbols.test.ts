@@ -15,19 +15,44 @@ describe("Android symbol aliases (H55)", () => {
     expect(androidSymbolName(sfSymbol)).toBe(materialSymbol);
   });
 
-  it("keeps schedule and scanner aliases covered", () => {
-    expect(androidSymbolName("calendar")).toBe("calendar_month");
-    expect(androidSymbolName("lanyardcard")).toBe("badge");
-    expect(androidSymbolName("building.2")).toBe("business");
-    expect(androidSymbolName("clock.badge.exclamationmark.fill")).toBe("alarm");
-  });
-
-  it("covers the opaque tab bar icons", () => {
-    expect(androidSymbolName("ellipsis")).toBe("more_horiz");
-    expect(androidSymbolName("person.crop.circle")).toBe("account_circle");
-    expect(androidSymbolName("rectangle.3.group")).toBe("dashboard");
-    expect(androidSymbolName("wallet.pass")).toBe("account_balance_wallet");
-    expect(androidSymbolName("person.2.crop.square.stack")).toBe("contacts");
+  it.each<[string, Record<string, string>]>([
+    [
+      "keeps schedule and scanner aliases covered",
+      {
+        calendar: "calendar_month",
+        lanyardcard: "badge",
+        "building.2": "business",
+        "clock.badge.exclamationmark.fill": "alarm",
+      },
+    ],
+    [
+      "covers the opaque tab bar icons",
+      {
+        ellipsis: "more_horiz",
+        "person.crop.circle": "account_circle",
+        "rectangle.3.group": "dashboard",
+        "wallet.pass": "account_balance_wallet",
+        "person.2.crop.square.stack": "contacts",
+      },
+    ],
+    [
+      "covers the diary favorite toggle",
+      {
+        star: "star_border",
+        "star.fill": "star",
+      },
+    ],
+    [
+      "maps bell.badge and bell.badge.fill to notifications icons",
+      {
+        "bell.badge": "notifications_none",
+        "bell.badge.fill": "notifications",
+      },
+    ],
+  ])("%s", (_name, aliases) => {
+    for (const [sfSymbol, materialSymbol] of Object.entries(aliases)) {
+      expect(androidSymbolName(sfSymbol)).toBe(materialSymbol);
+    }
   });
 
   it("maps every tab and overflow icon, so no tab renders blank on Android", () => {
@@ -36,16 +61,6 @@ describe("Android symbol aliases (H55)", () => {
       ...Object.values(OVERFLOW_TAB_ICON),
     ].flatMap((icon) => (icon ? [String(icon)] : []));
     expect(icons.filter((icon) => !androidSymbolName(icon))).toEqual([]);
-  });
-
-  it("covers the diary favorite toggle", () => {
-    expect(androidSymbolName("star")).toBe("star_border");
-    expect(androidSymbolName("star.fill")).toBe("star");
-  });
-
-  it("maps bell.badge and bell.badge.fill to notifications icons", () => {
-    expect(androidSymbolName("bell.badge")).toBe("notifications_none");
-    expect(androidSymbolName("bell.badge.fill")).toBe("notifications");
   });
 
   it("leaves unknown symbols available for the native fallback prop", () => {

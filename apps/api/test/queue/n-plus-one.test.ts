@@ -1,7 +1,6 @@
 import "./env.js";
-import pg from "pg";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { truncateAll } from "../helpers.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { countQueries, truncateAll, useTestApp } from "../helpers.js";
 import {
   assignQueueGroupToRoom,
   createEnterpriseChallenges,
@@ -12,16 +11,11 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/**
- * Query-count growth for queue operations that used to loop per challenge or
- * per queue group (H29, H38, H46): the count must be the same for a small and
- * a large input.
- */
+/** H29, H38, H46: query counts must not grow with the number of challenges or groups. */
+
+useTestApp();
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings
@@ -30,25 +24,6 @@ beforeEach(async () => {
       WHERE id = 1`,
   );
 });
-
-afterAll(async () => {
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
-
-async function countQueries(work: () => Promise<unknown>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    await work();
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
 
 describe("queue N+1 guards", () => {
   it("splits a shared queue in a constant number of queries", async () => {

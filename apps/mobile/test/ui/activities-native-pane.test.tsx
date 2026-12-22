@@ -1,9 +1,8 @@
+import "./activities-pane-mocks";
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
 
 const mockSetOptions = jest.fn();
 const mockSetParams = jest.fn();
-const mockListActivities = jest.fn();
 let mockPaneProps: { enabled: boolean; rootOptions: Record<string, unknown> } | null = null;
 
 jest.mock("expo-router", () => ({
@@ -16,18 +15,9 @@ jest.mock("expo-router/stack", () => ({
   __esModule: true,
   default: { Toolbar: Object.assign(() => null, { View: () => null }) },
 }));
-jest.mock("@expo/ui/community/menu", () => ({
-  MenuView: ({ children }: { children: unknown }) => children,
-}));
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,
   isRealLiquidGlassAvailable: () => true,
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: new Proxy(
-    {},
-    { get: (_target, key) => (key === "transparent" ? "transparent" : "#808080") },
-  ),
 }));
 // The iOS build mounts each pane as a native stack; jest renders its contract: the host's props.
 jest.mock("@/components/pane-native-stack", () => ({
@@ -41,21 +31,6 @@ jest.mock("@/components/pane-native-stack", () => ({
     return props.children;
   },
 }));
-jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
-jest.mock("@/lib/fold-region", () => ({ useBookCrease: () => null }));
-jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
-jest.mock("@/lib/scanner-db", () => ({ listScannerActivities: () => mockListActivities() }));
-jest.mock("@/lib/use-scanner", () => ({
-  useScannerSync: () => ({
-    autoRetryPaused: false,
-    error: null,
-    lastSync: null,
-    serverSnapshot: null,
-    sync: jest.fn().mockResolvedValue(undefined),
-    syncing: false,
-  }),
-  isSyncConflict: () => false,
-}));
 jest.mock("@/components/activity-scanner-screen", () => {
   const { Text } = require("react-native");
   return {
@@ -66,29 +41,15 @@ jest.mock("@/components/activity-scanner-screen", () => {
 });
 
 import { ActivitiesScreen } from "@/components/activities-screen";
-import type { ScannerActivity } from "@/lib/scanner-types";
 import { emitTabReselect } from "@/lib/tab-reselect";
+import { setWindow } from "./activities-pane-mocks";
 import { renderMobile } from "./render";
-
-const base = { primaryLanguage: "es", nameI18n: {}, descriptionI18n: {}, startsAt: null } as const;
-const ACTIVITIES: ScannerActivity[] = [
-  { id: 1, name: "Cena Sábado", category: "meal", requiresScan: true, ...base },
-  { id: 2, name: "Charla Grafana", category: "talk", requiresScan: true, ...base },
-];
-
-function setWindow(width: number, height: number) {
-  const metrics = { width, height, scale: 2, fontScale: 1 };
-  Dimensions.set({ window: metrics, screen: metrics });
-}
 
 beforeEach(() => {
   mockSetOptions.mockClear();
   mockSetParams.mockClear();
   mockPaneProps = null;
-  mockListActivities.mockResolvedValue(ACTIVITIES);
-  setWindow(1180, 820);
 });
-afterEach(() => setWindow(390, 844));
 
 describe("activities list pane as a native stack (H22, H55)", () => {
   it("hides the route header so no native bar covers the panes", async () => {
@@ -124,7 +85,6 @@ describe("activities list pane as a native stack (H22, H55)", () => {
     // Only real native items (no custom view), so each draws and presses as a system bar button.
     expect(right.map((item) => item.type)).toEqual(["menu"]);
     expect(right[0]).not.toHaveProperty("hidesSharedBackground");
-    // The native menu selects a kind and the list filters.
     expect(await screen.findByText("Cena Sábado")).toBeTruthy();
     const talk = right[0]?.menu?.items.find((item) => item.state === "off");
     await act(async () => talk?.onPress());

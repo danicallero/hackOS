@@ -16,8 +16,7 @@ if (!apiUrl || !webUrl || !databaseUrl || !new URL(databaseUrl).pathname.endsWit
   );
 }
 
-// H2: a real browser's native form navigation must retain an Origin header.
-// Start the API with WEB_URL=VERIFY_WEB_URL and the web app at VERIFY_WEB_URL.
+// H2: start the API with WEB_URL=VERIFY_WEB_URL and the web app at VERIFY_WEB_URL.
 test("email verification click sends the site Origin and establishes a verified session", async () => {
   const email = `verify-browser-${randomUUID()}@example.test`;
   const signup = await fetch(`${apiUrl}/api/auth/sign-up/email`, {

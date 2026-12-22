@@ -21,7 +21,6 @@ import { useLocale } from "@/lib/i18n";
 import { useCompanyLogoTint } from "@/lib/image-tint";
 import { colors, radius, type } from "@/theme";
 
-/** The stand just collected (#935). `key` changes per scan so a repeat plays again. */
 export interface CompanyCelebrationTarget {
   key: number;
   sponsor: Pick<DiarySponsor, "enterpriseId" | "name" | "logoUrl" | "logoNegativeUrl">;
@@ -35,10 +34,8 @@ const TOTAL_MS = 3000;
 const REDUCED_MS = 1400;
 
 /**
- * #935: the moment a stand is collected. The logo springs in over a wash of its
- * own color that pulses outward like a heartbeat, with a rising haptic beat
- * (about 3 s). Tapping skips it; `onCovered` fires once the overlay hides the
- * screen so the company page is already open underneath when it fades.
+ * #935: `onCovered` fires once the screen is hidden, so the company page is already open when the
+ * overlay fades.
  */
 export function CompanyCelebration({
   target,
@@ -49,7 +46,6 @@ export function CompanyCelebration({
   target: CompanyCelebrationTarget | null;
   onDone: () => void;
   onCovered?: () => void;
-  /** Render inside the caller (the QR scanner's own modal) instead of a Modal. */
   inline?: boolean;
 }) {
   if (inline) {
@@ -235,7 +231,7 @@ function Celebration({
   );
 }
 
-/** One expanding ring of the logo's color; the three are staggered a third of a beat apart. */
+/** Staggered a third of a beat apart. */
 function PulseRing({
   index,
   pulse,

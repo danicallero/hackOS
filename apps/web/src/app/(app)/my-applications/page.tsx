@@ -1,12 +1,6 @@
 "use client";
 
-// Participant "My applications" landing (H12, H14): the authenticated user sees
-// every response they've started/submitted (with its masked status) plus every
-// open or closed form they haven't applied to. No capability gate — every user.
-//
-// Data:
-//   GET /api/me/applications      → { responses } (my responses, masked status)
-//   GET /api/public/applications  → { applications, closed } (open forms w/ template)
+// H12, H14: every user; no capability gate.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
@@ -14,6 +8,7 @@ import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection, RowList } from "@/components/common/page-section";
@@ -26,9 +21,9 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { type MyResponseSummary, type PublicForm, statusLabel } from "@/lib/my-applications";
 import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
 import { cn } from "@/lib/utils";
-import { type MyResponseSummary, type PublicForm, statusLabel } from "./lib";
 
 export default function MyApplicationsPage() {
   const { t, language } = useLocale();
@@ -47,12 +42,6 @@ export default function MyApplicationsPage() {
   const responses = mine.data?.responses ?? [];
   const forms = open.data?.applications ?? [];
   const loading = (mine.loading && !mine.data) || (open.loading && !open.data);
-  const responsesError = mine.error
-    ? apiErrorText(mine.error, t, t("couldNotLoadYourApplications"))
-    : null;
-  const formsError = open.error
-    ? apiErrorText(open.error, t, t("couldNotLoadYourApplications"))
-    : null;
   const [deleting, setDeleting] = useState(false);
   const [draftToDelete, setDraftToDelete] = useState<MyResponseSummary | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -72,7 +61,6 @@ export default function MyApplicationsPage() {
     }
   }
 
-  // Forms I haven't started a response for yet.
   const applied = new Set(responses.map((r) => r.application_id));
   const openToApply = forms.filter((f) => !applied.has(f.id));
   const closedForms = (open.data?.closed ?? []).filter((f) => !applied.has(f.id));
@@ -99,10 +87,10 @@ export default function MyApplicationsPage() {
         onOpenChange={(open) => {
           if (!open) setDraftToDelete(null);
         }}
-        title={t("deleteApplicationDraft")}
-        description={t("deleteApplicationDraftDescription", {
+        title={t("deleteApplicationDraftQuestion", {
           name: draftToDelete?.application_name ?? "",
         })}
+        description={t("deleteApplicationDraftDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteApplicationDraft")}
         destructive
@@ -118,8 +106,12 @@ export default function MyApplicationsPage() {
       </AlertModal>
 
       <PageSection prominent title={t("myResponses")}>
-        {responsesError ? (
-          <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
+        {mine.error ? (
+          <LoadFailure
+            title={t("couldNotLoadYourApplications")}
+            error={mine.error}
+            onRetry={() => mine.refetch()}
+          />
         ) : responses.length === 0 ? (
           <EmptyState inline art="folder" title={t("notAppliedYetTitle")} />
         ) : (
@@ -172,10 +164,14 @@ export default function MyApplicationsPage() {
       </PageSection>
 
       <PageSection prominent title={t("allApplications")}>
-        {formsError ? (
-          <ContextualError message={formsError} onRetry={() => open.refetch()} />
+        {open.error ? (
+          <LoadFailure
+            title={t("couldNotLoadOpenForms")}
+            error={open.error}
+            onRetry={() => open.refetch()}
+          />
         ) : formCount === 0 ? (
-          <EmptyState inline art="list" title={t("noOpenFormsTitle")} />
+          <EmptyState inline art="document" title={t("noOpenFormsTitle")} />
         ) : (
           <RowList>
             {openToApply.map((f) => (

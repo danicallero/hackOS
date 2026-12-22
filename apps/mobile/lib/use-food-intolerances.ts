@@ -33,8 +33,8 @@ export function useFoodIntolerances(enabled = true) {
       try {
         const cached = await readCachedValue<Intolerance[]>(INTOLERANCES_CACHE_KEY);
         if (cached) setIntolerances(cached.data);
-      } catch {
-        /* The read error stays visible; existing labels are retained. */
+      } catch (error) {
+        console.warn("Could not read cached intolerances", error);
       }
     } finally {
       setLoading(false);

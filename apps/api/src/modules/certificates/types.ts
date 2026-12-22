@@ -2,8 +2,14 @@ import type pg from "pg";
 import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { hasEventAccess } from "../identity/role.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 
 const translations = z.object({
   es: z.string().trim().min(1).max(500),
@@ -27,11 +33,9 @@ export const typeInputSchema = z
     allowGuests: z.boolean(),
     identityPolicy: z.enum(["none", "optional", "required"]),
     requiresActivity: z.boolean(),
-    /** Self-service and bulk issue wait until the event has ended. */
     requiresEventEnd: z.boolean(),
     demoRequirement: z.enum(["none", "any", "mandatory", "challenge"]),
     demoChallengeId: z.number().int().positive().nullable(),
-    /** Holders of these roles skip every requirement of this type. */
     exemptRoleIds: z.array(z.number().int().positive()).max(200).nullable(),
   })
   .strict()
@@ -108,7 +112,7 @@ export async function readCertificateType(
   if (!rows[0]) throw new NotFoundError("Certificate type not found");
   return rowType(rows[0]);
 }
-/** The person's live role ids, read once so several types can be checked without a query each. */
+/** Read once so several types can be checked without a query each. */
 export async function activeRoleIds(
   userId: number,
   db: pg.Pool | pg.PoolClient = pool,
@@ -137,7 +141,6 @@ export async function recipientMatchesType(
   );
   return Boolean(rowCount);
 }
-/** Holders of an exempt role skip this type's attendance, event-end and presentation requirements. */
 export async function isExemptRecipient(
   type: CertificateType,
   userId: number,
@@ -268,3 +271,32 @@ export async function saveCertificateType(
     return after;
   });
 }
+
+const certificateContent = ({ name, title, body }: CertificateType): LocalizedContent => ({
+  name,
+  title,
+  body,
+});
+
+export const certificateTexts: LocalizedContentSource = {
+  type: "certificate_type",
+  currentEditionOnly: true,
+  async list(db) {
+    const types = await listCertificateTypes(db);
+    return types.map((type) => ({
+      id: String(type.id),
+      label: type.name.es,
+      content: certificateContent(type),
+    }));
+  },
+  async edit(actorId, id, change) {
+    const current = await readCertificateType(Number(id));
+    const next = { ...current, ...change(certificateContent(current)) };
+    const { id: typeId, revision, legacyVariant: _variant, ...definition } = next;
+    const parsed = typeInputSchema.safeParse(definition);
+    if (!parsed.success)
+      throw new BadRequestError(parsed.error.issues[0]?.message ?? "Invalid certificate text");
+    // The revision read above makes a concurrent edit a conflict.
+    await saveCertificateType(actorId, parsed.data, typeId, revision);
+  },
+};

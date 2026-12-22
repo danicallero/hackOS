@@ -23,7 +23,6 @@ export function claimPackageName(): string {
 
 const ascii = (value: string) => Array.from(value, (char) => char.charCodeAt(0));
 
-/** NDEF TLV (message + terminator) split into four-byte pages from page 4. */
 export function buildClaimPages(packageName: string): number[][] {
   const type = ascii(AAR_TYPE);
   const payload = ascii(packageName);

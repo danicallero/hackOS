@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
 import { fetchPublicChallenges } from "@/lib/public-content";
@@ -16,19 +17,18 @@ import { PresentationStatus } from "./presentation-status";
 type Challenge = NativeProject["challenges"][number] & {
   status?: string | null;
   position?: number | null;
-  etaMinutes?: number | null;
-  assignedRoomName?: string | null;
 };
 export function ProjectChallenges({
   project,
   staff,
+  anchor,
   children,
   onChange,
 }: {
   project: NativeProject;
   staff: boolean;
+  anchor?: string;
   onChange?: (challenges: NativeProject["challenges"]) => void;
-  /** Further challenge-related settings shown in the same section (presentation time). */
   children?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
@@ -72,12 +72,9 @@ export function ProjectChallenges({
       setBusy(false);
     }
   }
-  const title = (challenge: Challenge) =>
-    typeof challenge.title === "string"
-      ? challenge.title
-      : challenge.title[language] || challenge.title.en;
+  const title = (challenge: Challenge) => textForDisplay(challenge.title, language);
   return (
-    <PageSection prominent title={t("challenges")}>
+    <PageSection prominent title={t("challenges")} anchor={anchor}>
       {Boolean(error || catalogueResource.error) && (
         <ContextualError
           message={error ?? apiErrorText(catalogueResource.error, t, t("couldNotLoadChallenge"))}
@@ -90,11 +87,12 @@ export function ProjectChallenges({
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 flex-1 wrap-anywhere">{title(challenge)}</span>
               {challenge.mandatory && (
-                <span className="text-muted-foreground px-3 text-sm">{t("required")}</span>
+                <span className="text-sm text-muted-foreground">{t("required")}</span>
               )}
               {editable && !challenge.mandatory && (
                 <Button
                   variant="ghost"
+                  className="-me-[calc(1.25rem+1px)]"
                   disabled={busy}
                   onClick={() => void change(challenge.id, true)}
                 >
@@ -102,17 +100,19 @@ export function ProjectChallenges({
                 </Button>
               )}
             </div>
-            <PresentationStatus
-              status={challenge.status ?? null}
-              position={challenge.position ?? null}
-              etaMinutes={challenge.etaMinutes ?? null}
-              assignedRoomName={challenge.assignedRoomName}
-            />
+            {!project.isMember && (
+              <PresentationStatus
+                status={challenge.status ?? null}
+                position={challenge.position ?? null}
+                assignedRoomName={challenge.assignedRoomName}
+                assignedRoomNameI18n={challenge.assignedRoomNameI18n}
+              />
+            )}
           </li>
         ))}
       </ul>
       {editable && (
-        <div className="space-y-2">
+        <div className="space-y-2 pt-3">
           <Label htmlFor="project-challenge">{t("addChallenge")}</Label>
           <EntityCombobox
             id="project-challenge"

@@ -13,7 +13,7 @@ import {
 } from "../helpers.js";
 import { seedEventConfig } from "../rsvp-helpers.js";
 
-/** #933: logistics read side of sponsor meal plans and the staff correction. */
+/** #933 */
 
 let app: App;
 const HOUR = 3_600_000;
@@ -60,7 +60,6 @@ async function sponsor(
 ): Promise<number> {
   const pool = await db();
   const userId = await createUser({ name: options.name ?? "Ana" });
-  // Attendance kinds only exist for accounts with event access.
   await assignRole(userId, await createRole([], { eventAccess: true }));
   await pool.query(
     `UPDATE users SET surname = $2, food_intolerances = $3, food_intolerance_notes = $4,
@@ -112,7 +111,6 @@ async function meal(
     [options.name ?? "Lunch", options.category ?? "meal", schedule[0].id],
   );
   // Meals are asked of sponsors through per-activity RSVP settings.
-  // An entry that no longer lists sponsors models a switched-off RSVP.
   await pool.query(
     `INSERT INTO activity_rsvp_settings (activity_id, event_key, enabled, kinds)
      SELECT $1, event_key, $2, ARRAY['sponsor'] FROM event_config WHERE id = 1`,
@@ -135,16 +133,14 @@ describe("GET /api/logistics/meal-plans (#933)", () => {
     const lactose = await intolerance("Lactose", "Lactosa");
     const lunch = await meal({ name: "Lunch" });
     const dinner = await meal({ name: "Dinner", startsInHours: 80 });
-    // Not offered to sponsors: never listed.
     await meal({ name: "Participant lunch", rsvp: false });
     await meal({ name: "Talk", category: "activity" });
-    // Hidden schedule entry: not offered, so not listed either.
     await meal({ name: "Hidden lunch", hidden: true });
 
     const a = await sponsor({ intolerances: [gluten, lactose], notes: "Severe" });
     const b = await sponsor({ intolerances: [gluten] });
     const c = await sponsor();
-    await sponsor(); // never answers
+    await sponsor();
     const fixture = await sponsor({ testAccount: true, intolerances: [gluten] });
     const removed = await sponsor({ intolerances: [lactose] });
     await (await db()).query(`UPDATE users SET anonymized_at = now() WHERE id = $1`, [removed]);
@@ -351,7 +347,6 @@ describe("PUT /api/users/:id/meal-plan (#933)", () => {
     expect(
       res.json().meals.map((m: { activityId: number; attending: boolean }) => m.attending),
     ).toEqual([false, true]);
-    // Same key replayed: one write, one audit row.
     expect((await put(manager, target, payload, "staff-meal-1")).statusCode).toBe(200);
 
     const rows = await auditRows(target);
@@ -370,7 +365,6 @@ describe("PUT /api/users/:id/meal-plan (#933)", () => {
     expect(read.statusCode).toBe(200);
     expect(read.json().meals).toHaveLength(2);
 
-    // Unchanged answers write nothing and audit nothing.
     expect((await put(manager, target, payload)).statusCode).toBe(200);
     expect(await auditRows(target)).toHaveLength(1);
   });

@@ -3,18 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { CompanyMark } from "@/components/common/company-mark";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, RowList } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
-/** A representative's companies: one opens directly, several are listed to choose from (H44, H73). */
+/** H44, H73 */
 export function MyEnterprises() {
   const { t } = useLocale();
   const router = useRouter();
@@ -26,11 +25,12 @@ export function MyEnterprises() {
 
   let body: React.ReactNode;
   if (!data && error) {
-    const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+    const _transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     body = (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
-        onRetry={transient ? () => void refetch() : undefined}
+      <LoadFailure
+        title={t("couldNotLoadYourEnterprise")}
+        error={error}
+        onRetry={() => void refetch()}
       />
     );
   } else if (!data || sole) {
@@ -40,7 +40,7 @@ export function MyEnterprises() {
       </SkeletonRegion>
     );
   } else if (data.length === 0) {
-    body = <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
+    body = <EmptyState art="shop" title={t("notInAnyEnterprise")} />;
   } else {
     body = (
       <div className="max-w-(--page-width-reading)">

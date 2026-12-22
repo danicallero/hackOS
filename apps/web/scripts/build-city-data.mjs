@@ -1,13 +1,8 @@
-// Rebuilds src/lib/data/cities.json, the offline city index behind CityPicker
-// and the statistics globe (which also reads each row's coordinates and the
-// per-country capitals used when a city is not in the index).
+// Regenerate src/lib/data/cities.json with: node scripts/build-city-data.mjs
 // Source: GeoNames cities1000, ES + admin1CodesASCII (CC BY 4.0, geonames.org).
-// Run: node scripts/build-city-data.mjs
-// Kept: Spanish cities of 15k+, plus every place of 1k+ in Galicia, Catalonia
-// and the Basque Country (where attendees come from). GeoNames often gives a
-// municipal seat no population (Xove, Lugo: 0), so home-region municipalities
-// (ADM3) of 1k+ are added too, placed at their seat. Anywhere else, and any
-// town missing here, is found through the live geocoders.
+// Home regions (where attendees come from) keep places of 1k+. GeoNames often gives
+// a municipal seat no population (Xove, Lugo: 0), so home-region municipalities
+// (ADM3) of 1k+ are added too. Missing towns are found through the live geocoders.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,7 +46,6 @@ const index = (list, value) => {
 
 const rows = [];
 const capitals = {};
-// Municipal seats (PPLA3) by admin code, and names already indexed per region.
 const seats = new Map();
 const indexed = new Set();
 // "O Porriño" (ADM3) is the "Porriño" already indexed; lib/city-geocode.ts

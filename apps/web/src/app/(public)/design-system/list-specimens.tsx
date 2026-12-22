@@ -33,7 +33,6 @@ type Subset = "all" | "confirmed" | "waiting";
 const inSubset = (subset: Subset) => (person: SamplePerson) =>
   subset === "all" || person.confirmed === (subset === "confirmed");
 
-/** T1 Index: saved subsets are views, search and filters sit in the toolbar, rows open the record. */
 export function IndexSpecimen() {
   const { t, language } = useLocale();
   const [subset, setSubset] = useState<Subset>("all");
@@ -128,6 +127,7 @@ export function IndexSpecimen() {
         />
         <DataTable
           columns={columns}
+          empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
           data={rows}
           getRowId={(person) => person.id}
           getRowHref={() => designSystemHref("record")}
@@ -169,7 +169,6 @@ export function IndexSpecimen() {
   );
 }
 
-/** T3 Inbox: the list beside the open item; the first one opens on arrival. */
 export function InboxSpecimen() {
   const { t, language } = useLocale();
   const [selected, setSelected] = useState<string | null>(null);
@@ -216,7 +215,7 @@ export function InboxSpecimen() {
         empty={
           query.trim() ? (
             <EmptyState
-              inline
+              art="search"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => setQuery("")}>
@@ -225,13 +224,13 @@ export function InboxSpecimen() {
               }
             />
           ) : (
-            <EmptyState title={t("designSystemSampleInboxEmpty")} />
+            <EmptyState art="inbox" title={t("designSystemSampleInboxEmpty")} />
           )
         }
         renderItem={(request) => (
           <span className="flex min-w-0 flex-col gap-1">
             <span className="truncate text-sm font-medium">{request.title}</span>
-            <span className="text-muted-foreground flex flex-wrap gap-x-3 text-[13px]">
+            <span className="text-muted-foreground flex flex-wrap gap-x-3 text-meta">
               <span>{request.author}</span>
               <span className="tabular-nums">{ago.format(-request.minutesAgo, "minute")}</span>
             </span>

@@ -1,8 +1,8 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
+import { AppError, ServiceUnavailableError } from "../runtime/errors.js";
 import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
 import { editionClosedFromDatabase } from "./edition.js";
-import { AppError, ServiceUnavailableError } from "./errors.js";
 import { errorsCaptured } from "./logging.js";
 
 function setRetryAfter(err: AppError, reply: FastifyReply): void {
@@ -34,7 +34,6 @@ function overloadAsServiceUnavailable(err: unknown, log: FastifyBaseLogger): unk
   return new ServiceUnavailableError("The API is busy. Try again shortly.", undefined, 2);
 }
 
-/** Map AppError, validation and unexpected failures to the `{ error: { code, message } }` envelope. */
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((rawErr, req, reply) => {
     // The edition write guard trigger (migration 1001) is a business error.

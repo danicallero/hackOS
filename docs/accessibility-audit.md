@@ -3,7 +3,8 @@
 Findings, fixes, evidence and limits of the 2026-11-01 accessibility audit of
 the hackOS web app. This is a record of what was checked and changed, not a
 conformance statement: see [Limitations](#6-limitations). The rules the fixes
-follow live in [DESIGN.md §9](./DESIGN.md#9-accessibility); how to run the
+follow live in [DESIGN.md §9](./DESIGN.md#9-accessibility) and
+[design-web.md](./design-web.md#accessibility-web); how to run the
 browser suite is in [ui-testing.md](./ui-testing.md).
 
 | Section | What it covers |

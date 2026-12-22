@@ -1,4 +1,3 @@
-/** Synthetic records for the specimens: no application data is read or changed. */
 export interface SamplePerson {
   id: string;
   name: string;
@@ -110,5 +109,4 @@ export const SAMPLE_SIGNUPS = [
 
 export const SAMPLE_BY_ROLE = ROLES.map((label, index) => ({ label, n: [312, 24, 18, 9][index] }));
 
-/** The page's sibling views: one per page template, then the components. */
 export const designSystemHref = (view: string, extra = "") => `/design-system?view=${view}${extra}`;

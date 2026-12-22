@@ -12,7 +12,7 @@ import {
 } from "../helpers.js";
 import { createActivity, createMeal } from "./fixtures.js";
 
-/** H24. Staff can correct or remove a manual activity signal; both are audited. */
+/** H24 */
 
 let app: App;
 let staff: number;

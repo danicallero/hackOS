@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, keyboardDragReady, shellUser, test } from "./fixtures";
 
-// Destination feedback and keyboard persistence for issue #849.
+// #849
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`statistics destination and preview (${reducedMotion})`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "Desktop sortable grid");
@@ -50,8 +50,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.goto("/logistics/stats?tab=before");
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
-    await page.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Customize panel", exact: true }).click();
+    await page.getByRole("button", { name: "Customize layout", exact: true }).click();
     const handles = page.getByRole("button", { name: /Reorder statistics panel/ });
     await expect(handles).toHaveCount(2);
     if (await notice.isVisible()) await notice.locator("button").click();
@@ -60,6 +59,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
     await expect(page.locator("[inert][aria-hidden=true]")).toBeVisible();
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowRight");
     const placeholder = page.locator('[data-drop-placeholder="true"]');
     await expect
@@ -94,6 +94,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(placeholder).toHaveCount(1);
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowRight");
     await expect
       .poll(async () => (await placeholder.boundingBox())?.x)
@@ -145,6 +146,16 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       else if (path === "/api/roles") await route.fulfill({ json: [] });
       else await route.fulfill({ json: {} });
     });
+    // An entrance stopped halfway keeps the panel transformed throughout the drag, which must not offset the
+    // preview or its destination.
+    await page.addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent =
+          '[data-slot="tabs-content"] { animation-duration: 60s !important; animation-delay: -3s !important; animation-play-state: paused !important; }';
+        document.head.append(style);
+      }),
+    );
     await page.goto("/applications/1?tab=builder");
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
@@ -155,11 +166,16 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       .evaluate((heading) => heading.scrollIntoView({ block: "start" }));
     await page.evaluate(() => window.scrollBy(0, -80));
     if (await notice.isVisible()) await notice.locator("button").click();
+    // The page's own entrance moves the rows by fractions of a pixel until it ends.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((animation) => animation.playState !== "running"),
+    );
     const targetY =
       (await handles.nth(1).boundingBox())!.y + (await page.evaluate(() => window.scrollY));
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowDown");
     const placeholder = page.locator('[data-drop-placeholder="true"]');
     await expect(placeholder).toHaveCount(1);
@@ -179,12 +195,13 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowDown");
     await expect(placeholder).toHaveCSS("outline-style", "dashed");
     await page.keyboard.press("Escape");
     await expect(placeholder).toHaveCount(0);
     await expect(handles.first().locator("../../..")).toContainText("Last name");
-    // #849: exercise pointer dragging from a fresh sensor/layout state.
+    // #849: pointer dragging needs a fresh sensor and layout state.
     await page.reload();
     await expect(handles).toHaveCount(3);
     if (await notice.isVisible()) await notice.locator("button").click();

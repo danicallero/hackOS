@@ -38,19 +38,8 @@ function categoryOf(data: Record<string, unknown> | undefined): string | undefin
 }
 
 /**
- * Wires the two Expo notification listeners once for the app's lifetime:
- * - received (foreground, or backgrounded-then-opened): re-emits the
- *   notification's `category` (apps/api/.../channels/push.ts data payload)
- *   on the local pub-sub so a mounted screen (queue.tsx) can refetch instead
- *   of waiting for its next poll.
- * - response (tap): same re-emit, plus navigates queue notifications to the
- *   queue tab — the one screen this phase actually deep-links.
- *
- * Also checks `getLastNotificationResponseAsync` for the cold-start case:
- * if the tap is what launched the app, it happened before these listeners
- * existed, so `addNotificationResponseReceivedListener` alone would miss it.
- *
- * Returns a cleanup function; call once from the root layout.
+ * `getLastNotificationResponseAsync` covers the cold start: the tap that launched the app happened
+ * before these listeners existed.
  */
 export function setupNotificationListeners(
   navigateToQueue: () => void,

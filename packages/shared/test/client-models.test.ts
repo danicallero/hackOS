@@ -90,8 +90,11 @@ describe("shared schedule form (#1001)", () => {
       contactNote: "Contact",
       notes: "Private",
     };
-    const { primaryLanguage, titleI18n, descriptionI18n, ...fields } = full;
-    expect(scheduleItemToForm(full, "gl")).toMatchObject(fields);
+    const { primaryLanguage, titleI18n, descriptionI18n, location, ...fields } = full;
+    expect(scheduleItemToForm(full, "gl")).toMatchObject({
+      ...fields,
+      locationI18n: { en: "", es: "", gl: location },
+    });
   });
 });
 describe("localized content (#1001)", () => {
@@ -103,6 +106,7 @@ describe("localized content (#1001)", () => {
     expect(resolveScheduleText(item, "es")).toEqual({
       title: "Título ES",
       description: "Description",
+      location: null,
     });
     expect(resolveLocalizedText("Authored", { es: " ", en: "English" }, "gl", "es")).toBe(
       "English",

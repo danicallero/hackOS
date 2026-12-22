@@ -37,10 +37,7 @@ async function loadCompanies(scope: SheetScope, signal?: AbortSignal): Promise<R
   );
 }
 
-/**
- * Members by activity, read-only: the person's companies, each under its name
- * when there are several, or everybody's for the organisation (H43, H44, H55).
- */
+/** H43, H44, H55 */
 export function RsvpTab({ scope, companyId }: { scope: SheetScope; companyId?: number }) {
   const all = scope === "all";
   const { data, error, refetch } = useLiveQuery(
@@ -120,7 +117,7 @@ export function FilteredMatrix({
       />
       {shown.length === 0 && filtered ? (
         <EmptyState
-          art="filters"
+          art="search"
           title={t("noFilteredResults")}
           action={
             <Button

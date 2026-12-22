@@ -1,7 +1,6 @@
 "use client";
 
-// The directories behind the application autocompletes (H12). There is no admin
-// GET: they are listed through the public search endpoint and curated here.
+// H12: there is no admin GET; entries are listed through the public search endpoint.
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
@@ -13,6 +12,7 @@ import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -55,6 +55,8 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     "couldNotLoadDirectory",
   );
   const entries = data ?? [];
+  // H55: the search runs on the server, so a renamed row is held by hand.
+  const held = useHeldList(entries, (entry) => entry.id, { scope: query });
   const [creating, setCreating] = useState(false);
   const form = useForm<Values>({
     mode: "onBlur",
@@ -62,7 +64,11 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     resolver: zodResolver(schema),
     defaultValues: { name: "" },
   });
-  const merge = useDirectoryMerge(definition, () => load());
+  function drop(id: number) {
+    held.release(id);
+    load();
+  }
+  const merge = useDirectoryMerge(definition, drop);
   const removal = useLibraryDelete<DirectoryEntry>({
     path,
     title: t(copy.deleteTitle),
@@ -75,7 +81,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       (error.details as { reason?: string } | undefined)?.reason === inUse.reason
         ? t(inUse.message)
         : apiErrorText(error, t, t(copy.couldNotDelete)),
-    onDeleted: () => load(),
+    onDeleted: drop,
   });
 
   function openCreate() {
@@ -89,6 +95,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       resourceKey,
       entries.map((entry) => (entry.id === row.id ? { ...entry, name } : entry)),
     );
+    held.hold({ ...row, name });
   }
 
   async function create(values: Values) {
@@ -118,19 +125,20 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         search={search}
         onSearchChange={setSearch}
         searchLabel={t(copy.search)}
-        count={entries.length}
+        count={held.items.length}
         add={{ label: t(copy.add), onClick: openCreate }}
       />
 
       <Form {...form}>
         <LibraryTable
           columns={columns}
-          entries={entries}
+          entries={held.items}
           getName={(row) => row.name}
           loading={loading}
           search={search}
           onClearSearch={() => setSearch("")}
           error={loadError}
+          errorTitle={t("couldNotLoadDirectory")}
           onRetry={() => load()}
           emptyTitle={t(copy.empty)}
           appendRow={
@@ -165,7 +173,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
               <TableAddRow
                 label={t(copy.add)}
                 colSpan={2}
-                empty={entries.length === 0}
+                empty={held.items.length === 0}
                 onClick={openCreate}
               />
             )

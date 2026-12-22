@@ -17,7 +17,6 @@ export interface MaintenanceState {
   phase: MaintenancePhase;
   restoreId: string | null;
   startedAt: string | null;
-  /** Operator estimate; clients show it as a hint only. */
   etaAt: string | null;
 }
 
@@ -36,9 +35,7 @@ export function parseMaintenanceState(raw: string): MaintenanceState {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (parsed && typeof parsed === "object") doc = parsed as Record<string, unknown>;
-  } catch {
-    // keep the defaults below
-  }
+  } catch {}
   const phase = MAINTENANCE_PHASES.find((candidate) => candidate === doc.phase) ?? "restoring";
   return {
     active: true,
@@ -67,7 +64,6 @@ export async function getMaintenanceStatus(now = Date.now()): Promise<Maintenanc
   return status;
 }
 
-/** Test seam: drops the one-second cache. */
 export function resetMaintenanceCache(): void {
   cached = null;
 }

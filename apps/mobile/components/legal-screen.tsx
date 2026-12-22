@@ -9,7 +9,6 @@ import { WashPage } from "@/components/wash-page";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 
-/** Privacy, terms and open-source licenses, kept out of the account overview. */
 export default function LegalScreen() {
   const { t } = useLocale();
   const router = useRouter();

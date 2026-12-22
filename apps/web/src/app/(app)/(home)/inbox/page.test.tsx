@@ -37,31 +37,30 @@ afterEach(() => {
   container.remove();
 });
 
-const views = () =>
-  [...container.querySelectorAll("nav a")].map((link) => [
-    link.textContent,
-    link.getAttribute("href"),
-    link.getAttribute("aria-current"),
-  ]);
+const toggle = () => container.querySelector<HTMLButtonElement>("button[aria-pressed]");
+const shownFilter = () => container.querySelector("[data-messages]")?.getAttribute("data-messages");
 
 describe("Inbox (H50, H51)", () => {
-  it("lists everything by default, with Unread as a sibling view carrying its count", async () => {
+  it("is one list with an unread filter, never a second view row", async () => {
     mocks.unread = 3;
+    const replace = vi.spyOn(window.history, "replaceState");
     await act(async () => root.render(<InboxPage />));
-    expect(views()).toEqual([
-      ["inboxViewAll", "/inbox", "page"],
-      ["inboxViewUnread3", "/inbox?view=unread", null],
-    ]);
-    expect(container.querySelector("[data-messages]")?.getAttribute("data-messages")).toBe("all");
+    expect(container.querySelector('nav, [role="tablist"]')).toBeNull();
+    expect(toggle()?.textContent).toBe("inboxUnreadOnly3");
+    expect(toggle()?.getAttribute("aria-pressed")).toBe("false");
+    expect(shownFilter()).toBe("all");
+    await act(async () => toggle()?.click());
+    expect(replace).toHaveBeenCalledWith(null, "", "/inbox?view=unread");
   });
 
-  it("shows only unread messages on the Unread view", async () => {
+  it("shows only unread messages when the address asks for them, and toggles back", async () => {
     mocks.search = "view=unread";
+    const replace = vi.spyOn(window.history, "replaceState");
     await act(async () => root.render(<InboxPage />));
-    expect(views().map(([, , current]) => current)).toEqual([null, "page"]);
-    expect(container.querySelector("[data-messages]")?.getAttribute("data-messages")).toBe(
-      "unread",
-    );
+    expect(toggle()?.getAttribute("aria-pressed")).toBe("true");
+    expect(shownFilter()).toBe("unread");
+    await act(async () => toggle()?.click());
+    expect(replace).toHaveBeenCalledWith(null, "", "/inbox");
   });
 
   it("keeps notification settings behind the gear, not in a view or a switch", async () => {

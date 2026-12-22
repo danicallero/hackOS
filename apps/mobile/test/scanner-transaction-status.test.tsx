@@ -44,6 +44,7 @@ function pending(payload: PendingScan["payload"]): PendingScan {
     createdAt: "2026-01-01T00:00:00.000Z",
     acknowledgedAt: null,
     clockCorrected: false,
+    rejections: 0,
   };
 }
 

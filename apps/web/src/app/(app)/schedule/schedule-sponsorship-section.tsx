@@ -4,9 +4,9 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MicrophoneIcon } from "@phosphor-icons/react/dist/csr/Microphone";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -27,10 +27,7 @@ export function sponsorMode(values: ScheduleInput): SponsorMode {
   return values.sponsorReference === true ? "reference" : "none";
 }
 
-/**
- * H68: who the organisation gives the slot to, staged until the editor's Save.
- * An untouched field follows what the server says.
- */
+/** H68: an untouched field follows the server. */
 export function useSlotAssignment(
   slotId: number | undefined,
   claim: { id: number; name: string } | null,
@@ -90,36 +87,12 @@ export function useSlotAssignment(
   };
 }
 
-/** Taking a slot from the company that holds it asks first. */
-export function ConfirmSlotTakeaway({
-  open,
-  assignment,
-  onCancel,
-  onConfirm,
-}: {
-  open: boolean;
-  assignment: Pick<ReturnType<typeof useSlotAssignment>, "enterpriseId" | "claim">;
-  onCancel: () => void;
-  onConfirm: () => void;
-}) {
-  const { t } = useLocale();
-  const releasing = assignment.enterpriseId === null;
-  return (
-    <AlertModal
-      open={open}
-      title={t(releasing ? "slotReleaseTitle" : "slotReassignTitle")}
-      description={
-        releasing
-          ? t("slotReleaseConsequence")
-          : t("slotReassignConsequence", { name: assignment.claim?.name ?? "" })
-      }
-      cancelLabel={t("cancel")}
-      confirmLabel={t(releasing ? "slotRelease" : "slotReassign")}
-      destructive
-      onOpenChange={onCancel}
-      onConfirm={onConfirm}
-    />
-  );
+/** H68 */
+export function takeawayLabel(
+  assignment: Pick<ReturnType<typeof useSlotAssignment>, "enterpriseId" | "takesSlotAway">,
+): "slotRelease" | "slotReassign" | null {
+  if (!assignment.takesSlotAway) return null;
+  return assignment.enterpriseId === null ? "slotRelease" : "slotReassign";
 }
 
 export function SponsorshipFields({
@@ -193,7 +166,7 @@ export function SlotAssignment({
 }) {
   const { t } = useLocale();
   const { claim, companies, enterpriseId, activityId } = assignment;
-  // The holder stays selectable and named while the options load, or if it is no longer listed.
+  // The holder stays selectable while options load or if no longer listed.
   const options = companies ?? [];
   const listed =
     claim && !options.some((company) => company.id === claim.id)
@@ -258,6 +231,15 @@ export function SlotAssignment({
           </Row>
         )}
       </RowGroup>
+      {assignment.takesSlotAway && claim && (
+        <Alert variant="warning" role="status">
+          <AlertDescription>
+            {enterpriseId === null
+              ? t("slotReleaseConsequence")
+              : t("slotReassignConsequence", { name: claim.name })}
+          </AlertDescription>
+        </Alert>
+      )}
     </>
   );
 }

@@ -1,8 +1,6 @@
 import { formatEventDate } from "./datetime";
 import type { Language } from "./types";
 
-/** Catering/activity RSVPs (API: /api/me/rsvps, /api/schedule/:id/rsvp, /api/logistics/rsvps). */
-
 export type RsvpAnswer = "yes" | "no" | "unsure";
 export type RsvpKind = "participant" | "mentor" | "sponsor" | "staff";
 export const RSVP_KINDS: readonly RsvpKind[] = ["participant", "mentor", "sponsor", "staff"];
@@ -19,22 +17,24 @@ export interface RsvpItem {
   isMeal: boolean;
 }
 
-/** One draft answer per item. */
 export type RsvpDraft = Record<number, { answer: RsvpAnswer | null }>;
 
 export function draftFromItems(items: readonly RsvpItem[]): RsvpDraft {
   return Object.fromEntries(items.map((item) => [item.activityId, { answer: item.answer }]));
 }
 
+/** What the person can still answer and has not, soonest to close first. */
+export function pendingRsvps(items: readonly RsvpItem[], now: number): RsvpItem[] {
+  return items
+    .filter((item) => !item.locked && item.answer === null && Date.parse(item.closesAt) > now)
+    .sort((a, b) => Date.parse(a.closesAt) - Date.parse(b.closesAt));
+}
+
 export function isItemChanged(item: RsvpItem, draft: RsvpDraft[number]): boolean {
   return draft.answer !== item.answer;
 }
 
-/**
- * PUT body. Only open, changed items are sent (locked ones never change and an
- * unchanged echo is pointless), so a stale list can't overwrite newer answers.
- * Unanswered items are skipped: skipping is always valid.
- */
+/** Only open, changed answers are sent, so a stale list cannot overwrite newer ones. */
 export function rsvpBody(items: readonly RsvpItem[], draft: RsvpDraft) {
   return {
     answers: items.flatMap((item) => {
@@ -55,8 +55,6 @@ export const STALE_RSVP_REASONS = new Set([
   "rsvp_not_offered",
   "rsvp_participants_excluded",
 ]);
-
-// ── Organizer settings ────────────────────────────────────────────────────
 
 export interface RsvpKindCounts {
   attending: number;
@@ -84,7 +82,7 @@ export interface RsvpSettings {
   isMeal: boolean;
   enabled: boolean;
   kinds: RsvpKind[];
-  /** The roles asked: holding any of them is enough. */
+  /** Holding any of them is enough. */
   roleIds: number[];
   nameI18n: Record<string, string> | null;
   descriptionI18n: Record<string, string> | null;
@@ -94,7 +92,6 @@ export interface RsvpSettings {
   counts: RsvpSummary | null;
 }
 
-/** The editable part of the settings, as PUT /api/schedule/:id/rsvp takes it. */
 export interface RsvpSettingsDraft {
   enabled: boolean;
   kinds: RsvpKind[];
@@ -105,7 +102,7 @@ export interface RsvpSettingsDraft {
   closesAt: string;
 }
 
-/** Kinds an activity may ask: meals never include participants. */
+/** Meals never ask participants. */
 export function askableKinds(isMeal: boolean): RsvpKind[] {
   return RSVP_KINDS.filter((kind) => !(isMeal && kind === "participant"));
 }
@@ -146,7 +143,6 @@ export function draftToBody(
   };
 }
 
-/** Why the draft can't be saved, as a message key, or null. */
 export function settingsDraftError(draft: RsvpSettingsDraft): "rsvpKindsRequired" | null {
   if (draft.enabled && draft.kinds.length === 0 && draft.roleIds.length === 0)
     return "rsvpKindsRequired";

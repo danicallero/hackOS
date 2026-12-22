@@ -4,47 +4,22 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { useCallback, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
-import { Button } from "@/components/ui/button";
+import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Textarea } from "@/components/ui/textarea";
+import { IconButton } from "@/components/ui/icon-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
+import type { DiaryMark, SponsorCard } from "@/lib/sponsor-collection";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { DirectoryEntry } from "./person-row";
 
-/** Public sponsor card (`SponsorCard`, #935). */
-export interface SponsorCard {
-  enterpriseId: number;
-  name: string;
-  logoUrl: string | null;
-  logoNegativeUrl: string | null;
-  description: string | null;
-  /** H44: per-language description (companyDescription picks the viewer's). */
-  descriptionTranslations?: Record<string, string>;
-  website: string | null;
-  challenges: { id: number; name: string }[];
-}
-
-/**
- * The owner's own choices on a saved person or stand (#935). Saving puts it in
- * the diary; `starred` only marks a saved entry and never adds or removes it.
- */
-export interface DiaryMark {
-  id: number;
-  starred: boolean;
-  note: string | null;
-}
-
-/** `DiaryEntry` from `GET /api/me/diary` (#935). */
 export interface DiaryEntry {
   id: number;
   kind: "person" | "sponsor";
@@ -59,13 +34,16 @@ export interface DiaryEntry {
 export interface DiaryHandlers {
   busyId: number | null;
   onToggleStar: (mark: DiaryMark) => void;
-  onEditNote: (mark: DiaryMark, title: string) => void;
+  /** Every open note keeps its own draft, so opening another loses nothing. */
+  editingNotes: ReadonlySet<number>;
+  onEditNote: (mark: DiaryMark) => void;
+  onSaveNote: (mark: DiaryMark, note: string) => Promise<boolean>;
+  onCloseNote: (mark: DiaryMark) => void;
   onRemove: (mark: DiaryMark, title: string) => void;
 }
 
 const NOTE_MAX = 500;
 
-/** Favorite toggle; only rendered for an entry that is already saved. */
 function StarButton({
   mark,
   name,
@@ -94,7 +72,6 @@ function StarButton({
   );
 }
 
-/** Overflow menu of a saved entry: its private note and the explicit removal. */
 function DiaryMenu({
   mark,
   name,
@@ -111,14 +88,23 @@ function DiaryMenu({
       <DropdownMenuTrigger asChild>
         <IconButton
           variant="ghost"
+          id={inlineEditorTriggerId(noteEditorId(mark.id))}
           label={`${t("openMenuAria")}: ${name}`}
           disabled={handlers.busyId === mark.id}
         >
           <DotsThreeIcon aria-hidden="true" weight="bold" className="size-5 text-foreground/60" />
         </IconButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => handlers.onEditNote(mark, name)}>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          const field = document.getElementById(noteEditorId(mark.id));
+          if (!field) return;
+          event.preventDefault();
+          field.focus();
+        }}
+      >
+        <DropdownMenuItem onSelect={() => handlers.onEditNote(mark)}>
           {mark.note ? t("diaryEditNote") : t("diaryAddNote")}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={() => handlers.onRemove(mark, name)}>
@@ -130,9 +116,8 @@ function DiaryMenu({
 }
 
 /**
- * Trailing actions of a saved person row (#935): Favorite and the overflow
- * menu. Clicks never reach the row link underneath, including those from the
- * menu, whose portal still bubbles through this React subtree.
+ * Clicks must not reach the row link, including ones from the menu, whose portal bubbles
+ * through this React subtree (#935).
  */
 export function PersonActions({
   name,
@@ -156,7 +141,6 @@ export function PersonActions({
   );
 }
 
-/** A favorites-only toggle for the toolbar of People and Companies. */
 export function FavouritesToggle({
   pressed,
   onPressedChange,
@@ -186,69 +170,52 @@ export function FavouritesToggle({
   );
 }
 
-export function NoteDialog({
-  target,
-  pending,
-  onClose,
-  onSave,
+const noteEditorId = (id: number) => `diary-note-${id}`;
+
+export function hasContactNote(mark: DiaryMark, handlers: DiaryHandlers): boolean {
+  return Boolean(mark.note) || handlers.editingNotes.has(mark.id);
+}
+
+/** #935: private to the reader, read and edited in the same place. */
+export function ContactNote({
+  mark,
+  handlers,
+  clamp = false,
 }: {
-  target: (DiaryMark & { title: string }) | null;
-  pending: boolean;
-  onClose: () => void;
-  onSave: (note: string) => void;
+  mark: DiaryMark;
+  handlers: DiaryHandlers;
+  clamp?: boolean;
 }) {
   const { t } = useLocale();
-  const [draft, setDraft] = useState(target?.note ?? "");
-  const [trackedId, setTrackedId] = useState(target?.id ?? null);
-  if ((target?.id ?? null) !== trackedId) {
-    setTrackedId(target?.id ?? null);
-    setDraft(target?.note ?? "");
+  if (!handlers.editingNotes.has(mark.id)) {
+    return (
+      <p
+        className={cn(
+          "text-muted-foreground text-sm whitespace-pre-line wrap-break-word",
+          clamp && "line-clamp-2",
+        )}
+      >
+        {mark.note}
+      </p>
+    );
   }
-  const unchanged = draft.trim() === (target?.note ?? "");
   return (
-    <Modal
-      open={target !== null}
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
-      title={target?.title ?? t("diaryNote")}
-      size="sm"
-      footer={
-        <>
-          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            disabled={pending || unchanged}
-            onClick={() => onSave(draft)}
-          >
-            {t("save")}
-          </Button>
-        </>
-      }
-    >
-      <label htmlFor="diary-note" className="sr-only">
-        {t("diaryNote")}
-      </label>
-      <Textarea
-        id="diary-note"
-        value={draft}
+    <div className="relative z-raised">
+      <InlineTextForm
+        id={noteEditorId(mark.id)}
+        label={t("diaryNote")}
+        value={mark.note}
+        multiline
         maxLength={NOTE_MAX}
-        rows={5}
-        disabled={pending}
-        onChange={(event) => setDraft(event.target.value)}
+        className="-mx-1.5"
+        onSave={(note) => handlers.onSaveNote(mark, note ?? "")}
+        onClose={() => handlers.onCloseNote(mark)}
       />
-    </Modal>
+    </div>
   );
 }
 
-/**
- * Favorite, note and removal of a saved entry (#935), shared by the diary list
- * and a saved person's page. The caller owns the entry list: `onReplace`
- * receives the server's updated entry and `onRemoved` the deleted id.
- */
+/** The caller owns the entry list (#935). */
 export function useDiaryMutations({
   onReplace,
   onRemoved,
@@ -258,7 +225,7 @@ export function useDiaryMutations({
 }) {
   const { t } = useLocale();
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [noteTarget, setNoteTarget] = useState<(DiaryMark & { title: string }) | null>(null);
+  const [editingNotes, setEditingNotes] = useState<ReadonlySet<number>>(new Set());
   const [removeTarget, setRemoveTarget] = useState<(DiaryMark & { title: string }) | null>(null);
 
   const patch = useCallback(
@@ -277,24 +244,25 @@ export function useDiaryMutations({
     [onReplace, t],
   );
 
-  // Favouriting only marks a saved entry: it never adds or removes one (#935).
+  // #935: favouriting never adds or removes an entry.
   const handlers = useMemo<DiaryHandlers>(
     () => ({
       busyId,
       onToggleStar: (mark) => void patch(mark.id, { starred: !mark.starred }, t("diaryFavourite")),
-      onEditNote: (mark, title) => setNoteTarget({ ...mark, title }),
+      editingNotes,
+      onEditNote: (mark) => setEditingNotes((current) => new Set(current).add(mark.id)),
+      onSaveNote: async (mark, note) => {
+        if (note === (mark.note ?? "")) return true;
+        const saved = await patch(mark.id, { note }, t("diaryNote"));
+        if (saved) toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
+        return saved;
+      },
+      onCloseNote: (mark) =>
+        setEditingNotes((current) => new Set([...current].filter((id) => id !== mark.id))),
       onRemove: (mark, title) => setRemoveTarget({ ...mark, title }),
     }),
-    [busyId, patch, t],
+    [busyId, editingNotes, patch, t],
   );
-
-  async function saveNote(note: string) {
-    if (!noteTarget) return;
-    if (await patch(noteTarget.id, { note }, t("diaryNote"))) {
-      setNoteTarget(null);
-      toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
-    }
-  }
 
   async function confirmRemove() {
     if (!removeTarget) return;
@@ -314,27 +282,19 @@ export function useDiaryMutations({
 
   const dialogs = (
     <>
-      <NoteDialog
-        target={noteTarget}
-        pending={noteTarget !== null && busyId === noteTarget.id}
-        onClose={() => setNoteTarget(null)}
-        onSave={(note) => void saveNote(note)}
-      />
       <AlertModal
         open={removeTarget !== null}
         onOpenChange={(open) => {
           if (!open) setRemoveTarget(null);
         }}
-        title={t("diaryRemoveTitle")}
-        description={removeTarget?.title ?? ""}
+        title={t("diaryRemoveQuestion", { name: removeTarget?.title ?? "" })}
+        description={t("diaryRemoveBody")}
         cancelLabel={t("cancel")}
         confirmLabel={t("remove")}
         destructive
         pending={removeTarget !== null && busyId === removeTarget.id}
         onConfirm={() => void confirmRemove()}
-      >
-        <p className="text-muted-foreground text-pretty text-sm">{t("diaryRemoveBody")}</p>
-      </AlertModal>
+      />
     </>
   );
 

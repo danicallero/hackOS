@@ -1,6 +1,6 @@
 import { expect, shellUser, test } from "./fixtures";
 
-// H7, #934, #935: adding the first link must work before any other field is edited.
+// H7, #934, #935
 for (const entry of [
   "/settings/profile?tab=public",
   "/onboarding?step=networking",
@@ -82,7 +82,7 @@ for (const entry of [
     });
     await page.goto(entry);
     if (entry === "/onboarding?step=networking") {
-      // The choice is a radio answered with Continue; the first Continue opens what it shows.
+      // The first Continue only opens the chosen option.
       await page.getByRole("radio", { name: "Create my profile", exact: true }).click();
       await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -90,7 +90,6 @@ for (const entry of [
     if (!entry.endsWith("share")) {
       await expect(page.getByRole("link", { name: "@ana", exact: true })).toBeVisible();
       const links = page.locator('input[aria-label="Link"]');
-      // The journey opens with an empty row already in place.
       const initial = entry.startsWith("/onboarding") ? 1 : 0;
       await expect(links).toHaveCount(initial);
       await page.getByRole("button", { name: "Add link", exact: true }).click();

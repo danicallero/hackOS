@@ -1,92 +1,20 @@
-let mockNfcStatus: "checking" | "supported" | "unsupported" = "supported";
-jest.mock("@/lib/use-nfc-supported", () => ({
-  useNfcSupportStatus: () => mockNfcStatus,
-  useNfcSupported: () => mockNfcStatus === "supported",
-}));
-
+import "./stands-mocks";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { Alert, type AlertButton } from "react-native";
 import { StandDetailScreen } from "@/components/stand-detail-screen";
-import { ApiError, apiFetch } from "@/lib/api";
+import { ApiError } from "@/lib/api";
 import { currentError, resetErrorToast } from "@/lib/error-toast";
 import type { StandSummary, StandTag } from "@/lib/stands";
 import { renderMobile } from "./render";
-
-/**
- * #935 company detail. The NFC read is mocked: a "tap" resolves with the UID after the (mocked)
- * claim write, as the real reader does; the screen links it afterwards. Reads
- * and claim writes are covered by lib/nfc-reader.test.ts and need a device.
- */
-let mockTap: { uid: string; claimFailed: boolean } | "pending" | null = null;
-const mockReads: { claimBadge?: boolean; cancel?: jest.Mock }[] = [];
-jest.mock("@/lib/nfc-reader", () => ({
-  startNfcRead: (_message: string, options: { claimBadge?: boolean }) => {
-    const tap = mockTap;
-    const cancel = jest.fn();
-    mockReads.push({ ...options, cancel });
-    return {
-      cancel,
-      claimFailed: () => typeof tap === "object" && tap?.claimFailed === true,
-      // "pending": the Core NFC sheet is still waiting for a tag.
-      result:
-        tap === "pending"
-          ? new Promise<string | null>(() => {})
-          : Promise.resolve(tap?.uid ?? null),
-    };
-  },
-}));
-const mockSetOptions = jest.fn();
-const mockPush = jest.fn();
-jest.mock("expo-router", () => ({
-  useScrollToTop: () => {},
-  useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
-  useNavigation: () => ({ setOptions: mockSetOptions }),
-  useRouter: () => ({ push: mockPush, back: jest.fn() }),
-  useLocalSearchParams: () => ({ id: "1", name: "Acme" }),
-}));
-let mockGlass = false;
-jest.mock("@/components/glass-view", () => ({
-  GlassView: ({ children }: { children: unknown }) => children,
-  isRealLiquidGlassAvailable: () => mockGlass,
-}));
-let mockCapabilities: string[] = [];
-jest.mock("@/lib/me-context", () => ({
-  useMeContext: () => ({ me: { capabilities: mockCapabilities } }),
-}));
-jest.mock("@/lib/i18n", () => ({
-  useLocale: () => ({
-    language: "en",
-    t: (key: string, values?: Record<string, string>) =>
-      values ? `${key}:${Object.values(values).join("/")}` : key,
-  }),
-}));
-jest.mock("@/lib/api", () => ({
-  apiFetch: jest.fn(),
-  ApiError: class ApiError extends Error {
-    status: number;
-    code?: string;
-    details?: unknown;
-    constructor(message: string, status: number, code?: string, details?: unknown) {
-      super(message);
-      this.status = status;
-      this.code = code;
-      this.details = details;
-    }
-  },
-}));
-jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
-jest.mock("@/theme/colors", () => ({
-  colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
-}));
-jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
-jest.mock("@/lib/router-tabs-inset", () => ({
-  useRouterTabBarBottomInset: () => 0,
-  useRouterTabBarScrollBottomInset: () => 0,
-}));
-
-const fetchMock = apiFetch as jest.MockedFunction<typeof apiFetch>;
+import {
+  fetchMock,
+  mockDevice,
+  mockReads,
+  mockSetOptions,
+  serveStands,
+  stand,
+} from "./stands-mocks";
 
 const nfc: StandTag = {
   id: 4,
@@ -98,26 +26,12 @@ const nfc: StandTag = {
 const qr: StandTag = { id: 5, kind: "qr", code: "STAND-ABC", label: null, createdAt: "" };
 
 function acme(overrides: Partial<StandSummary> = {}): StandSummary {
-  return {
-    enterpriseId: 1,
-    name: "Acme",
-    logoUrl: null,
-    logoNegativeUrl: null,
-    visibility: "visible",
-    availableFrom: null,
-    scannable: true,
-    nfcCount: 1,
-    qrCount: 1,
-    latestQrTagId: 5,
-    tags: [nfc, qr],
-    ...overrides,
-  };
+  return stand({ nfcCount: 1, latestQrTagId: 5, tags: [nfc, qr], ...overrides });
 }
 
 let stands: StandSummary[];
 let mutation: (path: string, init?: { method?: string }) => Promise<unknown>;
 
-/** Presses the confirmation's destructive button, as tapping Remove would. */
 async function confirmAlert() {
   const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)?.[2] as AlertButton[] | undefined;
   await act(async () => buttons?.find((button) => button.style === "destructive")?.onPress?.());
@@ -125,24 +39,12 @@ async function confirmAlert() {
 
 beforeEach(() => {
   resetErrorToast();
-  mockTap = { uid: "04A1B2C3D4E5F6", claimFailed: false };
-  mockReads.length = 0;
-  mockNfcStatus = "supported";
-  mockGlass = false;
-  mockSetOptions.mockReset();
-  mockCapabilities = [CAPABILITIES.SPONSORS_MANAGE];
   stands = [acme(), acme({ enterpriseId: 2, name: "Zeta", tags: [] })];
   mutation = () => Promise.resolve(undefined);
-  fetchMock.mockReset();
-  fetchMock.mockImplementation(((path: string, init?: { method?: string }) =>
-    path === "/api/enterprises/stands"
-      ? Promise.resolve({ stands })
-      : mutation(path, init)) as typeof apiFetch);
-  jest.spyOn(Alert, "alert").mockImplementation(() => {});
-});
-
-afterEach(() => {
-  jest.restoreAllMocks();
+  serveStands(
+    () => stands,
+    (path, init) => mutation(path, init),
+  );
 });
 
 describe("StandDetailScreen (#935)", () => {
@@ -238,7 +140,7 @@ describe("StandDetailScreen (#935)", () => {
   });
 
   it("keeps Link tag disabled on a device without NFC", async () => {
-    mockNfcStatus = "unsupported";
+    mockDevice.nfcStatus = "unsupported";
     await renderMobile(<StandDetailScreen />);
     expect(await screen.findByText("standsNfcUnavailable")).toBeTruthy();
     expect(screen.getByLabelText("standsLinkNfc").props.accessibilityState).toMatchObject({
@@ -247,7 +149,7 @@ describe("StandDetailScreen (#935)", () => {
   });
 
   it("is staff only and does not load without sponsors:manage", async () => {
-    mockCapabilities = [CAPABILITIES.ACCREDIT_SCAN];
+    mockDevice.capabilities = [CAPABILITIES.ACCREDIT_SCAN];
     await renderMobile(<StandDetailScreen />);
     expect(screen.getByText("requestUnavailable")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();

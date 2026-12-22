@@ -18,10 +18,7 @@ import {
   setUserLanguage,
 } from "./notif-helpers.js";
 
-/**
- * Email channel (H52): real SMTP delivery asserted through Mailpit's REST
- * API, i18n template selection from users.language, and generic fallback.
- */
+/** H52: real SMTP delivery asserted through Mailpit. */
 
 beforeEach(async () => {
   await resetNotificationsState();
@@ -209,8 +206,7 @@ describe("SMTP via Mailpit (default dev provider)", () => {
   });
 
   it("payload.recipient and payload.language override the user row (H6/H10 flows)", async () => {
-    // user row says English + their primary address; payload overrides both,
-    // for invitations sent before the recipient has selected a language.
+    // H1/H6/H10: payload overrides both language and address of the user row.
     const recipient = mailpitRecipient();
     const userId = await createUser({ email: "primary@test.local" });
     await setUserLanguage(userId, "en");

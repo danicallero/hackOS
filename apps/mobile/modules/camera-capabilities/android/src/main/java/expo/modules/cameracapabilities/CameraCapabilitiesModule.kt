@@ -33,9 +33,6 @@ class CameraCapabilitiesModule : Module() {
       }
     }
 
-    // DisplayCutout rects in dp (window coordinates), tightened to the cutout
-    // shape on API 31+. Empty below API 28, without a cutout, or before the
-    // window is attached.
     Function("getDisplayCutoutRects") {
       val none = emptyList<Map<String, Double>>()
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@Function none
@@ -44,9 +41,8 @@ class CameraCapabilitiesModule : Module() {
         val insets = activity.window.decorView.rootWindowInsets ?: return@Function none
         val cutout = insets.displayCutout ?: return@Function none
         val density = activity.resources.displayMetrics.density.toDouble()
-        // Android 12+: OEMs often pad bounding rects (some up to the status
-        // bar), so size each one to the actual cutout shape inside it. The
-        // morph then lands on the real hole punch.
+        // Android 12+: OEMs often pad bounding rects (some up to the status bar), so
+        // the morph sizes to the cutout shape inside to land on the real hole punch.
         val path = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) cutout.cutoutPath else null
         cutout.boundingRects.map { bounding ->
           var rect = bounding

@@ -52,7 +52,6 @@ Current source assets live in `apps/mobile/assets/images`:
 | `android-icon-background.png` | 512×512 | Android adaptive background image |
 | `android-icon-monochrome.png` | 432×432 | Android themed monochrome icon |
 | `splash-icon.png` | 1024×1024 | Splash-screen center image |
-| `favicon.png` | 48×48 | Web favicon |
 
 Requirements/checks:
 
@@ -256,7 +255,6 @@ pnpm --filter @hackos/mobile test
 pnpm biome check apps/mobile docs/mobile.md docs/mobile-release.md docs/mobile-dev-setup.md docs/mobile-credentials.md docs/mobile-store-release.md
 pnpm --filter @hackos/mobile exec expo export --platform ios
 pnpm --filter @hackos/mobile exec expo export --platform android
-pnpm --filter @hackos/mobile exec expo export --platform web
 ```
 
 Also run the API suite because auth, scanner sync, push registration, queue,

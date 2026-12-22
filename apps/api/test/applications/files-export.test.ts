@@ -1,39 +1,13 @@
 import "./env.js";
+import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { describe, expect, it } from "vitest";
-import yauzl from "yauzl";
+import { describe, expect, it, vi } from "vitest";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { readZipMethods } from "../zip-methods.js";
+import { readZipEntries, readZipMethods } from "../zip-methods.js";
 import { createApplication, createResponse } from "./fixtures.js";
 
-/** Reads a zip buffer (possibly written with streamed/unknown-size entries,
- *  i.e. data descriptors) into a name -> content map, via yauzl (real parser,
- *  unlike a hand-rolled STORE-only reader). */
-function readZipEntries(buf: Buffer): Promise<Record<string, Buffer>> {
-  return new Promise((resolve, reject) => {
-    const entries: Record<string, Buffer> = {};
-    yauzl.fromBuffer(buf, { lazyEntries: true }, (err, zip) => {
-      if (err || !zip) return reject(err);
-      zip.readEntry();
-      zip.on("entry", (entry) => {
-        zip.openReadStream(entry, (streamErr, stream) => {
-          if (streamErr || !stream) return reject(streamErr);
-          const chunks: Buffer[] = [];
-          stream.on("data", (c) => chunks.push(c));
-          stream.on("end", () => {
-            entries[entry.fileName] = Buffer.concat(chunks);
-            zip.readEntry();
-          });
-        });
-      });
-      zip.on("end", () => resolve(entries));
-      zip.on("error", reject);
-    });
-  });
-}
-
-/** H56: bulk zip export of a file field's uploads, all or shareable-only. */
+/** H56 */
 
 const getApp = useTestApp();
 
@@ -181,11 +155,7 @@ describe("bulk file export (H56)", () => {
   });
 
   it("skips a file that's missing from storage instead of crashing the whole export", async () => {
-    // Regression: a 502 was reported in production for scope=all — one row's
-    // file_key pointed at an object storage never actually has (deleted,
-    // migrated, etc). getObject() throwing for that ONE row used to abort the
-    // whole streamed response after headers were already sent, which a proxy
-    // in front of the API sees as a broken connection (502), not a clean error.
+    // Regression: one missing object used to abort the stream after headers were sent (a 502).
     const a = await getApp();
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
     const appId = await createApplication({ template: shareableCvField() });
@@ -201,7 +171,7 @@ describe("bulk file export (H56)", () => {
     });
     const missingResponseId = await createResponse(missing, appId, {
       status: "review",
-      // No putObject for this key — simulates an object gone from storage.
+      // No putObject for this key: the object is gone from storage.
       responses: { cv: missingKey, [sponsorShareKey("cv")]: true },
     });
 
@@ -214,8 +184,7 @@ describe("bulk file export (H56)", () => {
     const entries = await readZipEntries(res.rawPayload);
     expect(Object.keys(entries)).toEqual(["ok@test.local.pdf"]);
 
-    // Reported so staff can find and manually fix the affected application,
-    // instead of silently disappearing from the zip.
+    // Reported so staff can fix it.
     const failuresHeader = JSON.parse(res.headers["x-export-file-failures"] as string);
     expect(failuresHeader).toEqual({
       total: 1,
@@ -242,6 +211,49 @@ describe("bulk file export (H56)", () => {
     expect(summaryAudit[0].after).toMatchObject({ file_count: 1, failed_count: 1 });
   });
 
+  it("audits a file that vanishes after the storage check", async () => {
+    const a = await getApp();
+    const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
+    const appId = await createApplication({ template: shareableCvField() });
+    const user = await createUser({ email: "vanishing@test.local" });
+    const key = await putUpload(appId, user, "resume.pdf");
+    const responseId = await createResponse(user, appId, {
+      status: "review",
+      responses: { cv: key },
+    });
+
+    const send = S3Client.prototype.send;
+    const spy = vi.spyOn(S3Client.prototype, "send").mockImplementation(function (
+      this: S3Client,
+      ...args: unknown[]
+    ) {
+      if (args[0] instanceof GetObjectCommand) return Promise.reject(new Error("gone"));
+      return Reflect.apply(send, this, args);
+    } as never);
+    try {
+      const res = await a.inject({
+        method: "GET",
+        url: `/api/applications/${appId}/fields/cv/files.zip?scope=all`,
+        headers: asUser(staff),
+      });
+      expect(res.statusCode).toBe(200);
+      expect(Object.keys(await readZipEntries(res.rawPayload))).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
+
+    const { pool } = await import("../../src/db/pool.js");
+    await vi.waitFor(async () => {
+      const { rows } = await pool.query(
+        `SELECT actor_id FROM audit_log
+          WHERE entity_type = 'application_response' AND entity_id = $1
+            AND action = 'export_file_unreadable'`,
+        [String(responseId)],
+      );
+      expect(rows).toEqual([{ actor_id: staff }]);
+    });
+  });
+
   it("omits the failures header entirely when nothing failed", async () => {
     const a = await getApp();
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
@@ -263,9 +275,7 @@ describe("bulk file export (H56)", () => {
   });
 
   it("ignores applicants who never touched the field — not a failure, not in the zip", async () => {
-    // Not every applicant fills in every optional field. A response with no
-    // "cv" key at all (never uploaded) must be silently excluded, same as
-    // one with the key present but empty — neither is a storage failure.
+    // A response that never uploaded is not a storage failure.
     const a = await getApp();
     const staff = await createUserWithCapabilities([CAPABILITIES.EXPORTS_RUN]);
     const appId = await createApplication({ template: shareableCvField() });

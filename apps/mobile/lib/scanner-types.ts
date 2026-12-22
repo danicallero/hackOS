@@ -23,7 +23,7 @@ export interface ScannerPerson {
    * this string.
    */
   role: string | null;
-  /** Real capability holder (admin/staff-equivalent) — see scanner-sync.ts. */
+  /** Real capability holder (admin/staff-equivalent), computed by the API. */
   hasCapabilities: boolean;
   /** Enterprise judge relationship — door scanners don't badge-scan judges. */
   isEnterpriseJudge: boolean;
@@ -118,6 +118,10 @@ export type ScanPayload =
       /** Set when the badge was only known through a queued accreditation: the API rejects the scan if the badge ends up with someone else. */
       expectedUserId?: number;
       allowRepeat: boolean;
+      /** Set once the server reports a repeat nobody could be asked about: the serving already happened. */
+      takenOffline?: boolean;
+      /** Install that took the scan; with the scan id it names the scan whoever sends it. */
+      deviceId?: string;
       scannedAt: string;
     }
   // Manual presence-timeline create/edit/delete via the unrestricted
@@ -178,6 +182,8 @@ export interface PendingScan {
   acknowledgedAt: string | null;
   /** Whether a device-clock-skew timestamp correction has already been applied (see scanner-sync.ts). */
   clockCorrected: boolean;
+  /** Final rejections so far. Each one starts a new idempotency key: the server replays the old answer for the old key. */
+  rejections: number;
 }
 
 /** Local, non-sensitive audit trail for every failed queue replay attempt. */

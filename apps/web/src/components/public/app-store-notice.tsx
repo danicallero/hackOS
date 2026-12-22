@@ -2,8 +2,8 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { IOS_APP_STORE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 

@@ -373,4 +373,56 @@ describe("SponsorScheduleTab (H68)", () => {
     act(() => root.render(view));
     expect(hours("Reservar")).toHaveLength(0);
   });
+
+  describe("where the hours open (H68)", () => {
+    const at = (hour: number) => ({
+      startsAt: `2030-05-01T${String(hour).padStart(2, "0")}:00:00.000Z`,
+      endsAt: `2030-05-01T${String(hour + 1).padStart(2, "0")}:00:00.000Z`,
+    });
+    const slot = (id: number, hour: number, claimedBy: { id: number; name: string } | null) => ({
+      ...workspace.slots[0],
+      id,
+      ...at(hour),
+      claimedBy,
+    });
+    const grid = () => container.querySelector<HTMLElement>("[data-time-grid]") as HTMLElement;
+    const mine = { id: 1, name: "Acme" };
+
+    it("opens at the company's booked hour, not the day's first", () => {
+      query.data = { ...workspace, slots: [slot(1, 9, null), slot(2, 19, mine)] };
+      act(() => root.render(view));
+      expect(grid().scrollTop).toBeGreaterThan(0);
+    });
+
+    it("opens at the first free hour when the company has none booked", () => {
+      query.data = {
+        ...workspace,
+        slots: [slot(1, 9, { id: 2, name: "Globex" }), slot(2, 18, null)],
+      };
+      act(() => root.render(view));
+      expect(grid().scrollTop).toBeGreaterThan(0);
+    });
+
+    it("stays at the top when nothing is bookable", () => {
+      query.data = {
+        ...workspace,
+        claimsLeft: 0,
+        slots: [slot(1, 9, { id: 2, name: "Globex" }), slot(2, 18, null)],
+      };
+      act(() => root.render(view));
+      expect(grid().scrollTop).toBe(0);
+    });
+
+    it("does not move a grid the person scrolled when the hours refresh", () => {
+      query.data = { ...workspace, slots: [slot(1, 9, null), slot(2, 19, mine)] };
+      act(() => root.render(view));
+      grid().scrollTop = 7;
+      query.data = {
+        ...workspace,
+        slots: [slot(1, 9, null), slot(2, 19, mine), slot(3, 14, null)],
+      };
+      act(() => root.render(view));
+      expect(grid().scrollTop).toBe(7);
+    });
+  });
 });

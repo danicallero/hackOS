@@ -48,18 +48,18 @@ import {
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
+import type { SheetConfirm } from "@/components/titled-glass-sheet";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
 
 export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
 
-/** The short code a language shows next to the translator icon. */
 export const languageCode = (language: Language) => language.toUpperCase();
 
-/** A translucent rounded card, flat over the category backdrop, with an optional heading above it like the Options group. */
 export function GlassSection({ title, children }: { title?: string; children: ReactNode }) {
   const ink = useInk();
   return (
@@ -90,10 +90,6 @@ export function GlassSection({ title, children }: { title?: string; children: Re
   );
 }
 
-/**
- * A row of an options card laid out as a leading glyph, the name, and the current value at
- * the trailing edge with a chevron (opens something) or up-down glyph (opens a menu).
- */
 export function OptionRow({
   icon,
   label,
@@ -104,7 +100,6 @@ export function OptionRow({
   icon: SymbolName;
   label: string;
   value?: string;
-  /** Placeholder look, for a row that shows what to fill in until it has a value. */
   muted?: boolean;
   onPress?: () => void;
 }) {
@@ -166,10 +161,7 @@ export function OptionRow({
   );
 }
 
-/**
- * An options row whose value is a dropdown. Only the value is the menu's trigger, so the label
- * keeps the leading edge and UIKit anchors the menu to the trailing one, as in Settings' rows.
- */
+/** Only the value is the trigger, so UIKit anchors the menu to the trailing edge. */
 export function MenuOptionRow({
   icon,
   label,
@@ -219,7 +211,6 @@ export function MenuOptionRow({
   );
 }
 
-/** An options row whose trailing control is a switch. */
 export function SwitchRow({
   icon,
   label,
@@ -266,7 +257,6 @@ export function SwitchRow({
   );
 }
 
-/** A selectable row of a sheet's grouped card: radio when single choice, check when several. */
 export function ChoiceRow({
   label,
   selected,
@@ -308,7 +298,6 @@ export function ChoiceRow({
   );
 }
 
-/** Rows of a card; every one but the first gets a hairline above it, or all when `follows`. */
 export function ChoiceRows({ children, follows }: { children: ReactNode; follows?: boolean }) {
   return Children.toArray(children).map((child, position) => (
     <View key={isValidElement(child) ? child.key : undefined}>
@@ -318,7 +307,6 @@ export function ChoiceRows({ children, follows }: { children: ReactNode; follows
   ));
 }
 
-/** Choice rows as a grouped card of their own. */
 export function ChoiceGroup({ children }: { children: ReactNode }) {
   return (
     <GlassSection>
@@ -330,26 +318,25 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
 const CONFIRM_HEIGHT = 52;
 const GLYPH_SIZE = 56;
 
-/**
- * An option sheet: a round glyph, a bold title, an optional one-line consequence, the
- * choices in grouped cards and a full-width Confirm. Choices apply as they are made, so Confirm
- * and the close button only dismiss. It is its own glass sheet over the creator, so the
- * creator keeps its place underneath.
- */
+/** Choices apply as they are made, so Confirm and close only dismiss unless `confirm` says more. */
 export function OptionSheet({
   tint,
   icon,
   title,
   explanation,
   onClose,
+  confirm,
+  fullHeight = false,
   children,
 }: {
-  /** A translucent wash of the category over the sheet's glass. */
   tint: string;
   icon: SymbolName;
   title: string;
   explanation?: string;
   onClose: () => void;
+  confirm?: SheetConfirm;
+  /** Opens to the top, with no half-height stop. */
+  fullHeight?: boolean;
   children: ReactNode;
 }) {
   const body = (
@@ -360,6 +347,7 @@ export function OptionSheet({
         title={title}
         explanation={explanation}
         onClose={onClose}
+        confirm={confirm}
         tint={tint}
       >
         {children}
@@ -367,10 +355,17 @@ export function OptionSheet({
     </InkContext.Provider>
   );
   if (process.env.EXPO_OS === "ios") {
-    return <NativeFormSheet route="/glass-sheet" content={body} onClose={onClose} />;
+    return (
+      <NativeFormSheet
+        route="/glass-sheet"
+        fullHeight={fullHeight}
+        content={body}
+        onClose={onClose}
+      />
+    );
   }
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} resizable visible>
+    <SheetModal animationType="slide" onRequestClose={onClose} resizable={!fullHeight} visible>
       <GestureHandlerRootView style={{ backgroundColor: colors.background, flex: 1 }}>
         {body}
       </GestureHandlerRootView>
@@ -378,10 +373,7 @@ export function OptionSheet({
   );
 }
 
-/**
- * A full screen of lists and fields over the creator, with room to read and reorder them. Only
- * its header drags the card down, so dragging a row never closes it.
- */
+/** Only the header drags the card down, so reordering a row never closes it. */
 export function ListScreen({
   ambient,
   tint,
@@ -390,7 +382,6 @@ export function ListScreen({
   children,
 }: {
   ambient: ReactNode;
-  /** The wash of a picker opened from here. */
   tint: string;
   title: string;
   onClose: () => void;
@@ -454,7 +445,6 @@ function ListScreenBody({
   );
 }
 
-/** A full-screen editor over the creator: a card rising from the bottom, on the same backdrop. */
 export function EditorScreen({
   ambient,
   onClose,
@@ -487,6 +477,7 @@ function OptionSheetBody({
   title,
   explanation,
   onClose,
+  confirm,
   children,
   tint,
 }: {
@@ -494,11 +485,13 @@ function OptionSheetBody({
   title: string;
   explanation?: string;
   onClose: () => void;
+  confirm?: SheetConfirm;
   children: ReactNode;
   tint: string;
 }) {
   const ink = useInk();
   const { t } = useLocale();
+  const { label, busy = false, onPress } = confirm ?? { label: t("confirm"), onPress: onClose };
   const insets = useSafeAreaInsets();
   const confirmBottom = Math.max(space.lg, insets.bottom);
   const [dragging, setDragging] = useState(false);
@@ -509,6 +502,8 @@ function OptionSheetBody({
     <>
       <ScrollView
         {...sheetScroll}
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         scrollEnabled={!dragging}
         style={{ backgroundColor: tint, flex: 1 }}
@@ -543,10 +538,12 @@ function OptionSheetBody({
       </ScrollView>
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <PressableFeedback
-          accessibilityLabel={t("confirm")}
+          accessibilityLabel={label}
           accessibilityRole="button"
+          accessibilityState={{ busy, disabled: busy }}
+          disabled={busy}
           feedback="opacity"
-          onPress={onClose}
+          onPress={onPress}
           style={{
             alignItems: "center",
             backgroundColor: colors.onBackdrop,
@@ -566,7 +563,7 @@ function OptionSheetBody({
               fontWeight: type.headline.fontWeight,
             }}
           >
-            {t("confirm")}
+            {label}
           </Text>
         </PressableFeedback>
         <FloatingGlassButton
@@ -584,14 +581,11 @@ function OptionSheetBody({
   );
 }
 
-/**
- * Translator dropdown: picks the language the title and description are being written in. The
- * automatic translation fills the blank languages from what has been written.
- */
 export function LanguageMenu({
   current,
   onSelect,
   onTranslate,
+  modified,
   translateLabel,
   translateEnabled,
   tag,
@@ -599,6 +593,8 @@ export function LanguageMenu({
   current: Language;
   onSelect: (language: Language) => void;
   onTranslate?: () => void;
+  /** The text changed since it was last translated: the action comes out of the menu. */
+  modified: boolean;
   translateLabel: string;
   translateEnabled: boolean;
   tag: (language: Language) => string;
@@ -606,44 +602,62 @@ export function LanguageMenu({
   const ink = useInk();
   const { t } = useLocale();
   return (
-    <MenuView
-      actions={[
-        ...FORM_LANGUAGES.map((language) => ({
-          id: language,
-          title: tag(language),
-          state: current === language ? ("on" as const) : ("off" as const),
-        })),
-        ...(onTranslate
-          ? [
-              {
-                id: "translate",
-                title: translateLabel,
-                image: "sparkles" as const,
-                attributes: { disabled: !translateEnabled },
-              },
-            ]
-          : []),
-      ]}
-      onPressAction={({ nativeEvent }) => {
-        if (nativeEvent.event === "translate") onTranslate?.();
-        else onSelect(nativeEvent.event as Language);
-      }}
-    >
-      <View
-        accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
-        accessibilityRole="button"
-        style={{ alignItems: "center", flexDirection: "row", gap: space.xs, minHeight: 44 }}
+    <View style={{ alignItems: "center", flexDirection: "row" }}>
+      {onTranslate && modified ? (
+        <PressableFeedback
+          feedback="opacity"
+          accessibilityLabel={translateLabel}
+          accessibilityRole="button"
+          onPress={onTranslate}
+          style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
+        >
+          <SymbolView accessible={false} name="sparkles" size={20} tintColor={ink.secondaryLabel} />
+        </PressableFeedback>
+      ) : null}
+      <MenuView
+        actions={[
+          ...FORM_LANGUAGES.map((language) => ({
+            id: language,
+            title: tag(language),
+            state: current === language ? ("on" as const) : ("off" as const),
+          })),
+          ...(onTranslate
+            ? [
+                {
+                  id: "translate",
+                  title: translateLabel,
+                  image: "sparkles" as const,
+                  attributes: { disabled: !translateEnabled },
+                },
+              ]
+            : []),
+        ]}
+        onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === "translate") onTranslate?.();
+          else onSelect(nativeEvent.event as Language);
+        }}
       >
-        <SymbolView accessible={false} name="translate" size={20} tintColor={ink.secondaryLabel} />
-        <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
-          {languageCode(current)}
-        </Text>
-      </View>
-    </MenuView>
+        <View
+          accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
+          accessibilityRole="button"
+          style={{ alignItems: "center", flexDirection: "row", gap: space.xs, minHeight: 44 }}
+        >
+          <SymbolView
+            accessible={false}
+            name="translate"
+            size={20}
+            tintColor={ink.secondaryLabel}
+          />
+          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
+            {languageCode(current)}
+          </Text>
+        </View>
+      </MenuView>
+    </View>
   );
 }
 
-/** The height the keyboard covers; iOS does not resize a full-screen card for it. */
+/** iOS does not resize a full-screen card for the keyboard. */
 function useKeyboardOverlap() {
   const { height } = useWindowDimensions();
   const [top, setTop] = useState(() => Keyboard.metrics()?.screenY);
@@ -677,7 +691,6 @@ function applyFormat(text: string, selection: Selection, action: FormatAction): 
   }
 }
 
-/** Markdown formatting above the keyboard: headings, bold, italic, link and lists. */
 function FormatToolbar({
   onFormat,
   onDismiss,
@@ -797,11 +810,6 @@ const RUN_STYLES: Record<RunKind, TextStyle> = {
   h3: { ...type.headline, lineHeight: type.headline.lineHeight + space.md },
 };
 
-/**
- * The description's editor, filling the sheet. The text is styled as it will read, with only the
- * Markdown markers muted, so what is typed or pasted is already shown formatted; the eye switches
- * to the finished rendering.
- */
 export function DescriptionEditor({
   value,
   onChange,
@@ -934,7 +942,7 @@ export function DescriptionEditor({
           position: "absolute",
           right: space.lg + side.right,
           top: chromeTop,
-          zIndex: 7,
+          zIndex: zIndex.bandControl,
         }}
       >
         {menu}

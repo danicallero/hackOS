@@ -1,5 +1,3 @@
-// Which answer fields are uploaded files, and how the review viewer previews them.
-
 import type { ApplicationFile } from "@/components/applications/review-file-viewer";
 import { fileDownloadUrl } from "@/components/common/file-link";
 import type { TemplateField } from "@/lib/applications";
@@ -12,7 +10,7 @@ function fileNameFromValue(value: string): string {
     try {
       path = new URL(value).pathname;
     } catch {
-      // Keep the raw value as a best-effort filename for malformed URLs.
+      // A malformed URL is split as a plain path instead.
     }
   }
   const segment = path.split("/").filter(Boolean).pop() ?? path;

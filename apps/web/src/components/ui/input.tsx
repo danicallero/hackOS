@@ -8,7 +8,6 @@ import { useFieldControlProps } from "./field-context"
 import { fieldControl } from "./field-styles"
 
 type InputProps = Omit<React.ComponentProps<"input">, "size"> & {
-  /** Matches the shared Button and SelectTrigger control scale. */
   size?: "default" | "lg"
 }
 

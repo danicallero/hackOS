@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiError } from "./api";
 import { displayCode, normalizeUid, standQrSvgPath, standTagInUseKey, UID_PATTERN } from "./stands";
 
-// #935: company stand tags.
+// #935
 describe("normalizeUid", () => {
   it("strips separators and uppercases to the badge encoding", () => {
     const uid = normalizeUid("04:a2-26 1b:3c:5d:80");

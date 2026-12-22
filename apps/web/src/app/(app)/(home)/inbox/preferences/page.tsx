@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { useLocale } from "@/lib/i18n";
 import { PreferencesTab } from "../inbox-tabs";
 
-/** H51: notification channels and reminders, the inbox's own settings behind its gear. */
+/** H51 */
 export default function InboxPreferencesPage() {
   const { t } = useLocale();
   return (

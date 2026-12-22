@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { register } from "../src/lib/metrics.js";
 import type { TemplateField } from "../src/modules/applications/schemas.js";
+import { register } from "../src/runtime/metrics.js";
 import { createApplication, createResponse } from "./applications/fixtures.js";
 import { asUser, createUser, useTestApp } from "./helpers.js";
 
-/** Per-phase upload timing (#934, H12, H54): closed labels, no behavior change. */
+/** #934, H12, H54 */
 
 const getApp = useTestApp();
 let keySeq = 0;
@@ -31,7 +31,6 @@ async function phaseCounts(): Promise<Map<string, number>> {
   return counts;
 }
 
-/** Phases whose observation count rose while `run` executed. */
 async function observed(run: () => Promise<unknown>): Promise<Set<string>> {
   const before = await phaseCounts();
   await run();

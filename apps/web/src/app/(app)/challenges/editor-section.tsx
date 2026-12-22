@@ -1,7 +1,7 @@
 import { InfoHint } from "@/components/common/info-hint";
 import { PageSection } from "@/components/common/page-section";
 
-/** One block of the challenge editor and its creation form (H44), as in Profile and account. */
+/** H44 */
 export function EditorSection({
   title,
   hint,

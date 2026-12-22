@@ -3,15 +3,15 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
-import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
+import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
@@ -21,18 +21,14 @@ import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { type SponsorProgrammeData, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
+import type { SponsorTalk } from "@/lib/sponsor-talks";
 import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
-import {
-  ConfirmSlotTakeaway,
-  SlotAssignment,
-  useSlotAssignment,
-} from "./schedule-sponsorship-section";
+import { SlotAssignment, takeawayLabel, useSlotAssignment } from "./schedule-sponsorship-section";
 import { type HourLook, hourRange, SponsorHours } from "./sponsor-hours";
-import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
+import { SponsorTalks } from "./sponsor-talks";
 
-/** Booked hours in time order, then the talks still without one. */
 export function programmeTalks({ slots, activities }: SponsorProgrammeData): SponsorTalk[] {
   return [
     ...slots.flatMap((slot) =>
@@ -52,7 +48,7 @@ export function programmeTalks({ slots, activities }: SponsorProgrammeData): Spo
   ];
 }
 
-/** H68/H69: every company's hours and talks; whoever manages the schedule assigns from here. */
+/** H68, H69 */
 export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const { t, language } = useLocale();
   const { can } = useSessionContext();
@@ -68,33 +64,25 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
   const instructions = useScheduleInstructions(canInstruct);
 
-  const header = (
-    <PageHeader
-      title={t("workspaceProgramme")}
-      nav={nav}
-      secondaryActions={
-        instructions.settings && (
-          <SponsorPageSettings
-            page="schedule"
-            settings={instructions.settings}
-            canManage={canInstruct}
-            onChange={instructions.refetch}
-          />
-        )
-      }
+  const settings = instructions.settings && (
+    <SponsorPageSettings
+      page="schedule"
+      settings={instructions.settings}
+      canManage={canInstruct}
+      onChange={instructions.refetch}
     />
+  );
+  const header = (
+    <PageHeader title={t("workspaceProgramme")} nav={nav} secondaryActions={settings} />
   );
 
   if (!data || !instructions.settled) {
-    const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <>
         {header}
         {error && !data ? (
-          <ContextualError
-            message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
-            onRetry={transient ? () => refetch() : undefined}
-          />
+          <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => refetch()} />
         ) : (
           <SkeletonRegion className="max-w-3xl">
             <SkeletonSection>
@@ -130,7 +118,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   return (
     <>
       {header}
-      <div className="min-w-0 space-y-10">
+      <div className="min-w-0 space-y-(--page-section-gap)">
         {instructions.notice}
         {data.slots.length === 0 ? (
           <EmptyState art="clock" title={t("sponsorNoHours")} />
@@ -178,12 +166,10 @@ function AssignSlotModal({
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const assignment = useSlotAssignment(slot.id, slot.claimedBy);
-  const [confirming, setConfirming] = useState(false);
-  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirming);
   const [saving, setSaving] = useState(false);
+  const takeaway = takeawayLabel(assignment);
 
   async function save() {
-    setConfirming(false);
     setSaving(true);
     try {
       await sponsorSlotsApi.assignAsStaff(slot.id, {
@@ -204,7 +190,7 @@ function AssignSlotModal({
       open={open}
       onOpenChange={(open) => !open && !saving && onClose()}
       title={t("toastAssignSlot")}
-      description={[when, slot.location].filter(Boolean).join(", ")}
+      description={[when, resolveLocation(slot, language)].filter(Boolean).join(", ")}
       size="sm"
       footer={
         <>
@@ -212,25 +198,17 @@ function AssignSlotModal({
             {t("cancel")}
           </Button>
           <Button
+            variant={takeaway ? "destructive" : "default"}
             loading={saving}
             disabled={!assignment.dirty}
-            onClick={() => (assignment.takesSlotAway ? setConfirming(true) : void save())}
+            onClick={() => void save()}
           >
-            {t("save")}
+            {t(takeaway ?? "save")}
           </Button>
         </>
       }
     >
       <SlotAssignment assignment={assignment} />
-      {confirmed && (
-        <ConfirmSlotTakeaway
-          key={confirmKey}
-          open={confirmOpen}
-          assignment={assignment}
-          onCancel={() => setConfirming(false)}
-          onConfirm={() => void save()}
-        />
-      )}
     </Modal>
   );
 }

@@ -1,12 +1,9 @@
 "use client";
 
-// Review detail (H46 gap-fill): the ficha behind a reviews-overview row —
-// project and team, the challenge's judging panel questions WITH the answers
-// recorded for this entry, the edit history, and two actions: correct the
-// evaluation out of band, or message the team (H29 queue channel) to call them
-// back. Visibility is scoped server-side exactly like the overview list.
+// H46, H29: visibility is scoped server-side like the overview list.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
@@ -18,6 +15,7 @@ import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { QuestionField } from "@/components/common/question-field";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -59,7 +57,7 @@ export default function ReviewDetailPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  // Only the first load replaces the page with a spinner; a reload after saving keeps the form (and scroll) in place.
+  // Only the first load shows a spinner, so a reload after saving keeps the form and scroll.
   const load = useCallback(
     async (initial = true) => {
       if (!Number.isFinite(entryId)) return;
@@ -107,7 +105,7 @@ export default function ReviewDetailPage() {
         );
         await load(false);
       } catch {
-        // The promise toast already reports the failure.
+        // toast.promise rejects after showing the failure.
       } finally {
         setSaving(false);
       }
@@ -130,7 +128,7 @@ export default function ReviewDetailPage() {
       setMessage("");
       setMessageOpen(false);
     } catch {
-      // The promise toast already reports the failure.
+      // toast.promise rejects after showing the failure.
     } finally {
       setSending(false);
     }
@@ -144,18 +142,17 @@ export default function ReviewDetailPage() {
 
   if (!detail) {
     return (
-      <PageLayout width="reading">
-        <PageHeader context={reviewsBack} title={t("reviewDetailTitle")} />
-        <EmptyState
-          art="warning"
-          title={loadError ?? t("couldNotLoadReviews")}
-          description={t("reviewDetailAccessDesc")}
-        />
-      </PageLayout>
+      <PageState
+        title={loadError ?? t("couldNotLoadReviews")}
+        description={t("reviewDetailAccessDesc")}
+        back={{ href: "/projects", label: t("projects") }}
+        onRetry={() => void load()}
+      />
     );
   }
 
-  const { project, review, room, challenge } = detail;
+  const { project, review, challenge } = detail;
+  const room = detail.room && resolveRoom(detail.room, language);
   return (
     <PageLayout width="reading">
       <PageHeader
@@ -168,18 +165,18 @@ export default function ReviewDetailPage() {
             <ReviewStatusBadge status={review.status} />
           </div>
         }
-        primaryAction={
-          canMessage ? (
-            <Button onClick={() => setMessageOpen(true)}>
-              <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
-              {t("messageTeam")}
-            </Button>
-          ) : undefined
-        }
         secondaryActions={
-          <Button asChild variant="outline">
-            <Link href={`/projects/${project.id}`}>{t("openProject")}</Link>
-          </Button>
+          <>
+            {canMessage && (
+              <Button variant="outline" onClick={() => setMessageOpen(true)}>
+                <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
+                {t("messageTeam")}
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href={`/projects/${project.id}`}>{t("openProject")}</Link>
+            </Button>
+          </>
         }
       />
 
@@ -193,38 +190,40 @@ export default function ReviewDetailPage() {
             }}
           />
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground text-sm">{t("colRoom")}</dt>
-              <dd className="text-sm">
-                {room ? `${room.name}${room.location ? ` · ${room.location}` : ""}` : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-sm">{t("lastUpdated")}</dt>
-              <dd className="text-sm">
-                {review.updatedAt ? formatEventDate(review.updatedAt, language, "dateTime") : "—"}
-              </dd>
-            </div>
+            {room && (
+              <div>
+                <dt className="text-muted-foreground text-sm">{t("colRoom")}</dt>
+                <dd className="text-sm">{[room.name, room.location].filter(Boolean).join(", ")}</dd>
+              </div>
+            )}
+            {review.updatedAt && (
+              <div>
+                <dt className="text-muted-foreground text-sm">{t("lastUpdated")}</dt>
+                <dd className="text-sm">
+                  {formatEventDate(review.updatedAt, language, "dateTime")}
+                </dd>
+              </div>
+            )}
           </dl>
-          <div>
-            <p className="text-muted-foreground text-sm">{t("challengesLabel")}</p>
-            <p className="text-sm">
-              {challenge.appliedChallenges.length === 0
-                ? "—"
-                : challenge.appliedChallenges.map((item) => item.title).join(" · ")}
-            </p>
-          </div>
-          <div>
-            <p className="flex items-center gap-2 type-label">
-              <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
-              {t("teamMembersLabel")}
-            </p>
-            <p className="text-muted-foreground text-sm">
-              {project.members.length === 0
-                ? "—"
-                : project.members.map((m) => m.name || m.email).join(", ")}
-            </p>
-          </div>
+          {challenge.appliedChallenges.length > 0 && (
+            <div>
+              <p className="text-muted-foreground text-sm">{t("challengesLabel")}</p>
+              <p className="text-sm">
+                {challenge.appliedChallenges.map((item) => item.title).join(", ")}
+              </p>
+            </div>
+          )}
+          {project.members.length > 0 && (
+            <div>
+              <p className="flex items-center gap-2 type-label">
+                <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
+                {t("teamMembersLabel")}
+              </p>
+              <p className="text-muted-foreground text-sm">
+                {project.members.map((m) => m.name || m.email).join(", ")}
+              </p>
+            </div>
+          )}
         </div>
       </PageSection>
 
@@ -232,7 +231,7 @@ export default function ReviewDetailPage() {
         {panel.length === 0 ? (
           <EmptyState art="list" inline title={t("noJudgingCriteria")} />
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-(--page-section-gap)">
             {requiredUnansweredCount > 0 && (
               <p className="text-muted-foreground text-sm">
                 {requiredUnansweredCount === 1
@@ -301,7 +300,7 @@ export default function ReviewDetailPage() {
                 <span className="text-foreground font-medium">
                   {version.authorName || t("judgeFallback")}
                 </span>{" "}
-                · {formatEventDate(version.createdAt, language, "dateTime")} ·{" "}
+                , {formatEventDate(version.createdAt, language, "dateTime")},{" "}
                 {version.changedFields
                   .map((f) => changedFieldLabel(f, panel, t, language))
                   .join(", ")}

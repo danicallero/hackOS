@@ -1,7 +1,7 @@
 import "./env.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildExportBundle } from "../../src/modules/exports/bundle.js";
-import { createUser, truncateAll } from "../helpers.js";
+import { createUser, useTestApp } from "../helpers.js";
 import {
   addReview,
   createApplicationResponse,
@@ -12,22 +12,9 @@ import {
   setAttemptReview,
 } from "./fixtures.js";
 
-/** H54: a subject's export bundle must never leak another user's data. */
+/** H54 */
 
-beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-});
-
-afterAll(async () => {
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
+useTestApp();
 
 describe("buildExportBundle (H54)", () => {
   it("does not create a personal export bundle for a synthetic fixture", async () => {
@@ -69,9 +56,6 @@ describe("buildExportBundle (H54)", () => {
     expect(serialized).not.toContain("Bob's Secret Repo");
     expect(serialized).not.toContain("TeamB");
 
-    // Sanity: judgeA's OWN submissions (none created here) would appear —
-    // confirmed indirectly by the absence of any judgingParticipation/projects
-    // entries for a user who only ever acted as staff.
     const bundle = bundleA as {
       judgingParticipation: unknown[];
       projects: { submissions: unknown[] };

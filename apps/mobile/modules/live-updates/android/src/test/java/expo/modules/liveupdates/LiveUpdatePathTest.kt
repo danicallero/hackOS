@@ -3,7 +3,7 @@ package expo.modules.liveupdates
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** #966: the custom card is a fallback, never chosen when the device can promote. */
+/** #966 */
 class LiveUpdatePathTest {
   @Test
   fun promotesOnAndroid16WhenAllowedAndPromotable() {

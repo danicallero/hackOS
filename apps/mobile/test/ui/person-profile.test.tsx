@@ -1,3 +1,4 @@
+import "./profile-page-mocks";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react-native";
 import { Alert, Linking, Platform, StyleSheet } from "react-native";
@@ -21,7 +22,6 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ back: mockBack, canGoBack: () => true, push: mockRouterPush }),
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
 }));
-jest.mock("expo-router/stack", () => ({ __esModule: true, default: { Screen: () => null } }));
 const mockDownload: jest.Mock = jest.fn();
 const mockDeletedDirectories: string[] = [];
 jest.mock("expo-file-system", () => ({
@@ -62,25 +62,6 @@ jest.mock("expo-sharing", () => ({
   isAvailableAsync: async () => true,
   shareAsync: (...args: unknown[]) => mockShare(...args),
 }));
-jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ language: "en", t: (key: string) => key }) }));
-jest.mock("@/lib/env", () => ({ API_URL: "https://api.test" }));
-jest.mock("@/lib/api", () => ({
-  apiFetch: jest.fn(),
-  getCurrentSessionCookie: () => "session=1",
-  ApiError: class ApiError extends Error {
-    status: number;
-    constructor(message: string, status: number) {
-      super(message);
-      this.status = status;
-    }
-  },
-}));
-jest.mock("@/components/glass-view", () => ({
-  GlassView: ({ children }: { children: unknown }) => children,
-  isRealLiquidGlassAvailable: () => false,
-}));
-jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 let mockTint: string | null = null;
 jest.mock("@/lib/image-tint", () => ({
   prefetchImageTint: jest.fn(),
@@ -90,9 +71,6 @@ jest.mock("@/lib/image-tint", () => ({
     settled: !uri || mockTint !== null,
     fromCache: true,
   }),
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
 }));
 
 const profile: DirectoryEntry = {
@@ -268,7 +246,6 @@ it("keeps Report available when the diary read fails (H18)", async () => {
   expect(screen.queryByRole("button", { name: /diaryRemoveFromDiary/ })).toBeNull();
 });
 
-/** Lays the page out in an 852 pt viewport and reads the scroll content's minimum height. */
 async function layOutProfile(insets: { top: number }) {
   await renderMobile(<PersonProfileScreen />, { insets });
   await screen.findByText("Ana Souto");
@@ -340,7 +317,6 @@ it("opens the CV straight in Quick Look, with the button busy while it downloads
     ),
   );
   expect(screen.queryByTestId("cv-viewer")).toBeNull();
-  // Nothing is shared until the reader asks for the file.
   expect(mockShare).not.toHaveBeenCalled();
 });
 

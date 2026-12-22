@@ -43,7 +43,7 @@ import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { setViewedEdition } from "@/lib/viewed-edition";
 
-/** Avatar dropdown: identity summary + sign out (H4). */
+/** H4 */
 export function UserMenu({ className }: { className?: string }) {
   const router = useRouter();
   const { me, refresh } = useSessionContext();

@@ -2,7 +2,7 @@
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useId } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { EmptyLine } from "@/components/common/empty-state";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -33,15 +34,12 @@ export interface ChartPanelType {
   label: string;
 }
 
-/** Shared with `SkeletonChartPanel`; the plot height is the chart's default. */
 export const CHART_TITLE_ROW = "flex h-12 items-center justify-between gap-3 px-4";
 export const CHART_PLOT_HEIGHT = 280;
 
 /**
- * T5 chart pane: a 14 px title, an optional state beside it, and one `⋯` menu
- * holding the chart type and the export. With `empty` the pane shrinks to one
- * line instead of drawing an empty chart. The title row has a fixed height so
- * panes side by side keep their titles level, with or without the menu (R57).
+ * T5 chart pane. The title row has a fixed height so side-by-side panes keep their titles level,
+ * with or without the menu (R57).
  */
 export function ChartPanel({
   title,
@@ -59,14 +57,12 @@ export function ChartPanel({
   title: string;
   state?: React.ReactNode;
   tone?: PanelTone;
-  /** The representations this chart offers; the menu shows them when there are two or more. */
   types?: ChartPanelType[];
   type?: string;
   onTypeChange?: (type: string) => void;
   onExport?: () => void;
-  /** Series the reader can show or hide: the keyboard route to the chart's legend. */
+  /** The keyboard route to the chart's legend. */
   series?: { name: string; shown: boolean; toggle: () => void }[];
-  /** The one line shown in place of the chart when there is nothing to plot. */
   empty?: string | null;
   className?: string;
   children?: React.ReactNode;
@@ -141,7 +137,9 @@ export function ChartPanel({
         )}
       </div>
       {empty ? (
-        <p className="text-muted-foreground -mt-2 px-4 pb-3 text-sm">{empty}</p>
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyLine>{empty}</EmptyLine>
+        </div>
       ) : (
         <div className="min-w-0 flex-1 px-4 pb-4">{children}</div>
       )}
@@ -149,7 +147,6 @@ export function ChartPanel({
   );
 }
 
-/** Downloads `rows` as a two-column CSV named after the chart. */
 export function downloadChartCsv(
   title: string,
   rows: { label: string; n: number; series?: string }[],

@@ -29,7 +29,7 @@ function key(
 describe("shortcut registry (#1182)", () => {
   it("never claims a browser or screen-reader command", () => {
     const claimed = Object.values(SHORTCUTS).map((s) => `${s.mod ? "mod+" : ""}${s.key}`);
-    // ⌘F find, ⌘L address bar, ⌘T/⌘W tabs, ⌘R reload, ⌘P print, ⌘D bookmark.
+    // Browser commands: find, address bar, tabs, reload, print, bookmark.
     for (const reserved of ["mod+f", "mod+l", "mod+t", "mod+w", "mod+r", "mod+p", "mod+d"]) {
       expect(claimed).not.toContain(reserved);
     }

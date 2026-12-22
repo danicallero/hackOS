@@ -4,12 +4,9 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
-import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -19,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -28,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type Certificate,
@@ -42,13 +41,12 @@ import { LANGS, languageName, type MessageKey, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { IssueCertificateDialog } from "./issue-certificate-dialog";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
+import { HoursInput } from "./hours-input";
+import { IssueCertificatePanel } from "./issue-certificate-panel";
+import { RevokeCertificateDialog } from "./revoke-certificate-dialog";
 
-/**
- * #1083: one row per certificate type. Download issues the document the first
- * time and always returns the same stored copy. `staff` adds revoking,
- * the person's other documents and the certified-hours review.
- */
+/** #1083: download issues the document the first time and then always returns that stored copy. */
 export function CertificatesPanel({
   staffUserId,
   onChanged,
@@ -69,7 +67,7 @@ export function CertificatesPanel({
   const [reason, setReason] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [revoking, setRevoking] = useState<Certificate | null>(null);
-  const [revokeReason, setRevokeReason] = useState("");
+  const { open: revokeOpen, key: revokeKey } = useOverlayPresence(revoking);
 
   const load = useCallback(async () => {
     try {
@@ -91,14 +89,23 @@ export function CertificatesPanel({
       if (done) toast.success(done, { compactTitle: t("toastCertificate") });
       await load();
       onChanged?.();
+      return true;
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotUseCertificate")), t("toastCertificate"));
+      return false;
     } finally {
       setPending(null);
     }
   }
 
-  if (error) return <ContextualError message={error} onRetry={() => void load()} />;
+  if (error)
+    return (
+      <LoadFailure
+        title={t("couldNotLoadCertificates")}
+        error={error}
+        onRetry={() => void load()}
+      />
+    );
   if (!data) {
     return (
       <div className="flex justify-center py-10" role="status">
@@ -144,13 +151,7 @@ export function CertificatesPanel({
             {t("certificateVerifyTitle")}
           </a>
         </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          onSelect={() => {
-            setRevokeReason("");
-            setRevoking(cert);
-          }}
-        >
+        <DropdownMenuItem variant="destructive" onSelect={() => setRevoking(cert)}>
           {t("certificateRevoke")}
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -158,7 +159,7 @@ export function CertificatesPanel({
   );
 
   const body = (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <div className="flex flex-wrap items-center gap-2">
         <Select value={locale} onValueChange={(v) => setLocale(v as Language)}>
           <SelectTrigger aria-label={t("language")} className="w-44">
@@ -186,7 +187,7 @@ export function CertificatesPanel({
                 {t("certificatePersonEvidenceCsv")}
               </Button>
             )}
-            <IssueCertificateDialog userId={staffUserId} onIssued={() => void load()} />
+            <IssueCertificatePanel userId={staffUserId} onIssued={() => void load()} />
           </div>
         )}
       </div>
@@ -203,7 +204,7 @@ export function CertificatesPanel({
                     <p className="text-muted-foreground text-sm">
                       {[cert.activityName, dateFormat.format(new Date(cert.issuedAt))]
                         .filter(Boolean)
-                        .join(" · ")}
+                        .join(", ")}
                     </p>
                   </div>
                   <Button
@@ -234,7 +235,7 @@ export function CertificatesPanel({
                   {cert && (
                     <p className="text-muted-foreground text-sm">
                       {dateFormat.format(new Date(cert.issuedAt))}
-                      {cert.outdated && ` · ${t("certificateOutdated")}`}
+                      {cert.outdated && `, ${t("certificateOutdated")}`}
                     </p>
                   )}
                   {blocked && type.availability && (
@@ -296,7 +297,7 @@ export function CertificatesPanel({
                       dateFormat.format(new Date(cert.issuedAt)),
                     ]
                       .filter(Boolean)
-                      .join(" · ")}
+                      .join(", ")}
                   </span>
                   {cert.revokedAt ? (
                     <StatusBadge tone="danger">{t("certificateRevoked")}</StatusBadge>
@@ -331,7 +332,7 @@ export function CertificatesPanel({
             <p className="text-muted-foreground text-sm tabular-nums">
               {t("certificateHoursSoFar", { hours: String(eligibility.hours) })}
               {eligibility.certifiedHours != null &&
-                ` · ${t("certificateAwardedHours", { hours: String(eligibility.certifiedHours) })}`}
+                `, ${t("certificateAwardedHours", { hours: String(eligibility.certifiedHours) })}`}
             </p>
             {eligibility.approval && (
               <p className="text-muted-foreground text-sm">
@@ -343,19 +344,12 @@ export function CertificatesPanel({
           <div className="@container">
             <div className="grid items-start gap-4 @lg:grid-cols-[10rem_minmax(0,1fr)_auto]">
               <div className="space-y-2">
-                <Label htmlFor="certificate-award-hours" className="sr-only">
-                  {t("certificateCertifiedHours")}
-                </Label>
-                <Input
+                <Label htmlFor="certificate-award-hours">{t("columnHours")}</Label>
+                <HoursInput
                   id="certificate-award-hours"
-                  type="number"
-                  min={0.01}
-                  max={999}
-                  step={0.01}
                   value={awardInput}
                   onChange={(e) => setCertifiedHours(e.target.value)}
                   disabled={pending !== null}
-                  className="tabular-nums"
                 />
               </div>
               <div className="space-y-2">
@@ -368,8 +362,9 @@ export function CertificatesPanel({
                   disabled={pending !== null}
                 />
               </div>
-              <div className="@lg:pt-[1.75rem]">
+              <div className="@lg:pt-5.5">
                 <SubmitButton
+                  variant="outline"
                   pending={pending === "approve"}
                   disabled={
                     pending !== null ||
@@ -406,44 +401,21 @@ export function CertificatesPanel({
         body
       )}
       {staff ? (
-        <Modal
-          open={revoking !== null}
-          onOpenChange={(open) => !open && setRevoking(null)}
-          title={t("certificateRevokeTitle")}
-          footer={
-            <>
-              <Button variant="outline" onClick={() => setRevoking(null)}>
-                {t("cancel")}
-              </Button>
-              <SubmitButton
-                pending={pending !== null}
-                disabled={!revokeReason.trim()}
-                onClick={() => {
-                  const target = revoking;
-                  if (!target) return;
-                  setRevoking(null);
-                  void run(
-                    "revoke",
-                    () => certificatesApi.revoke(target.id, revokeReason.trim()),
-                    t("certificateRevokedToast"),
-                  );
-                }}
-              >
-                {t("certificateRevoke")}
-              </SubmitButton>
-            </>
-          }
-        >
-          <div className="space-y-2">
-            <Label htmlFor="certificate-revoke-reason">{t("reasonLabel")}</Label>
-            <Input
-              id="certificate-revoke-reason"
-              value={revokeReason}
-              maxLength={500}
-              onChange={(e) => setRevokeReason(e.target.value)}
-            />
-          </div>
-        </Modal>
+        <RevokeCertificateDialog
+          key={revokeKey}
+          open={revokeOpen}
+          pending={pending !== null}
+          onClose={() => setRevoking(null)}
+          onRevoke={async (reason) => {
+            if (!revoking) return;
+            const revoked = await run(
+              "revoke",
+              () => certificatesApi.revoke(revoking.id, reason),
+              t("certificateRevokedToast"),
+            );
+            if (revoked) setRevoking(null);
+          }}
+        />
       ) : null}
     </>
   );

@@ -51,7 +51,6 @@ const surfaces = () => [
   `/api/public/challenges/${challengeId}/winners`,
   `/api/public/projects/${repoId}`,
   "/api/public/projects",
-  "/api/tv/winners",
   "/api/tv/rooms",
 ];
 describe("Winner publication H60", () => {
@@ -151,9 +150,7 @@ describe("Winner publication H60", () => {
       `UPDATE challenges SET winners_publish_at=now()-interval '1 second' WHERE id=$1`,
       [challengeId],
     );
-    const { publishDueWinners } = await import(
-      "../../src/modules/challenges/winner-publication.js"
-    );
+    const { publishDueWinners } = await import("../../src/modules/projects/winner-publication.js");
     const results = await Promise.all([publishDueWinners(), publishDueWinners()]);
     expect(results.flat()).toEqual([challengeId]);
     expect(
@@ -184,7 +181,10 @@ describe("Winner publication H60", () => {
       ).rows[0].n,
     ).toBe(1);
     await pool.query(`UPDATE event_config SET project_gallery_audience='staff'`);
-    const result = await app.inject({ method: "GET", url: "/api/tv/winners" });
+    const result = await app.inject({
+      method: "GET",
+      url: `/api/public/challenges/${challengeId}/winners`,
+    });
     expect(result.json()).toEqual({});
   });
   it("rejects past scheduling and does not reveal future schedules", async () => {
@@ -203,10 +203,15 @@ describe("Winner publication H60", () => {
       payload: { publishAt: new Date(Date.now() + 60000).toISOString() },
     });
     expect(future.statusCode, future.body).toBe(200);
-    const { publishDueWinners } = await import(
-      "../../src/modules/challenges/winner-publication.js"
-    );
+    const { publishDueWinners } = await import("../../src/modules/projects/winner-publication.js");
     expect(await publishDueWinners()).toEqual([]);
-    expect((await app.inject({ method: "GET", url: "/api/tv/winners" })).json()).toEqual({});
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: `/api/public/challenges/${challengeId}/winners`,
+        })
+      ).json(),
+    ).toEqual({});
   });
 });

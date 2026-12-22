@@ -2,11 +2,7 @@ import type { Queryable } from "../../db/pool.js";
 import { withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 
-/**
- * The destructive reset keeps event identity and challenge definitions, but
- * removes every project, queue, and judging artifact so the event can
- * start the Q flow again (H16-H40, H53).
- */
+/** H16-H40, H53: keeps event identity and challenge definitions. */
 export interface JudgingDataResetResult {
   ok: true;
   counts: {
@@ -50,9 +46,8 @@ const Q_IDEMPOTENCY_SCOPE = `(
 )`;
 
 /**
- * Multi-edition: the reset only touches the scoped edition's rows (a closed
- * edition is read-only history and other editions are untouched). Tables
- * without their own event_key are reached through their parent.
+ * Multi-edition: closed and other editions are untouched. Tables without their own
+ * event_key are reached through their parent.
  */
 const IN_EDITION = {
   repos: `event_key = current_edition()`,
@@ -93,8 +88,7 @@ async function recreateDefaultQueueGroups(client: Queryable): Promise<number> {
 
   if (challenges.length === 0) return 0;
 
-  // Ids are pre-allocated so one statement can create every group and its
-  // link, instead of two inserts per challenge.
+  // Ids are pre-allocated so one statement creates every group and its link.
   await client.query(
     `WITH src AS (
        SELECT c.id AS challenge_id, c.title, s.enterprise_id,
@@ -114,26 +108,17 @@ async function recreateDefaultQueueGroups(client: Queryable): Promise<number> {
   return challenges.length;
 }
 
-/**
- * Atomically returns the event to a pre-import, pre-queue state. The table
- * locks serialize this reset against in-flight Q/project writes; the audit
- * row is intentionally retained as the one durable record of the reset.
- */
+/** The audit row is retained as the durable record of the reset. */
 export async function resetJudgingData(
   actorId: number,
   idempotency: IdempotencyExclusion = NO_IDEMPOTENCY_EXCLUSION,
 ): Promise<JudgingDataResetResult> {
   return withTransaction(async (client) => {
-    // This is an explicitly confirmed maintenance operation, not a normal
-    // request-sized mutation. Disable the pool's default statement timeout
-    // before taking the table locks so a large delete or a short wait for an
-    // in-flight Q transaction cannot abort the all-or-nothing reset. The
-    // transaction still rolls back completely if the database reports an
-    // error.
+    // A confirmed maintenance operation: the default statement timeout must not abort it
+    // while it waits for table locks or deletes a large event.
     await client.query(`SET LOCAL statement_timeout = 0`);
 
-    // Lock in a stable alphabetical order so two destructive requests cannot
-    // deadlock. These are the Q/project tables touched by H16-H40.
+    // Alphabetical lock order so two resets cannot deadlock.
     await client.query(`
       LOCK TABLE
         attempt_review,
@@ -209,9 +194,7 @@ export async function resetJudgingData(
       ),
     };
 
-    // Review and queue history tables have no delete cascade by design: the
-    // reset names every dependent table explicitly so no judging artifact is
-    // left behind when its queue entry disappears.
+    // These tables have no delete cascade by design.
     await client.query(`DELETE FROM attempt_review_versions WHERE ${IN_EDITION.attemptChildren}`);
     await client.query(`DELETE FROM attempt_review WHERE ${IN_EDITION.attemptChildren}`);
     await client.query(`DELETE FROM judging_session WHERE ${IN_EDITION.entryChildren}`);
@@ -223,14 +206,10 @@ export async function resetJudgingData(
     await client.query(`DELETE FROM room_enterprises WHERE ${IN_EDITION.roomChildren}`);
     await client.query(`DELETE FROM queue_groups WHERE ${IN_EDITION.queue_groups}`);
 
-    // Challenge definitions remain event configuration; the baseline
-    // one-queue-per-challenge groups are rebuilt below.
-
     await client.query(`DELETE FROM submissions WHERE ${IN_EDITION.submissions}`);
     await client.query(`DELETE FROM repos WHERE ${IN_EDITION.repos}`);
 
-    // Remove queued/inbox project and queue messages. An email already
-    // delivered by a provider cannot be recalled; the audit trail remains.
+    // Email already delivered by a provider cannot be recalled.
     await client.query(
       `DELETE FROM notification_outbox WHERE category IN ('queue', 'queue.staff', 'project')`,
     );
@@ -242,8 +221,6 @@ export async function resetJudgingData(
       idempotencyParams,
     );
 
-    // Preserve room definitions, but return all room and queue controls to
-    // their initial paused/default values.
     await client.query(`UPDATE rooms SET status = 'paused' WHERE ${IN_EDITION.rooms}`);
     await client.query(`
       INSERT INTO room_queue_state (room_id, is_paused)

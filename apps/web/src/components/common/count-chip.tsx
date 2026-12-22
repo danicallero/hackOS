@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** A count beside a label (nav item, tab, heading); states use `StatusBadge`. */
+/** States use `StatusBadge`. */
 export function CountChip({ children, className, ...props }: React.ComponentProps<"span">) {
   return (
     <span

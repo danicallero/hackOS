@@ -57,34 +57,8 @@ jest.mock("expo-router", () => ({
 jest.mock("@/components/native-ui", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
-  const box = ({ children }: { children?: unknown }) =>
-    ReactLib.createElement(Native.View, null, children);
   return {
-    ROW_ICON_INSET: 58,
-    RowIcon: () => null,
-    ActionButton: ({
-      busy,
-      disabled,
-      label,
-      onPress,
-    }: {
-      busy?: boolean;
-      disabled?: boolean;
-      label: string;
-      onPress: () => void;
-    }) =>
-      ReactLib.createElement(
-        Native.Pressable,
-        {
-          accessibilityLabel: label,
-          accessibilityRole: "button",
-          accessibilityState: { disabled: busy || disabled },
-          disabled: busy || disabled,
-          onPress,
-        },
-        ReactLib.createElement(Native.Text, null, label),
-      ),
-    AndroidStatusBarScrim: () => null,
+    ...require("./native-ui-mocks").nativeUi,
     FloatingGlassButton: ({
       accessibilityLabel,
       accessibilityState,
@@ -103,32 +77,6 @@ jest.mock("@/components/native-ui", () => {
         disabled,
         onPress,
       }),
-    InfoRow: ({ label, value }: { label: string; value: string }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        ReactLib.createElement(Native.Text, null, label),
-        ReactLib.createElement(Native.Text, null, value),
-      ),
-    Section: ({
-      title,
-      footer,
-      children,
-    }: {
-      title?: string;
-      footer?: string;
-      children: unknown;
-    }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        title ? ReactLib.createElement(Native.Text, null, title) : null,
-        children,
-        footer ? ReactLib.createElement(Native.Text, null, footer) : null,
-      ),
-    Separator: box,
-    StatusPill: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.Text, null, children),
     ToggleRow: ({
       label,
       value,
@@ -303,6 +251,17 @@ describe("Account RSVP subpage (H59)", () => {
     expect(screen.getAllByText("rsvpAnswerBy")).toHaveLength(3);
     expect(screen.getAllByText("rsvpAnswersClosed")).toHaveLength(1);
     expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
+  });
+
+  it("keeps the description closed until asked, then formats it (H48)", async () => {
+    const described = { ...lunch, description: "# Refuel\n\n- Have your **badge** ready" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [described] }) });
+    await renderMobile(<RsvpsScreen />);
+    const toggle = await screen.findByRole("button", { name: "scheduleDescription: Lunch" });
+    expect(screen.queryByText(/Refuel/)).toBeNull();
+    await act(async () => fireEvent.press(toggle));
+    expect(screen.getByRole("header", { name: "Refuel" })).toBeTruthy();
+    expect(screen.queryByText(/[#*]/)).toBeNull();
   });
 
   it("shows errors and reloads offers after a rejected save", async () => {

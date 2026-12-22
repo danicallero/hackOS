@@ -702,6 +702,8 @@ function styles(layout: PosterLayout, input: TemplateInput): string {
       #stamp small, #stamp b { white-space: nowrap; }
       #stamp b { font: 700 31px/1 Inter, sans-serif; }
       .label { font: 600 19px/1 Inter, sans-serif; }
+      /* Inter's kerning widens some pairs, and these end where they were measured. */
+      #edition, #cta, #info-label, #stamp, .label { font-kerning: none; }
       #divider { width: 2px; background: ${c.sky}; }
       #post { background: #b51f24; }
       #emilia-wrap { transform-origin: 50% 100%; }

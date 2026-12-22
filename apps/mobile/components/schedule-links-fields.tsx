@@ -9,7 +9,7 @@ import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { fetchScheduleOwnerCandidates } from "@/lib/schedule";
 
-/** H48/H59: a speaker of an activity; the list order is the display order. */
+/** H48/H59: list order is display order. */
 export type SpeakerEntry = { userId: number; name: string };
 
 const speakerEntity = (speaker: SpeakerEntry) =>
@@ -17,7 +17,7 @@ const speakerEntity = (speaker: SpeakerEntry) =>
 
 const GUEST_NAME_MAX = 120;
 
-/** Ordered speakers, then those without an account (H69): the item stores the two apart. */
+/** H69: speakers with and without an account are stored apart. */
 export function SpeakersField({
   speakers,
   onChange,
@@ -95,7 +95,7 @@ const companyOption = (company: CompanyOption) =>
     logoNegativeUrl: company.logo_negative_url,
   });
 
-/** The companies an activity can link; `available` is false when there are none to offer. */
+/** `available` is false when there are none to offer. */
 export function useCompanies() {
   const [options, setOptions] = useState<CompanyOption[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -119,11 +119,9 @@ export function useCompanies() {
 
 export type Companies = ReturnType<typeof useCompanies>;
 
-/** The linked companies in the activity's order. */
 export const chosenCompanies = (options: CompanyOption[] | null, ids: number[]) =>
   ids.flatMap((id) => options?.filter((company) => company.id === id) ?? []);
 
-/** Ordered companies linked to an activity, chosen from the staff list. */
 export function CompaniesField({
   companies: { options, available },
   enterpriseIds,

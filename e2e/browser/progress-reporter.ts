@@ -7,7 +7,7 @@ import type {
   TestResult,
 } from "@playwright/test/reporter";
 
-/** #1283: keep CI logs useful while tests, compilation or teardown are busy. */
+/** #1283: keeps CI logs alive while tests, compilation or teardown are busy. */
 export default class ProgressReporter implements Reporter {
   private total = 0;
   private started = Date.now();
