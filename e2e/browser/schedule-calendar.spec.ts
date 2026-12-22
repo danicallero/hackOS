@@ -329,12 +329,13 @@ test.describe("touch", () => {
     box = (await first.boundingBox())!;
     await send("touchStart", box.y + 60);
     await expect(page.locator("[data-calendar-preview]")).toBeVisible();
+    const held = await grid.evaluate((element) => element.scrollTop);
     await slide(box.y + 60, box.y + 108);
     await page.screenshot({ path: "artifacts/schedule-calendar-touch.png" });
     await send("touchEnd");
     await expect.poll(() => updates.length).toBe(1);
     expect(updates[0]).toMatchObject({ startsAt: "2026-10-13T10:30:00.000Z" });
-    expect(await grid.evaluate((element) => element.scrollTop)).toBe(0);
+    expect(await grid.evaluate((element) => element.scrollTop)).toBe(held);
 
     await first.tap();
     await expect(page.getByRole("dialog")).toBeVisible();
