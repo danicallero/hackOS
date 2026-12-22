@@ -22,6 +22,7 @@ import { applicationTexts } from "../applications/admin.routes.js";
 import { certificateTexts } from "../certificates/types.js";
 import { challengeTexts } from "../challenges/service.js";
 import { onboardingTexts } from "../event/onboarding-config.js";
+import { eventTexts } from "../event/routes.js";
 import { intoleranceTexts } from "../logistics/intolerances.js";
 import { scheduleTexts } from "../logistics/schedule.js";
 import { sponsorActivityTexts } from "../logistics/sponsor-slots.js";
@@ -44,6 +45,7 @@ const SOURCES: readonly LocalizedContentSource[] = [
   applicationTexts,
   projectFormTexts,
   certificateTexts,
+  eventTexts,
   onboardingTexts,
   intoleranceTexts,
 ];

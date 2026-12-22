@@ -67,6 +67,7 @@ const FIELD_LABELS: Record<string, MessageKey> = {
   message: "onboardingWelcomeMessage",
   name: "name",
   placeholder: "placeholderTextLabel",
+  tagline: "taglineLabel",
   title: "titleLabel",
 };
 
@@ -99,6 +100,7 @@ export const CONTENT_TYPE_LABELS: Record<ContentType, MessageKey> = {
   certificate_type: "translationTypeCertificate",
   challenge: "translationTypeChallenge",
   enterprise: "translationTypeEnterprise",
+  event: "translationTypeEvent",
   food_intolerance: "translationTypeIntolerance",
   onboarding: "translationTypeOnboarding",
   project_form: "projectFormTitle",

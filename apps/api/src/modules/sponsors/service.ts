@@ -921,7 +921,7 @@ export const enterpriseTexts: LocalizedContentSource = {
       const next = change({ description: rows[0].description_i18n });
       const { description, descriptionI18n } = withDescriptionMirror({
         descriptionI18n: next.description,
-      } as { description?: string | null; descriptionI18n: unknown });
+      } as { description?: string | null; descriptionI18n: I18nText });
       await client.query(
         `UPDATE enterprises SET description = $2, description_i18n = $3 WHERE id = $1`,
         [id, description, descriptionI18n],

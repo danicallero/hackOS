@@ -163,7 +163,7 @@
   "apiError_translation_unavailable": "A tradución automática non está configurada neste servidor.",
   "apiError_translation_failed": "O servizo de tradución non respondeu. Téntao de novo ou escribe o texto á man.",
   "apiError_translation_changed": "Este texto cambiou desde que o abriches. Péchao e volve abrilo para revisar a versión actual.",
-  "apiError_translation_language_incomplete": "Un anuncio precisa título e mensaxe en cada idioma. Completa os dous antes de aprobar.",
+  "apiError_translation_language_incomplete": "Un aviso precisa título e mensaxe en cada idioma. Completa os dous antes de aprobar.",
   "noPendingTranslations": "Non hai traducións pendentes",
   "approveTranslationOf": "Aprobar {text}",
   "approveAllTranslations": "Aprobar todas ({count})",

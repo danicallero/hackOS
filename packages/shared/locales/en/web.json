@@ -5743,6 +5743,7 @@
   "translationTypeApplication": "Application form",
   "translationTypeCertificate": "Certificate",
   "translationTypeChallenge": "Challenge",
+  "translationTypeEvent": "Event",
   "translationTypeEnterprise": "Company",
   "translationTypeIntolerance": "Food intolerance",
   "translationTypeOnboarding": "Welcome",

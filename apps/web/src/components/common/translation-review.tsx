@@ -261,7 +261,7 @@ export function TranslationReview({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="-ml-2"
+                  className="-ml-5.25"
                   disabled={busy !== null}
                   onClick={() => keepCurrent(text, language)}
                 >

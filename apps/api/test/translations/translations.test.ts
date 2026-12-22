@@ -334,12 +334,14 @@ describe("every kind of content survives a review", () => {
       [es],
     );
     await pool.query(
-      `INSERT INTO event_config (id, onboarding_config) VALUES (1, $1)
-       ON CONFLICT (id) DO UPDATE SET onboarding_config = EXCLUDED.onboarding_config`,
+      `INSERT INTO event_config (id, onboarding_config, tagline, tagline_i18n) VALUES (1, $1, 'Texto', $2)
+       ON CONFLICT (id) DO UPDATE SET onboarding_config = EXCLUDED.onboarding_config,
+         tagline = EXCLUDED.tagline, tagline_i18n = EXCLUDED.tagline_i18n`,
       [
         {
           welcome: { enabled: true, required: false, kinds: [], reaskOnChange: false, message: es },
         },
+        es,
       ],
     );
     await addIntolerance(es);
@@ -390,6 +392,7 @@ describe("every kind of content survives a review", () => {
         "certificate_type",
         "challenge",
         "enterprise",
+        "event",
         "food_intolerance",
         "onboarding",
         "project_form",

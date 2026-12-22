@@ -40,7 +40,10 @@ export function LocalizedField({
   disabled?: boolean;
   invalid?: boolean;
   className?: string;
-} & Pick<React.ComponentProps<"input">, "maxLength" | "required" | "aria-describedby">) {
+} & Pick<
+  React.ComponentProps<"input">,
+  "maxLength" | "required" | "aria-describedby" | "aria-label" | "autoFocus"
+>) {
   const [writing, setWriting] = useState<Language>(initialLanguage);
   const translation = useTextTranslation({ label, value, onChange });
   const filled = new Set(LANGUAGES.filter((language) => value[language].trim() !== ""));

@@ -11,6 +11,7 @@ import {
   assertFixtureQueueScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { mirrorTranslations } from "../../lib/i18n-text.js";
 import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { notifyMany } from "../notifications/service.js";
 import { announceQueueOutcomes, enrollReposInMandatoryChallenges } from "../projects/service.js";
@@ -33,7 +34,7 @@ import { translationsOf } from "./translations.js";
 
 /** The plain columns serve consumers without languages: English, or whichever was written. */
 const plainMirror = (text: I18nText | null | undefined): string =>
-  text ? text.en.trim() || text.es.trim() || text.gl.trim() : "";
+  (text && mirrorTranslations(text).text) || "";
 
 /** Sponsor owners cannot edit these on a publicly visible challenge; admins can. */
 function isFrozenForOwner(visibility: string): boolean {

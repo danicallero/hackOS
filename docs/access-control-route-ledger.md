@@ -572,9 +572,9 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | POST | `/api/statistics/query` | authenticated + email-verification:caller + edition:global |
 | GET | `/api/statistics/scopes` | authenticated |
 | POST | `/api/telemetry/refetch-storm` | public:telemetry + edition:global |
-| POST | `/api/translations/approve` | capability:anyOf(announcements:manage,applications:manage,presence:manage,challenges:manage,sponsors:manage,queue:admin,intolerances:manage,event:manage,projects:edit,schedule:manage) + email-verification:caller |
+| POST | `/api/translations/approve` | capability:anyOf(announcements:manage,applications:manage,presence:manage,challenges:manage,sponsors:manage,queue:admin,event:manage,intolerances:manage,projects:edit,schedule:manage) + email-verification:caller |
 | GET | `/api/translations/availability` | contextual:translation-writer + email-verification:none + edition:global |
-| GET | `/api/translations/content` | capability:anyOf(announcements:manage,applications:manage,presence:manage,challenges:manage,sponsors:manage,queue:admin,intolerances:manage,event:manage,projects:edit,schedule:manage) |
+| GET | `/api/translations/content` | capability:anyOf(announcements:manage,applications:manage,presence:manage,challenges:manage,sponsors:manage,queue:admin,event:manage,intolerances:manage,projects:edit,schedule:manage) |
 | POST | `/api/translations/reviewed` | contextual:translation-writer + email-verification:none + edition:global |
 | POST | `/api/translations/suggest` | contextual:translation-writer + email-verification:none + edition:global |
 | GET | `/api/tv/config` | public:public-tv |
