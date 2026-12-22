@@ -81,7 +81,14 @@ export function SharedQueueEditor({
   );
 
   useEffect(() => {
-    if (!open || !enough || edited || preview?.key === key) return;
+    if (!open || !enough) return;
+    if (preview?.key === key) {
+      request.current += 1;
+      setPreviewError(null);
+      setLoadingPreview(false);
+      return;
+    }
+    if (edited) return;
     void loadPreview(key.split(",").map(Number));
   }, [open, enough, edited, preview?.key, key, loadPreview]);
 

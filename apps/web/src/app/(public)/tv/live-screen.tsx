@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   PublicAnnouncement,
   PublicEvent,
@@ -357,7 +357,13 @@ export function WifiBlock({
 const STAGE_MS = 14_000;
 
 /** Views with no data are skipped. */
-function LiveStage({ invalidation, pulse }: { invalidation: number; pulse: React.ReactNode }) {
+export function LiveStage({
+  invalidation,
+  pulse,
+}: {
+  invalidation: number;
+  pulse: React.ReactNode;
+}) {
   const { data } = useTvConnections(invalidation);
   const views = useMemo(() => {
     const list: Array<{ id: string; tone: "ink" | "cream"; body: React.ReactNode }> = [];
@@ -366,14 +372,7 @@ function LiveStage({ invalidation, pulse }: { invalidation: number; pulse: React
     list.push({ id: "pulse", tone: "cream", body: pulse });
     return list;
   }, [data, pulse]);
-  const [slot, setSlot] = useState(() => Math.floor(Date.now() / STAGE_MS));
-  useEffect(() => {
-    const timer = window.setTimeout(
-      () => setSlot(Math.floor(Date.now() / STAGE_MS)),
-      STAGE_MS - (Date.now() % STAGE_MS),
-    );
-    return () => window.clearTimeout(timer);
-  }, []);
+  const slot = Math.floor(useNow(1000) / STAGE_MS);
   const view = views[slot % views.length];
   return (
     <div className="flex min-h-0 flex-1 flex-col">

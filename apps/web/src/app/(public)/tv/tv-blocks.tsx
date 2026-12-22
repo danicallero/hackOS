@@ -186,7 +186,6 @@ export function KpiTile({
 export const seriesOf = (buckets: TvPulse["buckets"], key: PulseKey) =>
   buckets.map((bucket) => bucket[key]);
 
-/** `now` is the fraction of the window gone, so the line stops where the event is. */
 export function PulseChart({
   buckets,
   className,
@@ -240,6 +239,7 @@ export function PulseChart({
 }
 
 export interface GithubRow {
+  id: number | string;
   name: string;
   commits: number;
   pullRequests: number;
@@ -293,7 +293,7 @@ export function ProjectRanking({ rows, limit }: { rows: GithubRow[]; limit: numb
     <ol className="flex h-full min-h-0 flex-col">
       {shown.map((row, index) => (
         <li
-          key={row.name}
+          key={row.id}
           className="border-(--brand-ink)/20 flex min-h-0 flex-1 flex-col justify-center gap-[0.35em] border-b px-[1.5em] last:border-b-0"
         >
           <div className="flex items-baseline gap-[0.8em]">
@@ -315,7 +315,7 @@ export function ProjectRanking({ rows, limit }: { rows: GithubRow[]; limit: numb
   );
 }
 
-const axisFormat = (language: string, timezone?: string) =>
+const axisFormat = (language: string, timezone: string) =>
   new Intl.DateTimeFormat(language, {
     weekday: "short",
     hour: "2-digit",
@@ -335,7 +335,7 @@ export function PulseBlock({
   title: string;
   legend: string;
   language: string;
-  timezone?: string;
+  timezone: string;
 }) {
   const format = axisFormat(language, timezone);
   const first = buckets[0];

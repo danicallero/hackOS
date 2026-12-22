@@ -62,11 +62,11 @@ describe("GET /api/tv/pulse", () => {
     await pull(fixture, 1, "zed", ago(1), true);
 
     const body = await pulse();
-    expect(body.totals).toEqual({ commits: 3, pullRequests: 2, merged: 1, activeTeams: 2 });
+    expect(body.totals).toEqual({ commits: 4, pullRequests: 2, merged: 1, activeTeams: 2 });
     expect(body.buckets).toHaveLength(24);
     const sum = (key: "commits" | "pullRequests") =>
       body.buckets.reduce((n: number, bucket: Record<string, number>) => n + (bucket[key] ?? 0), 0);
-    expect(sum("commits")).toBe(3);
+    expect(sum("commits")).toBe(4);
     expect(sum("pullRequests")).toBe(2);
     expect(Date.parse(body.buckets[0]?.startsAt)).toBe(Date.parse(body.window.from));
   });
@@ -109,5 +109,106 @@ describe("GET /api/tv/pulse", () => {
     expect(body.buckets).toHaveLength(24);
     const span = Date.parse(body.buckets[1].startsAt) - Date.parse(body.buckets[0]?.startsAt);
     expect(span).toBe(3_600_000);
+  });
+
+  it("marks the bucket containing now, not the last one of the window", async () => {
+    await getApp();
+    await setWindow(ago(6), ago(-18));
+    expect((await pulse()).current).toBe(6);
+  });
+
+  it("marks no bucket once the window is over", async () => {
+    await getApp();
+    await setWindow(ago(30), ago(6));
+    expect((await pulse()).current).toBeNull();
+  });
+
+  it("keeps activity older than the open timeline out of its first bucket", async () => {
+    await getApp();
+    await setWindow(null, null);
+    const a = await repo("Team A");
+    await commit(a, "old", "ada", ago(60));
+    await pull(a, 1, "ada", ago(60), true);
+    await commit(a, "new", "ada", ago(1));
+
+    const body = await pulse();
+    expect(body.current).toBe(23);
+    expect(body.buckets[0]).toMatchObject({
+      commits: 0,
+      pullRequests: 0,
+      merged: 0,
+      projects: 0,
+    });
+    expect(body.totals.commits).toBe(2);
+  });
+});
+
+/** H18 */
+describe("GET /api/tv/github", () => {
+  async function ranking() {
+    const server = await getApp();
+    const res = await server.inject({ method: "GET", url: "/api/tv/github" });
+    expect(res.statusCode).toBe(200);
+    return res.json();
+  }
+
+  async function challengeFor(repoId: number) {
+    const { rows: enterprise } = await pool.query(
+      `INSERT INTO enterprises (name) VALUES ('Acme') RETURNING id`,
+    );
+    const { rows: sponsor } = await pool.query(
+      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
+      [enterprise[0].id, await createUser({ name: "Owner" })],
+    );
+    const { rows } = await pool.query(
+      `INSERT INTO challenges (author, title, mandatory) VALUES ($1, 'Reto', false) RETURNING id`,
+      [sponsor[0].id],
+    );
+    await pool.query(`INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2)`, [
+      repoId,
+      rows[0].id,
+    ]);
+  }
+
+  it("keeps the trends inside the hacking window", async () => {
+    await getApp();
+    await setWindow(ago(3), ago(-3));
+    const a = await repo("Team A");
+    await challengeFor(a);
+    await commit(a, "before", "ada", ago(5));
+    await commit(a, "inside", "ada", ago(0.5));
+
+    const body = await ranking();
+    const sum = (line: number[]) => line.reduce((n, value) => n + value, 0);
+    expect(sum(body.projects[0].series)).toBe(1);
+    expect(sum(body.challenges[0].series)).toBe(1);
+  });
+
+  it("gives projects sharing a name their own id and trend", async () => {
+    await getApp();
+    await setWindow(ago(24), ago(-24));
+    const a = await repo("Twin");
+    const b = await repo("Twin");
+    await commit(a, "1", "ada", ago(0.5));
+    await commit(a, "2", "ada", ago(0.5));
+    await commit(b, "3", "bob", ago(0.5));
+
+    const { projects, people } = await ranking();
+    expect(projects.map((p: { id: number; series: number[] }) => [p.id, p.series.at(-1)])).toEqual([
+      [a, 2],
+      [b, 1],
+    ]);
+    expect(new Set(people.map((p: { id: string }) => p.id)).size).toBe(2);
+  });
+
+  it("agrees with the pulse on commits without a GitHub author", async () => {
+    await getApp();
+    await setWindow(ago(24), ago(-24));
+    const a = await repo("Team A");
+    await commit(a, "anon", null, ago(1));
+
+    expect((await ranking()).projects[0].commits).toBe(1);
+    const body = await pulse();
+    expect(body.totals).toMatchObject({ commits: 1, activeTeams: 1 });
   });
 });

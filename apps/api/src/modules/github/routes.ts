@@ -393,7 +393,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Read the GitHub activity ranking",
         description:
-          "Projects and people ranked by commits inside the hacking window; every row also carries its pull requests and how many were merged. Each project also carries its commits per hour for the last 12 hours and the change against the hour before. Challenges carry their projects, commits and the same trend. Shared cache, 15 s.",
+          "Projects and people ranked by commits inside the hacking window; every row carries an `id` (names are not unique) and also its pull requests and how many were merged. Each project also carries its commits per hour for the last 12 hours and the change against the hour before. Challenges carry their projects, commits and the same trend. Shared cache, 15 s.",
       },
     },
     () => sharedCache("tv", "github", 15, leaderboard),
@@ -406,7 +406,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Read the GitHub activity pulse",
         description:
-          "Commit and pull-request totals, a 24-bucket timeline across the hacking window (the last 24 hours in hourly buckets when the window is open) and the 10 latest events with author name and team, for the TV. No emails, SHAs or repository URLs. Shared cache, 15 s.",
+          "Commit, pull-request, merged and active-team totals of the activity window, plus 24 buckets across it (the last 24 hours in hourly buckets when the window is open) and `current`, the index of the bucket containing now (null outside the window), for the TV. Commits without a GitHub author count. Counts only: no names, emails, SHAs or repository URLs. Shared cache, 15 s.",
       },
     },
     () => sharedCache("tv", "pulse", 15, tvPulse),

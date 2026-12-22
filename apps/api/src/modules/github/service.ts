@@ -433,6 +433,8 @@ export async function removeInstallation(installationId: number): Promise<void> 
 const TOP = 10;
 
 export interface LeaderboardRow {
+  /** Names are not unique, so lists are keyed by this. */
+  id: number | string;
   name: string;
   commits: number;
   pullRequests: number;
@@ -440,6 +442,7 @@ export interface LeaderboardRow {
 }
 
 export interface ProjectLeaderboardRow extends LeaderboardRow {
+  id: number;
   series: number[];
   /** The TV board's "price change". */
   delta: number;
@@ -478,10 +481,10 @@ export async function leaderboard() {
            FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
           WHERE ${scope} AND ${inWindow("p.opened_at")} GROUP BY r.id, r.name
        )
-       SELECT COALESCE(c.name, p.name) AS name, COALESCE(c.commits, 0) AS commits,
+       SELECT COALESCE(c.id, p.id) AS id, COALESCE(c.name, p.name) AS name, COALESCE(c.commits, 0) AS commits,
               COALESCE(p.prs, 0) AS "pullRequests", COALESCE(p.merged, 0) AS merged
          FROM c FULL JOIN p ON p.id = c.id
-        ORDER BY commits DESC, "pullRequests" DESC, name LIMIT ${TOP}`,
+        ORDER BY commits DESC, "pullRequests" DESC, name, id LIMIT ${TOP}`,
       window,
     ),
     pool.query(
@@ -500,7 +503,8 @@ export async function leaderboard() {
                 COALESCE(p.prs, 0) AS prs, COALESCE(p.merged, 0) AS merged
            FROM c FULL JOIN p ON p.k = c.k
        )
-       SELECT COALESCE(NULLIF(trim(concat_ws(' ', u.name, u.surname)), ''), j.login) AS name,
+       SELECT substr(md5(j.k), 1, 12) AS id,
+              COALESCE(NULLIF(trim(concat_ws(' ', u.name, u.surname)), ''), j.login) AS name,
               j.commits, j.prs AS "pullRequests", j.merged
          FROM j LEFT JOIN github_accounts ga ON lower(ga.login) = j.k
          LEFT JOIN users u ON u.id = ga.user_id
@@ -508,21 +512,21 @@ export async function leaderboard() {
       window,
     ),
   ]);
-  const names = (projects.rows as LeaderboardRow[]).map((row) => row.name);
+  const projectIds = (projects.rows as ProjectLeaderboardRow[]).map((row) => row.id);
   const trend = await pool.query(
-    `SELECT r.name, (${TREND_HOURS} - 1 - floor(extract(epoch FROM (now() - c.committed_at)) / 3600))::int AS slot,
+    `SELECT r.id, (${TREND_HOURS} - 1 - floor(extract(epoch FROM (now() - c.committed_at)) / 3600))::int AS slot,
             count(*)::int AS commits
        FROM github_commits c JOIN repos r ON r.id = c.repo_id
-      WHERE ${scope} AND r.name = ANY($1::text[])
+      WHERE ${scope} AND r.id = ANY($3::int[]) AND ${inWindow("c.committed_at")}
         AND c.committed_at > now() - interval '${TREND_HOURS} hours' AND c.committed_at <= now()
-      GROUP BY r.name, slot`,
-    [names],
+      GROUP BY r.id, slot`,
+    [...window, projectIds],
   );
-  const series = new Map<string, number[]>();
-  for (const row of trend.rows as { name: string; slot: number; commits: number }[]) {
-    const line = series.get(row.name) ?? new Array<number>(TREND_HOURS).fill(0);
+  const series = new Map<number, number[]>();
+  for (const row of trend.rows as { id: number; slot: number; commits: number }[]) {
+    const line = series.get(row.id) ?? new Array<number>(TREND_HOURS).fill(0);
     line[row.slot] = row.commits;
-    series.set(row.name, line);
+    series.set(row.id, line);
   }
   const challengeScope =
     "ch.mandatory = false AND ch.is_test_account = false AND ch.event_key = current_edition() AND r.is_test_account = false AND r.event_key = current_edition()";
@@ -544,10 +548,11 @@ export async function leaderboard() {
             count(*)::int AS commits
        FROM project_challenges pc JOIN repos r ON r.id = pc.repo_id
        JOIN github_commits c ON c.repo_id = r.id
-      WHERE pc.challenge_id = ANY($1::int[]) AND r.is_test_account = false AND r.event_key = current_edition()
+      WHERE pc.challenge_id = ANY($3::int[]) AND r.is_test_account = false AND r.event_key = current_edition()
+        AND ${inWindow("c.committed_at")}
         AND c.committed_at > now() - interval '${TREND_HOURS} hours' AND c.committed_at <= now()
       GROUP BY pc.challenge_id, slot`,
-    [challengeIds],
+    [...window, challengeIds],
   );
   const challengeSeries = new Map<number, number[]>();
   for (const row of challengeTrend.rows as { id: number; slot: number; commits: number }[]) {
@@ -562,8 +567,8 @@ export async function leaderboard() {
         return { ...row, series: line, delta: hourlyChange(line) };
       },
     ),
-    projects: (projects.rows as LeaderboardRow[]).map((row): ProjectLeaderboardRow => {
-      const line = series.get(row.name) ?? new Array<number>(TREND_HOURS).fill(0);
+    projects: (projects.rows as ProjectLeaderboardRow[]).map((row): ProjectLeaderboardRow => {
+      const line = series.get(row.id) ?? new Array<number>(TREND_HOURS).fill(0);
       return { ...row, series: line, delta: hourlyChange(line) };
     }),
     people: people.rows as LeaderboardRow[],
@@ -683,16 +688,32 @@ export async function tvPulse(): Promise<TvPulse> {
   const end = bounded ? Date.parse(to) : Date.now();
   const start = bounded ? Date.parse(from) : end - PULSE_BUCKETS * HOUR_MS;
   const step = (end - start) / PULSE_BUCKETS;
+  const elapsed = Math.floor((Date.now() - start) / step);
+  const current = !bounded
+    ? PULSE_BUCKETS - 1
+    : elapsed >= 0 && elapsed < PULSE_BUCKETS
+      ? elapsed
+      : null;
+  // The last instant of the window belongs to the last bucket.
   const bucketIndex = (column: string) =>
-    `LEAST(GREATEST(floor((extract(epoch FROM ${column}) * 1000 - $3::float8) / $4::float8), 0), ${PULSE_BUCKETS - 1})::int`;
-  const params = [from, to, start, step];
+    `LEAST(floor((extract(epoch FROM ${column}) * 1000 - $3::float8) / $4::float8), ${PULSE_BUCKETS - 1})::int`;
+  const inTimeline = (column: string) =>
+    `${PULSE_INWINDOW(column)} AND ${column} >= $5::timestamptz AND ${column} <= $6::timestamptz`;
+  const params = [
+    from,
+    to,
+    start,
+    step,
+    new Date(start).toISOString(),
+    new Date(end).toISOString(),
+  ];
 
   const [commitBuckets, prBuckets, mergedBuckets, projectBuckets, totals] = await Promise.all([
     pool.query<{ i: number; n: number }>(
       `SELECT ${bucketIndex("c.committed_at")} AS i, count(*)::int AS n
          FROM github_commits c JOIN repos r ON r.id = c.repo_id
         WHERE r.is_test_account = false AND r.event_key = current_edition()
-          AND c.author_login IS NOT NULL AND ${PULSE_INWINDOW("c.committed_at")}
+          AND ${inTimeline("c.committed_at")}
         GROUP BY 1`,
       params,
     ),
@@ -700,7 +721,7 @@ export async function tvPulse(): Promise<TvPulse> {
       `SELECT ${bucketIndex("p.opened_at")} AS i, count(*)::int AS n
          FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
         WHERE r.is_test_account = false AND r.event_key = current_edition()
-          AND p.author_login IS NOT NULL AND ${PULSE_INWINDOW("p.opened_at")}
+          AND ${inTimeline("p.opened_at")}
         GROUP BY 1`,
       params,
     ),
@@ -708,7 +729,7 @@ export async function tvPulse(): Promise<TvPulse> {
       `SELECT ${bucketIndex("p.merged_at")} AS i, count(*)::int AS n
          FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
         WHERE r.is_test_account = false AND r.event_key = current_edition()
-          AND p.author_login IS NOT NULL AND p.merged_at IS NOT NULL AND ${PULSE_INWINDOW("p.merged_at")}
+          AND p.merged_at IS NOT NULL AND ${inTimeline("p.merged_at")}
         GROUP BY 1`,
       params,
     ),
@@ -717,12 +738,12 @@ export async function tvPulse(): Promise<TvPulse> {
          SELECT ${bucketIndex("c.committed_at")} AS i, c.repo_id
            FROM github_commits c JOIN repos r ON r.id = c.repo_id
           WHERE r.is_test_account = false AND r.event_key = current_edition()
-            AND c.author_login IS NOT NULL AND ${PULSE_INWINDOW("c.committed_at")}
+            AND ${inTimeline("c.committed_at")}
          UNION ALL
          SELECT ${bucketIndex("p.opened_at")}, p.repo_id
            FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
           WHERE r.is_test_account = false AND r.event_key = current_edition()
-            AND p.author_login IS NOT NULL AND ${PULSE_INWINDOW("p.opened_at")}
+            AND ${inTimeline("p.opened_at")}
        ) a GROUP BY i`,
       params,
     ),
@@ -730,11 +751,11 @@ export async function tvPulse(): Promise<TvPulse> {
       `WITH c AS (
          SELECT c.repo_id FROM github_commits c JOIN repos r ON r.id = c.repo_id
           WHERE r.is_test_account = false AND r.event_key = current_edition()
-            AND c.author_login IS NOT NULL AND ${PULSE_INWINDOW("c.committed_at")}
+            AND ${PULSE_INWINDOW("c.committed_at")}
        ), p AS (
          SELECT p.repo_id, p.merged_at FROM github_pull_requests p JOIN repos r ON r.id = p.repo_id
           WHERE r.is_test_account = false AND r.event_key = current_edition()
-            AND p.author_login IS NOT NULL AND ${PULSE_INWINDOW("p.opened_at")}
+            AND ${PULSE_INWINDOW("p.opened_at")}
        )
        SELECT (SELECT count(*) FROM c)::int AS commits,
               (SELECT count(*) FROM p)::int AS "pullRequests",
@@ -760,5 +781,6 @@ export async function tvPulse(): Promise<TvPulse> {
     window,
     totals: totals.rows[0],
     buckets,
+    current,
   };
 }

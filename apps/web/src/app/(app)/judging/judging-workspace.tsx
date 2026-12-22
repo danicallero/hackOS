@@ -442,13 +442,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       onWindowOnLinksChange={changeWindowOnLinks}
       busy={busy}
       onPause={() =>
-        activeRoomId &&
-        mutate(
-          "pause",
-          () => api.pauseRoom(activeRoomId),
-          t("roomPaused"),
-          () => mutate("pause", () => api.resumeRoom(activeRoomId), t("roomResumed")),
-        )
+        activeRoomId && mutate("pause", () => api.pauseRoom(activeRoomId), t("roomPaused"))
       }
       onResume={resumeRoom}
     />

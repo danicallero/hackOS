@@ -943,10 +943,33 @@ async function removeDiscardedAccount(userId: number): Promise<void> {
     });
   } catch (error) {
     console.error(`[duplicates] removal of duplicate account ${userId} failed`, error);
+    if (error instanceof ConflictError) await abandonDuplicateRemoval(userId, error.message);
   }
 }
 
 /** H13/H54: an answered case whose other account is still active never got its removal started. */
+/** A business refusal (H54) fails the same way on every sweep, so staff take it from the audit. */
+async function abandonDuplicateRemoval(userId: number, reason: string): Promise<void> {
+  await withTransaction(async (client) => {
+    const { rows } = await client.query<{ id: number }>(
+      `UPDATE application_duplicate_cases c
+          SET discarded_user_id = NULL
+         FROM users u
+        WHERE c.discarded_user_id = $1 AND u.id = $1 AND u.account_state = 'active'
+      RETURNING c.id`,
+      [userId],
+    );
+    for (const { id } of rows)
+      await audit(client, {
+        actorId: null,
+        entityType: "application_duplicate_case",
+        entityId: id,
+        action: "removal_refused",
+        reason,
+      });
+  });
+}
+
 export async function resumeDuplicateRemovals(): Promise<void> {
   const { rows } = await pool.query<{ id: number }>(
     `SELECT u.id

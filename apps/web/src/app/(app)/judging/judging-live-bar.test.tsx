@@ -49,7 +49,7 @@ it("keeps the room inside its row and names it in full where it is cut (H29)", a
   expect(trigger.className).toContain("max-w-[min(20rem,100%)]");
 });
 
-it("pauses the room at once, with no confirmation dialog (H35)", async () => {
+it("pauses the room only after confirming that called teams return to the queue (H35)", async () => {
   const onPause = vi.fn();
   await act(async () =>
     root.render(
@@ -72,6 +72,9 @@ it("pauses the room at once, with no confirmation dialog (H35)", async () => {
     ),
   );
   await act(async () => getByRole(container, "button", { name: "pause" }).click());
+  expect(onPause).not.toHaveBeenCalled();
+  const dialog = document.querySelector<HTMLElement>("[role=alertdialog]") as HTMLElement;
+  expect(dialog.textContent).toContain("pauseRoomDescription");
+  await act(async () => getByRole(dialog, "button", { name: "pause" }).click());
   expect(onPause).toHaveBeenCalledOnce();
-  expect(document.querySelector("[role=alertdialog]")).toBeNull();
 });

@@ -110,7 +110,8 @@ A **merge** keeping account K:
    "duplicate_merge"`, `requestedAction: "delete"`), which retries its own
    external cleanup on failure. If the removal cannot start, the answer still
    succeeds and the `applications-expirer` sweep starts it again from the case's
-   `discarded_user_id`.
+   `discarded_user_id`. A business refusal there (the account has since been
+   accredited) stops the retries and audits `removal_refused` on the case.
 
 K keeps its own profile (name, shirt size, dietary data) and its reviews.
 

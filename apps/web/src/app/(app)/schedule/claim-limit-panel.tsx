@@ -34,7 +34,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
   const [loadError, setLoadError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ keepDraft = false } = {}) => {
     setLoadError(null);
     try {
       const [settings, { companies }] = await Promise.all([
@@ -42,6 +42,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
         sponsorSlotsApi.companyLimits(),
       ]);
       setSaved({ limit: String(settings.claimLimit), companies });
+      if (keepDraft) return;
       setLimit(String(settings.claimLimit));
       setCompanyLimits(
         Object.fromEntries(
@@ -91,7 +92,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
       onClose();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveClaimLimit")), t("slotClaimLimit"));
-      await load();
+      await load({ keepDraft: true });
     } finally {
       setSaving(false);
     }

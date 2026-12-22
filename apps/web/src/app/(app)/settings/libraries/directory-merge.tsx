@@ -9,7 +9,10 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { DirectoryDefinition, DirectoryEntry } from "./directory-definitions";
 
-export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () => void) {
+export function useDirectoryMerge(
+  definition: DirectoryDefinition,
+  onMerged: (removedId: number) => void,
+) {
   const { t } = useLocale();
   const { copy, Picker, path, pickerId } = definition;
   const [source, setSource] = useState<DirectoryEntry | null>(null);
@@ -38,7 +41,7 @@ export function useDirectoryMerge(definition: DirectoryDefinition, onMerged: () 
       await api.post(`${path}/${source.id}/normalize`, { targetId: Number(targetId) });
       toast.success(t(copy.merged), { compactTitle: t(copy.mergedTitle) });
       setSource(null);
-      onMerged();
+      onMerged(source.id);
     } catch (cause) {
       setError(apiErrorText(cause, t, t(copy.couldNotMerge)));
     } finally {

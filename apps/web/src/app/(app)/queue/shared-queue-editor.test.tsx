@@ -109,4 +109,14 @@ describe("SharedQueueEditor", () => {
     expect(builder()?.textContent).toBe("q1,q2");
     expect(button("createSharedQueue")?.disabled).toBe(false);
   });
+
+  it("drops a failed preview's error when the original selection is restored (H46)", async () => {
+    await act(async () => builder()?.click());
+    queue.previewQueueGroupMerge.mockRejectedValueOnce(new Error("boom"));
+    await toggle(3);
+    await act(async () => button("sharedQueueRebuildForm")?.click());
+    expect(builder()).toBeNull();
+    await toggle(3);
+    expect(builder()?.textContent).toBe("q1,q2,q3");
+  });
 });

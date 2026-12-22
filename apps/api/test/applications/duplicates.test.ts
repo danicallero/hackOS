@@ -342,6 +342,38 @@ describe("duplicate applications (H13, H54)", () => {
     expect(await accounts()).toBe(0);
   });
 
+  it("stops resuming a removal the account rules refuse and audits it (H54)", async () => {
+    const appId = await createApplication({ template: templateWithDni() });
+    const { first, second } = await duplicatePair(appId);
+    await propose(appId, [first.responseId, second.responseId], first.responseId);
+    const token = (await mergeTokens()).get(first.userId) as string;
+    await pool.query(`
+      CREATE FUNCTION fail_removal() RETURNS trigger LANGUAGE plpgsql
+        AS $$ BEGIN RAISE EXCEPTION 'removal failed'; END $$;
+      CREATE TRIGGER fail_removal BEFORE UPDATE OF account_state ON users
+        FOR EACH ROW EXECUTE FUNCTION fail_removal();
+    `);
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      await decide(token, { decision: "merge", keep: "first" });
+      await pool.query(`DROP FUNCTION fail_removal() CASCADE`);
+      // Attendance history turns the requested deletion into a refused one (anonymize only).
+      await pool.query(`INSERT INTO check_in_logs (user_id, badge_id) VALUES ($1, 'B-DUP')`, [
+        second.userId,
+      ]);
+      await resumeDuplicateRemovals();
+      await resumeDuplicateRemovals();
+      expect(log).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+      await pool.query(`DROP FUNCTION IF EXISTS fail_removal() CASCADE`);
+    }
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS n FROM audit_log WHERE action = 'removal_refused'`,
+    );
+    expect(rows[0].n).toBe(1);
+  });
+
   it("keeps both applications when the applicant says they are different people", async () => {
     const appId = await createApplication({ template: templateWithDni() });
     const { first, second } = await duplicatePair(appId);
