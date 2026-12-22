@@ -42,6 +42,14 @@ export function isSyncConflict(error: ScannerSyncError): boolean {
   return error.conflict && error.status === 409;
 }
 
+/**
+ * Keeps Retry for a refused sync: automatic sync stays paused until one succeeds, and the refusal
+ * can clear on the server without editing anything here (H25).
+ */
+export function retriableSyncFailure(error: ScannerSyncError): Error {
+  return new Error(error.message);
+}
+
 interface ScannerSyncSnapshot {
   syncing: boolean;
   lastSync: string | null;

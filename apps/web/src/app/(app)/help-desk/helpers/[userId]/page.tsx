@@ -49,6 +49,7 @@ export default function HelperPage() {
           title={gone ? t("personNotFound") : t("helpDeskLoadError")}
           description={gone ? undefined : apiErrorText(resource.error, t, t("helpDeskLoadError"))}
           back={{ href: backHref, label: backLabel }}
+          error={resource.error}
           onRetry={gone ? undefined : resource.refetch}
         />
       );
@@ -73,7 +74,9 @@ export default function HelperPage() {
       visibleRole={helper.visibleRoleName}
       present={helper.present}
     >
-      {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
+      {resource.stale ? (
+        <StaleDataNotice error={resource.staleError} onRetry={resource.refetch} />
+      ) : null}
     </PersonProfile>
   );
 }

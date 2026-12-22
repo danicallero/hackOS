@@ -31,7 +31,7 @@ export default function ApplicationsPage() {
   const canManage = useCan(CAPABILITIES.APPLICATIONS_MANAGE);
   const canExport = useCan(CAPABILITIES.EXPORTS_RUN);
   // A failed background refetch keeps the list (#1012).
-  const { data, error, loading, stale, refetch } = useLiveQuery(
+  const { data, error, loading, stale, staleError, refetch } = useLiveQuery(
     (signal) =>
       fetchListResource<{ applications: ApplicationForm[] }>(applicationsResource, signal),
     domainScope(SSE_TOPICS.APPLICATIONS),
@@ -111,7 +111,7 @@ export default function ApplicationsPage() {
   return (
     // docs/ui-standard.md §1, T1s: a handful of forms reads as a short list, with no search.
     <PageLayout width="workspace">
-      {stale && <StaleDataNotice onRetry={() => refetch()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
       <PageHeader
         title={t("applications")}
         secondaryActions={

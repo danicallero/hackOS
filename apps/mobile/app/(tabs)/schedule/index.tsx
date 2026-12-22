@@ -73,7 +73,6 @@ import { deviceUses24Hour } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { isTransientError } from "@/lib/offline-error";
 import { filterMenuBarItem, type PaneBarItem, withBarGaps } from "@/lib/pane-header-items";
 import {
   useRouterTabBarBottomInset,
@@ -1218,14 +1217,10 @@ function AdminScheduleFormLoader({
           <RequestFeedback
             loading={!error}
             error={error}
-            onRetry={
-              !isTransientError(error)
-                ? undefined
-                : () => {
-                    setError(null);
-                    setAttempt((current) => current + 1);
-                  }
-            }
+            onRetry={() => {
+              setError(null);
+              setAttempt((current) => current + 1);
+            }}
           />
         )
       }

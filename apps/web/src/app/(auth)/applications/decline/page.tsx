@@ -26,7 +26,7 @@ function DeclineInner() {
     result,
     errorMsg,
     linkInvalid,
-    retryable,
+    error,
     retry: submit,
   } = useTokenAction<DeclineResult>({
     token,
@@ -81,7 +81,8 @@ function DeclineInner() {
       <FailedLinkCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("declineFailed")}
         message={errorMsg}
-        onRetry={retryable ? () => void submit() : undefined}
+        error={error}
+        onRetry={linkInvalid ? undefined : () => void submit()}
         actionVariant="outline"
       />
     );

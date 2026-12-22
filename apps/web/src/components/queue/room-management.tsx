@@ -54,9 +54,9 @@ export function RoomManagement({
   const [enterprises, setEnterprises] = useState<EnterpriseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const hasLoadedRef = useRef(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<number | null>(null);
-  const [roomDetailsError, setRoomDetailsError] = useState<string | null>(null);
+  const [roomDetailsError, setRoomDetailsError] = useState<unknown>(null);
   const panelTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [panelMode, setPanelMode] = useState<"create" | "edit" | null>(null);
   const panel = useOverlayPresence(panelMode);
@@ -88,7 +88,7 @@ export function RoomManagement({
         setRooms([]);
       } else {
         const message = apiErrorText(err, t, t("couldNotLoadRoomAdminData"));
-        setLoadError(message);
+        setLoadError(err);
         toast.error(message, t("rooms"));
       }
     } finally {
@@ -104,7 +104,7 @@ export function RoomManagement({
         setAssignments((current) => ({ ...current, [roomId]: roomAssignments }));
       } catch (err) {
         const message = apiErrorText(err, t, t("couldNotLoadRoomDetails"));
-        setRoomDetailsError(message);
+        setRoomDetailsError(err);
         toast.error(message, t("rooms"));
       }
     },

@@ -573,6 +573,7 @@ export function ReviewForm({
             <Alert variant="destructive">
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
                 <span>{saveError}</span>
+                {/* #1014: also for a refused save, because autosave stays paused until one succeeds. */}
                 {dirty && canJudge && (
                   <Button
                     variant="outline"

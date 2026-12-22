@@ -23,7 +23,6 @@ import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { subscribeToCategory } from "@/lib/notification-events";
-import { isTransientError } from "@/lib/offline-error";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -179,10 +178,7 @@ export default function QueueScreen({
         ) : null}
         {data === null && loading ? <QueueRowsSkeleton /> : null}
         {data === null && !loading && error ? (
-          <RequestFeedback
-            error={error}
-            onRetry={isTransientError(error) ? () => void load() : undefined}
-          />
+          <RequestFeedback error={error} onRetry={() => void load()} />
         ) : null}
         {empty ? (
           <EmptyState

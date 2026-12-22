@@ -39,7 +39,7 @@ import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";
 import { notifyNotificationsRead } from "@/hooks/use-unread-count";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
@@ -374,11 +374,12 @@ export function PreferencesTab() {
   const [prefs, setPrefs] = useState<PreferencesResponse | null>(null);
   const [scheduleItems, setScheduleItems] = useState<PublicScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [reminderPickerOpen, setReminderPickerOpen] = useState(false);
   const reminderPickerId = useId();
   const [busy, setBusy] = useState(false);
   const [removalStates, setRemovalStates] = useState<
-    Record<string, "queued" | "removing" | "failed">
+    Record<string, "queued" | "removing" | "failed" | "refused">
   >({});
   const removalQueue = useRef<Array<{ category: string; channels: NotificationChannel[] }>>([]);
   const queuedRemovalCategories = useRef(new Set<string>());
@@ -396,6 +397,7 @@ export function PreferencesTab() {
       setPrefs(prefsRes);
       setScheduleItems(scheduleRes.items);
     } catch (err) {
+      setLoadError(err);
       toast.error(
         apiErrorText(err, t, t("couldNotLoadPreferencesToast")),
         t("toastNotificationSettings"),
@@ -481,7 +483,10 @@ export function PreferencesTab() {
           return nextStates;
         });
       } catch (err) {
-        setRemovalStates((current) => ({ ...current, [operation.category]: "failed" }));
+        setRemovalStates((current) => ({
+          ...current,
+          [operation.category]: canRetry(err) ? "failed" : "refused",
+        }));
         toast.error(apiErrorText(err, t, t("couldNotRemoveReminder")), t("toastRemoveReminder"));
       } finally {
         queuedRemovalCategories.current.delete(operation.category);
@@ -510,7 +515,8 @@ export function PreferencesTab() {
     return (
       <PageState
         title={t("couldNotLoadPreferencesTitle")}
-        description={t("couldNotLoadPreferencesDesc")}
+        description={apiErrorText(loadError, t, t("couldNotLoadPreferencesDesc"))}
+        error={loadError}
         onRetry={() => void load()}
       />
     );
@@ -707,7 +713,7 @@ export function PreferencesTab() {
                   >
                     <div className="min-w-0 flex-1">
                       <span className="block wrap-break-word text-pretty">{label}</span>
-                      {removalState === "failed" && (
+                      {(removalState === "failed" || removalState === "refused") && (
                         <span className="text-destructive block text-xs" role="alert">
                           {t("couldNotRemoveReminder")}
                         </span>

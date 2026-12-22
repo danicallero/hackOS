@@ -16,6 +16,7 @@ import { selectChevron } from "@/components/ui/field-styles";
 import { FieldTrigger } from "@/components/ui/field-trigger";
 import { attachedList, floatingLayer } from "@/components/ui/surface";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
+import { canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -82,6 +83,8 @@ export interface ComboboxShellProps {
   loading?: boolean;
   loadingText?: string;
   error?: React.ReactNode;
+  /** The caught error, which decides whether Retry shows (R038). */
+  errorCause?: unknown;
   onRetry?: () => void;
   empty?: React.ReactNode;
   /** A custom trigger must spread the props it receives. */
@@ -117,6 +120,7 @@ export function ComboboxShell({
   loading = false,
   loadingText,
   error,
+  errorCause,
   onRetry,
   empty,
   renderTrigger,
@@ -232,7 +236,7 @@ export function ComboboxShell({
                     className="text-destructive flex flex-col items-center gap-2 px-2 py-6 text-center text-sm"
                   >
                     {error}
-                    {onRetry && (
+                    {onRetry && canRetry(errorCause) && (
                       <Button type="button" variant="outline" onClick={onRetry}>
                         {t("retry")}
                       </Button>

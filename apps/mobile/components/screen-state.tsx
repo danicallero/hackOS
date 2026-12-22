@@ -12,13 +12,10 @@ export function ScreenState({
   icon,
   title,
   description,
-  onRetry,
 }: {
   icon: SymbolViewProps["name"];
   title: string;
   description?: string;
-  /** Only when trying again can change the outcome. */
-  onRetry?: () => void;
 }) {
   const { t } = useLocale();
   // Inside a ScrollView `flex` has nothing to fill, so the height comes from the window.
@@ -33,13 +30,10 @@ export function ScreenState({
         description={description}
         action={
           <View style={{ alignItems: "center", gap: 8, paddingTop: 12 }}>
-            {onRetry ? (
-              <ActionButton label={t("retry")} onPress={onRetry} variant="filled" />
-            ) : null}
             <ActionButton
               label={canGoBack ? t("back") : t("goHome")}
               onPress={() => (canGoBack ? router.back() : router.replace("/"))}
-              variant={onRetry ? "outlined" : "filled"}
+              variant="filled"
             />
           </View>
         }

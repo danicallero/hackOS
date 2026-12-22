@@ -15,6 +15,7 @@ import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
+import { canRetry } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 
@@ -23,7 +24,7 @@ type State =
   | { kind: "valid" }
   | { kind: "revoked" }
   | { kind: "missing" }
-  | { kind: "error" };
+  | { kind: "error"; cause: unknown };
 
 export default function VerifyCertificatePage() {
   const { t } = useLocale();
@@ -58,7 +59,7 @@ export default function VerifyCertificatePage() {
       .catch((err) => {
         // A malformed code is as unknown as a missing one; an outage must not read as a forgery.
         const unknown = isNotFoundError(err) || (err instanceof ApiError && err.status === 400);
-        if (!cancelled) setState({ kind: unknown ? "missing" : "error" });
+        if (!cancelled) setState(unknown ? { kind: "missing" } : { kind: "error", cause: err });
       });
     return () => {
       cancelled = true;
@@ -83,7 +84,7 @@ export default function VerifyCertificatePage() {
               </span>
             }
           >
-            {state.kind === "error" ? (
+            {state.kind === "error" && canRetry(state.cause) ? (
               <Button
                 type="button"
                 variant="outline"

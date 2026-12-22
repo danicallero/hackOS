@@ -28,6 +28,7 @@ import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 
+const UNAVAILABLE = new ApiError(503, "UNAVAILABLE", "");
 const NOOP = () => {};
 
 function PageHeaderSlots() {
@@ -161,7 +162,9 @@ function ListToolbarDemo({ selected = 0, feedback }: { selected?: number; feedba
           : undefined
       }
       feedback={
-        feedback ? <ContextualError message="Could not load people." onRetry={NOOP} /> : undefined
+        feedback ? (
+          <ContextualError message="Could not load people." error={UNAVAILABLE} onRetry={NOOP} />
+        ) : undefined
       }
     />
   );
@@ -217,9 +220,10 @@ function ContextualErrorDemo() {
   return (
     <div className="w-full max-w-md space-y-3">
       <ContextualError message="Could not load people." />
-      <ContextualError message="Could not load people." onRetry={NOOP} />
+      <ContextualError message="Could not load people." error={UNAVAILABLE} onRetry={NOOP} />
       <ContextualError
         message="Could not load people."
+        error={UNAVAILABLE}
         onRetry={() => setRetrying((value) => !value)}
         retrying={retrying}
       />
@@ -237,6 +241,7 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
   ),
   props: [
     requiredProp("message", "string", "dsPropContextualErrorMessage"),
+    { name: "error", type: "unknown", description: "dsPropRetryError" },
     { name: "onRetry", type: "() => void", description: "dsPropContextualErrorRetry" },
     {
       name: "retrying",
@@ -250,13 +255,7 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
 
 function LoadFailureDemo() {
   const { t } = useLocale();
-  return (
-    <LoadFailure
-      title={t("couldNotLoadPeople")}
-      error={new ApiError(503, "UNAVAILABLE", "")}
-      onRetry={NOOP}
-    />
-  );
+  return <LoadFailure title={t("couldNotLoadPeople")} error={UNAVAILABLE} onRetry={NOOP} />;
 }
 
 export const LOAD_FAILURE_DOC: ComponentDoc = {
@@ -269,7 +268,7 @@ export const LOAD_FAILURE_DOC: ComponentDoc = {
   ),
   props: [
     { name: "title", type: "string", description: "dsPropLoadFailureTitle", required: true },
-    { name: "error", type: "unknown", description: "dsPropLoadFailureError" },
+    { name: "error", type: "unknown", description: "dsPropRetryError" },
     { name: "onRetry", type: "() => void", description: "dsPropContextualErrorRetry" },
     {
       name: "retrying",

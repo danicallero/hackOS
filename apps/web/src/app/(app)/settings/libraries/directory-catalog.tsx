@@ -39,8 +39,9 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
   const {
     data,
     loading,
-    errorMessage: loadError,
+    error: loadError,
     stale,
+    staleError,
     refetch: load,
   } = useLibraryList(
     resourceKey,
@@ -52,7 +53,6 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
           signal,
         })
       )[collection] ?? [],
-    "couldNotLoadDirectory",
   );
   const entries = data ?? [];
   // H55: the search runs on the server, so a renamed row is held by hand.
@@ -120,7 +120,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
 
   return (
     <div className="space-y-4">
-      {stale && <StaleDataNotice onRetry={() => load()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => load()} />}
       <LibraryToolbar
         search={search}
         onSearchChange={setSearch}

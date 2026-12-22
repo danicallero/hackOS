@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { InlineConfirm } from "@/components/common/inline-confirm";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -43,7 +44,7 @@ export function VersionHistoryPanel({
 }: {
   entries: VersionHistoryEntry[] | null;
   loading: boolean;
-  error?: React.ReactNode;
+  error?: unknown;
   onRetry?: () => void;
   onRestore: (entry: VersionHistoryEntry, idempotencyKey: string) => Promise<void>;
   description: string;
@@ -120,14 +121,7 @@ export function VersionHistoryPanel({
       size="wide"
     >
       {error ? (
-        <div className="space-y-3">
-          {error}
-          {onRetry && (
-            <Button variant="outline" onClick={onRetry}>
-              {t("retry")}
-            </Button>
-          )}
-        </div>
+        <LoadFailure title={t("couldNotLoadVersions")} error={error} onRetry={onRetry} />
       ) : loading ? (
         <Spinner className="size-5" />
       ) : !entries?.length ? (

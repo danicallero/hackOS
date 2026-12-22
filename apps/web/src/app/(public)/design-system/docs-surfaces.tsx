@@ -185,7 +185,7 @@ function SectionEmpties() {
         title={t("designSystemSampleEmpty")}
         action={<Button>{t("designSystemSampleInvite")}</Button>}
       />
-      <LoadFailure title={t("couldNotLoadPeople")} onRetry={() => undefined} />
+      <LoadFailure title={t("couldNotLoadPeople")} error={null} onRetry={() => undefined} />
       <EmptyLine className="md:col-span-2">{t("noMatches")}</EmptyLine>
     </div>
   );
@@ -347,6 +347,7 @@ function ErrorState() {
     <div className="w-full max-w-md">
       <ContextualError
         message={t("surfacePreviewFailed")}
+        error={null}
         onRetry={() => toast.info(t("surfaceDecisionHelp"))}
       />
     </div>

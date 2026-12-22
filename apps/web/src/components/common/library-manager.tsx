@@ -110,12 +110,15 @@ export function LibraryManager({
           {t("saveLibrary")}
         </Button>
       </div>
-      {(error || Boolean(catalogue.error)) && (
+      {error ? (
+        <ContextualError message={error} />
+      ) : catalogue.error ? (
         <ContextualError
-          message={error ?? apiErrorText(catalogue.error, t, t("couldNotLoadLibrary"))}
+          message={apiErrorText(catalogue.error, t, t("couldNotLoadLibrary"))}
+          error={catalogue.error}
           onRetry={catalogue.reload}
         />
-      )}
+      ) : null}
       <Input
         aria-label={t("searchLibrary")}
         placeholder={t("searchLibrary")}

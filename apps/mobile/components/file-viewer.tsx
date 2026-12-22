@@ -6,7 +6,7 @@ import { PixelRatio, Platform, ScrollView, Text, useWindowDimensions, View } fro
 import { SheetModal } from "@/components/app-sheet";
 import { EmptyState, FloatingGlassButton } from "@/components/native-ui";
 import { RequestFeedback } from "@/components/RequestFeedback";
-import { getCurrentSessionCookie } from "@/lib/api";
+import { ApiError, getCurrentSessionCookie } from "@/lib/api";
 import { apiAssetUrl } from "@/lib/directory";
 import { editionHeaders } from "@/lib/edition";
 import { useLocale } from "@/lib/i18n";
@@ -26,7 +26,7 @@ type ViewerState =
   | { status: "loading" }
   | { status: "ready"; uri: string; pdf: RenderedPdf | null }
   | { status: "missing" }
-  | { status: "error" };
+  | { status: "error"; cause: Error };
 
 const HEADER_HEIGHT = 76;
 const PAGE_GAP = 12;
@@ -55,7 +55,11 @@ async function downloadPrivateFile(file: PrivateFile): Promise<ViewerState> {
       (response) => response.status,
       () => 0,
     );
-    return { status: status === 404 || status === 403 ? "missing" : "error" };
+    if (status === 404 || status === 403) return { status: "missing" };
+    return {
+      status: "error",
+      cause: status >= 400 ? new ApiError("", status) : new Error("File download failed"),
+    };
   }
 }
 
@@ -266,11 +270,7 @@ function FileViewerSheet({
             <EmptyState icon="doc.text" title={missingTitle} />
           ) : state.status === "error" ? (
             <View style={{ padding: 16 }}>
-              <RequestFeedback
-                error={new Error("File download failed")}
-                message={errorMessage}
-                onRetry={onRetry}
-              />
+              <RequestFeedback error={state.cause} message={errorMessage} onRetry={onRetry} />
             </View>
           ) : (
             <RequestFeedback loading />

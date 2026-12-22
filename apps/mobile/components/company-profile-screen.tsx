@@ -48,7 +48,6 @@ import { type CompanyProfile, companyDescription, fetchCompanyProfile } from "@/
 import type { SponsorCollection, SponsorCollectionEntry } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
@@ -333,10 +332,7 @@ export function CompanyProfileScreen() {
             <ScreenState icon="building.2" title={t("companyNotFound")} />
           ) : !header ? (
             state.status === "error" ? (
-              <RequestFeedback
-                error={state.error}
-                onRetry={isTransientError(state.error) ? () => load() : undefined}
-              />
+              <RequestFeedback error={state.error} onRetry={() => load()} />
             ) : (
               <SkeletonGroup testID="company-profile-skeleton">
                 <SkeletonProfileHeader size={LOGO} shape="tile" />
@@ -440,7 +436,7 @@ export function CompanyProfileScreen() {
                   <RequestFeedback
                     error={state.error}
                     message={t("profileRestError")}
-                    onRetry={isTransientError(state.error) ? () => load() : undefined}
+                    onRetry={() => load()}
                   />
                 </View>
               ) : (

@@ -22,6 +22,7 @@ import {
 import { flushSync } from "react-dom";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { Confetti } from "@/components/common/confetti";
+import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
@@ -312,6 +313,7 @@ export function NotificationsStep(props: StepProps) {
   const [prefs, setPrefs] = useState<PreferencesResponse | null>(null);
   const [email, setEmail] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -324,15 +326,13 @@ export function NotificationsStep(props: StepProps) {
         if (!active) return;
         setPrefs(loaded);
         setEmail(initialEmailChoices(loaded));
-        setError(null);
+        setLoadError(null);
       })
-      .catch(
-        (cause) => active && setError(apiErrorText(cause, t, t("couldNotLoadPreferencesToast"))),
-      );
+      .catch((cause) => active && setLoadError(cause));
     return () => {
       active = false;
     };
-  }, [attempt, t]);
+  }, [attempt]);
 
   // The defaults are a complete answer, so Continue works before the choices load.
   async function save() {
@@ -362,9 +362,11 @@ export function NotificationsStep(props: StepProps) {
           />
         </JourneyCard>
       ) : error ? (
+        <ContextualError message={error} />
+      ) : loadError ? (
         <LoadFailure
           title={t("couldNotLoadPreferencesToast")}
-          error={error}
+          error={loadError}
           onRetry={() => setAttempt((n) => n + 1)}
         />
       ) : (

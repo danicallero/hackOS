@@ -20,7 +20,11 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
   const [publication, setPublication] = useState<Publication | null>(null);
   const [value, setValue] = useState("");
   const [state, setState] = useState<SaveState>("saved");
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    cause: unknown;
+    message: string;
+    retry: () => Promise<void>;
+  } | null>(null);
   useUnsavedChangesGuard(state === "unsaved" || state === "error");
   const load = useCallback(async () => {
     try {
@@ -30,9 +34,9 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
       );
       setPublication(result);
       setValue(toLocalInputValue(result.publishAt));
-      setError(null);
+      setFailure(null);
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotLoadWinners")));
+      setFailure({ cause, message: apiErrorText(cause, t, t("couldNotLoadWinners")), retry: load });
     }
   }, [challengeId, t]);
   useEffect(() => {
@@ -40,7 +44,7 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
   }, [load]);
   async function save() {
     setState("saving");
-    setError(null);
+    setFailure(null);
     try {
       const result = await api.put<Publication>(
         `/api/challenges/${challengeId}/winners/publication`,
@@ -49,13 +53,19 @@ export function WinnerPublication({ challengeId }: { challengeId: number }) {
       setPublication(result);
       setState("saved");
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveWinner")));
+      setFailure({ cause, message: apiErrorText(cause, t, t("couldNotSaveWinner")), retry: save });
       setState("error");
     }
   }
   return (
     <EditorSection title={t("projectWinnersPublishAt")}>
-      {error && <ContextualError message={error} onRetry={load} />}
+      {failure && (
+        <ContextualError
+          message={failure.message}
+          error={failure.cause}
+          onRetry={() => void failure.retry()}
+        />
+      )}
       {publication?.publishedAt ? (
         <p className="text-sm">{t("projectWinnersPublished")}</p>
       ) : (

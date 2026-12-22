@@ -78,6 +78,7 @@ export default function HelpdeskPage() {
           loading: open.loading || team.loading,
           error: open.error ?? team.error,
           stale: open.stale || team.stale,
+          staleError: open.staleError ?? team.staleError,
           refetch: () => {
             open.refetch();
             team.refetch();
@@ -87,7 +88,9 @@ export default function HelpdeskPage() {
   if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   const content = (
     <div className="space-y-4">
-      {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
+      {resource.stale ? (
+        <StaleDataNotice error={resource.staleError} onRetry={resource.refetch} />
+      ) : null}
       {resource.error ? <HelpdeskError error={resource.error} retry={resource.refetch} /> : null}
       {resource.loading ? (
         <RequestListLoading />

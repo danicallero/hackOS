@@ -8,6 +8,7 @@ import { JourneyCard } from "@/components/journey/journey-stage";
 import { type StepProps, useFormSubmit } from "@/components/onboarding/onboarding-steps";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { apiErrorText } from "@/lib/api-error-text";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
@@ -71,7 +72,11 @@ function DietarySummary() {
         {t("onboardingDietaryYours")}
       </h2>
       {dictionary.error && ids.length > 0 ? (
-        <ContextualError message={t("couldNotLoadDictionary")} onRetry={dictionary.reload} />
+        <ContextualError
+          message={apiErrorText(dictionary.error, t, t("couldNotLoadDictionary"))}
+          error={dictionary.error}
+          onRetry={dictionary.reload}
+        />
       ) : null}
       {ids.length === 0 && !notes && <p className="font-medium">{t("onboardingDietaryNone")}</p>}
       {names.length > 0 && (

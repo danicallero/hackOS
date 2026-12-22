@@ -160,7 +160,7 @@ export function VersionHistory({
     <VersionHistoryPanel
       entries={entries}
       loading={entries === null && !error}
-      error={error ? apiErrorText(error, t, t("couldNotLoadVersions")) : undefined}
+      error={error}
       onRetry={() => void refetch()}
       description={t("restoreChallengeVersionDesc")}
       restoreWarning={t("restoreChallengeUnsavedDesc")}

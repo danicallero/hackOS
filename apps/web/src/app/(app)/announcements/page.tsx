@@ -130,6 +130,7 @@ export default function AnnouncementsPage() {
     error,
     loading,
     stale,
+    staleError,
     refetch: load,
   } = useLiveQuery(
     async () => (await notificationsApi.listAnnouncements()).items,
@@ -243,7 +244,7 @@ export default function AnnouncementsPage() {
 
   return (
     <PageLayout width="workspace">
-      {stale && <StaleDataNotice onRetry={() => load()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => load()} />}
       <PageHeader
         title={t("announcements")}
         primaryAction={

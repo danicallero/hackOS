@@ -1,12 +1,22 @@
 import { WarningIcon } from "@phosphor-icons/react/dist/ssr/Warning";
 import { Button } from "@/components/ui/button";
+import { canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
 /**
  * H72: floats over the viewport so a background failure never moves the page; `inline` is for
  * documentation demos.
  */
-export function StaleDataNotice({ onRetry, inline }: { onRetry: () => void; inline?: boolean }) {
+export function StaleDataNotice({
+  error,
+  onRetry,
+  inline,
+}: {
+  /** Why the refresh failed. */
+  error: unknown;
+  onRetry: () => void;
+  inline?: boolean;
+}) {
   const { t } = useLocale();
   return (
     <div
@@ -19,9 +29,11 @@ export function StaleDataNotice({ onRetry, inline }: { onRetry: () => void; inli
     >
       <WarningIcon className="size-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 flex-1 text-pretty text-foreground">{t("staleDataNotice")}</span>
-      <Button type="button" variant="ghost" onClick={onRetry}>
-        {t("retry")}
-      </Button>
+      {canRetry(error) && (
+        <Button type="button" variant="ghost" onClick={onRetry}>
+          {t("retry")}
+        </Button>
+      )}
     </div>
   );
 }

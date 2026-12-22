@@ -6,7 +6,7 @@ import { ErrorNotice, OfflineNotice } from "@/components/status-notice";
 import { ApiError } from "@/lib/api";
 import { apiErrorCopy } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
-import { isOfflineError } from "@/lib/offline-error";
+import { isOfflineError, isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 
 function errorKey(error: Error) {
@@ -28,6 +28,7 @@ export function RequestFeedback({
   error?: Error | null;
   loading?: boolean;
   compact?: boolean;
+  /** Shown only when trying again can help (R038). */
   onRetry?: () => void;
   message?: string;
 }) {
@@ -58,19 +59,20 @@ export function RequestFeedback({
   }
 
   if (!error) return null;
+  const retry = isTransientError(error) ? onRetry : undefined;
 
   // #1367: the device is online but the server did not answer in time.
   if (error instanceof RequestTimeoutError) {
-    return <ErrorNotice message={t("apiError_client_read_timeout")} onRetry={onRetry} />;
+    return <ErrorNotice message={t("apiError_client_read_timeout")} onRetry={retry} />;
   }
 
   // No status means the device is offline, not the server.
-  if (isOfflineError(error)) return <OfflineNotice onReconnect={onRetry} />;
+  if (isOfflineError(error)) return <OfflineNotice onReconnect={retry} />;
 
   return (
     <ErrorNotice
       message={(error instanceof ApiError ? apiErrorCopy(error, t) : message) ?? t(errorKey(error))}
-      onRetry={onRetry}
+      onRetry={retry}
     />
   );
 }

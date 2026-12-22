@@ -840,7 +840,11 @@ export function ScheduleFormModal({
               icon={HandshakeIcon}
               label={t("scheduleSectionSponsorship")}
               value={sponsorshipSummary}
-              error={assignment.error ?? undefined}
+              error={
+                assignment.error
+                  ? apiErrorText(assignment.error, t, t("couldNotLoadAssignment"))
+                  : undefined
+              }
               onOpen={() => openSection("sponsorship")}
             />
             <SummaryRow

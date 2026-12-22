@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { isFromBuilder, type JudgingDemoForm, readJudgingDemoForm } from "@/lib/judging-demo-form";
 import { nativeProjects, type ProjectDefinition } from "@/lib/native-projects";
@@ -64,7 +64,8 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
       <PageState
         title={t("couldNotLoadProject")}
         description={apiErrorText(form.error, t, t("couldNotLoadProject"))}
-        onRetry={canRetry(form.error) ? form.reload : undefined}
+        error={form.error}
+        onRetry={form.reload}
       />
     );
   if (!form.data)

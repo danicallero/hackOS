@@ -7,7 +7,6 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { isTransientError } from "@/lib/offline-error";
 import { type ProjectInvite, projectMutation } from "@/lib/projects";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -70,12 +69,7 @@ export function ProjectInvitesScreen() {
       style={{ backgroundColor: colors.background }}
     >
       {answering !== null ? <RequestFeedback loading compact /> : null}
-      {error ? (
-        <RequestFeedback
-          error={error}
-          onRetry={isTransientError(error) ? () => void load() : undefined}
-        />
-      ) : null}
+      {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
       {invites === null && loading && !error ? <RequestFeedback loading /> : null}
       {invites?.length === 0 && !error && answering === null ? (
         <EmptyState bare icon="envelope" title={t("projectNoInvites")} />

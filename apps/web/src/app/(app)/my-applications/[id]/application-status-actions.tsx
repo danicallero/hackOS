@@ -124,7 +124,11 @@ export function ApplicationStatusActions({
         (actionError.action === "confirm" ||
           actionError.action === "decline" ||
           actionError.action === "withdraw") && (
-          <ContextualError message={actionError.message} onRetry={onRetry} />
+          <ContextualError
+            message={actionError.message}
+            error={actionError.cause}
+            onRetry={onRetry}
+          />
         )}
       {status === "rejected" && (
         <OutcomePanel

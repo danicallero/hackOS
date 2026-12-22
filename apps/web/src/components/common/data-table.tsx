@@ -256,10 +256,10 @@ export interface DataTableProps<T> {
     onClear: () => void;
     title?: string;
   };
-  /** `title` names what could not load; `cause` is the caught error or its localized reason. */
-  error?: { title: string; cause?: unknown; onRetry?: () => void };
+  /** `title` names what could not load; `cause` is the caught error, which decides Retry (R038). */
+  error?: { title: string; cause: unknown; onRetry?: () => void };
   /** Keeps the current rows available. */
-  mutationError?: { message: string; onRetry?: () => void };
+  mutationError?: { message: string; cause: unknown; onRetry?: () => void };
   className?: string;
   /** e.g. a min width so a fixed layout scrolls instead of squeezing flexible columns. */
   tableClassName?: string;
@@ -674,6 +674,7 @@ export function DataTable<T>({
         {mutationError && (
           <ContextualError
             message={mutationError.message}
+            error={mutationError.cause}
             onRetry={mutationError.onRetry}
             className="m-4"
           />

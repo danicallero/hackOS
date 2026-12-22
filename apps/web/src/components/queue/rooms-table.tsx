@@ -35,7 +35,7 @@ export function RoomsTable({
 }: {
   rooms: Room[];
   loading: boolean;
-  error: string | null;
+  error: unknown;
   onRetry: () => void;
   emptyTitle: string;
   emptyAction: React.ReactNode;

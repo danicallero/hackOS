@@ -29,7 +29,6 @@ import { useColorScheme } from "@/components/useColorScheme";
 import { ApiError, apiFetch } from "@/lib/api";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
-import { isTransientError } from "@/lib/offline-error";
 import { seedCompanies } from "@/lib/profile-seed";
 import { type ChallengeDetail, fetchChallengeDetail, type GalleryPage } from "@/lib/projects";
 import { useRead } from "@/lib/use-read";
@@ -204,10 +203,7 @@ export function ChallengeDetailScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: 16 }}
       >
-        <RequestFeedback
-          error={error}
-          onRetry={isTransientError(error) ? () => void load() : undefined}
-        />
+        <RequestFeedback error={error} onRetry={() => void load()} />
       </ScrollView>
     ) : challenge === undefined ? (
       <RequestFeedback loading />
@@ -313,12 +309,7 @@ export function ChallengeDetailScreen() {
               </View>
             </View>
             <View style={{ gap: 24, ...readable.content }}>
-              {error ? (
-                <RequestFeedback
-                  error={error}
-                  onRetry={isTransientError(error) ? () => void load() : undefined}
-                />
-              ) : null}
+              {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
               <ChallengeDetailBody challenge={challenge} onOpenProjects={openProjects} />
             </View>
           </Animated.ScrollView>

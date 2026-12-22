@@ -8,7 +8,6 @@ import { useListSearch } from "@/hooks/use-list-search";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type StaffScanRankingRow } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
-import { errorMessage } from "./model";
 
 /** H27 */
 export function StaffRanking() {
@@ -16,7 +15,7 @@ export function StaffRanking() {
   const search = useListSearch();
   const [rows, setRows] = useState<StaffScanRankingRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -25,11 +24,11 @@ export function StaffRanking() {
       const { items } = await logisticsApi.staffScanRanking();
       setRows(items);
     } catch (err) {
-      setError(errorMessage(err, t, t("couldNotLoadStatistics")));
+      setError(err);
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, []);
 
   useEffect(() => {
     void load();

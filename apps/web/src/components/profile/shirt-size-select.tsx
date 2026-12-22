@@ -12,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
 /** Strip it before sending. */
@@ -29,7 +30,13 @@ export function ShirtSizeSelect({
   const { sizes, error, reload } = useShirtSizes();
   return (
     <>
-      {error ? <ContextualError message={t("couldNotLoadDictionary")} onRetry={reload} /> : null}
+      {error ? (
+        <ContextualError
+          message={apiErrorText(error, t, t("couldNotLoadDictionary"))}
+          error={error}
+          onRetry={reload}
+        />
+      ) : null}
       <Select value={value} onValueChange={onValueChange}>
         <SelectTrigger className="w-full" {...triggerProps}>
           <SelectValue placeholder={t("notSet")} />

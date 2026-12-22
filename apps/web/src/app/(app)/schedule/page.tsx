@@ -105,7 +105,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
   const [items, setItems] = useState<PublicScheduleItem[] | null>(
     () => peekServerState<{ items: PublicScheduleItem[] }>(scheduleResource.key)?.items ?? null,
   );
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [query, setQuery] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [calendarRange, setCalendarRange] = useState<{ startsAt: string; endsAt: string } | null>(
@@ -148,7 +148,6 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
 
   const load = useScheduleLoader({
     canRead: true,
-    t,
     setItems,
     setError,
     setSelectedIds,

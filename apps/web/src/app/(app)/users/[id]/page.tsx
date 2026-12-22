@@ -38,7 +38,7 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { api, isNotFoundError } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText, retryAction } from "@/lib/api-error-text";
 import { apiAssetUrl } from "@/lib/directory";
 import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
@@ -176,6 +176,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
     error,
     loading,
     stale,
+    staleError,
     refetch,
   } = useLiveQuery(
     (signal) => api.get<UserDetail>(`/api/users/${userId}`, { signal }),
@@ -189,7 +190,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   useEffect(() => {
     if (!dictionaryError) return;
     showErrorToast(dictionaryError, t("couldNotLoadDictionary"), {
-      action: { label: t("retry"), onClick: reloadDictionary },
+      action: retryAction(dictionaryError, t, reloadDictionary),
     });
   }, [dictionaryError, reloadDictionary, t]);
   const load = useCallback(async () => refetch(), [refetch]);
@@ -206,6 +207,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
         art={failed ? "warning" : "lost"}
         title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
         description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
+        error={error}
         onRetry={failed ? () => void refetch() : undefined}
       />
     );
@@ -221,7 +223,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       backdrop={personBackdrop(userId, user.image)}
       header={
         <>
-          {stale && <StaleDataNotice onRetry={() => refetch()} />}
+          {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
           <ProfileHeader
             user={user}
             onPhotoChanged={load}
@@ -396,13 +398,13 @@ function DeskRecord({
   useEffect(() => {
     if (!deskError) return;
     showErrorToast(deskError, t("couldNotLoadUserProfile"), {
-      action: canRetry(deskError) ? { label: t("retry"), onClick: reloadDesk } : undefined,
+      action: retryAction(deskError, t, reloadDesk),
     });
   }, [deskError, reloadDesk, t]);
   useEffect(() => {
     if (!lookupError) return;
     showErrorToast(lookupError, t("userLookupFailed"), {
-      action: { label: t("retry"), onClick: reloadLookup },
+      action: retryAction(lookupError, t, reloadLookup),
     });
   }, [lookupError, reloadLookup, t]);
   const person = desk.data ?? lookup.data ?? timeline.data?.person ?? evidence.data?.person;

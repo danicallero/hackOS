@@ -3,24 +3,20 @@
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useCallback, useEffect } from "react";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import { apiErrorText } from "@/lib/api-error-text";
-import type { Translate } from "@/lib/i18n";
 import { scheduleResource } from "@/lib/list-resources";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
 import { revalidateServerState } from "@/lib/server-state";
 
 export function useScheduleLoader({
   canRead,
-  t,
   setItems,
   setError,
   setSelectedIds,
   setEditingItem,
 }: {
   canRead: boolean;
-  t: Translate;
   setItems: React.Dispatch<React.SetStateAction<PublicScheduleItem[] | null>>;
-  setError: React.Dispatch<React.SetStateAction<string | null>>;
+  setError: React.Dispatch<React.SetStateAction<unknown>>;
   setSelectedIds: React.Dispatch<React.SetStateAction<Set<number>>>;
   setEditingItem: React.Dispatch<React.SetStateAction<PublicScheduleItem | null>>;
 }) {
@@ -41,10 +37,10 @@ export function useScheduleLoader({
           }
         })
         .catch((err) => {
-          setError(apiErrorText(err, t, t("couldNotLoadSchedule")));
+          setError(err);
         });
     },
-    [t, setItems, setError, setSelectedIds, setEditingItem],
+    [setItems, setError, setSelectedIds, setEditingItem],
   );
 
   useEffect(() => {

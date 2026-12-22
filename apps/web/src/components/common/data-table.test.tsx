@@ -663,7 +663,7 @@ describe("DataTable accessibility and interactions", () => {
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
-        error={{ title: "Could not load people", onRetry: retry }}
+        error={{ title: "Could not load people", cause: new Error(), onRetry: retry }}
       />,
     );
 
@@ -685,7 +685,11 @@ describe("DataTable accessibility and interactions", () => {
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
-        mutationError={{ message: "Could not update selected rows", onRetry: retry }}
+        mutationError={{
+          message: "Could not update selected rows",
+          cause: new Error(),
+          onRetry: retry,
+        }}
       />,
     );
 
