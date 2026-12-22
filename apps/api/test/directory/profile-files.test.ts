@@ -2,6 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
+import { requestAnonymization } from "../exports/fixtures.js";
 import {
   asUser,
   createRole,
@@ -10,11 +11,6 @@ import {
   useTestApp,
 } from "../helpers.js";
 import { admitParticipant } from "../projects/fixtures.js";
-
-/**
- * #934/#935: account photo and CV in private object storage, plus the bio and
- * social links of the public profile. Runs against the real object store.
- */
 
 const VISIBLE = {
   directoryVisible: true,
@@ -57,7 +53,6 @@ async function person(name = "Ana", surname = "Pérez") {
   return id;
 }
 
-/** The reader saved `target` in their diary, as a badge scan would (#935). */
 async function savedByReader(target: number) {
   await pool.query(`INSERT INTO diary_entries (owner_id, target_user_id) VALUES ($1, $2)`, [
     reader,
@@ -144,7 +139,6 @@ describe("bio and social links (#935)", () => {
     const res = await putProfile(me, {
       ...VISIBLE,
       bio: "  Line one\r\nLine two  ",
-      // A typed GitHub address is dropped: that link comes from the linked account.
       socials: [
         { kind: "github", url: "github.com/someone-else" },
         { kind: "linkedin", url: "https://WWW.LinkedIn.com/in/ana" },
@@ -309,7 +303,6 @@ describe("profile CV (#935)", () => {
     expect(key).toMatch(new RegExp(`^profiles/${me}/cv/[0-9a-f]{32}\\.pdf$`));
     expect(await stored(key)).toBe(true);
 
-    // Not shared yet: hidden from readers, still downloadable by the owner.
     await putProfile(me, VISIBLE);
     await savedByReader(me);
     expect((await get(`/api/directory/${me}`, reader)).json().cvUrl).toBeNull();
@@ -331,7 +324,6 @@ describe("profile CV (#935)", () => {
       "filename*=UTF-8''Ana%20P%C3%A9rez%20CV.pdf",
     );
     expect(download.rawPayload.equals(PDF)).toBe(true);
-    // The web viewer reads the file name from a cross-origin blob fetch.
     const crossOrigin = await app.inject({
       method: "GET",
       url: `/api/directory/${me}/cv`,
@@ -339,8 +331,6 @@ describe("profile CV (#935)", () => {
     });
     expect(crossOrigin.headers["access-control-expose-headers"]).toContain("content-disposition");
 
-    // Readers who did not save the person (#935: the same 404 as a hidden
-    // profile), anonymous readers, or readers of a hidden profile.
     const participant = await person("Other", "Participant");
     expect((await get(`/api/directory/${me}/cv`, participant)).statusCode).toBe(404);
     expect((await get(`/api/directory/${me}/cv`)).statusCode).toBe(401);
@@ -381,7 +371,6 @@ describe("profile CV (#935)", () => {
           `SELECT after FROM audit_log WHERE action = 'public_profile.updated' ORDER BY id`,
         )
       ).rows.map((row) => row.after.changedFields);
-    // H53: replacing one's own CV is not an audit event; withdrawing a shared one is.
     expect(await cvAudits()).toEqual([]);
 
     await putProfile(me, { ...VISIBLE, shareCv: true });
@@ -403,7 +392,6 @@ describe("application CV (#935, H11)", () => {
     profile_cv: true,
   };
 
-  /** A form whose `cv` field is the profile CV, with one response per call. */
   async function applicationCv(
     userId: number,
     options: {
@@ -456,7 +444,6 @@ describe("application CV (#935, H11)", () => {
     expect(own.statusCode).toBe(200);
     expect(own.rawPayload.equals(PDF)).toBe(true);
 
-    // Sharing needs no upload; it remains the person's own choice.
     const shared = await putProfile(me, { ...VISIBLE, shareCv: true });
     expect(shared.statusCode).toBe(200);
     expect(shared.json().preview.cvUrl).toBe("/api/me/public-profile/cv");
@@ -488,7 +475,7 @@ describe("application CV (#935, H11)", () => {
     const me = await person();
     await applicationCv(me, { status: "draft" });
     await applicationCv(me, { filename: "cv.docx" });
-    // A file question that does not name a CV is never taken as one.
+    // #935
     await applicationCv(me, {
       template: [
         {
@@ -526,11 +513,9 @@ describe("application CV (#935, H11)", () => {
     });
     const profile = (await get("/api/me/public-profile", me)).json();
     expect(profile.cv).toMatchObject({ filename: "Mi cv.pdf", source: "application" });
-    // Read-only on the profile.
     const up = await upload("/api/me/public-profile/cv", me, PDF, "x.pdf", "application/pdf");
     expect(up.statusCode).toBe(409);
     expect((await remove("/api/me/public-profile/cv", me)).statusCode).toBe(409);
-    // A field keyed `cv_upload` matches too, and the marked field wins over a CV-named one.
     const other = await person("Eva", "Ruiz");
     await applicationCv(other, {
       template: [
@@ -576,8 +561,6 @@ describe("account photo (#934)", () => {
     expect(own.headers["cache-control"]).toBe("private, max-age=300");
     expect(own.rawPayload.equals(PNG)).toBe(true);
 
-    // A reader who saved the person sees it only while the profile is visible
-    // with the photo on (#935).
     expect((await get(image)).statusCode).toBe(401);
     await savedByReader(me);
     expect((await get(image, reader)).statusCode).toBe(404);
@@ -590,7 +573,6 @@ describe("account photo (#934)", () => {
     const participant = await person("Other", "Participant");
     expect((await get(image, participant)).statusCode).toBe(404);
 
-    // Staff who read users see it regardless of the public profile.
     await putProfile(me, VISIBLE);
     const staff = await createUserWithCapabilities([CAPABILITIES.USERS_READ]);
     expect((await get(image, staff)).statusCode).toBe(200);
@@ -666,7 +648,6 @@ describe("account photo (#934)", () => {
         .json()
         .people.find((entry: { userId: number }) => entry.userId === me).photoUrl;
 
-    // No public profile at all: staff still identify the person.
     expect(await rosterPhoto()).toBe(image);
     expect((await get(image, operator)).statusCode).toBe(200);
 
@@ -678,7 +659,6 @@ describe("account photo (#934)", () => {
     expect(await rosterPhoto()).toBe(image);
     expect((await get(image, operator)).statusCode).toBe(200);
 
-    // The switch still hides it from attendees without a staff capability.
     const attendee = await person();
     expect((await get(image, attendee)).statusCode).toBe(404);
   });
@@ -720,7 +700,6 @@ describe("account photo (#934)", () => {
     expect(removed.json()).toEqual({ image: null });
     expect(await stored(current)).toBe(false);
     expect((await get(second.json().image, me)).statusCode).toBe(404);
-    // H53: a person's own photo changes are not audit events (staff changes are).
     const { rows } = await pool.query(
       `SELECT action FROM audit_log WHERE entity_type = 'user' AND entity_id = $1 ORDER BY id`,
       [String(me)],
@@ -780,7 +759,6 @@ describe("staff photo management (#934, H8)", () => {
       (await upload("/api/users/999999/photo", staff, PNG, "a.png", "image/png")).statusCode,
     ).toBe(404);
 
-    // An ordinary operator cannot see synthetic review accounts (H8 fixture scope).
     const fixture = await person("Test", "Account");
     await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [fixture]);
     expect(
@@ -823,21 +801,7 @@ describe("account removal and export (H54)", () => {
       cv_filename: "cv.pdf",
     });
 
-    // Operational history forces anonymization, which keeps no users row identity.
-    await pool.query(`UPDATE users SET badge_id = 'B-FILES-ANON' WHERE id = $1`, [me]);
-    await pool.query(
-      `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-FILES-ANON', $2)`,
-      [me, admin],
-    );
-    const created = await app.inject({
-      method: "POST",
-      url: "/api/exports/requests",
-      headers: asUser(admin),
-      payload: { subjectUserId: me, type: "deletion" },
-    });
-    expect(created.statusCode).toBe(201);
-    const { processDataSubjectRequest } = await import("../../src/modules/exports/worker.js");
-    await processDataSubjectRequest(created.json().id);
+    await requestAnonymization(app, admin, me);
     expect(await stored(photo)).toBe(false);
     expect(await stored(cv)).toBe(false);
     const { rows } = await pool.query(`SELECT photo_key FROM users WHERE id = $1`, [me]);
@@ -922,7 +886,6 @@ describe("user-management moderation (#935)", () => {
     const edited = await staffPut(staff, me, body, "moderate-1");
     expect(edited.statusCode).toBe(200);
     expect(edited.json()).toMatchObject({ directoryVisible: false, headline: null, bio: null });
-    // A retry with the same key replays the response and writes nothing new.
     const replay = await staffPut(staff, me, body, "moderate-1");
     expect(replay.json()).toEqual(edited.json());
     const { rows } = await pool.query(
@@ -940,7 +903,6 @@ describe("user-management moderation (#935)", () => {
     ]);
     expect(JSON.stringify(rows)).not.toContain("Rude");
 
-    // Sharing is the person's own consent: staff can never turn it on.
     const optIn = await staffPut(staff, me, VISIBLE);
     expect(optIn.statusCode).toBe(409);
     expect(optIn.json().error.code).toBe("profile_consent_required");
@@ -1039,7 +1001,6 @@ describe("helper profile files for help desk readers (H61, H63)", () => {
       (await upload("/api/me/public-profile/cv", me, PDF, "cv.pdf", "application/pdf")).statusCode,
     ).toBe(200);
     expect((await upload("/api/me/photo", me, PNG, "me.png", "image/png")).statusCode).toBe(200);
-    // Hidden from badge scans: helper publication alone is the consent.
     const saved = await putProfile(me, {
       ...VISIBLE,
       directoryVisible: false,

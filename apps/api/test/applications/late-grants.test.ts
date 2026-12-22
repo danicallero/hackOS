@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication } from "./fixtures.js";
 
-/** H10/H12: late submission permits for existing accounts. */
+/** H10/H12 */
 
 const getApp = useTestApp();
 let decider: number;

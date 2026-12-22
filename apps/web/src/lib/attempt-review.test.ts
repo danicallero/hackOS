@@ -19,10 +19,8 @@ describe("attempt review shared rules (H36, H46)", () => {
     // a falsy check here would wrongly block a legitimate submit.
     expect(requiredUnanswered(panel, { score: 0, tags: ["a"], ship: false })).toBe(0);
 
-    // An empty multi_choice array is still unanswered.
     expect(requiredUnanswered(panel, { score: 5, tags: [], ship: true })).toBe(1);
 
-    // Empty string is unanswered; optional questions never count.
     expect(requiredUnanswered(panel, { score: 5, tags: ["a"], ship: true, notes_free: "" })).toBe(
       0,
     );
@@ -40,8 +38,7 @@ describe("attempt review shared rules (H36, H46)", () => {
     expect(changedFieldLabel("notes", panel, t, "en")).toBe("notesLabel");
     expect(changedFieldLabel("status", panel, t, "en")).toBe("evaluationStateLabel");
 
-    // A question dropped from the panel since the version was written must not
-    // leak its raw storage key into the history.
+    // A removed question must not leak its storage key into the history.
     expect(changedFieldLabel("scores.removed_question", panel, t, "en")).toBe("scoring");
     expect(changedFieldLabel("scores.removed_question", panel, t, "en")).not.toContain("removed");
   });

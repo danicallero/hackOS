@@ -10,11 +10,11 @@ export interface SegmentedControlProps {
   selectedIndex: number;
   onChange: (index: number) => void;
   label: string;
-  /** Fixed appearance, for a control over a surface that is dark in both. */
+  /** For a surface dark in both appearances. */
   appearance?: "dark";
 }
 
-/** Cross-platform fallback; iOS resolves segmented-control.ios.tsx instead. */
+/** iOS resolves segmented-control.ios.tsx instead. */
 export function SegmentedControl({
   values,
   selectedIndex,

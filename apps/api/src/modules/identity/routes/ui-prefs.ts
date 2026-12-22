@@ -3,17 +3,10 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../../db/pool.js";
 import { requireAuth } from "../../../lib/capabilities.js";
-import { UnauthorizedError } from "../../../lib/errors.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { UnauthorizedError } from "../../../runtime/errors.js";
 
-/**
- * Generic per-account UI preference store (H59), namespaced by view — e.g.
- * `scheduleTable` holds the schedule management table's column
- * visibility/order. A thin merge-patch over one jsonb column rather than a
- * dedicated table per view; the browser also keeps a localStorage copy for
- * instant reads, this is what makes a preference follow the account across
- * devices. Not a sensitive mutation (own cosmetic prefs only) — no audit.
- */
+/** H59: own cosmetic preferences, so no audit. */
 
 function actor(userId: number | null): number {
   if (userId == null) throw new UnauthorizedError();

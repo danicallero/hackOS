@@ -5,7 +5,6 @@ import { assertFixtureQueueScopes } from "../../lib/fixture-queue-scope.js";
 type Resource = "room" | "entry" | "queueGroup" | "challenge" | "repo";
 type Target = { resource: Resource; id: number };
 
-/** Route families whose ids name queue, project or challenge data. */
 const BOUNDED_PREFIXES = ["/api/queue/", "/api/repos/", "/api/challenges/", "/api/projects/"];
 
 const FIELD_RESOURCE: Record<string, Resource> = {
@@ -23,7 +22,6 @@ const LIST_RESOURCE: Record<string, Resource> = {
   repoIds: "repo",
 };
 
-/** `/api/<family>/:id` routes name their resource by the family. */
 function idResource(url: string): Resource | null {
   if (url.startsWith("/api/repos/:id") || url.startsWith("/api/projects/:id")) return "repo";
   if (url.startsWith("/api/challenges/:id")) return "challenge";
@@ -66,15 +64,9 @@ function targetsOf(req: FastifyRequest, url: string): Target[] {
 }
 
 /**
- * Central synthetic-data boundary for every queue, project and challenge route.
- *
- * Each route already scopes its own reads and writes; this guard is the single
- * check that does not depend on that. Before a handler runs (and before body
- * validation, so an incomplete body cannot hide a mismatch) every id the
- * request names, in its path, query or body, must sit on the caller's side of
- * the fixture marker: a synthetic account reaches only fixture data and an
- * ordinary account never reaches fixture data (404). Ids of rows that do not
- * exist pass for ordinary accounts, whose handler answers 404 itself.
+ * H18, H54: the one fixture check that does not depend on each route scoping itself. It
+ * runs before body validation so an incomplete body cannot hide a mismatch. Unknown ids
+ * pass for ordinary accounts, whose handler answers 404 itself.
  */
 export function registerFixtureBoundaryGuard(app: FastifyInstance): void {
   app.addHook("preValidation", async (req) => {

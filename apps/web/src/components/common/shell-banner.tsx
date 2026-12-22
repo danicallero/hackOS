@@ -1,0 +1,33 @@
+import { cn } from "@/lib/utils";
+
+/** Stacks above a hero's tint, which runs up behind it to the window top. */
+export function ShellBanner({
+  tone,
+  icon,
+  action,
+  className,
+  children,
+}: {
+  tone: "warning" | "info";
+  icon: React.ReactNode;
+  action: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div data-shell-notice className="relative z-raised px-4 pt-2 md:px-8">
+      <div
+        role="status"
+        className={cn(
+          "flex w-full max-w-(--page-width-content) items-center gap-2 rounded-frame border px-3 py-1.5 text-xs md:gap-3 md:px-4 md:py-2 md:text-sm",
+          tone === "warning" ? "border-warning/40 bg-warning/10" : "border-border bg-card",
+          className,
+        )}
+      >
+        {icon}
+        <p className="text-foreground min-w-0 flex-1">{children}</p>
+        <div className="shrink-0">{action}</div>
+      </div>
+    </div>
+  );
+}

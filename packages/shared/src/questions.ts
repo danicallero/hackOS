@@ -1,24 +1,8 @@
 import { z } from "zod";
 
 /**
- * Typed question catalog shared by the judging panel builder (H44) and,
- * going forward, any dynamic form the client renders from JSONB. A panel /
- * form is an ordered array of questions; a judge's / applicant's answers are
- * an object keyed by `question.key`.
- *
- * Kinds:
- *   scale         — integer slider, default 0..10 (configurable per question)
- *   integer       — whole number input
- *   float         — decimal number input
- *   boolean       — yes / no
- *   single_choice — pick exactly one option (radio / multiple choice)
- *   multi_choice  — pick zero or more options (checkboxes)
- *   short_text    — one-line free text
- *   long_text     — multi-line free text
- *
- * i18n labels carry en/es/gl per plan/07 §2. Every question can be marked
- * `required`, which is enforced only when a response is *submitted* (drafts
- * stay lenient) — see `validateAnswers`.
+ * Questions are keyed by `question.key`. `required` is enforced only on submit;
+ * drafts stay lenient (see `validateAnswers`). H44.
  */
 
 export const QUESTION_KINDS = [
@@ -101,7 +85,6 @@ export const questionSchema = z.discriminatedUnion("kind", [
 ]);
 export type Question = z.infer<typeof questionSchema>;
 
-/** A whole panel / form: ordered questions with unique keys and valid scales. */
 export const questionnaireSchema = z.array(questionSchema).superRefine((questions, ctx) => {
   const seen = new Set<string>();
   questions.forEach((q, i) => {

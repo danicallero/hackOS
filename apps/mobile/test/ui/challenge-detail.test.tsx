@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react-native";
+import { screen, waitFor } from "@testing-library/react-native";
 
 jest.mock("expo-router", () => ({
   Link: require("./mock-link").makeLink(() => undefined),
@@ -19,7 +19,16 @@ jest.mock("@/components/floating-title", () => ({
     shown: false,
   }),
 }));
-jest.mock("@/lib/api", () => ({ apiFetch: jest.fn(() => Promise.resolve({ total: 0 })) }));
+jest.mock("@/lib/api", () => {
+  class ApiError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  }
+  return { ApiError, apiFetch: jest.fn(() => Promise.resolve({ total: 0 })) };
+});
 jest.mock("@/lib/use-stream-refresh", () => ({ useStreamRefresh: () => {} }));
 jest.mock("@/lib/projects", () => ({
   fetchChallengeDetail: jest.fn(() =>
@@ -36,6 +45,7 @@ jest.mock("@/lib/projects", () => ({
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 
 import { ChallengeDetailScreen } from "@/components/challenge-detail";
+import { ApiError, apiFetch } from "@/lib/api";
 import { renderMobile } from "./render";
 
 describe("challenge detail (H45)", () => {
@@ -47,5 +57,14 @@ describe("challenge detail (H45)", () => {
     expect(screen.getByText("Build something others can reuse.")).toBeTruthy();
     expect(screen.getByText("Reuse and clarity")).toBeTruthy();
     expect(screen.getByText("A trophy")).toBeTruthy();
+  });
+
+  it("shows no error while the gallery is closed to the reader (H18)", async () => {
+    jest.mocked(apiFetch).mockRejectedValueOnce(new ApiError("gallery closed", 403));
+    await renderMobile(<ChallengeDetailScreen />);
+    await screen.findByText("Open source challenge");
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/retry/i)).toBeNull();
   });
 });

@@ -7,10 +7,9 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { Spinner } from "@/components/common/spinner";
+import { LoadFailure } from "@/components/common/load-failure";
 import type { PublicEvent } from "@/components/public/public-types";
 import {
   deriveViewerScheduleSegments,
@@ -28,7 +27,9 @@ import {
   matchesScheduleKindFilter,
 } from "@/components/public/schedule-kind-filter";
 import { ScheduleTimeline } from "@/components/public/schedule-timeline";
+import { Spinner } from "@/components/ui/spinner";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useRsvps } from "@/hooks/use-rsvps";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -38,11 +39,8 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
 
 /**
- * The public schedule combines the event and activity reads required by H47.
- * Each read has its own retryable failure state so a rejected request cannot
- * leave the public page in an infinite loading state. `/timetable` is the one
- * route for signed-in and signed-out viewers; its title lives in the Home
- * layout. Search and categorical filters are owned here so both shells share controls.
+ * H47. Each read fails and retries on its own, so a rejected request cannot leave the page loading
+ * forever.
  */
 export function PublicScheduleView() {
   const { t, language } = useLocale();
@@ -52,19 +50,15 @@ export function PublicScheduleView() {
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
-  // The viewer's own audience filter (H59 follow-up) — options are exactly
-  // the segments actually present in what this caller received, never a
-  // static list, so it's always as permissive (and no more) as their real
-  // access. See schedule-audience-filter.tsx.
+  const loadError = eventError ?? scheduleError;
+  // H59 follow-up: options come from what this caller received, never a static list.
   const [segmentFilter, setSegmentFilter] = useState<Set<ViewerScheduleSegment>>(new Set());
-  // Companion filter by activity kind (talk/workshop/meal/…) — independent of
-  // the audience filter above, so a viewer can combine "just mentor items"
-  // with "just workshops" instead of picking one axis.
+  // Independent of the audience filter, so the two combine.
   const [search, setSearch] = useState("");
   const [locations, setLocations] = useState<string[]>([]);
   const [companyFilter, setCompanyFilter] = useState<Set<string>>(new Set());
   const [kindFilter, setKindFilter] = useState<Set<ActivityKind>>(new Set());
-  // The signed-in attendee's own answers (RSVP), so what they said they will attend is one filter away.
+  // The signed-in attendee's own RSVP answers.
   const { me } = useSessionContext();
   const rsvps = useRsvps(me?.hasEventAccess ? me.id : null);
   const answers = useMemo(
@@ -90,9 +84,7 @@ export function PublicScheduleView() {
     setScheduleError(null);
     try {
       const { items } = await logisticsApi.viewerSchedule();
-      // Resolve each item's title/description into the viewer's language here
-      // (H50 extension) so ScheduleTimeline and everything downstream can
-      // keep reading plain item.title/item.description unchanged.
+      // H50: resolved here so everything downstream keeps reading plain title/description.
       setItems(items.map((item) => ({ ...item, ...resolveScheduleText(item, language) })));
     } catch (error) {
       setScheduleError(apiErrorText(error, t, t("couldNotLoadSchedule")));
@@ -101,8 +93,6 @@ export function PublicScheduleView() {
     }
   }, [t, language]);
 
-  // Fetch event and schedule on mount or language change; callbacks manage independent
-  // error/loading states for decoupled failure recovery, making setState expected here.
   useEffect(() => {
     void Promise.all([loadEvent(), loadSchedule()]);
   }, [loadEvent, loadSchedule]);
@@ -129,6 +119,18 @@ export function PublicScheduleView() {
       ) ?? null,
     [items, segmentFilter, kindFilter, companyFilter, attendanceFilter, answers, locations, search],
   );
+  // H47, H55: answering under "going" keeps the activity until the filters change.
+  const held = useHeldList(displayedItems ?? [], (item) => item.id, {
+    scope: JSON.stringify([
+      [...segmentFilter],
+      [...kindFilter],
+      [...companyFilter],
+      [...attendanceFilter],
+      locations,
+      search,
+    ]),
+    source: items ?? [],
+  });
   const answered = [...answers.values()].some((answer) => answer === "yes" || answer === "unsure");
   const filters: FilterDefinition[] = [
     ...(answered
@@ -220,23 +222,19 @@ export function PublicScheduleView() {
           <Spinner className="size-6" />
           <span className="sr-only">{t("loading")}</span>
         </div>
-      ) : eventError || scheduleError ? (
-        <div className="space-y-4">
-          {eventError && <ContextualError message={eventError} onRetry={() => void loadEvent()} />}
-          {scheduleError && (
-            <ContextualError message={scheduleError} onRetry={() => void loadSchedule()} />
-          )}
-        </div>
+      ) : loadError ? (
+        <LoadFailure
+          title={t("couldNotLoadSchedule")}
+          error={loadError}
+          onRetry={() => {
+            if (eventError) void loadEvent();
+            if (scheduleError) void loadSchedule();
+          }}
+        />
       ) : (
         event &&
         displayedItems && (
-          /* showResponsible is safe unconditionally: the API only ever
-             includes contactNote/owners for callers entitled to see them
-             (staff, or a sponsor rep on their own sponsor-tagged items) —
-             this page reuses that same /api/public/activities payload for
-             /timetable for every viewer, so a sponsor rep landing here
-             (the "schedule" nav item has no sponsor gate) still sees the
-             contact info the API already sent. */
+          /* The API only includes contactNote/owners for callers entitled to them, so showResponsible needs no gate. */
           <ScheduleTimeline
             renderToolbar={(controls) => (
               <ListToolbar
@@ -251,12 +249,12 @@ export function PublicScheduleView() {
               />
             )}
             rangeItems={items ?? undefined}
-            items={displayedItems}
+            items={held.items}
             timezone={event.timezone}
             eventStartsAt={event.eventStartsAt ?? event.hackingStartsAt}
             showResponsible
             emptyTitle={
-              items && items.length > 0 && displayedItems.length === 0
+              items && items.length > 0 && held.items.length === 0
                 ? t("scheduleFilterNoMatches")
                 : undefined
             }

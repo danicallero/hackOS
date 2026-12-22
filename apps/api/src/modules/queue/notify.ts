@@ -1,20 +1,18 @@
+import { randomUUID } from "node:crypto";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { type LocalizedRoom, resolveRoom } from "@hackos/shared/localized-text";
 import type { Job } from "bullmq";
 import type { Queryable } from "../../db/pool.js";
 import { pool } from "../../db/pool.js";
-import { observeParticipantInvalidation } from "../../lib/metrics.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { broadcast } from "../../lib/sse.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
+import { observeParticipantInvalidation } from "../../runtime/metrics.js";
 import { notifyMany, QUEUE_STAFF_CATEGORY } from "../notifications/service.js";
+import { normalizeLanguage } from "../notifications/templates.js";
 import { broadcastQueueEventWithMarker, queueFixtureMarker } from "./broadcast.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 
-/**
- * Team members for a repo. `submissions` is the normal source; the
- * primary-email fallback resolves accepted invitations while membership rows
- * are being repaired.
- */
 export async function repoMemberIds(
   client: Queryable,
   repoId: number,
@@ -31,11 +29,19 @@ export async function repoMemberIds(
   return rows.map((r: { user_id: number }) => r.user_id);
 }
 
-/** Shared context (challenge/team names + member id-to-name map) every notifyTeam* helper needs. */
+export interface NotifiedPerson {
+  name: string | null;
+  language: string | null;
+}
+
+/** H50: a notification names the room in its reader's language. */
+export const roomFor = (room: LocalizedRoom, person: { language: string | null } | undefined) =>
+  resolveRoom(room, normalizeLanguage(person?.language));
+
 async function loadNotifyContext(
   client: Queryable,
   params: { challengeId: number; repoId: number; memberIds: number[] },
-): Promise<{ challengeName: string; teamName: string; nameById: Map<number, string | null> }> {
+): Promise<{ challengeName: string; teamName: string; people: Map<number, NotifiedPerson> }> {
   const { rows: ctxRows } = await client.query(
     `SELECT c.title AS challenge_name, r.name AS team_name FROM challenges c, repos r
       WHERE c.id = $1 AND r.id = $2`,
@@ -45,16 +51,16 @@ async function loadNotifyContext(
   const teamName: string = ctxRows[0]?.team_name ?? "";
 
   const { rows: userRows } = await client.query(
-    `SELECT id, name FROM users
+    `SELECT id, name, language FROM users
       WHERE id = ANY($1)
         AND account_state = 'active' AND anonymized_at IS NULL`,
     [params.memberIds],
   );
-  const nameById = new Map<number, string | null>(
-    userRows.map((u: { id: number; name: string | null }) => [u.id, u.name]),
+  const people = new Map<number, NotifiedPerson>(
+    userRows.map((u: NotifiedPerson & { id: number }) => [u.id, u]),
   );
 
-  return { challengeName, teamName, nameById };
+  return { challengeName, teamName, people };
 }
 
 type QueueNotificationEntry = {
@@ -102,9 +108,8 @@ return #ids
 const mergeParticipantInvalidationClients = new WeakSet<object>();
 
 /**
- * Merge topology challenge ids in Redis, rather than read/replace-writing the
- * BullMQ job hash. Queue workers run in multiple processes, so a pair of
- * concurrent `Job.updateData` calls can otherwise lose one side of the union.
+ * Merged inside Redis because queue workers run in several processes and concurrent
+ * `Job.updateData` calls can lose one side of the union.
  */
 async function mergeDurableChallengeIds(
   queue: ReturnType<typeof getQueue>,
@@ -126,11 +131,8 @@ async function mergeDurableChallengeIds(
 }
 
 /**
- * Notifications are invoked from the transition transaction, but their
- * inputs are plain ids/labels and can become stale when a helper is called
- * directly or reused by a future worker. Re-read and lock the entry before
- * emitting any participant-facing side effect so a call/pre-call can never
- * describe a row that has already moved on.
+ * Inputs can be stale for direct or deferred callers, so the entry is re-read and locked:
+ * a call or pre-call must never describe a row that has moved on.
  */
 async function lockNotificationEntry(
   client: Queryable,
@@ -159,14 +161,7 @@ async function lockNotificationEntry(
   return entry;
 }
 
-/**
- * H29/H38: "ve a esperar a la sala X". Goes through the generic notify()
- * module (H51/H53) so a call reaches the recipient's inbox AND every other
- * configured channel (email/push), not just push — `queue` is a mandatory
- * category so every requested channel is enqueued regardless of preference.
- * Also broadcasts on the member's personal SSE topic so an open participant
- * view updates live.
- */
+/** H29, H38: `queue` is a mandatory category, so preferences cannot silence a call. */
 export async function notifyTeamCalled(client: Queryable, params: TeamCalledParams): Promise<void> {
   const publish = await prepareTeamCalled(client, params);
   await publish();
@@ -177,19 +172,15 @@ type TeamCalledParams = {
   challengeId: number;
   repoId: number;
   roomId: number;
-  roomName: string;
-  roomLocation?: string | null;
-  /** Marker already verified in the caller's transaction; skips the entry-graph lookup. */
+  room: LocalizedRoom;
+  /** Marker already verified in the caller's transaction. */
   fixtureMarker?: boolean;
 };
 
 /**
- * Transactional half of {@link notifyTeamCalled}: validates the entry and
- * enqueues the inbox/push rows on the caller's client. The realtime half
- * (member SSE, Live Activity kick, operator echo) is returned as a thunk the
- * caller runs AFTER its transaction commits, so a slow Valkey/BullMQ never
- * holds the entry/room locks and a client never refetches an uncommitted
- * state (H29, H38).
+ * H29, H38: enqueues on the caller's client and returns the realtime half as a thunk to run
+ * after commit, so a slow Valkey/BullMQ never holds locks and clients never refetch
+ * uncommitted state.
  */
 export async function prepareTeamCalled(
   client: Queryable,
@@ -205,16 +196,14 @@ export async function prepareTeamCalled(
   const memberIds = await repoMemberIds(client, params.repoId, fixtureMarker);
   if (memberIds.length === 0) return nothing;
 
-  const { challengeName, teamName, nameById } = await loadNotifyContext(client, {
+  const { challengeName, teamName, people } = await loadNotifyContext(client, {
     challengeId: params.challengeId,
     repoId: params.repoId,
     memberIds,
   });
-  // H29: same opt-in staff push used by notify-enter (queue.staff), so
-  // operators with a backgrounded app still get a device notification the
-  // moment a team is called, not just the live SSE echo.
+  // H29: opt-in staff push (queue.staff) reaches operators with a backgrounded app.
   const { rows: staffRows } = await client.query(
-    `SELECT DISTINCT np.user_id
+    `SELECT DISTINCT np.user_id, u.language
        FROM notification_preferences np
        JOIN users u ON u.id = np.user_id
       WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
@@ -227,27 +216,25 @@ export async function prepareTeamCalled(
     entryId: params.entryId,
     challengeId: params.challengeId,
     roomId: params.roomId,
-    roomName: params.roomName,
-    roomLocation: params.roomLocation ?? null,
   };
-  // One set-based insert for team members and staff: same rows, one round trip.
   await notifyMany(client, [
-    ...memberIds.map((userId) => ({
-      userId,
-      category: "queue",
-      payload: {
-        ...payload,
-        template: "queue.called",
-        vars: {
-          name: nameById.get(userId) ?? "",
-          teamName,
-          challengeName,
-          roomName: params.roomName,
+    ...memberIds.map((userId) => {
+      const person = people.get(userId);
+      const room = roomFor(params.room, person);
+      return {
+        userId,
+        category: "queue",
+        payload: {
+          ...payload,
+          roomName: room.name,
+          roomLocation: room.location,
+          template: "queue.called",
+          vars: { name: person?.name ?? "", teamName, challengeName, roomName: room.name },
         },
-      },
-      fixtureMarker,
-    })),
-    ...(staffRows as { user_id: number }[]).map((row) => ({
+        fixtureMarker,
+      };
+    }),
+    ...(staffRows as { user_id: number; language: string | null }[]).map((row) => ({
       userId: row.user_id,
       category: QUEUE_STAFF_CATEGORY,
       channels: ["push" as const],
@@ -255,31 +242,34 @@ export async function prepareTeamCalled(
         entryId: params.entryId,
         roomId: params.roomId,
         template: "queue.staff.called",
-        vars: { teamName, challengeName, roomName: params.roomName },
+        vars: { teamName, challengeName, roomName: roomFor(params.room, row).name },
       },
       fixtureMarker,
     })),
   ]);
 
+  const eventPayload = {
+    ...payload,
+    roomName: params.room.name,
+    roomNameI18n: params.room.name_i18n ?? null,
+    roomLocation: params.room.location ?? null,
+  };
   return async () => {
     await Promise.all([
       ...memberIds.map((userId) =>
-        broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_QUEUE_CALLED, payload),
+        broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_QUEUE_CALLED, eventPayload),
       ),
-      // #966: push the "go to room" Live Activity update without waiting for
-      // the worker's next repetition.
+      // #966
       requestLiveActivitySync(),
-      // Operator-facing echo on the shared queue topic, carrying the team name
-      // so the queue-ops screen can hint "team X should arrive at room Y".
       broadcastQueueEventWithMarker(fixtureMarker, EVENTS.QUEUE_TEAM_CALLED, {
-        ...payload,
+        ...eventPayload,
         teamName,
       }),
     ]);
   };
 }
 
-/** One team's pre-call warning, as claimed by the pump (H38). */
+/** H38 */
 export type PreCallNotification = {
   entryId: number;
   challengeId: number;
@@ -288,11 +278,8 @@ export type PreCallNotification = {
 };
 
 /**
- * H38 pre-aviso for every team the pump claimed in one queue group: one
- * member lookup, one context lookup and one `notifyMany` for the whole batch.
- * The caller already holds the group/entry locks and has just claimed these
- * waiting entries, so no per-entry re-lock is needed. Returns the member SSE
- * push as a thunk to run AFTER the transaction commits.
+ * H38. The caller holds the locks and has just claimed these entries. Returns the SSE
+ * push as a thunk to run after commit.
  */
 export async function prepareTeamPreCalls(
   client: Queryable,
@@ -302,8 +289,7 @@ export async function prepareTeamPreCalls(
   const nothing = async () => {};
   let teams = requested;
   if (teams.length === 0) return nothing;
-  // Never describe a row that has already moved on: only entries still
-  // waiting with their warning marker set may produce a notification.
+  // Never notify for a row that is no longer waiting with its warning marker.
   const { rows: liveRows } = await client.query<{
     id: number;
     challenge_id: number;
@@ -383,8 +369,7 @@ export async function prepareTeamPreCalls(
       };
     }),
   );
-  // "queue" is the mandatory category, so every configured channel fires
-  // regardless of preference (same contract as queue.called).
+  // "queue" is the mandatory category: preferences cannot silence it.
   await notifyMany(client, items);
   return async () => {
     await Promise.all(
@@ -395,12 +380,7 @@ export async function prepareTeamPreCalls(
   };
 }
 
-/**
- * The challenge's current queue group. A challenge may have been deleted from
- * its old group while that group still serves sibling challenges: if the
- * explicit group id still has members, publish that group's refresh; an
- * empty/deleted stale id has no safe recipient set and must be dropped.
- */
+/** A stale or emptied group id has no safe recipient set and is dropped. */
 async function resolveInvalidationGroupId(
   db: Queryable,
   challengeId: number,
@@ -426,9 +406,8 @@ async function resolveInvalidationGroupId(
 }
 
 /**
- * Signal only the participants whose own H38 read model can have changed.
- * The event intentionally carries just the challenge id; clients refetch the
- * authenticated read model instead of receiving another team's queue data.
+ * H38: the event carries only the challenge id; clients refetch their own read model
+ * instead of receiving other teams' data.
  */
 export async function notifyChallengeQueueChanged(
   client: Queryable,
@@ -437,8 +416,7 @@ export async function notifyChallengeQueueChanged(
   relatedChallengeIds: readonly number[] = [],
   resolvedGroupHint?: number | null,
 ): Promise<"queued" | "coalesced" | "dropped"> {
-  // #966 (H38): the same change can start, move or end a queue Live
-  // Activity; the debounced kick runs the worker without waiting 20 s.
+  // #966, H38
   await requestLiveActivitySync();
   const queue = getQueue(QUEUE_PARTICIPANT_INVALIDATIONS);
   let queueGroupId: number | null = null;
@@ -448,9 +426,8 @@ export async function notifyChallengeQueueChanged(
         ? await resolveInvalidationGroupId(client, challengeId, requestedGroupId)
         : resolvedGroupHint;
   } catch (err) {
-    // Participant refresh is best effort. If the post-commit lookup is
-    // unavailable, retain the old challenge-scoped debounce key instead of
-    // turning a completed queue transition into a request failure.
+    // The transition has already committed, so a failed lookup falls back to the
+    // challenge-scoped debounce key instead of failing the request.
     console.error(`[queue] unable to resolve invalidation group for challenge ${challengeId}`, err);
   }
   const jobId = queueGroupId == null ? `challenge-${challengeId}` : `group-${queueGroupId}`;
@@ -458,24 +435,18 @@ export async function notifyChallengeQueueChanged(
     requestedGroupId == null
       ? []
       : [...new Set([challengeId, ...relatedChallengeIds].filter(Number.isFinite))];
-  const locallyCoalesced = participantInvalidationJobsInFlight.has(jobId);
-  participantInvalidationJobsInFlight.add(jobId);
+  const token = randomUUID();
   try {
-    // The lookup is only telemetry; the jobId remains the correctness
-    // mechanism. A concurrent caller may win between getJob() and add(), but
-    // that race affects the counter only, never the single-job invariant.
-    const existing = locallyCoalesced || Boolean(await queue.getJob(jobId));
     await queue.add(
       "challenge-changed",
       {
         challengeId,
+        token,
         ...(queueGroupId == null ? {} : { queueGroupId }),
         ...(topologyChallengeIds.length > 1 ? { challengeIds: topologyChallengeIds } : {}),
       },
       {
-        // H38 (#544): one delayed job per queue group is the debounce window.
-        // Repeated transitions during a burst reuse this job instead of making
-        // every participant refetch once per transition.
+        // H38, #544: one delayed job per queue group is the debounce window.
         jobId,
         delay: 250,
         removeOnComplete: true,
@@ -483,33 +454,26 @@ export async function notifyChallengeQueueChanged(
       },
     );
     if (topologyChallengeIds.length > 1) {
-      // BullMQ returns the existing job when a duplicate jobId is added. An
-      // ordinary queue transition may therefore already have created this
-      // group's debounce job before a topology mutation contributes an
-      // orphaned/source-side challenge. Merge the snapshot into that durable
-      // job atomically or the later worker would fan out only the first
-      // payload. The script is a single Redis operation across API replicas.
+      // BullMQ ignores the data of a duplicate jobId, so a topology snapshot must be merged
+      // into the existing job or the worker would fan out only the first payload.
       await mergeDurableChallengeIds(queue, jobId, topologyChallengeIds);
     }
-    const outcome = existing ? "coalesced" : "queued";
+    const stored = await queue.getJob(jobId);
+    const outcome = stored && stored.data.token !== token ? "coalesced" : "queued";
     observeParticipantInvalidation(outcome);
     return outcome;
   } catch (err) {
-    // The durable queue transition has already committed when this helper is
-    // called. Participant refresh is best effort, so a Valkey/BullMQ outage
-    // must not turn a successful operational action into a 500 (H29/H38).
+    // H29, H38: the transition has committed, so a Valkey/BullMQ outage must not turn it
+    // into a 500.
     observeParticipantInvalidation("dropped");
     console.error(`[queue] participant invalidation for challenge ${challengeId} dropped`, err);
     return "dropped";
-  } finally {
-    participantInvalidationJobsInFlight.delete(jobId);
   }
 }
 
 export const QUEUE_PARTICIPANT_INVALIDATIONS = "queue-participant-invalidations";
-const participantInvalidationJobsInFlight = new Set<string>();
 
-/** Queue row captured before an account/project deletion removes it. */
+/** The queue row no longer exists when this is published. */
 export type DeletedQueueEntryNotification = {
   id: number;
   challengeId: number;
@@ -517,11 +481,7 @@ export type DeletedQueueEntryNotification = {
   fixtureMarker: boolean | null;
 };
 
-/**
- * Publish deletion events after the owning transaction commits. The row no
- * longer exists, so callers must resolve its marker and ids before deleting;
- * the participant worker then re-reads the surviving group membership.
- */
+/** Callers resolve marker and ids before deleting; publish after commit. */
 export async function notifyDeletedQueueEntries(
   entries: readonly DeletedQueueEntryNotification[],
 ): Promise<void> {
@@ -562,29 +522,16 @@ export async function notifyDeletedQueueEntries(
 }
 
 export type QueueTopologyInvalidation = {
-  /** Queue groups before the topology mutation committed. */
   oldQueueGroupIds: readonly number[];
-  /** Queue groups after the topology mutation committed. */
   newQueueGroupIds: readonly number[];
-  /** Challenges present in the affected groups before the mutation. */
   oldChallengeIds: readonly number[];
-  /** Challenges present in the affected groups after the mutation. */
   newChallengeIds: readonly number[];
 };
 
 /**
- * Queue topology changes can affect participants on both sides of a move:
- * changing a room's serving group changes the old queue's possible rooms as
- * well as the new queue's, and merging/splitting changes the queue key itself.
- * Callers take both snapshots inside their transaction and invoke this only
- * after commit. The group lookup here picks up challenges that stayed in a
- * surviving group; the snapshot challenge ids also cover groups that were
- * deleted or whose memberships moved during the transaction.
- *
- * `notifyChallengeQueueChanged` resolves each challenge to its current group,
- * while the source-group hint keeps an orphaned challenge's old queue from
- * losing its invalidation. Calls for several challenges in one shared group
- * retain the one delayed BullMQ job/coalescing contract.
+ * Topology changes affect participants on both sides of a move. Callers take both
+ * snapshots inside their transaction and call this after commit; snapshot challenge ids
+ * cover groups that were deleted or emptied.
  */
 export async function notifyQueueTopologyChanged(
   client: Queryable,
@@ -616,8 +563,7 @@ export async function notifyQueueTopologyChanged(
           challengeIds.add(Number(row.challenge_id));
       }
     } catch (err) {
-      // A fresh lookup inside each notification keeps the existing best-effort
-      // behavior if the batched lookup fails after the topology write commits.
+      // The topology write has committed; each notification below retries the lookup itself.
       console.error("[queue] unable to resolve topology invalidation groups", err);
     }
   }
@@ -653,11 +599,8 @@ export async function notifyQueueTopologyChanged(
 }
 
 /**
- * A topology mutation can leave the changed challenge temporarily
- * ungrouped while its source group still serves siblings. Include that
- * challenge's own entries in the source-group fan-out, but only when its
- * marker and enterprise still match the validated group. This preserves
- * the participant refresh without widening the fixture boundary.
+ * A challenge left temporarily ungrouped still needs its refresh, only while its marker
+ * and enterprise match the group, so the fixture boundary is not widened.
  */
 async function invalidationChallengeIds(
   groupId: number,
@@ -717,16 +660,13 @@ function observeDegradedBroadcasts(results: readonly unknown[]): void {
   if (degraded === results.length) observeParticipantInvalidation("dropped");
 }
 
-/** H38 (#544): worker-side fan-out, deliberately outside queue transition requests. */
+/** H38, #544 */
 export async function publishChallengeQueueInvalidation(
   challengeId: number,
   queueGroupId?: number,
   relatedChallengeIds: readonly number[] = [],
 ): Promise<void> {
-  // Jobs carry the group id captured when the transition committed. A merge,
-  // split, room reassignment, or deletion may have made that id stale by the
-  // time BullMQ drains it, so always prefer the challenge's current group and
-  // only use the explicit id when it still has members.
+  // The job's group id may be stale by drain time (merge, split, reassignment, deletion).
   const groupId = await resolveInvalidationGroupId(pool, challengeId, queueGroupId);
   if (groupId == null) return;
   const fixtureMarker = await queueFixtureMarker(pool, "queueGroup", groupId);
@@ -760,13 +700,7 @@ registerWorker(
   },
 );
 
-/**
- * H46: free-text message from staff / a sponsor rep to one team, sent over the
- * same mandatory `queue` category the calls use — the point is to be able to
- * reach a team back (e.g. "come back to room 2, we have a question about your
- * demo"), so it must not be silenceable by notification preferences.
- * Returns how many recipients it reached.
- */
+/** H46: uses the mandatory `queue` category so preferences cannot silence a call-back. */
 export async function notifyTeamMessage(
   client: Queryable,
   params: {
@@ -785,7 +719,7 @@ export async function notifyTeamMessage(
   const memberIds = await repoMemberIds(client, params.repoId, fixtureMarker);
   if (memberIds.length === 0) return 0;
 
-  const { challengeName, teamName, nameById } = await loadNotifyContext(client, {
+  const { challengeName, teamName, people } = await loadNotifyContext(client, {
     challengeId: params.challengeId,
     repoId: params.repoId,
     memberIds,
@@ -806,7 +740,7 @@ export async function notifyTeamMessage(
         ...payload,
         template: "queue.message",
         vars: {
-          name: nameById.get(userId) ?? "",
+          name: people.get(userId)?.name ?? "",
           teamName,
           challengeName,
           senderName: params.senderName,
@@ -824,15 +758,12 @@ export async function notifyTeamMessage(
   return memberIds.length;
 }
 
-/** Notify participants whose queues are affected by a room-level change. */
 export async function notifyRoomQueueChanged(
   client: Queryable,
   roomId: number,
   knownMarker?: boolean | null,
 ): Promise<void> {
-  // H46: a room serves a queue_group, so a room-level change affects every
-  // challenge feeding that group — one today, 1..N once groups are merged.
-  // `knownMarker` is the marker the caller's transaction already verified.
+  // H46
   const fixtureMarker =
     knownMarker === undefined ? await queueFixtureMarker(client, "room", roomId) : knownMarker;
   if (fixtureMarker === null) return;

@@ -12,7 +12,7 @@ import {
 } from "../helpers.js";
 import { issueTicket } from "../logistics/fixtures.js";
 
-/** #935: staff link NFC tags and printable QR tokens to a sponsor's stand. */
+/** #935 */
 
 let app: App;
 let admin: number;
@@ -66,8 +66,7 @@ describe("stand tags", () => {
   });
 
   it("collects the company by the linked serial as the badge scanners read it (#935)", async () => {
-    // The mobile read hands over the serial exactly as for a badge: any case,
-    // optional separators; the Diary scan sends it normalized.
+    // #935: the Diary scan sends the serial as for a badge.
     expect((await addTag({ kind: "nfc", uid: "04:a1:b2:c3:d4:e5:f6" })).statusCode).toBe(201);
     const attendee = await createUserWithCapabilities([]);
     const scan = (code: string) =>
@@ -77,7 +76,6 @@ describe("stand tags", () => {
         headers: { ...asUser(attendee), "idempotency-key": `scan-${++keySeq}` },
         payload: { code },
       });
-    // A new company is not scannable until staff turn scanning on.
     const off = await scan("04A1B2C3D4E5F6");
     expect(off.statusCode).toBe(409);
     expect(off.json().error.code).toBe("stand_unavailable");

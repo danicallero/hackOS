@@ -1,7 +1,9 @@
+import { expect } from "vitest";
+import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import { ensureApplicationFormVersion } from "../helpers.js";
+import { asUser, ensureApplicationFormVersion } from "../helpers.js";
 
-/** H54 export-suite fixtures. Direct SQL inserts — other modules' routes are out of scope. */
+/** H54: direct SQL inserts, since other modules' routes are out of scope. */
 
 export async function createApplicationResponse(
   userId: number,
@@ -185,12 +187,33 @@ export async function markAnnouncementRead(announcementId: number, userId: numbe
   ]);
 }
 
-/**
- * Broadcast counter: sse.ts INCRs `sse:seq:<topic>` once per broadcast, so
- * the counter delta == number of broadcasts on that topic.
- */
+/** sse.ts INCRs `sse:seq:<topic>` once per broadcast, so the delta counts broadcasts. */
 export async function broadcastCount(topic: string): Promise<number> {
   const { valkey } = await import("../../src/lib/valkey.js");
   const v = await valkey.get(`sse:seq:${topic}`);
   return v ? Number(v) : 0;
+}
+
+/** Attendance history makes the deletion request anonymize the subject (H54). */
+export async function requestAnonymization(
+  app: App,
+  adminId: number,
+  subjectId: number,
+): Promise<void> {
+  const badgeId = `B-ANON-${subjectId}`;
+  await pool.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [badgeId, subjectId]);
+  await pool.query(`INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, $2, $3)`, [
+    subjectId,
+    badgeId,
+    adminId,
+  ]);
+  const created = await app.inject({
+    method: "POST",
+    url: "/api/exports/requests",
+    headers: asUser(adminId),
+    payload: { subjectUserId: subjectId, type: "deletion" },
+  });
+  expect(created.statusCode).toBe(201);
+  const { processDataSubjectRequest } = await import("../../src/modules/exports/worker.js");
+  await processDataSubjectRequest(created.json().id);
 }

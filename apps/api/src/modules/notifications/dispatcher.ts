@@ -1,36 +1,24 @@
 import type { PoolClient } from "pg";
 import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
-import { notificationDispatchTotal } from "../../lib/metrics.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
+import { notificationDispatchTotal } from "../../runtime/metrics.js";
 import { dispatchChannel, type OutboxRow } from "./channels/index.js";
 import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
 
 /**
- * Outbox dispatcher (H52, plan/07 §5.4). A repeatable BullMQ job claims due
- * `notification_outbox` rows and hands each to its channel adapter. "Due" =
- * status queued AND next_attempt_at <= now(). `FOR UPDATE SKIP LOCKED`
- * inside one transaction is what makes running several worker processes safe
- * — a row locked by one drain is invisible to a concurrent drain rather than
- * blocking it, so concurrent drains don't send the same row. A process dying
- * between the send and the commit can still repeat that one row.
+ * Outbox dispatcher (H52, plan/07 §5.4). FOR UPDATE SKIP LOCKED inside one transaction lets several
+ * workers drain without sending the same row. Delivery is at-least-once: the providers offer no
+ * deduplication, so a process dying between send and commit repeats that row.
  *
- * Outcomes per row:
- *   - success            -> status='sent', sent_at=now()
- *   - failure, attempts < MAX_ATTEMPTS -> attempts++, last_error set,
- *     next_attempt_at pushed out by exponential backoff (never touches status)
- *   - failure, attempts reaches MAX_ATTEMPTS, OR a PermanentDispatchError
- *     -> status='failed' — parked, never deleted, always visible via
- *     last_error for the admin/audit surface.
- *   - a SupersededDispatchError (H51/H52: the queue transition it describes
- *     is no longer current) -> status='superseded' immediately, no retry —
- *     this is not a failure, sending it would just be stale/duplicate noise.
+ * Failures back off exponentially and are parked as `failed` (never deleted) after MAX_ATTEMPTS or on
+ * a PermanentDispatchError; SupersededDispatchError parks as `superseded` (H51).
  */
 
 const QUEUE_NAME = "notifications-outbox";
 const MAX_ATTEMPTS = 8;
-const BASE_DELAY_MS = 30_000; // 30s
-const MAX_DELAY_MS = 30 * 60_000; // 30min cap
+const BASE_DELAY_MS = 30_000;
+const MAX_DELAY_MS = 30 * 60_000;
 
 function backoffDelayMs(attempts: number): number {
   const delay = BASE_DELAY_MS * 2 ** Math.max(0, attempts - 1);
@@ -49,11 +37,8 @@ type RowOutcome = "sent" | "failed" | "parked" | "superseded";
 
 type ClaimedRow = { row: OutboxRow; accountState: string };
 
-// Account removal locks the user row before deleting its outbox rows. Do
-// the same first here; claiming an outbox row and then waiting for the
-// user lock would deadlock against removal (outbox -> user vs user ->
-// outbox). The candidate read is deliberately unlocked, and the row is
-// claimed only after the user lock is held.
+// Account removal locks the user before deleting its outbox rows, so claiming a row first would
+// deadlock against it. The candidate read is unlocked; the row is claimed under the user lock.
 async function claimNextRow(client: PoolClient): Promise<ClaimedRow | null> {
   const { rows: candidates } = await client.query(
     `SELECT id, user_id
@@ -149,13 +134,8 @@ async function recordDispatchFailure(
 }
 
 /**
- * Claim and dispatch exactly one due row, in its own transaction. Committing
- * per row (rather than batching the whole tick into one transaction) bounds
- * the duplicate-send window to at most this single in-flight row if the
- * process dies mid-dispatch — that window exists at any batch size, but it
- * doesn't grow with it, which matters once `NOTIFICATION_OUTBOX_BATCH_SIZE`
- * is raised for a mass-send (docs/big-event-readiness.md): a crash no longer
- * risks re-sending everything already committed earlier in the same tick.
+ * Commits per row so a crash repeats at most the in-flight row, however large the batch is
+ * (docs/big-event-readiness.md).
  */
 async function claimAndDispatchOne(): Promise<RowOutcome | null> {
   return withTransaction(async (client) => {
@@ -179,7 +159,7 @@ async function claimAndDispatchOne(): Promise<RowOutcome | null> {
   });
 }
 
-/** One claim-and-dispatch pass. Exported so tests can invoke it directly instead of waiting on BullMQ repeat timing. */
+/** Exported so tests do not wait on BullMQ repeat timing. */
 export async function drainOutboxOnce(batchSize = 100): Promise<DrainResult> {
   const result: DrainResult = { claimed: 0, sent: 0, failed: 0, parked: 0, superseded: 0 };
 
@@ -197,7 +177,7 @@ registerWorker(QUEUE_NAME, async () => {
   await drainOutboxOnce(config.NOTIFICATION_OUTBOX_BATCH_SIZE);
 });
 
-/** Schedules the recurring drain. Skipped in tests, which drive drainOutboxOnce() directly. */
+/** Not scheduled in tests. */
 export async function scheduleOutboxDispatcher(): Promise<void> {
   if (config.isTest) return;
   await getQueue(QUEUE_NAME).add(

@@ -20,10 +20,10 @@ describe("parseCoordinate", () => {
     ["abc", "lat"],
     ["91", "lat"],
     ["181", "lon"],
-    ["43°19′58″E", "lat"], // east on a latitude
-    ["43°19′58″N", "lon"], // north on a longitude
-    ["43°61′N", "lat"], // minutes out of range
-    ["43°19′60″N", "lat"], // seconds out of range
+    ["43°19′58″E", "lat"],
+    ["43°19′58″N", "lon"],
+    ["43°61′N", "lat"],
+    ["43°19′60″N", "lat"],
     ["91°N", "lat"],
   ] as const)("rejects %j on %s", (input, axis) => {
     expect(parseCoordinate(input, axis)).toBeNull();
@@ -45,8 +45,8 @@ describe("parseCoordinatePair", () => {
   it.each([
     "43,33", // a Spanish decimal, not a pair
     "43.33",
-    "91.5, 10.2", // latitude out of range
-    "43°19′N 44°10′N", // two latitudes
+    "91.5, 10.2",
+    "43°19′N 44°10′N",
     "43°19′58″N",
     "hello",
   ])("does not treat %j as a pair", (input) => {

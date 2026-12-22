@@ -7,11 +7,7 @@ import { runAnnouncementsPublisherOnce } from "../../src/modules/notifications/a
 import { asUser, buildTestApp, createRole, createUser } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/**
- * Multi-edition announcements and notifications (H50-H52): lists and the
- * public feed are scoped to the viewed edition, the inbox stays global, a
- * closed edition rejects writes and the scheduled publisher ignores it.
- */
+/** H50-H52: lists and feed are per edition, the inbox is global, closed editions reject writes. */
 
 let app: App;
 
@@ -36,7 +32,6 @@ async function createEdition(key: string) {
   ]);
 }
 
-/** An announcements manager in the current edition and in `e2`. */
 async function manager(): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);

@@ -8,7 +8,6 @@ import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import {
   ChoiceRow,
-  FieldError,
   FieldRow,
   FormRowsVariant,
   Row,
@@ -23,6 +22,7 @@ import { PasswordInput } from "@/components/common/password-input";
 import { SearchField } from "@/components/common/search-field";
 import { TimezonePicker } from "@/components/common/timezone-picker";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import {
   Form,
   FormControl,
@@ -33,8 +33,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { booleanProp, type ComponentDoc, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 function PasswordDemo() {
@@ -85,14 +86,7 @@ export const PHONE_INPUT_DOC: ComponentDoc = {
       <PhoneDemo />
     </Preview>
   ),
-  props: [
-    {
-      name: "value / onChange",
-      type: "string",
-      description: "dsPropPhoneInputValue",
-      required: true,
-    },
-  ],
+  props: [requiredProp("value / onChange", "string", "dsPropPhoneInputValue")],
   related: ["input"],
 };
 
@@ -116,13 +110,8 @@ export const SEARCH_FIELD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string", description: "dsPropSearchFieldLabel", required: true },
-    {
-      name: "value / onValueChange",
-      type: "string",
-      description: "dsPropSearchFieldValue",
-      required: true,
-    },
+    requiredProp("label", "string", "dsPropSearchFieldLabel"),
+    requiredProp("value / onValueChange", "string", "dsPropSearchFieldValue"),
     {
       name: "placeholder",
       type: "string",
@@ -131,7 +120,7 @@ export const SEARCH_FIELD_DOC: ComponentDoc = {
     },
     { name: "autoFocus", type: "boolean", description: "dsPropSearchFieldAutofocus" },
   ],
-  guidelines: [{ do: { text: "dsDocSearchFieldDo1" }, dont: { text: "dsDocSearchFieldDont1" } }],
+  guidelines: [textGuideline("dsDocSearchFieldDo1", "dsDocSearchFieldDont1")],
   related: ["input", "shortcut-hint", "filter-menu"],
 };
 
@@ -154,12 +143,7 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "value / onChange",
-      type: "string",
-      description: "dsPropDateTimeInputValue",
-      required: true,
-    },
+    requiredProp("value / onChange", "string", "dsPropDateTimeInputValue"),
     {
       name: "type",
       type: '"date" | "datetime-local"',
@@ -172,6 +156,19 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
       description: "dsPropDateTimeInputNull",
     },
     { name: "min / max", type: "string", description: "dsPropDateTimeInputRange" },
+    {
+      name: "size",
+      type: '"default" | "lg"',
+      default: '"default"',
+      description: "dsPropDateTimeInputSize",
+    },
+    {
+      name: "clearable / onClear",
+      type: "boolean / () => void",
+      description: "dsPropDateTimeInputClear",
+    },
+    { name: "suggestedDate", type: "string", description: "dsPropDateTimeInputSuggested" },
+    { name: "disabled", type: "boolean", description: "dsPropDateTimeInputDisabled" },
   ],
   related: ["input", "timezone-picker"],
 };
@@ -210,22 +207,13 @@ export const MULTI_SELECT_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "options",
-      type: "{ value, label, description? }[]",
-      description: "dsPropMultiSelectOptions",
-      required: true,
-    },
-    {
-      name: "value / onChange",
-      type: "string[]",
-      description: "dsPropMultiSelectValue",
-      required: true,
-    },
+    requiredProp("options", "{ value, label, description? }[]", "dsPropMultiSelectOptions"),
+    requiredProp("value / onChange", "string[]", "dsPropMultiSelectValue"),
     { name: "onCreateOption", type: "(name) => void", description: "dsPropMultiSelectCreate" },
     { name: "maxVisibleBadges", type: "number", description: "dsPropMultiSelectBadges" },
+    { name: "plain", type: "boolean", default: "false", description: "dsPropMultiSelectPlain" },
   ],
-  guidelines: [{ do: { text: "dsDocMultiSelectDo1" }, dont: { text: "dsDocMultiSelectDont1" } }],
+  guidelines: [textGuideline("dsDocMultiSelectDo1", "dsDocMultiSelectDont1")],
   related: ["select", "checkbox"],
 };
 
@@ -261,13 +249,8 @@ export const TIMEZONE_PICKER_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "value / onChange",
-      type: "string",
-      description: "dsPropTimezonePickerValue",
-      required: true,
-    },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    requiredProp("value / onChange", "string", "dsPropTimezonePickerValue"),
+    booleanProp("disabled", "dsPropDisabled"),
   ],
   related: ["select", "datetime-input"],
 };
@@ -305,17 +288,60 @@ export const CHOICE_CARD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "icon / title / body",
-      type: "Icon / string / string",
-      description: "dsPropChoiceCardContent",
-      required: true,
-    },
+    requiredProp("icon / title / body", "Icon / string / string", "dsPropChoiceCardContent"),
     { name: "checked", type: "boolean", description: "dsPropChoiceCardChecked" },
-    { name: "onSelect", type: "() => void", description: "dsPropChoiceCardSelect", required: true },
-    { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
+    requiredProp("onSelect", "() => void", "dsPropChoiceCardSelect"),
+    booleanProp("loading", "dsPropLoading"),
   ],
   related: ["select", "segmented-control"],
+};
+
+function RadioGroupDemo() {
+  const { t } = useLocale();
+  const [value, setValue] = useState<"now" | "later">("now");
+  return (
+    <RadioGroup
+      label={t("designSystemSampleChoice")}
+      showLabel
+      value={value}
+      onValueChange={setValue}
+      className="w-full max-w-md"
+    >
+      <RadioOption value="now" label={t("designSystemSampleChoiceNow")} />
+      <RadioOption value="later" label={t("designSystemSampleChoiceLater")} />
+    </RadioGroup>
+  );
+}
+
+export const RADIO_GROUP_DOC: ComponentDoc = {
+  purpose: "dsDocRadioGroupPurpose",
+  usage: "dsDocRadioGroupUsage",
+  accessibility: "dsDocRadioGroupA11y",
+  preview: (
+    <Preview>
+      <RadioGroupDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("label", "ReactNode", "dsPropRadioGroupLabel"),
+    requiredProp("value", "string | number | null", "dsPropRadioGroupValue"),
+    requiredProp("onValueChange", "(value) => void", "dsPropRadioGroupChange"),
+    {
+      name: "variant",
+      type: '"list" | "card"',
+      default: '"list"',
+      description: "dsPropRadioGroupVariant",
+    },
+    booleanProp("disabled", "dsPropDisabled"),
+    {
+      name: "layout",
+      type: '"stack" | "inline" | "grid"',
+      default: '"stack"',
+      description: "dsPropRadioGroupLayout",
+    },
+    booleanProp("showLabel", "dsPropRadioGroupShowLabel"),
+  ],
+  related: ["choice-card", "segmented-control"],
 };
 
 function MarkdownDemo() {
@@ -345,15 +371,10 @@ export const MARKDOWN_FIELD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "id / label", type: "string", description: "dsPropMarkdownFieldLabel", required: true },
-    {
-      name: "value / onChange",
-      type: "string",
-      description: "dsPropMarkdownFieldValue",
-      required: true,
-    },
+    requiredProp("id / label", "string", "dsPropMarkdownFieldLabel"),
+    requiredProp("value / onChange", "string", "dsPropMarkdownFieldValue"),
     { name: "action", type: "ReactNode", description: "dsPropMarkdownFieldAction" },
-    { name: "bare", type: "boolean", default: "false", description: "dsPropMarkdownFieldBare" },
+    booleanProp("bare", "dsPropMarkdownFieldBare"),
   ],
   related: ["textarea", "markdown", "writing-language-menu"],
 };
@@ -402,23 +423,13 @@ export const FORM_ROWS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "FormRowsVariant value",
-      type: '"settings" | …',
-      description: "dsPropFormRowsVariant",
-      required: true,
-    },
-    {
-      name: "FieldRow id / label",
-      type: "string",
-      description: "dsPropFormRowsField",
-      required: true,
-    },
+    requiredProp("FormRowsVariant value", '"settings" | …', "dsPropFormRowsVariant"),
+    requiredProp("FieldRow id / label", "string", "dsPropFormRowsField"),
     { name: "hint", type: "string", description: "dsPropFormRowsHint" },
     { name: "error", type: "string", description: "dsPropFormRowsError" },
     { name: "SummaryRow onOpen", type: "() => void", description: "dsPropFormRowsOpen" },
   ],
-  guidelines: [{ do: { text: "dsDocFormRowsDo1" }, dont: { text: "dsDocFormRowsDont1" } }],
+  guidelines: [textGuideline("dsDocFormRowsDo1", "dsDocFormRowsDont1")],
   related: ["input", "switch", "form"],
 };
 
@@ -458,18 +469,8 @@ export const FORM_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "Form …useForm()",
-      type: "UseFormReturn",
-      description: "dsPropFormForm",
-      required: true,
-    },
-    {
-      name: "FormField name / control / rules",
-      type: "react-hook-form",
-      description: "dsPropFormField",
-      required: true,
-    },
+    requiredProp("Form …useForm()", "UseFormReturn", "dsPropFormForm"),
+    requiredProp("FormField name / control / rules", "react-hook-form", "dsPropFormField"),
     { name: "FormMessage", type: "component", description: "dsPropFormMessage" },
   ],
   related: ["form-rows", "input", "submit-button"],

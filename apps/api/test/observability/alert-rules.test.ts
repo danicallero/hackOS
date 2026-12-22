@@ -12,7 +12,7 @@ const rules = read("deploy/monitoring/hackos-alerts.rules.yml");
 describe("alert rules", () => {
   it("only query metrics the API exports (or the backup script writes)", async () => {
     await getApp();
-    const { register } = await import("../../src/lib/metrics.js");
+    const { register } = await import("../../src/runtime/metrics.js");
     const exported = new Set(register.getMetricsAsArray().map((metric) => metric.name));
     const backup = read("deploy/scripts/backup.sh");
 

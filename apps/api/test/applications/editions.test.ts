@@ -5,11 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createRole, createUser, seedAttendeeRoles, useTestApp } from "../helpers.js";
 import { createApplication } from "./fixtures.js";
 
-/**
- * Multi-edition applications (H11-H15): form lists and my-responses are scoped
- * to the viewed edition, and confirming a spot grants the form's roles in the
- * application's own edition (never the viewer's).
- */
+/** H11-H15: confirming grants roles in the application's edition, never the viewer's. */
 
 const getApp = useTestApp();
 
@@ -64,7 +60,7 @@ describe("application editions", () => {
 
     const userId = await createUser({ emailVerified: true });
     const edition = { "x-edition": "e2" };
-    // The applicant took part in e2 through a prior role there, so they may scope to it.
+    // A prior role in e2 lets the applicant scope to it.
     await pool.query(`INSERT INTO user_roles (user_id, role_id, event_key) VALUES ($1, $2, 'e2')`, [
       userId,
       await createRole([]),

@@ -51,7 +51,7 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
       trigger={
         trigger ?? (
           <Button variant="outline">
-            <GavelIcon aria-hidden="true" />
+            <DownloadSimpleIcon aria-hidden="true" />
             {t("export")}
           </Button>
         )

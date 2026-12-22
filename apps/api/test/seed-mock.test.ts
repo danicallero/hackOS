@@ -8,8 +8,8 @@ import { TEST_DATABASE_URL } from "./test-env.js";
 const exec = promisify(execFile);
 
 it("seeds a freshly migrated schema and preserves complete fixtures on rerun (#1021)", async () => {
-  // #1021: files run serially within an isolated test database. Reset its schema
-  // like global setup, avoiding an extra CREATE/DROP DATABASE checkpoint cycle.
+  // #1021: files run serially within an isolated database, so resetting the schema avoids a
+  // CREATE/DROP DATABASE checkpoint cycle.
   const client = new pg.Client({ connectionString: TEST_DATABASE_URL });
   await client.connect();
   try {
@@ -20,7 +20,6 @@ it("seeds a freshly migrated schema and preserves complete fixtures on rerun (#1
         env: { ...process.env, DATABASE_URL: TEST_DATABASE_URL },
         timeout: 30_000,
       });
-    // The command must also succeed before the optional bootstrap admin exists.
     await run("seed:mock");
     await run("seed");
     await run("seed:mock");
@@ -41,7 +40,6 @@ it("seeds a freshly migrated schema and preserves complete fixtures on rerun (#1
     expect(first).toMatchObject({ applications: 1, projects: 4, members: 16, entries: 4 });
     expect(first.responses).toBeGreaterThan(0);
     expect(first.tickets).toBeGreaterThan(0);
-    // Existing participant forms are reused by grant even if their name changes.
     await client.query("UPDATE applications SET name = 'Existing enrollment'");
     await run("seed:mock");
     expect(await snapshot()).toEqual(first);

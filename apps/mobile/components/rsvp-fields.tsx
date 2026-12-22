@@ -1,12 +1,13 @@
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction, useState } from "react";
 import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { MarkdownText } from "@/components/markdown-text";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
-import { colors, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 const GLYPH = 40;
@@ -28,7 +29,7 @@ function byDay(items: RsvpItem[], language: string) {
   return days;
 }
 
-/** H59: the same yes/no/unsure editor in Account, next-entry and onboarding, one answer per activity. */
+/** H59 */
 export function RsvpFields({
   items,
   draft,
@@ -116,16 +117,7 @@ export function RsvpFields({
                         .join(", ")}
                     </Text>
                     {item.description ? (
-                      <Text
-                        selectable
-                        style={{
-                          ...type.footnote,
-                          color: ink.secondaryLabel,
-                          marginTop: space.xxs,
-                        }}
-                      >
-                        {item.description}
-                      </Text>
+                      <RsvpDescription name={item.name}>{item.description}</RsvpDescription>
                     ) : null}
                   </View>
                 </View>
@@ -172,11 +164,42 @@ export function RsvpFields({
   );
 }
 
-/**
- * The answers as three pills rather than a segmented control: on a tinted card the system
- * control's track and thumb are both pale veils and the choice barely shows. Here the chosen
- * answer is solid light with dark text.
- */
+function RsvpDescription({ name, children }: { name: string; children: string }) {
+  const { t } = useLocale();
+  const ink = useInk();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <PressableFeedback
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityLabel={`${t("scheduleDescription")}: ${name}`}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((current) => !current)}
+        style={{
+          alignItems: "center",
+          alignSelf: "flex-start",
+          flexDirection: "row",
+          gap: space.xs,
+          minHeight: MIN_TARGET,
+        }}
+      >
+        <Text style={{ ...type.subhead, color: ink.label, fontWeight: "600" }}>
+          {t("scheduleDescription")}
+        </Text>
+        <SymbolView
+          accessible={false}
+          name={open ? "chevron.up" : "chevron.down"}
+          size={12}
+          tintColor={ink.label}
+        />
+      </PressableFeedback>
+      {open ? <MarkdownText compact>{children}</MarkdownText> : null}
+    </View>
+  );
+}
+
+/** Not a segmented control: on a tinted card its track and thumb barely show the choice. */
 function AnswerPills({
   label,
   values,

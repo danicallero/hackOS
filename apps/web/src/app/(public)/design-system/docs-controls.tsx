@@ -12,7 +12,7 @@ import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import type { Language, PermissionState } from "@/lib/types";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { type ComponentDoc, Preview, requiredProp } from "./doc-kit";
 
 function PlainButtonDemo({ asButton }: { asButton?: boolean }) {
   const { t } = useLocale();
@@ -114,12 +114,7 @@ export const SCALE_BUTTONS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "value / onChange",
-      type: "number | null",
-      description: "dsPropScaleButtonsValue",
-      required: true,
-    },
+    requiredProp("value / onChange", "number | null", "dsPropScaleButtonsValue"),
     {
       name: "min / max",
       type: "number",
@@ -149,8 +144,8 @@ export const INFO_HINT_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string", description: "dsPropInfoHintLabel", required: true },
-    { name: "children", type: "ReactNode", description: "dsPropInfoHintChildren", required: true },
+    requiredProp("label", "string", "dsPropInfoHintLabel"),
+    requiredProp("children", "ReactNode", "dsPropInfoHintChildren"),
   ],
   related: ["tooltip", "popover"],
 };
@@ -178,7 +173,7 @@ export const SHORTCUT_HINT_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "shortcut", type: "ShortcutId", description: "dsPropShortcutShortcut", required: true },
+    requiredProp("shortcut", "ShortcutId", "dsPropShortcutShortcut"),
     {
       name: "ShortcutTooltip side",
       type: '"top" | "right" | "bottom" | "left"',
@@ -216,12 +211,7 @@ export const PERMISSION_STATE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "state / onChange",
-      type: '"allow" | "deny" | "inherit"',
-      description: "dsPropPermissionState",
-      required: true,
-    },
+    requiredProp("state / onChange", '"allow" | "deny" | "inherit"', "dsPropPermissionState"),
     { name: "hints", type: "Partial<Record<state, string>>", description: "dsPropPermissionHints" },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
@@ -235,6 +225,8 @@ function WritingLanguageDemo() {
       writing={writing}
       onWriting={setWriting}
       filled={new Set<Language>(["es", "en"])}
+      onTranslate={() => undefined}
+      modified
     />
   );
 }
@@ -249,22 +241,18 @@ export const WRITING_LANGUAGE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
+    requiredProp("writing / onWriting", "es | gl | en", "dsPropWritingLanguageWriting"),
+    requiredProp("filled", "ReadonlySet<Language>", "dsPropWritingLanguageFilled"),
     {
-      name: "writing / onWriting",
-      type: "es | gl | en",
-      description: "dsPropWritingLanguageWriting",
-      required: true,
-    },
-    {
-      name: "filled",
-      type: "ReadonlySet<Language>",
-      description: "dsPropWritingLanguageFilled",
-      required: true,
-    },
-    {
-      name: "canTranslate / onTranslate",
-      type: "boolean / () => void",
+      name: "onTranslate",
+      type: "() => void",
       description: "dsPropWritingLanguageTranslate",
+    },
+    {
+      name: "modified",
+      type: "boolean",
+      default: "false",
+      description: "dsPropWritingLanguageModified",
     },
     { name: "size", type: '"xs"', description: "dsPropWritingLanguageSize" },
   ],

@@ -2,12 +2,12 @@ import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUser } from "../../lib/active-broadcast.js";
 import { audit } from "../../lib/audit.js";
 import { isImplausiblyFuture } from "../../lib/clock.js";
-import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { resolveByTicket } from "./accreditation.js";
-import { broadcastForActiveUser } from "./active-broadcast.js";
 import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
 import type { PersonCard } from "./cards.js";
 import { isScannableActivity } from "./scannable.js";
@@ -21,17 +21,20 @@ interface ScanResult {
     timesEaten: number;
     card: PersonCard;
     message?: string;
+    error?: { code: string; message: string; details: { code: string } };
   };
 }
 
-// ── H25 meals / H26 registrable activities: scan a badge ──────────────────
+// H25, H26
 
 interface ScanInput {
   badgeId?: string;
   ticketToken?: string;
-  /** The person the operator saw when scanning offline; a different owner rejects the scan. */
+  /** H54: the person the operator saw offline; a different badge owner rejects the scan. */
   expectedUserId?: number;
   allowRepeat: boolean;
+  /** H25/H26: the serving already happened and nobody confirmed it, so a repeat is recorded and audited as such. */
+  takenOffline?: boolean;
   scannedAt?: Date;
   sourceDeviceId?: string;
   sourceScanId?: string;
@@ -39,7 +42,6 @@ interface ScanInput {
 
 type Db = Queryable;
 
-/** Returns whether the activity is a meal; throws unless it is scannable in the current edition. */
 async function assertScannableActivity(activityId: number): Promise<boolean> {
   const act = await pool.query(
     `SELECT id, category, requires_scan, event_key = current_edition() AS in_current_edition
@@ -47,7 +49,7 @@ async function assertScannableActivity(activityId: number): Promise<boolean> {
     [activityId],
   );
   if (!act.rows[0]) throw new NotFoundError("Activity not found");
-  // The activity's edition comes from its row; a scan only counts in its own edition.
+  // A scan only counts in the activity's own edition.
   if (!act.rows[0].in_current_edition) {
     throw new ConflictError("This activity belongs to another edition", { activityId });
   }
@@ -90,12 +92,9 @@ interface LockedUser {
   badge_assigned_at: Date | null;
 }
 
-// Serialize with account removal. The badge lookup happened before the
-// transaction, so the row lock/state check is the authoritative decision
-// for a stale or offline scan that races anonymization.
-//
-// The same locked row feeds the person card: it applies the same active,
-// non-anonymized filter loadPersonCard would, so a second read of the user is redundant.
+// Serialize with account removal: the badge was resolved before the transaction, so this locked
+// row is authoritative for stale or offline scans. Its filter matches loadPersonCard, so no
+// second user read.
 async function lockScannedUser(client: Db, userId: number, input: ScanInput): Promise<LockedUser> {
   const activeUser = await client.query<LockedUser>(
     `SELECT id, name, surname, food_intolerances, food_intolerance_notes, notes,
@@ -107,9 +106,7 @@ async function lockScannedUser(client: Db, userId: number, input: ScanInput): Pr
   );
   const lockedUser = activeUser.rows[0];
   if (!lockedUser) throw new NotFoundError("Badge not recognized");
-  // resolveByBadge ran before this transaction and can race a staff badge
-  // rotation. Re-check the current assignment while the user row is locked
-  // so an already-resolved old badge cannot write a post-rotation activity.
+  // A badge rotation can race the earlier resolveByBadge: re-check under the row lock.
   if (input.ticketToken) {
     // H25/H26: revalidate the scanned ticket under the account lock, also on offline replay.
     if ((await resolveByTicket(client, input.ticketToken)) !== userId) {
@@ -145,8 +142,8 @@ async function cardOf(client: Db, user: LockedUser): Promise<PersonCard> {
   };
 }
 
-// One read for both: under the (user, activity) advisory lock the replay probe
-// and the count describe the same moment.
+// One read under the (user, activity) advisory lock, so the replay probe and the count describe
+// the same moment.
 async function scanState(
   client: Db,
   input: ScanInput,
@@ -154,10 +151,9 @@ async function scanState(
   activityId: number,
 ): Promise<{ replayed: boolean; count: number }> {
   const hasSource = Boolean(input.sourceDeviceId && input.sourceScanId);
-  const { rows } = await client.query<{ replayed: boolean; n: number }>(
-    `SELECT ($3::text IS NOT NULL AND $4::text IS NOT NULL AND EXISTS (
-               SELECT 1 FROM activity_logs
-                WHERE source_device_id = $3 AND source_scan_id = $4)) AS replayed,
+  const { rows } = await client.query<{ same_scan: boolean | null; n: number }>(
+    `SELECT (SELECT user_id = $1 AND activity_id = $2 FROM activity_logs
+              WHERE source_device_id = $3::text AND source_scan_id = $4::text) AS same_scan,
             (SELECT count(*)::int FROM activity_logs
               WHERE user_id = $1 AND activity_id = $2) AS n`,
     [
@@ -168,7 +164,14 @@ async function scanState(
     ],
   );
   const row = rows[0]!;
-  return { replayed: row.replayed, count: row.n };
+  if (row.same_scan === false) throw scanSourceMismatch();
+  return { replayed: row.same_scan === true, count: row.n };
+}
+
+function scanSourceMismatch(): ConflictError {
+  return new ConflictError("This device scan is already recorded for another person or activity", {
+    code: ERROR_REASONS.IDEMPOTENCY_PAYLOAD_MISMATCH,
+  });
 }
 
 async function insertScanLog(
@@ -178,7 +181,7 @@ async function insertScanLog(
   activityId: number,
   input: ScanInput,
 ) {
-  await client.query(
+  const inserted = await client.query(
     `INSERT INTO activity_logs
        (user_id, activity_id, logged_by, logged_at, source_device_id, source_scan_id)
      VALUES ($1, $2, $3, COALESCE($4, now()), $5, $6)
@@ -194,21 +197,13 @@ async function insertScanLog(
       input.sourceScanId ?? null,
     ],
   );
+  // The (user, activity) lock does not cover the same device scan arriving for someone else.
+  if (inserted.rowCount === 0) throw scanSourceMismatch();
 }
 
 /**
- * Scan a badge at a meal (a category the shared registry marks `scan: "meal"`)
- * or any requires_scan activity
- * (H25, H26).
- *
- * - Everyone has the right to eat: no entitlement check gates meal scans.
- * - First scan auto-registers and reports firstTime.
- * - Every distinct scan creates an attendance record, including repeated
- *   meal scans. The operation is an event log, not a state transition or a
- *   one-serving entitlement (#775).
- *
- * Concurrency: a per (user, activity) advisory xact lock serializes parallel
- * scanners so two simultaneous first-time scans produce exactly one row.
+ * H25, H26: everyone has the right to eat, so no entitlement gates meals. Repeat scans are
+ * recorded on purpose: the log is an event log, not a one-serving entitlement (#775).
  */
 export async function activityScan(
   actorId: number | null,
@@ -219,7 +214,7 @@ export async function activityScan(
   const userId = await resolveScanSubject(input);
 
   const result = await withTransaction(async (client): Promise<ScanResult> => {
-    // Serialize concurrent scans of the same person+activity (H25 concurrency).
+    // H25
     await client.query(`SELECT pg_advisory_xact_lock($1, $2)`, [userId, activityId]);
     const lockedUser = await lockScannedUser(client, userId, input);
     if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);
@@ -242,7 +237,10 @@ export async function activityScan(
 
     const firstTime = timesBefore === 0;
 
-    if (!firstTime && !input.allowRepeat) {
+    if (!firstTime && !input.allowRepeat && !input.takenOffline) {
+      const message = isMeal
+        ? "Already served; confirm to register a repetition"
+        : "Already registered for this activity; confirm to register a repetition";
       return {
         status: 409,
         body: {
@@ -251,9 +249,12 @@ export async function activityScan(
           repeat: true,
           timesEaten: timesBefore,
           card,
-          message: isMeal
-            ? "Already served; confirm to register a repetition"
-            : "Already registered for this activity; confirm to register a repetition",
+          message,
+          error: {
+            code: "conflict",
+            message,
+            details: { code: ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED },
+          },
         },
       };
     }
@@ -266,7 +267,11 @@ export async function activityScan(
         entityType: isMeal ? "meal" : "activity",
         entityId: userId,
         action: "repeat_override",
-        after: { activityId, timesEaten: timesBefore + 1 },
+        after: {
+          activityId,
+          timesEaten: timesBefore + 1,
+          ...(input.takenOffline ? { takenOffline: true } : {}),
+        },
       });
     }
 

@@ -1,13 +1,14 @@
-// H53: localized audit actions, subjects, sources and executor attribution.
+// H53.
 
-import type { Translate } from "@/lib/i18n";
+import { formatEventDate } from "@/lib/datetime";
+import type { MessageKey, Translate } from "@/lib/i18n";
 import type { AuditRow } from "@/lib/notifications";
+import type { Language } from "@/lib/types";
 import { applicationStatusLabel } from "./application-workflow";
 import { AUDIT_ACTIONS, AUDIT_ENTITIES, AUDIT_SOURCES } from "./audit-catalog";
 import { formatDiffValue } from "./audit-diff";
 import { capabilityTitle } from "./capability-presentation";
 
-/** "queue_regenerate" -> "Queue regenerate", "queue_group.clear" -> "Queue group: Clear" */
 function humanizeAction(action: string): string {
   return action
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
@@ -22,7 +23,8 @@ function humanizeAction(action: string): string {
     .join(": ");
 }
 
-/** Raw action -> i18n key in web.json, for the actions worth hand-written copy. */
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+
 const ACTION_LABEL_KEYS: Record<string, string> = {
   review_scored: "auditActionReviewEdited",
   staff_notes_updated: "auditActionStaffNotesEdited",
@@ -45,7 +47,7 @@ export function getAuditEntityLabel(entityType: string, t: Translate): string {
   return key ? t(key as Parameters<Translate>[0]) : humanizeAction(entityType);
 }
 
-/** H53: "University: UDC" when the subject has a name, "University #12" otherwise. */
+/** H53. */
 export function entityRef(
   row: Pick<AuditRow, "entity_type" | "entity_id" | "entity_label">,
   t: Translate,
@@ -76,41 +78,30 @@ export function getAuditActorLabel(row: AuditRow, t: Translate): string {
   return t("auditActorUnknown");
 }
 
-/**
- * One plain-language sentence describing what happened, for the detail
- * route. Falls back to a generic "{actor} performed {action} on {entity}"
- * for the long tail of actions that don't have curated copy.
- */
+const ACTION_SUMMARY_KEYS = new Map<string, MessageKey>([
+  ["review_scored", "auditSummaryReviewEdited"],
+  ["queue_regenerate", "auditSummaryQueueRegenerate"],
+  ["queue_group.clear", "auditSummaryQueueGroupClear"],
+  ["accept", "auditSummaryAccept"],
+  ["manual_time_log", "auditSummaryManualTimeLog"],
+  ["assign", "auditSummaryAssign"],
+  ["create", "auditSummaryCreate"],
+  ["delete_time_log", "auditSummaryDeleteTimeLog"],
+]);
+
 export function getAuditSummary(
   row: Pick<AuditRow, "action" | "entity_type" | "entity_id" | "entity_label" | "after">,
   actorLabel: string,
   t: Translate,
 ): string {
   const entity = entityRef(row, t);
-  switch (row.action) {
-    case "review_scored":
-      return t("auditSummaryReviewEdited", { actor: actorLabel, entity });
-    case "queue_regenerate":
-      return t("auditSummaryQueueRegenerate", { actor: actorLabel, entity });
-    case "queue_group.clear":
-      return t("auditSummaryQueueGroupClear", { actor: actorLabel, entity });
-    case "accept":
-      return t("auditSummaryAccept", { actor: actorLabel, entity });
-    case "manual_time_log":
-      return t("auditSummaryManualTimeLog", { actor: actorLabel, entity });
-    case "assign":
-      return t("auditSummaryAssign", { actor: actorLabel, entity });
-    case "create":
-      return t("auditSummaryCreate", { actor: actorLabel, entity });
-    case "delete_time_log":
-      return t("auditSummaryDeleteTimeLog", { actor: actorLabel, entity });
-    default:
-      return t("auditSummaryGeneric", {
-        actor: actorLabel,
-        action: getActionLabel(row.action, t).toLowerCase(),
-        entity,
-      });
-  }
+  const summaryKey = ACTION_SUMMARY_KEYS.get(row.action);
+  if (summaryKey) return t(summaryKey, { actor: actorLabel, entity });
+  return t("auditSummaryGeneric", {
+    actor: actorLabel,
+    action: getActionLabel(row.action, t).toLowerCase(),
+    entity,
+  });
 }
 
 export function auditActorLabel(
@@ -137,7 +128,7 @@ function onboardingStepLabel(step: string, t: Translate): string {
   return key ? t(key) : humanizeAction(step);
 }
 
-/** H53: known operational fields use the same copy as the review UI. */
+/** H53. */
 export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field.startsWith("capabilities."))
     return capabilityTitle(field.slice("capabilities.".length), t) || humanizeAction(field);
@@ -153,6 +144,12 @@ export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field === "shared") return t("visibleToOtherCompanies");
   if (field === "notes") return t("notesLabel");
   if (field === "score") return t("scoreColumn");
+  // Storage suffixes (`description_i18n.es`) are column names, not words.
+  const [name, locale] = field.split(".");
+  if (/(_i18n|I18n)$/.test(name)) {
+    const label = humanizeAction(name.replace(/(_i18n|I18n)$/, ""));
+    return locale ? `${label} (${locale.toUpperCase()})` : label;
+  }
   return humanizeAction(field);
 }
 
@@ -166,6 +163,7 @@ export function getAuditValueLabel(
   field: string,
   entityType: string,
   t: Translate,
+  language: Language,
 ): string {
   if (value === "[private]") return t("auditValuePrivate");
   if (value === null) return t("notSet");
@@ -188,5 +186,7 @@ export function getAuditValueLabel(
   }
   if (entityType === "application_response" && field === "status" && typeof value === "string")
     return applicationStatusLabel(value, t);
+  if (typeof value === "string" && ISO_INSTANT.test(value))
+    return formatEventDate(value, language, "dateTime");
   return formatDiffValue(value);
 }

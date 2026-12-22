@@ -1,4 +1,6 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
+import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
 import { apiFetch } from "./api";
 import type { Lang, MessageKey } from "./i18n";
 
@@ -93,7 +95,7 @@ export interface ProjectQueueEntry {
   status: string;
   position: number | null;
   etaMinutes: number | null;
-  room?: { name: string; location: string | null } | null;
+  room?: LocalizedRoom | null;
 }
 
 /** The queue lines shown under one project row; waiting entries first, by position. */
@@ -137,7 +139,6 @@ const QUEUE_STATUS_TONE: Record<string, StateTone> = {
   disqualified: "destructive",
 };
 
-/** One queue entry as a short status and the tone of its marker. */
 export function queueStatusOf(
   entry: {
     status: string;
@@ -197,7 +198,6 @@ export function queueListEntryOf(
   return queueStatusOf({ ...entry, room: null }, t).label;
 }
 
-/** The submission state a participant reads first: winner, submitted or still a draft. */
 export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {
   key: MessageKey;
   /** A word short enough for the capsule on a picture. */
@@ -209,28 +209,6 @@ export function projectStateOf(project: Pick<NativeProject, "submissionStatus" |
   return project.submissionStatus === "submitted"
     ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success" }
     : { key: "projectDraft", shortKey: "projectShortDraft", tone: "warning" };
-}
-
-/** Past this the estimate is not worth its precision: "~+3 h". */
-export const MAX_ETA_MINUTES = 180;
-
-/** The one wait-time format of every queue surface: ~10 min, ~1 h 20 min, ~+3 h. */
-export function formatEtaMinutes(
-  minutes: number | null,
-  t: (
-    key: "queueAnyMoment" | "queueEtaMinutes" | "queueEtaHours" | "queueEtaHoursMinutes",
-    vars?: Record<string, string>,
-  ) => string,
-) {
-  if (minutes == null) return null;
-  if (minutes <= 0) return t("queueAnyMoment");
-  if (minutes < 60) return t("queueEtaMinutes", { minutes: String(minutes) });
-  if (minutes > MAX_ETA_MINUTES) return t("queueEtaHours", { hours: "+3" });
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return remainder
-    ? t("queueEtaHoursMinutes", { hours: String(hours), minutes: String(remainder) })
-    : t("queueEtaHours", { hours: String(hours) });
 }
 
 export interface GalleryPage {
@@ -269,7 +247,6 @@ export class ProjectDraftWriter {
     this.responses = responses;
     this.generation += 1;
   }
-  /** The newest local answers, saved or not. */
   get current() {
     return this.responses;
   }
@@ -333,7 +310,6 @@ export function trackProjectTask<T>(id: number, task: Promise<T>): Promise<T> {
   return task;
 }
 
-/** Wait until pending uploads and saves for one project (or all) have settled. */
 export async function settleProjectDrafts(id?: number) {
   const ids =
     id === undefined ? [...new Set([...draftTasks.keys(), ...draftWriters.keys()])] : [id];

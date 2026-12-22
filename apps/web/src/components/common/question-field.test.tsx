@@ -146,7 +146,9 @@ it("reads in the person's language, and in English where it is not translated (H
       />,
     ),
   );
-  for (const text of ["Áreas", "Pick some", "Salud"]) getByText(host, text);
+  for (const text of ["Áreas", "Pick some", "Salud"]) {
+    expect(getByText(host, text)).toBeTruthy();
+  }
 });
 
 it("leaves a cleared number unanswered instead of scoring zero (H36)", () => {

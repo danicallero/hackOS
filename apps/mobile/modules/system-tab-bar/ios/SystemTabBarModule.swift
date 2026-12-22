@@ -38,20 +38,17 @@ struct SystemTabItem: Record {
   @Field var symbol: String = ""
   @Field var selectedSymbol: String = ""
   @Field var testID: String = ""
-  /// A round picture instead of the symbol (the account photo).
   @Field var picture: SystemTabPicture?
 }
 
 struct SystemTabPicture: Record {
   @Field var uri: String = ""
   @Field var headers: [String: String] = [:]
-  /// Shown until `uri` arrives, and kept when it cannot load.
   @Field var fallbackUri: String = ""
 }
 
 struct SystemOverflow: Record {
   @Field var title: String = ""
-  /// The ellipsis, or the symbol of the open overflow destination.
   @Field var symbol: String = ""
   @Field var testID: String = ""
   @Field var selected: Bool = false

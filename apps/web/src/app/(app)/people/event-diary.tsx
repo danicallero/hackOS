@@ -10,6 +10,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -21,8 +22,10 @@ import { useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import { CompanyCollection } from "./company-collection";
 import {
+  ContactNote,
   type DiaryEntry,
   FavouritesToggle,
+  hasContactNote,
   PersonActions,
   useDiaryMutations,
 } from "./diary-actions";
@@ -34,9 +37,10 @@ import {
   useChallengeNames,
 } from "./person-row";
 
-export type { DiaryEntry, SponsorCard } from "./diary-actions";
+export type { SponsorCard } from "@/lib/sponsor-collection";
+export type { DiaryEntry } from "./diary-actions";
 
-/** The API orders favorites first, then newest; keep that after local edits. */
+/** Matches the API's order: favorites first, then newest. */
 function sortEntries(entries: DiaryEntry[]): DiaryEntry[] {
   return [...entries].sort(
     (a, b) =>
@@ -62,11 +66,7 @@ function searchText(entry: DiaryEntry): string {
   );
 }
 
-/**
- * People destination (#935): the caller's event diary. People are the contacts
- * saved by scanning their badge (there is no browsable directory); Companies
- * is the separate collection of sponsor stands.
- */
+/** #935: People are contacts saved by scanning; there is no browsable directory. */
 export function EventDiary() {
   const { t } = useLocale();
   const { isPureApplicant } = useSessionContext();
@@ -93,7 +93,7 @@ function DiaryPage() {
     { resourceKey: DIARY_KEY },
   );
   const entries = data?.items ?? null;
-  // A failed refresh keeps what is already shown; only a failed first read blocks the table.
+  // A failed refresh keeps what is shown; only a failed first read blocks the table.
   const loadError =
     entries === null && error ? apiErrorText(error, t, t("diaryCouldNotLoad")) : null;
   const load = useCallback(() => refetch(), [refetch]);
@@ -101,7 +101,7 @@ function DiaryPage() {
   const [search, setSearch] = useState("");
   const [favouritesOnly, setFavouritesOnly] = useState(false);
 
-  // A local edit becomes the shared diary value, so the person page and the next mount agree.
+  // Local edits go to the shared diary value so the person page and the next mount agree.
   const entriesRef = useRef(entries);
   useEffect(() => {
     entriesRef.current = entries;
@@ -128,22 +128,32 @@ function DiaryPage() {
 
   const columns = useMemo(() => personColumns<PeopleRow>(t, nameOf), [t, nameOf]);
   const needle = normalizeSearchText(search);
+  // H55: unstarring under "favourites" keeps the person until the filter changes.
+  const held = useHeldList(
+    people.filter(
+      (entry) =>
+        // A note being written stays on screen, so filtering never drops its draft.
+        handlers.editingNotes.has(entry.id) ||
+        ((!favouritesOnly || entry.starred) && (!needle || searchText(entry).includes(needle))),
+    ),
+    (entry) => entry.id,
+    { scope: JSON.stringify([needle, favouritesOnly]), source: people },
+  );
   const rows = useMemo<PeopleRow[]>(
     () =>
-      people
-        .filter((entry) => !favouritesOnly || entry.starred)
-        .filter((entry) => !needle || searchText(entry).includes(needle))
-        .map((entry) => {
-          const name = entry.person?.displayName ?? t("diaryPersonUnavailable");
-          return {
-            key: String(entry.id),
-            entry,
-            person: entry.person,
-            note: entry.note,
-            actions: <PersonActions name={name} mark={entry} handlers={handlers} />,
-          };
-        }),
-    [people, favouritesOnly, needle, handlers, t],
+      held.items.map((entry) => {
+        const name = entry.person?.displayName ?? t("diaryPersonUnavailable");
+        return {
+          key: String(entry.id),
+          entry,
+          person: entry.person,
+          note: hasContactNote(entry, handlers) ? (
+            <ContactNote mark={entry} handlers={handlers} clamp />
+          ) : null,
+          actions: <PersonActions name={name} mark={entry} handlers={handlers} />,
+        };
+      }),
+    [held.items, handlers, t],
   );
   const filtering = needle.length > 0 || favouritesOnly;
 
@@ -171,10 +181,13 @@ function DiaryPage() {
         columns={columns}
         data={rows}
         getRowId={(row) => row.key}
-        getRowHref={personHref}
+        // The first cell sits inside the row's link, which cannot hold a form.
+        getRowHref={(row) => (handlers.editingNotes.has(row.entry.id) ? null : personHref(row))}
         renderMobileRow={(row) => <PersonMobileRow row={row} t={t} nameOf={nameOf} />}
         loading={entries === null && !loadError}
-        error={loadError ? { message: loadError, onRetry: load } : undefined}
+        error={
+          loadError ? { title: t("diaryCouldNotLoad"), cause: error, onRetry: load } : undefined
+        }
         empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription"), art: "scanNfc" }}
         filteredEmpty={{
           active: filtering,
@@ -189,7 +202,7 @@ function DiaryPage() {
 
   return (
     <Tabs value={tab} onValueChange={setTab}>
-      <PageLayout>
+      <PageLayout width="workspace">
         <PageHeader
           title={t("diary")}
           nav={

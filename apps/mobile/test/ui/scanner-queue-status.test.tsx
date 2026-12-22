@@ -73,6 +73,7 @@ it("shows pending work as Saved and provides synchronization in the opened panel
     createdAt: "2026-11-09T08:00:00Z",
     acknowledgedAt: null,
     clockCorrected: false,
+    rejections: 0,
   };
   await renderMobile(
     <ScannerQueueStatus nativeToolbar queue={[scan]} syncing={false} {...actions} />,

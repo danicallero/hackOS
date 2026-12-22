@@ -20,7 +20,7 @@ const HELPERS_PATH = "/api/helpdesk/helpers";
 const SEARCH_DELAY_MS = 250;
 const helperId = (helper: HelperCard) => helper.userId;
 
-/** H63: published helpers, searchable by name or category, available ones first (server order). */
+/** H63: the server orders available helpers first. */
 export function HelpersScreen() {
   const { t } = useLocale();
   const { me } = useMeContext();

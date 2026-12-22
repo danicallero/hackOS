@@ -1,9 +1,8 @@
 const { AndroidConfig, withAndroidManifest } = require("expo/config-plugins");
 
-// #935 company tags. Printed QR codes carry `https://<event host>/s/<code>`.
-// A VIEW + BROWSABLE filter with autoVerify on the main activity routes the
-// link into the app (expo-router's `s/[code]`; assetlinks.json is served by
-// apps/web). NFC tags are collected by serial number and carry no link.
+// #935: printed company-tag QR codes carry `https://<event host>/s/<code>`;
+// autoVerify needs the assetlinks.json served by apps/web. NFC tags are collected
+// by serial number and carry no link.
 const VIEW_ACTION = "android.intent.action.VIEW";
 const PATH_PREFIX = "/s/";
 

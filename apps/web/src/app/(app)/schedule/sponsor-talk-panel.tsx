@@ -2,7 +2,7 @@
 
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
@@ -11,13 +11,14 @@ import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { BARE_FIELD, ChoiceRow, FieldError, Row, RowGroup } from "@/components/common/form-rows";
+import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { Markdown } from "@/components/common/markdown";
 import { MarkdownField } from "@/components/common/markdown-field";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -37,14 +38,14 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorActivity, SponsorActivityInput, SponsorSlot } from "@/lib/sponsor-slots";
+import type { SponsorTalk } from "@/lib/sponsor-talks";
 import { scheduleDayKey } from "./schedule-model";
 import { hourRange } from "./sponsor-hours";
-import type { SponsorTalk } from "./sponsor-talks";
 
 const KINDS = ACTIVITY_KINDS.filter((kind) => !isMealActivityKind(kind));
 const NEW_TALK = "new";
 
-/** H68/H69: the talk and the hour it takes, saved together. */
+/** H68, H69 */
 export function SponsorTalkPanel({
   open,
   talk,
@@ -60,13 +61,10 @@ export function SponsorTalkPanel({
 }: {
   open: boolean;
   talk: SponsorTalk;
-  /** The company already holds the hour; otherwise saving books it. */
+  /** Otherwise saving books the hour. */
   booked: boolean;
-  /** Hours the talk can take, its current one included. */
   hours: SponsorSlot[];
-  /** Talks already written that the hour being booked can be for. */
   withoutHour: SponsorActivity[];
-  /** The company the talk is for. */
   company: string;
   representatives: { userId: number; name: string }[];
   onTalk: (activity: SponsorActivity | null) => void;
@@ -164,7 +162,7 @@ export function SponsorTalkPanel({
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-(--page-section-gap)">
         {error && <ContextualError message={error} />}
 
         <RowGroup>
@@ -203,7 +201,8 @@ export function SponsorTalkPanel({
                     </SelectLabel>
                     {dayHours.map((hour) => (
                       <SelectItem key={hour.id} value={String(hour.id)}>
-                        {hourRange(hour, language)}, {hour.location ?? t("sponsorRoomPending")}
+                        {hourRange(hour, language)},{" "}
+                        {resolveLocation(hour, language) ?? t("sponsorRoomPending")}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -214,7 +213,7 @@ export function SponsorTalkPanel({
           {slot && (
             <Row icon={MapPinIcon}>
               <span className="min-w-0 text-sm wrap-anywhere">
-                {slot.location ?? t("sponsorRoomPending")}
+                {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
               </span>
             </Row>
           )}

@@ -2,29 +2,32 @@ import { DEFAULT_ACTIVITY_KIND, isMealActivityKind } from "@hackos/shared/activi
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { LANGS, type Language } from "@hackos/shared/locale";
 import type { AttendanceKind } from "@hackos/shared/onboarding";
+import type { I18nText } from "@hackos/shared/questions";
+import { placeToForm } from "@hackos/shared/schedule-form";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { currentEventKey } from "../../lib/event-context.js";
+import { mergeMirroredText } from "../../lib/i18n-text.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
-import { currentEventKey } from "../event/context.js";
-import { REVIEW_FIXTURE_ROLES } from "../identity/review-fixture-roles.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { REVIEW_FIXTURE_ROLES } from "../access/review-fixture-roles.js";
+import { roleAudienceTagsForUsers } from "../access/role-audiences.js";
 import { normalizeLanguage } from "../notifications/templates.js";
-import type { Language } from "../notifications/translate/index.js";
-import { isTranslationAvailable, translateFields } from "../notifications/translate/index.js";
 import { assertRsvpRoles, validateRsvpSettings } from "../rsvps/settings.js";
-import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
-import { roleAudienceTagsForUsers } from "./role-audiences.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 import { copySlotToActivity, unplaceActivity } from "./sponsor-activity-sync.js";
 
 const SCHEDULE_COLUMNS =
-  "id, title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, sponsor_slot, sponsor_reference, claimed_enterprise_id, guest_speakers, created_at, updated_at";
+  "id, title, description, location, location_i18n, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, sponsor_slot, sponsor_reference, claimed_enterprise_id, guest_speakers, created_at, updated_at";
 
 const CLAIM_HOLDER = `(SELECT jsonb_build_object('id', e.id, 'name', e.name) FROM enterprises e
               WHERE e.id = schedule.claimed_enterprise_id) AS claimed_by`;
@@ -33,47 +36,24 @@ function claimedBy(row: Record<string, unknown>) {
   return (row.claimed_by ?? null) as { id: number; name: string } | null;
 }
 
-const ALL_LANGUAGES: Language[] = ["es", "gl", "en"];
-
 /**
- * Extends H50's translate-on-demand mechanism (announcements) to schedule
- * items (and, mirrored, their linked activity — see the `activities`
- * mirroring in createScheduleItem/updateScheduleItem/saveScheduleTranslations
- * below): `title`/`description` stay the canonical mirror of whatever
- * language the item was authored in. That language (`primaryLanguage`) is
- * never chosen by hand — it's set once at creation from the author's own
- * account language (`users.language`) and never changes after, so there's no
- * picker in either client; staff just type the title/description, in
- * whatever language actually comes out (translation always auto-detects the
- * source rather than trusting this field — see translateScheduleContent).
- * Per-field `_i18n` jsonb columns (title_i18n/description_i18n), matching
- * the challenges (H44) convention rather than announcements' single blob, so
- * title and description can be filled independently. Once a locale has
- * translated text, automatic translation never overwrites it again (mirrors
- * announcements' "only fill languages that are still empty" rule) — to redo
- * one, blank it out by hand first, then translate again.
+ * H50: `primaryLanguage` comes from the author's account language, so translation auto-detects
+ * the source rather than trusting it.
  */
 export type ScheduleTranslation = { title?: string; description?: string | null };
 export type ScheduleTranslations = Partial<Record<Language, ScheduleTranslation>>;
 
-/**
- * A scanner activity mirrors its schedule item's category verbatim (H25, H26)
- * — the kind ids are the shared registry's, so "which categories are meals"
- * is answered by `isMealActivityKind`, never by a hardcoded `'meal'`.
- */
+/** H25, H26: meal-ness is decided by `isMealActivityKind`, never a hardcoded 'meal'. */
 function toActivityCategory(type: string | null): string {
   return type ?? DEFAULT_ACTIVITY_KIND;
 }
 
 /**
- * Who a live schedule item is shown to, on top of always-on staff visibility
- * (staff see every live item unconditionally — never stored). Empty means
- * everyone, anonymous site/TV visitors included; otherwise only holders of at
- * least one named publicly visible role.
+ * H59: empty means everyone, anonymous visitors included. Staff see every item regardless, so
+ * staff is never stored.
  */
 export type ScheduleAudience = `role:${number}`;
 
-/** The roles an item can be addressed to: those marked as publicly visible. */
 export async function listAudienceRoles(db: Queryable = pool) {
   const { rows } = await db.query<{ id: number; name: string }>(
     `SELECT id, name FROM roles
@@ -84,7 +64,6 @@ export async function listAudienceRoles(db: Queryable = pool) {
   return rows.map((row) => ({ id: Number(row.id), name: row.name }));
 }
 
-/** Every `role:<id>` an item names must be an existing publicly visible role. */
 async function assertAudienceRoles(db: Queryable, audiences: readonly string[]) {
   const ids = audiences.flatMap((tag) => (tag.startsWith("role:") ? [Number(tag.slice(5))] : []));
   if (ids.length === 0) return;
@@ -102,6 +81,7 @@ export interface ScheduleInput {
   title: string;
   description?: string | null;
   location?: string | null;
+  locationI18n?: I18nText | null;
   type?: string | null;
   requiresScan?: boolean;
   startsAt: Date;
@@ -111,21 +91,17 @@ export interface ScheduleInput {
   audiences?: string[];
   contactNote?: string | null;
   notes?: string | null;
-  /** #966: the item's audience gets an attendee Live Activity. */
+  /** #966 */
   liveActivityAudience?: boolean;
-  /** Language `title`/`description` are written in; defaults to the author's account language. */
   titleLanguage?: Language;
-  /** Create the item already asking attendance to these kinds. */
   rsvp?: { enabled: boolean; kinds: AttendanceKind[]; roleIds?: number[] };
-  /** Speakers, in display order. */
   speakerUserIds?: number[];
-  /** Companies the item is linked to, with or without a speaker. */
   enterpriseIds?: number[];
-  /** Speakers without an account, listed by name. */
+  /** Speakers without an account. */
   guestSpeakers?: string[];
-  /** H68: a company can claim this item. */
+  /** H68 */
   sponsorSlot?: boolean;
-  /** H68: shown to companies in the slot agenda as context; never claimable. */
+  /** H68: never claimable. */
   sponsorReference?: boolean;
 }
 
@@ -133,6 +109,7 @@ export interface SchedulePatch {
   title?: string;
   description?: string | null;
   location?: string | null;
+  locationI18n?: I18nText | null;
   type?: string | null;
   requiresScan?: boolean;
   startsAt?: Date;
@@ -143,30 +120,25 @@ export interface SchedulePatch {
   contactNote?: string | null;
   notes?: string | null;
   liveActivityAudience?: boolean;
-  /** Language `title`/`description` are written in; defaults to the editor's account language. */
   titleLanguage?: Language;
-  /** Replaces the whole speaker list, in display order; omitted keeps it. */
+  /** Omitted keeps the list. */
   speakerUserIds?: number[];
-  /** Replaces the whole company list; omitted keeps it. */
+  /** Omitted keeps the list. */
   enterpriseIds?: number[];
   guestSpeakers?: string[];
   sponsorSlot?: boolean;
   sponsorReference?: boolean;
 }
 
-/** A person speaking at an item, with the company they belong to when it is shown. */
 export interface ScheduleSpeaker {
   userId: number;
   name: string;
-  /** Given name and surname on their own, for initials. */
   firstName: string;
   surname: string | null;
   avatarUrl: string | null;
-  /** Every company the speaker belongs to that the caller may see, oldest membership first. */
   enterprises: { id: number; name: string }[];
 }
 
-/** A company an item is linked to. */
 export interface ScheduleEnterprise {
   id: number;
   name: string;
@@ -181,13 +153,13 @@ export interface ScheduleLinks {
 const orNull = <T>(value: unknown) => (value as T | null | undefined) ?? null;
 const isoOrNull = (value: unknown) => (value instanceof Date ? value.toISOString() : null);
 
-/** Columns every schedule read exposes the same way, whoever the reader is. */
 function sharedFields(row: Record<string, unknown>) {
   return {
     id: Number(row.id),
     title: String(row.title),
     description: orNull<string>(row.description),
     location: orNull<string>(row.location),
+    locationI18n: orNull<I18nText>(row.location_i18n),
     type: orNull<string>(row.type),
     startsAt: (row.starts_at as Date).toISOString(),
     endsAt: (row.ends_at as Date).toISOString(),
@@ -217,12 +189,8 @@ export function serialize(row: Record<string, unknown>) {
 }
 
 /**
- * Hiding an item by hand has to stick. `publish_at` is left behind when the
- * publisher reveals an item (revealDueScheduleItems), so an item hidden again
- * later still carries a due date — and the next publisher tick would flip it
- * straight back to 'shown'. A publish date already in the past has done its
- * job, so clear it whenever staff hides an item; a *future* one survives,
- * since "hide it again until Saturday" is a real intent (H59).
+ * The publisher leaves `publish_at` behind, so hiding an item with a past date would be undone
+ * on the next tick: clear it. A future date survives (H59).
  */
 function clearSpentPublishAt<T extends { visibility: "shown" | "hidden"; publishAt: Date | null }>(
   next: T,
@@ -232,7 +200,6 @@ function clearSpentPublishAt<T extends { visibility: "shown" | "hidden"; publish
   return next.publishAt.getTime() <= now.getTime() ? { ...next, publishAt: null } : next;
 }
 
-/** The account's own UI language (`users.language`), defaulted like every other language lookup in the codebase (templates.ts's normalizeLanguage). */
 export async function getUserLanguage(userId: number): Promise<Language> {
   const { rows } = await pool.query(`SELECT language FROM users WHERE id = $1`, [userId]);
   return normalizeLanguage((rows[0] as { language?: string } | undefined)?.language);
@@ -268,14 +235,8 @@ export async function emitScheduleChanged(data: unknown) {
 }
 
 /**
- * Scheduled reveal trigger (H47/H48, issue #80). Mirrors
- * challenges/service.ts's revealDueChallenges: a bare UPDATE...WHERE is
- * concurrency-safe on its own (row locks acquired atomically by Postgres),
- * no explicit SELECT...FOR UPDATE needed for this style of flip. Unlike
- * challenges, publish_at is left intact rather than nulled — admins still
- * see "when this was scheduled to go live" via serialize()/GET /api/schedule,
- * and leaving it doesn't cause re-triggering since visibility='hidden' no
- * longer matches once flipped.
+ * H47/H48, #80: the bare UPDATE is concurrency-safe. `publish_at` stays so admins still see
+ * when it was scheduled.
  */
 export async function revealDueScheduleItems(client: Queryable = pool): Promise<number[]> {
   const { rows } = await client.query(
@@ -291,9 +252,7 @@ export async function revealDueScheduleItems(client: Queryable = pool): Promise<
 }
 
 /**
- * Speakers and companies for a batch of items, two queries in all. A hidden
- * (or fixture) company is invisible to anyone who is not staff; a speaker's
- * photo is only linked while they share it on their public profile.
+ * Hidden and fixture companies are invisible to non-staff; photos need public-profile sharing.
  */
 export async function loadScheduleLinks(
   ids: number[],
@@ -373,7 +332,6 @@ export async function loadScheduleLinks(
 
 const NO_LINKS: ScheduleLinks = { speakers: [], enterprises: [] };
 
-/** Ids currently linked to an item, for the audit trail. */
 async function currentLinkIds(client: Queryable, scheduleId: number) {
   const [{ rows: speakers }, { rows: enterprises }] = await Promise.all([
     client.query<{ user_id: number }>(
@@ -391,10 +349,7 @@ async function currentLinkIds(client: Queryable, scheduleId: number) {
   };
 }
 
-/**
- * Replace-all write of an item's speakers and companies, each in the order given.
- * An omitted list is left alone; an unknown id fails the whole write.
- */
+/** An omitted list is left alone; an unknown id fails the whole write. */
 async function replaceScheduleLinks(
   client: Queryable,
   scheduleId: number,
@@ -449,7 +404,6 @@ async function replaceScheduleLinks(
   }
 }
 
-/** A written item as staff get it back: the plain row plus its speakers and companies. */
 async function withLinks<T extends { id: number }>(
   client: Queryable,
   item: T,
@@ -458,7 +412,7 @@ async function withLinks<T extends { id: number }>(
   return { ...item, ...links };
 }
 
-/** Shared by listSchedule and listScheduleForAudiences (H59) — one owners query for a batch of ids. */
+/** H59 */
 async function loadOwnersByScheduleId(ids: number[]): Promise<Map<number, ScheduleOwner[]>> {
   const ownersByScheduleId = new Map<number, ScheduleOwner[]>();
   if (ids.length === 0) return ownersByScheduleId;
@@ -480,13 +434,7 @@ async function loadOwnersByScheduleId(ids: number[]): Promise<Map<number, Schedu
   return ownersByScheduleId;
 }
 
-/**
- * Full unfiltered listing for SCHEDULE_MANAGE holders — the Manage Schedule
- * table's data source. listScheduleForAudiences also includes draft/hidden
- * items for any staff caller now (H59 follow-up); this one exists separately
- * because SCHEDULE_MANAGE is the write capability, so it's the natural place
- * for bulk-management concerns, not because it sees more than staff do.
- */
+/** H59 */
 export async function listSchedule() {
   const { rows } = await pool.query(
     `SELECT ${SCHEDULE_COLUMNS},
@@ -506,7 +454,7 @@ export async function listSchedule() {
   return {
     items: rows.map((row) => ({
       ...serialize(row),
-      // H25: lets a client open the scanner of this item's activity.
+      // H25
       activityId: row.activity_id === null ? null : Number(row.activity_id),
       claimedBy: claimedBy(row),
       sponsorActivityId: row.sponsor_activity_id === null ? null : Number(row.sponsor_activity_id),
@@ -552,20 +500,24 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
     visibility: input.visibility,
     publishAt: input.publishAt ?? null,
   };
-  // The author's own account language, not a picker — see the module doc
-  // comment above ScheduleTranslation.
+  const location = mergeMirroredText(
+    { text: null, translations: null },
+    input.location,
+    input.locationI18n,
+  );
+  // H50: the author's account language.
   const primaryLanguage =
     input.titleLanguage ?? (actorId == null ? "es" : await getUserLanguage(actorId));
   const created = await withTransaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO schedule
-         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience, sponsor_slot, guest_speakers, sponsor_reference)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience, sponsor_slot, guest_speakers, sponsor_reference, location_i18n)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        RETURNING ${SCHEDULE_COLUMNS}`,
       [
         input.title,
         input.description ?? null,
-        input.location ?? null,
+        location.text,
         input.type ?? null,
         requiresScan,
         input.startsAt,
@@ -580,6 +532,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
         input.sponsorSlot ?? false,
         input.guestSpeakers ?? [],
         input.sponsorReference ?? false,
+        location.translations,
       ],
     );
     const item = serialize(rows[0]);
@@ -615,43 +568,12 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
     return { item, withLinks: await withLinks(client, item) };
   });
   await emitScheduleChanged({ action: "create", item: created.item });
-  return autoTranslateOnCreate(actorId, created.withLinks);
+  return created.withLinks;
 }
 
 /**
- * Best-effort auto-translate a freshly created item's title/description into
- * every non-primary UI locale — this is what makes translation happen
- * automatically for the manage table's quick "New item" row, which has no UI
- * of its own for translations. Every locale on a new item starts blank, so
- * this can never clobber anything; a provider hiccup (or none configured)
- * just leaves the item exactly as created: the failure is only logged.
- */
-async function autoTranslateOnCreate<T extends ReturnType<typeof serialize>>(
-  actorId: number | null,
-  item: T,
-) {
-  if (!isTranslationAvailable() || !item.title.trim()) return item;
-  try {
-    return await translateScheduleContent(
-      { title: item.title, description: item.description },
-      ALL_LANGUAGES.filter((language) => language !== item.primaryLanguage),
-    ).then((translations) => saveScheduleTranslations(actorId, item.id, translations, item));
-  } catch (err) {
-    console.error("[schedule] auto-translate failed", item.id, err);
-    return item;
-  }
-}
-
-/**
- * Re-anchors primary_language to the editor's own account language whenever
- * they submit a title (the full edit form always resolves/edits `title` in
- * the *viewer's* language now — see docs/notifications.md). The previous
- * primary language's canonical text is preserved as a regular translation
- * entry rather than lost; whatever text is about to become canonical is
- * dropped from the i18n map so it isn't duplicated in both places. A no-op
- * when the editor's language already matches, or when `patch.title` is
- * absent (a partial edit — reschedule, audience toggle — never touches
- * language anchoring).
+ * H50: the edit form edits `title` in the viewer's language, so the previous primary text is
+ * kept as a translation instead of being lost (docs/notifications.md).
  */
 function reanchorPrimaryLanguage(
   current: Record<string, unknown>,
@@ -679,7 +601,6 @@ function reanchorPrimaryLanguage(
 
 type ScheduleRow = Record<string, unknown>;
 
-/** The row an edit writes: stored values overlaid with whatever the patch names. */
 function mergeSchedulePatch(
   current: ScheduleRow,
   patch: SchedulePatch,
@@ -708,10 +629,19 @@ function mergeSchedulePatch(
     visibility: patch.visibility ?? (current.visibility as "shown" | "hidden"),
     publishAt: keepUnlessSet(patch.publishAt, current.publish_at) as Date | null,
   });
+  const location = mergeMirroredText(
+    {
+      text: current.location as string | null,
+      translations: current.location_i18n as I18nText | null,
+    },
+    patch.location,
+    patch.locationI18n,
+  );
   return {
     title: patch.title ?? current.title,
     description: keepUnlessSet(patch.description, current.description),
-    location: keepUnlessSet(patch.location, current.location),
+    location: location.text,
+    locationI18n: location.translations,
     type,
     requiresScan,
     startsAt,
@@ -729,17 +659,14 @@ function mergeSchedulePatch(
   };
 }
 
-/** The write behind an edit, for callers already holding a transaction. */
 export async function applyScheduleUpdate(
   client: PoolClient,
   actorId: number | null,
   id: number,
   patch: SchedulePatch,
-  /** Fields whose stored translations no longer match and must not survive the write. */
   dropTranslations: ("title" | "description")[] = [],
 ) {
-  // A single-language entry may be written in a language other than the
-  // editor's own (the editor filled only that one), so the client names it.
+  // The client names the language when the single filled one is not the editor's own.
   const actorLanguage =
     patch.titleLanguage ?? (actorId == null ? null : await getUserLanguage(actorId));
   const current = await client.query(
@@ -778,7 +705,8 @@ export async function applyScheduleUpdate(
               live_activity_audience = $17,
               guest_speakers = $18,
               sponsor_slot = $19,
-              sponsor_reference = $20
+              sponsor_reference = $20,
+              location_i18n = $21
         WHERE id = $1
         RETURNING ${SCHEDULE_COLUMNS}`,
     [
@@ -802,6 +730,7 @@ export async function applyScheduleUpdate(
       next.guestSpeakers,
       next.sponsorSlot,
       next.sponsorReference,
+      next.locationI18n,
     ],
   );
   await replaceScheduleLinks(client, id, patch);
@@ -828,7 +757,7 @@ export async function updateScheduleItem(actorId: number | null, id: number, pat
   return updated.withLinks;
 }
 
-/** Replaces what an item says; its time, place and publication stay (H68). */
+/** H68: time, place and publication stay. */
 export async function writeSlotContent(
   client: Queryable,
   scheduleId: number,
@@ -925,20 +854,15 @@ export async function deleteScheduleItem(actorId: number | null, id: number) {
 }
 
 /**
- * Merges translations into title_i18n/description_i18n (each locale entry
- * merged independently, so redoing English doesn't touch a manually-edited
- * Galician entry) and mirrors the result onto the linked activity row, same
- * as title/description already are in updateScheduleItem. Used both by the
- * manual "edit a translation" flow and by translateScheduleItem below.
+ * Locales merge independently so redoing one never touches a manual edit of another; the linked
+ * activity is mirrored (H50).
  */
-/** The write behind a translation save, for callers already holding a transaction. */
 export async function applyScheduleTranslations(
   client: PoolClient,
   actorId: number | null,
   id: number,
   translations: ScheduleTranslations,
-  /** The text that was translated: nothing is written if the item says something else by now. */
-  source?: { title: string; description: string | null },
+  locationI18n?: I18nText,
 ) {
   const current = await client.query(
     `SELECT ${SCHEDULE_COLUMNS} FROM schedule WHERE id = $1 FOR UPDATE`,
@@ -950,8 +874,11 @@ export async function applyScheduleTranslations(
       code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
     });
   const before = serialize(current.rows[0]);
-  if (source && (before.title !== source.title || before.description !== source.description))
-    return { plain: before, withLinks: await withLinks(client, before) };
+  const location = mergeMirroredText(
+    { text: before.location, translations: before.locationI18n },
+    undefined,
+    locationI18n,
+  );
   const nextTitleI18n = { ...before.titleI18n } as Record<string, string>;
   const nextDescriptionI18n = { ...before.descriptionI18n } as Record<string, string | null>;
   for (const [lang, translation] of Object.entries(translations) as [
@@ -962,10 +889,11 @@ export async function applyScheduleTranslations(
     if (translation.description !== undefined) nextDescriptionI18n[lang] = translation.description;
   }
   const { rows } = await client.query(
-    `UPDATE schedule SET title_i18n = $2, description_i18n = $3
+    `UPDATE schedule
+        SET title_i18n = $2, description_i18n = $3, location = $4, location_i18n = $5
         WHERE id = $1
         RETURNING ${SCHEDULE_COLUMNS}`,
-    [id, nextTitleI18n, nextDescriptionI18n],
+    [id, nextTitleI18n, nextDescriptionI18n, location.text, location.translations],
   );
   const after = serialize(rows[0]);
   await client.query(
@@ -978,8 +906,16 @@ export async function applyScheduleTranslations(
     entityType: "schedule",
     entityId: id,
     action: "update_translations",
-    before: { titleI18n: before.titleI18n, descriptionI18n: before.descriptionI18n },
-    after: { titleI18n: after.titleI18n, descriptionI18n: after.descriptionI18n },
+    before: {
+      titleI18n: before.titleI18n,
+      descriptionI18n: before.descriptionI18n,
+      locationI18n: before.locationI18n,
+    },
+    after: {
+      titleI18n: after.titleI18n,
+      descriptionI18n: after.descriptionI18n,
+      locationI18n: after.locationI18n,
+    },
   });
   return { plain: after, withLinks: await withLinks(client, after) };
 }
@@ -988,45 +924,12 @@ export async function saveScheduleTranslations(
   actorId: number | null,
   id: number,
   translations: ScheduleTranslations,
-  source?: { title: string; description: string | null },
 ) {
   const saved = await withTransaction((client) =>
-    applyScheduleTranslations(client, actorId, id, translations, source),
+    applyScheduleTranslations(client, actorId, id, translations),
   );
   await emitScheduleChanged({ action: "update", item: saved.plain });
   return saved.withLinks;
-}
-
-/**
- * Machine-translates arbitrary title+description content into `targets` via
- * the configured provider (H50's translate/ module), auto-detecting the
- * source language rather than trusting any stored/assumed one — staff can
- * type the primary content in whatever language actually comes naturally,
- * not just their account's. Pure: doesn't touch the database or require an
- * existing schedule item, so both the create and edit forms can call it
- * before (or instead of) saving. Callers are responsible for only requesting
- * targets that are actually still blank — this never "redoes" a locale that
- * already has translated text (mirrors announcements' "only fill languages
- * that are still empty" rule); saveScheduleTranslations persists whatever
- * comes back (or a hand-typed edit) unconditionally.
- */
-export async function translateScheduleContent(
-  content: { title: string; description?: string | null },
-  targets: Language[],
-): Promise<ScheduleTranslations> {
-  const translated = await translateFields(
-    { title: content.title, description: content.description ?? "" },
-    "auto",
-    targets,
-  );
-  const translations: ScheduleTranslations = {};
-  for (const [lang, fields] of Object.entries(translated) as [
-    Language,
-    { title: string; description: string },
-  ][]) {
-    translations[lang] = { title: fields.title, description: fields.description || null };
-  }
-  return translations;
 }
 
 export async function setScheduleVisibility(
@@ -1044,9 +947,7 @@ export async function setScheduleVisibility(
         ? `UPDATE schedule SET visibility = $2
             WHERE id = ANY($1::int[])
           RETURNING id`
-        : // Same spent-publish_at rule as updateScheduleItem: a due date left
-          // over from an earlier reveal would have the publisher flip these
-          // rows back to 'shown' on its next tick.
+        : // A stale `publish_at` would have the publisher flip these rows back to 'shown'.
           `UPDATE schedule
               SET visibility = $2,
                   publish_at = CASE WHEN publish_at <= now() THEN NULL ELSE publish_at END
@@ -1068,7 +969,7 @@ export async function setScheduleVisibility(
   return result;
 }
 
-/** Bulk "schedule these hidden items to reveal at once" (H59). */
+/** H59 */
 export async function setScheduleBulkPublishAt(
   actorId: number | null,
   ids: number[],
@@ -1101,17 +1002,9 @@ export async function setScheduleBulkPublishAt(
   return result;
 }
 
-// ── H59: responsible person(s) ("owners") for a schedule item ──────────
-// Modeled on the `sponsors` (enterprise members) join table, not
-// `enterprise_judges` — a flat resource-to-users link, not scoped to a
-// compound resource.
+// H59
 
-/**
- * One row can be either a real account (`userId` set, name/surname/email
- * from `users`) or a free-text name (`freeTextName` set, no account behind
- * it — an external vendor, a volunteer without a login) — never both,
- * enforced by the schedule_owners_exactly_one_identity constraint.
- */
+/** H59: exactly one of account or free-text name (schedule_owners_exactly_one_identity). */
 export interface ScheduleOwner {
   id: number;
   scheduleId: number;
@@ -1143,14 +1036,7 @@ export interface OwnerCandidate {
   surname: string | null;
 }
 
-/**
- * Minimal account lookup for assigning a schedule item's responsible
- * person(s) (H59) — gated by SCHEDULE_MANAGE (the same capability that
- * governs the write), not the broad USERS_READ, mirroring
- * projects/service.ts's listProjectMemberCandidates. Someone who can manage
- * the program but isn't a general user-directory admin should still be
- * able to pick a colleague.
- */
+/** H59: gated by SCHEDULE_MANAGE, not USERS_READ, so program managers can pick a colleague. */
 export async function listScheduleOwnerCandidates(
   query: string,
   limit: number,
@@ -1182,10 +1068,6 @@ export async function listScheduleOwners(scheduleId: number): Promise<ScheduleOw
   return rows.map(serializeOwner);
 }
 
-/**
- * Either `userId` (a real account) or `freeTextName` (an external name with
- * no login) — exactly one, matching schedule_owners_exactly_one_identity.
- */
 export type ScheduleOwnerInput = { userId: number } | { freeTextName: string };
 
 export async function addScheduleOwner(
@@ -1296,27 +1178,17 @@ export async function removeScheduleOwner(
   });
 }
 
-// ── H59: audience-aware read feed ───────────────────────────────────────
-// One feed backs the public site, the staff management table, and the
-// sponsor hub — the caller's audience is computed server-side and used to
-// filter which live items come back, rather than parallel endpoints running
-// variants of the same query.
+// H59: one feed for public site, staff table and sponsor hub; the audience is computed
+// server-side.
 
 export interface CallerScheduleAudience {
-  /** Sees every item unconditionally, plus owners/contactNote/notes on all of them. */
   isStaff: boolean;
-  /** The `role:<id>` tags of the publicly visible roles the caller holds; items without audience reach everyone. */
   audiences: Set<ScheduleAudience>;
 }
 
 /**
- * Staff (a caller holding SCHEDULE_READ or SCHEDULE_MANAGE) always sees
- * everything — never gated by the stored `audiences` set. Holding some other
- * capability is not enough: attendee roles carry self-service capabilities
- * (the Participant role holds `queue:status`, help desk requesters hold
- * `helpdesk:request`), so "any capability" leaked drafts, notes and owners to
- * hackers (H8, H59). Everyone else, anonymous visitors included, sees the
- * items without audience plus those naming a role they hold.
+ * H8, H59: only SCHEDULE_READ/MANAGE is staff. Attendee roles carry self-service capabilities,
+ * so "any capability" leaked drafts, notes and owners to hackers.
  */
 export async function callerScheduleAudiences(
   context: AuthorizationContext,
@@ -1332,10 +1204,7 @@ export async function callerScheduleAudiences(
 }
 
 /**
- * Bulk counterpart of {@link callerScheduleAudiences}'s attendee rule, for
- * the Live Activity worker (#966) and reminders: the role tags each active
- * account holds. The staff override is deliberately not applied: it exists so
- * staff can run the show, and would push every opted-in item onto every staff
+ * #966: without the staff override, which would push every opted-in item onto every staff
  * device.
  */
 export async function attendeeScheduleAudiencesForUsers(
@@ -1354,7 +1223,6 @@ export async function attendeeScheduleAudiencesForUsers(
   return result;
 }
 
-/** True when an item reaches someone holding `held`: no audience means everyone. */
 export function audienceReaches(
   itemAudiences: readonly string[],
   held: ReadonlySet<string> | undefined,
@@ -1369,13 +1237,13 @@ export interface AudienceScheduleItem {
   title: string;
   description: string | null;
   location: string | null;
+  locationI18n: I18nText | null;
   type: string | null;
   startsAt: string;
   endsAt: string;
   publishAt: string | null;
-  /** Stored audience tags visible to this caller; staff receives the full set. */
   audiences: string[];
-  /** Only populated when the caller shares a non-public audience with this item. */
+  /** Only for callers sharing a non-public audience with the item. */
   contactNote?: string | null;
   owners?: {
     id: number;
@@ -1387,15 +1255,12 @@ export interface AudienceScheduleItem {
   speakers: ScheduleSpeaker[];
   guestSpeakers: string[];
   enterprises: ScheduleEnterprise[];
-  /** Staff-only free-form notes (the escaleta's "Observaciones"). */
   notes?: string | null;
-  /** Staff-only — lets a staff client tell a draft/hidden item apart from a live one. */
   visibility?: "shown" | "hidden";
-  /** Staff-only (H68): whether a company can claim the item, and which did. */
   sponsorSlot?: boolean;
   sponsorReference?: boolean;
   claimedBy?: { id: number; name: string } | null;
-  /** Language `title`/`description` are authored in — every viewer gets this, to resolve their own fallback (English, then this). */
+  /** Viewers fall back to English, then this. */
   primaryLanguage: Language;
   titleI18n: Record<string, string>;
   descriptionI18n: Record<string, string | null>;
@@ -1423,15 +1288,12 @@ function projectForCaller(
     ...sharedFields(row),
     requiresScan: Boolean(row.requires_scan),
     activityId: row.activity_id == null ? null : Number(row.activity_id),
-    // Non-sensitive categorization metadata lets a sponsor rep's client
-    // pick out "sponsor-relevant" items from the general feed (H59), while
-    // non-staff callers only receive tags from their own accessible set.
+    // H59: non-staff receive only their own tags.
     audiences: visibleAudienceTags(itemAudiences, caller),
     ...related.links,
   };
-  // Staff sees coordinators/contact/notes for every item, regardless of that
-  // item's own audience tags. A sponsor rep gets coordinators and the contact
-  // note for items explicitly tagged with the Sponsor role, and never the staff-internal notes.
+  // H59: sponsor reps get owners and the contact note on Sponsor-tagged items, never internal
+  // notes.
   if (!caller.isStaff && !sharesSponsorAudience) return base;
   return {
     ...base,
@@ -1464,17 +1326,11 @@ async function seededSponsorRoleId(): Promise<number | null> {
 
 export async function listScheduleForAudiences(
   caller: CallerScheduleAudience,
-  /** Narrow to the items of one company: linked to it, or spoken at by one of its members. */
   filter: { enterpriseId?: number } = {},
 ): Promise<AudienceScheduleItem[]> {
-  // Staff run the whole show, not just staff-tagged items, and not only the
-  // *live* run-of-show either — an item still in draft (visibility='hidden')
-  // or scheduled to reveal later is exactly what staff need to see and
-  // prep, while it must stay invisible to everyone else (H59 follow-up: a
-  // draft's own audience checkboxes shouldn't force staff to publish it just
-  // to preview it on the run-of-show).
+  // H59: staff also need drafts and scheduled items to prepare the run-of-show.
   const { rows } = await pool.query(
-    `SELECT id, title, description, location, type, starts_at, ends_at, publish_at, requires_scan,
+    `SELECT id, title, description, location, location_i18n, type, starts_at, ends_at, publish_at, requires_scan,
             (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id AND a.requires_scan) AS activity_id,
             audiences, contact_note, notes, visibility, primary_language, title_i18n, description_i18n, guest_speakers,
             sponsor_slot, sponsor_reference, ${CLAIM_HOLDER}
@@ -1516,3 +1372,85 @@ export async function listScheduleForAudiences(
     ),
   );
 }
+
+const TEXT_COLUMNS =
+  "id, title, description, location, location_i18n, primary_language, title_i18n, description_i18n";
+
+/** A description only counts once written in the item's own language, the column it lives in. */
+export function authoredContent(row: Record<string, unknown>): LocalizedContent {
+  const primary = row.primary_language as Language;
+  const description = (row.description as string | null)?.trim();
+  return {
+    title: { ...((row.title_i18n as object | null) ?? {}), [primary]: row.title },
+    ...(description
+      ? {
+          description: {
+            ...((row.description_i18n as object | null) ?? {}),
+            [primary]: row.description,
+          },
+        }
+      : {}),
+    ...(row.location
+      ? {
+          location: placeToForm(
+            row.location as string,
+            row.location_i18n as I18nText | null,
+            primary,
+          ),
+        }
+      : {}),
+  };
+}
+
+/** The languages other than the authored one, as `applyScheduleTranslations` takes them. */
+export function translationsFrom(
+  content: LocalizedContent,
+  primary: Language,
+): ScheduleTranslations {
+  const title = content.title as Partial<Record<Language, string>>;
+  const description = content.description as Partial<Record<Language, string | null>> | undefined;
+  return Object.fromEntries(
+    LANGS.filter((language) => language !== primary).map((language) => [
+      language,
+      { title: title[language], description: description?.[language] },
+    ]),
+  );
+}
+
+export const scheduleTexts: LocalizedContentSource = {
+  type: "schedule",
+  detectSource: true,
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT ${TEXT_COLUMNS} FROM schedule WHERE event_key = current_edition() ORDER BY starts_at, id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      label: row.title,
+      content: authoredContent(row),
+    }));
+  },
+  async edit(actorId, id, change) {
+    const saved = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT ${TEXT_COLUMNS} FROM schedule
+          WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0])
+        throw new NotFoundError("Schedule item not found", {
+          id,
+          code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
+        });
+      const next = change(authoredContent(rows[0]));
+      return applyScheduleTranslations(
+        client,
+        actorId,
+        Number(rows[0].id),
+        translationsFrom(next, rows[0].primary_language),
+        next.location as I18nText | undefined,
+      );
+    });
+    await emitScheduleChanged({ action: "update", item: saved.plain });
+  },
+};

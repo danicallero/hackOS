@@ -34,3 +34,36 @@ it("keeps Cancel enabled while the confirmation is disabled", async () => {
   await act(async () => root.unmount());
   container.remove();
 });
+
+it.each([
+  false,
+  true,
+])("treats a backdrop click as cancellation unless pending=%s", async (pending) => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const onOpenChange = vi.fn();
+  const onConfirm = vi.fn();
+  await act(async () => {
+    root.render(
+      <AlertModal
+        open
+        title="Confirm"
+        description="Check"
+        cancelLabel="Cancel"
+        confirmLabel="Confirm"
+        pending={pending}
+        onOpenChange={onOpenChange}
+        onConfirm={onConfirm}
+      />,
+    );
+  });
+  const overlay = document.querySelector<HTMLElement>('[data-slot="alert-dialog-overlay"]');
+  expect(overlay).not.toBeNull();
+  await act(async () => overlay?.click());
+  expect(onOpenChange).toHaveBeenCalledTimes(pending ? 0 : 1);
+  if (!pending) expect(onOpenChange).toHaveBeenCalledWith(false);
+  expect(onConfirm).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+  container.remove();
+});

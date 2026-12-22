@@ -19,12 +19,7 @@ import { useNotificationPreferences } from "@/lib/use-notification-preferences";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/**
- * H51: one sheet, shown the first time someone with event access opens the
- * app, to choose which of queue calls, activity reminders and challenges also
- * go by email. With this phone signed in they arrive by push; without a device
- * email is how they reach the person, so the sheet shows it on.
- */
+/** H51: shown once. Without a device, email is how reminders reach the person, so it shows on. */
 export default function NotificationOnboardingScreen() {
   const readable = useParticipantLayout("form", true);
   const router = useRouter();

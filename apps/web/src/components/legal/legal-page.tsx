@@ -37,7 +37,7 @@ export function LegalPage({
           </p>
         </header>
 
-        <article className="space-y-10 py-10">{children}</article>
+        <article className="space-y-(--page-section-gap) py-10">{children}</article>
       </main>
 
       <PublicFooter />

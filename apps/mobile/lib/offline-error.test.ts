@@ -1,3 +1,6 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { ApiError } from "@/lib/api";
 import { isOfflineError, isTransientError } from "./offline-error";
 
@@ -16,11 +19,24 @@ describe("offline and transient error classification (H66)", () => {
   it.each([
     ["a request that never reached the server (status 0)", new ApiError("offline", 0), true],
     ["a network TypeError", new TypeError("Network request failed"), true],
+    [
+      "expo/fetch failing on device",
+      new Error("fetch failed: java.net.UnknownHostException"),
+      true,
+    ],
     ["a refusal", new ApiError("forbidden", 403), false],
     ["a server fault", new ApiError("boom", 500), false],
     ["an unrelated error", new Error("bug"), false],
   ])("isOfflineError: %s", (_name, error, expected) => {
     expect(isOfflineError(error)).toBe(expected);
+  });
+
+  it("matches the message expo/fetch gives a transport failure", () => {
+    const source = readFileSync(
+      join(dirname(require.resolve("expo/package.json")), "src/winter/fetch/FetchErrors.ts"),
+      "utf8",
+    );
+    expect(source).toMatch(/super\(`fetch failed: \$\{message\}`\)/);
   });
 
   it.each([

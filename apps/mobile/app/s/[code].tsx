@@ -8,12 +8,9 @@ import { useMeContext } from "@/lib/me-context";
 import { colors, type } from "@/theme";
 
 /**
- * #935 company-tag link `https://<event host>/s/<code>`, opened from a
- * printed QR code or any app link.
- * Signed in, it hands the code to the Diary, which collects it like a scan
- * and celebrates on the Companies album. Signed out, the code waits for
- * sign-in (`RootLayout` resumes it). Not behind the session guard, so the
- * link itself never bounces.
+ * #935 company-tag link `https://<event host>/s/<code>`. Signed out, the code waits for
+ * sign-in (`RootLayout` resumes it); the route is outside the session guard so the link never
+ * bounces.
  */
 export default function CompanyTagLinkScreen() {
   const { code } = useLocalSearchParams<{ code?: string }>();

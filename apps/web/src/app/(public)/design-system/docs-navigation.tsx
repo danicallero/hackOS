@@ -5,7 +5,7 @@ import { useState } from "react";
 import { FilterMenu } from "@/components/common/filter-menu";
 import { RangePager } from "@/components/common/range-pager";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { type ComponentDoc, Preview, requiredProp, textGuideline } from "./doc-kit";
 
 function FilterDemo() {
   const { t } = useLocale();
@@ -54,24 +54,13 @@ export const FILTER_MENU_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "filters",
-      type: "FilterDefinition[]",
-      description: "dsPropFilterMenuFilters",
-      required: true,
-    },
-    {
-      name: "type",
-      type: '"single" | "multiple"',
-      description: "dsPropFilterMenuType",
-      required: true,
-    },
-    {
-      name: "options",
-      type: "{ value, label, tone?, count? }[]",
-      description: "dsPropFilterMenuOptions",
-      required: true,
-    },
+    requiredProp("filters", "FilterDefinition[]", "dsPropFilterMenuFilters"),
+    requiredProp("filters[].type", '"single" | "multiple"', "dsPropFilterMenuType"),
+    requiredProp(
+      "filters[].options",
+      "{ value, label, tone?, count? }[]",
+      "dsPropFilterMenuOptions",
+    ),
     {
       name: "scrollChips",
       type: "boolean",
@@ -79,7 +68,7 @@ export const FILTER_MENU_DOC: ComponentDoc = {
       description: "dsPropFilterMenuScroll",
     },
   ],
-  guidelines: [{ do: { text: "dsDocFilterMenuDo1" }, dont: { text: "dsDocFilterMenuDont1" } }],
+  guidelines: [textGuideline("dsDocFilterMenuDo1", "dsDocFilterMenuDont1")],
   related: ["search-field", "range-pager", "empty-state"],
 };
 
@@ -98,18 +87,8 @@ export const RANGE_PAGER_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "offset / pageSize / total",
-      type: "number",
-      description: "dsPropRangePagerNumbers",
-      required: true,
-    },
-    {
-      name: "onOffsetChange",
-      type: "(offset) => void",
-      description: "dsPropRangePagerChange",
-      required: true,
-    },
+    requiredProp("offset / pageSize / total", "number", "dsPropRangePagerNumbers"),
+    requiredProp("onOffsetChange", "(offset) => void", "dsPropRangePagerChange"),
   ],
   related: ["filter-menu", "search-field"],
 };

@@ -1,7 +1,7 @@
 import type { FastifyRequest } from "fastify";
 import type { Queryable } from "../db/pool.js";
 import { pool } from "../db/pool.js";
-import { ForbiddenError, NotFoundError, UnauthorizedError } from "./errors.js";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "../runtime/errors.js";
 
 /** H1: primary-email verification is the boundary for event transactions. */
 export async function assertVerifiedPrimaryEmail(

@@ -44,16 +44,10 @@ import { colors, motion, radius, space, type } from "@/theme";
 
 export type { MenuAction, MenuComponentRef };
 
-/**
- * A menu action that may carry an app image where SF Symbols has none (brand
- * marks, #934, #935): an asset-catalog template image in the iOS system menu
- * and the matching glyph in the Android popover.
- */
+/** #934, #935: brand marks SF Symbols lacks. */
 export type AppMenuAction = Omit<MenuAction, "subactions"> & {
   subactions?: AppMenuAction[];
-  /** iOS asset-catalog image (a vector template), in place of an SF Symbol. */
   assetImage?: string;
-  /** The same mark for the Android popover. */
   glyph?: ReactNode;
 };
 
@@ -66,23 +60,16 @@ export interface MenuPopoverItem {
   id: string;
   label: string;
   icon?: string;
-  /** A custom trailing image (e.g. a network glyph); the checkmark then leads, as in UIKit. */
   glyph?: ReactNode;
   selected?: boolean;
   destructive?: boolean;
   disabled?: boolean;
-  /** Heading shown above the first item of each run sharing the same value. */
   section?: string;
-  /** Starts a new group, separated by a thicker gap like UIKit's inline menus. */
   groupStart?: boolean;
-  /** Rows sharing a name collapse into one drill-in row of their section. */
   submenu?: string;
-  /** Symbol of the drill-in row; a checkmark while a `marksSelection` row of it is selected. */
   submenuIcon?: string;
   marksSelection?: boolean;
-  /** Trailing hint of a drill-in row. */
   value?: string;
-  /** Consecutive choice rows of a section are drawn as side-by-side buttons. */
   choice?: boolean;
   /** Picking this row dismisses the menu; by default it stays open for further toggles. */
   closes?: boolean;
@@ -91,14 +78,12 @@ export interface MenuPopoverItem {
 type PopoverRow = MenuPopoverItem & { back?: boolean; opens?: string };
 type PopoverBlock = { rows: PopoverRow[]; choice: boolean };
 
-/** The choice a drill-in row hides: the one picked label, or how many of a multi-select are on. */
 function submenuValue(own: MenuPopoverItem[]): string | undefined {
   const picked = own.filter((other) => other.selected);
   if (picked.length === 0) return undefined;
   return picked.length === 1 ? picked[0]?.label : String(picked.length);
 }
 
-/** Collapses submenu rows into one drill-in row each, or lists the open submenu behind a back row. */
 function popoverRows(items: MenuPopoverItem[], open: string | null): PopoverRow[] {
   if (open !== null) {
     return [
@@ -151,7 +136,6 @@ const CHECK_COLUMN = 16;
 const SYMBOL_COLUMN = 22;
 const EDGE = space.lg;
 
-/** Measure a trigger and hold the open state of the popover that hangs off it. */
 export function useMenuPopover() {
   const trigger = useRef<View>(null);
   const [visible, setVisible] = useState(false);
@@ -167,13 +151,7 @@ export function useMenuPopover() {
   return { trigger, visible, anchor, open, close };
 }
 
-/**
- * The iOS context menu drawn for Android (H55, H59): a rounded `elevatedSurface`
- * card anchored under its trigger, hairline-separated rows, trailing checkmark,
- * red destructive rows, dimmed-nothing scrim like UIKit. Replaces Material's
- * DropdownMenu and the old AndroidFilterMenu card. Used by `MenuView` below and
- * by `AndroidFilterMenu`.
- */
+/** H55, H59: UIKit's context menu, drawn for Android in place of Material's DropdownMenu. */
 export function MenuPopover({
   visible,
   anchor,
@@ -459,7 +437,6 @@ export function MenuPopover({
   );
 }
 
-/** Flattens `subactions` into one list; inline submenus become separated groups. */
 function toItems(actions: AppMenuAction[]): MenuPopoverItem[] {
   const out: MenuPopoverItem[] = [];
   for (const action of actions) {
@@ -531,11 +508,7 @@ function AndroidMenu({
   );
 }
 
-/**
- * The app's one context menu (H55, H59): UIKit's native menu through
- * `@expo/ui` on iOS, the matching popover (`MenuPopover`) on Android. Same
- * props as `@expo/ui/community/menu`, so call sites only change the import.
- */
+/** H55, H59: same props as `@expo/ui/community/menu`. */
 export function MenuView(props: AppMenuProps) {
   if (Platform.OS === "android") return <AndroidMenu {...props} />;
   if (hasAssetImage(props.actions)) return <AssetImageMenu {...props} />;
@@ -549,9 +522,7 @@ function hasAssetImage(actions: AppMenuAction[]): boolean {
 }
 
 /**
- * The iOS system menu built from `@expo/ui`'s SwiftUI views, like its
- * community `MenuView`, but with app images: that wrapper passes only SF
- * Symbol names, while SwiftUI menu items take any `Label` icon.
+ * The community `MenuView` passes only SF Symbol names, so app images need SwiftUI `Label` icons.
  */
 function AssetImageMenu({ actions, onPressAction, style, testID, children }: AppMenuProps) {
   const render = (action: AppMenuAction): ReactNode => {

@@ -17,10 +17,8 @@ const THUMB = 27;
 const INSET = 2;
 
 /**
- * UIKit's UISwitch drawn for Android (H55, H59): 51 x 31 capsule, white thumb
- * with a soft shadow, green track when on. Material's Switch is the leak this
- * replaces; iOS keeps the native control (`AppSwitch` in native-ui). Colors
- * are read per render so a scheme change recolors the track.
+ * H55, H59: replaces Material's Switch on Android. Colors are read per render so a scheme change
+ * recolors the track.
  */
 export function IosSwitch({
   value = false,

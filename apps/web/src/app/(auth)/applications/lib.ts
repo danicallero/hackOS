@@ -1,15 +1,10 @@
 "use client";
 
-// Shared state machine behind the token-based confirm/decline landing pages
-// (H15): both /applications/confirm and /applications/decline POST an email
-// token only after a button press, then distinguish expired vs. invalid-link
-// vs. generic failure. Colocated here since it has exactly these two
-// consumers (README "Page structure": sibling routes may import a logic
-// module by relative path).
+// H15: the token is POSTed only after a button press.
 
 import { useCallback, useRef, useState } from "react";
 import { ApiError, api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
 type TokenActionState = "ready" | "loading" | "done" | "error" | "expired" | "used";
@@ -27,10 +22,12 @@ interface UseTokenActionResult<T> {
   result: T | null;
   errorMsg: string;
   linkInvalid: boolean;
+  /** A deterministic failure never offers Retry (R038). */
+  retryable: boolean;
   retry: () => Promise<void>;
 }
 
-/** Runs only on an explicit user action; retries keep their idempotency key. */
+/** Retries reuse the idempotency key. */
 export function useTokenAction<T>({
   token,
   endpoint,
@@ -43,12 +40,14 @@ export function useTokenAction<T>({
   const [result, setResult] = useState<T | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [linkInvalid, setLinkInvalid] = useState(false);
+  const [retryable, setRetryable] = useState(false);
   const idempotencyKey = useRef<string | null>(null);
 
   const run = useCallback(async () => {
     setState("loading");
     setErrorMsg("");
     setLinkInvalid(false);
+    setRetryable(false);
     if (!token) {
       setLinkInvalid(true);
       setErrorMsg(invalidLinkMessage);
@@ -80,23 +79,23 @@ export function useTokenAction<T>({
         setLinkInvalid(true);
         setErrorMsg(invalidLinkMessage);
       } else {
+        setRetryable(canRetry(err));
         setErrorMsg(apiErrorText(err, t, fallbackMessage));
       }
       setState("error");
     }
   }, [token, endpoint, isExpired, invalidLinkMessage, fallbackMessage, t]);
 
-  return { state, result, errorMsg, linkInvalid, retry: run };
+  return { state, result, errorMsg, linkInvalid, retryable, retry: run };
 }
 
-/** The confirm endpoint signals an expired confirmation window either way (H15). */
+/** H15: the confirm endpoint signals an expired window in two shapes. */
 export function isConfirmExpiredError(err: unknown): boolean {
   if (!(err instanceof ApiError) || !err.details || typeof err.details !== "object") return false;
   const details = err.details as { code?: unknown; expired?: unknown };
   return details.code === "confirmation_expired" || details.expired === true;
 }
 
-/** Both expired link tokens and expired decision windows need the same guidance. */
 export function isDeclineExpiredError(err: unknown): boolean {
   if (!(err instanceof ApiError) || !err.details || typeof err.details !== "object") return false;
   const details = err.details as { code?: unknown; status?: unknown };

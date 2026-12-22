@@ -1,26 +1,8 @@
 import type { Queryable } from "../db/pool.js";
-import { type AuditActorKind, resolveAuditActor } from "./audit-actor.js";
+import { getRequestContext } from "../runtime/request-context.js";
+import { resolveAuditActor } from "./audit-actor.js";
 import { changedAuditFields, minimizeAuditSnapshot } from "./audit-payload.js";
-import { getRequestContext } from "./request-context.js";
-
-export interface AuditEntry {
-  actorId: number | null;
-  actorKind?: AuditActorKind;
-  initiatedBy?: number | null;
-  entityType: string;
-  entityId: string | number;
-  action: string;
-  /** email | web | admin | system */
-  source?: string;
-  before?: unknown;
-  after?: unknown;
-  reason?: string;
-  changedFields?: string[];
-  /** Pass null for an intentionally identity-free audit event. */
-  ip?: string | null;
-  /** Pass null for an intentionally identity-free audit event. */
-  userAgent?: string | null;
-}
+import type { AuditEntry } from "./audit-types.js";
 
 const BOUNDED_EDIT_ACTIONS: readonly string[] = ["save_draft", "review.update"];
 
@@ -86,10 +68,9 @@ async function mergeIntoRecentEdit(
 }
 
 /**
- * Unified audit trail (H53). Sensitive mutations call this with the SAME
- * client/transaction as the domain write, so audit commits atomically with
- * the change. Domain history tables (queue_history, attempt_review_versions)
- * remain the operational source; audit_log is the admin-facing read view.
+ * Call with the SAME client/transaction as the domain write, so audit commits
+ * atomically with the change. `queue_history` and `attempt_review_versions` remain
+ * the operational source; `audit_log` is the admin-facing read view (H53).
  */
 export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
   const requestContext = getRequestContext();
@@ -121,10 +102,7 @@ export async function audit(db: Queryable, entry: AuditEntry): Promise<void> {
   );
 }
 
-/**
- * Batched form of {@link audit}: one INSERT for many entries, in the SAME
- * client/transaction as the domain write. Rows are written in array order.
- */
+/** Rows are written in array order. */
 export async function auditMany(db: Queryable, entries: readonly AuditEntry[]): Promise<void> {
   if (entries.length === 0) return;
   const actors = entries.map(resolveAuditActor);

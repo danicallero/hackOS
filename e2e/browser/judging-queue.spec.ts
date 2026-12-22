@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { emitRealtime, stubRealtimeStream } from "./realtime-stub";
 
 const entry = {
   id: 501,
@@ -21,34 +22,7 @@ const entry = {
 test("propagates an external judging transition without a page reload", async ({ page }) => {
   let status: "waiting" | "called" = "waiting";
 
-  // The web client reads realtime scopes over one fetch stream, never EventSource.
-  await page.addInitScript(() => {
-    const originalFetch = window.fetch.bind(window);
-    const controllers = new Set<ReadableStreamDefaultController<Uint8Array>>();
-    Object.defineProperty(window, "__emitQueueEvent", {
-      configurable: true,
-      value: (envelope: Record<string, unknown>) => {
-        const frame = `data: ${JSON.stringify({ topic: "queue", ...envelope })}\n\n`;
-        for (const controller of controllers) controller.enqueue(new TextEncoder().encode(frame));
-        return controllers.size;
-      },
-    });
-    window.fetch = async (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      if (!url.includes("/api/realtime/stream")) return originalFetch(input, init);
-      let controller: ReadableStreamDefaultController<Uint8Array>;
-      const body = new ReadableStream<Uint8Array>({
-        start(value) {
-          controller = value;
-          controllers.add(value);
-        },
-        cancel() {
-          controllers.delete(controller);
-        },
-      });
-      return new Response(body, { headers: { "content-type": "text/event-stream" } });
-    };
-  });
+  await stubRealtimeStream(page);
 
   await page.route("**/api/**", async (route) => {
     if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
@@ -114,16 +88,13 @@ test("propagates an external judging transition without a page reload", async ({
   status = "called";
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        (
-          window as Window & { __emitQueueEvent?: (envelope: unknown) => number }
-        ).__emitQueueEvent?.({
-          type: "queue.entry.status_changed",
-          id: "fixture-transition",
-          at: new Date().toISOString(),
-          data: { entryId: 501 },
-        }),
-      ),
+      emitRealtime(page, {
+        topic: "queue",
+        type: "queue.entry.status_changed",
+        id: "fixture-transition",
+        at: new Date().toISOString(),
+        data: { entryId: 501 },
+      }),
     )
     .toBeGreaterThan(0);
 

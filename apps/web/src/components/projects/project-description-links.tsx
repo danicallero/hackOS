@@ -10,7 +10,7 @@ type ProjectLinks = {
   githubUrl?: string | null;
 };
 
-/** Shared project description and external links for participant and staff views (H20). */
+/** H20 */
 export function ProjectDescriptionLinks({
   description,
   links,
@@ -32,14 +32,14 @@ export function ProjectDescriptionLinks({
         </div>
       )}
       {externalLinks.length > 0 ? (
-        <div className="flex flex-wrap gap-x-6 gap-y-3">
+        <div className="flex flex-wrap gap-x-(--page-section-gap) gap-y-3">
           {externalLinks.map((link) => (
             <a
               key={link.label}
               href={link.href}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 text-sm underline underline-offset-4 decoration-muted-foreground/50 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
+              className="inline-flex items-center gap-(--space-related) text-sm underline underline-offset-4 decoration-muted-foreground/50 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
             >
               {link.label}
               <ArrowSquareOutIcon aria-hidden="true" className="size-4" />

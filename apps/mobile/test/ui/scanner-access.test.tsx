@@ -20,7 +20,7 @@ jest.mock("@/lib/me-context", () => ({
   useMeContext: () => ({ me: { capabilities: mockCapabilities } }),
 }));
 jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
-jest.mock("@/lib/navigation", () => ({
+jest.mock("@/components/navigation", () => ({
   helpSheetOptions: {},
   useTabStackScreenOptions: () => ({}),
   transparentDetailHeaderOptions: {},

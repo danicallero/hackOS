@@ -32,15 +32,12 @@ function ForgotPasswordForm() {
     mode: "onBlur",
     reValidateMode: "onBlur",
     resolver: zodResolver(schema),
-    // QoL: prefill with the email carried over from the sign-in screen.
     defaultValues: { email: params.get("email") ?? "" },
   });
 
   async function onSubmit(values: Values) {
-    // H5: the response is identical whether or not the email exists — never
-    // reveal registration status. We always show the confirmation.
-    // Carries the interrupted destination through to /reset-password so it
-    // can hand it to /login after the new password is set (#188).
+    // H5: the same confirmation whether or not the account exists. The destination is carried
+    // through to login (#188).
     try {
       const { error } = await authClient.requestPasswordReset({
         email: values.email,

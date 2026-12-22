@@ -44,7 +44,6 @@ const person = {
   currentBadge: null,
 };
 
-/** The record header's composition: a primary button, or the items in its menu. */
 function BadgeActions(props: { person: AccreditationLookup; onChanged: () => void }) {
   const badge = useBadgeActions(props.person, props.onChanged);
   return (

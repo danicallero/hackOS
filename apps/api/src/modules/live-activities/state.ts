@@ -10,29 +10,28 @@ import {
   queueLiveLabels,
 } from "@hackos/shared/live-activities";
 import type { Language } from "@hackos/shared/locale";
+import { resolveLocation, resolveRoom } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { config } from "../../config.js";
 import { pool, type Queryable } from "../../db/pool.js";
 import type { myQueueStatus } from "../queue/reads.js";
 import { readLeadMinutes } from "./settings.js";
 
 /**
- * Live Activity state builders (#966; H38 queue, H25/H26 staff activities).
- * The single source of truth for what a Live Activity shows: the read
- * endpoint (`GET /api/me/live-activities`, used by the app while in the
- * foreground) and the push worker both call these, so a remote update and a
- * local refresh can never disagree.
+ * #966: shared by the read endpoint and the push worker so a remote update and a local refresh
+ * never disagree.
  */
 
 type QueueStatus = Awaited<ReturnType<typeof myQueueStatus>>[number];
 
-/** Entry states the queue Live Activity tracks; `presenting`/`completed` are over for the participant. */
+/** `presenting`/`completed` are over for the participant. */
 const LIVE_QUEUE_STATUSES = new Set(["waiting", "called", "in_room"]);
 
 function queueDeepLink(): string {
   return `${config.MOBILE_APP_SCHEME}://queue`;
 }
 
-/** Tap and the Scan action both open the scanner already bound to the activity (H25, H26). */
+/** H25, H26 */
 function activityScanDeepLink(activityId: number): string {
   return `${config.MOBILE_APP_SCHEME}://scan?activity=${activityId}`;
 }
@@ -44,10 +43,8 @@ export interface JudgingWindow {
 }
 
 /**
- * H38/#966: the queue Live Activity exists only inside the configured judging
- * window (queue_settings.schedule_start_at/schedule_end_at, owned by the
- * queue module). Unlike the pump, an unset start does not count as open: a
- * system-level surface must not appear before organizers schedule judging.
+ * H38: unlike the pump, an unset start does not count as open: a system surface must not appear
+ * before judging is scheduled.
  */
 export async function readJudgingWindow(db: Queryable = pool): Promise<JudgingWindow> {
   const { rows } = await db.query<{
@@ -69,14 +66,13 @@ export async function readJudgingWindow(db: Queryable = pool): Promise<JudgingWi
 }
 
 function calledRank(status: QueueStatus): number {
-  // The room the team is already in outranks a call elsewhere; then the
-  // earliest call, which is the one the team is expected at first.
+  // The room the team is in outranks a call elsewhere, then the earliest call.
   return status.status === "in_room" ? 0 : 1;
 }
 
 /**
- * `called_at` arrives from pg as a Date (typed as string upstream). Compare
- * instants, never `String(date)` ("Sun Oct 11 …"), which orders by weekday.
+ * `called_at` arrives from pg as a Date despite its type; `String(date)` would order by
+ * weekday.
  */
 function calledAtMs(status: QueueStatus): number {
   if (status.calledAt == null) return Number.POSITIVE_INFINITY;
@@ -84,7 +80,6 @@ function calledAtMs(status: QueueStatus): number {
   return Number.isNaN(ms) ? Number.POSITIVE_INFINITY : ms;
 }
 
-/** A called or in-room entry beats any waiting one; among waiting the smallest ETA, then position. */
 function nearestQueue(live: QueueStatus[]): QueueStatus | undefined {
   const infinity = Number.POSITIVE_INFINITY;
   const called = live
@@ -104,12 +99,7 @@ function nearestQueue(live: QueueStatus[]): QueueStatus | undefined {
     )[0];
 }
 
-/**
- * H38: the participant's *nearest* queue, from `myQueueStatus` rows. A
- * `called`/`in_room` entry beats any waiting one; among waiting entries the
- * smallest ETA wins (then position). The room is shown only once called
- * (H29); position and ETA only while waiting.
- */
+/** H38, H29 */
 export function selectQueueLiveProps(
   statuses: QueueStatus[],
   language: Language,
@@ -130,7 +120,7 @@ export function selectQueueLiveProps(
     phase: nearest.status as QueueLiveProps["phase"],
     entryId: nearest.entryId,
     challengeTitle: nearest.challengeTitle,
-    ...(isCalled ? calledFields(nearest, calledMs) : waitingFields(nearest)),
+    ...(isCalled ? calledFields(nearest, calledMs, language) : waitingFields(nearest)),
     calledAhead: nearest.status === "called" ? nearest.calledAhead : null,
     otherQueues,
     url: queueDeepLink(),
@@ -139,12 +129,13 @@ export function selectQueueLiveProps(
   };
 }
 
-function calledFields(nearest: QueueStatus, calledMs: number) {
+function calledFields(nearest: QueueStatus, calledMs: number, language: Language) {
+  const room = nearest.room && resolveRoom(nearest.room, language);
   return {
     position: null,
     etaMinutes: null,
-    roomName: nearest.room?.name ?? null,
-    roomLocation: nearest.room?.location ?? null,
+    roomName: room?.name ?? null,
+    roomLocation: room?.location ?? null,
     calledAt: Number.isFinite(calledMs) ? new Date(calledMs).toISOString() : null,
     queueTotal: null,
   };
@@ -167,16 +158,12 @@ export interface LiveScannableActivity {
   nameI18n: Record<string, string>;
   category: string;
   location: string | null;
+  locationI18n: I18nText | null;
   startsAt: Date;
   endsAt: Date;
 }
 
-/**
- * H25/H26: scannable activities (meal kinds are always scannable; others
- * need `requires_scan`, the same rule as the scanner's activity list in
- * logistics/stats.ts) whose linked schedule row starts within the configured lead time (`readLeadMinutes`)
- * or is still running.
- */
+/** H25, H26: same scannability rule as the scanner list (logistics/stats.ts). */
 export async function loadLiveScannableActivities(
   db: Queryable = pool,
   leadMinutes?: number,
@@ -188,10 +175,11 @@ export async function loadLiveScannableActivities(
     name_i18n: Record<string, string> | null;
     category: string;
     location: string | null;
+    location_i18n: I18nText | null;
     starts_at: Date;
     ends_at: Date;
   }>(
-    `SELECT a.id, a.name, a.name_i18n, a.category, s.location, s.starts_at, s.ends_at
+    `SELECT a.id, a.name, a.name_i18n, a.category, s.location, s.location_i18n, s.starts_at, s.ends_at
        FROM activities a
        JOIN schedule s ON s.id = a.schedule_id
       WHERE (a.category = ANY($1::text[]) OR a.requires_scan = true)
@@ -207,16 +195,13 @@ export async function loadLiveScannableActivities(
     nameI18n: r.name_i18n ?? {},
     category: r.category,
     location: r.location,
+    locationI18n: r.location_i18n,
     startsAt: r.starts_at,
     endsAt: r.ends_at,
   }));
 }
 
-/**
- * Distinct people registered per activity, split by the H54 fixture marker so
- * a synthetic operator only ever counts synthetic subjects and a real one
- * only real subjects (same isolation as logistics/stats.ts).
- */
+/** H54: synthetic and real operators only count their own side. */
 export async function loadScannedCounts(
   activityIds: number[],
   db: Queryable = pool,
@@ -255,30 +240,24 @@ export function buildActivityLiveProps(
     kind: "activity",
     phase: live ? "live" : "upcoming",
     activityId: activity.id,
-    // Same fallback chain as the scanner list: requested language, English,
-    // then the activity's own (primary-language) name.
+    // Same fallback chain as the scanner list.
     name: activity.nameI18n[language] || activity.nameI18n.en || activity.name,
     category: activity.category,
-    location: activity.location,
+    location: resolveLocation(activity, language),
     startsAt: activity.startsAt.toISOString(),
     endsAt: activity.endsAt.toISOString(),
     scanned,
-    // H24/H25: the denominator of `scanned`, only while live (upcoming shows
-    // the countdown, and an unused count would only cost pushes).
+    // H24/H25: only while live; an unused count would only cost pushes.
     accredited: live ? accredited : null,
     scanUrl: link,
     url: link,
     labels: activityLiveLabels(language),
-    // #966: precision flags trigger one re-render at each native timer format boundary.
     ...countdownFlags(live ? activity.endsAt : activity.startsAt, now),
     updatedAt: now.toISOString(),
   };
 }
 
-/**
- * Stable hash of what a Live Activity renders — everything except
- * `updatedAt` — so the worker only pushes when the visible state changes.
- */
+/** Excludes `updatedAt` so only visible changes are pushed. */
 export function liveStateHash(props: LiveActivityProps): string {
   const { updatedAt: _ignored, ...rest } = props;
   return createHash("sha256").update(JSON.stringify(rest)).digest("hex").slice(0, 32);

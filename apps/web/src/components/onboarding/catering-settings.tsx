@@ -2,19 +2,20 @@
 
 import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
-import { FieldError, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Input } from "@/components/ui/input";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useRsvpSettings } from "@/hooks/use-rsvp-settings";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
-import { LANGS, languageName, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
+import { EMPTY_I18N } from "@/lib/i18n-text";
 import {
   draftToBody,
   type RsvpSettings,
@@ -24,7 +25,6 @@ import {
   settingsToDraft,
 } from "@/lib/rsvp";
 
-/** What the host needs to fold the RSVP settings into its own Save. */
 export interface RsvpSaveController {
   enabled: boolean;
   dirty: boolean;
@@ -34,14 +34,8 @@ export interface RsvpSaveController {
 }
 
 /**
- * Organizer RSVP editor for one schedule entry (schedule:manage): enable the
- * RSVP, who is asked, name/description/date overrides and live counts. Answers
- * are always optional. Meals can never ask participants.
- *
- * It has no Save of its own: the settings use a separate endpoint from the
- * entry, so the host (the schedule editor) calls `controller.save()` from its
- * own Save and uses `dirty`/`invalid` for its unsaved-changes guard and
- * disabled state.
+ * schedule:manage. Meals can never ask participants. It has no Save of its own because the settings
+ * use a separate endpoint: the host calls `controller.save()` from its Save.
  */
 export function CateringSettingsPanel({
   scheduleId,
@@ -53,7 +47,7 @@ export function CateringSettingsPanel({
   const { settings, loadError, reload, save } = useRsvpSettings(scheduleId);
   const { t } = useLocale();
   if (loadError && !settings) {
-    return <ContextualError message={t("couldNotLoadRsvpSettings")} onRetry={reload} />;
+    return <LoadFailure title={t("couldNotLoadRsvpSettings")} error={loadError} onRetry={reload} />;
   }
   if (!settings) return null;
   const version = `${settings.activityId}:${JSON.stringify([
@@ -101,7 +95,7 @@ function SettingsForm({
   const patch = (next: Partial<RsvpSettingsDraft>) => setDraft((d) => ({ ...d, ...next }));
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-(--page-section-gap)">
       <RowGroup>
         <SwitchRow
           id={`${baseId}-enabled`}
@@ -130,7 +124,7 @@ function SettingsForm({
               {t("rsvpCustomize")}
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-5 pt-3">
+          <CollapsibleContent className="space-y-(--page-section-gap) pt-3">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
@@ -152,19 +146,19 @@ function SettingsForm({
               </div>
             </div>
 
-            <LocalizedFields
-              baseId={baseId}
+            <MultilingualInput
+              id={`${baseId}-name`}
               label={t("rsvpName")}
-              values={draft.nameI18n}
+              value={{ ...EMPTY_I18N, ...draft.nameI18n }}
               placeholder={settings.defaults.name}
               onChange={(nameI18n) => patch({ nameI18n })}
             />
-            <LocalizedFields
-              baseId={`${baseId}-d`}
+            <MultilingualInput
+              id={`${baseId}-description`}
               label={t("rsvpDescription")}
-              values={draft.descriptionI18n}
+              textarea
+              value={{ ...EMPTY_I18N, ...draft.descriptionI18n }}
               placeholder={settings.defaults.description ?? ""}
-              multiline
               onChange={(descriptionI18n) => patch({ descriptionI18n })}
             />
           </CollapsibleContent>
@@ -176,46 +170,10 @@ function SettingsForm({
   );
 }
 
-function LocalizedFields({
-  baseId,
-  label,
-  values,
-  placeholder,
-  multiline = false,
-  onChange,
-}: {
-  baseId: string;
-  label: string;
-  values: Record<string, string>;
-  placeholder: string;
-  multiline?: boolean;
-  onChange: (values: Record<string, string>) => void;
-}) {
-  const Field = multiline ? Textarea : Input;
-  return (
-    <fieldset className="space-y-2">
-      <legend className="type-label">{label}</legend>
-      <div className="grid items-start gap-2 sm:grid-cols-3">
-        {LANGS.map((lang) => (
-          <Field
-            key={lang}
-            id={`${baseId}-${lang}`}
-            aria-label={`${label} (${languageName(lang)})`}
-            placeholder={placeholder}
-            value={values[lang] ?? ""}
-            onChange={(e) => onChange({ ...values, [lang]: e.target.value })}
-          />
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-/** Live headcounts for one activity: answers and who is still missing. */
 export function RsvpCounts({ counts }: { counts: RsvpSummary }) {
   const { t } = useLocale();
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-1 text-sm sm:grid-cols-4">
       <Count label={t("rsvpYes")} value={counts.attending} />
       <Count label={t("rsvpNo")} value={counts.notAttending} />
       <Count label={t("rsvpUnsure")} value={counts.unsure} />

@@ -14,7 +14,7 @@ vi.mock("radix-ui", () => ({
   },
 }));
 
-vi.mock("@/components/common/icon-button", () => ({
+vi.mock("@/components/ui/icon-button", () => ({
   IconButton: ({
     label,
     children,

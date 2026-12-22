@@ -168,7 +168,6 @@ function AlertCard({ request }: { request: AlertRequest }) {
 
 const absoluteFill = { bottom: 0, left: 0, position: "absolute", right: 0, top: 0 } as const;
 
-/** Mount once at the app root; renders the Android alert queue (`lib/alert.ts`). */
 export function AlertHost() {
   const request = useSyncExternalStore(subscribeAlerts, currentAlert, currentAlert);
   return request ? <AlertCard key={request.id} request={request} /> : null;

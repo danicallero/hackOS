@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** Shared application/project form contract (#1007). */
+/** #1007 */
 export const FIELD_KINDS = [
   "text",
   "textarea",
@@ -25,10 +25,10 @@ export const FIELD_KINDS = [
  */
 export const MAX_IMAGES_PER_FIELD = 10;
 
-/** H12, H16: no upload is larger than this; a field's own limit can only lower it. */
+/** A field's own limit can only lower this (H12, H16). */
 export const UPLOAD_MAX_MB = 5;
 
-/** The limit a file field enforces; a stored limit above the cap counts as the cap. */
+/** A stored limit above the cap counts as the cap. */
 export function fieldUploadMaxMb(field: { max_file_size_mb?: number | null }): number {
   return Math.min(field.max_file_size_mb ?? UPLOAD_MAX_MB, UPLOAD_MAX_MB);
 }
@@ -273,8 +273,7 @@ export function projectDescriptionField<
 
 export type TemplateField = z.infer<typeof templateFieldSchema>;
 
-/** A named group of template fields (H11 form builder sections): title +
- *  optional description, rendered as a header above its member fields. */
+/** H11 */
 export const sectionSchema = z.object({
   key: z
     .string()

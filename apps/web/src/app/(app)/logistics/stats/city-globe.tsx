@@ -21,14 +21,13 @@ import type { ComposeOption, EChartsType } from "echarts/core";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
+import { IconButton } from "@/components/ui/icon-button";
 import { type CityPlace, loadCityIndex, type PlacedCities, placeCities } from "@/lib/city-geocode";
 import { useLocale } from "@/lib/i18n";
 import { resolveThemeColor, type StatsChartDatum } from "./stats-chart";
 
-// H27: city answers as a heat map on a globe the viewer can turn. The globe is
-// an ECharts geo component drawn through a d3 orthographic projection; the
-// heat layer and the city dots share its coordinate system.
+// H27
 
 type GlobeOption = ComposeOption<
   | GeoComponentOption
@@ -50,24 +49,21 @@ interface GlobePalette {
   fontFamily: string;
 }
 
-/** [longitude, latitude] at the center of the visible hemisphere. */
+/** [longitude, latitude] */
 type Center = [number, number];
 
 const MAP_NAME = "hackos-world";
-// Points spread evenly over the whole sphere. Their projection always reaches
-// the edge of the disk, so the geo bounding box (and the globe's size) stays
-// constant while it rotates; the region itself is never painted.
+// Points over the whole sphere keep the geo bounding box, and so the globe's size,
+// constant while it rotates.
 const SPHERE_REGION = "__sphere";
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 16;
 const ZOOM_STEP = 1.6;
 const DEGREES_PER_PIXEL = 0.35;
 const WHOLE_GLOBE_BELOW = 1.5;
-// Heat kernel spans about this arc of the sphere, so it follows the zoom
-// instead of covering a whole country when the globe is small.
+// An arc of the sphere, so the kernel follows the zoom.
 const HEAT_ARC = Math.sin((0.8 * Math.PI) / 180);
-// The heat stays translucent and the borders are drawn over it, so the land
-// underneath a dense cluster (all of Galicia) still reads as a map.
+// Translucent heat under the borders keeps a dense cluster readable as a map.
 const HEAT_MAX_OPACITY = 0.7;
 const HEAT_LONE = 0.08;
 const HEAT_FLOOR = 0.55;
@@ -100,7 +96,7 @@ function registerWorld(): Promise<void> {
       features: [
         ...countries.features.map((feature, index) => ({
           ...feature,
-          // Region names must be unique; country names are not needed.
+          // ECharts needs unique region names.
           properties: { name: String(index) },
         })),
         {
@@ -109,8 +105,7 @@ function registerWorld(): Promise<void> {
           geometry: { type: "LineString", coordinates: spherePoints(1200) },
         },
       ],
-      // biome-ignore lint/suspicious/noExplicitAny: ECharts' GeoJSON typing rejects plain objects.
-    } as any);
+    } as unknown as Parameters<typeof echarts.registerMap>[1]);
   });
   worldPromise.catch(() => {
     worldPromise = null;
@@ -118,7 +113,7 @@ function registerWorld(): Promise<void> {
   return worldPromise;
 }
 
-/** Fibonacci sphere, ordered so consecutive points stay close. */
+/** Consecutive points stay close. */
 function spherePoints(count: number): Array<[number, number]> {
   const golden = Math.PI * (3 - Math.sqrt(5));
   return Array.from({ length: count }, (_, i) => {
@@ -129,7 +124,6 @@ function spherePoints(count: number): Array<[number, number]> {
   });
 }
 
-/** Weighted center of the answers and a zoom that keeps most of them in view. */
 export function initialView(places: CityPlace[]): { center: Center; zoom: number } {
   if (places.length === 0) return { center: [0, 20], zoom: MIN_ZOOM };
   let x = 0;
@@ -146,7 +140,6 @@ export function initialView(places: CityPlace[]): { center: Center; zoom: number
     (Math.atan2(y, x) * 180) / Math.PI,
     (Math.atan2(z, Math.hypot(x, y)) * 180) / Math.PI,
   ];
-  // Frame the answers nearest the center that add up to 90% of the people.
   const total = places.reduce((sum, place) => sum + place.n, 0);
   const byDistance = places
     .map((place) => ({ n: place.n, d: geoDistance([place.lon, place.lat], center) }))
@@ -160,7 +153,7 @@ export function initialView(places: CityPlace[]): { center: Center; zoom: number
   }
   const visible = Math.min(Math.PI / 2, Math.max((8 * Math.PI) / 180, radius * 1.4));
   const zoom = 1 / Math.sin(visible);
-  // Just above 1 the disk would only overflow the panel without showing more.
+  // Just above 1 the disk would only overflow the panel.
   return { center, zoom: zoom < WHOLE_GLOBE_BELOW ? MIN_ZOOM : clampZoom(zoom) };
 }
 
@@ -180,13 +173,17 @@ export function CityGlobe({
   const chart = useRef<EChartsType | null>(null);
   const [placed, setPlaced] = useState<PlacedCities | null>(null);
   const [ready, setReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const view = useRef<{ center: Center; zoom: number }>({ center: [0, 20], zoom: MIN_ZOOM });
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const render = useRef<() => void>(() => undefined);
   const rows = useMemo(() => data.map((row) => ({ label: row.label, n: row.n })), [data]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is the retry trigger.
   useEffect(() => {
     let cancelled = false;
+    setLoadFailed(false);
     Promise.all([loadCityIndex(), registerWorld()]).then(
       ([index]) => {
         if (cancelled) return;
@@ -196,13 +193,12 @@ export function CityGlobe({
         setPlaced(next);
         setReady(true);
       },
-      // The data list below still shows every answer.
-      () => !cancelled && setPlaced({ places: [], unplaced: 0 }),
+      () => !cancelled && setLoadFailed(true),
     );
     return () => {
       cancelled = true;
     };
-  }, [rows]);
+  }, [rows, attempt]);
 
   useEffect(() => {
     const host = element.current;
@@ -287,7 +283,10 @@ export function CityGlobe({
 
   return (
     <div className="@container min-w-0">
-      <div className="relative min-w-0">
+      {loadFailed && (
+        <LoadFailure title={t("couldNotLoadStatistics")} onRetry={() => setAttempt((n) => n + 1)} />
+      )}
+      <div className={loadFailed ? "hidden" : "relative min-w-0"}>
         <div
           ref={element}
           role="img"
@@ -321,7 +320,6 @@ export function CityGlobe({
           {t("cityGlobeUnplaced", { count: placed.unplaced })}
         </p>
       )}
-      {/* The answers for assistive technology; the globe itself is an image. */}
       <ul aria-label={title} className="sr-only">
         {data.map((row) => (
           <li key={row.label}>
@@ -348,16 +346,12 @@ function globeOption(
     .rotate([-center[0], -center[1]]);
   const size = Math.max(0, Math.min(host.clientWidth, host.clientHeight) - 16);
   const radius = (size / 2) * zoom;
-  // Only answers on the visible hemisphere are drawn.
   const visible = places.filter(
     (place) => geoDistance([place.lon, place.lat], center) < Math.PI / 2,
   );
   const max = Math.max(1, ...places.map((place) => place.n));
-  // Heat is "how many people come from this region": every city carries its
-  // region's total, so two neighbors with one person each light up together
-  // while a lone answer stays faint. From two people up, the log scale starts
-  // at a clearly visible floor so a small region still reads next to the
-  // largest one.
+  // Each city carries its region's total, so neighbors light up together. From two
+  // people up the log scale starts at a visible floor.
   const regionTotals = new Map<string, number>();
   for (const place of places) {
     regionTotals.set(place.region, (regionTotals.get(place.region) ?? 0) + place.n);
@@ -374,8 +368,9 @@ function globeOption(
       project: (point: number[]) =>
         projection(point as [number, number]) ?? [Number.NaN, Number.NaN],
       unproject: (point: number[]) => projection.invert?.(point as [number, number]) ?? [0, 0],
-      // biome-ignore lint/suspicious/noExplicitAny: d3 and ECharts stream types describe the same protocol.
-      stream: projection.stream as any,
+      stream: projection.stream as unknown as NonNullable<
+        GeoComponentOption["projection"]
+      >["stream"],
     },
     layoutCenter: ["50%", "50%"],
     layoutSize: size,
@@ -485,7 +480,7 @@ function readGlobePalette(host: HTMLDivElement): GlobePalette {
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) throw new Error("Chart colors require a 2D canvas context");
   const color = (token: string) => resolveThemeColor(host, token, context);
-  // Water stays the darker surface in both themes so land reads as land.
+  // Water stays darker than land in both themes.
   const dark = host.ownerDocument.documentElement.classList.contains("dark");
   return {
     ocean: color(dark ? "--background" : "--muted"),

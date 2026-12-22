@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CityPicker, type CityValue } from "./city-picker";
 
-// A tiny stand-in for the bundled index: "Vigo" is known locally, "Madird" is not.
 vi.mock("@/lib/data/cities.json", () => ({
   default: {
     countries: ["ES"],
@@ -22,7 +21,6 @@ vi.mock("@/lib/i18n", () => ({
 }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
-// Photon answers in the requested language; the picker offers the canonical spelling.
 const response = {
   ok: true,
   json: async () => ({
@@ -76,7 +74,7 @@ describe("CityPicker (H12)", () => {
     await settle();
     return user;
   }
-  // The bundled index is a lazy chunk: let its import resolve, then the debounce.
+  // The bundled index is a lazy chunk, so its import must resolve before the debounce.
   async function settle(ms = 250) {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(ms);
@@ -99,6 +97,18 @@ describe("CityPicker (H12)", () => {
     expect((container.querySelector("input") as HTMLInputElement).value).toBe(
       "Madrid, Comunidad de Madrid, España",
     );
+  });
+
+  it("stays open when focus returns before a pending close", async () => {
+    await search("coruna");
+    const input = container.querySelector("input") as HTMLInputElement;
+    await act(async () => {
+      input.blur();
+      input.focus();
+    });
+    await settle();
+    expect(input.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelectorAll("input")).toHaveLength(1);
   });
 
   it("finds A Coruña from an unaccented local query", async () => {
@@ -238,7 +248,6 @@ describe("CityPicker (H12)", () => {
     const user = await search("Aldea Perdida");
     await user.tab();
     await settle(200);
-    // Still waiting on the services: nothing is discarded or committed yet.
     expect(onChange).not.toHaveBeenCalled();
     expect((container.querySelector("input") as HTMLInputElement).value).toBe("Aldea Perdida");
   });

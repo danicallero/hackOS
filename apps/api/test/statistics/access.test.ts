@@ -10,7 +10,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** Per-role statistics panel overrides (H27, H8, H53). */
+/** H27, H8, H53 */
 
 const getApp = useTestApp();
 

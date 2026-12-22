@@ -14,7 +14,7 @@ import type { SaveState } from "@/lib/save-state";
 import { EditorSection } from "../editor-section";
 
 type Publication = { publishAt: string | null; publishedAt: string | null };
-/** H60: private editor data stays in this authorized challenge view only. */
+/** H60: private editor data. */
 export function WinnerPublication({ challengeId }: { challengeId: number }) {
   const { t } = useLocale();
   const [publication, setPublication] = useState<Publication | null>(null);

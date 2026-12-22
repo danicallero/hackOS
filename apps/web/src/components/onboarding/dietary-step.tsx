@@ -3,18 +3,15 @@
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
-import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
+import { JourneyDock } from "@/components/journey/journey-dock";
+import { JourneyCard } from "@/components/journey/journey-stage";
 import { type StepProps, useFormSubmit } from "@/components/onboarding/onboarding-steps";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { pickText, useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * The dietary answer (#933). Data already given, usually on the invite form, is read
- * back to be confirmed or changed; after acceptance it can only be read (H7).
- */
+/** #933. After acceptance it is read-only (H7). */
 export function DietaryStep(props: StepProps) {
   const { t } = useLocale();
   const { me } = useSessionContext();
@@ -34,10 +31,10 @@ export function DietaryStep(props: StepProps) {
           onCancel={answered ? () => setEditing(false) : undefined}
         />
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           <DietarySummary />
           {me.dietaryLocked && (
-            <p className="text-muted-foreground flex items-start gap-1.5 text-sm text-pretty">
+            <p className="text-muted-foreground flex items-start gap-(--space-related) text-sm text-pretty">
               <LockSimpleIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
               {t("onboardingDietaryLocked")}
             </p>

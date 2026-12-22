@@ -5,10 +5,7 @@ import { audit } from "../../lib/audit.js";
 import { broadcast } from "../../lib/sse.js";
 import { valkey } from "../../lib/valkey.js";
 
-/**
- * H42: what the venue's screens are showing. An operator selects one mode for
- * the whole fleet; the selection stays in Valkey and can be reset to rooms.
- */
+/** H42 */
 const TV_MODE_KEY = "tv:mode";
 
 export type TvModeName =
@@ -20,15 +17,13 @@ export type TvModeName =
   | "github"
   | typeof TV_CONNECTIONS_MODE;
 
-/** One operator-selected display mode. */
 export interface TvMode {
   mode: TvModeName;
   payload: unknown;
-  /** Null only for the default rooms display, before an operator selects a mode. */
+  /** null until an operator selects a mode. */
   broadcastAt: string | null;
 }
 
-/** What the screens should be showing right now, and why. */
 export interface TvState extends TvMode {
   source: "manual" | "default";
 }
@@ -47,8 +42,7 @@ function isTvModeName(value: unknown): value is TvModeName {
   return TV_MODE_NAMES.includes(value as TvModeName);
 }
 
-/** Valkey is disposable, so stale or malformed selections are discarded rather
- * than translated into a current mode. */
+/** Valkey is disposable, so stale or malformed selections are discarded. */
 function isTvOverride(value: unknown): value is TvMode {
   if (!value || typeof value !== "object") return false;
   const override = value as Record<string, unknown>;
@@ -63,7 +57,6 @@ const DEFAULT_MODE: TvMode = {
   broadcastAt: null,
 };
 
-/** The raw manually selected mode. */
 async function getTvMode(): Promise<TvMode | null> {
   try {
     const raw = await valkey.get(TV_MODE_KEY);
@@ -74,8 +67,7 @@ async function getTvMode(): Promise<TvMode | null> {
     await valkey.del(TV_MODE_KEY);
     return null;
   } catch (err) {
-    // The selection is ephemeral. A broker outage must not block the public TV
-    // read; continue with the default rooms projection (#535).
+    // #535: the selection is ephemeral; a broker outage must not block the public TV.
     console.warn("[tv] Valkey mode unavailable; using default rooms", err);
     return null;
   }
@@ -85,7 +77,7 @@ export type TvLanguage = "es" | "gl" | "en";
 
 export interface TvVenueConfig {
   wifi: { ssid: string; password: string | null } | null;
-  /** Operator-chosen language every screen renders in; null follows the default. */
+  /** null follows the default. */
   language: TvLanguage | null;
 }
 
@@ -93,11 +85,7 @@ function toTvLanguage(value: unknown): TvLanguage | null {
   return value === "es" || value === "gl" || value === "en" ? value : null;
 }
 
-/**
- * Venue details the screens render regardless of mode (H42). Kept off
- * /api/public/event on purpose: that feed backs the public website, whereas
- * this one exists for the screens standing in the venue.
- */
+/** H42: kept off /api/public/event, which backs the public website. */
 export async function tvVenueConfig(): Promise<TvVenueConfig> {
   const { rows } = await pool.query(
     `SELECT wifi_ssid, wifi_password, tv_language FROM event_config WHERE id = 1`,
@@ -111,10 +99,8 @@ export async function tvVenueConfig(): Promise<TvVenueConfig> {
 }
 
 /**
- * The wall's language is an operator setting, not a signed-in caller's own
- * preference — a staff session cookie in the kiosk browser must never change
- * what a public screen shows. Persisted so it survives control-page reloads
- * even when nobody is at the control page.
+ * An operator setting, never the caller's preference: a staff cookie in the kiosk browser
+ * must not change a public screen.
  */
 export async function setTvLanguage(
   language: TvLanguage | null,
@@ -145,7 +131,6 @@ export async function setTvLanguage(
   return config;
 }
 
-/** Manual selection → default rooms. */
 export async function resolveTvState(): Promise<TvState> {
   const selected = await getTvMode();
   if (selected) return { ...selected, source: "manual" };
@@ -162,13 +147,11 @@ export async function setTvMode(mode: TvModeName, payload: unknown): Promise<TvS
   return publishTvState();
 }
 
-/** Clears the operator's selection and restores the default rooms display. */
 export async function clearTvMode(): Promise<TvState> {
   await valkey.del(TV_MODE_KEY);
   return publishTvState();
 }
 
-/** Resolves the current state and broadcasts it to the fleet unconditionally. */
 async function publishTvState(): Promise<TvState> {
   const state = await resolveTvState();
   await broadcast(SSE_TOPICS.TV, EVENTS.TV_MODE_CHANGED, state);

@@ -1,10 +1,7 @@
 import type { HourlyBucket, LogisticsStats, PresenceHours } from "@/lib/logistics";
 import type { StatsChartDatum } from "./stats-chart";
 
-/**
- * H27: one row per (hour, series) over the union of hours, zero-filled, so
- * every series draws a continuous line over the same time axis.
- */
+/** H27: zero-filled so every series spans the same time axis. */
 export function hourlyFlowRows(
   hourly: LogisticsStats["hourly"] | undefined,
   seriesLabels: { accreditations: string; meals: string; activities: string },
@@ -42,7 +39,6 @@ const HOUR_BANDS: Array<{ label: string; max: number }> = [
   { label: "24+ h", max: Number.POSITIVE_INFINITY },
 ];
 
-/** Participants grouped by hours present; people with no presence are excluded. */
 export function hoursDistributionRows(hours: PresenceHours[]): StatsChartDatum[] {
   const counts = HOUR_BANDS.map(() => 0);
   for (const row of hours) {

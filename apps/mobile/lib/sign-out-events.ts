@@ -25,8 +25,8 @@ export function notifySignOut(): Promise<void> {
       if (result && typeof (result as Promise<unknown>).then === "function") {
         pending.push(result as Promise<unknown>);
       }
-    } catch {
-      // One failing listener must not prevent the others from cleaning up.
+    } catch (error) {
+      console.warn("Sign-out listener failed", error);
     }
   }
   if (pending.length === 0) return Promise.resolve();

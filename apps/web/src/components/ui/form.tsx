@@ -14,7 +14,7 @@ import {
 } from "react-hook-form"
 
 import { cn } from "@/lib/utils"
-import { FieldError } from "@/components/common/form-rows"
+import { FieldError } from "@/components/ui/field-error"
 import { Label } from "@/components/ui/label"
 
 const Form = FormProvider
@@ -162,7 +162,7 @@ function FormMessage({ className, ...props }: Omit<React.ComponentProps<"p">, "i
   }
 
   return (
-    <FieldError id={formMessageId} className={cn("pb-0", className)}>
+    <FieldError id={formMessageId} slot="form-message" className={cn("pb-0", className)}>
       {body}
     </FieldError>
   )

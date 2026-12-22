@@ -1,10 +1,6 @@
 "use client";
 
-// Libraries (H12/H25, H61): the shared reference catalogs that feed application
-// forms, profiles and help requests, on the settings template
-// (docs/ui-standard.md §1 T4) with one section per catalog. Each section is a
-// self-contained manager; categories are gated by HELPDESK_MANAGE, the rest by
-// INTOLERANCES_MANAGE.
+// H12, H25, H61: categories are gated by HELPDESK_MANAGE, the rest by INTOLERANCES_MANAGE.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useSearchParams } from "next/navigation";

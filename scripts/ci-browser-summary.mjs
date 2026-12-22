@@ -1,6 +1,5 @@
-// Summarize Playwright JSON reports (artifacts/browser-results.json) for the
-// GitHub job summary: failed and flaky tests, per project. Always exits 0 so
-// it can run after a failed test step without masking that step's result.
+// Always exits 0 so it can run after a failed test step without masking that step's
+// result.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
 const files = process.argv.slice(2);

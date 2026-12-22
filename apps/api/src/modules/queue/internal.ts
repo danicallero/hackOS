@@ -8,7 +8,7 @@ import { pool, withTransaction } from "../../db/pool.js";
 
 import { afterCommit } from "../../lib/after-commit.js";
 
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 import { broadcastQueueEventWithMarker } from "./broadcast.js";
 
@@ -21,17 +21,10 @@ import { notifyChallengeQueueChanged } from "./notify.js";
 import type { QueueEntryRow } from "./types.js";
 
 /**
- * Lock an entry for a state transition, together with every other active
- * entry of its queue_group, **in a single id-ordered statement**.
- *
- * The group has to come along because a transition renumbers the group's
- * positions (see `ordering.ts`). Locking the entry first and the group second
- * deadlocks: two operators moving two teams in one queue each hold the other's
- * row and then wait for the rest. One statement, ordered by `id`, gives every
- * transaction the same acquisition order, so they queue up instead.
- *
- * The entry itself is included by `qe.id = $1` even when its status is not
- * active (`in_room`, `presenting`, a completed row being re-entered).
+ * A transition renumbers the whole queue_group, so its active entries are locked with the
+ * entry in one id-ordered statement: locking the entry first and the group second
+ * deadlocks two operators moving two teams of one queue. `qe.id = $1` covers an entry that
+ * is not active.
  */
 export async function lockEntry(client: pg.PoolClient, entryId: number): Promise<QueueEntryRow> {
   const { rows } = await client.query(
@@ -57,10 +50,8 @@ export async function lockEntry(client: pg.PoolClient, entryId: number): Promise
 }
 
 /**
- * Entry transitions must re-check the fixture boundary after the entry and
- * its queue-group siblings are locked. Route middleware is useful for early
- * rejection, but this transaction-local check is the guard that protects the
- * actual mutation from stale or guessed ids.
+ * Route middleware rejects early; this check under the locks is the one that protects the
+ * mutation.
  */
 export async function assertEntryFixtureScope(
   client: pg.PoolClient,
@@ -73,17 +64,12 @@ export async function assertEntryFixtureScope(
 }
 
 /**
- * Marker verified by `assertEntryFixtureScope` on a transaction's client. It
- * equals the entry's challenge, repo and queue-group marker (the assertion
- * fails otherwise), so the post-commit broadcast needs no marker re-lookup.
+ * The assertion proves it equals the entry's challenge, repo and group marker, so the
+ * post-commit broadcast needs no second lookup.
  */
 const scopeMarkers = new WeakMap<pg.PoolClient, boolean>();
 
-/**
- * Run an entry transition and publish its realtime signal after commit with
- * the marker the transaction already verified. No scope assertion in the
- * callback means a null marker, which fails closed (no operator broadcast).
- */
+/** A callback that asserts no scope leaves a null marker, which fails closed. */
 export async function transitionEntry(
   work: (client: pg.PoolClient) => Promise<QueueEntryRow>,
 ): Promise<QueueEntryRow> {
@@ -98,12 +84,7 @@ export async function transitionEntry(
   return broadcastEntry(entry, marker);
 }
 
-/**
- * Post-commit realtime signal for a queue action. Runs off the response path
- * (`afterCommit`): the write is already durable, and the SSE publish plus the
- * debounced participant-invalidation enqueue are several Valkey round trips
- * the caller does not need to wait for.
- */
+/** Post-commit: the write is durable and the response must not wait on Valkey round trips. */
 export async function broadcastEntry(
   entry: QueueEntryRow,
   marker: boolean | null,
@@ -117,11 +98,7 @@ export async function broadcastEntry(
   return entry;
 }
 
-/**
- * Batch form of `broadcastEntry` for actions that change many entries of one
- * scope: one SSE event per entry, but the participant invalidation is signalled
- * once per distinct challenge with all queue groups resolved in one query.
- */
+/** Signals participant invalidation once per challenge, not once per entry. */
 export async function broadcastEntries(
   entries: readonly QueueEntryRow[],
   marker: boolean | null,
@@ -158,10 +135,8 @@ export async function broadcastEntries(
 }
 
 /**
- * Participant-facing read-model signal only, no `SSE_TOPICS.QUEUE` broadcast.
- * Used where `notifyTeamCalled` already broadcast `QUEUE_TEAM_CALLED` to the
- * queue topic for this same action — plan/07 invariant 5 allows exactly one
- * queue-topic broadcast per action, so this avoids doubling it up.
+ * For callers that already broadcast on the queue topic: plan/07 invariant 5 allows one
+ * queue-topic broadcast per action.
  */
 export async function signalChallengeQueueChanged(entry: QueueEntryRow): Promise<QueueEntryRow> {
   await afterCommit(`queue entry ${entry.id} participant signal`, () =>
@@ -180,9 +155,8 @@ export function assertFrom(entry: QueueEntryRow, allowed: string[], action: stri
 }
 
 /**
- * A pre-call is for one logical team, not one physical queue-entry row. Once
- * one sibling is called, clear any warning markers on the remaining waiting
- * siblings so a later requeue/re-entry can begin a fresh call cycle.
+ * A pre-call is per team, so calling one entry clears the warning on its waiting siblings
+ * and a later requeue starts a fresh cycle.
  */
 export async function clearWaitingSiblingPrecall(
   client: pg.PoolClient,
@@ -206,15 +180,11 @@ export async function clearWaitingSiblingPrecall(
   );
 }
 
-/** Statuses in which a team is actively being evaluated, not merely waiting at the door. */
 const EVALUATING_STATUSES = ["in_room", "presenting"];
 
 /**
- * Reordering is safe only while this entry is not being evaluated and none
- * of the team's members is being evaluated in another room. A called entry
- * may still be moved out of its own waiting room; the current entry is
- * therefore excluded from the shared-member guard. A move never calls a
- * team, so project eligibility (a call-time rule) does not block it (#931).
+ * #931: a called entry may still leave its own waiting room, so it is excluded from the
+ * shared-member guard. Eligibility is a call-time rule and does not block a move.
  */
 export async function assertEntryCanMove(
   client: pg.PoolClient,

@@ -173,12 +173,10 @@ const journey = (
 let container: HTMLDivElement;
 let root: Root;
 
-/** Renders the entry page (no `?step=`). */
 async function mountIntro() {
   await act(async () => root.render(<OnboardingFlow />));
   await act(async () => undefined);
 }
-/** Renders and leaves the overview through its one primary button. */
 async function mount() {
   await mountIntro();
   for (const start of ["onboardingStart", "onboardingContinue"])

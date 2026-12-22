@@ -11,14 +11,9 @@
  */
 export const CHROME_MAX_FONT_SIZE_MULTIPLIER = 1.353;
 
-/** Smallest shrink-to-fit factor for a capped chrome label. */
 export const CHROME_MIN_FONT_SCALE = 0.7;
 
-/**
- * Whether the system text size is one of the accessibility sizes (AX1–AX5 on
- * iOS), i.e. larger than the chrome cap. Side-by-side label/value layouts
- * stack at these sizes.
- */
+/** Text sizes above the chrome cap (AX1-AX5): side-by-side label/value layouts stack. */
 export function isAccessibilityTextSize(fontScale: number): boolean {
   return fontScale > CHROME_MAX_FONT_SIZE_MULTIPLIER;
 }

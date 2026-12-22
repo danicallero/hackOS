@@ -35,14 +35,10 @@ export function accountRemovalIdempotencyKey(action: AccountRemovalAction): stri
   return `account-${action}-${random}`;
 }
 
-/** Key store of the retired web meal queue, whose ciphertext sits under `hackos:`. */
+/** Its ciphertext may still sit in browsers that used the retired web meal queue. */
 const RETIRED_MEAL_QUEUE_DATABASE = "hackos-logistics-offline-queue";
 
-/**
- * Remove browser-held app data after the server has accepted account closure.
- * Clearing the app-owned namespaces also covers future account-scoped keys
- * without touching unrelated origins.
- */
+// Clearing whole app namespaces also covers account-scoped keys added later.
 export function clearWebAccountData(): void {
   if (typeof window === "undefined") return;
   try {
@@ -52,27 +48,23 @@ export function clearWebAccountData(): void {
       }
     }
   } catch {
-    // Private browsing/storage restrictions must not prevent sign-out.
+    // Storage can throw in private browsing; sign-out must still proceed.
   }
   window.indexedDB?.deleteDatabase(RETIRED_MEAL_QUEUE_DATABASE);
   try {
     window.sessionStorage.clear();
   } catch {
-    // Private browsing/storage restrictions must not prevent sign-out.
+    // Storage can throw in private browsing; sign-out must still proceed.
   }
 }
 
-/**
- * Keep only non-identifying progress after the server has revoked access.
- * This lets a signed-out user understand a pending venue exit or retryable
- * cleanup after restarting the browser without retaining their account ID.
- */
+/** Holds no account ID, so a signed-out user can still see a pending venue exit or cleanup after a restart. */
 export function saveAccountRemovalProgress(progress: AccountRemovalProgress): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(ACCOUNT_REMOVAL_PROGRESS_KEY, JSON.stringify(progress));
   } catch {
-    // Storage restrictions must not prevent the account from being closed.
+    // Storage can throw; the account must still be closed.
   }
 }
 
@@ -91,6 +83,6 @@ export function clearAccountRemovalProgress(): void {
   try {
     window.localStorage.removeItem(ACCOUNT_REMOVAL_PROGRESS_KEY);
   } catch {
-    // Storage restrictions must not prevent the signed-out flow.
+    // Storage can throw; the signed-out flow must still proceed.
   }
 }

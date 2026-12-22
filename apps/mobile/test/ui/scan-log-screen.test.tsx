@@ -124,9 +124,9 @@ describe("scan history context", () => {
     const user = userEvent.setup();
     await renderMobile(<ScanLogScreen />);
 
-    expect(screen.getByText("Activity scan · Lunch · meal")).toBeTruthy();
+    expect(screen.getByText("Activity scan, Lunch, meal")).toBeTruthy();
     expect(screen.getByText("Correction")).toBeTruthy();
-    expect(screen.getByText("Door scan · Entry")).toBeTruthy();
+    expect(screen.getByText("Door scan, Entry")).toBeTruthy();
 
     await user.press(screen.getByRole("button", { name: /Ada Lovelace, Activity scan/ }));
     expect(mockPush).toHaveBeenCalledWith({
@@ -145,7 +145,7 @@ describe("scan history context", () => {
       options.headerSearchBarOptions.onChangeText({ nativeEvent: { text: "Lunch" } });
     });
 
-    expect(screen.getByText("Activity scan · Lunch · meal")).toBeTruthy();
-    expect(screen.queryByText("Door scan · Entry")).toBeNull();
+    expect(screen.getByText("Activity scan, Lunch, meal")).toBeTruthy();
+    expect(screen.queryByText("Door scan, Entry")).toBeNull();
   });
 });

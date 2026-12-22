@@ -4,7 +4,6 @@ import licenses from "@/assets/licenses.json";
 export interface LicenseEntry {
   name: string;
   version: string;
-  /** SPDX expression from the package manifest. */
   license: string;
   /** Browsable source repository, or null when the manifest names none. */
   source: string | null;

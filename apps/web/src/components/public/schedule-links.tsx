@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 type Links = Pick<PublicScheduleItem, "speakers" | "guestSpeakers" | "enterprises">;
 
-/** Overlapping avatars with a "+N" overflow chip (H48): 1, 3 or 15 speakers take one line. */
+/** H48 */
 export function SpeakerStack({
   speakers,
   guests = [],
@@ -53,7 +53,7 @@ export function SpeakerStack({
       aria-label={names}
       title={names}
       className={cn(
-        "inline-flex items-center -space-x-1.5",
+        "inline-flex items-center -space-x-(--space-related)",
         large && "relative z-sticky rounded-full bg-background p-0.5",
         className,
       )}
@@ -81,7 +81,6 @@ export function SpeakerStack({
   );
 }
 
-/** Small company marks; the name stands in for a missing logo. */
 export function CompanyMarks({
   enterprises,
   max = 3,
@@ -119,7 +118,6 @@ export function CompanyMarks({
   );
 }
 
-/** Compact one-line summary for rows and blocks: speaker avatars (names in the tooltip), then company marks. */
 export function ScheduleLinks({
   item,
   className,
@@ -134,17 +132,19 @@ export function ScheduleLinks({
   const enterprises = item.enterprises ?? [];
   if (speakers.length === 0 && guests.length === 0 && enterprises.length === 0) return null;
   return (
-    <span className={cn("flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5", className)}>
+    <span
+      className={cn(
+        "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-(--space-related)",
+        className,
+      )}
+    >
       <SpeakerStack speakers={speakers} guests={guests} max={maxSpeakers} />
       <CompanyMarks enterprises={enterprises} />
     </span>
   );
 }
 
-/**
- * Full speaker and company lists for an activity's detail (H48). Rows open the
- * person and company pages only for signed-in viewers: both reads need a session.
- */
+/** H48. Person and company pages link only for signed-in viewers: both reads need a session. */
 export function ScheduleLinksDetail({ item }: { item: Links }) {
   const { t } = useLocale();
   const { status } = useSessionContext();

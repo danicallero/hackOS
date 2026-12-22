@@ -17,7 +17,7 @@ import { toast } from "@/lib/toast";
 
 type AuthError = { code?: string; status?: number; message?: string };
 
-/** Keep Better Auth details in diagnostics while preserving H5 recovery copy. */
+/** H5 */
 function localizedResetError(error: AuthError, t: Translate): string {
   const code = error.code?.toUpperCase();
   console.error("[auth:reset-password] request failed", {
@@ -28,8 +28,7 @@ function localizedResetError(error: AuthError, t: Translate): string {
 
   if (code === "PASSWORD_TOO_SHORT") return t("atLeastEight");
   if (code === "INVALID_TOKEN" || code === "TOKEN_EXPIRED") return t("resetLinkInvalid");
-  // No reset-specific copy exists for other Better Auth statuses yet.
-  return t("resetLinkInvalid");
+  return t("couldNotChangePassword");
 }
 
 function resetPasswordSchema(t: Translate) {
@@ -70,8 +69,7 @@ function ResetPasswordForm() {
       form.setError("root", { message: localizedResetError(error, t) });
       return;
     }
-    // H5: resetting closes all old sessions server-side; send them to sign in,
-    // carrying whatever they were trying to reach before recovery (#188).
+    // H5: the server closes all old sessions; the destination is carried through (#188).
     toast.success(t("passwordUpdated"), { compactTitle: t("toastChangePassword") });
     router.push(withReturnPath("/login", rawNext));
   }

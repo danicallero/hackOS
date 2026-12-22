@@ -100,7 +100,7 @@ const spec = (props: Parameters<typeof toLiveUpdateSpec>[0], previous: string | 
 describe("attendee activity (H59)", () => {
   it("counts down to the start in the chip and header while upcoming", () => {
     const result = spec(attendee());
-    const where = `${hhmm(NOW + 12 * MIN)} – ${hhmm(NOW + 72 * MIN)} · Room A2`;
+    const where = `${hhmm(NOW + 12 * MIN)} – ${hhmm(NOW + 72 * MIN)}, Room A2`;
     expect(result).toMatchObject({
       id: "schedule:21",
       title: "Intro to Rust",
@@ -108,7 +108,7 @@ describe("attendee activity (H59)", () => {
       subText: "Starts in",
       countdownTo: NOW + 12 * MIN,
       tone: "accent",
-      icon: "mic",
+      icon: "workshop",
       url: "hackos://schedule/21",
       alert: false,
       card: {
@@ -123,12 +123,12 @@ describe("attendee activity (H59)", () => {
     expect(result.progress ?? null).toBeNull();
   });
 
-  it("reads Live · name while live, counts down to the end and tracks the elapsed time", () => {
+  it("reads Live, name while live, counts down to the end and tracks the elapsed time", () => {
     const result = spec(
       attendee({ phase: "live", startsAt: iso(NOW - 20 * MIN), endsAt: iso(NOW + 20 * MIN) }),
     );
     expect(result).toMatchObject({
-      title: "Live · Intro to Rust",
+      title: "Live, Intro to Rust",
       emphasis: "Live",
       subText: "Ends in",
       countdownTo: NOW + 20 * MIN,
@@ -138,15 +138,15 @@ describe("attendee activity (H59)", () => {
           { length: 50, tone: "accent" },
           { length: 50, tone: "rest" },
         ],
-        tracker: "mic",
+        tracker: "workshop",
       },
-      card: { header: "Live · Intro to Rust", lead: { caption: "Ends in", timer: "countDown" } },
+      card: { header: "Live, Intro to Rust", lead: { caption: "Ends in", timer: "countDown" } },
     });
     // A server without the `live` label: its "Now".
     const { live: _live, ...older } = attendeeActivityLiveLabels("en");
     expect(
       spec(attendee({ phase: "live", labels: older as AttendeeActivityLiveProps["labels"] })).title,
-    ).toBe("Now · Intro to Rust");
+    ).toBe("Now, Intro to Rust");
   });
 
   it("maps categories like the iOS widget and omits missing labels", () => {
@@ -259,7 +259,7 @@ describe("accreditation desk (H22)", () => {
       id: "accreditation",
       title: "412/600 accredited",
       emphasis: "412",
-      text: "+23 last 10 min · 380 inside",
+      text: "+23 last 10 min, 380 inside",
       subText: "Accreditation",
       shortCriticalText: "412",
       icon: "badge",
@@ -304,7 +304,7 @@ describe("accreditation desk (H22)", () => {
   it("localizes", () => {
     const result = spec(accreditation({ labels: accreditationLiveLabels("es") }));
     expect(result.title).toBe("412/600 acreditados");
-    expect(result.text).toBe("+23 últimos 10 min · 380 dentro");
+    expect(result.text).toBe("+23 últimos 10 min, 380 dentro");
     expect(result.action?.label).toBe("Escanear");
   });
 });

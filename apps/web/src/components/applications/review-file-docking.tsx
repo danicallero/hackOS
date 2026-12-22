@@ -4,7 +4,6 @@ import {
   type CollisionDetection,
   closestCenter,
   DndContext,
-  DragOverlay,
   type KeyboardCoordinateGetter,
   KeyboardSensor,
   MeasuringStrategy,
@@ -16,13 +15,13 @@ import {
 } from "@dnd-kit/core";
 import { type CSSProperties, useState } from "react";
 import { createPortal } from "react-dom";
-import { dragOverlayDropAnimation, useReducedDragMotion } from "@/components/common/drag-handle";
+import { SortableOverlay } from "@/components/common/drag-handle";
 import { useLocale } from "@/lib/i18n";
 
 export type FileViewerSide = "left" | "right";
 type ViewerSize = { width: number; height: number };
 
-/** H12: source, destination preview and committed dock share one geometry. */
+/** H12 */
 export function fileViewerDockStyle(side: FileViewerSide, size?: ViewerSize): CSSProperties {
   const width = size ? `${size.width}px` : "min(30rem,calc(100vw - 2rem))";
   const height = size ? `${size.height}px` : "min(90vh,54rem)";
@@ -38,8 +37,7 @@ export function fileViewerDockStyle(side: FileViewerSide, size?: ViewerSize): CS
 const dockCollision: CollisionDetection = (args) =>
   args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
 
-// H12: the viewer has two docking destinations, not a sortable list. Arrow
-// keys select the destination directly; Space/Enter commit and Escape cancel.
+// H12: two docking destinations, not a sortable list, so arrows pick one directly.
 const dockKeyboardCoordinates: KeyboardCoordinateGetter = (
   event,
   { context, currentCoordinates },
@@ -82,7 +80,6 @@ export function FileViewerDocking({
   children: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const reducedMotion = useReducedDragMotion();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: dockKeyboardCoordinates }),
@@ -155,10 +152,7 @@ export function FileViewerDocking({
                 {t("dropFileViewerHere")}
               </div>
             )}
-            <DragOverlay
-              zIndex={90}
-              dropAnimation={reducedMotion ? null : dragOverlayDropAnimation}
-            >
+            <SortableOverlay zIndex={90}>
               {dragging && (
                 <div
                   inert
@@ -171,7 +165,7 @@ export function FileViewerDocking({
                   {overlay}
                 </div>
               )}
-            </DragOverlay>
+            </SortableOverlay>
           </>,
           document.body,
         )}

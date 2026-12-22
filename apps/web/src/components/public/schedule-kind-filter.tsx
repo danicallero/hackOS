@@ -8,14 +8,7 @@ import {
 } from "@hackos/shared/activity-kinds";
 import type { PublicScheduleItem } from "@/lib/logistics";
 
-/**
- * The general schedule viewer's activity-kind filter (H59 follow-up,
- * companion to schedule-audience-filter.tsx's audience filter). An item's
- * kind (`item.type`) isn't audience-gated — the API sends it on every item
- * regardless of who's asking — so unlike the audience filter this one's
- * options are derived from `ACTIVITY_KINDS`' display order intersected with
- * what's actually present, not from a caller-specific feed shape.
- */
+/** H59 follow-up. `item.type` is not audience-gated, so options come from the kinds present. */
 function itemActivityKind(item: PublicScheduleItem): ActivityKind {
   return toActivityKind(item.type) ?? DEFAULT_ACTIVITY_KIND;
 }

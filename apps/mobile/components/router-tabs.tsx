@@ -67,15 +67,14 @@ export {
   useRouterTabBarScrollBottomInset,
 } from "@/lib/router-tabs-inset";
 
+import { zIndex } from "@/theme/tokens";
+
 export const MAX_DIRECT_TABS = 4;
 export const MAX_TABS_WITHOUT_OVERFLOW = MAX_DIRECT_TABS + 1;
 export const ROUTER_TAB_BAR_HEIGHT = TAB_BAR_HEIGHT;
 const ROUTER_TAB_BAR_HORIZONTAL_PADDING = 16;
 const TAB_SELECTION_SPRING = { damping: 20, mass: 0.8, stiffness: 220 };
-/**
- * The lens's travel to a pressed tab. One spring from touch-down to release:
- * retargeting a spring keeps its velocity, so a tap never stops mid-flight.
- */
+/** One spring from touch-down to release: retargeting keeps velocity, so a tap never stops mid-flight. */
 const TAB_TRAVEL_SPRING = {
   damping: 31,
   mass: 0.8,
@@ -91,150 +90,95 @@ const PRESS_LENS_SPRING = {
   restDisplacementThreshold: 0.002,
   restSpeedThreshold: 0.02,
 };
-/** How much the lens swells while a finger is down (it stays inside the bar). */
 const PRESS_LENS_GROWTH = { x: 0.12, y: 0.06 };
-/** The whole bar grows slightly while a finger is down. */
 const PRESS_BAR_GROWTH = 0.04;
-/** Horizontal travel that turns a press into a scrub. */
 const TAB_SCRUB_SLOP = 8;
-/**
- * The system bar's glass before it has reported its own (62 pt on iPhone, 21 pt in from
- * each side of an 83 pt frame; narrower and 44 pt tall on iPad).
- */
+/** The system bar's glass before it reports its own (iPad is narrower, 44 pt tall). */
 const SYSTEM_BAR_INSET = 21;
 const SYSTEM_BAR_PHONE_GLASS_HEIGHT = 62;
 const SYSTEM_BAR_HEIGHT = 83;
 const SYSTEM_BAR_ACCESSORY_GAP = 8;
-/** The system bar's glass height, for an overflow control standing beside it. */
 const SystemGlassHeightContext = createContext<number | null>(null);
 
 export type RouterTabsSurfaceMode = "liquid-glass" | "opaque";
 export type RouterTabsColorScheme = "auto" | "light" | "dark";
 
-/** Props a custom tab-surface renderer must accept. */
 export interface RouterTabsSurfaceProps {
   children?: ReactNode;
-  /** Appearance used by native Liquid Glass; opaque fallbacks may ignore it. */
+  /** Opaque fallbacks may ignore it. */
   colorScheme: RouterTabsColorScheme;
-  /** Whether the native material should use its interactive treatment. */
   isInteractive: boolean;
-  /** The shell's resolved material mode for the current platform. */
   mode: RouterTabsSurfaceMode;
-  /** System reduced-motion preference for custom material animations. */
   reducedMotion: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 
-/** Injectable material adapter for consumers that do not use Expo Glass. */
 export type RouterTabsSurfaceComponent = ComponentType<RouterTabsSurfaceProps>;
 
-/**
- * Checks the Expo runtime capability rather than an iOS version, so current
- * and future iOS releases (including iOS 27+) use their native material.
- */
+/** A runtime capability check, not an iOS version check. */
 export function isRouterTabsLiquidGlassAvailable(): boolean {
   return (Platform.OS === "ios" || Platform.OS === "macos") && isLiquidGlassAvailable();
 }
 
-/**
- * H55 (#1360): the height of the system bar's glass when the horizontal bar uses
- * it, so an overflow control can match; null when the shell draws its own cells.
- */
+/** H55 (#1360): null when the shell draws its own cells. */
 export function useSystemTabBarGlassHeight(): number | null {
   return useContext(SystemGlassHeightContext);
 }
 
-/** A direct cell in the visual tab bar. The caller owns icon rendering. */
 export interface RouterTabItem {
-  /** Expo Router destination for this direct tab. */
   href: Href;
-  /** Inactive icon node; keep its layout size stable across states. */
+  /** Keep its layout size stable across states. */
   icon: ReactNode;
-  /** One-line visible label and the control's accessibility label. */
+  /** Also the accessibility label. */
   label: string;
-  /** Unique `TabTrigger` name shared with the complete route registry. */
   name: string;
-  /** Optional active icon node; `icon` is reused when omitted. */
+  /** `icon` is reused when omitted. */
   selectedIcon?: ReactNode;
-  /**
-   * Optional active-state override for tabs whose route subtree is shared
-   * with other destinations. Receives the current pathname; the default is a
-   * prefix match on `href`.
-   */
+  /** For tabs whose route subtree is shared; defaults to a prefix match on `href`. */
   isActive?: (pathname: string) => boolean;
-  /** Optional stable selector for native UI tests. */
   testID?: string;
-  /**
-   * What the system tab bar draws for this cell, since it cannot render `icon`.
-   * iOS 26 uses the system bar only when every direct tab has one.
-   */
+  /** The system tab bar cannot render `icon`; iOS 26 uses it only when every direct tab has one. */
   system?: Pick<SystemTabBarItem, "symbol" | "selectedSymbol" | "picture">;
 }
 
 export type SystemTabBarOverflow = SystemOverflow & { onSelect: (id: string) => void };
 
-/** A route registered with Expo Router, including hidden overflow routes. */
 export interface RouterTabRoute {
   href: Href;
   name: string;
 }
 
-/** Semantic colors used by Liquid Glass and its opaque fallback. */
 export interface RouterTabsTheme {
-  /** Inactive label token. */
   label: ColorValue;
-  /** Active label token. */
   selectedLabel: ColorValue;
-  /** Opaque active-lens fill used without real Liquid Glass. */
   selectedSurface: ColorValue;
-  /** Optional React Native box shadow for the bar and active lens. */
   shadow?: string;
-  /** Opaque bar fill used without real Liquid Glass. */
   surface: ColorValue;
-  /** Transparent token used by the overlay and hit targets. */
   transparent: ColorValue;
 }
 
-/** Props for the reusable Expo Router tab shell. */
 export interface RouterTabsProps {
-  /** Direct destinations in visual and scrub order. */
   tabs: RouterTabItem[];
-  /** Full route registry, including destinations hidden behind `overflow`. */
   routes?: RouterTabRoute[];
-  /** Ready-to-render overflow control; it is placed in its own circle. */
   overflow?: ReactNode;
-  /** The same overflow for the system side column, which draws its own tab and menu. */
+  /** The system side column draws its own tab and menu. */
   systemOverflow?: SystemTabBarOverflow;
-  /** Takes the bar away on screens that are a task of their own, such as a finder. */
   hidden?: boolean;
-  /** Side effects for ordinary direct-tab presses, such as haptics. */
   onTabPress?: (tab: RouterTabItem, wasSelected: boolean) => void;
-  /** Side effects after a direct tab release, including a scrub selection. */
+  /** Includes a scrub selection. */
   onTabSelect?: (index: number) => void;
-  /** Direct-cell budget when `overflow` is present; defaults to four. */
+  /** Defaults to four. */
   maxDirectTabs?: number;
-  /** Direct-cell budget without `overflow`; defaults to five. */
+  /** Defaults to five. */
   maxTabsWithoutOverflow?: number;
-  /** Theme overrides for opaque fallbacks on intentionally themed screens. */
   fallbackTheme?: Partial<RouterTabsTheme>;
-  /** Appearance used by native Liquid Glass surfaces and opaque fallbacks. */
   colorScheme?: RouterTabsColorScheme;
-  /** Optional material adapter; Expo Glass is used when omitted. */
   surfaceComponent?: RouterTabsSurfaceComponent;
-  /** Prefix for the shell's native test identifiers. */
   testID?: string;
-  /** Semantic colors for both rendering paths. */
   theme: RouterTabsTheme;
 }
 
-/**
- * Reusable Expo Router tab shell. It owns routing, safe-area containment and
- * the four-tab + separated-overflow geometry (or five direct tabs when the
- * overflow slot is unused); callers own labels, icons and the native menu
- * implementation. iOS 26+ uses Liquid Glass surfaces while older iOS and
- * Android use the same geometry with an opaque surface.
- */
 export function RouterTabs({
   onTabPress,
   onTabSelect,
@@ -352,7 +296,6 @@ function RouterTabsContent({
   // H55: 0 resting, 1 lifted. Driven only from the gesture worklet, so the
   // lift, travel and landing stay on the UI thread with no React render.
   const lift = useSharedValue(0);
-  // 1 from touch-down until the lens has landed.
   const pressing = useSharedValue(0);
   const directTabCellWidth = directTabCount > 0 ? directGroupWidth / directTabCount : 0;
   const tabItemHeight = tabBarHeight - tabBarVerticalPadding;
@@ -583,7 +526,14 @@ function RouterTabsContent({
     return (
       <View
         pointerEvents="box-none"
-        style={{ bottom: 0, left: 0, position: "absolute", right: 0, top: 0, zIndex: 10 }}
+        style={{
+          bottom: 0,
+          left: 0,
+          position: "absolute",
+          right: 0,
+          top: 0,
+          zIndex: zIndex.control,
+        }}
         testID={`${testID}-vertical`}
       >
         <NativeSideBar
@@ -646,7 +596,7 @@ function RouterTabsContent({
         paddingTop: tabBarVerticalPadding,
         position: "absolute",
         right: 0,
-        zIndex: 10,
+        zIndex: zIndex.control,
       }}
     >
       {NativeTabBar && nativeGesture ? (
@@ -717,11 +667,8 @@ function RouterTabsContent({
 }
 
 /**
- * The tab bar standing in the side column the system reserves on a foldable
- * iPhone (outer display, inner display in landscape, and the outer edge of a
- * Split View half). Bottom-aligned below the system indicators, symbol-only,
- * on the same physical side as the system's own bars. The column lies in the
- * padding the frame leaves beside the content, so nothing overlaps.
+ * For the side column a foldable iPhone reserves; it lies in the frame's padding, so nothing
+ * overlaps.
  */
 function VerticalTabBar({
   bottomPadding,
@@ -770,8 +717,7 @@ function VerticalTabBar({
         position: "absolute",
         top: 0,
         width: size,
-        zIndex: 10,
-        // The side the system reserved; the tab content is padded away from it.
+        zIndex: zIndex.control,
         ...(edge === "right" ? { right: 0 } : { left: 0 }),
       }}
     >
@@ -860,7 +806,6 @@ function tabIndexForPosition(position: number, width: number, tabCount: number):
   return Math.min(tabCount - 1, Math.max(0, Math.floor(Math.max(0, position) / cellWidth)));
 }
 
-/** TabTrigger's press only checks that the event was not default-prevented. */
 const GESTURE_PRESS_EVENT = {
   defaultPrevented: false,
   isDefaultPrevented: () => false,
@@ -868,7 +813,6 @@ const GESTURE_PRESS_EVENT = {
 } as unknown as GestureResponderEvent;
 
 type RouterTabButtonProps = Omit<TabTriggerSlotProps, "children"> & {
-  /** Replaces the trigger's route-focus state when a tab supplies `isActive`. */
   activeOverride?: boolean;
   icon: ReactNode;
   itemHeight: number;
@@ -876,7 +820,6 @@ type RouterTabButtonProps = Omit<TabTriggerSlotProps, "children"> & {
   onTabPress?: (fromGesture?: boolean) => void;
   selectedIcon?: ReactNode;
   theme: RouterTabsTheme;
-  /** Receives this cell's complete press for a gesture that owns the bar's touches. */
   registerPress?: (press: () => void) => void;
   /**
    * True while the bar gesture owns the touch. The cell's Pressable still
@@ -884,7 +827,6 @@ type RouterTabButtonProps = Omit<TabTriggerSlotProps, "children"> & {
    * stand down; VoiceOver and keyboard activation never set it.
    */
   gestureOwnsTouch?: () => boolean;
-  /** Symbol only, with its own selection lens: the bar stands in a narrow side column. */
   vertical?: boolean;
 };
 
@@ -910,7 +852,6 @@ const RouterTabButton = forwardRef<View, RouterTabButtonProps>(function RouterTa
   ref,
 ) {
   const isFocused = activeOverride ?? triggerFocused;
-  // The latest TabTrigger press, rebound every render as its focus changes.
   registerPress?.(() => {
     onTabPress?.(true);
     onPress?.(GESTURE_PRESS_EVENT);
@@ -1014,7 +955,6 @@ function TabSelectionBlob({
   cellWidth: number;
   colorScheme: RouterTabsColorScheme;
   itemHeight: number;
-  /** Shows the lens while a touch scrubs a bar with no selected direct tab. */
   lift: SharedValue<number>;
   liquidGlass: boolean;
   selected: boolean;

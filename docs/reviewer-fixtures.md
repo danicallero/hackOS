@@ -189,7 +189,8 @@ anything that needs a real GitHub App installation.
 
 ## Checking whether credentials were used
 
-The admin dialog reads `GET /api/admin/review-fixtures` and displays the
+The admin page **Review accounts** (`/users/review-accounts`, from the People
+⋯ menu, `*` only) reads `GET /api/admin/review-fixtures` and lists the
 generation, current synthetic email, availability and the timestamp plus
 trusted IP origin of the most recent successful email sign-in for each
 scenario. This is an operational signal, not an audit identity bridge. The

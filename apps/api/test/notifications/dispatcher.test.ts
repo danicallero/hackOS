@@ -17,11 +17,7 @@ import {
   resetNotificationsState,
 } from "./notif-helpers.js";
 
-/**
- * Outbox dispatcher mechanics (H52, plan/07 §5.4): preference expansion,
- * mandatory queue category, exponential backoff, permanent-failure parking,
- * and the FOR UPDATE SKIP LOCKED no-double-send guarantee.
- */
+/** H52, plan/07 §5.4 */
 
 beforeEach(async () => {
   await resetNotificationsState();
@@ -153,7 +149,6 @@ describe("drainOutboxOnce", () => {
     expect(row.status).toBe("failed");
     expect(row.attempts).toBe(8);
     expect(row.last_error).toContain("503");
-    // parked, not deleted
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM notification_outbox`);
     expect(rows[0].n).toBe(1);
   });

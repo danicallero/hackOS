@@ -37,8 +37,9 @@ async function syncShield() {
       shieldActive = false;
       await NfcManager.unregisterTagEvent();
     }
-  } catch {
-    // Best effort: without the shield Android falls back to the tag-claim filter.
+  } catch (error) {
+    // Without the shield Android falls back to the tag-claim filter.
+    console.warn("Could not update the NFC shield", error);
     shieldActive = false;
   }
 }
@@ -84,8 +85,6 @@ export function startNfcRead(
   let cancelRequest: Promise<void> | null = null;
   let resolveResult!: (uid: string | null) => void;
   let rejectResult!: (error: unknown) => void;
-  // The tag write is best effort: the badge is linked by its UID either way and
-  // the caller is told when the tag could not be prepared.
   const claim = async (write: () => Promise<void>) => {
     try {
       await write();

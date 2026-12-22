@@ -10,11 +10,7 @@ const COPY_LINK_MESSAGES = {
   failure: "couldNotCopyLink",
 } as const satisfies { title: MessageKey; failure: MessageKey };
 
-/**
- * Copies to the clipboard with a success/error toast (shared across invite-link
- * and QR copy actions). Callers that copy something other than a link name
- * their action in `title` and `failure` (R007).
- */
+/** Callers copying something other than a link pass `title` and `failure` (R007). */
 export function useCopyToClipboard(
   copy: { title: MessageKey; failure: MessageKey } = COPY_LINK_MESSAGES,
 ) {

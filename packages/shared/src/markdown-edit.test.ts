@@ -3,6 +3,7 @@ import {
   continueList,
   insertLink,
   plainPreview,
+  plainText,
   styledRuns,
   toggleHeading,
   toggleList,
@@ -111,6 +112,16 @@ describe("continueList", () => {
 
   it("leaves other lines alone", () => {
     expect(press("plain", 5)).toBeNull();
+  });
+});
+
+describe("plainText (H45)", () => {
+  it("drops the markers and keeps lines, lists and link addresses", () => {
+    expect(
+      plainText(
+        "# Dinner\n\n* Have your **badge** ready\n- *One* serving\n\n[Menu](https://x.y) [](https://z.y)",
+      ),
+    ).toBe("Dinner\n\n- Have your badge ready\n- One serving\n\nMenu (https://x.y) https://z.y");
   });
 });
 

@@ -14,14 +14,14 @@ export const repoChallengeParamsSchema = z.object({
   challengeId: z.coerce.number().int().positive(),
 });
 
-/** POST /api/challenges/:challengeId/repos:bulk-add|bulk-remove (H21 bulk enrollment). */
+/** H21 */
 export const challengeIdOnlyParamsSchema = z.object({
   challengeId: z.coerce.number().int().positive(),
 });
 
 const repoUrl = z.string().url().max(2000);
 
-/** POST /api/repos (H18) — native creation with team + challenge lineup. */
+/** H18 */
 export const createRepoBodySchema = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().max(10000).default(""),
@@ -32,7 +32,7 @@ export const createRepoBodySchema = z.object({
   challengeIds: z.array(z.number().int().positive()).max(50).default([]),
 });
 
-/** PATCH /api/repos/:id (H18) — metadata only; team/challenges have their own H21 routes. */
+/** H18; team and challenges have their own H21 routes. */
 export const updateRepoBodySchema = z
   .object({
     name: z.string().trim().min(1).max(200).optional(),
@@ -45,7 +45,7 @@ export const updateRepoBodySchema = z
     message: "At least one field is required",
   });
 
-/** POST /api/me/projects (H19) — no memberUserIds: the creator is the sole initial member. */
+/** H19: no memberUserIds, the creator is the sole initial member. */
 export const createMyProjectBodySchema = createRepoBodySchema.omit({
   memberUserIds: true,
   responses: true,
@@ -55,10 +55,7 @@ export const repoMemberBodySchema = z.object({
   userId: z.coerce.number().int().positive(),
 });
 
-/**
- * POST /api/me/projects/:id/invites (H19/H20) — invite a teammate by email, or
- * by user id when that person is one of the caller's event-diary contacts.
- */
+/** H19/H20: by user id only for the caller's event-diary contacts. */
 export const inviteProjectMemberBodySchema = z
   .object({
     email: z.string().email().optional(),

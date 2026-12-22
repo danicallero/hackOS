@@ -4,19 +4,11 @@ import { useSyncExternalStore } from "react";
 import type { MessageKey } from "./i18n";
 import type { SaveState } from "./save-state";
 
-/**
- * The web app's whole keyboard shortcut set (#1182, docs/DESIGN.md §9). Kept
- * deliberately small: chorded keys use ⌘ on Apple platforms and Ctrl
- * elsewhere, and none replaces a browser or screen-reader command (⌘F stays
- * the browser's find; list search uses `/` instead).
- */
+/** #1182, docs/design-web.md § Keyboard shortcuts: no entry may replace a browser or screen-reader command. */
 interface Shortcut {
-  /** `KeyboardEvent.key`, lower-case for letters. */
   key: string;
-  /** Requires ⌘ on Apple platforms and Ctrl elsewhere. */
   mod: boolean;
   label: MessageKey;
-  /** Only chorded shortcuts may fire while focus is in a text field. */
   allowInEditable: boolean;
 }
 
@@ -30,10 +22,8 @@ export const SHORTCUTS = {
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 
-/** Shortcuts hinted in the quick-search footer, in display order. */
 export const HINTED_SHORTCUTS: readonly ShortcutId[] = ["save", "focusSearch", "toggleSidebar"];
 
-/** Marks the SearchField a `/` press focuses and the FormActions save button ⌘S presses. */
 export const SEARCH_SHORTCUT_ATTR = "data-shortcut-search";
 export const SAVE_SHORTCUT_ATTR = "data-shortcut-save";
 
@@ -47,7 +37,6 @@ export function isApplePlatform(nav: { platform?: string; userAgent?: string } |
   return /Mac|iPhone|iPad|iPod/i.test(nav.platform || nav.userAgent || "");
 }
 
-/** Exact match: wrong modifiers (⌥, ⌘⇧, Ctrl on a Mac) never trigger a shortcut. */
 export function matchesShortcut(event: KeyEventLike, shortcut: Shortcut, apple: boolean): boolean {
   if (event.isComposing || event.altKey) return false;
   if (shortcut.mod) {
@@ -64,7 +53,6 @@ export function matchesShortcut(event: KeyEventLike, shortcut: Shortcut, apple: 
   return key === shortcut.key;
 }
 
-/** Text entry owns its keystrokes: inputs, textareas, selects, editors and comboboxes. */
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!target || typeof (target as Element).closest !== "function") return false;
   const element = target as HTMLElement;
@@ -92,14 +80,12 @@ export function shouldHandleShortcut(
   return shortcut.allowInEditable || !isEditableTarget(event.target);
 }
 
-/** Visible hint: `⌘K` on Apple platforms, `Ctrl+K` elsewhere. */
 export function formatShortcut(shortcut: Shortcut, apple: boolean): string {
   const key = shortcut.key.toUpperCase();
   if (!shortcut.mod) return key;
   return apple ? `⌘${key}` : `Ctrl+${key}`;
 }
 
-/** `aria-keyshortcuts` value for the element a shortcut activates. */
 export function ariaKeyShortcuts(shortcut: Shortcut, apple: boolean): string {
   const key = shortcut.key.toUpperCase();
   if (!shortcut.mod) return shortcut.key;
@@ -108,7 +94,7 @@ export function ariaKeyShortcuts(shortcut: Shortcut, apple: boolean): string {
 
 const noopSubscribe = () => () => {};
 
-// One quick-search palette per shell; the user menu opens it without a provider.
+// Module state so the user menu can open the palette without a provider.
 let paletteOpen = false;
 const paletteListeners = new Set<() => void>();
 
@@ -137,7 +123,7 @@ export function useCommandPaletteOpen(): boolean {
   );
 }
 
-/** Apple platform detection that renders the non-Apple form on the server. */
+/** The server renders the non-Apple form. */
 export function useIsApplePlatform(): boolean {
   return useSyncExternalStore(
     noopSubscribe,
@@ -149,7 +135,6 @@ export function useIsApplePlatform(): boolean {
 const SAVE_SELECTOR = `button[${SAVE_SHORTCUT_ATTR}]`;
 const DIRTY_STATES: readonly SaveState[] = ["unsaved", "error"];
 
-/** Topmost open modal, which owns the keyboard while it is shown. */
 function activeLayer(doc: Document): ParentNode {
   const dialogs = doc.querySelectorAll(
     '[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]',
@@ -169,11 +154,7 @@ interface SaveTarget {
   button: HTMLButtonElement;
 }
 
-/**
- * The save owner ⌘S acts on: the FormActions form that holds focus, or —
- * when focus is outside any form — the only form in the active layer with
- * unsaved changes. Ambiguous pages resolve to null so the key does nothing.
- */
+/** An ambiguous page resolves to null so ⌘S does nothing. */
 function findSaveTarget(doc: Document): SaveTarget | null {
   const active = doc.activeElement as (HTMLElement & { form?: HTMLFormElement | null }) | null;
   const focusedForm = active?.form ?? active?.closest?.("form") ?? null;
@@ -192,10 +173,8 @@ function isDirty(button: HTMLButtonElement): boolean {
 }
 
 /**
- * Submits through the form's own submit path (validation, pending state and
- * unsaved-change guard stay with the form). Returns whether ⌘S was claimed:
- * a focused editor claims it even when clean so the browser's "Save page"
- * dialog never opens over it.
+ * Uses the form's own submit path to keep validation and the unsaved-change guard. A focused
+ * editor claims ⌘S even when clean, so the browser's "Save page" dialog never opens over it.
  */
 export function triggerShortcutSave(doc: Document): boolean {
   const target = findSaveTarget(doc);
@@ -206,7 +185,6 @@ export function triggerShortcutSave(doc: Document): boolean {
   return true;
 }
 
-/** Focuses the first list SearchField in the active layer. */
 export function focusListSearch(doc: Document): boolean {
   const input = Array.from(
     activeLayer(doc).querySelectorAll<HTMLInputElement>(`input[${SEARCH_SHORTCUT_ATTR}]`),

@@ -58,7 +58,6 @@ async function seed() {
     );
     await pool.query(`UPDATE users SET shirt_size = $2 WHERE id = $1`, [user, spec.size]);
   }
-  // Ana: gluten; Bruno: notes only.
   await pool.query(`UPDATE users SET food_intolerances = $2 WHERE id = $1`, [users[0], [gluten]]);
   await pool.query(`UPDATE users SET food_intolerance_notes = 'no nuts' WHERE id = $1`, [users[1]]);
   const review = (response: number, author: number, score: number | null, notes: string) =>
@@ -268,7 +267,7 @@ it("counts statuses, outbox waves and answer facets independent of paging (H13, 
   expect(scoped.total).toBe(2);
   expect(scoped.statuses).toEqual({ review: 2 });
   expect(scoped.facets.university).toEqual({ UDC: 1, USC: 1 });
-  // Waves cover the whole outbox whatever the filters say.
+  // Waves ignore the filters.
   expect(scoped.waves).toEqual(body.waves);
 });
 

@@ -97,7 +97,6 @@ describe("H27 logistics stats", () => {
       [a, b],
     );
 
-    // a eats twice (one repeat), b once
     await app.inject({
       method: "POST",
       url: `/api/activities/${meal}/scan`,
@@ -116,7 +115,6 @@ describe("H27 logistics stats", () => {
       headers: asUser(scanner),
       payload: { badgeId: "S-B" },
     });
-    // a attends the workshop
     await app.inject({
       method: "POST",
       url: `/api/activities/${workshop}/scan`,
@@ -144,7 +142,7 @@ describe("H27 logistics stats", () => {
     expect(talk.attendees).toBe(1);
     expect(talk.presentAttendees).toBe(1);
 
-    // H27: hourly flow totals match the scans and accreditations above.
+    // H27
     const sum = (rows: Array<{ n: number }>) => rows.reduce((total, row) => total + row.n, 0);
     expect(sum(body.hourly.accreditations)).toBe(2);
     expect(sum(body.hourly.meals)).toBe(3);

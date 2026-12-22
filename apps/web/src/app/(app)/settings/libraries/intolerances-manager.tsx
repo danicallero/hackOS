@@ -1,10 +1,6 @@
 "use client";
 
-// Food-intolerance dictionary manager (H12/H25), rendered inside the Libraries
-// page's tab. Admins maintain the shared, i18n catalog used by the
-// registration/profile pickers and the application dietary field. There is no
-// admin GET — we list via the public endpoint — and mutate via the guarded
-// POST/PATCH/DELETE /api/food-intolerances (capability INTOLERANCES_MANAGE).
+// H12, H25: there is no admin GET; listed through the public endpoint.
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
@@ -13,22 +9,19 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
+import { LocalizedField } from "@/components/common/localized-field";
 import { MobileRow } from "@/components/common/mobile-row";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
+import { TranslateButton } from "@/components/common/translation-review";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { FieldError } from "@/components/ui/field-error";
+import { Form, FormField, FormItem } from "@/components/ui/form";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
@@ -36,6 +29,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { pickText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import type { Intolerance } from "@/lib/types";
 import { useLibraryDelete } from "./library-delete";
 import { libraryRowActions } from "./library-row-actions";
@@ -44,8 +38,7 @@ import { LibraryToolbar } from "./library-toolbar";
 
 const FORM_ID = "intolerance-form";
 
-// i18nTextSchema requires all three locales for a label. Descriptions are
-// optional but all-or-nothing: the API rejects a partial {en,es,gl}.
+// Descriptions are all-or-nothing: the API rejects a partial {en,es,gl}.
 const schema = z
   .object({
     label: z.object({
@@ -115,7 +108,7 @@ export function IntolerancesManager() {
     "couldNotLoadDictionary",
   );
   const entries = data ?? [];
-  // `null` => closed; a partial with no id => create; with id => edit.
+  // `null`: create; with id: edit; undefined: closed.
   const [editing, setEditing] = useState<Intolerance | null | undefined>(undefined);
   const removal = useLibraryDelete<Intolerance>({
     path: "/api/food-intolerances",
@@ -135,9 +128,8 @@ export function IntolerancesManager() {
   });
   const { reset } = form;
 
-  // Prime the form whenever the create/edit modal opens.
   const isMobile = useIsMobile();
-  // A new entry is written in the table itself; phones have no room for that row.
+  // Phones have no room for the in-table create row.
   const inRow = editing === null && !isMobile;
   const formOpen = editing !== undefined && !inRow;
 
@@ -162,7 +154,6 @@ export function IntolerancesManager() {
         es: values.label.es.trim(),
         gl: values.label.gl.trim(),
       },
-      // Send null (not a partial) when blank — the schema requires all three otherwise.
       description: anyDesc ? { en: d.en.trim(), es: d.es.trim(), gl: d.gl.trim() } : null,
     };
     try {
@@ -196,13 +187,17 @@ export function IntolerancesManager() {
       id: "description",
       header: t("descriptionLabel"),
       className: "text-muted-foreground whitespace-normal",
-      cell: (row) => (row.description ? pickText(row.description, "es") : "—"),
+      cell: (row) => (row.description ? pickText(row.description, "es") : null),
     },
   ];
 
   const menuActions = (row: Intolerance) =>
     libraryRowActions(t, { onDelete: () => removal.request(row) });
-  const filteredEntries = filterIntolerancesBySearch(entries, search);
+  const held = useHeldList(filterIntolerancesBySearch(entries, search), (row) => row.id, {
+    scope: search,
+    source: entries,
+  });
+  const filteredEntries = held.items;
 
   return (
     <div className="space-y-4">
@@ -223,6 +218,7 @@ export function IntolerancesManager() {
           search={search}
           onClearSearch={() => setSearch("")}
           error={loadError}
+          errorTitle={t("couldNotLoadDictionary")}
           onRetry={() => load()}
           emptyTitle={t("noIntolerancesYetTitle")}
           onEdit={setEditing}
@@ -236,29 +232,31 @@ export function IntolerancesManager() {
               >
                 {(["label", "description"] as const).map((column) => (
                   <TableDraftCell key={column} className="space-y-1 align-top">
-                    {(["es", "en", "gl"] as const).map((loc) => (
-                      <FormField
-                        key={loc}
-                        control={form.control}
-                        name={`${column}.${loc}` as const}
-                        render={({ field }) => {
-                          const name = `${t(column === "label" ? "labelField" : "descriptionOptionalLabel")} (${loc})`;
-                          return (
-                            <FormItem>
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  aria-label={name}
-                                  placeholder={name}
-                                  autoFocus={column === "label" && loc === "es"}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          );
-                        }}
-                      />
-                    ))}
+                    <FormField
+                      control={form.control}
+                      name={column}
+                      render={({ field, fieldState }) => {
+                        const name = t(
+                          column === "label" ? "labelField" : "descriptionOptionalLabel",
+                        );
+                        return (
+                          <FormItem>
+                            <LocalizedField
+                              label={name}
+                              aria-label={name}
+                              placeholder={name}
+                              autoFocus={column === "label"}
+                              value={field.value}
+                              onChange={field.onChange}
+                              invalid={fieldState.invalid}
+                            />
+                            {fieldState.invalid && (
+                              <FieldError>{t("allLanguagesRequired")}</FieldError>
+                            )}
+                          </FormItem>
+                        );
+                      }}
+                    />
                   </TableDraftCell>
                 ))}
               </TableDraftRow>
@@ -310,30 +308,37 @@ export function IntolerancesManager() {
         }
       >
         <Form {...form}>
-          <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
-            {(["label", "description"] as const).map((field) => (
-              <div key={field} className="space-y-3">
-                <p className="type-label">
-                  {t(field === "label" ? "labelField" : "descriptionOptionalLabel")}
-                </p>
-                {(["es", "en", "gl"] as const).map((loc) => (
-                  <FormField
-                    key={loc}
-                    control={form.control}
-                    name={`${field}.${loc}` as const}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-muted-foreground text-xs">{loc}</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                ))}
-              </div>
+          <form
+            id={FORM_ID}
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-(--page-section-gap)"
+          >
+            {(["label", "description"] as const).map((name) => (
+              <FormField
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <MultilingualInput
+                      label={t(name === "label" ? "labelField" : "descriptionOptionalLabel")}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                    {fieldState.invalid && <FieldError>{t("allLanguagesRequired")}</FieldError>}
+                  </FormItem>
+                )}
+              />
             ))}
+            <TranslateButton
+              texts={reviewTextsOf(form.watch(), t)}
+              onApply={(approved) => {
+                const next = applyReviewedTexts(form.getValues(), approved);
+                form.setValue("label", next.label, { shouldDirty: true });
+                form.setValue("description", next.description, { shouldDirty: true });
+                form.clearErrors();
+              }}
+            />
           </form>
         </Form>
       </SidePanelEditor>

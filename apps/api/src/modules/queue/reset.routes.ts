@@ -9,7 +9,6 @@ import { resetJudgingData } from "./reset.js";
 import { judgingDataResetBody } from "./schemas.js";
 import { clearTvMode } from "./tv.js";
 
-/** Super-admin-only panic reset for the project/queue/judging slice. */
 export function registerQueueResetRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
@@ -37,16 +36,14 @@ export function registerQueueResetRoutes(app: FastifyInstance): void {
         scope: req.idempotency?.scope ?? null,
       });
 
-      // These are notifications, not the transaction's correctness boundary:
-      // all clients refetch their empty projections after the atomic reset.
+      // The reset has committed; clients refetch their empty projections.
       await Promise.all([
         broadcast(SSE_TOPICS.QUEUE, EVENTS.DOMAIN_CHANGED, {}),
         broadcast(SSE_TOPICS.PROJECTS, EVENTS.DOMAIN_CHANGED, {}),
         broadcast(SSE_TOPICS.AUDIT, EVENTS.DOMAIN_CHANGED, {}),
       ]);
 
-      // A stale operator TV override can contain a project/team payload. Hand
-      // screens back to their default rooms display after the reset.
+      // A stale TV override can contain a project or team payload.
       try {
         await clearTvMode();
       } catch (err) {

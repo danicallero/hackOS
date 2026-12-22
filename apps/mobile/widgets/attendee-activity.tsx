@@ -1,6 +1,5 @@
 import { HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
-  fixedSize,
   font,
   foregroundStyle,
   frame,
@@ -15,20 +14,14 @@ import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import { type LiveActivityKit, withLiveActivityKit } from "./live-activity-kit";
 
 /**
- * H59 attendee Live Activity (#966): a schedule item organizers opted in for
- * its audience. Upcoming answers "how long until it starts?" (countdown hero,
- * name, time · place); live answers "how long is left?" (a "Live" badge, the
- * name, an ends-in countdown and a bar of the elapsed time). No buttons: the
- * whole surface opens the item (`hackos://schedule/<id>`).
+ * H59, #966.
  *
- * Live begins at the start without a push: an upcoming state is stale from
- * `startsAt` (`liveActivityStaleDate`), and iOS re-renders it then with
- * `environment.isStale`, which this layout reads as live.
+ * Live begins at the start without a push: an upcoming state is stale from `startsAt`
+ * (`liveActivityStaleDate`), and iOS re-renders it then with `environment.isStale`, which this
+ * layout reads as live.
  *
- * See `queue-activity.tsx` for the `'widget'` runtime constraints: everything
- * the layout needs is declared inside the function or arrives in props.
- * Countdowns and the time bar are SwiftUI timers, so they tick without
- * updates. A missing label hides its element, never falls back to copy.
+ * See `queue-activity.tsx` for the `'widget'` runtime constraints. A missing label hides its
+ * element, never falls back to copy.
  */
 export const AttendeeActivityLayout = withLiveActivityKit(
   (
@@ -52,8 +45,6 @@ export const AttendeeActivityLayout = withLiveActivityKit(
       return capped(kit.fallback(props.name, "calendar"));
     }
     const labels = props.labels;
-    // Same color logic as the staff activity: the island is always dark, the
-    // Lock Screen accent is dynamic, Always-On drops the accent.
     const { islandAccent } = kit;
     const { neutral } = kit;
     const bannerAccent = kit.bannerAccent(environment.isLuminanceReduced);
@@ -63,19 +54,7 @@ export const AttendeeActivityLayout = withLiveActivityKit(
       props.phase === "live" || (props.phase === "upcoming" && environment.isStale === true);
     // "Live" (older servers: "Now"); absent, the badge is left out.
     const liveLabel = labels.live || labels.now;
-    // Mirrors `ActivityKind.symbol` (packages/shared/src/activity-kinds.ts).
-    const symbol =
-      props.category === "meal"
-        ? "fork.knife"
-        : props.category === "talk" || props.category === "workshop"
-          ? "mic.fill"
-          : props.category === "ceremony"
-            ? "party.popper.fill"
-            : props.category === "deadline"
-              ? "flag.fill"
-              : props.category === "activity"
-                ? "sparkles"
-                : "calendar";
+    const symbol = kit.kindSymbols[props.category] ?? "calendar";
 
     const startsAt = new Date(props.startsAt);
     const endsAt = new Date(props.endsAt);
@@ -116,8 +95,6 @@ export const AttendeeActivityLayout = withLiveActivityKit(
         />
       ) : null;
 
-    // Countdown with its caption above: "Starts in" with the seconds, or
-    // "Ends in" (`1h 5m` / `34m` / `4:21`).
     const countdownStat = (size: number, color: string | null, width: number) => {
       const value = timer(size, color, width, "bold", live ? "full" : "long", "leading");
       return value ? (
@@ -128,7 +105,6 @@ export const AttendeeActivityLayout = withLiveActivityKit(
       ) : null;
     };
 
-    // Elapsed time between the start and the end (live only).
     const bar = (color: string | null) =>
       live && validEnd ? (
         <ProgressView
@@ -151,24 +127,13 @@ export const AttendeeActivityLayout = withLiveActivityKit(
         {validEnd ? <Text date={endsAt} dateStyle="time" /> : null}
         {props.location ? (
           <Text modifiers={[lineLimit(1)]}>
-            {validStart ? ` · ${props.location}` : props.location}
+            {validStart ? `, ${props.location}` : props.location}
           </Text>
         ) : null}
       </HStack>
     );
 
-    // The running badge: a dot and "Live" in the accent, no container.
-    const liveBadge = (size: number, color: string) =>
-      liveLabel ? (
-        <HStack spacing={Math.round(size / 3)} modifiers={[fixedSize({ horizontal: true })]}>
-          <Image systemName="circle.fill" color={color} size={Math.round(size * 0.5)} />
-          <Text
-            modifiers={[font({ size, weight: "semibold" }), lineLimit(1), foregroundStyle(color)]}
-          >
-            {liveLabel}
-          </Text>
-        </HStack>
-      ) : null;
+    const liveBadge = (size: number, color: string) => kit.liveBadge(liveLabel, size, color);
 
     const context = (
       <HStack modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>

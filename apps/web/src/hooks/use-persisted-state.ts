@@ -6,12 +6,7 @@ function storageFor(kind: "session" | "local"): Storage {
   return kind === "local" ? window.localStorage : window.sessionStorage;
 }
 
-/**
- * Like useState, but the value survives navigating away and back by
- * round-tripping through web storage under `key`: sessionStorage by default
- * (tab-scoped), localStorage with `{ storage: "local" }`. Never sent anywhere,
- * never shared across users. Pass `key: null` to behave like plain useState.
- */
+/** sessionStorage by default. `key: null` behaves like plain useState. */
 export function usePersistedState<T>(
   key: string | null,
   initial: T,
@@ -32,7 +27,7 @@ export function usePersistedState<T>(
     try {
       storageFor(storage).setItem(key, JSON.stringify(state));
     } catch {
-      // storage full/unavailable (private mode): the value just won't survive
+      // Private mode or a full quota: the state then lives only in memory.
     }
   }, [key, state, storage]);
 

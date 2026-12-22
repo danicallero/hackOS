@@ -4,30 +4,20 @@ import type { MessageKey, Translate } from "./i18n";
 import type { SponsorSlot } from "./sponsor-slots";
 import type { Language } from "./types";
 
-/** H73: one thing a company keeps for the event and whether it still needs something. */
+/** H73. */
 export interface PendingItem {
   key: string;
-  /** The company page's section that holds it. */
   group: PendingGroup;
-  /** Message key of the item's name, or the challenge's own title. */
   name: { key: MessageKey } | { text: Challenge["title"] };
   done: boolean;
-  /** What is missing, or the state it is in once nothing is. */
   status: MessageKey;
   statusVars?: Record<string, string | number>;
   href: string;
-  /** The organisation's deadline for the item's page, `YYYY-MM-DD` (H71). */
+  /** `YYYY-MM-DD` (H71). */
   dueDate: string | null;
 }
 
 export type PendingGroup = "challenges" | "talk" | "merch" | "helper";
-
-export const PENDING_GROUP_TITLE: Record<PendingGroup, MessageKey> = {
-  challenges: "challenges",
-  talk: "sponsorScheduleTab",
-  merch: "sponsorMerch",
-  helper: "companyStepHelp",
-};
 
 export type ChallengeStep = NonNullable<ReturnType<typeof challengeNextAction>>;
 
@@ -44,7 +34,7 @@ const CHALLENGE_STEP_TAB: Partial<Record<ChallengeStep, string>> = {
   schedulePublish: "publish",
 };
 
-/** Staff see the publication state; for a representative a finished challenge is simply ready (H45). */
+/** H45: for a representative a finished challenge is simply ready. */
 const CHALLENGE_DONE: Record<ReturnType<typeof challengeState>, MessageKey> = {
   public: "challengeState_public",
   scheduled: "challengeState_scheduled",
@@ -53,12 +43,12 @@ const CHALLENGE_DONE: Record<ReturnType<typeof challengeState>, MessageKey> = {
 
 export interface CompanyPendingInput {
   challenges: Challenge[];
-  /** The organisation also publishes; a representative never does (H45). */
+  /** A representative never publishes (H45). */
   canPublish: boolean;
-  /** Null while the company has no hour to book and no talk. */
+  /** Null with no hour to book and no talk. */
   talks: { slot: SponsorSlot | null; activity: { id: number } | null }[] | null;
   merchCount: number;
-  /** Null unless the viewer may offer help to teams (H61). */
+  /** Null unless the viewer may offer help (H61). */
   helper: { published: boolean } | null;
   dueDate: { challenges: string | null; merch: string | null; schedule: string | null };
   hrefs: { talks: string; merch: string; helper: string };
@@ -109,15 +99,12 @@ function talkItem(
   };
 }
 
-/** The pending item to do first: the nearest deadline, then the list's own order (H73). */
+/** H73. */
 export function nextPending(items: PendingItem[] | null): PendingItem | null {
   return items?.find((item) => !item.done) ?? null;
 }
 
-/**
- * Everything a company keeps for the event, what each still needs and where to
- * resolve it, pending first and the nearest deadline first (H71, H73).
- */
+/** Pending first, nearest deadline first (H71, H73). */
 export function companyPending(input: CompanyPendingInput): PendingItem[] {
   const items: PendingItem[] = input.challenges.map((challenge) =>
     challengeItem(challenge, input.canPublish, input.dueDate.challenges),
@@ -158,12 +145,12 @@ export function companyPending(input: CompanyPendingInput): PendingItem[] {
     .map(({ item }) => item);
 }
 
-/** `today` is the event zone's day, `YYYY-MM-DD`. */
+/** `today` is the event zone's day. */
 export function isOverdue(dueDate: string | null, today: string): boolean {
   return dueDate !== null && dueDate < today;
 }
 
-/** A calendar day at noon UTC lands on the same day in any event zone. */
+/** Noon UTC lands on the same calendar day in any event zone. */
 export function formatDueDate(dueDate: string, language: Language) {
   return formatEventDate(`${dueDate}T12:00:00Z`, language, "dayMonth");
 }

@@ -3,8 +3,8 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { pool, withTransaction } from "../src/db/pool.js";
 import { audit } from "../src/lib/audit.js";
 import { closeValkey } from "../src/lib/valkey.js";
+import { lockRoleGraph } from "../src/modules/access/role-authority.js";
 import { auth } from "../src/modules/identity/auth.js";
-import { lockRoleGraph } from "../src/modules/identity/role-authority.js";
 
 /**
  * Creates or upgrades a superadmin account from a server shell (Docker/SSH)

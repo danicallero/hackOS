@@ -28,7 +28,7 @@ async function loadAskedPeople(signal?: AbortSignal): Promise<AskedPeople> {
   return { people, activities };
 }
 
-/** Everybody who is asked an RSVP, and what each activity adds up to (logistics:stats). */
+/** logistics:stats */
 export const useAskedPeople = (enabled: boolean) =>
   useLiveQuery(
     loadAskedPeople,

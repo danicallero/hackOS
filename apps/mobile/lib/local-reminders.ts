@@ -1,4 +1,5 @@
 import type { Language } from "@hackos/shared/locale";
+import { resolveLocation } from "@hackos/shared/localized-text";
 import * as Notifications from "expo-notifications";
 import { apiFetch } from "./api";
 import { formatEventTime } from "./event-time";
@@ -34,7 +35,6 @@ export interface PlannedReminder {
   body: string;
 }
 
-/** Which upcoming, subscribed items get a local reminder, soonest first. */
 export function planLocalReminders({
   items,
   prefs,
@@ -71,15 +71,15 @@ export function planLocalReminders({
   return planned.sort((a, b) => a.fireAtMs - b.fireAtMs).slice(0, MAX_LOCAL_REMINDERS);
 }
 
-/** Starts-at line shared by every language: the time in the event's zone plus the place. */
 export function reminderBody(
-  item: Pick<ScheduleItem, "location">,
+  item: Pick<ScheduleItem, "location" | "locationI18n">,
   startsAtMs: number,
   language: Language,
   t: (key: "localReminderBody", vars: Record<string, string>) => string,
 ): string {
   const time = formatEventTime(startsAtMs, language, { hour: "2-digit", minute: "2-digit" });
-  return t("localReminderBody", { time: item.location ? `${time} · ${item.location}` : time });
+  const location = resolveLocation(item, language);
+  return t("localReminderBody", { time: location ? `${time}, ${location}` : time });
 }
 
 async function cancelAllLocalReminders(): Promise<void> {

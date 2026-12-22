@@ -3,7 +3,7 @@
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShellBanner } from "@/components/layout/shell-banner";
+import { ShellBanner } from "@/components/common/shell-banner";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
@@ -24,9 +24,8 @@ function useOnboardingBannerState() {
 }
 
 /**
- * Holds the page out of sight until the onboarding read settles, so the banner
- * above it never pushes content after first paint (H72). The page still mounts
- * and fetches in parallel; a failed read settles it too.
+ * H72: holds the page hidden until the onboarding read settles, so the banner never pushes content
+ * after first paint. The page still mounts and fetches in parallel.
  */
 export function OnboardingSettled({ children }: { children: React.ReactNode }) {
   const { eligible, state } = useOnboardingBannerState();
@@ -38,11 +37,7 @@ export function OnboardingSettled({ children }: { children: React.ReactNode }) {
   );
 }
 
-/**
- * Stays in the app while the onboarding journey still has steps to answer
- * (pending, or put off with Later), so leaving it never loses the way back.
- * Nothing is shown once everything is answered, skipped or declined.
- */
+/** Stays while steps are pending or put off, so leaving the journey never loses the way back. */
 export function OnboardingBanner() {
   const { t } = useLocale();
   const { me, pathname, eligible, state } = useOnboardingBannerState();

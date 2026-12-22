@@ -56,7 +56,6 @@ describe("unified person lookup excludes anonymized profiles (H54)", () => {
       [userId],
     );
 
-    // Rotate once so a badge_history entry exists too.
     const rotate = await app.inject({
       method: "POST",
       url: "/api/accreditation/rotate",

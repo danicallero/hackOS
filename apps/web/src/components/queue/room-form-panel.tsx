@@ -1,34 +1,41 @@
 "use client";
 
-// Focused room editor (H29, H46). The list owns quick edits; this panel owns
-// creation and detailed assignment controls.
+// H29, H46.
 
+import { resolveRoom } from "@hackos/shared/localized-text";
+import { placeToForm } from "@hackos/shared/schedule-form";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
-import { FieldError } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
+import { hasI18nText } from "@/lib/application-field-serialize";
 import { useLocale } from "@/lib/i18n";
+import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { Room, RoomAssignments } from "@/lib/queue";
 import { toast } from "@/lib/toast";
-import type { EnterpriseSummary } from "@/lib/types";
+import type { EnterpriseSummary, I18nText } from "@/lib/types";
 
 export type RoomFormValues = {
-  name: string;
-  location: string;
+  name: I18nText;
+  location: I18nText;
   enterpriseId: string;
 };
 
-const EMPTY_FORM: RoomFormValues = { name: "", location: "", enterpriseId: "" };
+const EMPTY_FORM: RoomFormValues = {
+  name: EMPTY_I18N,
+  location: EMPTY_I18N,
+  enterpriseId: "",
+};
 
 export function RoomFormPanel({
   open,
@@ -57,34 +64,34 @@ export function RoomFormPanel({
   onSetEnterprise: (enterpriseId: number) => Promise<void>;
   onClearEnterprise: () => Promise<void>;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [values, setValues] = useState<RoomFormValues>(EMPTY_FORM);
   const [pending, setPending] = useState(false);
   const [nameError, setNameError] = useState(false);
-  const roomId = room?.id;
-  const roomName = room?.name ?? "";
-  const roomLocation = room?.location ?? "";
 
   useEffect(() => {
     setValues(
-      mode === "edit" && roomId
-        ? { name: roomName, location: roomLocation, enterpriseId: "" }
+      mode === "edit" && room
+        ? {
+            name: placeToForm(room.name, room.name_i18n, language),
+            location: placeToForm(room.location, room.location_i18n, language),
+            enterpriseId: "",
+          }
         : EMPTY_FORM,
     );
     setNameError(false);
-  }, [mode, roomId, roomName, roomLocation]);
+  }, [mode, room, language]);
 
   async function submit() {
     if (pending) return;
-    const name = values.name.trim();
-    if (!name) {
+    if (!hasI18nText(values.name)) {
       setNameError(true);
       return;
     }
     setNameError(false);
     setPending(true);
     try {
-      await onSubmit({ ...values, name, location: values.location.trim() });
+      await onSubmit(values);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSaveRoom")), t("saveRoom"));
     } finally {
@@ -92,7 +99,12 @@ export function RoomFormPanel({
     }
   }
 
-  const title = mode === "create" ? t("createRoom") : (room?.name ?? t("roomFallback"));
+  const title =
+    mode === "create"
+      ? t("createRoom")
+      : room
+        ? resolveRoom(room, language).name
+        : t("roomFallback");
 
   return (
     <SidePanelEditor
@@ -116,7 +128,7 @@ export function RoomFormPanel({
     >
       <form
         id="room-form"
-        className="space-y-5"
+        className="space-y-(--page-section-gap)"
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
@@ -131,18 +143,19 @@ export function RoomFormPanel({
           </div>
         )}
         <div className="space-y-2">
-          <Label htmlFor="room-form-name">{t("name")}</Label>
-          <Input
+          <MultilingualInput
+            key={`name-${room?.id}`}
+            label={t("name")}
             id="room-form-name"
             autoFocus
-            required
+            required={!hasI18nText(values.name)}
+            maxLength={300}
             disabled={pending}
             value={values.name}
-            aria-invalid={nameError || undefined}
-            aria-describedby={nameError ? "room-form-name-error" : undefined}
-            onChange={(event) => {
-              setValues((current) => ({ ...current, name: event.target.value }));
-              if (event.target.value.trim()) setNameError(false);
+            errorId={nameError ? "room-form-name-error" : undefined}
+            onChange={(name) => {
+              setValues((current) => ({ ...current, name }));
+              if (hasI18nText(name)) setNameError(false);
             }}
           />
           {nameError && (
@@ -152,17 +165,15 @@ export function RoomFormPanel({
           )}
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="room-form-location">{t("locationLabel")}</Label>
-          <Input
-            id="room-form-location"
-            disabled={pending}
-            value={values.location}
-            onChange={(event) =>
-              setValues((current) => ({ ...current, location: event.target.value }))
-            }
-          />
-        </div>
+        <MultilingualInput
+          key={`location-${room?.id}`}
+          label={t("locationLabel")}
+          id="room-form-location"
+          maxLength={300}
+          disabled={pending}
+          value={values.location}
+          onChange={(location) => setValues((current) => ({ ...current, location }))}
+        />
 
         {mode === "create" && (
           <div className="space-y-2">
@@ -186,7 +197,11 @@ export function RoomFormPanel({
         {mode === "edit" && room && (
           <div className="border-t pt-5">
             {detailsError ? (
-              <ContextualError message={detailsError} onRetry={onRetryDetails} />
+              <LoadFailure
+                title={t("couldNotLoadQueueSetup")}
+                error={detailsError}
+                onRetry={onRetryDetails}
+              />
             ) : assignments ? (
               <AssignmentsEditor
                 roomId={room.id}

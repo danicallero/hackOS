@@ -1,11 +1,10 @@
 "use client";
 
-// Form sections shared by the create panel and the enterprise detail editor
-// (#1135), so both surfaces keep identical fields, validation and wiring.
+// #1135
 
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
-import { MultilingualInput } from "@/components/common/questionnaire-builder";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import {
   FormControl,
   FormDescription,
@@ -22,6 +21,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { hasI18nText } from "@/lib/application-field-serialize";
+import { trimmedI18n } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 
 const optionalUrl = z.string().url("Enter a valid URL").or(z.literal(""));
@@ -47,13 +48,10 @@ export const enterpriseFormSchema = z.object({
 });
 export type EnterpriseFormValues = z.infer<typeof enterpriseFormSchema>;
 
-/** Per-language description to send (H44): null clears it; empty translations default to English. */
+/** H44: null clears it. */
 export function descriptionPayload(value: EnterpriseFormValues["description"]) {
-  const en = value.en.trim();
-  const es = value.es.trim();
-  const gl = value.gl.trim();
-  if (!en && !es && !gl) return { description: null, descriptionI18n: null };
-  return { descriptionI18n: { en, es: es || en, gl: gl || en } };
+  if (!hasI18nText(value)) return { description: null, descriptionI18n: null };
+  return { descriptionI18n: trimmedI18n(value) };
 }
 
 type EnterpriseForm = UseFormReturn<EnterpriseFormValues>;
@@ -68,7 +66,7 @@ export function EnterpriseProfileFields({
   const { t } = useLocale();
   return (
     <>
-      <div className="grid items-start gap-5 sm:grid-cols-2">
+      <div className="grid items-start gap-(--page-section-gap) sm:grid-cols-2">
         <FormField
           control={form.control}
           name="name"

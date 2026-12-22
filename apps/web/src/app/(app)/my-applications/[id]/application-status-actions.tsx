@@ -1,22 +1,23 @@
 "use client";
 
-// Applicant confirmation and outcome states (H12, H15): keep the place decision
-// separate from the editable answer form so each state remains easy to scan.
+// H12, H15
 
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
+import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
+import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
-import { PageSection } from "@/components/common/page-section";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { OutcomePanel } from "@/components/common/outcome-panel";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import type { ActionError, MyResponseDetail } from "../lib";
+import type { ActionError, MyResponseDetail } from "@/lib/my-applications";
 
 interface ApplicationStatusActionsProps {
   response: MyResponseDetail | null;
   status: string | undefined;
   canConfirm: boolean;
+  /** The form can be filled in and sent. */
+  drafting: boolean;
+  closesAt: string | null;
   acting: boolean;
   actionError: ActionError | null;
   onConfirm: () => void;
@@ -29,6 +30,8 @@ export function ApplicationStatusActions({
   response,
   status,
   canConfirm,
+  drafting,
+  closesAt,
   acting,
   actionError,
   onConfirm,
@@ -37,11 +40,32 @@ export function ApplicationStatusActions({
   onRetry,
 }: ApplicationStatusActionsProps) {
   const { t, language } = useLocale();
+  const returnedReason = status === "draft" ? response?.rejection_reason : null;
 
   return (
     <>
+      {(returnedReason || drafting) && (
+        <OutcomePanel
+          art="inbox"
+          title={returnedReason ? t("returnedForChanges") : t("notSubmittedYet")}
+          description={returnedReason ?? undefined}
+        >
+          {drafting && closesAt && (
+            <p className="type-label tabular-nums">
+              {t("applicationOpenUntil", {
+                date: formatEventDate(closesAt, language, "dateTime"),
+              })}
+            </p>
+          )}
+        </OutcomePanel>
+      )}
+
       {canConfirm && (
-        <StatusSection title={t("youreInConfirmTitle")} description={t("youreInConfirmDesc")}>
+        <OutcomePanel
+          art="gift"
+          title={t("youreInConfirmTitle")}
+          description={t("youreInConfirmDesc")}
+        >
           {response?.confirmation_expires_at && (
             <p className="type-label tabular-nums">
               {t("deadlineLabel", {
@@ -49,7 +73,7 @@ export function ApplicationStatusActions({
               })}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-sm:justify-center">
             <Button
               onClick={onConfirm}
               disabled={acting}
@@ -67,12 +91,23 @@ export function ApplicationStatusActions({
               {t("declineInvite")}
             </Button>
           </div>
-        </StatusSection>
+        </OutcomePanel>
+      )}
+
+      {status === "confirmed" && (
+        <OutcomePanel title={t("placeConfirmedSeeYou")}>
+          <Button asChild className="w-full sm:w-auto">
+            <Link href="/settings/profile?tab=wallet">
+              <WalletIcon aria-hidden="true" />
+              {t("viewTicket")}
+            </Link>
+          </Button>
+        </OutcomePanel>
       )}
 
       {status === "waitlist" && (
-        <StatusSection title={t("onWaitlistTitle")} description={t("onWaitlistDesc")}>
-          <div className="flex flex-wrap gap-2">
+        <OutcomePanel art="queue" title={t("onWaitlistTitle")} description={t("onWaitlistDesc")}>
+          <div className="flex flex-wrap gap-2 max-sm:justify-center">
             <Button
               variant="outline"
               onClick={onOpenWithdraw}
@@ -82,7 +117,7 @@ export function ApplicationStatusActions({
               {t("withdrawFromWaitlist")}
             </Button>
           </div>
-        </StatusSection>
+        </OutcomePanel>
       )}
 
       {actionError &&
@@ -91,57 +126,27 @@ export function ApplicationStatusActions({
           actionError.action === "withdraw") && (
           <ContextualError message={actionError.message} onRetry={onRetry} />
         )}
-      {status === "draft" && response?.rejection_reason && (
-        <Alert variant="warning" role="status">
-          <ArrowCounterClockwiseIcon aria-hidden="true" />
-          <AlertTitle>{t("returnedForChanges")}</AlertTitle>
-          <AlertDescription className="whitespace-pre-line">
-            {response.rejection_reason}
-          </AlertDescription>
-        </Alert>
-      )}
-      {status === "rejected" && response?.rejection_reason && (
-        <Alert role="status">
-          <XCircleIcon aria-hidden="true" />
-          <AlertTitle>{t("rejectionReason")}</AlertTitle>
-          <AlertDescription className="whitespace-pre-line">
-            {response.rejection_reason}
-          </AlertDescription>
-        </Alert>
+      {status === "rejected" && (
+        <OutcomePanel
+          art="sad"
+          title={t("applicationRejectedTitle")}
+          description={response?.rejection_reason ?? undefined}
+        />
       )}
       {status === "declined" && (
-        <Alert role="status">
-          <XCircleIcon aria-hidden="true" />
-          <AlertTitle>{t("declinedThisPlaceTitle")}</AlertTitle>
-          <AlertDescription>{t("declinedThisPlaceDesc")}</AlertDescription>
-        </Alert>
+        <OutcomePanel
+          art="goodbye"
+          title={t("declinedThisPlaceTitle")}
+          description={t("declinedThisPlaceDesc")}
+        />
       )}
       {status === "expired" && (
-        <Alert role="status">
-          <XCircleIcon aria-hidden="true" />
-          <AlertTitle>{t("confirmationExpiredTitle")}</AlertTitle>
-          <AlertDescription>{t("confirmationExpiredDesc")}</AlertDescription>
-        </Alert>
+        <OutcomePanel
+          art="clock"
+          title={t("confirmationExpiredTitle")}
+          description={t("confirmationExpiredDesc")}
+        />
       )}
     </>
-  );
-}
-
-function StatusSection({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <PageSection prominent title={title}>
-      <div className="space-y-3">
-        {description && <p className="text-sm text-muted-foreground text-pretty">{description}</p>}
-        {children}
-      </div>
-    </PageSection>
   );
 }

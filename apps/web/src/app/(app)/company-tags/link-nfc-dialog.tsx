@@ -24,11 +24,8 @@ import {
 import { toast } from "@/lib/toast";
 
 /**
- * Link an NFC tag or wristband to a company by typing its serial number, the
- * UID (#935), with an optional staff label. Validated like badges: separators
- * are dropped, hex is uppercased and must be 7 bytes. A wristband that is or
- * was a badge, or a tag of another company, stays in the dialog with an
- * inline error.
+ * #935: validated like badges. A wristband that is or was a badge, or another
+ * company's tag, is refused.
  */
 export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "name">>({
   stand,

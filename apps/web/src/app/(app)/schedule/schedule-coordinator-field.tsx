@@ -7,21 +7,18 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
-import { Spinner } from "@/components/common/spinner";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type ScheduleOwner } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
 
-/**
- * A coordinator picked before the item exists (H59): a hackOS account, or a
- * name with no login such as an external vendor or a volunteer.
- */
+/** H59: a name with no login covers external vendors and volunteers. */
 export type PendingOwner = { kind: "user"; user: UserOption } | { kind: "freeText"; name: string };
 
 export function pendingOwnerToInput(
@@ -33,10 +30,7 @@ export function pendingOwnerToInput(
 const fullName = (person: { name?: string | null; surname?: string | null }) =>
   [person.name, person.surname].filter(Boolean).join(" ").trim();
 
-/**
- * H59. An existing item saves each change at once; a new one keeps them here
- * until the row they belong to exists.
- */
+/** H59: an existing item saves each change at once; a new one holds them until it exists. */
 export function useCoordinators(scheduleId: number | undefined) {
   const { t } = useLocale();
   const [pending, setPending] = useState<PendingOwner[]>([]);

@@ -1,7 +1,7 @@
 import { Slot } from "expo-router";
 import { Stack } from "expo-router/stack";
 
-import { nativeStackScreenOptions } from "@/lib/navigation";
+import { nativeStackScreenOptions } from "@/components/navigation";
 
 import { isPadIdiom } from "@/lib/tabs";
 

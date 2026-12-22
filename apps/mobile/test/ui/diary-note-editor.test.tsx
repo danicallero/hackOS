@@ -10,7 +10,7 @@ jest.mock("@/components/native-form-sheet", () => ({
   NativeFormSheet: ({ content }: { content: ReactNode }) => content,
 }));
 
-// #935: the note opens on the glass sheet of the activity creator's pickers.
+// #935
 describe("DiaryNoteEditor (#935)", () => {
   const open = async (initialNote: string | null) => {
     const onSave = jest.fn();

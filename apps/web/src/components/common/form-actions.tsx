@@ -8,10 +8,7 @@ import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { SAVE_SHORTCUT_ATTR } from "@/lib/shortcuts";
 
-/**
- * Save state leads; secondary actions and the final submit sit at the trailing
- * edge. The submit is the scope's ⌘S/Ctrl+S target (#1182, lib/shortcuts.ts).
- */
+/** #1182: the submit is the scope's ⌘S/Ctrl+S target (lib/shortcuts.ts). */
 export function FormActions({
   pending,
   state,
@@ -25,10 +22,7 @@ export function FormActions({
   disabled?: boolean;
   form?: string;
   secondaryActions?: React.ReactNode;
-  /**
-   * Inside a guided flow the one primary action names what happens next
-   * ("Continue"): it is always enabled and the save status is not shown.
-   */
+  /** In a guided flow the primary action is always enabled and the save status is hidden. */
   submitLabel?: string;
 }) {
   const { t } = useLocale();

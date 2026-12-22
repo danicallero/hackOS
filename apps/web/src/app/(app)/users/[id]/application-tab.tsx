@@ -1,10 +1,11 @@
 "use client";
 
-// This person's application response and its decision state (H11-H15).
+// H11-H15
 
 import { useState } from "react";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -134,15 +135,15 @@ export function ApplicationTab({ userId }: { userId: number }) {
   }
   if (state === "error" || !rows) {
     return (
-      <EmptyState
-        art="warning"
+      <LoadFailure
         title={t("couldNotLoadApplicationsTitle")}
-        description={t("applicationsUnavailable")}
+        error={applications.error}
+        onRetry={applications.reload}
       />
     );
   }
   if (rows.length === 0) {
-    return <EmptyState art="list" title={t("noApplicationsYet")} />;
+    return <EmptyState art="document" title={t("noApplicationsYet")} />;
   }
   return (
     <PageSection prominent title={t("applications")}>

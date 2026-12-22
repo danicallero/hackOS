@@ -7,7 +7,6 @@ import { idempotencyGuard } from "../../lib/idempotency.js";
 import { actor } from "./actor.js";
 import { enqueueChallenge } from "./service.js";
 
-/** Queue operations dashboard mutations (queue generation for all challenges). */
 export function registerOperationsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
