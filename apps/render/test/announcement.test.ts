@@ -14,6 +14,7 @@ import {
   type PosterLayout,
   posterLayout,
 } from "../src/templates/announcement.js";
+import { inside, overlap } from "./layout-checks.js";
 
 const fields = {
   edition: "5ª edición",
@@ -45,18 +46,6 @@ function compose(formatId: CampaignFormatId, input: Record<string, string> = fie
 
 const layoutOf = (formatId: CampaignFormatId, input: Record<string, string> = fields) =>
   posterLayout(CAMPAIGN_FORMATS[formatId], input);
-
-const inside = (box: Box, area: Box) =>
-  box.left >= area.left - 0.5 &&
-  box.top >= area.top - 0.5 &&
-  box.left + box.width <= area.left + area.width + 0.5 &&
-  box.top + box.height <= area.top + area.height + 0.5;
-
-const overlap = (a: Box, b: Box) =>
-  a.left < b.left + b.width &&
-  b.left < a.left + a.width &&
-  a.top < b.top + b.height &&
-  b.top < a.top + a.height;
 
 /** The blocks that carry words or the QR code. */
 const textBlocks = (layout: PosterLayout): Box[] => [
