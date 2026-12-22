@@ -96,7 +96,7 @@ recipients. The recipient picker hits
 (`lib/announcements-admin.ts`'s `fetchAnnouncementRecipientCandidates`),
 scoped to `ANNOUNCEMENTS_MANAGE` rather than the broader `USERS_READ`,
 mirroring `/api/schedule/owner-candidates`. The mobile announcement and
-schedule forms share their sheet shell, translation disclosure and people
+schedule forms share their sheet shell, translation disclosure, review sheet and people
 picker UI through `components/form-modal-sections.tsx`; each modal retains
 its own fields and submission state.
 

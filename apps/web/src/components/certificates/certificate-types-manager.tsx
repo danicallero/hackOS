@@ -10,6 +10,7 @@ import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
+import { TranslateButton } from "@/components/common/translation-review";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -36,6 +37,7 @@ import {
   certificateTypesApi,
 } from "@/lib/certificates";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
@@ -311,12 +313,26 @@ function DefinitionEditor({
         {error && <ContextualError message={error} />}
         <fieldset disabled={pending} className="grid min-w-0 gap-(--page-section-gap)">
           <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
-          <SegmentedControl
-            label={t("language")}
-            value={locale}
-            onValueChange={setLocale}
-            items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SegmentedControl
+              label={t("language")}
+              value={locale}
+              onValueChange={setLocale}
+              items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
+            />
+            <TranslateButton
+              texts={reviewTextsOf({ name: draft.name, title: draft.title, body: draft.body }, t)}
+              onApply={(approved) =>
+                setDraft((current) => ({
+                  ...current,
+                  ...applyReviewedTexts(
+                    { name: current.name, title: current.title, body: current.body },
+                    approved,
+                  ),
+                }))
+              }
+            />
+          </div>
           <div className="grid content-start gap-2">
             <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
             <Input

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { hasEventAccess } from "../identity/role.js";
 
 const translations = z.object({
@@ -265,3 +266,32 @@ export async function saveCertificateType(
     return after;
   });
 }
+
+const certificateContent = ({ name, title, body }: CertificateType): LocalizedContent => ({
+  name,
+  title,
+  body,
+});
+
+export const certificateTexts: LocalizedContentSource = {
+  type: "certificate_type",
+  currentEditionOnly: true,
+  async list(db) {
+    const types = await listCertificateTypes(db);
+    return types.map((type) => ({
+      id: String(type.id),
+      label: type.name.es,
+      content: certificateContent(type),
+    }));
+  },
+  async edit(actorId, id, change) {
+    const current = await readCertificateType(Number(id));
+    const next = { ...current, ...change(certificateContent(current)) };
+    const { id: typeId, revision, legacyVariant: _variant, ...definition } = next;
+    const parsed = typeInputSchema.safeParse(definition);
+    if (!parsed.success)
+      throw new BadRequestError(parsed.error.issues[0]?.message ?? "Invalid certificate text");
+    // The revision read above makes a concurrent edit a conflict.
+    await saveCertificateType(actorId, parsed.data, typeId, revision);
+  },
+};

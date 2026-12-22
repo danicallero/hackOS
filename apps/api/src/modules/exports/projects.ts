@@ -40,7 +40,10 @@ export async function exportProjectsCsv(actorId: number): Promise<string> {
       "GitHub URL",
       "Demo URL",
       "Challenges",
-      ...Array.from(questions.values(), (field) => field.label.en || field.label.es || field.key),
+      ...Array.from(
+        questions.values(),
+        (field) => field.label.en || field.label.es || field.label.gl || field.key,
+      ),
       "Submitter First Name",
       "Submitter Last Name",
       "Submitter Email",
@@ -67,8 +70,10 @@ export async function exportProjectsCsv(actorId: number): Promise<string> {
         const field = template.find((candidate) => candidate.key === key);
         if (!field) return "";
         const value = responses[key];
-        const choice = (item: unknown) =>
-          field.options?.find((option) => option.value === item)?.label.en ?? item;
+        const choice = (item: unknown) => {
+          const label = field.options?.find((option) => option.value === item)?.label;
+          return label?.en || label?.es || label?.gl || item;
+        };
         return Array.isArray(value) ? value.map(choice).join("; ") : choice(value);
       });
       const cells = [

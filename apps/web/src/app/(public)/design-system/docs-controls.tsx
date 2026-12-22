@@ -242,8 +242,8 @@ export const WRITING_LANGUAGE_DOC: ComponentDoc = {
     requiredProp("writing / onWriting", "es | gl | en", "dsPropWritingLanguageWriting"),
     requiredProp("filled", "ReadonlySet<Language>", "dsPropWritingLanguageFilled"),
     {
-      name: "canTranslate / onTranslate",
-      type: "boolean / () => void",
+      name: "onTranslate",
+      type: "() => void",
       description: "dsPropWritingLanguageTranslate",
     },
     { name: "size", type: '"xs"', description: "dsPropWritingLanguageSize" },

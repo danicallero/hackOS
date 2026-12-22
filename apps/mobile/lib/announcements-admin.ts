@@ -108,28 +108,3 @@ export async function fetchFoodIntolerances(): Promise<
   }>("/api/public/food-intolerances");
   return response.intolerances;
 }
-
-/** False when no translation provider is configured: hide the action. */
-export async function fetchTranslateAvailability(): Promise<boolean> {
-  const response = await apiFetch<{ available: boolean }>(
-    "/api/announcements/translate-availability",
-  );
-  return response.available;
-}
-
-export async function translateAnnouncement(input: {
-  title: string;
-  body: string;
-  sourceLanguage: AnnouncementLanguage;
-  targetLanguages: AnnouncementLanguage[];
-}): Promise<AnnouncementTranslations> {
-  const response = await apiFetch<{ translations: AnnouncementTranslations }>(
-    "/api/announcements/translate",
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    },
-  );
-  return response.translations;
-}

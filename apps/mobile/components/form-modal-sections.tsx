@@ -201,21 +201,17 @@ export function FormModalTranslationsDisclosure({
   expanded,
   onToggle,
   onTranslate,
-  translateAccessibilityState,
   translateAvailable,
   translateButtonStyle,
   translateDisabled,
-  translating,
 }: {
   children: ReactNode;
   expanded: boolean;
   onToggle: () => void;
   onTranslate: () => void;
-  translateAccessibilityState?: { busy?: boolean; disabled?: boolean };
   translateAvailable: boolean;
   translateButtonStyle?: Pick<ViewStyle, "minHeight" | "paddingHorizontal" | "paddingVertical">;
   translateDisabled: boolean;
-  translating: boolean;
 }) {
   const { t } = useLocale();
 
@@ -259,7 +255,6 @@ export function FormModalTranslationsDisclosure({
             feedback="opacity"
             accessibilityRole="button"
             accessibilityLabel={t("translateAutomatically")}
-            accessibilityState={translateAccessibilityState}
             disabled={translateDisabled}
             onPress={onTranslate}
             style={{
@@ -285,7 +280,7 @@ export function FormModalTranslationsDisclosure({
                 fontWeight: "600",
               }}
             >
-              {translating ? t("translatingInProgress") : t("translateAutomatically")}
+              {t("translateAutomatically")}
             </Text>
           </PressableFeedback>
         ) : null}

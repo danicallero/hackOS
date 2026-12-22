@@ -560,7 +560,6 @@ function OptionSheetBody({
   );
 }
 
-/** Automatic translation fills only the blank languages. */
 export function LanguageMenu({
   current,
   onSelect,

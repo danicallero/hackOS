@@ -11,8 +11,9 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
-import { BadRequestError } from "../../lib/errors.js";
+import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 
 const stepSettings = z
@@ -170,3 +171,45 @@ export function registerOnboardingConfigRoutes(app: FastifyInstance): void {
     },
   );
 }
+
+const welcomeContent = (config: OnboardingConfig): LocalizedContent => ({
+  message: config.welcome?.message ?? null,
+});
+
+export const onboardingTexts: LocalizedContentSource = {
+  type: "onboarding",
+  currentEditionOnly: true,
+  async list(db) {
+    const { rows } = await db.query<{ onboarding_config: OnboardingConfig }>(
+      "SELECT onboarding_config FROM event_config WHERE id = 1",
+    );
+    return rows.map((row) => ({
+      id: "1",
+      label: "",
+      content: welcomeContent(row.onboarding_config),
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query<{ onboarding_config: OnboardingConfig }>(
+        "SELECT onboarding_config FROM event_config WHERE id = $1 FOR UPDATE",
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Onboarding settings not found");
+      const next = change(welcomeContent(rows[0].onboarding_config));
+      await client.query(
+        `UPDATE event_config
+            SET onboarding_config = jsonb_set(onboarding_config, '{welcome,message}', $2::jsonb)
+          WHERE id = $1`,
+        [id, JSON.stringify(next.message)],
+      );
+      await audit(client, {
+        actorId,
+        entityType: "event_config",
+        entityId: id,
+        action: "onboarding.config_updated",
+        changedFields: ["welcome"],
+      });
+    });
+  },
+};

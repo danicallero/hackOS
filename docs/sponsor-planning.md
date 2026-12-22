@@ -110,9 +110,5 @@ books first: pick an hour, describe the talk, book. Both are one save.
   is a field of the talk, so moving it is an edit and never risks losing the
   current one. "Book and fill in later" claims the hour alone. If another
   company books it first, the panel keeps what was typed and asks for another
-  hour. Fields are limited to title, description, category and speakers; texts
-  are translated by machine because the company routes accept no translations.
-
-Machine translations of an activity are written only where the text they were
-made from still is, so a release or swap during translation never overwrites
-the organisation's text.
+  hour. Fields are limited to title, description, category and speakers; the
+  organisation reviews their translations on the [Translations](./translations.md) page.

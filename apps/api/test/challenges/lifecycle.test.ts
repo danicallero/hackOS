@@ -725,7 +725,7 @@ describe("challenge patch field rules (H44)", () => {
     expect(after.available_from).toBeNull();
   });
 
-  it("derives title, description and criteria from the English translation, keeping the title when it is blank", async () => {
+  it("derives title, description and criteria from the first written language, English first, keeping the title when all are blank", async () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
     const id = await createOwnedChallenge(await createUser());
     const i18n = (en: string) => ({ en, es: "es", gl: "gl" });
@@ -736,11 +736,15 @@ describe("challenge patch field rules (H44)", () => {
     });
     expect(blank.statusCode, blank.body).toBe(200);
     expect(await row(id)).toMatchObject({
-      title: "Owned Challenge",
+      title: "es",
       description: "Described",
-      criteria: null,
+      criteria: "es",
       title_i18n: i18n("  "),
     });
+
+    const untitled = await patch(admin, id, { titleI18n: { en: "", es: " ", gl: "" } });
+    expect(untitled.statusCode, untitled.body).toBe(200);
+    expect((await row(id)).title).toBe("es");
 
     const cleared = await patch(admin, id, {
       descriptionI18n: null,
@@ -748,7 +752,7 @@ describe("challenge patch field rules (H44)", () => {
     });
     expect(cleared.statusCode, cleared.body).toBe(200);
     expect(await row(id)).toMatchObject({
-      title: "Owned Challenge",
+      title: "es",
       description: "",
       criteria: null,
       description_i18n: null,

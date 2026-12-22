@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { StatusBadge } from "@/components/common/status-badge";
+import { textForDisplay } from "@/lib/challenges";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
@@ -34,11 +35,7 @@ export function ProjectListRow({
   const summary = projectSummary(project.description, project.name);
   const cover = coverPhoto(project);
   const challenges = project.challenges
-    .map((challenge) =>
-      typeof challenge.title === "string"
-        ? challenge.title
-        : challenge.title[language] || challenge.title.en,
-    )
+    .map((challenge) => textForDisplay(challenge.title, language))
     .join(", ");
   const team = project.members
     .filter((member) => member.status === "active" && member.name)

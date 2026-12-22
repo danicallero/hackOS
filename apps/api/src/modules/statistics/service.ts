@@ -666,7 +666,8 @@ function addLogisticsRows(result: Record<string, unknown>, add: CsvAdd): void {
     (result.food_intolerances_confirmed as
       | Array<{ label: Record<string, string>; n: number }>
       | undefined) ?? [];
-  for (const row of foods) add("food-intolerances", row.label.en ?? "", row.n);
+  for (const { label, n } of foods)
+    add("food-intolerances", label.en || label.es || label.gl || "", n);
 }
 
 function addTimeSeriesRows(result: Record<string, unknown>, add: CsvAdd): void {

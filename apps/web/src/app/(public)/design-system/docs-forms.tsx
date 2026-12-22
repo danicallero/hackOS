@@ -135,10 +135,18 @@ function LocalizedDemo() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Field label={t("name")}>
-        {(id) => <LocalizedField id={id} value={value} onChange={setValue} />}
+        {(id) => <LocalizedField id={id} label={t("name")} value={value} onChange={setValue} />}
       </Field>
       <Field label={t("notesLabel")}>
-        {(id) => <LocalizedField id={id} value={value} onChange={setValue} multiline />}
+        {(id) => (
+          <LocalizedField
+            id={id}
+            label={t("notesLabel")}
+            value={value}
+            onChange={setValue}
+            multiline
+          />
+        )}
       </Field>
     </div>
   );
@@ -155,6 +163,7 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
+    requiredProp("label", "string", "dsPropLocalizedFieldLabel"),
     requiredProp(
       "value / onChange",
       "Record<es | gl | en, string>",

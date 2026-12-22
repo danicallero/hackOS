@@ -51,6 +51,14 @@ export const ERROR_REASONS = {
   GITHUB_REPO_NOT_AVAILABLE: "github_repo_not_available",
   /** 404: the schedule item does not exist. */
   SCHEDULE_ITEM_NOT_FOUND: "schedule_item_not_found",
+  /** 503: no translation provider is configured on this deployment (H50). */
+  TRANSLATION_UNAVAILABLE: "translation_unavailable",
+  /** 503: the translation provider refused, timed out or answered nonsense (H50). */
+  TRANSLATION_FAILED: "translation_failed",
+  /** 409: the text or its translation changed since the reviewer opened it (H50). */
+  TRANSLATION_CHANGED: "translation_changed",
+  /** 400: this content is saved one whole language at a time (H50). */
+  TRANSLATION_LANGUAGE_INCOMPLETE: "translation_language_incomplete",
   /** 409: a submitted project is frozen; the team withdraws the submission to edit. */
   PROJECT_FROZEN: "project_frozen",
   /** 400: the event requires a linked GitHub repository to submit. */

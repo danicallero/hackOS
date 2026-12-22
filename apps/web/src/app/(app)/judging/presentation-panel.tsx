@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { textForDisplay } from "@/lib/challenges";
 
 // H32, H33, H36-H39
 
@@ -216,7 +217,7 @@ function ProjectInfo({
       !field.project_video && (field.judging_link || field.validation?.text_condition === "url");
     const href = isUrlField ? externalUrlHref(String(project?.responses[field.key] ?? "")) : null;
     return href && !youtubeEmbedUrl(href)
-      ? [{ key: field.key, label: field.label[language ?? "en"] || field.label.en, href }]
+      ? [{ key: field.key, label: textForDisplay(field.label, language), href }]
       : [];
   });
   const links = [

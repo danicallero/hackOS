@@ -910,7 +910,8 @@ General conventions: [`apps/web/README.md`](../apps/web/README.md) (including it
   fallback, and offer Retry only when `canRetry` (R038).
 - Multilingual text fields show one writing locale at a time with the shared
   `WritingLanguageMenu`; filled locales carry a marker and the active locale a
-  check. No expandable translation grids per form.
+  check. No expandable translation grids per form. Machine translations enter a
+  form only through `TranslationReview` ([Translations](./translations.md)).
 - Domain models and pure logic live in `lib/<domain>.ts` with colocated tests;
   visual behavior that encodes a state machine (workflow tabs, judging access,
   nav gating) is unit-tested.

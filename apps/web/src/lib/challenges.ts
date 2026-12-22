@@ -9,7 +9,7 @@ export interface Prize {
   link?: string | null;
 }
 
-export type TranslatedText = string | I18nText | Record<string, string>;
+export type TranslatedText = string | I18nText | Partial<Record<string, string>>;
 
 export interface Challenge {
   id: number;
@@ -85,12 +85,12 @@ export function asI18n(value: unknown, fallbackEn: string): I18nText {
   return { en: fallbackEn, es: "", gl: "" };
 }
 
-export function i18nWithEnglishFallback(value: Partial<I18nText>): I18nText {
-  const en = value.en?.trim() ?? "";
+/** A language left blank stays blank, so it can still be told apart and translated (H50). */
+export function trimmedI18n(value: Partial<I18nText>): I18nText {
   return {
-    en,
-    es: value.es?.trim() || en,
-    gl: value.gl?.trim() || en,
+    en: value.en?.trim() ?? "",
+    es: value.es?.trim() ?? "",
+    gl: value.gl?.trim() ?? "",
   };
 }
 

@@ -10,7 +10,7 @@ vi.mock("@/lib/toast", () => ({ toast: { error: toastError, success: vi.fn() } }
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
-  api: { put: vi.fn() },
+  api: { put: vi.fn(), get: vi.fn().mockResolvedValue({ available: false }) },
 }));
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =

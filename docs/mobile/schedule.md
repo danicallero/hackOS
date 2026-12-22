@@ -148,7 +148,7 @@ audience, publishing (with the Live Activity opt-in), attendance (check-in scan 
 speakers and companies, and staff information (coordinators, contact note, notes). Speakers and companies, and
 staff information, open as full screens like the description; audience, publishing and
 attendance open sheets. A picker opens over either. When editing, Delete sits at the
-bottom and asks first. Its sheet shell and translation disclosure are shared with the announcement form in
+bottom and asks first. Its sheet shell and translation review sheet are shared with the announcement form in
 `components/form-modal-sections.tsx`; every list of accounts, companies and loose names
 (coordinators, speakers, linked companies, announcement recipients) is one `EntityPicker`
 (`components/entity-picker.tsx`): a grouped card of avatar or logo rows, removed by swiping,
