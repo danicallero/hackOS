@@ -33,7 +33,7 @@ and public chrome for anonymous visitors.
 The landing (`/`, H49) is sober: canvas background, hairlines and type, with no colour
 blocks, cards or artwork. Size carries the hierarchy, so the page never reads as an app list:
 
-1. `LandingHero`: the event name at 48/72 px, the tagline, one primary action and at most
+1. `LandingHero`: the event name at 48/72 px, the tagline in the visitor's language, one primary action and at most
    one ghost action. Actions are the ones that work now, in this order: apply (or join the
    reserve list), the gallery once it is open to the public, the schedule. "Log in" is an
    outline button here, so it does not compete.

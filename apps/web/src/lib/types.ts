@@ -221,6 +221,8 @@ export interface EventConfig {
   } | null;
   name: string | null;
   tagline: string | null;
+  /** H49: `tagline` mirrors its first non-empty translation. */
+  taglineI18n?: I18nText | null;
   timezone: string;
   /** Doors open, shown on the Wallet pass; not the hacking start. */
   eventStartsAt: string | null;
@@ -340,6 +342,8 @@ export interface EnterpriseSummary {
 export interface PublicEvent {
   name: string | null;
   tagline: string | null;
+  /** H49: `tagline` mirrors its first non-empty translation. */
+  taglineI18n?: I18nText | null;
   timezone: string;
   eventStartsAt?: string | null;
   eventEndsAt?: string | null;
