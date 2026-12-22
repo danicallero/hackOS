@@ -421,7 +421,8 @@ export function ReviewForm({
               ? "h-full"
               : "rounded-surface border border-border/60",
         !floating && "relative",
-        "flex min-h-0 flex-col overflow-hidden",
+        "flex min-h-0 flex-col",
+        !column && "overflow-hidden",
       )}
     >
       <header
@@ -470,7 +471,7 @@ export function ReviewForm({
       </header>
       <div
         className={cn(
-          column ? "py-4" : "p-4 pb-20",
+          column ? "-mx-1 px-1 py-4" : "p-4 pb-20",
           (floating || fill || column) && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
         )}
       >

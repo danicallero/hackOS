@@ -836,7 +836,9 @@ Cross-surface rules: [`DESIGN.md` §9](./DESIGN.md#9-accessibility).
   targets accept programmatic focus, clear sticky chrome, and show a focus
   indicator; static headings stay out of the Tab sequence. In scrollable
   sidebar lists, keep the whole focus ring inside the row so overflow cannot
-  clip it.
+  clip it. Any other scroll container leaves at least 4px between its edge and a
+  focusable control, cancelled by a matching negative margin (`-mx-1 px-1`) so
+  the control keeps its alignment. `Modal` already does this for its body.
 - Pointer targets meet the sizes in [Web tokens](#web-tokens); `axe`
   `target-size` must report nothing on the dense tables (`/schedule`, `/users`).
 - Honor `prefers-reduced-motion`, `prefers-contrast: more` and

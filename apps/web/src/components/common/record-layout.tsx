@@ -75,25 +75,30 @@ export function RecordLayout({
       ) : (
         <div className="space-y-3">{top}</div>
       )}
-      <div
-        className={cn(
-          "relative z-raised grid min-w-0 items-start gap-(--page-section-gap)",
-          aside &&
-            (wide ? "lg:grid-cols-[minmax(0,1fr)_360px]" : "lg:grid-cols-[minmax(0,760px)_360px]"),
-        )}
-      >
-        {/* A property row pads its text 6px; pulling the panel up levels its first row with the
-            main column (docs/design-web.md, side-by-side columns). */}
-        {aside && (
-          <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
-        )}
+      {/* Named only where the columns leave free space on the right for a row's actions. */}
+      <div className={cn("relative z-raised min-w-0", aside && !wide && "@container/record")}>
         <div
           className={cn(
-            "min-w-0 space-y-(--page-section-gap)",
-            !aside && !wide && "max-w-(--page-width-record)",
+            "grid min-w-0 items-start gap-(--page-section-gap)",
+            aside &&
+              (wide
+                ? "lg:grid-cols-[minmax(0,1fr)_360px]"
+                : "lg:grid-cols-[minmax(0,760px)_360px]"),
           )}
         >
-          {children}
+          {/* A property row pads its text 6px; pulling the panel up levels its first row with the
+            main column (docs/design-web.md, side-by-side columns). */}
+          {aside && (
+            <aside className="min-w-0 lg:sticky lg:top-6 lg:order-last lg:-mt-1.5">{aside}</aside>
+          )}
+          <div
+            className={cn(
+              "min-w-0 space-y-(--page-section-gap)",
+              !aside && !wide && "max-w-(--page-width-record)",
+            )}
+          >
+            {children}
+          </div>
         </div>
       </div>
     </PageLayout>

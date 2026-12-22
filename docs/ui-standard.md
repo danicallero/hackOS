@@ -167,7 +167,11 @@ Text cells commit with Enter or blur and revert with Escape
 caller's writable rows show editors. In `PropertyList`, click a text value to
 edit in its row, save with the disk button or Enter (multiline keeps Enter for a
 newline) and cancel with Escape; selects save on selection, with a toast and
-Undo.
+Undo. The editor takes the value's own box, so the text does not move when it
+opens, and free text (`multiline`) grows with what is written. Save and cancel
+sit to the right of the panel when a `RecordLayout` leaves room there, and at the
+end of the row otherwise. Every value, including a multiple choice, reads as
+plain text until it is opened.
 
 Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
 the rest open the record or its panel. The RSVP matrix is a read-only grid.

@@ -60,7 +60,7 @@ function DesignSystemViews() {
       <Sidebar current={entry.id} />
       <div
         key={entry.id}
-        className="min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-16"
+        className="min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:-ml-1 lg:overflow-y-auto lg:pr-2 lg:pb-16 lg:pl-1"
       >
         <header className="space-y-2">
           <h1 className="type-page-title">{t("designSystemTitle")}</h1>

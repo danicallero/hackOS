@@ -211,6 +211,7 @@ export const MULTI_SELECT_DOC: ComponentDoc = {
     requiredProp("value / onChange", "string[]", "dsPropMultiSelectValue"),
     { name: "onCreateOption", type: "(name) => void", description: "dsPropMultiSelectCreate" },
     { name: "maxVisibleBadges", type: "number", description: "dsPropMultiSelectBadges" },
+    { name: "plain", type: "boolean", default: "false", description: "dsPropMultiSelectPlain" },
   ],
   guidelines: [textGuideline("dsDocMultiSelectDo1", "dsDocMultiSelectDont1")],
   related: ["select", "checkbox"],
