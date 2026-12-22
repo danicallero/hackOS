@@ -1,3 +1,4 @@
+import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -39,6 +40,13 @@ describe("PageState way back (H55)", () => {
     render(<PageState title="gone" />);
     expect(link()?.getAttribute("href")).toBe("/event");
     expect(link()?.textContent).toBe("backToHome");
+  });
+
+  it("keeps a pinned drawing instead of taking turns", () => {
+    for (let appearance = 0; appearance < 3; appearance++) {
+      render(<PageState key={appearance} title="lost" art="lost" artVariant={LOST_MAP_VARIANT} />);
+      expect(container.querySelector("path[stroke-dasharray]")).not.toBeNull();
+    }
   });
 
   it("offers Retry only when given one", () => {
