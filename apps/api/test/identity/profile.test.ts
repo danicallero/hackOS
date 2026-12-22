@@ -1182,7 +1182,7 @@ describe("self-service account removal (H54)", () => {
         WHERE id = $1`,
       [user],
     );
-    const { ensurePassRecord } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { ensurePassRecord } = await import("../../src/modules/wallet/wallet-passes.js");
     const firstPass = await ensurePassRecord(user, "badge", "apple");
     const { rows: issuedPasses } = await pool.query<{ id: number }>(
       `SELECT id FROM wallet_passes WHERE user_id = $1 AND purpose = 'badge' AND platform = 'apple'`,
@@ -1292,7 +1292,9 @@ describe("self-service account removal (H54)", () => {
       payload: { confirm: true, reauthenticationPassword: UNVERIFIED_TEST_PASSWORD },
     });
     expect(secondRequest.statusCode).toBe(202);
-    const { processAccountRemovalRetry } = await import("../../src/modules/identity/removal.js");
+    const { processAccountRemovalRetry } = await import(
+      "../../src/modules/account-removal/removal.js"
+    );
     await processAccountRemovalRetry({
       data: {
         targetId: user,
@@ -1373,7 +1375,7 @@ describe("self-service account removal (H54)", () => {
   it("rejects a cancellation whose deadline passes after the early check (H54)", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
     const { cancelPendingAccountRemoval } = await import(
-      "../../src/modules/identity/eligibility.js"
+      "../../src/modules/account-removal/eligibility.js"
     );
     const user = await createUser({ email: "deadline-recheck@example.test" });
     await pool.query(
@@ -3021,7 +3023,7 @@ describe("staff user routes (H7)", () => {
   it("keeps the last active wildcard holder when an anonymization job runs", async () => {
     const soleHolder = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
     const { pool } = await import("../../src/db/pool.js");
-    const { runAccountRemoval } = await import("../../src/modules/identity/removal.js");
+    const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
     const staff = await createUser();
     await pool.query(`UPDATE users SET badge_id = 'B-SOLE-ADMIN' WHERE id = $1`, [soleHolder]);
     await pool.query(

@@ -664,7 +664,7 @@ describe("configurable kinds in the worker (#966)", () => {
     {
       const { getQueue } = await import("../../src/lib/queues.js");
       const { LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } = await import(
-        "../../src/modules/live-activities/kick.js"
+        "../../src/lib/live-activities-kick.js"
       );
       const atEnd = await getQueue(LIVE_ACTIVITIES_QUEUE).getJob(
         liveActivityBoundaryJobId(new Date(propsOf(0).endsAt)),
@@ -752,7 +752,7 @@ describe("configurable kinds in the worker (#966)", () => {
     const db = await pool();
     const { getQueue } = await import("../../src/lib/queues.js");
     const { LIVE_ACTIVITIES_BOUNDARY_MARGIN_MS, LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } =
-      await import("../../src/modules/live-activities/kick.js");
+      await import("../../src/lib/live-activities-kick.js");
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
     const attendee = await createUser();
     const { rows } = await db.query<{ id: number; starts_at: Date; ends_at: Date }>(
@@ -800,7 +800,7 @@ describe("configurable kinds in the worker (#966)", () => {
     const db = await pool();
     const { getQueue } = await import("../../src/lib/queues.js");
     const { LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } = await import(
-      "../../src/modules/live-activities/kick.js"
+      "../../src/lib/live-activities-kick.js"
     );
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
     const attendee = await createUser();

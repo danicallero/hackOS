@@ -6,9 +6,9 @@ import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos
 import { useEffect, useState } from "react";
 import { Row, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
-import { MultilingualInput } from "@/components/common/questionnaire-builder";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";

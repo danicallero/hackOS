@@ -10,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import type { ActionError, MyResponseDetail } from "../lib";
+import type { ActionError, MyResponseDetail } from "@/lib/my-applications";
 
 interface ApplicationStatusActionsProps {
   response: MyResponseDetail | null;

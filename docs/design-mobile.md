@@ -299,7 +299,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   VoiceOver/TalkBack whose label states its exact values; a share bar is hidden because its row
   already says the numbers. Headline numbers come before any chart.
 - **The web onboarding takes that composition and keeps the web's look**
-  (`components/onboarding/journey/`, `styles/journey.css`): one question per
+  (`components/journey/`, `styles/journey.css`): one question per
   screen, the large drifting symbol, progress segments and the docked actions come
   from mobile; canvas, cards, fields and buttons are the web's own in both themes.
   It speaks for the event, so its header carries the edition lockup

@@ -10,7 +10,6 @@ import { useCallback, useEffect } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
@@ -33,6 +32,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";

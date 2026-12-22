@@ -1,13 +1,13 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idParams } from "../../lib/schemas.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import {
   assertCanManageEnterpriseJudging,
   requireEnterpriseJudgeManager,
-} from "../sponsors/access.js";
+} from "../sponsor-access/access.js";
 import { actor, auditRequest } from "./actor.js";
 import { assertQueueGroupScope } from "./fixture-scope.js";
 import {

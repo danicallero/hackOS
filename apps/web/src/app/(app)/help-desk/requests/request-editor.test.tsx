@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { HelpRequest } from "../model";
+import type { HelpRequest } from "@/lib/help-desk";
 import { RequestEditor } from "./request-editor";
 
 const confirmDiscard = vi.hoisted(() => vi.fn());

@@ -1,11 +1,11 @@
 import type { AddressInfo } from "node:net";
 import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
-import type { MailConfig } from "../../src/modules/notifications/channels/email.js";
 import {
   sendViaSmtp,
   smtpTransportOptions,
 } from "../../src/modules/notifications/channels/email-adapters/smtp.js";
+import type { MailConfig } from "../../src/modules/notifications/channels/email-types.js";
 import { PermanentDispatchError } from "../../src/modules/notifications/errors.js";
 
 const baseMail: MailConfig = {

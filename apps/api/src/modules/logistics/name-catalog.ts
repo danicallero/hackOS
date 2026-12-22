@@ -6,13 +6,13 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { likeContains } from "../../lib/like.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import {
   type RouteAccessPolicy,
   routeAccessOption as routeAccess,
 } from "../../lib/route-policy.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { idParamSchema, PUBLIC_CATALOG_CACHE } from "./schemas.js";
 
 /** H12 */

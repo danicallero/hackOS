@@ -12,8 +12,8 @@ const { pending, useEventSource } = vi.hoisted(() => ({
   useEventSource: vi.fn(() => ({ connected: true })),
 }));
 
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource }));
-vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource }));
+vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/api", () => ({ api: { get: () => pending } }));
 vi.mock("@/lib/queue", () => ({ getAllRoomViews: () => pending }));

@@ -4,10 +4,11 @@
 
 import { Controller } from "react-hook-form";
 import { z } from "zod";
-import { FieldError, FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
-import { MultilingualInput } from "@/components/common/questionnaire-builder";
+import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { TimezonePicker } from "@/components/common/timezone-picker";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import {
   Select,

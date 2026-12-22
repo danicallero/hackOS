@@ -5,7 +5,7 @@ const mockPush = jest.fn();
 const mockSetOptions = jest.fn();
 const mockMac = jest.fn(() => false);
 
-jest.mock("@/lib/apple-platform", () => ({ isIPadAppOnMac: () => mockMac() }));
+jest.mock("@/theme/apple-platform", () => ({ isIPadAppOnMac: () => mockMac() }));
 jest.mock("@/components/glass-view", () => ({
   ...jest.requireActual("@/components/glass-view"),
   isRealLiquidGlassAvailable: () => mockMac(),

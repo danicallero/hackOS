@@ -23,15 +23,11 @@ import { TranslationReview } from "@/components/common/translation-review";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { useTranslationAvailable } from "@/hooks/use-translation-available";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { matchesSearch } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
-import {
-  CONTENT_TYPE_LABELS,
-  contentFieldLabel,
-  translationsApi,
-  useTranslationAvailable,
-} from "@/lib/translations";
+import { CONTENT_TYPE_LABELS, contentFieldLabel, translationsApi } from "@/lib/translations";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
 const rowId = (item: TranslatableContent) => `${item.type}:${item.id}`;

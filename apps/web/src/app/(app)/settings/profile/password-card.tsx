@@ -5,11 +5,11 @@ import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { useMemo, useState } from "react";
 import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
-import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { PasswordInput } from "@/components/common/password-input";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import {
   Form,
   FormControl,

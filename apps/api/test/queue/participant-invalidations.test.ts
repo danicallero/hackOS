@@ -46,7 +46,7 @@ describe("participant queue invalidations (H38, #544)", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.data).toMatchObject({ challengeId, queueGroupId });
 
-    const { register } = await import("../../src/lib/metrics.js");
+    const { register } = await import("../../src/runtime/metrics.js");
     const metrics = await register.metrics();
     expect(metrics).toContain('hackos_queue_participant_invalidations_total{outcome="coalesced"}');
   });

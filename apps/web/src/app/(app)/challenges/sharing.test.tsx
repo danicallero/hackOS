@@ -35,7 +35,7 @@ vi.mock("@/lib/session", () => ({
   useCan: () => session.manager,
 }));
 vi.mock("@/hooks/use-editions", () => ({ useViewedEditionKey: () => null }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api", () => import("@/test/api-mock"));
 

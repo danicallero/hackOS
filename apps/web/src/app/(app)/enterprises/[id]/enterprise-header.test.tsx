@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import type { Enterprise } from "../shared";
+import type { Enterprise } from "@/lib/enterprises";
 import { EnterpriseHeader } from "./enterprise-header";
 
 const own = vi.hoisted(() => ({ id: null as number | null }));

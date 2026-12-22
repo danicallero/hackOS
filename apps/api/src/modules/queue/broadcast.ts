@@ -1,12 +1,12 @@
 import { EVENTS, SSE_TOPICS, type SseEnvelope } from "@hackos/shared/events";
 import type { Queryable } from "../../db/pool.js";
-import { AppError } from "../../lib/errors.js";
 import {
   type FixtureRoomScope,
   inspectFixtureRoomScope,
   inspectFixtureRoomScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { broadcast } from "../../lib/sse.js";
+import { AppError } from "../../runtime/errors.js";
 import { queueGroupFixtureMarker, queueGroupFixtureMarkers } from "./fixture-scope.js";
 
 export type QueueBroadcastResource = "challenge" | "entry" | "queueGroup" | "room";

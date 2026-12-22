@@ -4,8 +4,6 @@ import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect } from "react";
-import { FieldError } from "@/components/common/form-rows";
-import { Spinner } from "@/components/common/spinner";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { usePhotoUpload } from "@/components/profile/use-photo-upload";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,6 +13,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
+import { Spinner } from "@/components/ui/spinner";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";

@@ -7,7 +7,7 @@ import {
   isPresentAt,
   type PresenceEvent,
   totalPresenceMs,
-} from "../../src/modules/logistics/estimate.js";
+} from "../../src/lib/estimate.js";
 
 /** H24. SUSPICIOUS_GAP default is 12h. */
 

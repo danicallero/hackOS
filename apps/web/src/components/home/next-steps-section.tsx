@@ -10,9 +10,9 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
+import type { NextStep } from "@/lib/next-steps";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { NextStep } from "./next-steps";
 
 export interface StepRow {
   key: string;

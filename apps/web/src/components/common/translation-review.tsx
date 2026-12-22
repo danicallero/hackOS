@@ -14,12 +14,13 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { IconButton } from "@/components/common/icon-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Textarea } from "@/components/ui/textarea";
+import { useTranslationAvailable } from "@/hooks/use-translation-available";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -28,7 +29,6 @@ import {
   type ReviewedText,
   type ReviewText,
   translationsApi,
-  useTranslationAvailable,
 } from "@/lib/translations";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 

@@ -1,6 +1,6 @@
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 
 /** H46, H60: private until publication. */
 

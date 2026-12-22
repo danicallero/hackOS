@@ -2,9 +2,14 @@ import type pg from "pg";
 import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
-import { hasEventAccess } from "../identity/role.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 
 const translations = z.object({
   es: z.string().trim().min(1).max(500),

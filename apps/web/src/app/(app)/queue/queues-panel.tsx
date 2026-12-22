@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
@@ -22,6 +21,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useLocale } from "@/lib/i18n";
 import {

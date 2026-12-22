@@ -41,7 +41,6 @@ import {
 import { type ReviewSyncMessage, useReviewSync } from "@/components/applications/review-sync";
 import { ReviewViewMenu, useReviewView } from "@/components/applications/review-view-menu";
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
-import { IconButton } from "@/components/common/icon-button";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -56,6 +55,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";

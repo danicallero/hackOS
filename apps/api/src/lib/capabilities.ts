@@ -6,8 +6,8 @@ import {
 } from "@hackos/shared/capabilities";
 import type { FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
 import { pool, type Queryable } from "../db/pool.js";
+import { BadRequestError, ForbiddenError, UnauthorizedError } from "../runtime/errors.js";
 import { GLOBAL_ADMIN_SQL } from "./edition.js";
-import { BadRequestError, ForbiddenError, UnauthorizedError } from "./errors.js";
 import { isSyntheticOperator } from "./fixture-subject-scope.js";
 import { liveUserSql } from "./sql-predicates.js";
 

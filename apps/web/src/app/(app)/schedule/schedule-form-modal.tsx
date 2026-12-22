@@ -32,7 +32,6 @@ import { DateTimeInput } from "@/components/common/datetime-input";
 import {
   BARE_FIELD,
   ChoiceRow,
-  FieldError,
   Row,
   RowGroup,
   SummaryRow,
@@ -47,6 +46,7 @@ import {
   type RsvpSaveController,
 } from "@/components/onboarding/catering-settings";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {

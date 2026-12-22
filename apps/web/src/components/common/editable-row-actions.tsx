@@ -3,9 +3,9 @@
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import Link from "next/link";
 import { editableTableControlProps } from "@/components/common/editable-table-grid";
-import { IconButton } from "@/components/common/icon-button";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import type { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 
 export const EDITABLE_ROW_ACTIONS_WIDTH = "w-28";

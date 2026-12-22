@@ -11,6 +11,7 @@ import { Form } from "@/components/ui/form";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal } from "@/lib/datetime";
+import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import {
@@ -21,7 +22,6 @@ import {
   enterpriseFormSchema,
 } from "./enterprise-form-fields";
 import { LogoSlot } from "./logo-slot";
-import type { Enterprise } from "./shared";
 
 export function CreateEnterpriseModal({
   open,

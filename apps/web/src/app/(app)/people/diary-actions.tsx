@@ -4,7 +4,6 @@ import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { useCallback, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { IconButton } from "@/components/common/icon-button";
 import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
 import {
   DropdownMenu,
@@ -12,32 +11,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
+import type { DiaryMark, SponsorCard } from "@/lib/sponsor-collection";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { DirectoryEntry } from "./person-row";
-
-/** #935 */
-export interface SponsorCard {
-  enterpriseId: number;
-  name: string;
-  logoUrl: string | null;
-  logoNegativeUrl: string | null;
-  description: string | null;
-  /** H44 */
-  descriptionTranslations?: Record<string, string>;
-  website: string | null;
-  challenges: { id: number; name: string }[];
-}
-
-/** #935: `starred` only marks a saved entry and never adds or removes it. */
-export interface DiaryMark {
-  id: number;
-  starred: boolean;
-  note: string | null;
-}
 
 export interface DiaryEntry {
   id: number;

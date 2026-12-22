@@ -479,7 +479,7 @@ describe("edition lifecycle (H8, H53)", () => {
     await seedCurrentEdition();
     const { getQueue } = await import("../../src/lib/queues.js");
     const { LIVE_ACTIVITIES_KICK_JOB, LIVE_ACTIVITIES_QUEUE } = await import(
-      "../../src/modules/live-activities/kick.js"
+      "../../src/lib/live-activities-kick.js"
     );
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
     await queue.obliterate({ force: true });
@@ -787,7 +787,7 @@ describe("GET /api/me/editions and X-Edition (H8)", () => {
     const { createAuthorizationContext, getEffectiveCapabilities } = await import(
       "../../src/lib/capabilities.js"
     );
-    const { runWithRequestContext } = await import("../../src/lib/request-context.js");
+    const { runWithRequestContext } = await import("../../src/runtime/request-context.js");
     await seedCurrentEdition("e2027");
     await createEdition("e2026", "active");
     const userId = await createUser();

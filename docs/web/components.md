@@ -5,6 +5,14 @@ Part of the [web conventions](../../apps/web/README.md).
 Three layers, most-specific wins. Before building UI, check them in order and
 reuse what exists; add to the shared layers rather than duplicating.
 
+## Dependency layers
+
+Web imports flow from `src/app` to `src/components`, then `src/hooks`, then
+`src/lib`. A file may import from its own layer or a lower one. Component domain
+folders and route folders under `src/app/(app)` must remain acyclic; share
+models and reusable UI in their owning lower layer. `node scripts/check-architecture.mjs web`
+checks these boundaries and file cycles.
+
 ## Edition theme
 
 `src/styles/theme.css` is the visual source of truth: the HackUDC 2027 palette,
@@ -86,10 +94,10 @@ side panel), `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
 hand-roll tinted boxes), `ContextualError` (beside content or after an action),
 `LoadFailure` (in place of content that did not load),
-`FullPageError`,
-`AccessDenied`, `Spinner`, `SubmitButton`, `PasswordInput`,
+`FullPageError` (`components/layout/`),
+`AccessDenied`, `Spinner` (`components/ui/`), `SubmitButton`, `PasswordInput`,
 `QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,
-`EntityCombobox`, `ActionGroup`, `IconButton`, `UserAvatar`,
+`EntityCombobox`, `ActionGroup`, `IconButton` (`components/ui/`), `UserAvatar`,
 `SponsorSheet` (company planning sheets, `docs/sponsors.md`),
 `WritingLanguageMenu`.
 

@@ -17,7 +17,7 @@ vi.mock("@/hooks/use-own-helper-profile", () => ({
 vi.mock("@/components/profile/mentor-profile-editor", () => ({
   MentorProfileEditor: () => null,
 }));
-vi.mock("@/app/(app)/help-desk/availability-editor", () => ({ AvailabilityEditor: () => null }));
+vi.mock("@/components/help-desk/availability-editor", () => ({ AvailabilityEditor: () => null }));
 
 let root: Root;
 let container: HTMLDivElement;

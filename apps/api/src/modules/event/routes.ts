@@ -19,7 +19,6 @@ import {
   requireAnyCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, ForbiddenError } from "../../lib/errors.js";
 import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
@@ -28,9 +27,14 @@ import {
   routeAccessOption as routeAccess,
 } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
+import { BadRequestError, ConflictError, ForbiddenError } from "../../runtime/errors.js";
+import { propagateEventConfigChange } from "../editions/propagate.js";
 import { changeCurrentEditionKey } from "../editions/service.js";
-import { propagateEventConfigChange } from "./propagate.js";
-import { type EventReminder, readEventReminder, saveEventReminder } from "./reminders.js";
+import {
+  type EventReminder,
+  readEventReminder,
+  saveEventReminder,
+} from "../reminders/event-reminders.js";
 
 /**
  * H45/H47, H8: six independently owned settings sections share one row and resource; PUT

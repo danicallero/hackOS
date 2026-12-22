@@ -13,7 +13,7 @@ vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {},
 }));
-vi.mock("@/hooks/use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (_scope: string, options: { onEvent: () => void }) => {
     sse.onEvent = options.onEvent;
     return { connected: true };

@@ -4,23 +4,17 @@ import { fromNodeHeaders } from "better-auth/node";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
-import { BadRequestError, ForbiddenError, TooManyRequestsError } from "../../lib/errors.js";
 import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { findReviewFixtureByEmail } from "../../lib/review-fixture-log.js";
 import { setUserIdResolver } from "../../plugins/auth-context.js";
+import { BadRequestError, ForbiddenError, TooManyRequestsError } from "../../runtime/errors.js";
 import { auth, getBetterAuthSessionToken } from "./auth.js";
 import { matchesCredentialPassword } from "./credential-password.js";
 import { recordReviewFixtureAuthentication } from "./review-fixture-usage.js";
-import { registerInviteRoutes } from "./routes/invites.js";
-import { registerMealPlanRoutes } from "./routes/meal-plan.js";
-import { registerPhotoRoutes } from "./routes/photo.js";
-import { registerProfileRoutes } from "./routes/profile.js";
 import { registerResendVerificationRoutes } from "./routes/resend-verification.js";
-import { registerReviewFixtureRoutes } from "./routes/review-fixtures.js";
 import { registerRoleGrantRuleRoutes } from "./routes/role-grant-rules.js";
 import { registerRoleRoutes } from "./routes/roles.js";
 import { registerUiPrefsRoutes } from "./routes/ui-prefs.js";
-import { registerUnverifiedRemovalRoutes } from "./routes/unverified-removal.js";
 
 /** H1-H10 */
 export async function registerIdentityModule(app: FastifyInstance): Promise<void> {
@@ -82,14 +76,8 @@ export async function registerIdentityModule(app: FastifyInstance): Promise<void
   });
 
   registerResendVerificationRoutes(app);
-  registerUnverifiedRemovalRoutes(app);
-  registerProfileRoutes(app);
-  registerPhotoRoutes(app);
-  registerMealPlanRoutes(app);
-  registerReviewFixtureRoutes(app);
   registerRoleRoutes(app);
   registerRoleGrantRuleRoutes(app);
-  registerInviteRoutes(app);
   registerUiPrefsRoutes(app);
 }
 

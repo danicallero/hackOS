@@ -8,12 +8,12 @@ import {
   SkeletonProperties,
   SkeletonRegion,
 } from "@/components/common/skeletons";
+import { useHelpdesk } from "@/components/help-desk/shared";
 import { apiErrorText } from "@/lib/api-error-text";
+import type { HelpRequest } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { PersonProfile } from "../../../../people/[userId]/person-detail";
-import type { HelpRequest } from "../../../model";
 import { requestListSource } from "../../../navigation";
-import { useHelpdesk } from "../../../shared";
 
 /** H64 */
 export default function RequesterPage() {

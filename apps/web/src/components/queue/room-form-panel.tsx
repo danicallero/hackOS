@@ -5,7 +5,6 @@
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
 import { EntityCombobox } from "@/components/common/entity-combobox";
-import { FieldError } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
@@ -13,6 +12,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";

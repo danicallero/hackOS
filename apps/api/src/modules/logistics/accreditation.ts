@@ -2,19 +2,19 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type pg from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUser } from "../../lib/active-broadcast.js";
 import { audit } from "../../lib/audit.js";
+import { scannerCredentialDigest } from "../../lib/credential-tombstones.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
-import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
-import { assignAttendeeRole, hasEventAccess } from "../identity/role.js";
-import { lockRoleGraph } from "../identity/role-authority.js";
-import { broadcastForActiveUser } from "./active-broadcast.js";
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
+import { assignAttendeeRole, hasEventAccess } from "../access/role.js";
+import { lockRoleGraph } from "../access/role-authority.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
+import { voidBadgePasses } from "../wallet/wallet-passes.js";
+import { enqueueWalletSync } from "../wallet/wallet-sync-queue.js";
 import { claimBadgeCode, pinBadgeAssignmentTime, recordReleasedBadge } from "./badge.js";
 import { loadPersonCard } from "./cards.js";
-import { scannerCredentialDigest } from "./credential-tombstones.js";
-import { reconcileTicketAccess } from "./tickets.js";
-import { voidBadgePasses } from "./wallet-passes.js";
-import { enqueueWalletSync } from "./wallet-sync.js";
 
 async function assertTicketNotRevoked(
   client: pg.Pool | pg.PoolClient,

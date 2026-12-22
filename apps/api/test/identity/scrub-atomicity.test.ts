@@ -24,7 +24,7 @@ describe("account scrub is all-or-nothing (H54)", () => {
     const { createChallenge, createRepoWithTeam, enqueueRepo } = await import(
       "../queue/fixtures.js"
     );
-    const { runAccountRemoval } = await import("../../src/modules/identity/orchestrator.js");
+    const { runAccountRemoval } = await import("../../src/modules/account-removal/orchestrator.js");
     const user = await createUser({ email: "atomic-scrub@example.test" });
     const challengeId = await createChallenge();
     const { repoId } = await createRepoWithTeam([user]);

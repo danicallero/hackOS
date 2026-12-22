@@ -20,15 +20,14 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
-import { Spinner } from "@/components/common/spinner";
 import { WalletButtons } from "@/components/common/wallet-buttons";
+import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
+import { JourneyDock } from "@/components/journey/journey-dock";
+import { JourneyCard, usePartHeading } from "@/components/journey/journey-stage";
 import { Confetti } from "@/components/onboarding/confetti";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
-import { JourneyCard, usePartHeading } from "@/components/onboarding/journey/journey-stage";
 import {
   emailChoiceItems,
   initialEmailChoices,
@@ -41,6 +40,7 @@ import { PersonalDetails } from "@/components/profile/personal-details";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";

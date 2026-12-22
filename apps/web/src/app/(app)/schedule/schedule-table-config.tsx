@@ -5,10 +5,10 @@ import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-ki
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
-import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableHead } from "@/components/ui/table";
 import { apiErrorText } from "@/lib/api-error-text";

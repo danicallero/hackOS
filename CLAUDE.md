@@ -29,7 +29,7 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
 3. **Audit sensitive mutations** (H53): call `audit(client, …)` from
    `src/lib/audit.ts` inside the SAME transaction as the domain write.
 4. **Explicit business errors**: throw `AppError` subclasses
-   (`src/lib/errors.ts`). Never swallow errors or return silent success.
+   (`src/runtime/errors.ts`). Never swallow errors or return silent success.
 5. **Idempotency on critical mutations** (scanners, queue transitions,
    confirmations): add `preHandler: idempotencyGuard`.
 6. **Concurrency**: state transitions use `withTransaction` +

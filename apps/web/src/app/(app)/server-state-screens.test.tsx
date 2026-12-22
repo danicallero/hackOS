@@ -39,7 +39,7 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 const subscriptions = vi.hoisted(() => new Map<string, () => void>());
-vi.mock("@/hooks/use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (scope: string, options: { enabled?: boolean; onEvent: () => void }) => {
     if (options.enabled !== false) subscriptions.set(scope, options.onEvent);
     return { connected: true };

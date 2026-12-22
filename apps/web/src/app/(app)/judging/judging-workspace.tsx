@@ -10,13 +10,13 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { AccessDenied } from "@/components/common/access-denied";
 import { CountChip } from "@/components/common/count-chip";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";

@@ -8,7 +8,7 @@ describe("mentorOrParticipantType", () => {
   it("names the seeded mentor or participant role and nothing else", async () => {
     await getApp();
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { mentorOrParticipantType } = await import("../../src/modules/identity/role.js");
+    const { mentorOrParticipantType } = await import("../../src/modules/access/role.js");
     const give = async (userId: number, roleId: number) => {
       await pool.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [
         userId,
@@ -54,7 +54,9 @@ describe("purgeReviewFixtureAccount", () => {
   it("removes a synthetic account and refuses a real one", async () => {
     await getApp();
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { purgeReviewFixtureAccount } = await import("../../src/modules/identity/removal.js");
+    const { purgeReviewFixtureAccount } = await import(
+      "../../src/modules/account-removal/removal.js"
+    );
     const synthetic = await createUser();
     const real = await createUser();
     await pool.query(`UPDATE users SET is_test_account = true WHERE id = $1`, [synthetic]);

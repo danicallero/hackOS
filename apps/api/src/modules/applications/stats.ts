@@ -3,8 +3,8 @@ import type {
   StatisticsParticipantStatus,
 } from "@hackos/shared/statistics";
 import { pool } from "../../db/pool.js";
-import { NotFoundError } from "../../lib/errors.js";
-import { STATISTICS_BASE_PANEL_KEYS } from "../statistics/catalog.js";
+import { STATISTICS_BASE_PANEL_KEYS } from "../../lib/statistics-catalog.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import type { StatisticsConfig, TemplateField } from "./schemas.js";
 import { type ApplicationRow, requireApplication } from "./service.js";
 

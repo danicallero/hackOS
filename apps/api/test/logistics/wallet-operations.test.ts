@@ -8,8 +8,8 @@ import { googleProviderFetch, stubGoogleProvider } from "./google-provider-fixtu
 /** H28 */
 
 const applePush = vi.hoisted(() => ({ outcomes: new Map<string, "gone" | "fail">() }));
-vi.mock("../../src/modules/logistics/apple-push.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/modules/logistics/apple-push.js")>();
+vi.mock("../../src/modules/wallet/apple-push.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/modules/wallet/apple-push.js")>();
   return {
     ...actual,
     sendApplePush: vi.fn(async (token: string) => {
@@ -92,7 +92,7 @@ async function delivery(passId: number) {
 }
 
 async function operations() {
-  return import("../../src/modules/logistics/wallet-operations.js");
+  return import("../../src/modules/wallet/wallet-operations.js");
 }
 
 describe("creating wallet operations (H28)", () => {

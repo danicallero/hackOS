@@ -3,11 +3,11 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";
 import { PageInstructions } from "@/components/common/page-instructions";
-import type { SponsorPage } from "@/components/common/sponsor-page-settings";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import type { SponsorPage } from "@/lib/sponsor-page";
 
 /** H68, H71 */
 export function useScheduleInstructions(enabled: boolean) {

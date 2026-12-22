@@ -11,7 +11,6 @@ import {
   type TranslatableText,
   withLocalizedText,
 } from "@hackos/shared/translation";
-import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import type { MessageKey, Translate } from "@/lib/i18n";
 
@@ -28,14 +27,6 @@ export const translationsApi = {
   approve: (body: ApproveTranslations) =>
     api.post<{ approved: number }>("/api/translations/approve", body),
 };
-
-/** False until a provider is confirmed: a deployment may have none. */
-export function useTranslationAvailable(): boolean {
-  const { data } = useServerResource(["translations", "availability"], (signal) =>
-    translationsApi.availability(signal),
-  );
-  return data?.available === true;
-}
 
 /** One multilingual text of a form or record, as the review panel shows it. */
 export interface ReviewText {

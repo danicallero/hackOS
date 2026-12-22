@@ -15,14 +15,14 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
-import { DietaryStep } from "@/components/onboarding/dietary-step";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
+import { JourneyDock } from "@/components/journey/journey-dock";
 import {
   JourneyCard,
   JourneyLoading,
   JourneyStage,
   type JourneyWash,
-} from "@/components/onboarding/journey/journey-stage";
+} from "@/components/journey/journey-stage";
+import { DietaryStep } from "@/components/onboarding/dietary-step";
 import {
   CompletionStep,
   LeaveContext,

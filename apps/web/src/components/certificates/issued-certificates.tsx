@@ -6,7 +6,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useState } from "react";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { type Column, DataTable } from "@/components/common/data-table";
 import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
@@ -23,6 +23,7 @@ import {
   certificateTypesApi,
   type IssuedQuery,
 } from "@/lib/certificates";
+import type { SortKey } from "@/lib/data-table";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";

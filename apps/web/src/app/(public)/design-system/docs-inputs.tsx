@@ -8,7 +8,6 @@ import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import {
   ChoiceRow,
-  FieldError,
   FieldRow,
   FormRowsVariant,
   Row,
@@ -23,6 +22,7 @@ import { PasswordInput } from "@/components/common/password-input";
 import { SearchField } from "@/components/common/search-field";
 import { TimezonePicker } from "@/components/common/timezone-picker";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import {
   Form,
   FormControl,

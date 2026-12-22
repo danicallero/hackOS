@@ -3,7 +3,7 @@ import type { App } from "../src/app.js";
 import { buildTestApp } from "./helpers.js";
 
 const { config } = await import("../src/config.js");
-const { mobileClientRequestsTotal } = await import("../src/lib/metrics.js");
+const { mobileClientRequestsTotal } = await import("../src/runtime/metrics.js");
 
 let app: App;
 const route = "/api/public/client-floor-test";

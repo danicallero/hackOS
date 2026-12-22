@@ -1,5 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import { ServiceUnavailableError } from "../../../lib/errors.js";
+import { ServiceUnavailableError } from "../../../runtime/errors.js";
 
 const PROVIDER_TIMEOUT_MS = 15_000;
 

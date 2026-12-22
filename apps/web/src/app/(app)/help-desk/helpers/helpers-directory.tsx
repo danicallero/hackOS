@@ -13,14 +13,14 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { scheduleDays } from "@/components/help-desk/schedule";
+import { useDayLabel, useIntervalLabel } from "@/components/help-desk/schedule-view";
+import { loadHelpers, useHelpdesk } from "@/components/help-desk/shared";
 import { useEventTimeZone } from "@/lib/event-time";
+import type { HelperCard } from "@/lib/help-desk";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useSessionContext } from "@/lib/session";
-import type { HelperCard } from "../model";
-import { scheduleDays } from "../schedule";
-import { useDayLabel, useIntervalLabel } from "../schedule-view";
-import { loadHelpers, useHelpdesk } from "../shared";
 
 const NOW_FILTERS = {
   all: "helpDeskFilterAll",

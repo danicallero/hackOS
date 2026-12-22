@@ -4,7 +4,6 @@ import type { I18nText, Question } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureEnterpriseScope,
   assertFixtureQueueScope,
@@ -13,6 +12,8 @@ import {
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { mirrorTranslations } from "../../lib/i18n-text.js";
 import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
+import { translationsOf } from "../../lib/translations.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { notifyMany } from "../notifications/service.js";
 import { announceQueueOutcomes, enrollReposInMandatoryChallenges } from "../projects/service.js";
 import {
@@ -30,7 +31,6 @@ import {
   type PublishChallengeBody,
   type UpdateChallengeBody,
 } from "./schemas.js";
-import { translationsOf } from "./translations.js";
 
 /** The plain columns serve consumers without languages: English, or whichever was written. */
 const plainMirror = (text: I18nText | null | undefined): string =>

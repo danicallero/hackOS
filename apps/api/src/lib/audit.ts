@@ -1,23 +1,8 @@
 import type { Queryable } from "../db/pool.js";
-import { type AuditActorKind, resolveAuditActor } from "./audit-actor.js";
+import { getRequestContext } from "../runtime/request-context.js";
+import { resolveAuditActor } from "./audit-actor.js";
 import { changedAuditFields, minimizeAuditSnapshot } from "./audit-payload.js";
-import { getRequestContext } from "./request-context.js";
-
-export interface AuditEntry {
-  actorId: number | null;
-  actorKind?: AuditActorKind;
-  initiatedBy?: number | null;
-  entityType: string;
-  entityId: string | number;
-  action: string;
-  source?: string;
-  before?: unknown;
-  after?: unknown;
-  reason?: string;
-  changedFields?: string[];
-  ip?: string | null;
-  userAgent?: string | null;
-}
+import type { AuditEntry } from "./audit-types.js";
 
 const BOUNDED_EDIT_ACTIONS: readonly string[] = ["save_draft", "review.update"];
 

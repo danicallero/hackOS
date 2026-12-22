@@ -1,12 +1,12 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { PresenceTimeline } from "@/components/presence-management";
 import { apiFetch } from "@/lib/api";
 import {
   detectPresenceDivergence,
   guaranteedMinutesTotal,
   type PresenceDivergence,
 } from "@/lib/presence-timeline";
+import type { PresenceTimeline } from "@/lib/presence-types";
 
 /**
  * Loads the presence timeline for the profile screen's register (H24): the

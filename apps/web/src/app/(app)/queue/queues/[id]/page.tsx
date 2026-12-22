@@ -19,15 +19,15 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import {
-  JudgingPanelBuilder,
-  normalizeQuestions,
-  TryJudgingForm,
-} from "@/components/common/questionnaire-builder";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import {
+  JudgingPanelBuilder,
+  normalizeQuestions,
+  TryJudgingForm,
+} from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

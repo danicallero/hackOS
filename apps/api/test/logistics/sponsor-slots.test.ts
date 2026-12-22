@@ -392,7 +392,7 @@ describe("sponsor slots and activities", () => {
     const talk = await activity(acme, { speakerUserIds: [leaver] });
     await claim(acme, slotId, talk);
 
-    const { scrubRelationships } = await import("../../src/modules/identity/scrub.js");
+    const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
     await withTransaction((client) => scrubRelationships(client, { id: leaver } as never));
 
     expect((await stored(talk)).speaker_user_ids).toEqual([]);

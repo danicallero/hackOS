@@ -10,16 +10,15 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { overlayVariants } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
-import { useEventSource } from "@/hooks/use-event-source";
 import { useSaveMade } from "@/hooks/use-save-made";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -36,6 +35,7 @@ import type {
   ReviewFieldLease,
 } from "@/lib/queue";
 import { toast } from "@/lib/toast";
+import { useEventSource } from "@/lib/use-event-source";
 import { cn } from "@/lib/utils";
 import { EMPTY_PANEL, entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";

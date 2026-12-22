@@ -531,7 +531,7 @@ stays on the device.
   10 for start, end, the call and phase changes, and 5 for routine updates
   (budget-friendly).
 - One HTTP/2 session per tick. Each request has its own stream error listener
-  and a 15 s timeout, mirroring `logistics/apple-push.ts`.
+  and a 15 s timeout, mirroring `wallet/apple-push.ts`.
 
 ```json
 {

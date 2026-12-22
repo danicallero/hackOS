@@ -8,17 +8,17 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAnyCapability, requireCapability } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { currentEventKey } from "../../lib/event-context.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
-import { currentEventKey } from "../event/context.js";
-import { syncFieldLibraries } from "../form-libraries/service.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import {
   lockRoleGraph,
   type RoleGraphClient,
   requireRoleAssignmentAuthorityMany,
-} from "../identity/role-authority.js";
+} from "../access/role-authority.js";
+import { syncFieldLibraries } from "../form-libraries/service.js";
 import { grantedRoleNameSql } from "./granted-role.js";
 import { activeLateGrant, lateGrantedFormIds } from "./late-grants.js";
 import type { TemplateField } from "./schemas.js";

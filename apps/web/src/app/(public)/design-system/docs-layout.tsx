@@ -5,7 +5,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { LimitedSection, PageSection } from "@/components/common/page-section";
 import { PageToolbar } from "@/components/common/page-toolbar";
 import { SearchField } from "@/components/common/search-field";
-import { ShellBanner } from "@/components/layout/shell-banner";
+import { ShellBanner } from "@/components/common/shell-banner";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";

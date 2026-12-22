@@ -1,7 +1,7 @@
 import type { ScanLogEntry, ScanLogPage } from "@hackos/shared/scan-log";
 import { pool } from "../../db/pool.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
-import { getEventTimezone } from "../event/service.js";
 
 /** H22-H27 */
 

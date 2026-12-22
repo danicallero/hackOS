@@ -1,7 +1,7 @@
 "use client";
 
-import { PublicPage } from "@/app/(public)/public-page";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
+import { PublicPage } from "@/components/public/public-page";
 import { useNextSteps } from "@/hooks/use-next-steps";
 import { ForYouSection } from "./company-step";
 import { ScheduleNowSection, useViewerSchedule } from "./schedule-now-section";

@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { type ComponentType, useEffect, useState } from "react";
+import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
 import { PersonProfileShell } from "@/components/person-profile-shell";
 import { PresenceScreen } from "@/components/presence-screen";
-import { transparentDetailHeaderOptions } from "@/lib/navigation";
 
 /** H22, H55: the full screen mounts a frame later, so the push transition starts on the tap. */
 export function PersonRouteScreen() {

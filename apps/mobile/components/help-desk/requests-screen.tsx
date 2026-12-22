@@ -19,11 +19,11 @@ import {
   type HelpTopic,
   helpMutation,
   type RequestFilters,
-  type RequestSort,
   sortRequests,
   validHelpRequest,
 } from "@/lib/help-desk";
 import { useHelpListPrefs } from "@/lib/help-list-prefs";
+import type { RequestSort } from "@/lib/help-list-prefs-types";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { has } from "@/lib/tabs";

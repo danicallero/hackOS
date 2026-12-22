@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { FullPageError } from "@/components/common/full-page-error";
+import { FullPageError } from "@/components/layout/full-page-error";
 
 export default function GlobalError({
   error,

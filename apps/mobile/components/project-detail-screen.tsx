@@ -33,6 +33,7 @@ import {
 import { InkContext } from "@/components/form-ink";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { safeBack } from "@/components/navigation";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
@@ -60,7 +61,6 @@ import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { useEditionList } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import type { StateTone } from "@/lib/projects";
 import {

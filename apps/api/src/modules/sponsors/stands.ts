@@ -2,14 +2,11 @@ import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
-import { AppError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureEnterpriseScope } from "../../lib/fixture-queue-scope.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
-import {
-  descriptionTranslations,
-  ENTERPRISE_HAS_REAL,
-  ENTERPRISE_HAS_SYNTHETIC,
-} from "./service.js";
+import { AppError, ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
+import { descriptionTranslations, ENTERPRISE_HAS_REAL } from "./service.js";
 
 /**
  * Company tags (#935): tags belong to the company, never to a representative or participant. The same

@@ -1,5 +1,5 @@
-import type { CoverageReport, HelpTopic } from "../model";
-import { eventDay, minuteOfDay } from "../schedule";
+import { eventDay, minuteOfDay } from "@/components/help-desk/schedule";
+import type { CoverageReport, HelpTopic } from "@/lib/help-desk";
 
 export type CoverageSlot = CoverageReport["slots"][number];
 

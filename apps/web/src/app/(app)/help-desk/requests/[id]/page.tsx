@@ -7,14 +7,14 @@ import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
 import { SkeletonProperties, SkeletonRegion, SkeletonSection } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { HelpdeskError, useHelpdesk } from "@/components/help-desk/shared";
 import { apiErrorText } from "@/lib/api-error-text";
+import type { HelpRequest } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
-import type { HelpRequest } from "../../model";
 import { requestListSource } from "../../navigation";
 import { PublishProfileNotice } from "../../publish-profile-notice";
 import { RequestDetail } from "../../request-list";
-import { HelpdeskError, useHelpdesk } from "../../shared";
 
 /** H64-H66 */
 export default function RequestPage() {

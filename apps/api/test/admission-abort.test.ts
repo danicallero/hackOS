@@ -6,7 +6,7 @@ import { useTestApp } from "./helpers.js";
 // #1367: needs a listening server because `app.inject` has no socket to destroy.
 
 const { httpRequestsInFlight, httpResponsesTotal, requestAdmissionQueueSize } = await import(
-  "../src/lib/metrics.js"
+  "../src/runtime/metrics.js"
 );
 const { setUserIdResolver } = await import("../src/plugins/auth-context.js");
 

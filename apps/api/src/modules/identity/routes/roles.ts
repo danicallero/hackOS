@@ -13,13 +13,11 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../../lib/capabilities.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../../lib/errors.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { broadcast } from "../../../lib/sse.js";
-import { reconcileTicketAccess, reconcileTicketAccessMany } from "../../logistics/tickets.js";
-import { enqueueWalletSync } from "../../logistics/wallet-sync.js";
-import { REVIEW_FIXTURE_ROLES } from "../review-fixture-roles.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../../runtime/errors.js";
+import { REVIEW_FIXTURE_ROLES } from "../../access/review-fixture-roles.js";
 import {
   assertActiveWildcardHolder,
   assertNotProtectedRole,
@@ -30,8 +28,13 @@ import {
   requireRoleMutationAuthority,
   requireWildcardRoleAuthority,
   roleGrantsWildcard,
-} from "../role-authority.js";
-import { applyRoleAssignmentGrantRules, applyRoleAssignmentRevokeRules } from "../role-grants.js";
+} from "../../access/role-authority.js";
+import {
+  applyRoleAssignmentGrantRules,
+  applyRoleAssignmentRevokeRules,
+} from "../../access/role-grants.js";
+import { reconcileTicketAccess, reconcileTicketAccessMany } from "../../wallet/tickets.js";
+import { enqueueWalletSync } from "../../wallet/wallet-sync-queue.js";
 import { getPermissionGroupTemplate, PERMISSION_GROUP_TEMPLATES } from "../templates.js";
 
 /**

@@ -5,10 +5,10 @@ import { Pressable, View } from "react-native";
 
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { LegacyBackButton } from "@/components/native-ui";
+import { safeBack } from "@/components/navigation";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { safeBack } from "@/lib/navigation";
 import { colors } from "@/theme/colors";
 
 /**

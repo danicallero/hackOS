@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { MyResponseSummary, PublicForm } from "@/app/(app)/my-applications/lib";
+import type { MyResponseSummary, PublicForm } from "@/lib/my-applications";
 import type { NativeProject } from "@/lib/native-projects";
+import { mayNeedPlace, nextSteps } from "@/lib/next-steps";
 import type { Me } from "@/lib/types";
-import { mayNeedPlace, nextSteps } from "./next-steps";
 
 const NOW = Date.parse("2027-02-20T12:00:00Z");
 const LATER = "2027-02-21T09:00:00Z";

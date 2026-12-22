@@ -6,7 +6,7 @@ import { afterCommit } from "../../lib/after-commit.js";
 
 import { audit } from "../../lib/audit.js";
 
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 
 import { broadcastQueueEventWithMarker } from "./broadcast.js";
 

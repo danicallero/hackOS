@@ -1,4 +1,4 @@
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import {
   assertNotProtectedRole,
   lockRoleGraph,
@@ -6,7 +6,7 @@ import {
   requireRoleAssignmentAuthorityMany,
   requireWildcardRoleAuthority,
   rolesGrantWildcard,
-} from "./role-authority.js";
+} from "../access/role-authority.js";
 
 /**
  * H8, H10, H53: without the protected-role check, a wildcard holder could pre-assign a protected

@@ -15,6 +15,7 @@ import {
   LegacyScreenHeader,
   Separator,
 } from "@/components/native-ui";
+import { safeBack } from "@/components/navigation";
 import { SectionTitle } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectCover } from "@/components/project-cover";
@@ -29,11 +30,8 @@ import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView } from "@/components/symbol";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatEventTime } from "@/lib/event-time";
-import { useBookCrease } from "@/lib/fold-region";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
-import { resolveListPaneWidth } from "@/lib/pane-width";
 import {
   fetchChallengeCatalogue,
   type GalleryPage,
@@ -45,9 +43,11 @@ import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
-import { listDetailLayout } from "@/lib/window-size";
 import { colors, space, type } from "@/theme";
+import { useBookCrease } from "@/theme/fold-region";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { resolveListPaneWidth } from "@/theme/pane-width";
+import { listDetailLayout } from "@/theme/window-size";
 
 /** H18: not open yet is a date, not a permission error. */
 export function galleryClosedNotice(

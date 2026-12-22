@@ -1,5 +1,5 @@
 import type { Queryable } from "../../db/pool.js";
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 
 /**
  * H22, H25: a removal-pending participant is exit-only, so the name stays but dietary and

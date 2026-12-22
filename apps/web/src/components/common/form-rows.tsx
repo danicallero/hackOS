@@ -11,6 +11,7 @@ import { SquareIcon } from "@phosphor-icons/react/dist/csr/Square";
 import { createContext, useContext, useMemo } from "react";
 import { PlainButton } from "@/components/common/plain-button";
 import { FieldControlContext } from "@/components/ui/field-context";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -237,28 +238,5 @@ export function ChoiceRow({
         </span>
       </label>
     </div>
-  );
-}
-
-export function FieldError({
-  id,
-  className,
-  children,
-  slot,
-}: {
-  id?: string;
-  className?: string;
-  children: React.ReactNode;
-  slot?: string;
-}) {
-  return (
-    <p
-      id={id}
-      data-slot={slot}
-      role="alert"
-      className={cn("pb-2 text-sm text-destructive", className)}
-    >
-      {children}
-    </p>
   );
 }

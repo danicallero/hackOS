@@ -90,7 +90,7 @@ describe("#538 operational rate limits", () => {
   it("fails open when Valkey is unreachable, and counts the degraded-store metric", async () => {
     const staff = await createUser();
     const { valkey } = await import("../../src/lib/valkey.js");
-    const { register } = await import("../../src/lib/metrics.js");
+    const { register } = await import("../../src/runtime/metrics.js");
 
     const before = (
       await register.getSingleMetricAsString("hackos_rate_limit_store_errors_total")

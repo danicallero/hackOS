@@ -29,7 +29,7 @@ answers through `lib/onboarding.ts`. Steps reuse:
 `components/profile/personal-details.tsx` (`part` and `onSaved`),
 `components/profile/wallet-section.tsx`, `components/onboarding/notification-choices.tsx`.
 Every step renders inside `JourneyStage` and puts its actions in `JourneyDock`
-(`components/onboarding/journey/`), which takes the step's own buttons only: Back and
+(`components/journey/`), which takes the step's own buttons only: Back and
 "Remind me later" belong to the stage. A route that needs the whole window wraps its
 content in an element with `data-immersive-page`.
 Questions whose options need a consequence spelled out use
@@ -61,7 +61,7 @@ without descriptions.
 support directory lives at `/help-desk/helpers`. The section provides helper browsing,
 individual/team requests and coverage. Lists use `ListToolbar`/`FilterMenu`/`DataTable`, like Users. The
 page header and sibling navigation come from `HelpDeskSectionHeader`
-(`components/common/section-navigation.tsx`), rendered by each page, not by a
+(`app/(app)/help-desk/section-header.tsx`), rendered by each page, not by a
 layout. A helper record renders the same `PersonProfile` as the people reader,
 fed by the API's `profile`. Helpers edit it in My profile → Mentoring
 (`?tab=mentoring`, `settings/profile/mentoring-section.tsx`: Appear as a mentor, then the mentor

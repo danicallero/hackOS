@@ -1,8 +1,8 @@
 import { type Processor, Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { config } from "../config.js";
+import { jobFailures } from "../runtime/metrics.js";
 import { captureError } from "./logging.js";
-import { jobFailures } from "./metrics.js";
 
 /**
  * Production runs workers in a separate process (src/worker.ts) so heavy jobs

@@ -9,7 +9,7 @@ import { audit } from "../../lib/audit.js";
 
 import { isUniqueViolation } from "../../lib/db-errors.js";
 
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 import { lockQueueGroupForEntry } from "./evaluation-lock.js";
 

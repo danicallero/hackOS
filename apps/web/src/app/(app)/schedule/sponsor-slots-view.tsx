@@ -16,12 +16,13 @@ import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type SponsorActivity, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
+import { companyTalks, type SponsorTalk } from "@/lib/sponsor-talks";
 import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
-import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
+import { SponsorTalks } from "./sponsor-talks";
 
 type Open =
   | { kind: "talk"; talk: SponsorTalk }

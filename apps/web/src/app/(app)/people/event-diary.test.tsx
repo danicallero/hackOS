@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { invalidateDiary } from "@/lib/diary";
 import { resetServerStateForTests } from "@/lib/server-state";
-import type { CollectionItem, SponsorCollection } from "./company-collection";
+import type { CollectionItem, SponsorCollection } from "@/lib/sponsor-collection";
 import type { DiaryEntry } from "./event-diary";
 
 const navigation = vi.hoisted(() => ({ search: "", replace: vi.fn(), push: vi.fn() }));
@@ -27,7 +27,7 @@ vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {},
 }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ isPureApplicant: env.isPureApplicant }),
 }));

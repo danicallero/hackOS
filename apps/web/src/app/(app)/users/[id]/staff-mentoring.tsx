@@ -1,6 +1,6 @@
 "use client";
 
-import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
+import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { MentorProfileEditor } from "@/components/profile/mentor-profile-editor";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
 import { useLocale } from "@/lib/i18n";

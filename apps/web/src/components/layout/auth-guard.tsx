@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
-import { Spinner } from "@/components/common/spinner";
 import { PendingRemovalScreen } from "@/components/layout/pending-removal-screen";
 import { OnboardingEntry } from "@/components/onboarding/onboarding-entry";
+import { Spinner } from "@/components/ui/spinner";
 import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";

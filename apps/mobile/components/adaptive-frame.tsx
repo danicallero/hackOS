@@ -2,13 +2,13 @@ import type { ComponentType, ReactNode } from "react";
 import { type ColorValue, useWindowDimensions, View } from "react-native";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
-import { isIPadAppOnMac } from "@/lib/apple-platform";
-import { bookCrease, useDivisionRegion } from "@/lib/fold-region";
 import { SideRegionProvider, sideRegionForInsets } from "@/lib/side-region";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
-import { isTabletLandscapeWindow } from "@/lib/window-size";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { colors } from "@/theme/colors";
+import { bookCrease, useDivisionRegion } from "@/theme/fold-region";
 import { readableContentWidth } from "@/theme/layout";
+import { isTabletLandscapeWindow } from "@/theme/window-size";
 
 /**
  * Side insets are applied per edge because a foldable's system column is asymmetric and a plain

@@ -1,7 +1,7 @@
 import client from "@prometheus-io/client";
 import type { FastifyRequest } from "fastify";
-import { TooManyRequestsError } from "./errors.js";
-import { register } from "./metrics.js";
+import { TooManyRequestsError } from "../runtime/errors.js";
+import { register } from "../runtime/metrics.js";
 import { valkey } from "./valkey.js";
 
 /**

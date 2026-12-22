@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
-import type { HelpRequest } from "../model";
+import type { HelpRequest } from "@/lib/help-desk";
 import { RequestForm } from "./request-form";
 
 vi.mock("@/lib/api", () => ({ api: { patch: vi.fn(), post: vi.fn() } }));
@@ -18,7 +18,7 @@ vi.mock("@/hooks/use-server-resource", () => ({
     loading: false,
   }),
 }));
-vi.mock("../shared", () => ({
+vi.mock("@/components/help-desk/shared", () => ({
   HelpdeskError: () => null,
   TopicsPicker: () => <span>Topics</span>,
 }));

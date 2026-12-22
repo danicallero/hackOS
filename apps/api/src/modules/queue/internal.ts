@@ -8,7 +8,7 @@ import { pool, withTransaction } from "../../db/pool.js";
 
 import { afterCommit } from "../../lib/after-commit.js";
 
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 import { broadcastQueueEventWithMarker } from "./broadcast.js";
 

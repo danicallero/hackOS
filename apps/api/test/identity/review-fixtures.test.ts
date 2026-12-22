@@ -812,7 +812,7 @@ describe("review fixture regeneration", () => {
       ).rows[0].user_id,
     ).toBeNull();
 
-    const real = await import("../../src/modules/identity/removal-pin.js");
+    const real = await import("../../src/modules/account-removal/removal-pin.js");
     const realUser = await createUser();
     const realPin = await pool.connect();
     try {

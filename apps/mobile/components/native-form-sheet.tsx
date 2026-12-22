@@ -14,13 +14,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { bookPageInsets, useBookCrease } from "@/lib/fold-region";
-import type { SheetRoute } from "@/lib/navigation";
+import type { SheetRoute } from "@/components/navigation";
 import {
   SideInsetsAppliedContext,
   SurfaceInsetsContext,
   useSideInsets,
 } from "@/lib/vertical-bar-edge";
+import { bookPageInsets, useBookCrease } from "@/theme/fold-region";
 
 type FormSheet = { content: ReactNode; onClose: () => void };
 type HorizontalInsets = { left: number; right: number };

@@ -1,10 +1,10 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { HelpTopic } from "@hackos/shared/help-desk";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
-import type { HelpTopic } from "./helpers.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /**
  * H61: self-service shared catalog; equivalent names resolve to one row. "Other" is not a topic:

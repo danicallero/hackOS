@@ -614,7 +614,7 @@ describe("meal plan privacy (#933, H54)", () => {
       [sponsor, staff],
     );
 
-    const { runAccountRemoval } = await import("../../src/modules/identity/removal.js");
+    const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
     await expect(
       runAccountRemoval({
         targetId: sponsor,

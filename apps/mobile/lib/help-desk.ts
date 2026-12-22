@@ -2,6 +2,7 @@ import { wallClockToInstant } from "@hackos/shared/event-time";
 import type { AvailabilityInterval, HelperCard, HelpRequest } from "@hackos/shared/help-desk";
 import { apiFetch } from "./api";
 import { eventDayKey, formatEventTime, getEventTimeZone } from "./event-time";
+import type { RequestSort } from "./help-list-prefs-types";
 import { canUseHelpDesk } from "./tabs";
 
 export type {
@@ -297,8 +298,6 @@ export function slotInterval(
   );
   return { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
 }
-
-export type RequestSort = "newest" | "oldest";
 
 /** The queue filters: states and challenges, both empty meaning everything. */
 export interface RequestFilters {

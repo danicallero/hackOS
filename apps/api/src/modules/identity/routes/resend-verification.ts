@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { TooManyRequestsError } from "../../../lib/errors.js";
 import type { RouteAccessPolicy } from "../../../lib/route-policy.js";
+import { TooManyRequestsError } from "../../../runtime/errors.js";
 import { auth } from "../auth.js";
 import { checkResendVerificationRateLimit } from "../rate-limit.js";
 

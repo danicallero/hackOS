@@ -1,7 +1,7 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Language } from "@hackos/shared/locale";
 import { config } from "../../../config.js";
-import { ServiceUnavailableError } from "../../../lib/errors.js";
+import { ServiceUnavailableError } from "../../../runtime/errors.js";
 import { translateViaGoogle } from "./google.js";
 import { translateViaLibreTranslate } from "./libretranslate.js";
 import { providerFailure } from "./request.js";

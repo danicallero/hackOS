@@ -7,7 +7,7 @@ import {
   printable,
   wrap,
 } from "../../lib/pdf-copy-footer.js";
-import { ADMISSION_LETTER } from "./admission-letter.js";
+import { ADMISSION_LETTER, type CertificateLocale } from "./admission-letter.js";
 
 /** #1083: frozen at issue time. */
 export interface CertificateSnapshot {
@@ -35,7 +35,6 @@ export interface CertificateSnapshot {
 }
 
 export type CertificateVariant = "participation" | "hours" | "activities";
-export type CertificateLocale = "es" | "gl" | "en";
 
 interface Copy {
   title: string;

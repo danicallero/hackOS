@@ -30,23 +30,6 @@ export function companyDescription(
   return company.descriptionTranslations?.[language] || company.description || null;
 }
 
-/** H48. */
-export interface ScheduleSpeaker {
-  userId: number;
-  name: string;
-  firstName: string;
-  surname: string | null;
-  avatarUrl: string | null;
-  /** Every company the speaker belongs to, oldest membership first. */
-  enterprises: { id: number; name: string }[];
-}
-
-export interface CompanyRef {
-  id: number;
-  name: string;
-  logoUrl: string | null;
-}
-
 export async function fetchCompanyProfile(id: number): Promise<CompanyProfile> {
   const profile = await apiFetch<CompanyProfile>(`/api/enterprises/${id}/profile`);
   return {

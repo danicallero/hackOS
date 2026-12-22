@@ -1,17 +1,13 @@
 "use client";
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import type {
-  MyResponseDetail,
-  MyResponseSummary,
-  PublicForm,
-} from "@/app/(app)/my-applications/lib";
-import { mayNeedPlace, nextSteps } from "@/components/home/next-steps";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import type { MyResponseDetail, MyResponseSummary, PublicForm } from "@/lib/my-applications";
 import { fetchMyProjects, MY_PROJECTS_KEY } from "@/lib/native-projects";
+import { mayNeedPlace, nextSteps } from "@/lib/next-steps";
 import {
   fetchPublicApplications,
   fetchPublicEvent,
