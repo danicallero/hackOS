@@ -12,7 +12,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor` and `activity` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `activity` and `countdown` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -164,6 +164,35 @@ galleries are behind. It takes one optional image, `photo`.
   of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
   back into the stub, so the last frame is the first.
 
+### `countdown`
+
+How much is left until something, on a tear-off calendar that two gulls carry over the sea
+beside the Tower of Hercules, with the ribbon of the 2027 cover for the date. It is not the
+places-left counter: that one is a dark photo with an amber number, this one a light scene
+with a red number on paper.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `number` (required) | | A whole number from 1 to 999 |
+| `after` (required) | 16 | The unit under the number: «días», «horas», «days to go» |
+| `before` | 16 | The words over the number: «Faltan», «Falta»; without them the calendar's strip is thinner |
+| `event` (required) | 40 | What it counts down to, connecting word included: «para HackUDC 2027» |
+| `date`, `place` | 28, 36 | The ribbon; either one shows without the other |
+| `edition` | 14 | Red tag by the lockup |
+| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+
+- **The number is the request's.** The template never reads the clock: the same request must
+  give the same file on any day, so whoever asks for the piece works out what is left. The words
+  around it are fields because their order and number change with the language: «Faltan 3
+  días», «Falta 1 día», «3 days to go».
+- **Layout per shape.** Wide formats go calendar, words, lighthouse from left to right; the
+  others put the calendar over the words, with the lighthouse along the right side.
+- **10 seconds.** The gulls bring the calendar in with the number plus two, tear off that page
+  and the next, and it lands on the real number at 3.3 s. The words around the number come with
+  that last page, so no wrong count is ever written out in full. The still is taken at 5 s. From
+  9.2 s the gulls take the calendar away, so the last frame is the first; what it counts down
+  to, the date and the links are on screen the whole time.
+
 ## Blocks
 
 ### Poster parts (`src/blocks/poster.ts`)
@@ -241,6 +270,11 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --out renders/activity-screen.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template countdown --format story --locale es --output mp4 --field before=Faltan \
+  --field number=3 --field after=días --field event="para HackUDC 2027" \
+  --field date="26 - 28 febrero 2027" --field cta=www.hackudc.com --out renders/countdown.mp4
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
 
@@ -251,7 +285,7 @@ never its path.
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
-allows or outside its set values, wrong extension) or the engine
+allows, outside its set values or breaking its rule, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs.
 

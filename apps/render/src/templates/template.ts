@@ -34,6 +34,8 @@ export interface CampaignTemplate {
   fieldMaxLength?: Readonly<Record<string, number>>;
   /** Fields that choose between set values instead of showing words. */
   fieldValues?: Readonly<Record<string, readonly string[]>>;
+  /** Fields that are not free text: what they must match, and how the refusal says it. */
+  fieldRules?: Readonly<Record<string, { pattern: RegExp; hint: string }>>;
   compose(input: TemplateInput): string;
 }
 

@@ -106,6 +106,7 @@ function checkFields(template: CampaignTemplate, fields: Record<string, string>)
   }
   checkLengths(template, fields);
   checkValues(template, fields);
+  checkRules(template, fields);
 }
 
 async function readImages(
@@ -150,6 +151,15 @@ function checkValues(template: CampaignTemplate, fields: Record<string, string>)
       throw new RenderRequestError(
         `Template "${template.id}" takes ${allowed.join(" or ")} in ${name}`,
       );
+    }
+  }
+}
+
+function checkRules(template: CampaignTemplate, fields: Record<string, string>) {
+  for (const [name, { pattern, hint }] of Object.entries(template.fieldRules ?? {})) {
+    const value = fields[name];
+    if (value !== undefined && !pattern.test(value)) {
+      throw new RenderRequestError(`Template "${template.id}" takes ${hint} in ${name}`);
     }
   }
 }
