@@ -120,12 +120,18 @@ this device did not (another scanner was offline too), it answers
 - first attempt, within 15 s of the scan: the person is still at the counter, so
   the scanner asks Add another / Do not add. The refused entry stays in the
   queue as failed until the operator answers.
-- otherwise: it is resent with `takenOffline`, recorded, and audited as a
+- otherwise: it is resent with `allowRepeat` and `takenOffline`, recorded, and audited as a
   `repeat_override` with `takenOffline: true`. Retrying a failed repeat from the
   queue does the same.
 
 Each scan carries `deviceId` (the install) and `clientScanId` (its queue id), so
 the server records it once whoever sends it.
+
+App and API versions can be mixed. An API without `scan_repeat_unconfirmed`
+refuses a repeat with a 409 that has no code, which the app treats the same way;
+it records the resend through `allowRepeat`, without the offline mark or the
+device-scan deduplication. The rejection count lives in its own table
+(`scan_rejections`) because older builds refuse a queue whose columns changed.
 
 Before queuing, a scan asks Add another / Do not add whenever the person already
 has a scan of this activity: the server count plus this device's unsynced queue
@@ -187,7 +193,7 @@ A scan is inserted in SQLite before any network
 request: `pending -> acknowledged` only after a 2xx response (including an
 idempotency replay), or `pending -> failed` for an explicit 4xx business
 rejection. The server replays its stored answer for a repeated
-`Idempotency-Key`, so each final rejection is counted (`rejections`) and the next
+`Idempotency-Key`, so each final rejection is counted (`scan_rejections`) and the next
 send uses `<scan id>:<rejections>`; a clock correction, a recorded repeat and a
 manual Retry are therefore evaluated again. A lost response keeps the same key.
 Network failures leave it `pending` and stop ordered replay until a

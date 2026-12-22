@@ -297,8 +297,7 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
         last_error TEXT,
         created_at TEXT NOT NULL,
         acknowledged_at TEXT,
-        clock_corrected INTEGER NOT NULL DEFAULT 0,
-        rejections INTEGER NOT NULL DEFAULT 0
+        clock_corrected INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS pending_scans_owner_status
         ON pending_scans(created_by_user_id, status, created_at);
@@ -314,15 +313,6 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
       CREATE INDEX IF NOT EXISTS scanner_sync_errors_owner_time
         ON scanner_sync_errors(created_by_user_id, occurred_at, id);
     `);
-
-    if (!(await tableColumns(opened, "pending_scans")).has("rejections")) {
-      await opened.execAsync(`
-        BEGIN;
-        ALTER TABLE pending_scans ADD COLUMN rejections INTEGER NOT NULL DEFAULT 0;
-        UPDATE pending_scans SET rejections = 1 WHERE status = 'failed' OR clock_corrected = 1;
-        COMMIT;
-      `);
-    }
 
     // Never reinterpret a legacy/plaintext queue as encrypted data. The old
     // combined database is retired separately below, while a malformed current
@@ -340,7 +330,6 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
         "created_at",
         "acknowledged_at",
         "clock_corrected",
-        "rejections",
       ]) ||
       !hasExactColumns(await tableColumns(opened, "scanner_sync_errors"), [
         "id",
@@ -354,6 +343,19 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
     ) {
       throw new Error("Incompatible encrypted scanner queue database");
     }
+    // Builds without this table refuse a queue whose own columns changed, so the count lives apart.
+    // The insert covers scans those builds rejected; the trigger, rows they delete.
+    await opened.execAsync(`
+      CREATE TABLE IF NOT EXISTS scan_rejections (
+        scan_id TEXT PRIMARY KEY,
+        count INTEGER NOT NULL
+      );
+      CREATE TRIGGER IF NOT EXISTS pending_scans_forget_rejections
+        AFTER DELETE ON pending_scans
+        BEGIN DELETE FROM scan_rejections WHERE scan_id = OLD.id; END;
+      INSERT OR IGNORE INTO scan_rejections (scan_id, count)
+        SELECT id, 1 FROM pending_scans WHERE status = 'failed' OR clock_corrected = 1;
+    `);
     return opened;
   } catch (error) {
     await opened.closeAsync().catch(() => undefined);
@@ -974,7 +976,9 @@ export async function pendingScans(
     ? `WHERE created_by_user_id = ? AND status = 'pending'`
     : `WHERE created_by_user_id = ?`;
   const rows = await (await queueDb(ownerUserId)).getAllAsync<PendingScanRow>(
-    `SELECT * FROM pending_scans ${where} ORDER BY created_at ASC`,
+    `SELECT pending_scans.*, COALESCE(scan_rejections.count, 0) AS rejections
+       FROM pending_scans LEFT JOIN scan_rejections ON scan_id = id
+       ${where} ORDER BY created_at ASC`,
     ownerUserId,
   );
   return Promise.all(rows.map(pendingScanFromRow));
@@ -1031,11 +1035,19 @@ export async function acknowledgeScan(
   }
 }
 
+async function countRejection(database: SQLite.SQLiteDatabase, id: string): Promise<void> {
+  await database.runAsync(
+    `INSERT INTO scan_rejections (scan_id, count) VALUES (?, 1)
+     ON CONFLICT(scan_id) DO UPDATE SET count = count + 1`,
+    id,
+  );
+}
+
 export async function failScan(id: string, message: string, ownerUserId: number): Promise<void> {
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
     const result = await database.runAsync(
-      `UPDATE pending_scans SET status = 'failed', last_error = ?, rejections = rejections + 1
+      `UPDATE pending_scans SET status = 'failed', last_error = ?
         WHERE id = ? AND created_by_user_id = ?
           AND (last_error IS NULL OR last_error <> ? OR status <> 'failed')`,
       message,
@@ -1044,6 +1056,7 @@ export async function failScan(id: string, message: string, ownerUserId: number)
       message,
     );
     if (result.changes === 0) return;
+    await countRejection(database, id);
     await database.runAsync(
       `INSERT INTO scanner_sync_errors
         (scan_id, created_by_user_id, kind, error_type, message, occurred_at)
@@ -1100,14 +1113,14 @@ export async function amendRejectedScan(
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
     await database.runAsync(
-      `UPDATE pending_scans SET encrypted_payload = ?, clock_corrected = ?,
-              rejections = rejections + 1, last_error = NULL
+      `UPDATE pending_scans SET encrypted_payload = ?, clock_corrected = ?, last_error = NULL
         WHERE id = ? AND created_by_user_id = ?`,
       encrypted,
       clockCorrected ? 1 : 0,
       id,
       ownerUserId,
     );
+    await countRejection(database, id);
   });
 }
 

@@ -353,7 +353,11 @@ describe("scans taken offline on several devices (H25, H26, #1399)", () => {
     expect(again.headers["idempotency-replayed"]).toBe("true");
     expect(await logCount(uid)).toBe(1);
 
-    const recorded = await post(scanner, meal, "b-1:1", { ...scan, takenOffline: true });
+    const recorded = await post(scanner, meal, "b-1:1", {
+      ...scan,
+      allowRepeat: true,
+      takenOffline: true,
+    });
     expect(recorded.statusCode).toBe(200);
     expect(recorded.json()).toMatchObject({ registered: true, repeat: true, timesEaten: 2 });
     expect(await repeatAudits(uid)).toEqual([

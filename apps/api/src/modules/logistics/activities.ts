@@ -33,7 +33,7 @@ interface ScanInput {
   /** H54: the person the operator saw offline; a different badge owner rejects the scan. */
   expectedUserId?: number;
   allowRepeat: boolean;
-  /** H25/H26: the serving already happened, so a repeat is recorded without asking. */
+  /** H25/H26: the serving already happened and nobody confirmed it, so a repeat is recorded and audited as such. */
   takenOffline?: boolean;
   scannedAt?: Date;
   sourceDeviceId?: string;
@@ -270,7 +270,7 @@ export async function activityScan(
         after: {
           activityId,
           timesEaten: timesBefore + 1,
-          ...(input.allowRepeat ? {} : { takenOffline: true }),
+          ...(input.takenOffline ? { takenOffline: true } : {}),
         },
       });
     }

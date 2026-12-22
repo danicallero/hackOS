@@ -127,6 +127,12 @@ function mealScan(id: string, overrides: Partial<PendingScan> = {}): PendingScan
 
 const repeatError = () =>
   apiError(409, "reworded", "conflict", ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED);
+const bareConflict = () =>
+  new (ApiError as unknown as new (status: number, code: undefined, message: string) => Error)(
+    409,
+    undefined,
+    "Already served",
+  );
 const emptySnapshot = { generatedAt: "t0", people: [], activities: [], activityStates: [] };
 
 function sentScans() {
@@ -567,12 +573,51 @@ describe("synchronizeScanner", () => {
 
     expect(sentScans()).toMatchObject([
       { key: "scan-1", body: { allowRepeat: false, clientScanId: "scan-1", deviceId: "device-a" } },
-      { key: "scan-1:1", body: { takenOffline: true, clientScanId: "scan-1" } },
+      { key: "scan-1:1", body: { allowRepeat: true, takenOffline: true, clientScanId: "scan-1" } },
       { key: "scan-2" },
     ]);
     expect(sentScans()[0]?.body).not.toHaveProperty("takenOffline");
     expect(mockAcknowledgeScan).toHaveBeenCalledTimes(2);
     expect(mockFailScan).not.toHaveBeenCalled();
+  });
+
+  it("records it on an API from before the repeat reason existed", async () => {
+    mockPendingScans.mockResolvedValue([mealScan("scan-1")]);
+    mockApiFetch
+      .mockRejectedValueOnce(bareConflict())
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    // An older API ignores takenOffline, so the resend must carry allowRepeat.
+    expect(sentScans()[1]).toMatchObject({ key: "scan-1:1", body: { allowRepeat: true } });
+    expect(mockAcknowledgeScan).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks the operator about a recent repeat on that API too", async () => {
+    mockPendingScans.mockResolvedValue([
+      mealScan("scan-1", { createdAt: new Date(NOW - 1_000).toISOString() }),
+    ]);
+    mockApiFetch.mockRejectedValueOnce(bareConflict()).mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(mockFailScan).toHaveBeenCalledWith("scan-1", "scan_repeat_unconfirmed", OWNER_USER_ID);
+  });
+
+  it("does not take another 409 for a repeat", async () => {
+    mockPendingScans.mockResolvedValue([mealScan("scan-1")]);
+    mockApiFetch
+      .mockRejectedValueOnce(
+        apiError(409, "x", "badge_owner_mismatch", ERROR_REASONS.BADGE_OWNER_MISMATCH),
+      )
+      .mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(mockAmendRejectedScan).not.toHaveBeenCalled();
+    expect(mockFailScan).toHaveBeenCalledWith("scan-1", "badge_owner_mismatch", OWNER_USER_ID);
   });
 
   it("leaves a repeat found while the person is at the counter to the operator (H25)", async () => {

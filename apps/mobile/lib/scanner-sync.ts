@@ -171,6 +171,17 @@ async function replay(scan: PendingScan, sessionCookie: string): Promise<void> {
   });
 }
 
+/** An API from before the reason existed refuses a repeat with a bare 409, the only one without a code. */
+function isRepeatRefusal(scan: PendingScan, error: unknown): boolean {
+  return (
+    apiErrorReason(error) === ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED ||
+    (scan.kind === "activity" &&
+      error instanceof ApiError &&
+      error.status === 409 &&
+      error.code === undefined)
+  );
+}
+
 /**
  * H25: while the person is still at the counter a repeat is the operator's decision. A scan already
  * sent once, or older than one sync interval, was served without anyone to ask.
@@ -191,14 +202,14 @@ function amendedScan(
   error: unknown,
 ): Pick<PendingScan, "payload" | "clockCorrected"> | null {
   const { payload, clockCorrected } = scan;
-  const reason = apiErrorReason(error);
-  if (reason === ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED) {
+  if (isRepeatRefusal(scan, error)) {
     if (payload.kind !== "activity" || payload.takenOffline || operatorCanStillDecide(scan)) {
       return null;
     }
-    return { payload: { ...payload, takenOffline: true }, clockCorrected };
+    // allowRepeat is what an older API understands; takenOffline tells a current one nobody confirmed.
+    return { payload: { ...payload, allowRepeat: true, takenOffline: true }, clockCorrected };
   }
-  if (reason !== ERROR_REASONS.SCAN_TIMESTAMP_IN_FUTURE) return null;
+  if (apiErrorReason(error) !== ERROR_REASONS.SCAN_TIMESTAMP_IN_FUTURE) return null;
   if (clockCorrected || !("scannedAt" in payload)) return null;
   const skewMs = getClockSkewMs();
   if (skewMs === null || Math.abs(skewMs) <= CLOCK_SKEW_TOLERANCE_MS) return null;
@@ -240,7 +251,10 @@ async function deliverScan(
       }
       const amended = amendedScan(scan, error);
       if (!amended) {
-        await failScan(scan.id, scanFailureCode(error), ownerUserId);
+        const code = isRepeatRefusal(scan, error)
+          ? ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED
+          : scanFailureCode(error);
+        await failScan(scan.id, code, ownerUserId);
         return true;
       }
       await amendRejectedScan(scan.id, ownerUserId, amended);
