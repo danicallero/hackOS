@@ -2,8 +2,7 @@
 // Sonar's own algorithm: string literals are equal, imports are ignored, runs of identical lines
 // count once, and a block is 10 lines and 100 tokens or more.
 // `node scripts/check-duplication.mjs apps/web e2e` reports only pairs touching those paths.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 
@@ -12,13 +11,20 @@ const MIN_TOKENS = 100;
 const root = new URL("..", import.meta.url).pathname;
 const filters = process.argv.slice(2);
 
-const files = execFileSync(
-  "git",
-  ["ls-files", "-co", "--exclude-standard", "*.ts", "*.tsx", "*.js", "*.jsx", "*.mjs", "*.cjs"],
-  { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
-)
-  .split("\n")
-  .filter((file) => file && existsSync(join(root, file)));
+const GENERATED = new Set(["node_modules", "dist", "build", "ios", "android"]);
+const COVERAGE_REPORT = /^(?:apps|packages)\/[^/]+\/coverage$/;
+
+function* walk(directory) {
+  for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || GENERATED.has(entry.name)) continue;
+    const path = join(directory, entry.name);
+    if (COVERAGE_REPORT.test(path)) continue;
+    if (entry.isDirectory()) yield* walk(path);
+    else if (/\.(?:[cm]?js|jsx|tsx?)$/.test(entry.name)) yield path;
+  }
+}
+
+const files = [...walk("")];
 
 function scriptKind(file) {
   if (file.endsWith("x")) return ts.ScriptKind.TSX;
@@ -123,7 +129,7 @@ for (const places of blocks.values()) {
 
 if (duplicates.length > 0) {
   console.error(
-    `Duplicated code (${duplicates.length}); share it instead of repeating it:\n${duplicates.sort().join("\n")}`,
+    `Duplicated code (${duplicates.length}); share it instead of repeating it:\n${duplicates.sort((a, b) => a.localeCompare(b)).join("\n")}`,
   );
   process.exit(1);
 }
