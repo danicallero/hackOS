@@ -1,4 +1,8 @@
-import type { CampaignFormat, CampaignFormatId } from "@hackos/shared/campaign-render";
+import type {
+  CampaignFormat,
+  CampaignFormatId,
+  CampaignPublicFact,
+} from "@hackos/shared/campaign-render";
 import type { Language } from "@hackos/shared/locale";
 import type { BrandAsset, BrandStage } from "../brand/library.js";
 
@@ -34,6 +38,13 @@ export interface CampaignTemplate {
   fieldMaxLength?: Readonly<Record<string, number>>;
   /** Fields that choose between set values instead of showing words. */
   fieldValues?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * What the piece tells the public just by existing (H60). The request has to say it is
+   * already public (`confirmedPublic`), or there is no render.
+   */
+  reveals?: readonly CampaignPublicFact[];
+  /** The same, only when the request fills the field. */
+  fieldReveals?: Readonly<Record<string, CampaignPublicFact>>;
   compose(input: TemplateInput): string;
 }
 

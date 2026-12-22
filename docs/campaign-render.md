@@ -12,7 +12,7 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
 | `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, galleries and characters around them |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor` and `notice` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor`, `notice` and `winners` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -158,6 +158,49 @@ character under it says them.
 - **Layout per shape.** Wide and near-square formats put facts, character and QR code in a
   row under the panel; taller ones stack them, with the character on the address card.
 
+### `winners`
+
+One prize and the project that won it (H60), with the whole 2027 cast celebrating. It takes
+one optional image, `project`, shown whole; without it the medal takes its place.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `prize` (required) | 40 | The prize or category, in the bubble |
+| `project` (required) | 40 | The project, on the ribbon |
+| `position` | | `1`, `2` or `3`: the number on a gold, silver or bronze medal; a star without it |
+| `team` | 40 | The team's name |
+| `members` | 120 | The members' names, written as they should read; see below |
+| `sponsorLabel`, `sponsor` | 20, 32 | Who gives the prize, such as «Premio de Nimbora» |
+| `edition` | 14 | Red tag beside the lockup |
+
+It **reveals a result**, so it needs `--confirm-public winners`, and `members` needs
+`--confirm-public member-names` too (next section). The prize comes in first, then the
+project and the medal, then who made it; from 7.2 s the words leave, while the rays, the
+confetti and the cast close their own cycles, so a screen can loop it.
+
+## What a piece reveals
+
+No campaign or screen may show a winner before its publication (H60), or a member's name
+that person chose not to show (H18). A template declares it in the contract: `reveals` for
+what it always tells, `fieldReveals` for what one field tells. The render refuses the piece,
+before the engine starts, unless the request states in `confirmedPublic` that each of those
+facts is already public. The result keeps the request, so the statement stays with the file. A
+statement about something the piece does not show is refused too.
+
+**This is a statement, not a check.** The render command has no database and cannot know
+whether it is true. The API that asks for renders (second milestone) must not take
+`confirmedPublic` from the browser: it fills it in after looking these up:
+
+| Fact | What makes it true | Where that lives today |
+|---|---|---|
+| `winners` | The challenge's `winners_published_at` has passed, its visibility allows it and the gallery audience includes the public | `visibleWinnerRows` in `apps/api/src/modules/challenges/winner-publication.ts`, read as an anonymous visitor |
+| `member-names` | Each member is active and has `gallery_show_name`; the surname also needs their public profile to share it | The team projection of `apps/api/src/modules/projects/native.ts`, as a nonmember |
+
+It must look again when the piece is delivered, not only when it is rendered, because a
+person can withdraw their name in between. Free text is outside this guard: a winner typed
+into a `notice`, a person's name used as `team` or a face in the project's photo is for
+whoever approves the piece to catch.
+
 ## Blocks
 
 ### Poster parts (`src/blocks/poster.ts`)
@@ -232,6 +275,11 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --field place="Aula 2.1" --field time=17:30 --out renders/notice.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template winners --format story --locale es --output png --confirm-public winners \
+  --field prize="Premio del público" --field project=Marea --field position=1 \
+  --field team="Os Percebes" --image project=marea.png --out renders/winners.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
 ```
 
@@ -242,7 +290,7 @@ never its path.
 
 It prints the result as JSON on stdout (HyperFrames progress goes to stderr) and exits non-zero with the reason when the request is
 invalid (unknown template or field, missing required field, a field longer than the template
-allows or outside its set values, wrong extension) or the engine
+allows or outside its set values, a reveal nobody confirmed, wrong extension) or the engine
 fails. A relative `--out` is taken from the folder the command was run in. `--timeout`
 (seconds, default 300) stops a render that hangs.
 
