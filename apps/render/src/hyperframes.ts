@@ -1,10 +1,11 @@
-import { spawn } from "node:child_process";
 import { readdir, rename } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { EngineJob, RenderEngine } from "./engine.js";
 import { packageRequire } from "./package-require.js";
+import { runProcess } from "./run-process.js";
 
 const STILL_DIR = "still";
+const VIDEO_FILE = "render.mp4";
 
 // Resolved through the package, not a path relative to this file, so it also works from a
 // bundle or a container image (#1258).
@@ -18,7 +19,9 @@ const binPath = join(dirname(packageJsonPath), packageJson.bin.hyperframes);
 /**
  * One Chrome worker per render: the staging host shares under 8 GiB with every other
  * service (#748), and each extra worker costs about 256 MB. Outside files are refused so
- * a composition can only read what the template wrote into its own folder.
+ * a composition can only read what the template wrote into its own folder. The output
+ * goes there too, because HyperFrames keeps its unfinished files beside it and leaves
+ * them behind when it is killed.
  */
 export function hyperframesArgs(job: EngineJob): string[] {
   if (job.output === "png") {
@@ -36,7 +39,7 @@ export function hyperframesArgs(job: EngineJob): string[] {
     "render",
     job.projectDir,
     "--output",
-    job.outPath,
+    join(job.projectDir, VIDEO_FILE),
     "--format",
     "mp4",
     "--quality",
@@ -53,7 +56,9 @@ export const hyperframesEngine: RenderEngine = {
   version: packageJson.version,
   async render(job, signal) {
     await run(hyperframesArgs(job), signal);
-    if (job.output === "png") {
+    if (job.output === "mp4") {
+      await rename(join(job.projectDir, VIDEO_FILE), job.outPath);
+    } else {
       const dir = join(job.projectDir, STILL_DIR);
       const stills = (await readdir(dir)).filter((name) => name.endsWith(".png"));
       if (stills.length !== 1) {
@@ -68,23 +73,20 @@ export const hyperframesEngine: RenderEngine = {
  * Progress goes to stderr: a render can take minutes and must show it, while stdout
  * carries only the JSON result for whoever runs the command.
  */
-function run(args: string[], signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [binPath, ...args], {
-      env: { ...process.env, HYPERFRAMES_NO_TELEMETRY: "1" },
-      stdio: ["ignore", process.stderr, process.stderr],
-      signal,
-    });
-    child.on("error", (error) => {
-      reject(
-        signal.aborted
-          ? new Error(`HyperFrames did not finish in time (${args[0]})`)
-          : new Error(`Could not start HyperFrames: ${error.message}`),
-      );
-    });
-    child.on("close", (code) => {
-      if (code === 0) resolve();
-      else if (!signal.aborted) reject(new Error(`HyperFrames ${args[0]} exited with ${code}`));
-    });
+async function run(args: string[], signal: AbortSignal): Promise<void> {
+  const { code, stopped, survivors } = await runProcess(process.execPath, [binPath, ...args], {
+    env: {
+      ...process.env,
+      HYPERFRAMES_NO_TELEMETRY: "1",
+    },
+    stdio: ["ignore", process.stderr, process.stderr],
+    signal,
+  }).catch((error: Error) => {
+    throw new Error(`Could not start HyperFrames: ${error.message}`);
   });
+  if (stopped) {
+    const left = survivors.length > 0 ? `; could not stop PID ${survivors.join(", ")}` : "";
+    throw new Error(`HyperFrames did not finish in time (${args[0]})${left}`);
+  }
+  if (code !== 0) throw new Error(`HyperFrames ${args[0]} exited with ${code}`);
 }
