@@ -267,6 +267,7 @@ export async function runLiveActivitiesTick(
   };
   const lockClient = await pool.connect();
   let locked = false;
+  let discardReason: Error | undefined;
   try {
     const { rows } = await lockClient.query<{ locked: boolean }>(
       `SELECT pg_try_advisory_lock($1) AS locked`,
@@ -277,8 +278,15 @@ export async function runLiveActivitiesTick(
     await tick(deps, summary);
     return summary;
   } finally {
-    if (locked) await lockClient.query(`SELECT pg_advisory_unlock($1)`, [TICK_LOCK_KEY]);
-    lockClient.release();
+    if (locked) {
+      try {
+        await lockClient.query(`SELECT pg_advisory_unlock($1)`, [TICK_LOCK_KEY]);
+      } catch (err) {
+        // Postgres frees the lock with its session, so discarding the connection unlocks it.
+        discardReason = err as Error;
+      }
+    }
+    lockClient.release(discardReason);
   }
 }
 

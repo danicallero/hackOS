@@ -17,7 +17,6 @@ import {
   registerReviewFixtureLogHook,
 } from "./lib/http-hooks.js";
 import { idempotencyOnSend } from "./lib/idempotency.js";
-import { loggerOptions } from "./lib/logging.js";
 import { registerApiDocs } from "./lib/openapi.js";
 import { UPLOAD_MAX_BYTES } from "./lib/profile-files.js";
 import { pathOf } from "./lib/request-path.js";
@@ -29,6 +28,7 @@ import { authContextPlugin } from "./plugins/auth-context.js";
 import { clientFloorPlugin } from "./plugins/client-floor.js";
 import { maintenancePlugin } from "./plugins/maintenance.js";
 import { requestContextPlugin } from "./plugins/request-context.js";
+import { loggerOptions } from "./runtime/logging.js";
 
 const require = createRequire(import.meta.url);
 const pkg = require("../package.json") as { version: string };
