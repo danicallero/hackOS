@@ -1,6 +1,6 @@
 "use client";
 
-import { activityKindLabelKey, toActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -317,7 +317,7 @@ function PublicPageContent({
                     <ScheduleLinks item={item} className="mt-2" />
                   </div>
                   <p className="text-muted-foreground text-sm">
-                    {[activityTypeLabel(item.type, t), item.location].filter(Boolean).join(", ")}
+                    {[scheduleTypeMeta(item.type, t), item.location].filter(Boolean).join(", ")}
                   </p>
                 </Link>
               </li>
@@ -418,9 +418,4 @@ function SectionHeading({ id, children }: { id: string; children: React.ReactNod
       {children}
     </h2>
   );
-}
-
-function activityTypeLabel(type: string | null, t: Translate) {
-  const kind = toActivityKind(type);
-  return kind ? t(activityKindLabelKey(kind)) : type;
 }

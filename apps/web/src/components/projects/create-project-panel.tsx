@@ -335,7 +335,7 @@ export function CreateProjectPanel({
               .filter((challenge) => challenge.mandatory)
               .map((challenge) => (
                 <p key={challenge.challengeId} className="text-sm text-muted-foreground">
-                  {challengeTitle(challenge)} · {t("required")}
+                  {challengeTitle(challenge)}, {t("required")}
                 </p>
               ))}
           </div>

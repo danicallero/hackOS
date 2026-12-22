@@ -236,7 +236,7 @@ describe("schedule detail staff fields (H59)", () => {
     mockAvatarRows.length = 0;
     await renderMobile(<ScheduleDetailScreen />);
     await screen.findByLabelText(/^Date,/);
-    expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme · Globex", null]);
+    expect(mockAvatarRows.at(-1)?.map((item) => item.subtitle)).toEqual(["Acme, Globex", null]);
   });
 
   it("lists a speaker without an account, with no profile to open (H69)", async () => {

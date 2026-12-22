@@ -206,7 +206,7 @@ export function FileUploadField({
       )}
       <p className="text-muted-foreground flex items-center gap-1 text-xs">
         <PaperclipIcon aria-hidden="true" className="size-3" />
-        {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")} · {maxMb} MB
+        {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")}, {maxMb} MB
       </p>
     </div>
   );

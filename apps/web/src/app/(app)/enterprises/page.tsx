@@ -234,7 +234,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         count={enterprises.length > 0 ? enterprises.length : undefined}
         nav={nav}
         secondaryActions={
-          <IconButton asChild variant="outline" label={t("sponsorPortalSettings")}>
+          <IconButton asChild variant="outline" label={t("companyFaqTitle")}>
             <Link href="/sponsor-faq">
               <GearSixIcon aria-hidden="true" />
             </Link>

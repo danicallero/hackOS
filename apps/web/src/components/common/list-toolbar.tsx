@@ -13,7 +13,8 @@ export interface ListSelection {
   onClear: () => void;
 }
 
-export const TOOLBAR_SEARCH = "min-w-0 flex-1 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
+export const TOOLBAR_SEARCH =
+  "min-w-[min(100%,12rem)] flex-1 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
 
 /** docs/ui-standard.md §3: the selection bar replaces it at the same height. */
 export function ListToolbar({

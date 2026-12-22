@@ -61,12 +61,12 @@ describe("open-source licenses", () => {
 
   it("shows the notice, or only the license id when the package ships none", async () => {
     await renderMobile(<LicenseScreen name="@scope/kit" />);
-    expect(screen.getByText("1.2.0 · MIT")).toBeTruthy();
+    expect(screen.getByText("1.2.0, MIT")).toBeTruthy();
     expect(screen.getByText("Copyright (c) 2026 Kit").props.numberOfLines).toBeUndefined();
     expect(screen.getByText("github.com/scope/kit")).toBeTruthy();
 
     await renderMobile(<LicenseScreen name="bare" />);
-    expect(screen.getByText("0.1.0 · ISC")).toBeTruthy();
+    expect(screen.getByText("0.1.0, ISC")).toBeTruthy();
     expect(screen.queryByText(/github\.com/)).toBeNull();
   });
 });

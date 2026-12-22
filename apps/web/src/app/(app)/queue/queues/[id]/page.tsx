@@ -435,7 +435,7 @@ export default function QueueDetailPage() {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/projects/${entry.repo_id}`}
-                        className="truncate type-label hover:underline"
+                        className="block truncate type-label hover:underline"
                       >
                         {entry.repo_name}
                       </Link>

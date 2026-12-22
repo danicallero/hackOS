@@ -1,7 +1,9 @@
 // H53.
 
+import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
 import type { AuditRow } from "@/lib/notifications";
+import type { Language } from "@/lib/types";
 import { applicationStatusLabel } from "./application-workflow";
 import { AUDIT_ACTIONS, AUDIT_ENTITIES, AUDIT_SOURCES } from "./audit-catalog";
 import { formatDiffValue } from "./audit-diff";
@@ -20,6 +22,8 @@ function humanizeAction(action: string): string {
     )
     .join(": ");
 }
+
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 
 const ACTION_LABEL_KEYS: Record<string, string> = {
   review_scored: "auditActionReviewEdited",
@@ -146,6 +150,12 @@ export function getAuditFieldLabel(field: string, t: Translate): string {
   if (field === "shared") return t("visibleToOtherCompanies");
   if (field === "notes") return t("notesLabel");
   if (field === "score") return t("scoreColumn");
+  // Storage suffixes (`description_i18n.es`) are column names, not words.
+  const [name, locale] = field.split(".");
+  if (/(_i18n|I18n)$/.test(name)) {
+    const label = humanizeAction(name.replace(/(_i18n|I18n)$/, ""));
+    return locale ? `${label} (${locale.toUpperCase()})` : label;
+  }
   return humanizeAction(field);
 }
 
@@ -159,6 +169,7 @@ export function getAuditValueLabel(
   field: string,
   entityType: string,
   t: Translate,
+  language: Language,
 ): string {
   if (value === "[private]") return t("auditValuePrivate");
   if (value === null) return t("notSet");
@@ -181,5 +192,7 @@ export function getAuditValueLabel(
   }
   if (entityType === "application_response" && field === "status" && typeof value === "string")
     return applicationStatusLabel(value, t);
+  if (typeof value === "string" && ISO_INSTANT.test(value))
+    return formatEventDate(value, language, "dateTime");
   return formatDiffValue(value);
 }

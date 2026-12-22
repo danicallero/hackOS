@@ -79,7 +79,7 @@ export function ActivityExportPanel({
       activities.map((activity) => ({
         value: String(activity.id),
         label: activity.name,
-        description: `${activity.category} · ${activity.distinct_people} ${t("peopleLabel")} · ${activity.scan_count} ${t("scansLabel")}`,
+        description: `${activity.category}, ${activity.distinct_people} ${t("peopleLabel")}, ${activity.scan_count} ${t("scansLabel")}`,
       })),
     [activities, t],
   );

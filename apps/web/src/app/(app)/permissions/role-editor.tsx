@@ -20,7 +20,7 @@ import {
 } from "@/components/common/permission-state-control";
 import { PlainButton } from "@/components/common/plain-button";
 import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
-import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { RecordLayout } from "@/components/common/record-layout";
 import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -337,7 +337,6 @@ export function RoleEditor({
     { value: "yes", label: t("booleanYes") },
     { value: "no", label: t("booleanNo") },
   ];
-  const allowedCount = role.capabilities.filter((c) => c.state === "allow").length;
 
   return (
     <RecordLayout
@@ -354,12 +353,6 @@ export function RoleEditor({
                 {t("systemRoleBadge")}
               </StatusBadge>
             ) : undefined
-          }
-          meta={
-            <KeyFacts>
-              <span key="members">{t("roleMembersCount", { count: role.memberIds.length })}</span>
-              <span key="allowed">{t("roleAllowedCount", { count: allowedCount })}</span>
-            </KeyFacts>
           }
           secondaryActions={
             isProtected ? undefined : (

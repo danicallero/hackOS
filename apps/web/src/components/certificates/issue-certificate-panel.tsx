@@ -33,16 +33,19 @@ const FORM_ID = "issue-certificate-form";
 export function IssueCertificatePanel({
   userId,
   onIssued,
+  variant = "outline",
 }: {
   userId?: number;
   onIssued?: () => void;
+  /** `default` only where this is the page's create action. */
+  variant?: "default" | "outline";
 }) {
   const { t, language } = useLocale();
   const [open, setOpen] = useState(false);
   const presence = useOverlayPresence(open);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant={variant} onClick={() => setOpen(true)}>
         <PlusIcon />
         {t("certificateIssueConfigured")}
       </Button>

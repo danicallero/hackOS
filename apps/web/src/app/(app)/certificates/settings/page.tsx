@@ -3,12 +3,15 @@
 // H24; each form keeps its own save (R011).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { CertificateTypesManager } from "@/components/certificates/certificate-types-manager";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { SettingsLayout } from "@/components/common/settings-layout";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
+import { Button } from "@/components/ui/button";
 import { useSectionDirty } from "@/hooks/use-section-dirty";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -31,6 +34,7 @@ export default function CertificateSettingsPage() {
   const active = SECTIONS.find((section) => section === requested) ?? null;
   const shown: Section = active ?? "types";
   const { onDirtyChange } = useSectionDirty(shown);
+  const [creating, setCreating] = useState(false);
 
   if (!allowed) return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
 
@@ -56,9 +60,19 @@ export default function CertificateSettingsPage() {
         ]}
         active={active}
         indexHref="/certificates/settings"
+        primaryAction={
+          shown === "types" ? (
+            <Button onClick={() => setCreating(true)}>
+              <PlusIcon aria-hidden="true" />
+              {t("certificateCreateType")}
+            </Button>
+          ) : undefined
+        }
       >
         <div key={shown}>
-          {shown === "types" && <CertificateTypesManager />}
+          {shown === "types" && (
+            <CertificateTypesManager creating={creating} onCreatingEnd={() => setCreating(false)} />
+          )}
           {shown === "policy" && <CertificatePolicySection onDirtyChange={onDirtyChange} />}
           {shown === "presence" && <PresencePolicyForm onDirtyChange={onDirtyChange} />}
         </div>

@@ -192,7 +192,7 @@ export function PreviousRejections({ rejections }: { rejections: PreviousRejecti
                   rejection.notified ? null : t("rejectionNotNotified"),
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(", ")}
               </p>
               <p className="whitespace-pre-line">{rejection.reason ?? t("noRejectionReason")}</p>
             </li>
@@ -320,8 +320,8 @@ export function ReviewsPage({
             {t("allReviewsTitle")}
           </h3>
           <p className="text-muted-foreground mt-1 text-sm">
-            avg {fmtScore(avgScore)}/5 · {reviewCount}{" "}
-            {reviewCount === 1 ? t("reviewWord") : t("reviewsWord")}
+            {fmtScore(avgScore) && `${t("reviewAverageScore", { score: fmtScore(avgScore) })}, `}
+            {reviewCount} {reviewCount === 1 ? t("reviewWord") : t("reviewsWord")}
           </p>
         </div>
       </div>

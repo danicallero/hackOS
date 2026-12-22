@@ -47,7 +47,7 @@ function InputStates() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("name")} · ${state}`}>
+        <Field key={state} label={`${t("name")}, ${state}`}>
           {(id) => <Input id={id} defaultValue="Ada Lovelace" {...stateProps(state)} />}
         </Field>
       ))}
@@ -117,7 +117,7 @@ function TextareaStates() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("notesLabel")} · ${state}`}>
+        <Field key={state} label={`${t("notesLabel")}, ${state}`}>
           {(id) => <Textarea id={id} {...stateProps(state)} />}
         </Field>
       ))}
@@ -205,7 +205,7 @@ function SelectStates() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("colRole")} · ${state}`}>
+        <Field key={state} label={`${t("colRole")}, ${state}`}>
           {(id) => (
             <Select defaultValue="participant" disabled={state === "disabled"}>
               <SelectTrigger
@@ -246,7 +246,7 @@ function SelectVariants() {
           </Select>
         </MatrixRow>
       ))}
-      <MatrixRow label="SelectGroup · SelectLabel">
+      <MatrixRow label="SelectGroup, SelectLabel">
         <Select defaultValue="mentor">
           <SelectTrigger aria-label="Grouped" className="w-48">
             <SelectValue />
@@ -310,14 +310,14 @@ function CheckboxStates() {
         <div key={state} className="flex items-center gap-2">
           <Checkbox id={`${id}-${state}`} defaultChecked {...stateProps(state)} />
           <Label htmlFor={`${id}-${state}`} className="font-normal">
-            {t("designSystemSampleCheckbox")} · {state}
+            {t("designSystemSampleCheckbox")}, {state}
           </Label>
         </div>
       ))}
       <div className="flex items-center gap-2">
         <Checkbox id={`${id}-indeterminate`} checked="indeterminate" />
         <Label htmlFor={`${id}-indeterminate`} className="font-normal">
-          {t("designSystemSampleCheckbox")} · indeterminate
+          {t("designSystemSampleCheckbox")}, indeterminate
         </Label>
       </div>
     </div>
@@ -360,7 +360,7 @@ function SwitchStates() {
         <div key={state} className="flex items-center gap-2">
           <Switch id={`${id}-${state}`} defaultChecked {...stateProps(state)} />
           <Label htmlFor={`${id}-${state}`} className="font-normal">
-            {t("designSystemSampleSwitch")} · {state}
+            {t("designSystemSampleSwitch")}, {state}
           </Label>
         </div>
       ))}
@@ -431,7 +431,7 @@ function UnderlineNavLinks() {
   );
   return (
     <div className="w-full space-y-3">
-      <MatrixRow label="href · count · badge">
+      <MatrixRow label="href, count, badge">
         <div className="w-full min-w-0">
           <UnderlineNav label="Event" items={items} />
         </div>

@@ -24,6 +24,7 @@ import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
 import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
+import { errorText } from "@/lib/api-error-reason";
 import { useBookCrease } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -163,8 +164,8 @@ export function GeneralScannerScreen() {
   const loadPeople = useCallback(() => {
     void listScannerPeople()
       .then(setPeople)
-      .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }, []);
+      .catch((cause) => setError(errorText(cause, t, t("requestError"))));
+  }, [t]);
 
   useEffect(() => loadPeople(), [loadPeople]);
   useEffect(() => {

@@ -22,7 +22,7 @@ export function challengeName(
     ? textForDisplay(challenge.title, language)
     : fallback
       ? t("challengeFallbackNumber", { id: fallback })
-      : "—";
+      : "";
 }
 
 export function entryLabel(entry: QueueEntry, t: Translate): string {
@@ -30,7 +30,7 @@ export function entryLabel(entry: QueueEntry, t: Translate): string {
 }
 
 export function secondsLabel(value: number | null | undefined): string {
-  if (value == null) return "—";
+  if (value == null) return "";
   const rounded = Math.floor(value);
   const sign = rounded < 0 ? "-" : "";
   const absolute = Math.abs(rounded);

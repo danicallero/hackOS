@@ -60,7 +60,10 @@ jest.mock("@/components/scanner-transaction-status", () => ({
 }));
 jest.mock("@/lib/api", () => ({ apiFetch: async () => ({ byRole: [] }) }));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
-jest.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+jest.mock("@/lib/i18n", () => {
+  const t = (key: string) => key;
+  return { useLocale: () => ({ t }) };
+});
 jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { id: 1 } }) }));
 jest.mock("@/lib/scanner-db", () => ({ listScannerPeople: async () => [] }));
 jest.mock("expo-secure-store", () => ({

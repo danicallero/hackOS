@@ -119,7 +119,7 @@ export function FunnelSummary({
           <div className="text-2xl font-semibold tabular-nums">{f.total}</div>
           <div className="text-muted-foreground text-sm">
             {t("submittedApplications")}
-            {f.drafts > 0 && ` · ${t("nonDraftHint", { n: f.drafts })}`}
+            {f.drafts > 0 && `, ${t("nonDraftHint", { n: f.drafts })}`}
           </div>
         </div>
         <div className="sm:text-right">
@@ -192,7 +192,7 @@ export function FunnelSummary({
                 </span>
                 {item.waves && item.waves.length > 0 && (
                   <WaveCountTooltip
-                    label={`${item.label} · ${t("pendingDecisionsByWave")}`}
+                    label={`${item.label}, ${t("pendingDecisionsByWave")}`}
                     waves={item.waves}
                     waveColors={item.key === "accepted" ? waveColors : undefined}
                   />

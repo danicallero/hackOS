@@ -107,7 +107,7 @@ beforeEach(() => {
         }
       : path === "/api/projects/estimates"
         ? [{ challengeId: 7, title: "Challenge" }]
-        : { teams: [] },
+        : { teams: [{ repoId: 1, commits: 12, pullRequests: 3 }] },
   );
   container = document.createElement("div");
   document.body.appendChild(container);

@@ -450,7 +450,7 @@ export function ApplicationExportPanel({
                 <ul className="list-disc ps-5">
                   {missingFiles.items.slice(0, 5).map((item) => (
                     <li key={`${item.responseId}-${item.fieldKey}`}>
-                      {item.email} · {item.fieldKey}
+                      {item.email}, {item.fieldKey}
                     </li>
                   ))}
                 </ul>

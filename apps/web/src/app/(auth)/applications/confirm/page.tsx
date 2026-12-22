@@ -140,7 +140,7 @@ function ConfirmInner() {
     void (async () => {
       try {
         const response = await signOut();
-        if (response.error) throw new Error(response.error.message);
+        if (response.error) throw new Error();
         await refresh();
         setSessionNotice("other_account");
       } catch {
@@ -158,7 +158,7 @@ function ConfirmInner() {
       }
       if (sessionStatus === "authenticated") {
         const response = await signOut();
-        if (response.error) throw new Error(response.error.message);
+        if (response.error) throw new Error();
         await refresh();
       }
       router.push(withReturnPath("/login", ONBOARDING_PATH));

@@ -1,6 +1,5 @@
 "use client";
 
-import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
@@ -71,15 +70,26 @@ const FIELDS: [string, MessageKey][] = [
 ];
 
 /** #1083 */
-export function CertificateTypesManager() {
+export function CertificateTypesManager({
+  creating,
+  onCreatingEnd,
+}: {
+  /** The page header owns the create action. */
+  creating: boolean;
+  onCreatingEnd: () => void;
+}) {
   const { t, language } = useLocale();
   const catalog = useServerResource(["certificate-types"], certificateTypesApi.list);
-  const [editing, setEditing] = useState<CertificateType | null | undefined>(undefined);
+  const [editing, setEditing] = useState<CertificateType | undefined>(undefined);
   const {
     open: editorOpen,
     value: editor,
     key: editorKey,
-  } = useOverlayPresence(editing === undefined ? null : { original: editing });
+  } = useOverlayPresence(creating ? { original: null } : editing ? { original: editing } : null);
+  const close = () => {
+    setEditing(undefined);
+    onCreatingEnd();
+  };
   const recipientsOf = (type: CertificateType) => {
     if (type.legacyVariant === "accepted_spot") return t("certificateAllEventAccess");
     if (type.audienceRoleIds == null) return t("certificateAllAccounts");
@@ -122,6 +132,7 @@ export function CertificateTypesManager() {
       {/* H24 */}
       <div className="grid content-start gap-2">
         <DataTable
+          empty={{ title: t("noCertificateTypesTitle"), art: "diploma" }}
           grid={GRID}
           columns={columns}
           data={catalog.data?.items ?? []}
@@ -147,22 +158,18 @@ export function CertificateTypesManager() {
             </MobileRow>
           )}
         />
-        <Button variant="ghost" className="-ml-3" onClick={() => setEditing(null)}>
-          <PlusIcon aria-hidden="true" />
-          {t("certificateCreateType")}
-        </Button>
       </div>
       {editor && (
         <DefinitionEditor
           key={editorKey}
           open={editorOpen}
-          onClose={() => setEditing(undefined)}
+          onClose={close}
           original={editor.original}
           roles={catalog.data?.roles ?? []}
           challenges={catalog.data?.challenges ?? []}
           onSaved={() => {
             catalog.reload();
-            setEditing(undefined);
+            close();
           }}
         />
       )}

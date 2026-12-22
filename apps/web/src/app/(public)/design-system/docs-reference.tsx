@@ -30,7 +30,7 @@ const NOOP = () => {};
 function PageHeaderSlots() {
   return (
     <div className="space-y-6">
-      <MatrixRow label="title · count · description">
+      <MatrixRow label="title, count, description">
         <div className="w-full">
           <PageHeader
             headingLevel={2}
@@ -42,7 +42,7 @@ function PageHeaderSlots() {
           />
         </div>
       </MatrixRow>
-      <MatrixRow label="leading · state · meta">
+      <MatrixRow label="leading, state, meta">
         <div className="w-full">
           <PageHeader
             headingLevel={2}
@@ -60,7 +60,7 @@ function PageHeaderSlots() {
           />
         </div>
       </MatrixRow>
-      <MatrixRow label="tabTitle · narrowTitle · mobileAction · nav">
+      <MatrixRow label="tabTitle, narrowTitle, mobileAction, nav">
         <div className="w-full">
           <PageHeader
             headingLevel={2}

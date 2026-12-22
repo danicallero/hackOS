@@ -335,6 +335,7 @@ function AskedSheet({
       grid="rsvp"
       columns={columns}
       data={ownFirst(people, me?.id)}
+      empty={{ title: t("noPeopleYet") }}
       getRowId={(person) => String(person.userId)}
       pageSize={PEOPLE_PER_PAGE}
     />

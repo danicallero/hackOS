@@ -20,18 +20,22 @@ export default function IssuedCertificatesPage() {
   if (!allowed) return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
   return (
     <PageLayout>
-      <PageHeader
-        title={t("certificateIssuedRegister")}
-        context={<BackLink href="/users?view=certificates" label={t("certificates")} />}
-        secondaryActions={
-          <IconButton asChild label={t("certificateSettingsTitle")} variant="outline">
-            <Link href="/certificates/settings">
-              <GearSixIcon aria-hidden="true" />
-            </Link>
-          </IconButton>
-        }
+      <IssuedCertificates
+        header={(create) => (
+          <PageHeader
+            title={t("certificateIssuedRegister")}
+            context={<BackLink href="/users?view=certificates" label={t("certificates")} />}
+            primaryAction={create}
+            secondaryActions={
+              <IconButton asChild label={t("certificateSettingsTitle")} variant="outline">
+                <Link href="/certificates/settings">
+                  <GearSixIcon aria-hidden="true" />
+                </Link>
+              </IconButton>
+            }
+          />
+        )}
       />
-      <IssuedCertificates />
     </PageLayout>
   );
 }

@@ -1,4 +1,5 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -591,12 +592,14 @@ const ActivityRow = memo(function ActivityRow({
           </View>
         ) : null}
       </View>
-      <StatusPill
-        tone={isMealActivityKind(item.category) ? "warning" : "accent"}
-        style={{ alignSelf: "center" }}
-      >
-        {scheduleTypeLabel(item.category, t)}
-      </StatusPill>
+      {scheduleTypeMeta(item.category, t) ? (
+        <StatusPill
+          tone={isMealActivityKind(item.category) ? "warning" : "accent"}
+          style={{ alignSelf: "center" }}
+        >
+          {scheduleTypeMeta(item.category, t)}
+        </StatusPill>
+      ) : null}
       <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={15} />
     </Pressable>
   );

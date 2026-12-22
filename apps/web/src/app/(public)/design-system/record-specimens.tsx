@@ -15,7 +15,7 @@ import {
   SelectProperty,
   TextProperty,
 } from "@/components/common/property-list";
-import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { CountFacts, KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import {
   AnnotatedSection,
   SettingsNav,
@@ -106,6 +106,7 @@ export function RecordSpecimen() {
           </PropertyList>
         }
       >
+        <CountFacts items={[{ label: t("activity"), count: 3 }]} />
         <TabsContent value="overview">
           <PageSection prominent title={t("projects")}>
             <RowList>

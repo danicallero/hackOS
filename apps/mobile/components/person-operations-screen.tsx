@@ -887,7 +887,7 @@ export function PersonOperationsScreen({
           <InfoRow
             icon="checkmark.seal.fill"
             label={t("presenceGuaranteedHours")}
-            value={timeline ? formatMinutes(guaranteedMinutes, t) : "—"}
+            value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
             accessoryIcon="chevron.right"
             valueStyle={{ color: colors.success, fontVariant: ["tabular-nums"], fontWeight: "700" }}
           />
@@ -1093,14 +1093,14 @@ export function PersonOperationsScreen({
             <Section title={t("personPersonalData")}>
               <InfoRow
                 label={t("personDni")}
-                value={person.dni ?? "—"}
+                value={person.dni ?? ""}
                 loading={detailsPending && person.dni == null}
                 icon="person.text.rectangle"
               />
               <Separator />
               <InfoRow
                 label={t("personShirt")}
-                value={person.shirtSize ?? "—"}
+                value={person.shirtSize ?? ""}
                 loading={detailsPending && person.shirtSize == null}
                 icon="tshirt"
               />
@@ -1155,7 +1155,7 @@ export function PersonOperationsScreen({
                 {person.intolerances.length > 0 ? <Separator /> : null}
                 <InfoRow
                   label={t("personFoodNotes")}
-                  value={person.foodIntoleranceNotes || "—"}
+                  value={person.foodIntoleranceNotes ?? ""}
                   icon="note.text"
                 />
               </Section>

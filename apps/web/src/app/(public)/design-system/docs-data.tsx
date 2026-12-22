@@ -52,7 +52,7 @@ export const USER_AVATAR_DOC: ComponentDoc = {
   ),
   variants: (
     <div className="w-full space-y-3">
-      <MatrixRow label="size-6 · size-8 · size-10">
+      <MatrixRow label="size-6, size-8, size-10">
         {["size-6", "size-8", "size-10"].map((size) => (
           <UserAvatar key={size} name="Ada Lovelace" userId={1} image={null} className={size} />
         ))}
@@ -417,7 +417,7 @@ export const CHART_PANEL_DOC: ComponentDoc = {
   variantNotes: [
     { label: "neutral", text: "dsDocChartPanelToneNeutral" },
     {
-      label: PANEL_TONES.filter((tone) => tone !== "neutral").join(" · "),
+      label: PANEL_TONES.filter((tone) => tone !== "neutral").join(", "),
       text: "dsDocChartPanelTone",
     },
   ],

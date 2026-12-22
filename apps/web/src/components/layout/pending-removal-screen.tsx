@@ -104,7 +104,7 @@ export function PendingRemovalScreen({
     setError(null);
     try {
       const result = await signOut();
-      if (result.error) throw new Error(result.error.message || t("couldNotSignOut"));
+      if (result.error) throw new Error(t("couldNotSignOut"));
       window.location.assign("/login");
     } catch (cause) {
       setError(errorText(cause, t, t("couldNotSignOut")));

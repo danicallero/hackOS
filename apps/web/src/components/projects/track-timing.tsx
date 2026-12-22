@@ -165,26 +165,26 @@ export function TrackTiming({
             <section className="space-y-3 border-t pt-4">
               <h3 className="type-label">{t("judgingMeasuredPace")}</h3>
               <dl className="grid gap-x-(--page-section-gap) gap-y-3 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>
-                  <dd className="font-medium tabular-nums">
-                    {timing.observed_presentation_minutes === null
-                      ? "—"
-                      : t("judgingMinutes", {
-                          minutes: Number(timing.observed_presentation_minutes).toFixed(1),
-                        })}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">{t("judgingObservedPreparation")}</dt>
-                  <dd className="font-medium tabular-nums">
-                    {timing.observed_preparation_minutes === null
-                      ? "—"
-                      : t("judgingMinutes", {
-                          minutes: Number(timing.observed_preparation_minutes).toFixed(1),
-                        })}
-                  </dd>
-                </div>
+                {timing.observed_presentation_minutes !== null && (
+                  <div>
+                    <dt className="text-muted-foreground">{t("judgingObservedPresentation")}</dt>
+                    <dd className="font-medium tabular-nums">
+                      {t("judgingMinutes", {
+                        minutes: Number(timing.observed_presentation_minutes).toFixed(1),
+                      })}
+                    </dd>
+                  </div>
+                )}
+                {timing.observed_preparation_minutes !== null && (
+                  <div>
+                    <dt className="text-muted-foreground">{t("judgingObservedPreparation")}</dt>
+                    <dd className="font-medium tabular-nums">
+                      {t("judgingMinutes", {
+                        minutes: Number(timing.observed_preparation_minutes).toFixed(1),
+                      })}
+                    </dd>
+                  </div>
+                )}
                 <div>
                   <dt className="text-muted-foreground">{t("judgingCycleEstimate")}</dt>
                   <dd className="font-medium tabular-nums">

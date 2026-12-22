@@ -68,7 +68,7 @@ export function LinkInvite({
     run(
       async () => {
         const result = await signOut();
-        if (result.error) throw new Error(result.error.message);
+        if (result.error) throw new Error();
         const login = withReturnPath("/login", `/claim-account?token=${encodeURIComponent(token)}`);
         router.push(`${login}&email=${encodeURIComponent(boundEmail ?? "")}`);
       },
