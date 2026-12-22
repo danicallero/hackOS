@@ -32,7 +32,7 @@ jobs:
         id: lockfile
         shell: bash
         run: |
-          version=$(sed -nE "s/^  '@playwright\/test@([0-9.]+)':$/\1/p" pnpm-lock.yaml)
+          version=$(sed -nE "s/^  '@playwright\/test@([0-9.]+)':$/\1/p" pnpm-lock.yaml | sort -u)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
             echo "::error::pnpm-lock.yaml does not pin exactly one @playwright/test version"
             exit 1

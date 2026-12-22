@@ -151,8 +151,8 @@ export function PageHeader({
               ) : (
                 heading
               )}
+              {titleState}
             </div>
-            {titleState}
             {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>
           {(state || meta) && (
