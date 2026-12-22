@@ -87,7 +87,7 @@ export const MODAL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("title", "string (required)", "dsPropTitle"),
+    requiredProp("title", "string", "dsPropTitle"),
     { name: "size", type: union(MODAL_SIZES), default: '"md"', description: "dsPropModalSize" },
     { name: "open / onOpenChange", type: "controlled", description: "dsPropModalOpenOnopenchange" },
     { name: "trigger", type: "ReactNode", description: "dsPropModalTrigger" },
@@ -120,13 +120,9 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("title / description", "string (required)", "dsPropAlertModalTitleDescription"),
-    requiredProp(
-      "cancelLabel / confirmLabel",
-      "string (required)",
-      "dsPropAlertModalCancellabelConfirmlabel",
-    ),
-    requiredProp("onConfirm", "() => void (required)", "dsPropAlertModalOnconfirm"),
+    requiredProp("title / description", "string", "dsPropAlertModalTitleDescription"),
+    requiredProp("cancelLabel / confirmLabel", "string", "dsPropAlertModalCancellabelConfirmlabel"),
+    requiredProp("onConfirm", "() => void", "dsPropAlertModalOnconfirm"),
     booleanProp("destructive", "dsPropAlertModalDestructive"),
     booleanProp("pending", "dsPropAlertModalPending"),
     booleanProp("confirmDisabled", "dsPropAlertModalConfirmDisabled"),
@@ -148,7 +144,7 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("title", "string (required)", "dsPropTitle"),
+    requiredProp("title", "string", "dsPropTitle"),
     {
       name: "size",
       type: union(EDITOR_SIZES),
@@ -216,13 +212,13 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("title", "string (required)", "dsPropTitle"),
+    requiredProp("title", "string", "dsPropTitle"),
     { name: "description", type: "string", description: "dsPropEmptyStateDescription" },
     { name: "action", type: "ReactNode", description: "dsPropEmptyStateAction" },
     booleanProp("inline", "dsPropEmptyStateInline"),
     {
       name: "art",
-      type: "EmptyArtKind (required)",
+      type: "EmptyArtKind",
       description: "dsPropEmptyStateArt",
       required: true,
     },
@@ -499,7 +495,7 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("title", "string (required)", "dsPropTitle"),
+    requiredProp("title", "string", "dsPropTitle"),
     { name: "action", type: "ReactNode", description: "dsPropPageSectionAction" },
     { name: "anchor", type: "string", description: "dsPropPageSectionAnchor" },
     booleanProp("prominent", "dsPropPageSectionProminent"),

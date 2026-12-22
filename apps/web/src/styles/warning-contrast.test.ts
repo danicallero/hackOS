@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
+const LIGHT = ":root,\\s*\\.light";
+
 type Rgb = readonly [number, number, number];
 
 const styles = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
@@ -13,7 +15,7 @@ function themeBlock(selector: string) {
 }
 
 function themeTokens(selector: string) {
-  const declarations = `${themeBlock(":root")}\n${selector === ":root" ? "" : themeBlock(selector)}`;
+  const declarations = `${themeBlock(LIGHT)}\n${selector === LIGHT ? "" : themeBlock(selector)}`;
   return Object.fromEntries(
     [...declarations.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2]]),
   );
@@ -66,7 +68,7 @@ function expectAa(foreground: Rgb, background: Rgb) {
 
 describe("warning text contrast", () => {
   it("keeps badges, alerts, statistic cards and nested banner buttons at WCAG AA in both themes", () => {
-    for (const selector of [":root", "\\.dark"]) {
+    for (const selector of [LIGHT, "\\.dark"]) {
       const theme = themeTokens(selector);
       const warning = tokenColor(theme, "--warning");
       const warningForeground = tokenColor(theme, "--warning-foreground");
@@ -85,7 +87,7 @@ describe("warning text contrast", () => {
 
 describe("edition theme contrast", () => {
   it("keeps action labels, muted text, status text and field outlines legible in both themes", () => {
-    for (const selector of [":root", "\\.dark"]) {
+    for (const selector of [LIGHT, "\\.dark"]) {
       const theme = themeTokens(selector);
       for (const surface of [
         "background",

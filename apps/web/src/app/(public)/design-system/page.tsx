@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
+import { PageTitle } from "@/components/common/page-title";
+import { SearchField } from "@/components/common/search-field";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { matchesSearch } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
+import { entryName } from "./doc-kit";
 import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
 import {
   DEFAULT_ENTRY,
@@ -36,10 +40,6 @@ export default function DesignSystemPage() {
   );
 }
 
-function entryName(entry: DesignSystemEntry, t: (key: MessageKey) => string) {
-  return entry.label ? t(entry.label) : (entry.name ?? entry.id);
-}
-
 function DesignSystemViews() {
   const { t } = useLocale();
   const requested = useSearchParams().get("view");
@@ -50,6 +50,21 @@ function DesignSystemViews() {
   const view = viewOf(entry.id);
   const Specimen = PATTERN_SPECIMENS[entry.id];
   const name = entryName(entry, t);
+  if (requested && requested !== entry.id)
+    return (
+      <div className="grid gap-x-10 gap-y-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[14rem_minmax(0,1fr)]">
+        <Sidebar current="" />
+        <EmptyState
+          art="lost"
+          title={t("designSystemUnknownView")}
+          action={
+            <Button asChild variant="outline">
+              <Link href={designSystemHref(entry.id)}>{name}</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
   return (
     <div
       className={cn(
@@ -57,6 +72,7 @@ function DesignSystemViews() {
         !Specimen && "xl:grid-cols-[14rem_minmax(0,1fr)_12rem]",
       )}
     >
+      <PageTitle title={name} />
       <Sidebar current={entry.id} />
       <div
         key={entry.id}
@@ -67,6 +83,13 @@ function DesignSystemViews() {
           <h2 className="type-section-title">{name}</h2>
           {view?.purpose && <p className="text-muted-foreground">{t(view.purpose)}</p>}
           {entry.anatomy && <p className="type-meta">{t(entry.anatomy)}</p>}
+          {view && view.anchors.length > 0 && (
+            <nav aria-label={t("designSystemOnThisPage")} className="overflow-x-auto xl:hidden">
+              <ul className="flex gap-4 pb-1 text-sm whitespace-nowrap">
+                <AnchorLinks anchors={view.anchors} />
+              </ul>
+            </nav>
+          )}
         </header>
         {Specimen ? (
           <Surface
@@ -89,16 +112,7 @@ function DesignSystemViews() {
         >
           <p className="type-meta mb-2">{t("designSystemOnThisPage")}</p>
           <ul className="space-y-1.5 border-l pl-3 text-sm">
-            {view.anchors.map((anchor) => (
-              <li key={anchor.id}>
-                <a
-                  href={`#${anchor.id}`}
-                  className="text-muted-foreground hover:text-foreground focus-visible:text-foreground"
-                >
-                  {t(anchor.title)}
-                </a>
-              </li>
-            ))}
+            <AnchorLinks anchors={view.anchors} />
           </ul>
         </nav>
       )}
@@ -106,16 +120,48 @@ function DesignSystemViews() {
   );
 }
 
+function AnchorLinks({ anchors }: { anchors: readonly { id: string; title: MessageKey }[] }) {
+  const { t } = useLocale();
+  return anchors.map((anchor) => (
+    <li key={anchor.id}>
+      <a
+        href={`#${anchor.id}`}
+        className="text-muted-foreground hover:text-foreground focus-visible:text-foreground"
+      >
+        {t(anchor.title)}
+      </a>
+    </li>
+  ));
+}
+
+function searchTextOf(entry: DesignSystemEntry, t: (key: MessageKey) => string) {
+  const group = DESIGN_SYSTEM_GROUPS.find((item) => item.id === entry.group);
+  const purpose = viewOf(entry.id)?.purpose;
+  return [
+    entryName(entry, t),
+    entry.id,
+    entry.keywords,
+    group && t(group.title),
+    purpose && t(purpose),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 function Sidebar({ current }: { current: string }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const needle = query.trim().toLowerCase();
-  const matches = (entry: DesignSystemEntry) =>
-    !needle || entryName(entry, t).toLowerCase().includes(needle);
+  const navRef = useRef<HTMLElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new entry is what moves the list
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [current]);
   const groups = DESIGN_SYSTEM_GROUPS.map((group) => ({
     ...group,
-    entries: DESIGN_SYSTEM_ENTRIES.filter((entry) => entry.group === group.id && matches(entry)),
+    entries: DESIGN_SYSTEM_ENTRIES.filter(
+      (entry) => entry.group === group.id && matchesSearch(searchTextOf(entry, t), query),
+    ),
   })).filter((group) => group.entries.length > 0);
   return (
     <aside className="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:pb-8">
@@ -133,14 +179,14 @@ function Sidebar({ current }: { current: string }) {
         id="design-system-navigation"
         className={cn("space-y-4 lg:block", open ? "mt-4" : "hidden")}
       >
-        <Input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          aria-label={t("designSystemSearch")}
-          placeholder={t("designSystemSearch")}
-        />
-        <nav aria-label={t("designSystemTitle")} className="max-h-64 overflow-y-auto lg:max-h-none">
+        <div className="z-sticky bg-shell pb-2 lg:sticky lg:top-0">
+          <SearchField label={t("designSystemSearch")} value={query} onValueChange={setQuery} />
+        </div>
+        <nav
+          ref={navRef}
+          aria-label={t("designSystemTitle")}
+          className="max-h-64 overflow-y-auto lg:max-h-none lg:overflow-visible"
+        >
           {groups.length === 0 && <p className="type-meta">{t("designSystemNoMatches")}</p>}
           {groups.map((group) => (
             <div key={group.id} className="mb-4">

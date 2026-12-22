@@ -15,7 +15,6 @@ const INTERNAL: Record<string, string> = {
   RouteFocus: "moves focus after navigation; renders nothing",
   InAppHistoryTracker: "records navigation for back links; renders nothing",
   UnsavedChangesProvider: "context provider for the leave-page guard",
-  PageTitle: "sets document.title; renders nothing",
   SkipLink: "first tab stop of AppShell; the accessibility notes describe it",
   Toaster: "mounted once in the root layout; the Toast page fires toasts through it",
   PendingRemovalScreen: "whole-screen route for accounts pending removal; reads the session",

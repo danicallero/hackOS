@@ -469,7 +469,7 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("label", "string (required)", "dsPropUnderlineNavLabel"),
+    requiredProp("label", "string", "dsPropUnderlineNavLabel"),
     requiredProp("items", "UnderlineNavLink[] | UnderlineNavTab[]", "dsPropUnderlineNavItems"),
     {
       name: "value / onValueChange",
@@ -518,8 +518,8 @@ export const SEGMENTED_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    requiredProp("label", "string (required)", "dsPropSegmentedLabel"),
-    requiredProp("value / onValueChange", "string (required)", "dsPropSegmentedValueOnvaluechange"),
+    requiredProp("label", "string", "dsPropSegmentedLabel"),
+    requiredProp("value / onValueChange", "string", "dsPropSegmentedValueOnvaluechange"),
     requiredProp("items", "{ value, label, icon? }[] (2–4)", "dsPropSegmentedItems"),
   ],
   guidelines: [textGuideline("dsDocSegmentedControlDo1", "dsDocSegmentedControlDont1")],

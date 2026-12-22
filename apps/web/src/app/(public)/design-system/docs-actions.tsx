@@ -12,7 +12,15 @@ import { IconButton } from "@/components/ui/icon-button";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { QueueStatus } from "@/lib/queue";
 import { ButtonStateMatrix, VARIANT_LABEL } from "./button-states";
-import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
+import {
+  booleanProp,
+  type ComponentDoc,
+  MatrixRow,
+  type PlaygroundValues,
+  Preview,
+  requiredProp,
+  textGuideline,
+} from "./doc-kit";
 import { ALERT_VARIANTS, BUTTON_SIZES, BUTTON_VARIANTS, TONES, union } from "./doc-props";
 
 const TONE_LABEL = {
@@ -54,6 +62,20 @@ function ButtonGuideline({ twoPrimaries }: { twoPrimaries?: boolean }) {
   );
 }
 
+function ButtonPlayground({ values }: { values: PlaygroundValues }) {
+  const { t } = useLocale();
+  return (
+    <Button
+      variant={values.variant as (typeof BUTTON_VARIANTS)[number]}
+      size={values.size as (typeof BUTTON_SIZES)[number]}
+      loading={values.loading === true}
+      disabled={values.disabled === true}
+    >
+      {t("designSystemPrimary")}
+    </Button>
+  );
+}
+
 export const BUTTON_DOC: ComponentDoc = {
   purpose: "dsDocButtonPurpose",
   usage: "dsDocButtonUsage",
@@ -67,6 +89,7 @@ export const BUTTON_DOC: ComponentDoc = {
   ],
   related: ["icon-button", "plain-button", "alert-modal"],
   accessibility: "dsDocButtonA11y",
+  playground: (values) => <ButtonPlayground values={values} />,
   preview: (
     <Preview>
       <ButtonMatrixPreview />
@@ -78,13 +101,20 @@ export const BUTTON_DOC: ComponentDoc = {
     {
       name: "variant",
       type: union(BUTTON_VARIANTS),
+      values: BUTTON_VARIANTS,
       default: '"default"',
       description: "dsPropVariant",
     },
-    { name: "size", type: union(BUTTON_SIZES), default: '"default"', description: "dsPropSize" },
+    {
+      name: "size",
+      type: union(BUTTON_SIZES),
+      values: TEXT_SIZES,
+      default: '"default"',
+      description: "dsPropSize",
+    },
     { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
-    { name: "asChild", type: "boolean", default: "false", description: "dsPropAsChild" },
+    { ...booleanProp("asChild", "dsPropAsChild"), fixed: true },
   ],
   guidelines: [
     {
@@ -153,6 +183,17 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
   usage: "dsDocIconButtonUsage",
   related: ["button", "tooltip"],
   accessibility: "dsDocIconButtonA11y",
+  playground: (values) => (
+    <IconButton
+      label={String(values.label)}
+      variant={values.variant as (typeof BUTTON_VARIANTS)[number]}
+      size={values.size as "icon" | "icon-xs"}
+      loading={values.loading === true}
+      disabled={values.disabled === true}
+    >
+      <PlusIcon aria-hidden="true" />
+    </IconButton>
+  ),
   preview: (
     <Preview>
       <IconButtons variant="outline" />
@@ -161,16 +202,24 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
   variants: <IconButtonMatrix />,
   states: <IconButtonStates />,
   props: [
-    requiredProp("label", "string (required)", "dsPropIconButtonLabel"),
+    { ...requiredProp("label", "string", "dsPropIconButtonLabel"), sample: "addAction" },
     {
       name: "variant",
       type: union(BUTTON_VARIANTS),
+      values: BUTTON_VARIANTS,
       default: '"default"',
       description: "dsPropVariant",
     },
-    { name: "size", type: '"icon" | "icon-xs"', default: '"icon"', description: "dsPropSize" },
+    {
+      name: "size",
+      type: '"icon" | "icon-xs"',
+      values: ["icon", "icon-xs"],
+      default: '"icon"',
+      description: "dsPropSize",
+    },
     { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
-    { name: "asChild", type: "boolean", default: "false", description: "dsPropAsChild" },
+    booleanProp("disabled", "dsPropDisabled"),
+    { ...booleanProp("asChild", "dsPropAsChild"), fixed: true },
   ],
   guidelines: [textGuideline("dsDocIconButtonDo1", "dsDocIconButtonDont1")],
 };
@@ -235,6 +284,9 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
   ],
   related: ["count-chip"],
   accessibility: "dsDocStatusBadgeA11y",
+  playground: (values) => (
+    <StatusBadge tone={values.tone as (typeof TONES)[number]}>{values.children}</StatusBadge>
+  ),
   preview: (
     <Preview>
       <StatusBadge tone="success">{"Confirmed"}</StatusBadge>
@@ -254,11 +306,12 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     {
       name: "tone",
       type: union(TONES),
+      values: TONES,
       default: '"neutral"',
       description: "dsPropStatusBadgeTone",
     },
     { name: "icon", type: "ReactNode", description: "dsPropStatusBadgeIcon" },
-    requiredProp("children", "ReactNode (required)", "dsPropChildren"),
+    { ...requiredProp("children", "ReactNode", "dsPropChildren"), sample: "confirmed" },
     requiredProp("QueueStatusBadge status", "QueueStatus | string", "dsPropQueueStatusStatus"),
     requiredProp(
       "ReviewStatusBadge status",
@@ -315,7 +368,7 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
   props: [
     {
       name: "children",
-      type: "ReactNode (required)",
+      type: "ReactNode",
       description: "dsPropCountChipChildren",
     },
     { name: "className", type: "string", description: "dsPropClassName" },
@@ -336,6 +389,16 @@ function AlertSamples() {
   );
 }
 
+function AlertPlayground({ values }: { values: PlaygroundValues }) {
+  const { t } = useLocale();
+  return (
+    <Alert variant={values.variant as (typeof ALERT_VARIANTS)[number]}>
+      <AlertTitle>{t("couldNotLoadPeople")}</AlertTitle>
+      <AlertDescription>{t("surfaceDecisionHelp")}</AlertDescription>
+    </Alert>
+  );
+}
+
 export const ALERT_DOC: ComponentDoc = {
   purpose: "dsDocAlertPurpose",
   usage: "dsDocAlertUsage",
@@ -347,11 +410,13 @@ export const ALERT_DOC: ComponentDoc = {
   ],
   related: ["toast", "alert-modal", "empty-state"],
   accessibility: "dsDocAlertA11y",
+  playground: (values) => <AlertPlayground values={values} />,
   preview: <AlertSamples />,
   props: [
     {
       name: "variant",
       type: union(ALERT_VARIANTS),
+      values: ALERT_VARIANTS,
       default: '"default"',
       description: "dsPropVariant",
     },

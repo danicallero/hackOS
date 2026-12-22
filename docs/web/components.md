@@ -31,7 +31,8 @@ shadow, layers, type, opacity, motion, empty-state art) read live from the
 stylesheet, one page per component with a fixed anatomy, and Patterns that
 build each v2 template (index, record, inbox, settings, dashboard, live
 console) from the shared primitives with synthetic data, without requiring a
-signed-in account. Entries are registered in `registry.ts` (components grouped by purpose) and
+signed-in account. A `playground` in a component's doc adds a live example whose controls come from its
+props table (`values`, a boolean type or `sample` on the row). Entries are registered in `registry.ts` (components grouped by purpose) and
 deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
 allowlist reason in `design-system/coverage.test.ts`; docs render the real
 components and follow the Primer-style page anatomy in `docs/DESIGN.md`.

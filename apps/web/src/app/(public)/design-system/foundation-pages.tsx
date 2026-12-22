@@ -114,9 +114,9 @@ function ColorTable({ rows }: { rows: readonly ColorRow[] }) {
         const prop = row.bg.includes("text-") ? ["backgroundColor", "color"] : "backgroundColor";
         return (
           <TableRow key={`${row.token}-${row.bg}`}>
-            {[false, true].map((dark) => (
-              <TableCell key={String(dark)}>
-                <Sample className={`${SAMPLE_BOX} ${row.bg}`} prop={prop} dark={dark} />
+            {(["light", "dark"] as const).map((theme) => (
+              <TableCell key={theme}>
+                <Sample className={`${SAMPLE_BOX} ${row.bg}`} prop={prop} theme={theme} />
               </TableCell>
             ))}
             <NameCells token={row.token} utility={row.bg.split(" ").at(-1) ?? row.bg} />
@@ -266,7 +266,7 @@ export function ShadowPage() {
           <TableRow key={token}>
             <TableCell>
               <Sample
-                prop="boxShadow"
+                prop={`--hackos-${utility}`}
                 className={`size-16 rounded-surface border bg-card ${sample}`}
               />
             </TableCell>

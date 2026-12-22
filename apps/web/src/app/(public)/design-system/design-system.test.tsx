@@ -28,6 +28,7 @@ globalThis.ResizeObserver ??= class {
 Element.prototype.scrollIntoView ??= () => {};
 
 const { COMPONENT_DOCS, viewOf } = await import("./doc-views");
+const { controlOf } = await import("./doc-kit");
 
 // H72
 describe("design-system reference", () => {
@@ -71,6 +72,43 @@ describe("design-system reference", () => {
     await act(async () => root.render(<TooltipProvider>{view?.body}</TooltipProvider>));
     for (const anchor of view?.anchors ?? [])
       expect(host.querySelector(`#${anchor.id}`), anchor.id).not.toBeNull();
+    await act(async () => root.unmount());
+    host.remove();
+  });
+
+  const playgrounds = Object.entries(COMPONENT_DOCS).filter(([, doc]) => doc.playground);
+
+  it.each(
+    playgrounds,
+  )("lets a reader change every %s prop its playground offers", async (_, doc) => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    const start: Record<string, string | boolean> = {};
+    for (const row of doc.props)
+      if (controlOf(row))
+        start[row.name] = row.values
+          ? (row.default?.replaceAll('"', "") ?? row.values[0])
+          : row.type === "boolean"
+            ? row.default === "true"
+            : "text";
+    const html = async (values: Record<string, string | boolean>) => {
+      await act(async () =>
+        root.render(<TooltipProvider>{doc.playground?.(values)}</TooltipProvider>),
+      );
+      return host.innerHTML.replaceAll(/_r_\w+_/g, "");
+    };
+    const initial = await html(start);
+    const ignored: string[] = [];
+    for (const row of doc.props.filter(controlOf)) {
+      const options = row.values?.filter((value) => value !== start[row.name]) ?? [
+        typeof start[row.name] === "boolean" ? !start[row.name] : "other",
+      ];
+      for (const value of options)
+        if ((await html({ ...start, [row.name]: value })) === initial)
+          ignored.push(`${row.name}=${value}`);
+    }
+    expect(ignored).toEqual([]);
     await act(async () => root.unmount());
     host.remove();
   });

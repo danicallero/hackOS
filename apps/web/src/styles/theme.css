@@ -21,7 +21,8 @@
   font-display: swap;
 }
 
-:root {
+:root,
+.light {
   /* Components consume the semantic aliases below, not these. */
   --brand-ink: #030846;
   --brand-red: #bf2100;

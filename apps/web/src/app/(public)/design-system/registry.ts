@@ -18,18 +18,22 @@ export interface DesignSystemEntry {
   label?: MessageKey;
   name?: string;
   anatomy?: MessageKey;
+  /** Other names people search for. */
+  keywords?: string;
 }
 
-const foundation = (id: string, label: MessageKey): DesignSystemEntry => ({
+const foundation = (id: string, label: MessageKey, keywords?: string): DesignSystemEntry => ({
   id,
   group: "foundations",
   label,
+  keywords,
 });
 const component = (
   group: Exclude<DesignSystemGroup, "foundations" | "patterns">,
   id: string,
   name: string,
-): DesignSystemEntry => ({ id, group, name });
+  keywords?: string,
+): DesignSystemEntry => ({ id, group, name, keywords });
 const pattern = (id: string, label: MessageKey, anatomy: MessageKey): DesignSystemEntry => ({
   id,
   group: "patterns",
@@ -39,7 +43,7 @@ const pattern = (id: string, label: MessageKey, anatomy: MessageKey): DesignSyst
 
 export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   foundation("principles", "designSystemFoundationPrinciples"),
-  foundation("colour", "designSystemFoundationColour"),
+  foundation("colour", "designSystemFoundationColour", "color"),
   foundation("spacing", "designSystemFoundationSpacing"),
   foundation("radius", "designSystemFoundationRadius"),
   foundation("shadow", "designSystemFoundationShadow"),
@@ -86,12 +90,17 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("navigation", "list-toolbar", "ListToolbar"),
   component("navigation", "filter-menu", "FilterMenu"),
   component("navigation", "range-pager", "RangePager"),
-  component("feedback", "status-badge", "StatusBadge"),
+  component(
+    "feedback",
+    "status-badge",
+    "StatusBadge",
+    "QueueStatusBadge ReviewStatusBadge VisibilityBadge PublicationCell pill dot",
+  ),
   component("feedback", "count-chip", "CountChip"),
   component("feedback", "alert", "Alert"),
   component("feedback", "empty-state", "EmptyState"),
   component("feedback", "skeleton", "Skeleton"),
-  component("feedback", "toast", "Toast"),
+  component("feedback", "toast", "Toast", "sileo notification"),
   component("feedback", "stale-data-notice", "StaleDataNotice"),
   component("feedback", "contextual-error", "ContextualError"),
   component("feedback", "load-failure", "LoadFailure"),
@@ -99,15 +108,15 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("feedback", "spinner", "Spinner"),
   component("feedback", "progress", "Progress"),
   component("feedback", "connection-indicator", "ConnectionIndicator"),
-  component("overlays", "modal", "Modal"),
-  component("overlays", "alert-modal", "AlertModal"),
+  component("overlays", "modal", "Modal", "dialog"),
+  component("overlays", "alert-modal", "AlertModal", "dialog confirm"),
   component("overlays", "side-panel-editor", "SidePanelEditor"),
   component("overlays", "tooltip", "Tooltip"),
-  component("overlays", "sheet", "Sheet"),
+  component("overlays", "sheet", "Sheet", "drawer"),
   component("overlays", "popover", "Popover"),
   component("overlays", "dropdown-menu", "DropdownMenu"),
   component("overlays", "command", "Command"),
-  component("overlays", "disclosure", "Accordion"),
+  component("overlays", "disclosure", "Accordion", "collapse"),
   component("overlays", "collapsible", "Collapsible"),
   component("data", "user-avatar", "UserAvatar"),
   component("data", "company-mark", "CompanyMark"),

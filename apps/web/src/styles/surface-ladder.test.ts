@@ -15,7 +15,7 @@ function block(selector: string) {
 }
 
 function tokens(dark: boolean) {
-  const declarations = `${block(":root")}\n${dark ? block("\\.dark") : ""}`;
+  const declarations = `${block(":root,\\s*\\.light")}\n${dark ? block("\\.dark") : ""}`;
   return Object.fromEntries(
     [...declarations.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]),
   );
