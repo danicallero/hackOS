@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { authClient } from "@/lib/auth-client";
 import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
@@ -130,7 +130,8 @@ export function ActiveDevices() {
     return (
       <LoadFailure
         title={t("couldNotLoadDevicesBecause", { reason: failureReason(loadError, t) })}
-        onRetry={canRetry(loadError) ? reload : undefined}
+        error={loadError}
+        onRetry={reload}
       />
     );
   if (!data) return null;

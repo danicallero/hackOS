@@ -422,12 +422,7 @@ export function ProjectGalleryScreen() {
               <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
             ) : null}
             {error && !closed ? (
-              <RequestFeedback
-                error={error}
-                onRetry={
-                  error instanceof ApiError && error.status === 403 ? undefined : () => void load()
-                }
-              />
+              <RequestFeedback error={error} onRetry={() => void load()} />
             ) : null}
             {closed || (!loading && !error && projects.length === 0) ? (
               <View style={{ alignItems: "center", gap: space.md, paddingHorizontal: space.xl }}>

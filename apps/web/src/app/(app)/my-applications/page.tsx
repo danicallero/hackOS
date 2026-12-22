@@ -44,7 +44,7 @@ export default function MyApplicationsPage() {
   const loading = (mine.loading && !mine.data) || (open.loading && !open.data);
   const [deleting, setDeleting] = useState(false);
   const [draftToDelete, setDraftToDelete] = useState<MyResponseSummary | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<unknown>(null);
 
   async function deleteDraft() {
     if (!draftToDelete || deleting) return;
@@ -55,7 +55,7 @@ export default function MyApplicationsPage() {
       mine.refetch();
       setDraftToDelete(null);
     } catch (error) {
-      setDeleteError(apiErrorText(error, t, t("couldNotDeleteApplicationDraft")));
+      setDeleteError(error);
     } finally {
       setDeleting(false);
     }
@@ -97,9 +97,10 @@ export default function MyApplicationsPage() {
         pending={deleting}
         onConfirm={() => void deleteDraft()}
       >
-        {deleteError && (
+        {Boolean(deleteError) && (
           <ContextualError
-            message={deleteError}
+            message={apiErrorText(deleteError, t, t("couldNotDeleteApplicationDraft"))}
+            error={deleteError}
             onRetry={deleting ? undefined : () => void deleteDraft()}
           />
         )}

@@ -305,7 +305,8 @@ function PersonalDetailsForm({
                     <FormLabel>{t("shirtSize")}</FormLabel>
                     {shirtSizeList.error ? (
                       <ContextualError
-                        message={t("couldNotLoadDictionary")}
+                        message={apiErrorText(shirtSizeList.error, t, t("couldNotLoadDictionary"))}
+                        error={shirtSizeList.error}
                         onRetry={shirtSizeList.reload}
                       />
                     ) : null}

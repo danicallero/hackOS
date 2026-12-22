@@ -9,6 +9,7 @@ import { errorText } from "@/lib/api-error-reason";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { isTransientError } from "@/lib/offline-error";
 import { clearAccountRemovalProgress } from "@/lib/removal-progress";
 import { cancelPendingAnonymization } from "@/lib/self-service";
 import type { Me } from "@/lib/types";
@@ -33,7 +34,7 @@ export function PendingRemovalScreen({
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signOutFailed, setSignOutFailed] = useState(false);
-  const [refreshFailure, setRefreshFailure] = useState(false);
+  const [refreshFailure, setRefreshFailure] = useState<unknown>(null);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
   const expiresAt = removal.expiresAt ? Date.parse(removal.expiresAt) : Number.NaN;
@@ -47,6 +48,7 @@ export function PendingRemovalScreen({
         : formatCountdown(secondsRemaining),
     [secondsRemaining, t],
   );
+  const refreshCause = refreshFailure ?? refreshError;
   const canCancel = removal.status === "pending_exit" && secondsRemaining !== 0;
 
   function returnToSignIn() {
@@ -60,11 +62,11 @@ export function PendingRemovalScreen({
     setRefreshing(true);
     try {
       await onRefresh();
-      setRefreshFailure(false);
-    } catch {
+      setRefreshFailure(null);
+    } catch (cause) {
       // Keep the pending-removal screen mounted and expose a retry action when
       // a transient profile refresh cannot confirm the latest server state.
-      setRefreshFailure(true);
+      setRefreshFailure(cause);
     } finally {
       refreshInFlight.current = false;
       setRefreshing(false);
@@ -198,13 +200,13 @@ export function PendingRemovalScreen({
             </Text>
           </PressableFeedback>
         ) : null}
-        {refreshError || refreshFailure ? (
+        {refreshCause ? (
           <AuthAlert
             testID="account-removal-refresh-error"
             message={t("accountRemovalRefreshError")}
           />
         ) : null}
-        {refreshError || refreshFailure ? (
+        {refreshCause && isTransientError(refreshCause) ? (
           <AuthButton
             label={t("retry")}
             onPress={() => void refresh()}

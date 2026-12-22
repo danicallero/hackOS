@@ -7,16 +7,18 @@ import type { EmptyArtKind } from "@/components/common/empty-art";
 import { StateColumn } from "@/components/common/state-column";
 import { Button } from "@/components/ui/button";
 import { useNavVisibility } from "@/hooks/use-nav-visibility";
+import { canRetry, type RetryProps } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { visibleNavGroups } from "@/lib/nav";
 import { routeParent } from "@/lib/route-parent";
 import { useSessionContext } from "@/lib/session";
 
 /** docs/ui-standard.md §3 States: `FullPageError` is only for failures outside the shell. */
-export function PageState({
+export function PageState<E = unknown>({
   title,
   description,
   back,
+  error,
   onRetry,
   action,
   art = "warning",
@@ -26,12 +28,11 @@ export function PageState({
   description?: string;
   /** Overrides the parent derived from the route, e.g. the tab a record was opened from. */
   back?: { href: string; label: string };
-  /** Only when trying again can change the outcome. */
-  onRetry?: () => void;
   action?: React.ReactNode;
   art?: EmptyArtKind;
   artVariant?: number;
-}) {
+} & RetryProps<E>) {
+  const retry = onRetry && canRetry(error) ? onRetry : undefined;
   const { t } = useLocale();
   const pathname = usePathname();
   const isVisible = useNavVisibility();
@@ -50,13 +51,13 @@ export function PageState({
         : { href: home, label: null });
   return (
     <StateColumn art={art} artVariant={artVariant} title={title} description={description}>
-      {onRetry && (
-        <Button type="button" onClick={onRetry}>
+      {retry && (
+        <Button type="button" onClick={retry}>
           {t("retry")}
         </Button>
       )}
       {parent && (
-        <Button asChild variant={onRetry || action ? "outline" : "default"}>
+        <Button asChild variant={retry || action ? "outline" : "default"}>
           <Link href={parent.href} data-back-link="">
             <ArrowLeftIcon aria-hidden="true" />
             {parent.label ? t("backToParent", { name: parent.label }) : t("backToHome")}

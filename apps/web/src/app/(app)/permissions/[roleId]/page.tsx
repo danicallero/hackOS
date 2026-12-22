@@ -43,7 +43,8 @@ function RoleRecord() {
     return (
       <PageState
         title={t("rolesTitle")}
-        description={data.loadError}
+        description={apiErrorText(data.loadError, t, t("couldNotLoadRoles"))}
+        error={data.loadError}
         onRetry={() => void data.load()}
       />
     );

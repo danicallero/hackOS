@@ -376,7 +376,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
   });
   const [passFieldVisibility, setPassFieldVisibility] = useState<PassFieldVisibility>({});
   const [dirty, setDirty] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
   const [runtimeDirty, setRuntimeDirty] = useState(false);
   const runtimeSave = useRef<(() => Promise<void>) | null>(null);
@@ -426,11 +426,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
       toast.success(t("saved"), { compactTitle: t("toastWalletSettings") });
     } catch (err) {
       setSaveState("error");
-      setSaveError(
-        err instanceof SyntaxError
-          ? t("walletInvalidOptions")
-          : apiErrorText(err, t, t("couldNotSaveEventSettings")),
-      );
+      setSaveError(err);
       toast.error(apiErrorText(err, t, t("couldNotSaveEventSettings")), t("toastWalletSettings"));
     } finally {
       setSubmitting(false);
@@ -553,7 +549,16 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
         pending={submitting}
         view={view}
       />
-      {saveError && <ContextualError message={saveError} onRetry={() => void handleSave()} />}
+      {Boolean(saveError) &&
+        (saveError instanceof SyntaxError ? (
+          <ContextualError message={t("walletInvalidOptions")} />
+        ) : (
+          <ContextualError
+            message={apiErrorText(saveError, t, t("couldNotSaveEventSettings"))}
+            error={saveError}
+            onRetry={() => void handleSave()}
+          />
+        ))}
       <form
         onSubmit={(event) => {
           event.preventDefault();

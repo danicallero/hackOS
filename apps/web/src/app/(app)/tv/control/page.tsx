@@ -75,7 +75,7 @@ export default function TvControlPage() {
   const [mode, setMode] = useState<TvControlMode>("live");
   const [liveConfig, setLiveConfig] = useState<LiveScreenConfig>(DEFAULT_LIVE_CONFIG);
   const [busy, setBusy] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [tvLanguage, setTvLanguageState] = useState<Language | null>(null);
   const [languageBusy, setLanguageBusy] = useState(false);
   const initializedRef = useRef(false);
@@ -98,11 +98,10 @@ export default function TvControlPage() {
           if (next.mode === "live") setLiveConfig(liveConfigFrom(next.payload));
         }
       } catch (err) {
-        const message = apiErrorText(err, t, t("couldNotLoadTvMode"));
         // Only a failed first load blocks the region. Read from the ref: depending on `current`
         // would change `load` and re-run its effect.
-        if (!initializedRef.current) setLoadError(message);
-        else toast.error(message, t("toastTvScreens"));
+        if (!initializedRef.current) setLoadError(err);
+        else toast.error(apiErrorText(err, t, t("couldNotLoadTvMode")), t("toastTvScreens"));
       }
     },
     [t],

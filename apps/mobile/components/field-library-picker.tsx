@@ -5,6 +5,7 @@ import { EmptyState, FloatingGlassButton, Separator } from "@/components/native-
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { apiFetch } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
+import { isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
 import { RowButton } from "./project-ui";
@@ -29,7 +30,9 @@ export function FieldLibraryPicker({
   const [items, setItems] = useState<{ id: number; name: string }[]>([]);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [proposeError, setProposeError] = useState<Error | null>(null);
+  const error = proposeError ?? loadError;
   const [loading, setLoading] = useState(Boolean(libraryId));
   const [retry, setRetry] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: retry explicitly repeats the catalog request.
@@ -43,10 +46,10 @@ export function FieldLibraryPicker({
       .then((data) => {
         if (controller.signal.aborted) return;
         setItems(data.items);
-        setError(false);
+        setLoadError(null);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
+      .catch((cause) => {
+        if (!controller.signal.aborted) setLoadError(cause as Error);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -59,7 +62,7 @@ export function FieldLibraryPicker({
   async function propose() {
     if (!libraryId || !query.trim() || busy) return;
     setBusy(true);
-    setError(false);
+    setProposeError(null);
     try {
       const item = await apiFetch<{ id: number; name: string }>(
         `/api/form-libraries/${libraryId}/proposals`,
@@ -72,8 +75,8 @@ export function FieldLibraryPicker({
       setItems((items) => [...items.filter((entry) => entry.id !== item.id), item]);
       onChange([...new Set([...value, item.name])]);
       setQuery("");
-    } catch {
-      setError(true);
+    } catch (cause) {
+      setProposeError(cause as Error);
     } finally {
       setBusy(false);
     }
@@ -155,9 +158,7 @@ export function FieldLibraryPicker({
             {!loading && !error && names.length === 0 ? (
               <EmptyState icon="magnifyingglass" title={t("scannerNoResults")} />
             ) : null}
-            {error ? (
-              <RequestFeedback error={new Error(t("requestError"))} message={t("requestError")} />
-            ) : null}
+            {error ? <RequestFeedback error={error} message={t("requestError")} /> : null}
             {names.length > 0 ? (
               <View
                 style={{
@@ -219,11 +220,11 @@ export function FieldLibraryPicker({
                   onPress={() => void propose()}
                 />
               )}
-            {error && (
+            {loadError && isTransientError(loadError) && (
               <RowButton
                 label={t("fieldLibraryRetry")}
                 onPress={() => {
-                  setError(false);
+                  setLoadError(null);
                   setRetry((value) => value + 1);
                 }}
               />

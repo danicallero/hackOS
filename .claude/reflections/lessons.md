@@ -466,7 +466,7 @@ Active devices showed a generic "Could not load your devices." with Retry for a 
 A failure states its reason. A deterministic error (4xx business, permission, validation) never offers Retry; only transient ones (network, 429, 5xx) do.
 
 ### Action
-Use `apiErrorText` for the message and pass `onRetry` only when the error is transient. Call API endpoints through `api` (not ad hoc clients that drop the reason) so `ApiError` carries status and `details.code`.
+Use `apiErrorText` for the message and pass the caught error, never its text or a new `Error`, beside `onRetry`: the shared components hide Retry unless it is transient. Call API endpoints through `api` (not ad hoc clients that drop the reason) so `ApiError` carries status and `details.code`.
 
 ### Validation
 A component test renders a 4xx failure and asserts the reason is visible with no Retry, and a 5xx failure that does offer Retry.

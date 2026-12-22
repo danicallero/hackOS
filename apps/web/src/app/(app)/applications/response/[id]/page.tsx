@@ -53,6 +53,7 @@ export default function ResponseRedirectPage() {
       <PageState
         title={t("couldNotLoadReview")}
         description={apiErrorText(error, t, t("couldNotLoadReview"))}
+        error={error}
         onRetry={reload}
       />
     );

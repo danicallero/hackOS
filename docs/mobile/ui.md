@@ -50,7 +50,9 @@ capsule with a short message and a trailing action. No connection is `OfflineNot
 "Offline mode", Reconnect), shown once per visible screen however many requests failed and
 also used by the scanners; a real server error is `ErrorNotice` (red, Retry). The action
 swaps in place between its label, a spinner (at least 500 ms) and a red cross, and survives
-the notice remounting on a repeated failure. `RequestFeedback` and `StaleDataBanner` are
+the notice remounting on a repeated failure. `RequestFeedback` takes the caught error and
+drops `onRetry` when a retry cannot help (R038), so never pass it a new `Error` with the
+text of another. `RequestFeedback` and `StaleDataBanner` are
 thin wrappers over it.
 Failure states follow one rule across Help desk, Schedule and Activities: a failed
 fetch never reads as an empty list (`useCachedApi` marks rendered data stale even

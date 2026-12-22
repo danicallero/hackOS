@@ -101,12 +101,14 @@ export function OverviewTab() {
       {canAccredit && accreditationError && (
         <ContextualError
           message={apiErrorText(accreditationError.cause, t, accreditationError.title)}
+          error={accreditationError.cause}
           onRetry={accreditationError.onRetry}
         />
       )}
       {canReadPresence && estimateError && (
         <ContextualError
           message={apiErrorText(estimateError.cause, t, estimateError.title)}
+          error={estimateError.cause}
           onRetry={estimateError.onRetry}
         />
       )}

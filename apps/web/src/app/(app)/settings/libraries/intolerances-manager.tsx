@@ -99,14 +99,11 @@ export function IntolerancesManager() {
   const {
     data,
     loading,
-    errorMessage: loadError,
+    error: loadError,
     stale,
+    staleError,
     refetch: load,
-  } = useLibraryList(
-    FOOD_INTOLERANCES_KEY,
-    (signal) => fetchFoodIntolerances(signal, "no-cache"),
-    "couldNotLoadDictionary",
-  );
+  } = useLibraryList(FOOD_INTOLERANCES_KEY, (signal) => fetchFoodIntolerances(signal, "no-cache"));
   const entries = data ?? [];
   // `null`: create; with id: edit; undefined: closed.
   const [editing, setEditing] = useState<Intolerance | null | undefined>(undefined);
@@ -201,7 +198,7 @@ export function IntolerancesManager() {
 
   return (
     <div className="space-y-4">
-      {stale && <StaleDataNotice onRetry={() => load()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => load()} />}
       <LibraryToolbar
         search={search}
         onSearchChange={setSearch}

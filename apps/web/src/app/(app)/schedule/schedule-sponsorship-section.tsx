@@ -32,10 +32,9 @@ export function useSlotAssignment(
   slotId: number | undefined,
   claim: { id: number; name: string } | null,
 ) {
-  const { t } = useLocale();
   const [companies, setCompanies] = useState<AssignmentCompany[] | null>(null);
   const [emptyContent, setEmptyContent] = useState<SlotContent | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [draft, setDraft] = useState<{ enterpriseId?: number | null; activityId?: number | null }>(
     {},
   );
@@ -49,9 +48,9 @@ export function useSlotAssignment(
       setEmptyContent(result.emptyContent ?? null);
       setError(null);
     } catch (err) {
-      setError(apiErrorText(err, t, t("couldNotLoadAssignment")));
+      setError(err);
     }
-  }, [slotId, t]);
+  }, [slotId]);
 
   useEffect(() => {
     void load();
@@ -176,8 +175,12 @@ export function SlotAssignment({
 
   return (
     <>
-      {assignment.error && (
-        <ContextualError message={assignment.error} onRetry={() => void assignment.reload()} />
+      {Boolean(assignment.error) && (
+        <ContextualError
+          message={apiErrorText(assignment.error, t, t("couldNotLoadAssignment"))}
+          error={assignment.error}
+          onRetry={() => void assignment.reload()}
+        />
       )}
       <RowGroup>
         <Row icon={BuildingsIcon} className="justify-between">

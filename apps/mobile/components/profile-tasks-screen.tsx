@@ -48,7 +48,7 @@ export default function ProfileTasksScreen() {
   // Set once the PATCH succeeds, so a retry after a failed PUT resends only the RSVP answers.
   const [dietarySaved, setDietarySaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<{ cause: Error; message: string } | null>(null);
   const meId = me?.id;
 
   // The sheet mounting is the prompt's one presentation for this session.
@@ -77,16 +77,16 @@ export default function ProfileTasksScreen() {
         try {
           await saveDietary(dietary);
           setDietarySaved(true);
-        } catch {
-          setSaveError(t("dietarySaveError"));
+        } catch (cause) {
+          setSaveError({ cause: cause as Error, message: t("dietarySaveError") });
           return;
         }
       }
       if (wantsRsvps && rsvps.data) {
         try {
           await rsvps.save();
-        } catch {
-          setSaveError(t("couldNotSaveRsvps"));
+        } catch (cause) {
+          setSaveError({ cause: cause as Error, message: t("couldNotSaveRsvps") });
           void rsvps.load();
           return;
         }
@@ -179,7 +179,11 @@ export default function ProfileTasksScreen() {
         ) : null}
 
         {saveError ? (
-          <RequestFeedback error={new Error(saveError)} onRetry={() => void save()} />
+          <RequestFeedback
+            error={saveError.cause}
+            message={saveError.message}
+            onRetry={() => void save()}
+          />
         ) : null}
       </ScrollView>
     </View>

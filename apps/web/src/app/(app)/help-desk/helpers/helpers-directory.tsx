@@ -191,7 +191,9 @@ export function HelpersDirectory({
           }}
           filters={filters}
         />
-        {helpers.stale ? <StaleDataNotice onRetry={helpers.refetch} /> : null}
+        {helpers.stale ? (
+          <StaleDataNotice error={helpers.staleError} onRetry={helpers.refetch} />
+        ) : null}
         <DataTable
           data={rows}
           columns={columns}

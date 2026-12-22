@@ -173,7 +173,7 @@ export function CityGlobe({
   const chart = useRef<EChartsType | null>(null);
   const [placed, setPlaced] = useState<PlacedCities | null>(null);
   const [ready, setReady] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const view = useRef<{ center: Center; zoom: number }>({ center: [0, 20], zoom: MIN_ZOOM });
   const [zoom, setZoom] = useState(MIN_ZOOM);
@@ -183,7 +183,7 @@ export function CityGlobe({
   // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is the retry trigger.
   useEffect(() => {
     let cancelled = false;
-    setLoadFailed(false);
+    setLoadError(null);
     Promise.all([loadCityIndex(), registerWorld()]).then(
       ([index]) => {
         if (cancelled) return;
@@ -193,7 +193,7 @@ export function CityGlobe({
         setPlaced(next);
         setReady(true);
       },
-      () => !cancelled && setLoadFailed(true),
+      (cause) => !cancelled && setLoadError(cause),
     );
     return () => {
       cancelled = true;
@@ -283,10 +283,14 @@ export function CityGlobe({
 
   return (
     <div className="@container min-w-0">
-      {loadFailed && (
-        <LoadFailure title={t("couldNotLoadStatistics")} onRetry={() => setAttempt((n) => n + 1)} />
+      {loadError !== null && (
+        <LoadFailure
+          title={t("couldNotLoadStatistics")}
+          error={loadError}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       )}
-      <div className={loadFailed ? "hidden" : "relative min-w-0"}>
+      <div className={loadError !== null ? "hidden" : "relative min-w-0"}>
         <div
           ref={element}
           role="img"

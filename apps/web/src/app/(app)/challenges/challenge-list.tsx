@@ -50,7 +50,7 @@ export function StaffChallengeList({
   const router = useRouter();
   const _isMobile = useIsMobile();
   const resource = challengesResource(true);
-  const { data, error, loading, stale, refetch } = useLiveQuery(
+  const { data, error, loading, stale, staleError, refetch } = useLiveQuery(
     (signal) => fetchListResource<{ challenges: Challenge[] }>(resource, signal),
     domainScope(SSE_TOPICS.SPONSORS),
     [EVENTS.DOMAIN_CHANGED],
@@ -140,7 +140,7 @@ export function StaffChallengeList({
   return (
     <>
       <PageHeader title={t("challenges")} primaryAction={create} secondaryActions={settings} />
-      {stale && <StaleDataNotice onRetry={() => refetch()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
       <div className="space-y-4">
         <ListToolbar
           search={{

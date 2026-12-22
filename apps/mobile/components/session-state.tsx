@@ -5,17 +5,20 @@ import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { AuthButton, AuthHeader, AuthScreen } from "@/components/auth-ui";
 import { forceLocalSignOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
+import { isTransientError } from "@/lib/offline-error";
 import { colors } from "@/theme/colors";
 import { type } from "@/theme/tokens";
 
 /** H4 */
 export function SessionState({
   loading,
+  error,
   offlineAvailable = false,
   onContinueOffline,
   onRetry,
 }: {
   loading: boolean;
+  error: Error | null;
   offlineAvailable?: boolean;
   onContinueOffline?: () => void;
   onRetry: () => void;
@@ -92,7 +95,7 @@ export function SessionState({
         description={t("sessionRecoveryDescription")}
       />
       <View style={{ gap: 12 }}>
-        <AuthButton label={t("retry")} onPress={onRetry} />
+        {isTransientError(error) ? <AuthButton label={t("retry")} onPress={onRetry} /> : null}
         {offlineAction}
         <Pressable
           accessibilityLabel={t("backToSignIn")}

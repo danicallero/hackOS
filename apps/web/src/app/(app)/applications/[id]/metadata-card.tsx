@@ -214,7 +214,11 @@ export function MetadataCard({
                           />
                         </FormControl>
                         {rolesError != null && (
-                          <ContextualError message={t("couldNotLoadRoles")} onRetry={reloadRoles} />
+                          <ContextualError
+                            message={apiErrorText(rolesError, t, t("couldNotLoadRoles"))}
+                            error={rolesError}
+                            onRetry={reloadRoles}
+                          />
                         )}
                         {form.has_confirmed_responses && (
                           <Alert>

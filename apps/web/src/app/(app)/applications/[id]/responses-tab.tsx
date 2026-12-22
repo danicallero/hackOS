@@ -244,6 +244,7 @@ export function ResponsesTab({
     error,
     loading,
     stale,
+    staleError,
     refetch: refetchPage,
   } = useLiveQuery(
     (signal) => listResponsePage(id, query, pageOffset, signal),
@@ -843,7 +844,7 @@ export function ResponsesTab({
           </Button>
         </Alert>
       )}
-      {stale && <StaleDataNotice onRetry={() => refetch()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => refetch()} />}
 
       {canDecide && selectedIds.size > 0 && (
         <div className="flex flex-wrap items-center gap-2 rounded-surface bg-secondary px-3 py-1.5">

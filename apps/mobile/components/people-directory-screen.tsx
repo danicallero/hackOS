@@ -57,7 +57,7 @@ import type { ScannerPerson } from "@/lib/scanner-types";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
-import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
+import { isSyncConflict, retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, space, type } from "@/theme";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -590,7 +590,7 @@ export function PeopleDirectoryScreen({
             ) : null}
             {syncError && isSyncConflict(syncError) ? (
               <RequestFeedback
-                error={new Error(syncError.message)}
+                error={retriableSyncFailure(syncError)}
                 message={t("scannerSyncRejected")}
                 onRetry={() => void sync.sync()}
               />
@@ -606,7 +606,7 @@ export function PeopleDirectoryScreen({
           <RequestFeedback loading />
         ) : (loadError || (syncError && isSyncConflict(syncError))) && directory.length === 0 ? (
           <RequestFeedback
-            error={loadError ?? new Error(syncError?.message)}
+            error={loadError ?? (syncError && retriableSyncFailure(syncError))}
             message={t("requestError")}
             onRetry={() => void onRefresh()}
           />

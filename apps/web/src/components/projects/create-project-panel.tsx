@@ -130,6 +130,7 @@ export function CreateProjectPanel({
       setBusy(false);
     }
   }
+  const loadError = definition.error ?? challenges.error ?? existing.error;
   return (
     <SidePanelEditor
       open={open}
@@ -158,23 +159,19 @@ export function CreateProjectPanel({
         </>
       }
     >
-      {Boolean(error || definition.error || challenges.error || existing.error) && (
+      {error ? (
+        <ContextualError message={error} />
+      ) : loadError ? (
         <ContextualError
-          message={
-            error ??
-            apiErrorText(
-              definition.error ?? challenges.error ?? existing.error,
-              t,
-              t("couldNotLoadProjects"),
-            )
-          }
+          message={apiErrorText(loadError, t, t("couldNotLoadProjects"))}
+          error={loadError}
           onRetry={() => {
             definition.reload();
             challenges.reload();
             existing.reload();
           }}
         />
-      )}
+      ) : null}
       <form
         id="staff-create-project"
         onSubmit={create}

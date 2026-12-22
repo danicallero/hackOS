@@ -226,6 +226,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
           {album.error ? (
             <ContextualError
               message={apiErrorText(album.error, t, t("diaryCompaniesCouldNotLoad"))}
+              error={album.error}
               onRetry={album.reload}
             />
           ) : null}

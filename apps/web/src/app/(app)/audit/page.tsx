@@ -249,6 +249,7 @@ export default function AuditPage() {
       {vocabularyError != null && (
         <ContextualError
           message={apiErrorText(vocabularyError, t, t("couldNotLoadAuditLog"))}
+          error={vocabularyError}
           onRetry={reloadVocabulary}
         />
       )}

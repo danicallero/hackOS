@@ -150,6 +150,7 @@ export function NextStepsSection({
       {next.error ? (
         <ContextualError
           message={apiErrorText(next.error, t, t("homeCouldNotLoadPending"))}
+          error={next.error}
           onRetry={next.retry}
         />
       ) : null}

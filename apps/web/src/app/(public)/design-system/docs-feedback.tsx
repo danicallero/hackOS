@@ -170,10 +170,13 @@ export const STALE_DATA_DOC: ComponentDoc = {
   accessibility: "dsDocStaleDataA11y",
   preview: (
     <Preview>
-      <StaleDataNotice inline onRetry={() => {}} />
+      <StaleDataNotice inline error={null} onRetry={() => {}} />
     </Preview>
   ),
-  props: [requiredProp("onRetry", "() => void", "dsPropStaleDataRetry")],
+  props: [
+    requiredProp("error", "unknown", "dsPropRetryError"),
+    requiredProp("onRetry", "() => void", "dsPropStaleDataRetry"),
+  ],
   guidelines: [textGuideline("dsDocStaleDataDo1", "dsDocStaleDataDont1")],
   related: ["alert", "skeleton"],
 };

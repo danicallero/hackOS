@@ -62,6 +62,7 @@ export function ScheduleNowSection({
     return (
       <ContextualError
         message={apiErrorText(schedule.error, t, t("couldNotLoadSchedule"))}
+        error={schedule.error}
         onRetry={() => schedule.refetch()}
       />
     );

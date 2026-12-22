@@ -41,14 +41,14 @@ export function CategoryManager() {
   const {
     data,
     loading,
-    errorMessage: error,
+    error,
     stale,
+    staleError,
     refetch: load,
   } = useLibraryList(
     RESOURCE_KEY,
     async (signal) =>
       (await api.get<{ topics: Area[] }>("/api/helpdesk/topics/manage", { signal })).topics,
-    "couldNotLoadCategories",
   );
   const all = data ?? [];
   const entries = useMemo(() => {
@@ -128,7 +128,7 @@ export function CategoryManager() {
   ];
   return (
     <div className="space-y-4">
-      {stale && <StaleDataNotice onRetry={() => load()} />}
+      {stale && <StaleDataNotice error={staleError} onRetry={() => load()} />}
       <LibraryToolbar
         search={search}
         onSearchChange={setSearch}

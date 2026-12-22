@@ -96,7 +96,7 @@ export function ProjectEditor({
   const [busy, setBusy] = useState(false);
   const [justSubmitted, setJustSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [nameError, setNameError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<unknown>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   async function submit() {
     const errors: Record<string, string> = {};
@@ -230,7 +230,7 @@ export function ProjectEditor({
       setName(next);
     } catch (cause) {
       // The edit stays dirty (guarded) so it is not silently lost; blurring again retries.
-      setNameError(apiErrorText(cause, t, t("couldNotSaveProject")));
+      setNameError(cause);
     } finally {
       setBusy(false);
     }
@@ -443,7 +443,11 @@ export function ProjectEditor({
             ]}
           >
             {draft.error && (
-              <ContextualError message={draft.error} onRetry={() => void draft.save()} />
+              <ContextualError
+                message={draft.error.message}
+                error={draft.error.cause}
+                onRetry={() => void draft.save()}
+              />
             )}
             {error && <ContextualError message={error} />}
             {project.canEdit && (
@@ -461,8 +465,12 @@ export function ProjectEditor({
                   }}
                   onBlur={() => void saveName()}
                 />
-                {nameError && (
-                  <ContextualError message={nameError} onRetry={() => void saveName()} />
+                {Boolean(nameError) && (
+                  <ContextualError
+                    message={apiErrorText(nameError, t, t("couldNotSaveProject"))}
+                    error={nameError}
+                    onRetry={() => void saveName()}
+                  />
                 )}
               </div>
             )}

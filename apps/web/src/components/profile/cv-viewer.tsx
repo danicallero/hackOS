@@ -10,6 +10,7 @@ import { dialogIconButtonClass, Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/lib/api";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 
@@ -17,7 +18,7 @@ type CvState =
   | { status: "loading" }
   | { status: "ready"; url: string; filename: string }
   | { status: "missing" }
-  | { status: "error" };
+  | { status: "error"; cause: unknown };
 
 /**
  * The file name from a `content-disposition` header: the RFC 5987
@@ -64,7 +65,7 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
           return;
         }
         if (!res.ok) {
-          setState({ status: "error" });
+          setState({ status: "error", cause: new ApiError(res.status, "cv_unavailable", "") });
           return;
         }
         const raw = await res.blob();
@@ -78,8 +79,8 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
           url,
           filename: dispositionFilename(res.headers.get("content-disposition")) ?? "CV.pdf",
         });
-      } catch {
-        if (!controller.signal.aborted) setState({ status: "error" });
+      } catch (cause) {
+        if (!controller.signal.aborted) setState({ status: "error", cause });
       }
     })();
     return () => {
@@ -205,6 +206,7 @@ export function CvViewer({
           <LoadFailure
             className="flex-1"
             title={t("couldNotLoadCv")}
+            error={state.cause}
             onRetry={() => setAttempt((value) => value + 1)}
           />
         )}

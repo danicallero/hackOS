@@ -113,7 +113,7 @@ export default function LogisticsStatsPage() {
   const [scopesLoaded, setScopesLoaded] = useState(false);
   const [applicationStats, setApplicationStats] = useState<ApplicationStats | null>(null);
   const [beforeLoading, setBeforeLoading] = useState(false);
-  const [beforeError, setBeforeError] = useState<string | null>(null);
+  const [beforeError, setBeforeError] = useState<unknown>(null);
   const beforeRequest = useRef(0);
   const [editMode, setEditMode] = useState(false);
   const [hours, setHours] = useState<PresenceHours[]>([]);
@@ -159,9 +159,9 @@ export default function LogisticsStatsPage() {
         });
         setScopesLoaded(true);
       })
-      .catch((error) => setBeforeError(errorMessage(error, t, t("couldNotLoadStatistics"))))
+      .catch((error) => setBeforeError(error))
       .finally(() => setScopesLoading(false));
-  }, [canStats, setSelectedScopeKeys, t]);
+  }, [canStats, setSelectedScopeKeys]);
 
   const selectedScopes = useMemo(
     () => scopes.filter((scope) => activeScopeFilters.includes(scope.key)),
@@ -201,20 +201,12 @@ export default function LogisticsStatsPage() {
         });
         if (requestId === beforeRequest.current) setApplicationStats(next);
       } catch (error) {
-        if (requestId === beforeRequest.current)
-          setBeforeError(errorMessage(error, t, t("couldNotLoadStatistics")));
+        if (requestId === beforeRequest.current) setBeforeError(error);
       } finally {
         if (requestId === beforeRequest.current) setBeforeLoading(false);
       }
     },
-    [
-      activeParticipantStatusFilters,
-      activePhase,
-      activeScopeFilters,
-      scopesLoaded,
-      selectedScopes,
-      t,
-    ],
+    [activeParticipantStatusFilters, activePhase, activeScopeFilters, scopesLoaded, selectedScopes],
   );
 
   useEffect(() => {
@@ -368,7 +360,7 @@ function BeforePanel({
   layoutKey: string;
   stats: ApplicationStats | null;
   loading: boolean;
-  error: string | null;
+  error: unknown;
   editMode: boolean;
   onRetry: () => void;
 }) {

@@ -43,7 +43,6 @@ import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
-import { isTransientError } from "@/lib/offline-error";
 import {
   type PersonSeed,
   personSeed,
@@ -339,19 +338,13 @@ export function PersonProfileScreen({
   const content = (
     <View style={{ gap: space.lg, ...readable.content }}>
       {loadError && state.status === "ready" ? (
-        <RequestFeedback
-          error={loadError}
-          onRetry={isTransientError(loadError) ? () => load() : undefined}
-        />
+        <RequestFeedback error={loadError} onRetry={() => load()} />
       ) : null}
       {state.status === "missing" ? (
         <ScreenState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
       ) : !shown ? (
         state.status === "error" ? (
-          <RequestFeedback
-            error={state.error}
-            onRetry={isTransientError(state.error) ? () => load() : undefined}
-          />
+          <RequestFeedback error={state.error} onRetry={() => load()} />
         ) : (
           // Opened without a list behind it (a deep link): the page's shape, not a spinner.
           <SkeletonGroup testID="person-profile-skeleton">
@@ -369,7 +362,7 @@ export function PersonProfileScreen({
                 <RequestFeedback
                   error={state.error}
                   message={t("profileRestError")}
-                  onRetry={isTransientError(state.error) ? () => load() : undefined}
+                  onRetry={() => load()}
                 />
               ) : (
                 <SkeletonGroup testID="person-profile-skeleton">

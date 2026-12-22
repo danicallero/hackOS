@@ -32,7 +32,6 @@ import { formatEventTime } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { subscribeToCategory } from "@/lib/notification-events";
-import { isTransientError } from "@/lib/offline-error";
 import {
   type NativeProject,
   type ProjectInvite,
@@ -323,12 +322,7 @@ export function MyProjectsScreen() {
         }}
       >
         <StaleDataBanner updatedAt={staleSince} />
-        {error ? (
-          <RequestFeedback
-            error={error}
-            onRetry={isTransientError(error) ? () => void load() : undefined}
-          />
-        ) : null}
+        {error ? <RequestFeedback error={error} onRetry={() => void load()} /> : null}
         {projects === null && !error ? <ProjectRowsSkeleton /> : null}
         {invites.length > 0 ? (
           <RowList>

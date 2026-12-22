@@ -39,7 +39,7 @@ import type {
 } from "@/lib/scanner-types";
 import { canViewStaffStatistics, isOperator } from "@/lib/tabs";
 import { useQueueTransitionHaptics } from "@/lib/use-queue-haptics";
-import { useScannerSync } from "@/lib/use-scanner";
+import { retriableSyncFailure, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -187,7 +187,7 @@ export default function SyncQueueScreen() {
       ) : null}
       {syncError ? (
         <RequestFeedback
-          error={new Error(syncError.message)}
+          error={retriableSyncFailure(syncError)}
           message={t("scannerSyncRejected")}
           onRetry={() => void sync.sync()}
         />

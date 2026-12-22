@@ -12,6 +12,7 @@ import {
 import Image from "next/image";
 import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { TranslateButton } from "@/components/common/translation-review";
 import { MultilingualInput } from "@/components/forms/questionnaire-builder";
@@ -412,10 +413,7 @@ export function WalletRuntimeEditor({
   }
   if (loadError && !settings)
     return (
-      <div role="alert" className="space-y-3">
-        <p>{apiErrorText(loadError, t, t("couldNotLoadEventSettings"))}</p>
-        <Button onClick={reload}>{t("retry")}</Button>
-      </div>
+      <LoadFailure title={t("couldNotLoadEventSettings")} error={loadError} onRetry={reload} />
     );
   if (!settings) return <p role="status">{t("loading")}</p>;
   return (

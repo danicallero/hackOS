@@ -163,7 +163,8 @@ export function UniversityPicker({
       onQueryChange={setQuery}
       loading={loading}
       loadingText={t("loading")}
-      error={searchError ? t("couldNotLoadUniversities") : null}
+      error={searchError ? apiErrorText(searchError, t, t("couldNotLoadUniversities")) : null}
+      errorCause={searchError}
       onRetry={retrySearch}
       empty={t("typeToSearchUniversities")}
       disabled={disabled}

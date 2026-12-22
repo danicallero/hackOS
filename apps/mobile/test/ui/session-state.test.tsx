@@ -54,6 +54,7 @@ jest.mock("@/theme/colors", () => ({
 }));
 
 import { SessionState } from "@/components/session-state";
+import { ApiError } from "@/lib/api";
 import { forceLocalSignOut } from "@/lib/auth-client";
 import { renderMobile } from "./render";
 
@@ -63,7 +64,9 @@ describe("session recovery sign-out fallback", () => {
   });
 
   it("offers one local escape to sign in when session restoration fails", async () => {
-    await renderMobile(<SessionState loading={false} onRetry={jest.fn()} />);
+    await renderMobile(
+      <SessionState loading={false} error={new TypeError("offline")} onRetry={jest.fn()} />,
+    );
 
     expect(screen.getByRole("link", { name: "Back to sign in" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
@@ -73,12 +76,21 @@ describe("session recovery sign-out fallback", () => {
     expect(mockReplace).toHaveBeenCalledWith("/(auth)/sign-in");
   });
 
+  it("keeps the way back to sign in when a refusal hides Retry (H4)", async () => {
+    await renderMobile(
+      <SessionState loading={false} error={new ApiError("", 403)} onRetry={jest.fn()} />,
+    );
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toBeTruthy();
+  });
+
   it("offers offline entry only after the recovery grace period", async () => {
     jest.useFakeTimers();
     const onContinueOffline = jest.fn();
     await renderMobile(
       <SessionState
         loading
+        error={null}
         offlineAvailable
         onContinueOffline={onContinueOffline}
         onRetry={jest.fn()}

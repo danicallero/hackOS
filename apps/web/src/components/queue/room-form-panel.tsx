@@ -56,7 +56,7 @@ export function RoomFormPanel({
   room: Room | null;
   assignments: RoomAssignments | null;
   enterprises: EnterpriseSummary[];
-  detailsError: string | null;
+  detailsError: unknown;
   onRetryDetails: () => void;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
