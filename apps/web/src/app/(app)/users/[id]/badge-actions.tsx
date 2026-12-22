@@ -170,8 +170,8 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
         <AlertModal
           open={dialog === "remove"}
           onOpenChange={(next) => !next && setDialog(null)}
-          title={t("removeBadge")}
-          description={t("removeBadgeConfirm", { badge: person.currentBadge ?? "" })}
+          title={t("removeBadgeQuestion", { badge: person.currentBadge ?? "" })}
+          description={t("removeBadgeConfirm")}
           cancelLabel={t("cancel")}
           confirmLabel={t("removeBadge")}
           destructive

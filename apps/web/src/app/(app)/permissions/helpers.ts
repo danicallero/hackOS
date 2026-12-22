@@ -1,6 +1,6 @@
 import { ALL_TRIGGER_EVENTS, TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
 import type { MessageKey, Translate } from "@/lib/i18n";
-import type { RoleGrantRule, RoleTemplate, UserListItem } from "@/lib/types";
+import type { RoleGrantRule, RoleSummary, RoleTemplate, UserListItem } from "@/lib/types";
 
 export { ALL_TRIGGER_EVENTS };
 
@@ -15,6 +15,13 @@ const TRIGGER_EVENT_LABEL_KEYS: Record<string, MessageKey> = {
 export function triggerEventLabel(event: string, t: Translate): string {
   const key = TRIGGER_EVENT_LABEL_KEYS[event];
   return key ? t(key) : event;
+}
+
+/** H8, H28: restoring a role returns its members, but Wallet passes voided meanwhile stay void. */
+export function deletingRoleIsReversible(
+  role: Pick<RoleSummary, "eventAccess" | "memberIds">,
+): boolean {
+  return !role.eventAccess || role.memberIds.length === 0;
 }
 
 /** H8: `sourceRoleId` triggers have no registry entry because the role is the parameter. */

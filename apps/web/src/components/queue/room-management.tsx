@@ -265,8 +265,8 @@ export function RoomManagement({
         onOpenChange={(open) => {
           if (!open) setRoomToDelete(null);
         }}
-        title={t("deleteRoom")}
-        description={t("deleteRoomDesc", { room: roomToDelete?.name ?? "" })}
+        title={t("deleteRoomQuestion", { room: roomToDelete?.name ?? "" })}
+        description={t("deleteRoomDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteRoom")}
         destructive

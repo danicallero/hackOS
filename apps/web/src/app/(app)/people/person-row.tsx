@@ -65,19 +65,11 @@ export function Challenges({
   );
 }
 
-function NoteLine({ note }: { note: string }) {
-  return (
-    <p className="text-muted-foreground line-clamp-2 text-sm whitespace-pre-line wrap-break-word">
-      {note}
-    </p>
-  );
-}
-
 export interface PersonRowModel {
   key: string;
   /** null for a saved person who no longer shares a profile. */
   person: DirectoryEntry | null;
-  note: string | null;
+  note: React.ReactNode;
   actions: React.ReactNode;
 }
 
@@ -105,11 +97,7 @@ export function personColumns<R extends PersonRowModel>(
       cell: (row) => (
         <div className="min-w-0 space-y-1">
           {row.person ? <Person entry={row.person} /> : <Unavailable t={t} />}
-          {row.note && (
-            <div className="pl-13">
-              <NoteLine note={row.note} />
-            </div>
-          )}
+          {row.note && <div className="pl-13">{row.note}</div>}
         </div>
       ),
     },
@@ -204,7 +192,7 @@ export function PersonMobileRow({
               <span className="min-w-0 wrap-break-word">{person.locationNote}</span>
             </p>
           )}
-          {row.note && <NoteLine note={row.note} />}
+          {row.note}
         </div>
       )}
     </div>

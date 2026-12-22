@@ -10,6 +10,7 @@ import { useLocale } from "@/lib/i18n";
 import { rolesApi } from "@/lib/roles-api";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { deletingRoleIsReversible } from "../helpers";
 import { RoleEditor } from "../role-editor";
 import { useRoles } from "../use-roles";
 
@@ -27,6 +28,15 @@ function RoleRecord() {
   const roleId = Number(useParams<{ roleId: string }>().roleId);
   const data = useRoles();
   const role = data.roles.find((r) => r.id === roleId);
+
+  async function restore(id: number) {
+    try {
+      await rolesApi.restore(id);
+      toast.success(t("roleRestored"), { compactTitle: t("toastRestoreRole") });
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("couldNotRestoreRole")), t("toastRestoreRole"));
+    }
+  }
 
   if (data.loading) return <SkeletonRecord />;
   if (data.loadError)
@@ -53,7 +63,13 @@ function RoleRecord() {
       onDelete={async () => {
         try {
           await data.remove(role.id);
-          toast.success(t("roleDeleted"), { compactTitle: t("deleteRole") });
+          toast.success(t("roleDeleted", { name: role.name }), {
+            compactTitle: t("deleteRole"),
+            ...(deletingRoleIsReversible(role) && {
+              duration: 6_000,
+              action: { label: t("undo"), onClick: () => void restore(role.id) },
+            }),
+          });
           router.push("/permissions");
         } catch (err) {
           toast.error(apiErrorText(err, t, t("couldNotDeleteRole")), t("deleteRole"));

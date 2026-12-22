@@ -654,7 +654,7 @@ export function ReviewForm({
       <AlertModal
         open={confirmingSubmit}
         onOpenChange={setConfirmingSubmit}
-        title={t(missing.length > 0 ? "submitIncompleteReview" : "submitReview")}
+        title={t(missing.length > 0 ? "submitIncompleteReviewQuestion" : "submitReviewQuestion")}
         description={[
           notStarted && t("submitReviewNotStarted"),
           endsTurn && t("submitReviewEndsTurn"),

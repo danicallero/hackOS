@@ -376,31 +376,27 @@ export function ProjectEditor({
       <AlertModal
         open={leaveOpen}
         onOpenChange={setLeaveOpen}
-        title={t("leaveProjectTitle")}
+        title={t("leaveProjectTitle", { name: project.name })}
         destructive
         description={t("leaveProjectDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("leaveProjectCta")}
         pending={busy}
         onConfirm={() => void leave()}
-      >
-        <p className="wrap-anywhere type-label">{project.name}</p>
-      </AlertModal>
+      />
       <AlertModal
         open={removeUser !== null}
         onOpenChange={(open) => !open && setRemoveUser(null)}
-        title={t("toastRemoveMember")}
-        description={t("leaveProjectDesc")}
+        title={t("removeProjectMemberTitle", {
+          name: members.find((member) => member.userId === removeUser)?.name ?? "",
+        })}
+        description={t("removeProjectMemberDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("remove")}
         destructive
         pending={busy}
         onConfirm={() => void changeMember(removeUser!)}
-      >
-        <p className="wrap-anywhere type-label">
-          {members.find((member) => member.userId === removeUser)?.name}
-        </p>
-      </AlertModal>
+      />
       {editing ? (
         <PageLayout>
           {header}

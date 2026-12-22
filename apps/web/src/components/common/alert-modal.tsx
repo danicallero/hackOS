@@ -46,6 +46,11 @@ export function AlertModal({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isOpen = open ?? uncontrolledOpen;
   const setOpen = onOpenChange ?? setUncontrolledOpen;
+  // The caller clears its subject to close; the title must keep naming it while the dialog leaves.
+  const [shown, setShown] = useState({ title, description });
+  if (isOpen && (shown.title !== title || shown.description !== description)) {
+    setShown({ title, description });
+  }
   function changeOpen(next: boolean) {
     if (!next && pending) return;
     setOpen(next);
@@ -93,10 +98,10 @@ export function AlertModal({
           <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-6 [&>*]:min-w-0">
             <div className="space-y-2">
               <AlertDialog.Title className="type-section-title text-balance">
-                {title}
+                {shown.title}
               </AlertDialog.Title>
               <AlertDialog.Description className="text-muted-foreground text-pretty text-sm wrap-anywhere">
-                {description}
+                {shown.description}
               </AlertDialog.Description>
             </div>
             {children}

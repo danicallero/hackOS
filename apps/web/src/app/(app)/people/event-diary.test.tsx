@@ -279,13 +279,17 @@ describe("EventDiary (#935)", () => {
     await act(async () => user.click(button("openMenuAria: Ana P.")!));
     await act(async () => user.click(menuItem("diaryAddNote")));
     expect(navigation.push).not.toHaveBeenCalled();
-    const textarea = document.querySelector<HTMLTextAreaElement>("#diary-note")!;
+    const textarea = document.querySelector<HTMLTextAreaElement>("#diary-note-1")!;
     expect(textarea.maxLength).toBe(500);
     await act(async () => user.type(textarea, "Met at lunch"));
-    const saveButton = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "save",
-    )!;
-    await act(async () => user.click(saveButton));
+    // A click elsewhere, or a search that no longer matches, keeps what is being written.
+    await act(async () => user.click(document.body));
+    const search = container.querySelector<HTMLInputElement>("#diary-search")!;
+    await act(async () => user.type(search, "zzz"));
+    expect(textarea.isConnected).toBe(true);
+    expect(textarea.value).toBe("Met at lunch");
+    await act(async () => user.clear(search));
+    await act(async () => user.click(button("save")!));
     expect(patch).toHaveBeenCalledWith("/api/me/diary/1", { note: "Met at lunch" });
     expect(table().textContent).toContain("Met at lunch");
     expect(env.toastSuccess).toHaveBeenCalledWith("diaryNoteSaved", {

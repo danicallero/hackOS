@@ -248,6 +248,9 @@ requires it beside every `SplitView`.
   navigation, never on/off.
 
 **Overlays.**
+- One field, or picking one item to add, needs no overlay. A text value edits in
+  its row with `InlineTextForm` (contact note, stand tag label), and a picker
+  opens inside its section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
   list.
 - `Modal` `sm`/`md` (384 / 512 px) for a short decision; `lg`/`xl` (672 / 896) only for the review tools in `docs/design-web.md`.
@@ -295,9 +298,10 @@ requires it beside every `SplitView`.
 | Action | Pattern |
 | --- | --- |
 | Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
-| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: question naming the object, consequence line, destructive button repeating the verb |
+| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, destructive button repeating the verb (`alert-modal-titles.test.ts` checks the question) |
 | Single setting | Switch, applies at once, inline "Saved" |
 | Multi-field form | Explicit Save in `FormActions` (status leading, Save last), dirty guard |
+| Reversible for some records only (deleting a role whose members would lose their Wallet passes) | Undo where the API restores everything, `AlertModal` for the rest |
 | Critical mutation | Button locks while in flight, idempotency key |
 
 One primary button per view and per dialog footer. Destructive styling only

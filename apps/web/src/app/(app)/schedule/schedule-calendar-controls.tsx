@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { useEffect, useId, useState } from "react";
+import { DateTimeInput } from "@/components/common/datetime-input";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -46,6 +48,38 @@ export function ScheduleViewSwitch({
         { value: "calendar", label: t("scheduleCalendar") },
       ]}
     />
+  );
+}
+/** On a phone it is a button over the native date field, to share the row with the view switch. */
+export function ScheduleAddDay({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useLocale();
+  const id = useId();
+  return (
+    <div className="relative flex h-control shrink-0 items-center gap-2 rounded-control max-sm:border max-sm:px-3 max-sm:has-focus-visible:ring-[3px] max-sm:has-focus-visible:ring-ring/50">
+      <PlusIcon aria-hidden="true" className="size-4 sm:hidden" />
+      <label htmlFor={id} className="type-label whitespace-nowrap">
+        {t("scheduleCalendarAddDay")}
+      </label>
+      <div className="max-sm:absolute max-sm:inset-0 max-sm:opacity-0">
+        <DateTimeInput
+          id={id}
+          type="date"
+          clearable={false}
+          className="w-auto max-sm:w-full"
+          value={value}
+          onChange={onChange}
+          onClick={(event) => {
+            if (window.matchMedia("(width < 40rem)").matches) event.currentTarget.showPicker?.();
+          }}
+        />
+      </div>
+    </div>
   );
 }
 export function ScheduleCreateModal({

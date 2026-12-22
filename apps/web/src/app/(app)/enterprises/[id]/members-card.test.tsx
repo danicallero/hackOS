@@ -31,6 +31,12 @@ const bo = { userId: 2, name: "Bo", surname: null, email: "bo@example.com", exte
 let root: Root;
 let node: HTMLDivElement;
 beforeEach(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+  HTMLElement.prototype.scrollIntoView ??= () => undefined;
   people = [ana, bo];
   vi.mocked(api.delete).mockReset();
   node = document.createElement("div");
@@ -100,6 +106,27 @@ describe("company members (H43, H46)", () => {
     expect(document.querySelector("[role=dialog]")).toBeNull();
     await click(toggle);
     expect(node.textContent).not.toContain("createLink");
+  });
+
+  it("adds a member from the section and stays open for the next one", async () => {
+    vi.mocked(api.get).mockResolvedValue({
+      users: [{ id: 9, name: "Cy", surname: null, email: "cy@example.com" }],
+    });
+    vi.mocked(api.post).mockResolvedValue({});
+    await render(true);
+    const toggle = [...node.querySelectorAll("button")].find(
+      (b) => b.textContent === "addMemberLabel",
+    )!;
+    await click(toggle);
+    const form = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    const add = [...form.querySelectorAll("button")].find((b) => b.textContent === "addAction")!;
+    expect(add.disabled).toBe(true);
+    await click(form.querySelector<HTMLButtonElement>("[role=combobox]")!);
+    await vi.waitFor(() => expect(document.querySelector("[role=option]")).not.toBeNull());
+    await act(async () => userEvent.setup().click(document.querySelector("[role=option]")!));
+    await click(add);
+    expect(api.post).toHaveBeenCalledWith("/api/enterprises/7/members", { userId: 9 });
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
   });
 
   it("stops a representative creating links at the limit", async () => {

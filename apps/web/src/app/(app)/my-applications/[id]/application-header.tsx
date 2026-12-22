@@ -121,8 +121,8 @@ export function ApplicationHeader({
       <AlertModal
         open={open}
         onOpenChange={setOpen}
-        title={t("discardApplicationDraft")}
-        description={t("deleteApplicationDraftDescription", { name: title })}
+        title={t("deleteApplicationDraftQuestion", { name: title })}
+        description={t("deleteApplicationDraftDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("discardApplicationDraft")}
         destructive

@@ -162,8 +162,8 @@ export function CategoryManager() {
       <AlertModal
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
-        title={t("deleteCategoryTitle")}
-        description={deleting ? t("deleteCategoryDesc", { name: deleting.name }) : ""}
+        title={t("deleteCategoryTitle", { name: deleting?.name ?? "" })}
+        description={t("deleteCategoryDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteAction")}
         destructive
@@ -178,8 +178,8 @@ export function CategoryManager() {
             setTarget("");
           }
         }}
-        title={t("mergeCategory")}
-        description={merging ? t("mergeCategoryDesc", { name: merging.name }) : ""}
+        title={t("mergeCategoryQuestion", { name: merging?.name ?? "" })}
+        description={t("mergeCategoryDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("mergeCategory")}
         destructive

@@ -167,10 +167,10 @@ Badges, meters and charts all take a `tone`. Never hardcode a hex.
 ## Sortable builders
 
 The form and judging builders share `common/builder-row.tsx`: `BuilderList`
-frames the questions that belong together, `BuilderRow` is a closed question,
-`BuilderEditorHeader` replaces it in place when it opens and `BuilderRowMenu`
-holds move, duplicate and remove. Open and close through `toggleInPlace`, which
-keeps the row under the pointer and moves the focus.
+frames the questions that belong together, `BuilderRow` is a question's
+row, open or closed, and `BuilderRowMenu` holds move, duplicate and remove. Open
+and close through `toggleInPlace`, which keeps the row under the pointer and moves
+the focus. Dragging an open question closes it first (`closeForDrag`).
 
 - Drag previews use `SortableOverlay`, never dnd-kit's `DragOverlay`: it hangs
   from the body, so an animating ancestor cannot offset it and pick the wrong

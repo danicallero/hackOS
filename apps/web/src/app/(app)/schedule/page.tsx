@@ -5,6 +5,7 @@
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
@@ -44,6 +45,7 @@ import { ProgrammeView } from "./programme-views";
 import { ActivityRow } from "./schedule-activity-row";
 import { ScheduleCalendar } from "./schedule-calendar";
 import {
+  ScheduleAddDay,
   ScheduleCreateModal,
   ScheduleViewSwitch,
   useScheduleView,
@@ -110,6 +112,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     null,
   );
   const [view, chooseView] = useScheduleView();
+  const [extraDay, setExtraDay] = useState("");
   const [editingItem, setEditingItem] = useState<PublicScheduleItem | null>(null);
   const [duplicatingItem, setDuplicatingItem] = useState<PublicScheduleItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<PublicScheduleItem | null>(null);
@@ -378,7 +381,14 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
 
       <div className="space-y-4">
         <ListToolbar
-          scope={<ScheduleViewSwitch view={view} onChange={chooseView} />}
+          scope={
+            <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+              {view === "calendar" && canEdit && (
+                <ScheduleAddDay value={extraDay} onChange={setExtraDay} />
+              )}
+              <ScheduleViewSwitch view={view} onChange={chooseView} />
+            </div>
+          }
           search={{
             id: "schedule-search",
             label: t("searchSchedulePlaceholder"),
@@ -388,27 +398,37 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           filters={[...filters, sponsorshipFilter]}
           scrollFilterChips
           actions={
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-              {canEdit && selectedIds.size > 0 && (
-                <>
-                  <span className="text-muted-foreground text-sm">
-                    {t("selectedCount", { count: selectedIds.size })}
-                  </span>
-                  <Button variant="outline" onClick={() => bulkVisibility("shown")} loading={busy}>
-                    <EyeIcon aria-hidden="true" className="size-4" />
-                    {t("show")}
-                  </Button>
-                  <Button variant="outline" onClick={() => bulkVisibility("hidden")} loading={busy}>
-                    <EyeSlashIcon aria-hidden="true" className="size-4" />
-                    {t("hide")}
-                  </Button>
-                  <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
-                </>
-              )}
-              {view === "list" && (
-                <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
-              )}
-            </div>
+            (view === "list" || (canEdit && selectedIds.size > 0)) && (
+              <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+                {canEdit && selectedIds.size > 0 && (
+                  <>
+                    <span className="text-muted-foreground text-sm">
+                      {t("selectedCount", { count: selectedIds.size })}
+                    </span>
+                    <Button
+                      variant="outline"
+                      onClick={() => bulkVisibility("shown")}
+                      loading={busy}
+                    >
+                      <EyeIcon aria-hidden="true" className="size-4" />
+                      {t("show")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      onClick={() => bulkVisibility("hidden")}
+                      loading={busy}
+                    >
+                      <EyeSlashIcon aria-hidden="true" className="size-4" />
+                      {t("hide")}
+                    </Button>
+                    <BulkSchedulePopover disabled={busy} onApply={bulkSchedule} />
+                  </>
+                )}
+                {view === "list" && (
+                  <ColumnConfigPopover config={tableConfig} onChange={setTableConfig} />
+                )}
+              </div>
+            )
           }
         />
 
@@ -417,6 +437,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             <ScheduleCalendar
               items={listed}
               canEdit={canEdit}
+              extraDay={extraDay}
               onCreate={(range) => {
                 setCalendarRange(range);
                 setCreateOpen(true);
@@ -608,7 +629,9 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           onOpenChange={(open) => {
             if (!open) setDeletingItem(null);
           }}
-          title={t("deleteScheduleItemConfirmTitle")}
+          title={t("deleteScheduleItemConfirmTitle", {
+            title: resolveScheduleText(deleted, language).title,
+          })}
           description={t("deleteScheduleItemConfirmDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}

@@ -1099,7 +1099,7 @@ export function ResponsesTab({
       <AlertModal
         open={confirmBatchRevoke}
         onOpenChange={setConfirmBatchRevoke}
-        title={t("revokeSpot")}
+        title={t("revokeSpotsConfirmTitle", { count: selectedIds.size })}
         description={t("revokeSpotWarning")}
         cancelLabel={t("cancel")}
         confirmLabel={t("revokeSpot")}
