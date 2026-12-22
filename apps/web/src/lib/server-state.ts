@@ -1,18 +1,10 @@
-/**
- * Small browser read-model policy for authenticated API resources. It is not
- * a second session model: SessionProvider supplies the identity boundary.
- * Entries are deliberately short-lived: callers invalidate exact resource
- * keys after mutations or domain SSE signals, then re-read Postgres state.
- */
+// Not a second session model: SessionProvider supplies the identity boundary.
+// Callers invalidate after mutations and SSE signals, then re-read the API.
 export type ServerStateKey = readonly unknown[];
 
-/** Settled data is reusable for this long; a later mount re-reads the API. */
 const DATA_TTL_MS = 30_000;
 
-/**
- * Stale-while-revalidate window: settled data older than the TTL may still be
- * painted instantly on mount (`peekServerState`) while a fresh read runs.
- */
+/** Older data may still be painted on mount while a fresh read runs. */
 const STALE_PAINT_MS = 5 * 60_000;
 
 type Entry = {
@@ -20,6 +12,8 @@ type Entry = {
   at?: number;
   request?: Promise<unknown>;
   controller?: AbortController;
+  /** The data changed after this read started, so its result may be painted but never reused. */
+  outdated?: boolean;
 };
 
 let identity: string | number | null = null;
@@ -36,7 +30,7 @@ function scopedKey(key: ServerStateKey): string {
   return `${identity ?? "anonymous"}:${serialize(key)}`;
 }
 
-/** Called only by the existing session boundary when the authenticated user changes. */
+/** Only the session boundary calls this. */
 export function setServerStateIdentity(nextIdentity: string | number | null): void {
   if (identity === nextIdentity) return;
   identity = nextIdentity;
@@ -46,7 +40,7 @@ export function setServerStateIdentity(nextIdentity: string | number | null): vo
   for (const listener of identityListeners) listener();
 }
 
-/** Drop every cached read and make mounted readers refetch (edition switch, edition lifecycle changes). */
+/** For edition switches and lifecycle changes. */
 export function invalidateAllServerState(): void {
   epoch += 1;
   for (const entry of entries.values()) entry.controller?.abort();
@@ -54,7 +48,7 @@ export function invalidateAllServerState(): void {
   for (const listener of identityListeners) listener();
 }
 
-/** Identity epoch snapshot for `useSyncExternalStore`; changes with every identity switch. */
+/** For `useSyncExternalStore`. */
 export function serverStateEpoch(): number {
   return epoch;
 }
@@ -66,7 +60,6 @@ export function subscribeServerStateEpoch(listener: () => void): () => void {
   };
 }
 
-/** Replace an exact resource with data a mutation already returned. */
 export function writeServerState<T>(key: ServerStateKey, data: T): void {
   const k = scopedKey(key);
   entries.get(k)?.controller?.abort();
@@ -74,7 +67,6 @@ export function writeServerState<T>(key: ServerStateKey, data: T): void {
   for (const listener of writeListeners) listener(serialize(key), data);
 }
 
-/** Observe `writeServerState` so every reader of a key follows a mutation's result. */
 export function subscribeServerStateWrites(
   listener: (serializedKey: string, data: unknown) => void,
 ): () => void {
@@ -84,7 +76,6 @@ export function subscribeServerStateWrites(
   };
 }
 
-/** Abort and forget an exact resource, so its next read is authoritative. */
 export function invalidateServerState(key: ServerStateKey): void {
   const entry = entries.get(scopedKey(key));
   entry?.controller?.abort();
@@ -92,11 +83,17 @@ export function invalidateServerState(key: ServerStateKey): void {
 }
 
 /**
- * Age every settled resource under a key prefix past the TTL, so its next read
- * goes to the API. For a change that reaches views that are not mounted (a list
- * left behind while its detail page mutates it): unlike `invalidateServerState`
- * the data stays paintable and in-flight reads are left alone.
+ * For realtime signals. Aborting on every event would starve a read slower than the gap between
+ * events, so the read in flight finishes and later readers get a newer one (H55).
  */
+export function expireServerState(key: ServerStateKey): void {
+  const entry = entries.get(scopedKey(key));
+  if (!entry) return;
+  if (entry.request) entry.outdated = true;
+  if (entry.at !== undefined) entry.at = Math.min(entry.at, Date.now() - DATA_TTL_MS);
+}
+
+/** Unlike `invalidateServerState`, data stays paintable and in-flight reads continue: for unmounted views. */
 export function expireServerStatePrefix(prefix: ServerStateKey): void {
   const start = `${identity ?? "anonymous"}:${serialize(prefix).slice(0, -1)}`;
   const expired = Date.now() - DATA_TTL_MS;
@@ -108,42 +105,50 @@ export function expireServerStatePrefix(prefix: ServerStateKey): void {
   }
 }
 
-/**
- * Settled data for an exact resource, fresh or stale (up to five minutes), or
- * `undefined`. For painting a mount instantly; it never starts a request, so
- * callers still revalidate in the background (stale-while-revalidate).
- */
+/** Never starts a request; callers revalidate. */
 export function peekServerState<T>(key: ServerStateKey): T | undefined {
   const entry = entries.get(scopedKey(key));
   if (entry?.data === undefined || Date.now() - (entry.at ?? 0) >= STALE_PAINT_MS) return undefined;
   return entry.data as T;
 }
 
-/**
- * One in-flight GET per active identity/resource. A response can populate the
- * cache only if the identity epoch and entry still match the request that made
- * it, preventing an old login or invalidated request from winning a race.
- * Previous settled data stays peekable until the new response replaces it.
- */
+// The epoch and entry check stops an old login or an invalidated request from winning the race.
 function fetchInto<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const keyAtStart = scopedKey(key);
   const existing = entries.get(keyAtStart);
-  if (existing?.request) return existing.request as Promise<T>;
+  const requestEpoch = epoch;
+  if (existing?.request) {
+    if (!existing.outdated) return existing.request as Promise<T>;
+    const next = () => {
+      if (epoch !== requestEpoch) throw new DOMException("Server state was reset", "AbortError");
+      return readServerState(key, fetcher);
+    };
+    return existing.request.then(next, next);
+  }
 
   const controller = new AbortController();
   const entry: Entry = { controller, data: existing?.data, at: existing?.at };
-  const requestEpoch = epoch;
+  // Another reader's reload or a mutation can replace this read; its result, or the abort, must
+  // not reach the readers still waiting on it.
+  const replaced = () => epoch === requestEpoch && entries.get(keyAtStart) !== entry;
   const request = fetcher(controller.signal)
-    .then((data) => {
-      if (epoch === requestEpoch && entries.get(keyAtStart) === entry) {
-        entry.data = data;
-        entry.at = Date.now();
-      }
-      return data;
-    })
+    .then(
+      (data) => {
+        if (replaced()) return readServerState(key, fetcher);
+        if (epoch === requestEpoch) {
+          entry.data = data;
+          entry.at = entry.outdated ? Date.now() - DATA_TTL_MS : Date.now();
+        }
+        return data;
+      },
+      (error) => {
+        if (replaced()) return readServerState(key, fetcher);
+        throw error;
+      },
+    )
     .finally(() => {
       if (entries.get(keyAtStart) === entry) {
         entry.request = undefined;
@@ -155,7 +160,6 @@ function fetchInto<T>(
   return request;
 }
 
-/** Reuse settled data younger than the TTL; otherwise read the API. */
 export function readServerState<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
@@ -167,7 +171,6 @@ export function readServerState<T>(
   return fetchInto(key, fetcher);
 }
 
-/** Always read the API (joining an in-flight read); the result replaces the cache. */
 export function revalidateServerState<T>(
   key: ServerStateKey,
   fetcher: (signal: AbortSignal) => Promise<T>,
@@ -175,7 +178,6 @@ export function revalidateServerState<T>(
   return fetchInto(key, fetcher);
 }
 
-/** Test-only cleanup for deterministic identity/cache tests. */
 export function resetServerStateForTests(): void {
   for (const entry of entries.values()) entry.controller?.abort();
   entries.clear();

@@ -23,12 +23,8 @@ interface QueuePushPayload {
 }
 
 /**
- * A `queue`-category push or email describes a specific transition ("you were called
- * to room X"). Retry backoff (dispatcher.ts) can delay delivery long enough
- * that the entry has since moved on — requeued, called to a different room,
- * or finished — in which case sending it now would read as a stale/duplicate
- * "you were called" for a turn that's already over (H51, H52). `in_app` is not
- * checked: it is the durable inbox history and keeps showing what happened.
+ * Retry backoff can delay a queue notice until the entry has moved on, and sending it then would read
+ * as a second call for a finished turn (H51, H52). `in_app` is history, so it is not checked.
  */
 async function isStaleQueueNotice(db: Queryable, payload: QueuePushPayload): Promise<boolean> {
   if (typeof payload.entryId !== "number") return false;
@@ -37,7 +33,7 @@ async function isStaleQueueNotice(db: Queryable, payload: QueuePushPayload): Pro
     [payload.entryId],
   );
   const entry = rows[0] as { status: string; assigned_room_id: number | null } | undefined;
-  if (!entry) return true; // entry no longer exists at all
+  if (!entry) return true;
 
   if (payload.template === "queue.precall") return entry.status !== "waiting";
   if (payload.template === "queue.called" || payload.template === "queue.enter") {
@@ -46,7 +42,6 @@ async function isStaleQueueNotice(db: Queryable, payload: QueuePushPayload): Pro
   return false;
 }
 
-/** Rejects a row whose message is stale or has nothing to render. */
 async function assertDeliverable(
   db: Queryable,
   row: OutboxRow,
@@ -56,13 +51,12 @@ async function assertDeliverable(
   if (row.category === QUEUE_CATEGORY && (await isStaleQueueNotice(db, payload))) {
     throw new SupersededDispatchError("Queue transition no longer current");
   }
-  // H52: nothing to render would send an empty message; park the row instead.
+  // H52: nothing to render would send an empty message.
   if (!hasRenderableContent(payload, row.channel)) {
     throw new PermanentDispatchError(`Unknown notification template: ${payload.template}`);
   }
 }
 
-/** Routes one outbox row to its channel adapter. Throws on failure (caller applies backoff). */
 export async function dispatchChannel(db: Queryable, row: OutboxRow): Promise<void> {
   const payload = row.payload ?? {};
   await assertDeliverable(db, row, payload);

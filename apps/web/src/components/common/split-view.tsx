@@ -2,7 +2,8 @@
 
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -40,9 +41,8 @@ function typing(target: EventTarget | null) {
 }
 
 /**
- * Which item a T3 inbox shows (docs/ui-standard.md §1). Desktop always shows
- * one: the requested item while it is in the list, else the first. Phones
- * show the list until an item is picked.
+ * docs/ui-standard.md §1, T3: desktop always shows an item, phones show the list until one is
+ * picked.
  */
 export function resolveSplitSelection<K>(
   keys: readonly K[],
@@ -53,11 +53,7 @@ export function resolveSplitSelection<K>(
   return autoSelect ? (keys[0] ?? null) : null;
 }
 
-/**
- * T3 Inbox: a list (360 px, resizable 320–400) beside the selected item's
- * detail. J/K move the selection, Esc goes back to the list on phones. An
- * empty list takes the whole width and there is no detail pane.
- */
+/** docs/ui-standard.md §1, T3: J/K move the selection, Esc returns to the list on phones. */
 export function SplitView<T>({
   label,
   items,
@@ -67,24 +63,23 @@ export function SplitView<T>({
   selectedKey,
   onSelectedKeyChange,
   toolbar,
+  ruled = true,
   empty,
   storageKey,
 }: {
-  /** Names the list for assistive tech. */
   label: string;
   items: readonly T[];
   getKey: (item: T) => string;
-  /** One row's content; the row itself is the button. */
+  /** The row itself is the button. */
   renderItem: (item: T, selected: boolean) => ReactNode;
   renderDetail: (item: T) => ReactNode;
-  /** Controlled selection, typically `?item=` in the URL. */
+  /** Typically `?item=` in the URL. */
   selectedKey: string | null;
   onSelectedKeyChange: (key: string | null) => void;
-  /** Search and filters over the list column. */
   toolbar?: ReactNode;
-  /** Shown instead of the list (and the detail) when `items` is empty. */
+  /** Off under a view navigation that already draws one. */
+  ruled?: boolean;
   empty: ReactNode;
-  /** Remembers the list width per inbox. */
   storageKey: string;
 }) {
   const { t } = useLocale();
@@ -97,6 +92,12 @@ export function SplitView<T>({
   const selectedItem = selected === null ? null : items[keys.indexOf(selected)];
 
   useEffect(() => setWidth(readWidth(storageKey)), [storageKey]);
+
+  // H55: the item shown on arrival is the one being read, so the caller has to
+  // know it: `useHeldList` keeps it, and a newer item cannot take its place.
+  useEffect(() => {
+    if (selected !== null && selected !== selectedKey) onSelectedKeyChange(selected);
+  }, [selected, selectedKey, onSelectedKeyChange]);
 
   const keysRef = useRef(keys);
   keysRef.current = keys;
@@ -170,8 +171,12 @@ export function SplitView<T>({
 
   if (items.length === 0)
     return (
-      <div className="space-y-3">
-        {toolbar}
+      <div
+        data-slot="split-view"
+        className={cn("min-w-0", ruled && (toolbar ? "md:border-t" : "border-t"))}
+        style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
+      >
+        {toolbar && <div className="pb-3 md:w-(--split-list-width) md:py-3 md:pr-4">{toolbar}</div>}
         {empty}
       </div>
     );
@@ -182,12 +187,12 @@ export function SplitView<T>({
   return (
     <div
       data-slot="split-view"
-      className="flex min-w-0 items-start border-t"
+      className={cn("flex min-w-0 items-start", ruled && (toolbar ? "md:border-t" : "border-t"))}
       style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
     >
       {showList && (
         <div className="min-w-0 max-md:w-full md:sticky md:top-0 md:w-(--split-list-width) md:shrink-0">
-          {toolbar && <div className="py-3 md:pr-4">{toolbar}</div>}
+          {toolbar && <div className="pb-3 md:py-3 md:pr-4">{toolbar}</div>}
           <ul
             ref={listRef}
             aria-label={label}
@@ -198,7 +203,7 @@ export function SplitView<T>({
               const active = key === selected;
               return (
                 <li key={key} className="min-w-0">
-                  <button
+                  <PlainButton
                     type="button"
                     data-split-key={key}
                     aria-current={active ? "true" : undefined}
@@ -211,7 +216,7 @@ export function SplitView<T>({
                     )}
                   >
                     {renderItem(item, active)}
-                  </button>
+                  </PlainButton>
                 </li>
               );
             })}

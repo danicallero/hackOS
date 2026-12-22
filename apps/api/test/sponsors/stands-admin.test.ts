@@ -13,10 +13,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/**
- * #935: staff decide which enterprises have a scannable stand, generate QR
- * codes for all of them and export the codes for printing.
- */
+/** #935 */
 
 let app: App;
 let admin: number;
@@ -174,7 +171,7 @@ describe("the scannable flag", () => {
       headers: { ...asUser(representative), "idempotency-key": `t-${++keySeq}` },
       payload: { kind: "qr" },
     });
-    // Tags belong to the company and are staff-only.
+    // #935
     expect(added.statusCode).toBe(403);
     await tag(acme, "04ACAC00000001");
     const listed = await get(`/api/enterprises/${acme}/stand-tags`, representative);

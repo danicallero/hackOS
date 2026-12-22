@@ -1,30 +1,22 @@
 "use client";
 
 import { useState } from "react";
+import { textForDisplay } from "@/lib/challenges";
 
-// The stage while a team is in the room (H32, H33, H36-H39): who it is, their
-// project and team at a glance, and the presentation clock.
+// H32, H33, H36-H39
 
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { IconButton } from "@/components/common/icon-button";
 import { LaneSection } from "@/components/common/live-bar";
-import { StatusBadge } from "@/components/common/status-badge";
+import { UserAvatar } from "@/components/common/user-avatar";
 import { ProjectAnswers } from "@/components/projects/project-answers";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 import { useNow } from "@/hooks/use-now";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -43,7 +35,7 @@ import { challengeName, entryLabel, secondsLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 
-/** Opens the link in a new tab, then lets the evaluation window follow so it ends up in front. */
+/** The evaluation window follows so it ends up in front. */
 function openProjectLink(
   event: React.MouseEvent<HTMLAnchorElement>,
   href: string,
@@ -69,10 +61,8 @@ export function PresentationPanel({
   challenge: Challenge | null;
   canJudge: boolean;
   busy: string | null;
-  /** Track's configured preparation allowance; null until loaded. */
   preparationSeconds: number | null;
   detailsOpen?: boolean;
-  /** Fired when a link leaves for another tab, so the evaluation can follow in its own window. */
   onExternalOpen?: () => void;
   onEntryAction: (
     entry: QueueEntry,
@@ -84,11 +74,9 @@ export function PresentationPanel({
   const { t } = useLocale();
   const isPresenting = entry.status === "presenting";
   const isReady = entry.status === "in_room";
-  // H33 (#59): a team that already reached the room or the stage can be sent
-  // back to the top of the waiting room. This is a judging decision, so it only
-  // lives here in the Judging Panel — never in the Queue Operations view.
+  // H33 (#59): a judging decision, so never offered in Queue Operations.
   const canSendBack = isPresenting || isReady;
-  // #926: one derivation of the clock action, gated by the shared state machine.
+  // #926
   const nextTimerAction = entry.presentation_paused_at ? "resume-timer" : "pause-timer";
   const timerAction = canTransition(entry.status, nextTimerAction) ? nextTimerAction : null;
   const timerLabel =
@@ -101,28 +89,17 @@ export function PresentationPanel({
       title={t("judgingInRoom")}
       action={
         <div className="flex items-center gap-3">
-          <StatusBadge tone={isPresenting ? "success" : "info"}>
-            {t(isPresenting ? "judgingStepPresenting" : "judgingStepInRoom")}
-          </StatusBadge>
           {canSendBack && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
-                  variant="ghost"
-                  size="icon-xs"
-                  label={t("moreActions")}
-                  disabled={!canJudge || busy != null}
-                >
-                  <DotsThreeIcon aria-hidden="true" weight="bold" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setConfirmSendBack(true)}>
-                  {t("requeueWaitingRoom")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <Button
+              {...judgingAnchor(JUDGING_ANCHORS.sendBack, entry.id)}
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled={!canJudge || busy != null}
+              onClick={() => setConfirmSendBack(true)}
+            >
+              {t("requeueWaitingRoom")}
+            </Button>
           )}
         </div>
       }
@@ -154,7 +131,7 @@ export function PresentationPanel({
             {timerAction ? (
               <Button
                 {...judgingAnchor(JUDGING_ANCHORS.timerToggle, entry.id)}
-                variant="outline"
+                variant={timerAction === "resume-timer" ? "default" : "outline"}
                 disabled={!canJudge || busy != null}
                 loading={busy === `${timerAction}-${entry.id}`}
                 onClick={() => onEntryAction(entry, timerAction, undefined, t(timerLabel))}
@@ -182,7 +159,7 @@ export function PresentationPanel({
         <AlertModal
           open={confirmSendBack}
           onOpenChange={setConfirmSendBack}
-          title={t("confirmSendBackTitle")}
+          title={t("confirmSendBackTitle", { team: entryLabel(entry, t) })}
           description={t("confirmSendBackDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("requeueWaitingRoom")}
@@ -215,7 +192,6 @@ function ProjectInfo({
 }: {
   entry: QueueEntry;
   challenge: Challenge | null;
-  /** View project shows the project details unfolded. */
   detailsOpen?: boolean;
   onExternalOpen?: () => void;
 }) {
@@ -235,15 +211,13 @@ function ProjectInfo({
   );
   const repoChallenges = resource.data?.challenges ?? [];
   const project = resource.data?.project;
-  // Every URL answer (judging links, URL-validated text) joins one row of links and
-  // leaves the details, so each link appears exactly once. A YouTube video is already
-  // embedded in the details, so it is never a link.
+  // Every link appears exactly once; YouTube videos are already embedded in the details.
   const urlFields = (project?.template ?? []).flatMap((field) => {
     const isUrlField =
       !field.project_video && (field.judging_link || field.validation?.text_condition === "url");
     const href = isUrlField ? externalUrlHref(String(project?.responses[field.key] ?? "")) : null;
     return href && !youtubeEmbedUrl(href)
-      ? [{ key: field.key, label: field.label[language ?? "en"] || field.label.en, href }]
+      ? [{ key: field.key, label: textForDisplay(field.label, language), href }]
       : [];
   });
   const links = [
@@ -265,8 +239,7 @@ function ProjectInfo({
   );
   const activity = useProjectActivity(entry.repo_id);
 
-  // Every challenge the project is queued in, shared queues included. All the ones that
-  // share the room's queue are being judged now, so each reads Now.
+  // Every challenge sharing the room's queue is being judged now.
   const nowGroup = repoChallenges.find((row) => row.id === entry.challenge_id)?.queue_group_id;
   const isNow = (row: { id: number; queue_group_id?: number | null }) =>
     row.id === entry.challenge_id || (nowGroup != null && row.queue_group_id === nowGroup);
@@ -286,10 +259,12 @@ function ProjectInfo({
           ]
         : [];
 
-  const memberNames = members
-    .map((member) => `${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email)
-    .filter(Boolean)
-    .join(", ");
+  const teamMembers = members
+    .map((member) => ({
+      member,
+      label: `${member.name ?? ""} ${member.surname ?? ""}`.trim() || member.email,
+    }))
+    .filter(({ label }) => Boolean(label));
   const projectLink = { label: t("openProject"), href: projectHref(entry.repo_id) };
   return (
     <div className="space-y-4">
@@ -301,7 +276,7 @@ function ProjectInfo({
       )}
       <nav
         aria-label={t("projectLinks")}
-        className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-border/60 pt-4 text-sm"
+        className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 border-t border-border/60 pt-4 text-sm"
       >
         {[projectLink, ...links].map((link) => (
           <a
@@ -320,7 +295,7 @@ function ProjectInfo({
         {activity && (
           <span className="text-muted-foreground ml-auto inline-flex items-center gap-4 tabular-nums">
             <span
-              className="inline-flex items-center gap-1.5"
+              className="inline-flex items-center gap-(--space-related)"
               title={t("githubCommits")}
               role="img"
               aria-label={`${t("githubCommits")}: ${activity.commits}`}
@@ -329,7 +304,7 @@ function ProjectInfo({
               {activity.commits}
             </span>
             <span
-              className="inline-flex items-center gap-1.5"
+              className="inline-flex items-center gap-(--space-related)"
               title={t("githubPullRequests")}
               role="img"
               aria-label={`${t("githubPullRequests")}: ${activity.pullRequests}`}
@@ -345,9 +320,22 @@ function ProjectInfo({
           </span>
         )}
       </nav>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-(--page-section-gap) gap-y-2 text-sm">
         <dt className="text-muted-foreground">{t("membersLabel")}</dt>
-        <dd className="text-pretty">{memberNames}</dd>
+        <dd className="flex flex-wrap gap-x-4 gap-y-(--space-related)">
+          {teamMembers.map(({ member, label }) => (
+            <span key={member.userId ?? member.email} className="inline-flex items-center gap-2">
+              <UserAvatar
+                decorative
+                name={label}
+                userId={member.userId ?? undefined}
+                image={member.image}
+                className="size-6"
+              />
+              {label}
+            </span>
+          ))}
+        </dd>
         {queues.length > 0 && (
           <>
             <dt className="text-muted-foreground">{t("judgingChallenges")}</dt>
@@ -361,7 +349,6 @@ function ProjectInfo({
         )}
       </dl>
 
-      {/* The project's own information only shows in View project; the card stays about the team. */}
       {detailsOpen && project && (
         <div className="space-y-4 border-t border-border/60 pt-4">{projectAnswers}</div>
       )}
@@ -378,20 +365,20 @@ function PresentationTimer({
   pausedAt?: string | null;
   pausedSeconds?: number;
   startedAt: string | null;
-  /** Already capped by the challenge's max and squeezed for remaining time (H39). */
+  /** H39 */
   totalMinutes: number | null;
 }) {
   const { t } = useLocale();
   const now = useNow(1000);
 
-  // #926: every judge and reload uses the persisted goal and pause state.
+  // #926: goal and pause state are persisted, shared by all judges and reloads.
   const {
     elapsedSeconds,
     totalSeconds,
     progressValue,
     tone: timerTone,
   } = presentationTimerState(startedAt, totalMinutes, now, pausedAt, pausedSeconds);
-  // On time is the normal state and stays unspoken; only exceptions get words.
+  // On time stays unspoken.
   const cueText = pausedAt
     ? t("presentationTimerPaused")
     : timerTone === "danger"
@@ -420,7 +407,7 @@ function PresentationTimer({
         {cueText && (
           <span
             className={cn(
-              "text-sm font-medium",
+              "type-label",
               timerTone === "warning" && "text-warning",
               timerTone === "danger" && "text-destructive",
             )}

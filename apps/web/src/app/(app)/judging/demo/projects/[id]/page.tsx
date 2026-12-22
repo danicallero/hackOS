@@ -1,19 +1,19 @@
 "use client";
 
-// A demo project on its own page, where "Open project" leads (H18, H39).
+// H18, H39
 
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
+import { PageState } from "@/components/common/page-state";
+import { SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/project-overview";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { nativeProjects } from "@/lib/native-projects";
+import { projectCoverUrl } from "@/lib/project-assets";
 import { buildDemoProject } from "../../content";
 import { useCanUseJudgingDemo } from "../../use-demo-access";
 
@@ -32,19 +32,21 @@ export default function DemoProjectPage() {
   if (!canUse) return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
   if (form.error)
     return (
-      <ContextualError
-        message={apiErrorText(form.error, t, t("couldNotLoadProject"))}
+      <PageState
+        title={t("couldNotLoadProject")}
+        description={apiErrorText(form.error, t, t("couldNotLoadProject"))}
         onRetry={canRetry(form.error) ? form.reload : undefined}
       />
     );
-  if (!form.data) return <Spinner />;
-  if (!project) return <EmptyState title={t("couldNotLoadProject")} />;
+  if (!form.data) return <SkeletonRecord />;
+  if (!project) return <PageState title={t("couldNotLoadProject")} />;
   return (
     <ProjectRecord
       project={project}
       header={
         <ProjectRecordHeader
           name={project.name}
+          image={projectCoverUrl(project.files)}
           back={{ href: "/judging/demo", label: t("judgingDemoTitle") }}
           state={<StatusBadge tone="warning">{t("judgingDemoTitle")}</StatusBadge>}
         />

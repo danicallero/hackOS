@@ -1,4 +1,5 @@
-import { afterAll, beforeEach, expect } from "vitest";
+import pg from "pg";
+import { afterAll, beforeEach, expect, vi } from "vitest";
 import type { App } from "../src/app.js";
 import { pool } from "../src/db/pool.js";
 
@@ -15,7 +16,6 @@ type IdempotencyReplayAudit = {
   action: string;
 };
 
-/** Assert one mutation is replayed for its key and records exactly one audit row. */
 export async function expectIdempotentReplay(
   app: App,
   actorId: number,
@@ -47,16 +47,13 @@ export async function expectIdempotentReplay(
   return first;
 }
 
-/**
- * Truncate every domain table (keeps schema + the queue_settings singleton).
- * Call in beforeEach for DB-backed suites.
- */
+/** Keeps the schema and the queue_settings singleton. */
 export async function truncateAll(): Promise<void> {
   const tables = await testTableList();
   if (tables === "") return;
   await pool.query(`TRUNCATE ${tables} RESTART IDENTITY CASCADE`);
-  // Every edition-scoped row needs its edition; `current_edition()` falls back
-  // to 'default' until a test writes event_config (docs/multi-edition-plan.md).
+  // Edition-scoped rows need an edition; `current_edition()` is 'default' until event_config is
+  // written (docs/multi-edition-plan.md).
   await pool.query(
     `INSERT INTO editions (event_key, name, status) VALUES ('default', 'default', 'active')`,
   );
@@ -71,12 +68,7 @@ export async function truncateAll(): Promise<void> {
 
 let tablesForTruncation: string | undefined;
 
-/**
- * The schema is migrated once before a test process starts and is immutable
- * for the remainder of that process. Discovering its tables before every
- * test made isolation pay for the same catalog query more than a thousand
- * times per run.
- */
+/** The schema is immutable during a test process, so its tables are discovered once. */
 async function testTableList(): Promise<string> {
   if (tablesForTruncation !== undefined) return tablesForTruncation;
 
@@ -88,7 +80,6 @@ async function testTableList(): Promise<string> {
   return tablesForTruncation;
 }
 
-/** Insert a bare user row; returns its id. */
 export async function createUser(
   overrides: Partial<{ email: string; name: string; emailVerified: boolean }> = {},
 ): Promise<number> {
@@ -100,24 +91,17 @@ export async function createUser(
   return rows[0].id;
 }
 
-/** Build the explicit request-style capability context used by helper tests (H8, #714). */
+/** H8, #714 */
 export async function authorizationContextFor(userId: number) {
   const { createAuthorizationContext } = await import("../src/lib/capabilities.js");
   return createAuthorizationContext(userId);
 }
 
-/**
- * A unique, collision-free role position. ALLOW-only test roles (as created
- * by createUserWithCapabilities/createRole below) never need a particular
- * ordering relative to each other — no DENY exists in this codebase's own
- * seeded roles, so any unique integer is safe (ALLOW-only role membership is
- * order-independent).
- */
+/** Role positions must be unique; ALLOW-only roles are otherwise order-independent. */
 function randomRolePosition(): number {
   return 1_000_000 + Math.floor(Math.random() * 1_000_000_000);
 }
 
-/** Create a role with the given ALLOW capabilities at a fresh unique position. */
 export async function createRole(
   capabilities: string[] = [],
   overrides: Partial<{
@@ -152,11 +136,8 @@ export async function createRole(
 }
 
 /**
- * Records a role's seed-time capability snapshot (`role_seed_defaults`),
- * for tests exercising GET .../seed-diff and POST .../reset-to-default
- * against an is_seeded role — since truncateAll wipes the default seed data
- * every test, tests recreate a minimal seeded role + snapshot
- * themselves via createRole({ isSeeded: true }) + this helper.
+ * truncateAll wipes seed data, so tests of seed-diff and reset-to-default recreate the seeded
+ * snapshot.
  */
 export async function seedRoleDefaults(
   roleId: number,
@@ -169,7 +150,6 @@ export async function seedRoleDefaults(
   );
 }
 
-/** Assign an existing role to a user. */
 export async function assignRole(
   userId: number,
   roleId: number,
@@ -185,14 +165,8 @@ export async function assignRole(
 const ATTENDEE_ROLE_NAMES = { mentor: "Mentor", participant: "Participant" } as const;
 
 /**
- * H8 full-replacement: creates the seeded Mentor/Participant roles
- * (is_seeded=true, matched by NAME — no separate badge_category column) if
- * they don't already exist — production's `identity/role.ts`
- * assignAttendeeRole (PUT /api/users/:id/attendee-role, accreditation's
- * walk-in classification) and review-fixtures' synthetic-account setup look
- * these up by name and 409/throw if missing, but truncateAll wipes the default
- * seed data between every test. Call this in any test
- * exercising either flow.
+ * H8: assignAttendeeRole and review fixtures look these roles up by name and fail if truncateAll
+ * left none.
  */
 export async function seedAttendeeRoles(): Promise<void> {
   for (const category of ["mentor", "participant"] as const) {
@@ -207,7 +181,6 @@ export async function seedAttendeeRoles(): Promise<void> {
   }
 }
 
-/** Directly grants a test user the seeded Mentor/Participant role for `category` (creating it if missing). */
 export async function grantAttendeeRole(
   userId: number,
   category: "mentor" | "participant",
@@ -221,7 +194,6 @@ export async function grantAttendeeRole(
   await assignRole(userId, rows[0].id, assignedBy);
 }
 
-/** Create a user holding the given capabilities (via a throwaway role). */
 export async function createUserWithCapabilities(capabilities: string[]): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole(capabilities);
@@ -229,12 +201,7 @@ export async function createUserWithCapabilities(capabilities: string[]): Promis
   return userId;
 }
 
-/**
- * Return the immutable snapshot for an application, creating the current
- * snapshot when the application was inserted directly by a test. Production
- * writes create this row alongside an application; direct SQL fixtures need
- * to preserve the same response invariant explicitly (H54).
- */
+/** H54: direct SQL fixtures must create the snapshot production writes with every application. */
 export async function ensureApplicationFormVersion(applicationId: number): Promise<number> {
   const { rows: existing } = await pool.query(
     `SELECT fv.id
@@ -273,7 +240,7 @@ export async function ensureApplicationFormVersion(applicationId: number): Promi
   return afterConflict[0].id;
 }
 
-/** Gives the user a university the way the product does: a library answer on an application response (H12). */
+/** H12: a university exists only as a library answer on an application response. */
 export async function setUserUniversity(userId: number, universityId: number): Promise<number> {
   const template = [{ key: "university", kind: "university", label: { en: "University" } }];
   const { rows: apps } = await pool.query(
@@ -289,22 +256,17 @@ export async function setUserUniversity(userId: number, universityId: number): P
   return rows[0].id;
 }
 
-/** Auth header for app.inject() — resolved by the test-mode auth context. */
 export function asUser(userId: number): Record<string, string> {
   return { "x-test-user-id": String(userId) };
 }
 
-/** Build the app once for a suite; caller closes it in afterAll. */
+/** The caller closes it in afterAll. */
 export async function buildTestApp(): Promise<App> {
   const { buildApp } = await import("../src/app.js");
   return buildApp();
 }
 
-/**
- * Register the standard DB-backed suite lifecycle: a clean database and Valkey
- * before each test, and app/queue/Valkey/pool teardown after the suite.
- * Returns a getter that builds the app on first use (#1133).
- */
+/** #1133: the app is built on first use. */
 export function useTestApp(): () => Promise<App> {
   let app: App | undefined;
 
@@ -327,4 +289,14 @@ export function useTestApp(): () => Promise<App> {
     app ??= await buildTestApp();
     return app;
   };
+}
+
+export async function countQueries(work: () => Promise<unknown>): Promise<number> {
+  const spy = vi.spyOn(pg.Client.prototype, "query");
+  try {
+    await work();
+    return spy.mock.calls.length;
+  } finally {
+    spy.mockRestore();
+  }
 }

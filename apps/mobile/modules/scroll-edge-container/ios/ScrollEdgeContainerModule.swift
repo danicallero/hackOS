@@ -116,7 +116,6 @@ final class ScrollEdgeContainerView: ExpoView {
     let offsetY = scrollView.contentOffset.y
     let pinnedY = scrollView.adjustedContentInset.top
     let height = bounds.height
-    // The next date pushes this one up as it arrives, exactly like a sticky header.
     let nextY = Self.live.allObjects
       .filter { $0 !== self && $0.contentScrollView === scrollView }
       .compactMap { $0.contentY(in: scrollView) }
@@ -124,7 +123,6 @@ final class ScrollEdgeContainerView: ExpoView {
       .min()
     let pushedY = nextY.map { $0 - offsetY - height } ?? .greatestFiniteMagnitude
     let shownY = min(pinnedY, pushedY)
-    // Only the latest date to reach the top is pinned: earlier ones are already gone.
     let supersededByLater = Self.live.allObjects.contains {
       $0 !== self && $0.contentScrollView === scrollView
         && ($0.contentY(in: scrollView).map { $0 > naturalY + 1 && $0 - offsetY <= pinnedY + 0.5 } ?? false)
@@ -149,7 +147,6 @@ final class ScrollEdgeContainerView: ExpoView {
       edgeInteraction = interaction
       scrollView.topEdgeEffect.style = .soft
     }
-    // Clipped at the pinned line while the next date pushes this one out of it.
     let hidden = max(0, pinnedY - shownY)
     let viewport = scrollView.convert(scrollView.bounds, to: parent)
     container.frame = CGRect(x: viewport.minX, y: viewport.minY + pinnedY,

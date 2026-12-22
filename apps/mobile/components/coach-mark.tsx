@@ -33,8 +33,7 @@ const ARROW_HEIGHT = 48;
 const CALLOUT_WIDTH = 220;
 
 /**
- * Whether this device still owes the person the hint, and where its target is on screen. A native
- * navigation-bar item has no view to measure, so its accessibility label finds it instead.
+ * A native navigation-bar item has no view to measure, so it is found by its accessibility label.
  */
 export function useCoachMark({
   name,
@@ -121,11 +120,7 @@ export function bezierLength(
   return length;
 }
 
-/**
- * A hint over the screen: it dims except for a circle around the target, a curved arrow points at
- * it and a short callout says what it does. Tapping the dimmed area dismisses; tapping the lit
- * target does what the target does.
- */
+/** Tapping the lit target does what the target does. */
 export function CoachMark({
   frame,
   text,

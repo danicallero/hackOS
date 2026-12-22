@@ -13,12 +13,8 @@ import {
 import { createApplication } from "./fixtures.js";
 
 /**
- * Losing event access (declining a confirmed spot, or staff revoking one)
- * must stop the ticket/wallet from being served — even though the `tickets`
- * row itself is never touched (plan/07 invariant 7: neither consumed nor
- * revoked). Any wallet pass already issued gets voided. A user with multiple
- * event-bearing roles keeps access until the last such role is removed; role
- * capabilities, visibility, and application status do not grant it.
+ * Losing event access must stop the ticket/wallet being served even though the `tickets` row is never
+ * touched (plan/07 invariant 7).
  */
 
 const getApp = useTestApp();
@@ -42,7 +38,6 @@ async function passStatus(id: number): Promise<string> {
   return rows[0].status;
 }
 
-/** Submit, accept, send, and self-confirm a fresh response — issues a real ticket. */
 async function toConfirmed(appId: number): Promise<{ userId: number; responseId: number }> {
   const a = await getApp();
   const userId = await createUser({ emailVerified: true });
@@ -111,7 +106,7 @@ describe("ticket/wallet exposure follows event access", () => {
     });
     expect(ticket.json().ticketToken).toBeNull();
 
-    // The underlying tickets row is never touched (plan/07 invariant 7).
+    // plan/07 invariant 7
     const { rows } = await pool.query(`SELECT 1 FROM tickets WHERE user_id = $1`, [userId]);
     expect(rows).toHaveLength(1);
   });
@@ -140,7 +135,6 @@ describe("ticket/wallet exposure follows event access", () => {
     const appId2 = await createApplication({ name: "Track B" });
     const { userId } = await toConfirmed(appId1);
 
-    // Second application, same user, also confirmed.
     await a.inject({
       method: "PUT",
       url: `/api/applications/${appId2}/response`,
@@ -177,7 +171,6 @@ describe("ticket/wallet exposure follows event access", () => {
 
     const passId = await createTicketPass(userId);
 
-    // Decline the FIRST response only — the second stays confirmed.
     const { rows: firstRows } = await pool.query(
       `SELECT id FROM application_responses WHERE user_id = $1 AND application_id = $2`,
       [userId, appId1],
@@ -289,7 +282,6 @@ describe("ticket/wallet exposure follows event access", () => {
     const appId = await createApplication();
     const staffUser = await createUserWithCapabilities([CAPABILITIES.APPLICATIONS_DECIDE]);
 
-    // Same user submits, gets accepted, and confirms a spot like any applicant.
     await a.inject({
       method: "PUT",
       url: `/api/applications/${appId}/response`,

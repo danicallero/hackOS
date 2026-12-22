@@ -9,19 +9,15 @@ export interface AvatarRowItem {
   key: string;
   userId?: number;
   name: string;
-  /** Given name and surname on their own, for initials. */
   firstName?: string;
   surname?: string | null;
   uri: string | null;
   subtitle?: string | null;
-  /** Opens this route; on iOS the avatar zooms into the destination. */
+  /** On iOS the avatar zooms into the destination. */
   href: Href;
 }
 
-/**
- * Horizontally scrolling round avatars with the name underneath, like the
- * "Hosts & Guests" row in Podcasts. Companies pass `kind="sponsor"`.
- */
+/** Companies pass `kind="sponsor"`. */
 export function AvatarRow({
   items,
   size = 92,
@@ -32,9 +28,7 @@ export function AvatarRow({
   items: AvatarRowItem[];
   size?: number;
   kind?: "person" | "sponsor";
-  /** Leading and trailing padding; 0 inside an already padded column. */
   inset?: number;
-  /** The gutter of a padded column: the row scrolls to the screen's edge, resting inside it. */
   bleed?: number;
 }) {
   return (

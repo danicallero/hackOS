@@ -20,10 +20,7 @@ import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem, ScheduleAudience } from "@/lib/logistics";
 
-// The Manage Schedule table's popovers and modals (H59): the audience filter,
-// the bulk publish-date popover, and the date prompt a row dropped on the
-// "new date" strip opens. Extracted from page.tsx, which the page-size ratchet
-// keeps to the page itself.
+// H59
 
 const EVERYONE_FILTER = "everyone";
 
@@ -120,7 +117,7 @@ export function MoveToDateModal({
       }
     >
       <div className="space-y-2">
-        <label htmlFor="move-to-date" className="text-sm font-medium">
+        <label htmlFor="move-to-date" className="type-label">
           {t("moveToDateLabel")}
         </label>
         <DateTimeInput id="move-to-date" type="date" value={value} onChange={setValue} />

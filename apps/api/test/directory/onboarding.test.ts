@@ -6,7 +6,7 @@ import { admitParticipant } from "../projects/fixtures.js";
 
 const getApp = useTestApp();
 
-it("deferring a required step postpones onboarding completion (H53)", async () => {
+async function participantOwingDietaryStep() {
   const app = await getApp();
   const user = await createUser();
   await admitParticipant(user);
@@ -23,6 +23,11 @@ it("deferring a required step postpones onboarding completion (H53)", async () =
       headers: { ...asUser(user), "idempotency-key": crypto.randomUUID() },
       payload,
     });
+  return { user, decide };
+}
+
+it("deferring a required step postpones onboarding completion (H53)", async () => {
+  const { user, decide } = await participantOwingDietaryStep();
 
   const deferred = await decide("dietary", {
     action: "defer",
@@ -47,21 +52,7 @@ it("deferring a required step postpones onboarding completion (H53)", async () =
 });
 
 it("rejects malformed, required-skip, unfinished-fact and inapplicable decisions without recording them (H53)", async () => {
-  const app = await getApp();
-  const user = await createUser();
-  await admitParticipant(user);
-  await pool.query("UPDATE users SET surname = 'Participant' WHERE id = $1", [user]);
-  await pool.query(
-    `INSERT INTO event_config (id, onboarding_config) VALUES (1, '{"dietary":{"required":true}}')
-     ON CONFLICT (id) DO UPDATE SET onboarding_config = EXCLUDED.onboarding_config`,
-  );
-  const decide = (step: string, payload: object) =>
-    app.inject({
-      method: "PUT",
-      url: `/api/me/onboarding/${step}`,
-      headers: { ...asUser(user), "idempotency-key": crypto.randomUUID() },
-      payload,
-    });
+  const { user, decide } = await participantOwingDietaryStep();
   const future = new Date(Date.now() + 3600_000).toISOString();
 
   expect((await decide("welcome", { action: "skip", deferUntil: future })).statusCode).toBe(400);
@@ -90,7 +81,6 @@ it("rejects malformed, required-skip, unfinished-fact and inapplicable decisions
   );
   expect(decided[0].status).toBe("declined");
   expect((await decide("welcome", { action: "skip" })).statusCode).toBe(409);
-  // Changing their mind is not a repeated decision, but only doing the step undoes turning it down.
   expect((await decide("welcome", { action: "complete" })).statusCode).toBe(200);
   expect((await decide("welcome", { action: "complete" })).statusCode).toBe(409);
 });

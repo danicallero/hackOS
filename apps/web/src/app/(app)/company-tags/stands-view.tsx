@@ -1,8 +1,6 @@
 "use client";
 
-// Staff Company tags page (#935): decide which companies attendees can collect
-// by scanning, define each company's tags (NFC tags or wristbands by serial
-// number, QR codes) and print them. `sponsors:manage` only.
+// #935
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -20,7 +18,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
@@ -38,6 +35,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -87,7 +86,6 @@ function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
   );
 }
 
-/** A row after one more tag was created, with its counts and newest QR. */
 function withTag(stand: StandSummary, tag: StandTag): StandSummary {
   if (stand.tags.some((item) => item.id === tag.id)) return stand;
   return {
@@ -102,7 +100,7 @@ function withTag(stand: StandSummary, tag: StandTag): StandSummary {
 function TagList({ stand }: { stand: StandSummary }) {
   if (stand.tags.length === 0) return null;
   return (
-    <ul className="flex max-w-xl flex-wrap gap-1.5">
+    <ul className="flex max-w-xl flex-wrap gap-(--space-related)">
       {stand.tags.map((tag) => (
         <li key={tag.id} className="min-w-0 max-w-full">
           <CompanyTagChip tag={tag} />
@@ -204,7 +202,7 @@ function StandMobileRow({
       title={
         <Link
           href={standHref(stand)}
-          className="focus-visible:ring-ring rounded-sm outline-none focus-visible:ring-2"
+          className="focus-visible:ring-ring rounded-control outline-none focus-visible:ring-2"
         >
           {stand.name}
         </Link>
@@ -225,7 +223,7 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
   return apiErrorText(err, t, t(fallback));
 }
 
-/** Companies › Stands: which companies attendees can collect, and their tags (#935). */
+/** #935 */
 export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -267,7 +265,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
     if (canManage) void load();
   }, [canManage, load]);
 
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => void load(), {
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], load, {
     enabled: canManage,
   });
 
@@ -394,7 +392,6 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const filtered = useMemo(() => {
     const query = normalizeSearchText(q);
     return stands.filter((stand) => {
-      // Staff also look a wristband up by its serial number or a tag by label.
       const haystack = normalizeSearchText(
         [stand.name, ...stand.tags.flatMap((tag) => [tag.code, tag.label ?? ""])].join(" "),
       );
@@ -421,6 +418,11 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       return true;
     });
   }, [stands, q, scanFilter, visibilityFilter, codeFilter]);
+  // H55: a row action that stops matching the filters keeps its row.
+  const held = useHeldList(filtered, (stand) => stand.enterpriseId, {
+    scope: JSON.stringify([q, scanFilter, visibilityFilter, codeFilter]),
+    source: stands,
+  });
 
   const hasFilters =
     q.trim().length > 0 ||
@@ -485,40 +487,40 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       : t("standsGenerateMissingQr");
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("enterprises")}
         nav={nav}
-        state={
-          stands.length > 0 ? (
-            <span className="text-muted-foreground text-xs tabular-nums">
-              {t("standsScannableCount", { count: scannable.length, total: stands.length })}
-            </span>
-          ) : undefined
-        }
         secondaryActions={
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton
-                label={t("moreActions")}
-                variant="outline"
-                loading={bulkBusy === "zip" || bulkBusy === "csv"}
-                disabled={bulkBusy !== null}
-              >
-                <DotsThreeIcon aria-hidden="true" />
-              </IconButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
-                <FileZipIcon aria-hidden="true" />
-                {t("standsDownloadAllQr")}
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
-                <FileCsvIcon aria-hidden="true" />
-                {t("standsExportCodes")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <>
+            {stands.length > 0 && (
+              <span className="text-muted-foreground text-xs tabular-nums">
+                {t("standsScannableCount", { count: scannable.length, total: stands.length })}
+              </span>
+            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  label={t("moreActions")}
+                  variant="outline"
+                  loading={bulkBusy === "zip" || bulkBusy === "csv"}
+                  disabled={bulkBusy !== null}
+                >
+                  <DotsThreeIcon aria-hidden="true" />
+                </IconButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
+                  <FileZipIcon aria-hidden="true" />
+                  {t("standsDownloadAllQr")}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
+                  <FileCsvIcon aria-hidden="true" />
+                  {t("standsExportCodes")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         }
         primaryAction={
           isMobile ? (
@@ -547,7 +549,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         {generated && (
           <div
             role="status"
-            className="bg-card flex items-start gap-3 rounded-lg border px-4 py-3 text-sm"
+            className="bg-card flex items-start gap-3 rounded-surface border px-4 py-3 text-sm"
           >
             <QrCodeIcon aria-hidden="true" className="text-primary mt-0.5 size-4 shrink-0" />
             <div className="min-w-0 flex-1 space-y-1">
@@ -591,7 +593,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         <DataTable
           tableClassName="min-w-[40rem]"
           columns={columns}
-          data={filtered}
+          data={held.items}
           getRowId={(s) => String(s.enterpriseId)}
           getRowHref={standHref}
           stateKey="stands-list"
@@ -603,9 +605,11 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           pageSize={25}
           loading={loading}
           error={
-            loadError && !hasLoaded.current ? { message: loadError, onRetry: load } : undefined
+            loadError && !hasLoaded.current
+              ? { title: t("standsCouldNotLoad"), cause: loadError, onRetry: load }
+              : undefined
           }
-          empty={{ title: t("noEnterprisesYetTitle") }}
+          empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
           filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
         />
       </div>

@@ -1,9 +1,6 @@
 "use client";
 
-// Company tags (#935): NFC tags or wristbands (by serial number) and printable
-// QR codes that attendees scan to collect this company in their event diary.
-// Staff only (sponsors:manage). Tags belong to the company, never to a rep's
-// profile.
+// #935: tags belong to the company, never to a representative's profile.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
@@ -13,24 +10,17 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { QRCodeSVG } from "qrcode.react";
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
+import { InlineTextForm } from "@/components/common/inline-text-form";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
-import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { IconButton } from "@/components/ui/icon-button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLiveReload } from "@/hooks/use-live-reload";
-import {
-  confirmDiscardUnsavedChanges,
-  useUnsavedChangesGuard,
-} from "@/hooks/use-unsaved-changes-guard";
 import { api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -41,83 +31,12 @@ import { LinkNfcDialog } from "../../company-tags/link-nfc-dialog";
 
 export type { StandTag };
 
-/** The tag link the printed QR holds (the API's `companyTagUrl` on this web host). */
+/** Must match the API's `companyTagUrl`. */
 function companyTagLink(code: string): string {
   return `${window.location.origin}/s/${encodeURIComponent(code)}`;
 }
 
-function TagLabelDialog({
-  enterpriseId,
-  tag,
-  onOpenChange,
-  onSaved,
-}: {
-  enterpriseId: number;
-  tag: StandTag | null;
-  onOpenChange: (open: boolean) => void;
-  onSaved: (tag: StandTag) => void;
-}) {
-  const { t } = useLocale();
-  const inputId = useId();
-  const [value, setValue] = useState("");
-  const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    if (tag) setValue(tag.label ?? "");
-  }, [tag]);
-  const dirty = tag !== null && value !== (tag.label ?? "");
-  useUnsavedChangesGuard(dirty);
-
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    if (!tag) return;
-    setPending(true);
-    try {
-      const saved = await api.patch<StandTag>(
-        `/api/enterprises/${enterpriseId}/stand-tags/${tag.id}`,
-        { label: value.trim() || null },
-      );
-      toast.success(t("standTagLabelSaved"), { compactTitle: t("standTagEditLabel") });
-      onSaved(saved);
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("standTagCouldNotSaveLabel")), t("standTagEditLabel"));
-    } finally {
-      setPending(false);
-    }
-  }
-
-  return (
-    <Modal
-      open={tag !== null}
-      onOpenChange={async (open) => {
-        if (pending || (!open && !(await confirmDiscardUnsavedChanges(dirty)))) return;
-        onOpenChange(open);
-      }}
-      title={t("standTagEditLabel")}
-      size="sm"
-      footer={
-        <SubmitButton form="tag-label-form" pending={pending}>
-          {t("save")}
-        </SubmitButton>
-      }
-    >
-      <form id="tag-label-form" onSubmit={submit} noValidate className="space-y-2 pb-1">
-        <Label htmlFor={inputId}>{t("standTagLabel")}</Label>
-        <Input
-          id={inputId}
-          value={value}
-          maxLength={LABEL_MAX}
-          autoComplete="off"
-          autoFocus
-          placeholder={t("standTagNamePlaceholder")}
-          disabled={pending}
-          onChange={(event) => setValue(event.target.value)}
-        />
-        {tag && <p className="text-muted-foreground font-mono text-xs">{tag.code}</p>}
-      </form>
-    </Modal>
-  );
-}
+const labelEditorId = (tag: StandTag) => `stand-tag-label-${tag.id}`;
 
 export function StandTagsCard({
   enterpriseId,
@@ -127,7 +46,6 @@ export function StandTagsCard({
 }: {
   enterpriseId: number;
   enterpriseName: string;
-  /** Staff decide which stands attendees can collect (`stand_scannable`). */
   scannable: boolean;
   onScannableChange?: (scannable: boolean) => void;
 }) {
@@ -137,7 +55,7 @@ export function StandTagsCard({
   const [linking, setLinking] = useState<{ enterpriseId: number; name: string } | null>(null);
   const [busy, setBusy] = useState<"nfc" | "qr" | "scannable" | number | null>(null);
   const [removing, setRemoving] = useState<StandTag | null>(null);
-  const [labelling, setLabelling] = useState<StandTag | null>(null);
+  const [labelling, setLabelling] = useState<ReadonlySet<number>>(new Set());
   const copy = useCopyToClipboard({ title: "standTagCopyCode", failure: "standTagCouldNotCopy" });
 
   async function enableScanning() {
@@ -169,7 +87,7 @@ export function StandTagsCard({
     void load();
   }, [load]);
 
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => void load());
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], load);
 
   async function addQr() {
     setBusy("qr");
@@ -188,10 +106,26 @@ export function StandTagsCard({
 
   async function download(tag: StandTag) {
     try {
-      // The API renders the printable SVG, the same file the staff zip export produces.
+      // The API renders the SVG so it matches the staff zip export.
       await apiDownload(standQrSvgPath(enterpriseId, tag.id), `${tag.code}.svg`);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("standQrCouldNotDownload")), t("standTagDownloadQr"));
+    }
+  }
+
+  async function saveLabel(tag: StandTag, label: string | null) {
+    if (label === (tag.label ?? null)) return true;
+    try {
+      const saved = await api.patch<StandTag>(
+        `/api/enterprises/${enterpriseId}/stand-tags/${tag.id}`,
+        { label },
+      );
+      setTags((current) => (current ?? []).map((item) => (item.id === saved.id ? saved : item)));
+      toast.success(t("standTagLabelSaved"), { compactTitle: t("standTagEditLabel") });
+      return true;
+    } catch (err) {
+      toast.error(apiErrorText(err, t, t("standTagCouldNotSaveLabel")), t("standTagEditLabel"));
+      return false;
     }
   }
 
@@ -221,7 +155,6 @@ export function StandTagsCard({
           <Button
             type="button"
             variant="link"
-            className="px-0"
             disabled={busy !== null}
             onClick={() => setLinking({ enterpriseId, name: enterpriseName })}
           >
@@ -239,38 +172,24 @@ export function StandTagsCard({
         </>
       }
     >
-      {!scannable && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy !== null}
-            loading={busy === "scannable"}
-            onClick={() => void enableScanning()}
-          >
-            {t("standTurnOnScanning")}
-          </Button>
-        </div>
-      )}
       <SectionRecords
         query={{ data: tags, error: loadError, refetch: load }}
         failure={t("standTagsCouldNotLoad")}
-        empty={<EmptyState inline className="py-3" title={t("standTagsEmpty")} />}
+        empty={<EmptyState inline art="scanNfc" title={t("standTagsEmpty")} />}
       >
         {(rows) => (
           <RowList>
             {rows.map((tag) => (
               <div key={tag.id} className="flex min-w-0 items-center gap-3 py-3">
                 {tag.kind === "qr" ? (
-                  <div className="shrink-0 rounded-md border bg-white p-1">
+                  <div className="shrink-0 rounded-control border bg-print p-1">
                     <QRCodeSVG
                       value={companyTagLink(tag.code)}
                       title={`${enterpriseName} QR`}
                       level="Q"
                       marginSize={1}
-                      bgColor="#ffffff"
-                      fgColor="#000000"
+                      bgColor="var(--print)"
+                      fgColor="var(--print-ink)"
                       size={56}
                     />
                   </div>
@@ -281,7 +200,24 @@ export function StandTagsCard({
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  {tag.label && <p className="truncate text-sm font-medium">{tag.label}</p>}
+                  {labelling.has(tag.id) ? (
+                    <InlineTextForm
+                      id={labelEditorId(tag)}
+                      label={t("standTagLabel")}
+                      value={tag.label ?? null}
+                      maxLength={LABEL_MAX}
+                      placeholder={t("standTagNamePlaceholder")}
+                      className="-mx-1.5"
+                      onSave={(label) => saveLabel(tag, label)}
+                      onClose={() =>
+                        setLabelling(
+                          (current) => new Set([...current].filter((id) => id !== tag.id)),
+                        )
+                      }
+                    />
+                  ) : (
+                    tag.label && <p className="truncate type-label">{tag.label}</p>
+                  )}
                   <div className="flex min-w-0 items-center gap-1">
                     <p className="truncate font-mono text-sm">{tag.code}</p>
                     <IconButton
@@ -314,7 +250,8 @@ export function StandTagsCard({
                       label: t("standTagEditLabel"),
                       icon: <PencilSimpleIcon aria-hidden="true" />,
                       disabled: busy !== null,
-                      onSelect: () => setLabelling(tag),
+                      editorId: labelEditorId(tag),
+                      onSelect: () => setLabelling((current) => new Set(current).add(tag.id)),
                     },
                     {
                       id: "remove",
@@ -331,6 +268,20 @@ export function StandTagsCard({
           </RowList>
         )}
       </SectionRecords>
+      {!scannable && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-3">
+          <p className="text-muted-foreground text-sm">{t("standNotScannableNotice")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy !== null}
+            loading={busy === "scannable"}
+            onClick={() => void enableScanning()}
+          >
+            {t("standTurnOnScanning")}
+          </Button>
+        </div>
+      )}
       <LinkNfcDialog
         stand={linking}
         onOpenChange={(open) => {
@@ -341,26 +292,13 @@ export function StandTagsCard({
           setLinking(null);
         }}
       />
-      <TagLabelDialog
-        enterpriseId={enterpriseId}
-        tag={labelling}
-        onOpenChange={(open) => {
-          if (!open) setLabelling(null);
-        }}
-        onSaved={(saved) => {
-          setTags((current) =>
-            (current ?? []).map((item) => (item.id === saved.id ? saved : item)),
-          );
-          setLabelling(null);
-        }}
-      />
       <AlertModal
         open={removing !== null}
         onOpenChange={(open) => {
           if (!open) setRemoving(null);
         }}
-        title={t("standTagRemove")}
-        description={removing?.kind === "qr" ? t("standTagRemoveQrDesc") : (removing?.code ?? "")}
+        title={t("standTagRemoveQuestion", { name: removing?.label ?? removing?.code ?? "" })}
+        description={t(removing?.kind === "qr" ? "standTagRemoveQrDesc" : "standTagRemoveNfcDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("remove")}
         destructive

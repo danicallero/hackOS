@@ -1,11 +1,11 @@
 import type { AddressInfo } from "node:net";
 import { createServer } from "node:net";
 import { describe, expect, it } from "vitest";
-import type { MailConfig } from "../../src/modules/notifications/channels/email.js";
 import {
   sendViaSmtp,
   smtpTransportOptions,
 } from "../../src/modules/notifications/channels/email-adapters/smtp.js";
+import type { MailConfig } from "../../src/modules/notifications/channels/email-types.js";
 import { PermanentDispatchError } from "../../src/modules/notifications/errors.js";
 
 const baseMail: MailConfig = {
@@ -57,7 +57,7 @@ describe("SMTP transport security", () => {
   });
 });
 
-/** Minimal relay that answers every RCPT TO with `reply`. */
+/** Answers every RCPT TO with `reply`. */
 async function sendThroughRelay(reply: string): Promise<unknown> {
   const server = createServer((socket) => {
     socket.write("220 stub\r\n");

@@ -13,7 +13,7 @@ let fixtureCache: {
 } | null = null;
 let fixtureCacheLoad: Promise<Map<number, ReviewFixtureLogContext>> | null = null;
 
-/** Invalidate after regeneration so the next request sees the new identities. */
+/** Call after regeneration so the next request sees the new identities. */
 export function invalidateReviewFixtureCache(): void {
   fixtureCache = null;
 }

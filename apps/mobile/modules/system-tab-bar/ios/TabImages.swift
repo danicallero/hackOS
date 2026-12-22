@@ -1,6 +1,5 @@
 import UIKit
 
-/// The images of a tab item: SF symbols, or a round account picture loaded once.
 final class TabImages {
   private static let pictureSide: CGFloat = 22
   /// Lighter than the system's default, which reads oversized beside the overflow circle.
@@ -48,7 +47,6 @@ final class TabImages {
     }.resume()
   }
 
-  /// Round, aspect-filled and never tinted; the selected one gets a ring in the tint.
   private func circle(_ image: UIImage, ring: UIColor?, traits: UITraitCollection) -> UIImage {
     let side = Self.pictureSide + 4
     let bounds = CGRect(x: 0, y: 0, width: side, height: side)

@@ -3,9 +3,9 @@
 Per-activity RSVPs generalize the sponsor meal plans (#933): an organizer asks
 selected publicly visible roles to answer yes / no / not sure for an activity, and
 logistics reads truthful headcounts.
-Code: `apps/api/src/modules/rsvps/` (service, settings, summary, routes); the
-meal-plan routes are facades over it (`identity/meal-plan.ts`,
-`logistics/meal-plans.ts`). Web: `apps/web/src/components/onboarding/catering-rsvp.tsx`
+Code: `apps/api/src/modules/rsvps/` (service, settings, summary, routes,
+meal-plan summaries in `meal-plans.ts`); the attendee's meal-plan routes are a
+facade over it (`account/meal-plan.ts`). Web: `apps/web/src/components/onboarding/catering-rsvp.tsx`
 (attendee editor) and `catering-settings.tsx` (organizer panel).
 
 ## Data
@@ -75,7 +75,7 @@ RSVPs offered to each.
 - **Who sees it:** anyone linked to that company, no capability needed. Never
   another company's; `sponsors:manage` without the link is refused
   (`403 not_enterprise_member`).
-- **What it shows:** names and answers, meals or not, including members who are
+- **What it shows:** names, the photos the viewer may read, and answers, meals or not, including members who are
   also participants (who are never offered meals). Food intolerances, dietary
   notes and other health or personal data are not part of the response: each
   person sees only their own, where they already do.
@@ -151,7 +151,8 @@ Each has its own capability, and whoever holds only one sees no switch.
   role, company and a search over names, companies, diets and notes. The
   endpoint also returns totals and everyone considered per kind
   (`peopleByKind`); optional `limit`/`offset` page only `entries` (plus
-  `total`). It does not create audit entries.
+  `total`). It does not create audit entries. With `users:read`, each person's
+  row opens their profile (`/users/:id`).
 
 Search, role and company survive changing view. The role filter offers publicly
 visible roles, the ones an RSVP can be asked to; whoever holds none is listed by

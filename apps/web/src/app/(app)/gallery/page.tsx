@@ -7,13 +7,14 @@ import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { INDEXABLE_ROBOTS } from "@/lib/metadata";
 import type { NativeProject } from "@/lib/native-projects";
 import type { Language } from "@/lib/types";
 import { galleryContext } from "./data";
 import { GalleryClosed } from "./gallery-closed";
-import { GalleryProjectCard } from "./gallery-project-card";
+import { GALLERY_GRID, GalleryProjectCard } from "./gallery-project-card";
 import { GalleryRefresh } from "./gallery-refresh";
 import { GalleryToolbar } from "./gallery-toolbar";
 
@@ -22,7 +23,7 @@ interface GalleryChallenge {
   title: Record<string, string>;
 }
 
-/** H18: a gallery that is not open yet is a date, not a permission error. */
+/** H18: not open yet is a date, not a permission error. */
 function galleryClosedNotice(
   error: ApiError,
   copy: { galleryNotOpen: string; galleryOpensOn: string },
@@ -41,7 +42,7 @@ function galleryClosedNotice(
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   const { copy } = await galleryContext();
-  // Open to anyone while the gallery audience is public (the API answers 403 otherwise).
+  // The API answers 403 unless the gallery audience is public.
   return {
     title: copy.projectGallery,
     alternates: { canonical: "/gallery" },
@@ -63,7 +64,7 @@ export default async function GalleryPage({
   let result: { items: NativeProject[]; total: number; page: number; pageSize: number };
   let catalogue: GalleryChallenge[];
   try {
-    // H16/H17: the filter lists every challenge the viewer may see, not only those on this page.
+    // H16, H17: every visible challenge, not only those on this page.
     [result, { items: catalogue }] = await Promise.all([
       api.get<typeof result>("/api/public/projects", {
         ...options,
@@ -80,7 +81,7 @@ export default async function GalleryPage({
     if (!(error instanceof ApiError)) throw error;
     const closed = galleryClosedNotice(error, copy, language);
     return (
-      <PageLayout>
+      <PageLayout width="workspace">
         <GalleryRefresh />
         <ProjectsSectionHeader />
         {closed ? (
@@ -91,21 +92,22 @@ export default async function GalleryPage({
       </PageLayout>
     );
   }
+  const filtered = Boolean(query.search || query.challengeId || query.winnersOnly === "true");
+
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <GalleryRefresh />
       <ProjectsSectionHeader />
       <GalleryToolbar
-        key={`${query.search ?? ""}:${query.challengeId ?? ""}:${query.winnersOnly ?? ""}`}
         search={query.search ?? ""}
         challengeId={query.challengeId ?? ""}
         winnersOnly={query.winnersOnly === "true"}
         challenges={catalogue.map((challenge) => ({
           id: challenge.id,
-          title: challenge.title[language] ?? Object.values(challenge.title)[0],
+          title: textForDisplay(challenge.title, language),
         }))}
       />
-      <div className="grid auto-rows-fr gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={GALLERY_GRID}>
         {result.items.map((project) => (
           <GalleryProjectCard key={project.id} project={project} />
         ))}
@@ -132,11 +134,8 @@ export default async function GalleryPage({
       )}
       {result.items.length === 0 && (
         <EmptyState
-          title={
-            query.search || query.challengeId || query.winnersOnly === "true"
-              ? copy.noMatchesTitle
-              : copy.noProjectsYet
-          }
+          art={filtered ? "search" : "folder"}
+          title={filtered ? copy.noMatchesTitle : copy.noProjectsYet}
         />
       )}
     </PageLayout>

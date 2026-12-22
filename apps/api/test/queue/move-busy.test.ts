@@ -1,14 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   createChallenge,
@@ -20,40 +14,26 @@ import {
 } from "./fixtures.js";
 
 /**
- * #931: moving a team inside its queue was rejected as "busy in another
- * room" for reasons unrelated to another room. Reordering never calls a team,
- * so only a genuine evaluation elsewhere may block it; H30 still governs
- * every call.
+ * #931: reordering never calls a team, so only a genuine evaluation elsewhere may block
+ * it; H30 still governs every call.
  */
 
+const getApp = useTestApp();
 let app: App;
 let operatorId: number;
 let judgeId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings SET schedule_start_at = NULL, schedule_end_at = NULL WHERE id = 1`,
   );
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
   judgeId = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
-  app ??= await buildTestApp();
 });
 
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
-
-/** Queue with a paused room, so post-move top-ups cannot call anyone. */
+/** Paused so post-move top-ups cannot call anyone. */
 async function pausedQueue(name = "Sala Venus") {
   const challengeId = await createChallenge();
   const roomId = await createRoom({ name });
@@ -153,7 +133,6 @@ describe("real occupancy still blocks moves (#931, H30)", () => {
     expect(res.json().error.details).toMatchObject({ roomName: "Sala Mars", status: "in_room" });
     expect((await getEntry(entryId)).position).toBe(3);
 
-    // The block clears with the real occupancy: no stale state survives.
     expect((await post(`/api/queue/entries/${elsewhere}/start`, {}, judgeId)).statusCode).toBe(200);
     expect((await post(`/api/queue/entries/${elsewhere}/complete`, {}, judgeId)).statusCode).toBe(
       200,
@@ -188,7 +167,6 @@ describe("real occupancy still blocks moves (#931, H30)", () => {
     expect(await historyRows(winner)).toHaveLength(1);
     expect(await historyRows(loser)).toHaveLength(0);
 
-    // The loser cannot be reordered while the winner is being evaluated.
     const move = await post(`/api/queue/entries/${loser}/move-top`);
     expect(move.statusCode).toBe(409);
     expect(await historyRows(loser)).toHaveLength(0);
@@ -236,7 +214,6 @@ describe("busy indicator in the team lookup (#931)", () => {
     ).json()[0];
   }
 
-  /** A shared member's team, put in a room of another challenge. */
   async function occupySharedMember(status: "called" | "in_room") {
     const { challengeId } = await pausedQueue();
     const other = await pausedQueue("Sala Mars");

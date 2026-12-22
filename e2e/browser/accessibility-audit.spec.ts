@@ -128,8 +128,7 @@ for (const path of ["/", "/login", "/inbox/preferences", "/timetable"]) {
   });
 }
 
-// H1–H5/H8/H47/H49/H51: rendered checks complement the keyboard interaction
-// specs. These deterministic states do not certify every route or user content.
+// H1–H5/H8/H47/H49/H51: these deterministic states do not certify every route or user content.
 for (const theme of ["light", "dark"]) {
   for (const scenario of [
     { path: "/", authenticated: false, ready: "Accessibility audit event" },
@@ -138,7 +137,7 @@ for (const theme of ["light", "dark"]) {
     { path: "/forgot-password", authenticated: false, form: true },
     { path: "/terms", authenticated: false },
     { path: "/privacy", authenticated: false },
-    // #1480: 404 and 500 share the branded full-page recovery component.
+    // #1480
     { path: "/missing-audit-page", authenticated: false, ready: "We couldn't find this page" },
     { path: "/design-system", authenticated: false },
     { path: "/timetable", authenticated: false },
@@ -157,7 +156,7 @@ for (const theme of ["light", "dark"]) {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       if ("form" in scenario) await expect(page.getByRole("textbox").first()).toBeVisible();
       if ("text" in scenario)
-        // Responsive lists render a table and a card layout; only one is displayed.
+        // The table and card layouts both exist; only one is displayed.
         await expect(
           page.getByText(scenario.text, { exact: true }).locator("visible=true").first(),
         ).toBeVisible();

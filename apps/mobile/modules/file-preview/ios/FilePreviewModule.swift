@@ -1,9 +1,8 @@
 import ExpoModulesCore
 import QuickLook
 
-/// #935, H16: shows a downloaded private file (a CV, a project PDF) in the
-/// system Quick Look viewer, which brings paging, zoom, search and Share,
-/// instead of bundling a PDF renderer. Resolves once the viewer is closed.
+/// #935, H16: Quick Look brings paging, zoom, search and Share without bundling a
+/// PDF renderer.
 public class FilePreviewModule: Module {
   public func definition() -> ModuleDefinition {
     Name("FilePreview")

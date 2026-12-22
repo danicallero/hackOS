@@ -1,12 +1,6 @@
 "use client";
 
-// Participant "My applications" landing (H12, H14): the authenticated user sees
-// every response they've started/submitted (with its masked status) plus every
-// open or closed form they haven't applied to. No capability gate — every user.
-//
-// Data:
-//   GET /api/me/applications      → { responses } (my responses, masked status)
-//   GET /api/public/applications  → { applications, closed } (open forms w/ template)
+// H12, H14: every user; no capability gate.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
@@ -14,21 +8,22 @@ import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection, RowList } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { type MyResponseSummary, type PublicForm, statusLabel } from "@/lib/my-applications";
 import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
 import { cn } from "@/lib/utils";
-import { type MyResponseSummary, type PublicForm, statusLabel } from "./lib";
 
 export default function MyApplicationsPage() {
   const { t, language } = useLocale();
@@ -47,12 +42,6 @@ export default function MyApplicationsPage() {
   const responses = mine.data?.responses ?? [];
   const forms = open.data?.applications ?? [];
   const loading = (mine.loading && !mine.data) || (open.loading && !open.data);
-  const responsesError = mine.error
-    ? apiErrorText(mine.error, t, t("couldNotLoadYourApplications"))
-    : null;
-  const formsError = open.error
-    ? apiErrorText(open.error, t, t("couldNotLoadYourApplications"))
-    : null;
   const [deleting, setDeleting] = useState(false);
   const [draftToDelete, setDraftToDelete] = useState<MyResponseSummary | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -72,7 +61,6 @@ export default function MyApplicationsPage() {
     }
   }
 
-  // Forms I haven't started a response for yet.
   const applied = new Set(responses.map((r) => r.application_id));
   const openToApply = forms.filter((f) => !applied.has(f.id));
   const closedForms = (open.data?.closed ?? []).filter((f) => !applied.has(f.id));
@@ -80,14 +68,13 @@ export default function MyApplicationsPage() {
 
   if (loading) {
     return (
-      <PageLayout aria-busy="true" width="reading">
+      <PageLayout width="reading">
         <PageHeader title={t("myApplications")} />
-        <div role="status" className="space-y-3">
-          <span className="sr-only">{t("loading")}</span>
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-14" />
-          <Skeleton className="h-14" />
-        </div>
+        <SkeletonRegion>
+          <SkeletonSection>
+            <SkeletonRows rows={2} meta trailing />
+          </SkeletonSection>
+        </SkeletonRegion>
       </PageLayout>
     );
   }
@@ -100,10 +87,10 @@ export default function MyApplicationsPage() {
         onOpenChange={(open) => {
           if (!open) setDraftToDelete(null);
         }}
-        title={t("deleteApplicationDraft")}
-        description={t("deleteApplicationDraftDescription", {
+        title={t("deleteApplicationDraftQuestion", {
           name: draftToDelete?.application_name ?? "",
         })}
+        description={t("deleteApplicationDraftDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteApplicationDraft")}
         destructive
@@ -119,10 +106,14 @@ export default function MyApplicationsPage() {
       </AlertModal>
 
       <PageSection prominent title={t("myResponses")}>
-        {responsesError ? (
-          <ContextualError message={responsesError} onRetry={() => mine.refetch()} />
+        {mine.error ? (
+          <LoadFailure
+            title={t("couldNotLoadYourApplications")}
+            error={mine.error}
+            onRetry={() => mine.refetch()}
+          />
         ) : responses.length === 0 ? (
-          <EmptyState title={t("notAppliedYetTitle")} />
+          <EmptyState inline art="folder" title={t("notAppliedYetTitle")} />
         ) : (
           <RowList>
             {responses.map((r) => (
@@ -173,10 +164,14 @@ export default function MyApplicationsPage() {
       </PageSection>
 
       <PageSection prominent title={t("allApplications")}>
-        {formsError ? (
-          <ContextualError message={formsError} onRetry={() => open.refetch()} />
+        {open.error ? (
+          <LoadFailure
+            title={t("couldNotLoadOpenForms")}
+            error={open.error}
+            onRetry={() => open.refetch()}
+          />
         ) : formCount === 0 ? (
-          <EmptyState title={t("noOpenFormsTitle")} />
+          <EmptyState inline art="document" title={t("noOpenFormsTitle")} />
         ) : (
           <RowList>
             {openToApply.map((f) => (
@@ -231,7 +226,7 @@ function RowText({
       <span className={cn("block font-medium text-pretty", muted && "text-muted-foreground")}>
         {title}
       </span>
-      {meta && <span className="block text-[13px] leading-5 text-muted-foreground">{meta}</span>}
+      {meta && <span className="block text-meta leading-5 text-muted-foreground">{meta}</span>}
     </span>
   );
 }

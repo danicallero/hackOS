@@ -21,7 +21,7 @@ import { lockRoleGraph, requireEmailFlag, withClientTransaction } from "./supera
 
 const email = requireEmailFlag();
 
-/** Same queue and job shape as enqueueWalletSync (logistics/wallet-sync.ts, H28). */
+/** Same queue and job shape as enqueueWalletSync (wallet/wallet-sync-queue.ts, H28). */
 async function enqueueWalletInvalidation(passIds) {
   if (passIds.length === 0) return;
   const url = process.env.VALKEY_URL;

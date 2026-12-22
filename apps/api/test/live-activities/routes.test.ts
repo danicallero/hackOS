@@ -4,11 +4,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import {
   asUser,
-  buildTestApp,
   createUser,
   createUserWithCapabilities,
   seedAttendeeRoles,
-  truncateAll,
+  useTestApp,
 } from "../helpers.js";
 import {
   allowLiveActivities,
@@ -19,27 +18,18 @@ import {
   sessionsOf,
 } from "./fixtures.js";
 
-/** #966 registry and read routes (H38, H25, H26). */
+/** #966, H38, H25, H26 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
+  app = await getApp();
   await resetJudgingWindow();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
 });
 
 afterAll(async () => {
   await resetJudgingWindow();
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function deviceRow(deviceId: string) {
@@ -133,8 +123,6 @@ describe("PUT /api/me/live-activities/device", () => {
     const moved = await putDevice(second, { deviceId: "shared", platform: "android" });
     expect(moved.statusCode).toBe(200);
     expect(await deviceRow("shared")).toMatchObject({ user_id: second, expo_push_token: "tok" });
-    // The open queue activity is still on the phone: the worker updates or ends it.
-    // The old account's dismissal no longer gates anything.
     const remaining = await sessionsOf(row.id);
     expect(remaining).toHaveLength(1);
     expect(remaining[0]).toMatchObject({ kind: "queue", ended_at: null });
@@ -146,7 +134,6 @@ describe("PUT /api/me/live-activities/device", () => {
     await putDevice(first, { deviceId: "old-install", platform: "android", expoPushToken: "tok" });
     await putDevice(first, { deviceId: "old-iphone", platform: "ios", pushToStartToken: "pts" });
 
-    // A reinstall (new deviceId) under another account reports the same tokens.
     await putDevice(second, { deviceId: "new-install", platform: "android", expoPushToken: "tok" });
     await putDevice(second, { deviceId: "new-iphone", platform: "ios", pushToStartToken: "pts" });
 
@@ -231,7 +218,6 @@ describe("Live Activity sessions", () => {
       expect.objectContaining({ dismissed_phase: "live" }),
     ]);
 
-    // A later local start re-registers (reopens) it.
     await register(owner, {
       deviceId: "phone",
       kind: "activity",
@@ -278,7 +264,6 @@ describe("GET /api/me/live-activities", () => {
       accreditation: null,
       maxConcurrent: 5,
     });
-    // Fields added after v1 survive response serialization.
     expect(body.queue).toMatchObject({ calledAt: null, queueTotal: 1, calledAhead: null, rank: 0 });
     expect(body.queue.labels.stageInLine).toBe("Na cola");
 
@@ -295,8 +280,7 @@ describe("GET /api/me/live-activities", () => {
       queue: null,
       activities: [{ kind: "activity", phase: "upcoming", labels: { scan: "Scan" } }],
     });
-    // #966: the countdown format flags survive response serialization, or the
-    // app's foreground refresh would never see a width boundary.
+    // #966: without these the app never sees a width boundary.
     expect(staff.json().activities[0]).toMatchObject({
       countdownUnderHour: true,
       countdownShortMinutes: false,
@@ -319,7 +303,6 @@ describe("GET /api/me/live-activities", () => {
     ]);
     await createScannableActivity({ startsInMinutes: -5 });
     const { pool } = await import("../../src/db/pool.js");
-    // Inside the desk's window (opens before the event start).
     await pool.query(
       `INSERT INTO event_config (id, event_starts_at, hacking_starts_at)
        VALUES (1, now() + interval '30 minutes', now() + interval '2 hours')
@@ -327,7 +310,7 @@ describe("GET /api/me/live-activities", () => {
          SET event_starts_at = EXCLUDED.event_starts_at,
              hacking_starts_at = EXCLUDED.hacking_starts_at`,
     );
-    // The real accreditation flow (H22), as the desk and the people finder see it.
+    // H22
     for (const [index, attendeeRole] of (["participant", "mentor"] as const).entries()) {
       const res = await app.inject({
         method: "POST",
@@ -337,7 +320,7 @@ describe("GET /api/me/live-activities", () => {
       });
       expect(res.statusCode).toBe(200);
     }
-    await createUser(); // no badge: not accredited
+    await createUser();
     await allowLiveActivities();
 
     const res = await app.inject({
@@ -367,7 +350,6 @@ describe("GET /api/me/live-activities", () => {
     expect(plain.maxConcurrent).toBe(1);
     expect(plain.activities.map((a: { activityId: number }) => a.activityId)).toEqual([first]);
 
-    // The device already runs the second one: within a kind it is not swapped.
     const { pool } = await import("../../src/db/pool.js");
     const { rows } = await pool.query<{ id: number }>(
       `INSERT INTO live_activity_devices (user_id, device_id, platform) VALUES ($1, 'phone', 'ios')
@@ -382,7 +364,6 @@ describe("GET /api/me/live-activities", () => {
     expect(
       device.activities.map((a: { activityId: number; rank: number }) => [a.activityId, a.rank]),
     ).toEqual([[second, 0]]);
-    // Another account's device id does not leak its sessions.
     const other = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
     await allowLiveActivities({ maxConcurrent: 1 });
     const foreign = await app.inject({
@@ -433,7 +414,6 @@ describe("POST /api/me/live-activities/dismissals/reopen", () => {
       expect.objectContaining({ end_reason: "finished", dismissed_phase: null }),
     ]);
 
-    // Idempotent: nothing left to release.
     expect((await reopen()).json()).toEqual({ status: true, reopened: 0 });
   });
 

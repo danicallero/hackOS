@@ -1,14 +1,16 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { SpinnerGapIcon } from "@phosphor-icons/react/dist/csr/SpinnerGap";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
-import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
+import { EmptyState } from "@/components/common/empty-state";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
+import { PlainButton } from "@/components/common/plain-button";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,
@@ -19,6 +21,7 @@ import {
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
+import { toast } from "@/lib/toast";
 import type { PermissionState } from "@/lib/types";
 
 type State = PermissionState;
@@ -62,7 +65,7 @@ function panelLabel(
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-/** H27: which roles see this scope's panels, opened from the page's ⋯ menu. */
+/** H27 */
 export function StatsVisibility({
   scopeKey,
   open,
@@ -82,7 +85,6 @@ export function StatsVisibility({
   const [pending, setPending] = useState<string | null>(null);
   const [expandedRoles, setExpandedRoles] = useState<Set<number>>(new Set());
   const [additionalRoleId, setAdditionalRoleId] = useState<string>("");
-  const [roleToRemove, setRoleToRemove] = useState<Role | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -163,29 +165,45 @@ export function StatsVisibility({
     if (!numericId) return;
     const role = roles.find((item) => item.id === numericId);
     if (!role) return;
-    // The role becomes a compact, expandable row immediately. Its panels stay
-    // INHERIT until the manager explicitly grants one, so Add role never
-    // broadens access by accident.
+    // A new role stays INHERIT until a panel is granted, so adding it never broadens access.
     setAdditionalRoleId("");
     setExpandedRoles((current) => new Set([...current, numericId]));
-    // Keep the selected role in the automatic list through a local marker.
     setIncludedRoleIds((current) => new Set([...current, numericId]));
   }
 
+  function forgetRole(roleId: number) {
+    const without = (current: Set<number>) => {
+      const next = new Set(current);
+      next.delete(roleId);
+      return next;
+    };
+    setIncludedRoleIds(without);
+    setExpandedRoles(without);
+  }
+
+  async function restoreRoleAccess(rows: Access[]) {
+    try {
+      for (const row of rows)
+        await api.put("/api/statistics/access", {
+          scope_key: scopeKey,
+          panel_key: row.panel_key,
+          role_id: row.role_id,
+          state: row.state,
+        });
+      setAccess((current) => [...current, ...rows]);
+    } catch (err) {
+      toast.error(
+        apiErrorText(err, t, t("couldNotSaveStatisticsVisibility")),
+        t("panelVisibility"),
+      );
+    }
+  }
+
+  /** H27 */
   async function removeRoleAccess(role: Role) {
-    const hasPersistedAccess = access.some((row) => row.role_id === role.id);
-    if (!hasPersistedAccess) {
-      setIncludedRoleIds((current) => {
-        const next = new Set(current);
-        next.delete(role.id);
-        return next;
-      });
-      setExpandedRoles((current) => {
-        const next = new Set(current);
-        next.delete(role.id);
-        return next;
-      });
-      setRoleToRemove(null);
+    const removed = access.filter((row) => row.role_id === role.id);
+    if (removed.length === 0) {
+      forgetRole(role.id);
       return;
     }
     setPending(`remove:${role.id}`);
@@ -193,17 +211,13 @@ export function StatsVisibility({
     try {
       await api.delete(`/api/statistics/access/${role.id}`, { query: { scope_key: scopeKey } });
       setAccess((current) => current.filter((row) => row.role_id !== role.id));
-      setIncludedRoleIds((current) => {
-        const next = new Set(current);
-        next.delete(role.id);
-        return next;
+      forgetRole(role.id);
+      toast.success(t("statisticsRoleRemoved", { name: role.name }), {
+        compactTitle: t("panelVisibility"),
+        duration: 6_000,
+        position: "bottom-center",
+        action: { label: t("undo"), onClick: () => void restoreRoleAccess(removed) },
       });
-      setExpandedRoles((current) => {
-        const next = new Set(current);
-        next.delete(role.id);
-        return next;
-      });
-      setRoleToRemove(null);
     } catch (err) {
       setError(apiErrorText(err, t, t("couldNotRemoveStatisticsRole")));
     } finally {
@@ -217,41 +231,35 @@ export function StatsVisibility({
   );
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={t("panelVisibility")} size="lg">
-      <p className="text-muted-foreground mb-4 text-pretty text-sm">
-        {t("statisticsVisibilityHint")}
-      </p>
+    <SidePanelEditor
+      size="wide"
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("panelVisibility")}
+      fitContent
+    >
       {loading ? (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm" role="status">
-          <SpinnerGapIcon className="size-4 animate-spin" aria-hidden="true" />
-          {t("loading")}
-        </div>
+        <SkeletonRegion>
+          <SkeletonRows rows={3} compact />
+        </SkeletonRegion>
       ) : error && roles.length === 0 ? (
-        <p className="text-destructive text-sm" role="alert">
-          {error}
-        </p>
+        <FieldError className="pb-0">{error}</FieldError>
       ) : (
         <div className="space-y-4">
-          {error && (
-            <p className="text-destructive text-sm" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FieldError className="pb-0">{error}</FieldError>}
           <p className="text-muted-foreground text-pretty text-sm">
             {t("statisticsInheritanceHint")}
           </p>
           <div className="space-y-2">
             {managedRoles.length === 0 ? (
-              <p className="text-muted-foreground rounded-md border p-4 text-sm">
-                {t("noStatisticsRoles")}
-              </p>
+              <EmptyState inline art="shield" title={t("noStatisticsRoles")} />
             ) : (
               managedRoles.map((role) => {
                 const expanded = expandedRoles.has(role.id);
                 return (
-                  <div key={role.id} className="overflow-hidden rounded-lg border">
+                  <div key={role.id} className="overflow-hidden rounded-surface border">
                     <div className="flex min-h-12 items-center">
-                      <button
+                      <PlainButton
                         type="button"
                         className="button-interaction flex min-h-12 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left hover:bg-muted/50"
                         aria-expanded={expanded}
@@ -289,18 +297,21 @@ export function StatsVisibility({
                                 : "statisticsGeneralInherited",
                           )}
                         </StatusBadge>
-                      </button>
-                      {role.general_state !== "allow" && (
-                        <IconButton
-                          label={t("removeStatisticsRole", { name: role.name })}
-                          variant="ghost"
-                          className="mr-3 shrink-0 text-muted-foreground hover:text-destructive"
-                          disabled={pending !== null}
-                          onClick={() => setRoleToRemove(role)}
-                        >
-                          <TrashIcon aria-hidden="true" />
-                        </IconButton>
-                      )}
+                      </PlainButton>
+                      {/* The slot stays so every row's status ends at the same edge. */}
+                      <div className="mr-3 flex size-control shrink-0 items-center justify-center">
+                        {role.general_state !== "allow" && (
+                          <IconButton
+                            label={t("removeStatisticsRole", { name: role.name })}
+                            variant="ghost"
+                            className="text-muted-foreground hover:text-destructive"
+                            disabled={pending !== null}
+                            onClick={() => void removeRoleAccess(role)}
+                          >
+                            <TrashIcon aria-hidden="true" />
+                          </IconButton>
+                        )}
+                      </div>
                     </div>
                     {expanded && (
                       <div
@@ -310,7 +321,7 @@ export function StatsVisibility({
                         <p className="text-muted-foreground text-xs">
                           {t("statisticsRolePermissionHint", { position: role.position })}
                         </p>
-                        <div className="space-y-2">
+                        <div className="divide-border/60 divide-y">
                           {panels.map((panel) => {
                             const state =
                               access.find(
@@ -320,9 +331,9 @@ export function StatsVisibility({
                             return (
                               <div
                                 key={panel}
-                                className="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-3"
+                                className="flex flex-wrap items-center justify-between gap-3 py-3"
                               >
-                                <span className="min-w-0 flex-1 text-sm font-medium">
+                                <span className="min-w-0 flex-1 type-label">
                                   {panelLabel(panel, panelLabels, language, t)}
                                 </span>
                                 <div className="flex flex-wrap items-center justify-end gap-2">
@@ -353,7 +364,7 @@ export function StatsVisibility({
             )}
           </div>
           {addableRoles.length > 0 && (
-            <div className="bg-muted/30 flex flex-wrap items-center gap-3 rounded-lg border p-3">
+            <div className="bg-muted/30 flex flex-wrap items-center gap-3 rounded-surface border p-3">
               <Select value={additionalRoleId} onValueChange={addRole}>
                 <SelectTrigger className="min-w-52" aria-label={t("addStatisticsRole")}>
                   <SelectValue placeholder={t("selectRoleToAdd")} />
@@ -371,21 +382,6 @@ export function StatsVisibility({
           )}
         </div>
       )}
-      <AlertModal
-        open={roleToRemove !== null}
-        onOpenChange={(next) => {
-          if (!next && pending === null) setRoleToRemove(null);
-        }}
-        title={t("removeStatisticsRoleTitle")}
-        description={t("removeStatisticsRoleDescription", { name: roleToRemove?.name ?? "" })}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("remove")}
-        destructive
-        pending={pending?.startsWith("remove:") === true}
-        onConfirm={() => {
-          if (roleToRemove) void removeRoleAccess(roleToRemove);
-        }}
-      />
-    </Modal>
+    </SidePanelEditor>
   );
 }

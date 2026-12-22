@@ -1,6 +1,6 @@
 import { Text } from "react-native";
 
-/** Modules both activity detail suites replace the same way (H45). */
+/** H45: shared by both activity detail suites. */
 export const nativeFormSheet = {
   NativeFormSheet: ({ content }: { content: unknown }) => content,
 };

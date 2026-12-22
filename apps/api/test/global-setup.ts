@@ -1,8 +1,6 @@
 /**
- * Runs once per `vitest` invocation, BEFORE test env vars from setup.ts:
- * wipes hackos_test and re-applies every migration, so tests always run on
- * the exact schema in db/migrations. Requires docker compose infra
- * (`pnpm infra:up` at the repo root).
+ * Runs once per vitest invocation, before setup.ts, so tests always run on the exact migrated
+ * schema.
  */
 import pg from "pg";
 import { migrate } from "../scripts/migrate.js";

@@ -4,7 +4,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 
 const STORAGE_KEY = "hackos.cookie-notice.dismissed";
@@ -19,10 +19,10 @@ function getDismissalSnapshot() {
   return window.localStorage.getItem(STORAGE_KEY) === "true";
 }
 
-// During hydration, keep the server's visible notice until React can read the
-// browser-only preference. This avoids rendering different trees on either side.
+// The server cannot read the preference, so it renders nothing: returning users
+// who dismissed the notice never see it flash and take the reserved space back (H72).
 function getServerDismissalSnapshot() {
-  return false;
+  return true;
 }
 
 export function CookieNotice() {
@@ -68,13 +68,13 @@ export function CookieNotice() {
     <aside
       ref={asideRef}
       aria-labelledby="cookie-notice-title"
-      className="bg-card text-card-foreground fixed z-50 w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-xl"
+      className="bg-card text-card-foreground fixed z-overlay w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-overlay"
       style={{
         bottom: "max(1rem, env(safe-area-inset-bottom))",
         right: "max(1rem, env(safe-area-inset-right))",
       }}
     >
-      {/* Keep copy and dismissal in separate grid tracks so long localized text cannot cover the close control (#676). */}
+      {/* Separate grid tracks so long localized text cannot cover the close control (#676). */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <div className="col-start-1 row-start-1 min-w-0 wrap-break-word sm:col-start-2">
           <h2 id="cookie-notice-title" className="type-subheading text-balance">

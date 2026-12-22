@@ -1,15 +1,9 @@
 import { readFileSync } from "node:fs";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   broadcastCount,
@@ -19,6 +13,7 @@ import {
   enqueueRepo,
 } from "./fixtures.js";
 
+const getApp = useTestApp();
 let app: App;
 let judge: number;
 let otherJudge: number;
@@ -29,13 +24,10 @@ let challenge: number;
 let repo: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   await pool.query(
     "UPDATE queue_settings SET schedule_start_at=NULL,schedule_end_at=NULL WHERE id=1",
   );
-  app ??= await buildTestApp();
   judge = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
   otherJudge = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
   operator = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
@@ -51,14 +43,6 @@ beforeEach(async () => {
     [entry, room],
   );
 });
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
 const action = (name: string, user = judge, key = crypto.randomUUID()) =>
   app.inject({
     method: "POST",
@@ -69,6 +53,20 @@ const action = (name: string, user = judge, key = crypto.randomUUID()) =>
 async function active() {
   expect((await action("bring-in")).statusCode).toBe(200);
   expect((await action("start")).statusCode).toBe(200);
+}
+async function bringInWithTeamWaiting(schedule: { targetSeconds: number; minutesLeft: number }) {
+  await pool.query("UPDATE challenges SET target_seconds_per_team=$2 WHERE id=$1", [
+    challenge,
+    schedule.targetSeconds,
+  ]);
+  const waiting = await createRepoWithTeam();
+  await pool.query("UPDATE repos SET eligibility_override=true");
+  await enqueueRepo(challenge, waiting.repoId, 2);
+  await pool.query(
+    "UPDATE queue_settings SET schedule_end_at=now()+make_interval(mins => $1) WHERE id=1",
+    [schedule.minutesLeft],
+  );
+  expect((await action("bring-in")).statusCode).toBe(200);
 }
 async function projection(user = judge) {
   const response = await app.inject({
@@ -114,7 +112,7 @@ describe("presentation clock #926/#927", () => {
       paused.json().presentation_paused_at,
     );
     expect((await projection()).presentation_total_seconds).toBe(goal);
-    // Simulate a real elapsed pause with the DB clock, without sleeps.
+    // Elapses the pause on the DB clock, without sleeps.
     await pool.query(
       "UPDATE queue_entries SET presentation_paused_at=clock_timestamp()-interval '30 seconds' WHERE id=$1",
       [entry],
@@ -138,15 +136,7 @@ describe("presentation clock #926/#927", () => {
   });
 
   it("captures the squeezed room goal once at start", async () => {
-    await pool.query("UPDATE challenges SET target_seconds_per_team=300 WHERE id=$1", [challenge]);
-    await pool.query("UPDATE repos SET eligibility_override=true");
-    const waiting = await createRepoWithTeam();
-    await pool.query("UPDATE repos SET eligibility_override=true WHERE id=$1", [waiting.repoId]);
-    await enqueueRepo(challenge, waiting.repoId, 2);
-    await pool.query(
-      "UPDATE queue_settings SET schedule_end_at=now()+interval '3 minutes' WHERE id=1",
-    );
-    expect((await action("bring-in")).statusCode).toBe(200);
+    await bringInWithTeamWaiting({ targetSeconds: 300, minutesLeft: 3 });
     const { roomPace } = await import("../../src/modules/queue/reads.js");
     const pace = await roomPace(room, challenge);
     expect(pace.effectiveMinutesPerTeam).toBeLessThan(5);
@@ -249,16 +239,27 @@ describe("presentation clock #926/#927", () => {
     expect(started.json().presentation_total_seconds).toBe(360);
   });
 
-  it("does not charge the starting team's own preparation against a tight schedule", async () => {
-    await pool.query("UPDATE challenges SET target_seconds_per_team=600 WHERE id=$1", [challenge]);
-    await pool.query("UPDATE repos SET eligibility_override=true");
-    const waiting = await createRepoWithTeam();
-    await pool.query("UPDATE repos SET eligibility_override=true WHERE id=$1", [waiting.repoId]);
-    await enqueueRepo(challenge, waiting.repoId, 2);
-    await pool.query(
-      "UPDATE queue_settings SET schedule_end_at=now()+interval '15 minutes' WHERE id=1",
-    );
+  it("logs an unexpected pace failure and still starts with the group target", async () => {
+    await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
     expect((await action("bring-in")).statusCode).toBe(200);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await pool.query("ALTER FUNCTION queue_group_pace RENAME TO queue_group_pace_off");
+    try {
+      const started = await action("start");
+      expect(started.statusCode, started.body).toBe(200);
+      expect(started.json().presentation_total_seconds).toBe(360);
+      expect(logged).toHaveBeenCalledWith(
+        `[queue] pace for entry ${entry} unavailable`,
+        expect.any(Error),
+      );
+    } finally {
+      await pool.query("ALTER FUNCTION queue_group_pace_off RENAME TO queue_group_pace");
+      logged.mockRestore();
+    }
+  });
+
+  it("does not charge the starting team's own preparation against a tight schedule", async () => {
+    await bringInWithTeamWaiting({ targetSeconds: 600, minutesLeft: 15 });
     const { roomPace } = await import("../../src/modules/queue/reads.js");
     const withOwnSetup = (await roomPace(room, challenge)).effectiveMinutesPerTeam;
     const started = await action("start");

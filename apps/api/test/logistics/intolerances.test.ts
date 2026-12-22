@@ -3,8 +3,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** Food-intolerance dictionary CRUD + public read. */
-
 const getApp = useTestApp();
 
 const i18n = (t: string) => ({ en: t, es: t, gl: t });
@@ -44,7 +42,6 @@ describe("food-intolerance dictionary", () => {
     expect(patched.statusCode).toBe(200);
     expect(patched.json().label.en).toBe("Gluten-free");
 
-    // Public read — no auth.
     const pub = await a.inject({ method: "GET", url: "/api/public/food-intolerances" });
     expect(pub.statusCode).toBe(200);
     expect(pub.json().intolerances).toHaveLength(1);

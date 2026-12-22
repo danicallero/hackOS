@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { pool } from "../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "./helpers.js";
 
-/** H8/#714: one capability snapshot per request, including contextual routes. */
+/** H8/#714 */
 
 const getApp = useTestApp();
 

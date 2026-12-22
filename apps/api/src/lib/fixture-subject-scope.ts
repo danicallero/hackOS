@@ -1,5 +1,5 @@
 import type { Queryable } from "../db/pool.js";
-import { ForbiddenError, NotFoundError } from "./errors.js";
+import { ForbiddenError, NotFoundError } from "../runtime/errors.js";
 import { fixtureSideSql } from "./sql-predicates.js";
 
 /**
@@ -104,7 +104,6 @@ export async function fixtureSubjectScopeErrors(
   return out;
 }
 
-/** Return a safe SQL fragment for a global operational read. */
 export async function fixtureReadFilter(
   db: Queryable,
   actorId: number | undefined,

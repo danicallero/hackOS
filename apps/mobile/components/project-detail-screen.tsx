@@ -1,4 +1,5 @@
 import { fieldUploadMaxMb, MAX_IMAGES_PER_FIELD, type TemplateField } from "@hackos/shared/forms";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { ImageManipulator } from "expo-image-manipulator";
@@ -33,6 +34,7 @@ import {
 import { InkContext } from "@/components/form-ink";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { ActionButton, InfoRow, Section, Separator } from "@/components/native-ui";
+import { safeBack } from "@/components/navigation";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { ProjectGithubLink } from "@/components/project-github";
@@ -60,7 +62,6 @@ import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { createIdempotencyKey } from "@/lib/idempotency-key";
 import { useEditionList } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import type { StateTone } from "@/lib/projects";
 import {
@@ -77,14 +78,12 @@ import {
 } from "@/lib/projects";
 import { reportContent } from "@/lib/reports";
 import { useProjectDraft } from "@/lib/use-project-draft";
+import { useRead } from "@/lib/use-read";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
-/**
- * One project. As a route it owns its native header; `embedded` (the detail pane of a
- * two-pane Gallery) takes the project from props and leaves the host's header alone.
- */
+/** `embedded` (two-pane Gallery) takes the project from props and leaves the header alone. */
 export function ProjectDetailScreen({
   id: idProp,
   gallery: galleryProp,
@@ -102,7 +101,6 @@ export function ProjectDetailScreen({
   const [epoch, setEpoch] = useState(0);
   const navigation = useNavigation();
   const router = useRouter();
-  // Android draws its own header (same as the activity detail) around the screen body.
   const androidHeader = process.env.EXPO_OS === "android" && !embedded;
   useLayoutEffect(() => {
     if (androidHeader) navigation.setOptions({ headerShown: false });
@@ -112,7 +110,6 @@ export function ProjectDetailScreen({
   useLayoutEffect(() => {
     if (!embedded && !androidHeader)
       navigation.setOptions({
-        // The name is the first row of the page and floats into the bar on scroll.
         title: "",
         headerLargeTitle: false,
         // The image wash starts at the top of the scroll content: an opaque bar would cut it off under the title.
@@ -196,7 +193,6 @@ export function ProjectDetailScreen({
   );
 }
 
-/** Android's page has no system bar: the wash runs under the status bar and this clears the floating back button. */
 function useAndroidBarClearance(): number {
   const insets = useSafeAreaInsets();
   return process.env.EXPO_OS === "android" ? insets.top + 44 : 0;
@@ -204,7 +200,7 @@ function useAndroidBarClearance(): number {
 
 /**
  * The scroll-edge marker belongs to iOS's native header; on Android it throws while mounting
- * ("[RNScreens] Failed to insert view"), which surfaced as "problem loading the project".
+ * ("[RNScreens] Failed to insert view").
  */
 function ScrollEdgeMarker({
   hideEdges,
@@ -217,7 +213,6 @@ function ScrollEdgeMarker({
   return (
     <ScrollViewMarker
       style={{ flex: 1 }}
-      // The soft top edge diffuses what passes under the bar, a hero image included.
       scrollEdgeEffects={
         hideEdges
           ? { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }
@@ -229,7 +224,7 @@ function ScrollEdgeMarker({
   );
 }
 
-/** The first image of a project, whose colors wash its page hero (H18, H48). */
+/** H18, H48 */
 function useProjectHero(files: ProjectFile[] | undefined) {
   const dark = useColorScheme() === "dark";
   const first = files?.find((file) => file.mimeType.startsWith("image/"));
@@ -254,7 +249,6 @@ export function ProjectReadView({
 }: {
   project: NativeProject;
   onRefresh?: () => Promise<void>;
-  /** The project's name as the first row of the scroll content (the detail pane of a two-pane Gallery). */
   titleHeader?: boolean;
 }) {
   const { t } = useLocale();
@@ -408,11 +402,7 @@ export function ProjectReadView({
   );
 }
 
-/**
- * Each challenge the project competes in is its own row with its own state: still a draft,
- * or where it stands in that challenge's queue. Presentations match by the challenge's title.
- */
-/** The symbol of a challenge's state, the same family the queue uses. */
+/** Presentations match a challenge by title. */
 function challengeSymbol(status: string | undefined, submitted: boolean, won: boolean) {
   if (won) return "trophy.fill";
   switch (status) {
@@ -437,28 +427,22 @@ function ChallengeStates({
 }: {
   project: NativeProject;
   chosen: NativeProject["challenges"];
-  /** The team's own editor shows a draft/submitted state on a challenge with no queue entry. */
   draftState?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const router = useRouter();
   // The same endpoint My queue reads: it knows the room a presentation was called to.
   const [entries, setEntries] = useState<ProjectQueueEntry[]>([]);
-  useEffect(() => {
-    if (!project.isMember) return;
-    void (async () => {
-      try {
-        const result = await apiFetch<ProjectQueueEntry[]>("/api/queue/me");
-        setEntries(Array.isArray(result) ? result : []);
-      } catch {
-        // The room is a refinement: the state still shows without it.
-        setEntries([]);
-      }
-    })();
-  }, [project.isMember]);
+  const readEntries = useCallback(() => apiFetch<ProjectQueueEntry[]>("/api/queue/me"), []);
+  const queueRead = useRead(project.isMember ? readEntries : null, (result) =>
+    setEntries(Array.isArray(result) ? result : []),
+  );
   if (!chosen.length) return null;
   return (
     <OpenSection title={t(chosen.length === 1 ? "projectChallenge" : "projectChallenges")}>
+      {queueRead.error ? (
+        <RequestFeedback error={queueRead.error} onRetry={queueRead.retry} />
+      ) : null}
       {chosen.map((challenge, index) => {
         const presentation = project.presentations.find((item) => item.title === challenge.title);
         const won = project.winners?.some((winner) => winner.challengeId === challenge.id);
@@ -471,7 +455,7 @@ function ChallengeStates({
                 status,
                 position: entry ? entry.position : presentation?.position,
                 etaMinutes: entry?.etaMinutes,
-                room: entry?.room,
+                room: entry?.room && resolveRoom(entry.room, language),
               },
               t,
             )
@@ -551,7 +535,7 @@ function ChallengeStates({
   );
 }
 
-/** The people in the reader's contacts whose profile can be opened (#935). */
+/** #935 */
 function useContactIds(): { ids: ReadonlySet<number>; error: Error | null; reload: () => void } {
   const [ids, setIds] = useState<ReadonlySet<number>>(new Set());
   const [error, setError] = useState<Error | null>(null);
@@ -630,7 +614,7 @@ function ProjectMembers({ project }: { project: NativeProject }) {
 
 const PHOTO_EDGE = 2048;
 
-/** H16: system photo picker; every photo leaves the device as a JPEG within the cap. */
+/** H16: every photo leaves the device as a JPEG within the cap. */
 async function pickPhotos(limit: number, maxBytes: number) {
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
@@ -718,16 +702,17 @@ export function ProjectEditor({
   const canEdit = project.canEdit === true;
   const blocked = busy || !canEdit || draft.state === "conflict";
   const submitted = project.submissionStatus === "submitted";
-  // A project that cannot be (re)submitted shows no action instead of a dead one.
   const showSubmit = Boolean(project.canWithdraw) || (canEdit && project.canSubmit !== false);
   // The challenge and invite sheets change the project: refresh when returning.
+  const [teamError, setTeamError] = useState<Error | null>(null);
   const refreshTeam = useCallback(() => {
+    setTeamError(null);
     void apiFetch<NativeProject>(`/api/me/projects/${project.id}`)
       .then((fresh) => {
         setChosen((current) => fresh.challenges ?? current);
         setMembers((current) => fresh.members ?? current);
       })
-      .catch(() => {});
+      .catch((cause) => setTeamError(cause as Error));
   }, [project.id]);
   useFocusEffect(refreshTeam);
   async function run(action: () => Promise<unknown>, refresh = true) {
@@ -979,6 +964,7 @@ export function ProjectEditor({
                 repoUrl={project.githubUrl}
                 locked={submitted || !canEdit}
               />
+              {teamError ? <RequestFeedback error={teamError} onRetry={refreshTeam} /> : null}
               <ChallengeStates draftState project={project} chosen={chosen} />
               <OpenSection title={t("projectTeam")}>
                 <ProjectMembers project={{ ...project, members }} />

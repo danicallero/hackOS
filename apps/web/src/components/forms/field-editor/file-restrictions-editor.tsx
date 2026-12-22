@@ -1,9 +1,5 @@
 "use client";
 
-// Upload restrictions for file questions (H12).
-
-// Upload restrictions for file questions (H12).
-
 import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import type { TemplateField } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 
-/** Upload restrictions for a "file" field: allowed extensions + size cap (H12). */
+/** H12 */
 export function FileRestrictionsEditor({
   projectMode = false,
   field,
@@ -36,7 +32,7 @@ export function FileRestrictionsEditor({
         </Label>
       </div>
       {restrictTypes && (
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor="allowed-file-types" className="text-muted-foreground text-xs">
             {t("allowedFileTypesLabel")}
           </Label>
@@ -56,7 +52,7 @@ export function FileRestrictionsEditor({
           <p className="text-muted-foreground text-xs">{t("allowedFileTypesDesc")}</p>
         </div>
       )}
-      <div className="space-y-1.5">
+      <div className="space-y-(--space-related)">
         <Label htmlFor="max-file-size-mb" className="text-muted-foreground text-xs">
           {t("maxSizeMbLabel")}
         </Label>

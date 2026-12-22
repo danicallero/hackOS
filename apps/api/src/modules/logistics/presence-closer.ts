@@ -1,6 +1,7 @@
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUsers } from "../../lib/active-broadcast.js";
 import { auditMany } from "../../lib/audit.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
@@ -8,25 +9,13 @@ import {
   type AccountRemovalAction,
   removalVenueStates,
   runAccountRemoval,
-} from "../identity/removal.js";
-import { broadcastForActiveUsers } from "./active-broadcast.js";
+} from "../account-removal/removal.js";
 
 /**
- * Event-end automatic exit (H24, product override of the original "the
- * system never closes a session itself" stance): once
- * event_config.event_ends_at passes, every door session still open gets a
- * final `out` at exactly event_ends_at, with scanned_by NULL (system actor)
- * and an audit row per person. The estimator is unaffected
- * when the session's certainty window already expired — an `out` outside the
- * window credits nothing — so this only restores the raw session invariant
- * (in/out alternation) and stops the reconciliation list from filling up
- * with sessions nobody will ever close by hand.
- *
- * Idempotent by construction: after the insert, the person's latest door log
- * is an `out`, so the next run selects nobody. Sessions opened *after*
- * event_ends_at are left alone (staff activity during teardown). Pending
- * removals can finalize from this system-generated exit; expired H24
- * certainty windows can also finalize without inventing a door scan.
+ * H24, product override of "the system never closes a session": at event_ends_at open door
+ * sessions get an `out` (scanned_by NULL), which restores in/out alternation and lets pending
+ * removals finalize. An out past the certainty window credits nothing. Sessions opened after
+ * the end are staff teardown activity and are left alone.
  */
 
 const QUEUE_NAME = "presence-event-end-closer";
@@ -59,14 +48,9 @@ function addPendingOnce(pending: PendingRemoval[], userId: number, action: Accou
   if (!pending.some((row) => row.userId === userId)) pending.push({ userId, action });
 }
 
-// Do not keep a set-based candidate snapshot until the insert. Account
-// removal locks the same user row and moves it to removal_pending before
-// any identity-bearing records are scrubbed. Lock and re-check each
-// candidate so a concurrent removal simply makes this participant a
-// no-op, rather than aborting the entire event-end closer transaction.
-// A closed edition is read-only: its sessions are never auto-closed
-// (multi-edition plan §3). Pending account removals are global and
-// still finalize.
+// Candidates are locked and re-checked so a concurrent account removal (same user row lock) is
+// a no-op instead of aborting the whole closer. Closed editions are read-only; pending removals
+// are global and still finalize (multi-edition plan §3).
 async function lockSessionsToClose(client: Queryable) {
   const editionClosed = await isScopedEditionClosed(client);
   const { rows: candidates } = await client.query<{
@@ -88,8 +72,7 @@ async function lockSessionsToClose(client: Queryable) {
     [editionClosed],
   );
 
-  // Lock every still-eligible candidate in one statement, in ascending id
-  // order (the same order the candidate list is sorted in).
+  // Ascending id order avoids deadlocks.
   const { rows: lockedRows } = await client.query<{ id: number }>(
     `SELECT id
        FROM users
@@ -162,10 +145,8 @@ async function closeSessions(
   return toClose.map((candidate) => candidate.user_id);
 }
 
-// The raw H24 session can remain open after its latest certainty window
-// expires, even though the accrued presence calculation has invalidated
-// that provisional sum. Treat that as a valid removal exit and let the
-// normal finalizer perform the irreversible scrub.
+// H24: a raw session can stay open after its certainty window expired; that still counts as a
+// valid removal exit.
 async function releaseVenueGatedRemovals(client: Queryable, pendingIds: PendingRemoval[]) {
   const { rows: pendingRows } = await client.query<{
     id: number;
@@ -194,10 +175,8 @@ async function releaseVenueGatedRemovals(client: Queryable, pendingIds: PendingR
   ]);
 }
 
-// The participant may cancel only until the fixed recovery deadline that
-// was captured with the initiating session. Once it expires, finalize the
-// accepted anonymization even if an open raw door session was never
-// reconciled; no later sign-in may extend this deadline.
+// The recovery deadline is fixed when removal is requested: after it, finalize even with an
+// unreconciled door session.
 async function collectExpiredRemovals(client: Queryable, pendingIds: PendingRemoval[]) {
   const { rows } = await client.query<{ id: number; removal_action: AccountRemovalAction }>(
     `SELECT id, removal_action
@@ -242,7 +221,7 @@ export async function runPresenceEventEndCloserOnce(): Promise<{
   for (const row of pending) {
     if (await finalizePendingRemoval(row.userId, row.action)) finalized.push(row.userId);
   }
-  // The closer itself is their retry, so no retry job is queued on top.
+  // H54: the closer is their retry, so no retry job is queued.
   for (const row of stalled) {
     if (await finalizePendingRemoval(row.id, row.removal_action, false)) finalized.push(row.id);
   }

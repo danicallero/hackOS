@@ -12,7 +12,7 @@ const SORT_DIRECTIONS = [
   ["desc", "peopleSortDesc", "arrow.down"],
 ] as const;
 
-/** Sort and filter of the schedule in the persistent filter menu (H59). */
+/** H59 */
 export function useScheduleFilterMenu({
   kinds,
   prefs,
@@ -89,7 +89,6 @@ export function useScheduleFilterMenu({
   };
 }
 
-/** The same filter as a component, for screens that render it as a plain child. */
 export function ScheduleFilterButton(props: Parameters<typeof useScheduleFilterMenu>[0]) {
   return <FilterMenu {...useScheduleFilterMenu(props)} />;
 }

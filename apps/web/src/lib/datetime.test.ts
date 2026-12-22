@@ -1,3 +1,4 @@
+import { dateLocales, formatDateRangeInZone } from "@hackos/shared/event-time";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   formatDurationMinutes,
@@ -71,5 +72,22 @@ describe("datetime-local inputs", () => {
     expect(iso).toBe(instant);
     expect(toLocalInputValue(iso, MADRID)).toBe("2026-07-10T10:30");
     expect(fromLocalInputValue("", MADRID)).toBeNull();
+  });
+});
+
+describe("event dates", () => {
+  const start = "2027-02-26T23:30:00Z";
+
+  it("reads the range in the event zone and collapses a missing end", () => {
+    expect(formatDateRangeInZone(start, "2027-02-28T16:00:00Z", MADRID, "en-GB")).toMatch(
+      /^27\s*–\s*28 February 2027$/,
+    );
+    expect(formatDateRangeInZone(start, null, MADRID, "en-GB")).toBe("27 February 2027");
+    expect(formatDateRangeInZone(null, start, MADRID, "en-GB")).toBe("");
+  });
+
+  it("falls back to Spanish, not the browser language, without Galician data", () => {
+    expect(dateLocales("gl-ES")).toEqual(["gl-ES", "es-ES"]);
+    expect(dateLocales("en-GB")).toEqual(["en-GB"]);
   });
 });

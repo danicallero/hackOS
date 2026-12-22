@@ -9,7 +9,7 @@ describe("presence at account removal (H54)", () => {
     await getApp();
     const { pool } = await import("../../src/db/pool.js");
     const { guaranteedMinutesAtRemoval, guaranteedMinutesPerEdition } = await import(
-      "../../src/modules/identity/scrub.js"
+      "../../src/modules/account-removal/scrub.js"
     );
     const user = await createUser();
     await pool.query(

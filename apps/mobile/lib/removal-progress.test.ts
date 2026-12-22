@@ -1,15 +1,8 @@
 const mockSecureStore = new Map<string, string>();
 
-jest.mock("expo-secure-store", () => ({
-  getItemAsync: jest.fn(async (key: string) => mockSecureStore.get(key) ?? null),
-  setItemAsync: jest.fn(async (key: string, value: string) => {
-    mockSecureStore.set(key, value);
-  }),
-  deleteItemAsync: jest.fn(async (key: string) => {
-    mockSecureStore.delete(key);
-  }),
-  WHEN_UNLOCKED_THIS_DEVICE_ONLY: "WHEN_UNLOCKED_THIS_DEVICE_ONLY",
-}));
+jest.mock("expo-secure-store", () =>
+  require("../test/secure-store-mock").secureStoreMock(() => mockSecureStore),
+);
 
 import {
   clearAccountRemovalProgress,

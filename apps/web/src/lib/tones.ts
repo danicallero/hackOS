@@ -1,8 +1,4 @@
-/**
- * Semantic tones shared by badges, stat cards, meters and charts so status
- * colors mean the same thing everywhere. Values reference theme tokens from
- * globals.css — never hardcode a hex in a component; pick a tone.
- */
+/** Shared so status colors mean the same everywhere; values are theme tokens, never hex. */
 export type Tone = "neutral" | "brand" | "success" | "warning" | "danger" | "info";
 
 export const TONE_DOT: Record<Tone, string> = {
@@ -14,7 +10,6 @@ export const TONE_DOT: Record<Tone, string> = {
   info: "bg-info",
 };
 
-/** Color of an icon standing in for the status dot. */
 export const TONE_ICON: Record<Tone, string> = {
   neutral: "text-muted-foreground",
   brand: "text-primary",

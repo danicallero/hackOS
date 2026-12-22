@@ -1,6 +1,6 @@
 "use client";
 
-// Profile identity header and the account-removal action it exposes (H10).
+// H10
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -11,7 +11,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import {
   DropdownMenu,
@@ -20,6 +19,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -48,11 +49,10 @@ export function ProfileHeader({
 }: {
   user: UserDetail;
   onPhotoChanged: () => unknown;
-  /** The record's one changing state (presence at the venue). */
   state?: React.ReactNode;
   facts: React.ReactNode;
   primaryAction?: React.ReactNode;
-  /** Record actions that are not the primary one; account removal is added last. */
+  /** Account removal is appended after these. */
   menuItems?: React.ReactNode;
   dialogs?: React.ReactNode;
 }) {
@@ -89,12 +89,17 @@ export function ProfileHeader({
                     {removal.label}
                   </DropdownMenuItem>
                 )}
+                {/* Beside the action it blocks: above the tabs it moved them under the pointer. */}
+                {removal.eligibilityError && (
+                  <FieldError className="max-w-64 px-2 pb-2 text-pretty">
+                    {removal.eligibilityError}
+                  </FieldError>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : undefined
         }
       />
-      <RemovalAlerts removal={removal} />
       <DeleteAccountButton user={user} removal={removal} />
       {dialogs}
     </>
@@ -103,7 +108,7 @@ export function ProfileHeader({
 
 type AccountRemoval = ReturnType<typeof useAccountRemoval>;
 
-/** Removal eligibility and the confirmed request, for admin:all only (H10). */
+/** H10 */
 function useAccountRemoval(user: UserDetail) {
   const { t } = useLocale();
   const router = useRouter();
@@ -116,17 +121,17 @@ function useAccountRemoval(user: UserDetail) {
     data: eligibility,
     loading,
     error,
-    reload,
+    refresh,
   } = useServerResource(
     eligibilityKey,
     (signal) =>
       api.get<AccountRemovalEligibility>(`/api/users/${user.id}/removal-eligibility`, { signal }),
     { enabled: canDelete },
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload, {
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh, {
     enabled: canDelete,
   });
-  useLiveReload(domainScope(SSE_TOPICS.LOGISTICS), [EVENTS.LOGISTICS_PRESENCE_SCAN], reload, {
+  useLiveReload(domainScope(SSE_TOPICS.LOGISTICS), [EVENTS.LOGISTICS_PRESENCE_SCAN], refresh, {
     enabled: canDelete,
   });
   const eligibilityError = error ? t("removalEligibilityUnavailable") : null;
@@ -185,26 +190,6 @@ function useAccountRemoval(user: UserDetail) {
   };
 }
 
-function RemovalAlerts({ removal }: { removal: AccountRemoval }) {
-  const { t } = useLocale();
-  if (!removal.canDelete) return null;
-  return (
-    <>
-      {removal.eligibility?.requiresVenueExit && (
-        <p role="alert" className="text-destructive max-w-md text-pretty text-sm">
-          {t("accountAnonymizeExitRequired")}
-        </p>
-      )}
-      {removal.eligibilityError && (
-        <p role="alert" className="text-destructive max-w-md text-pretty text-sm">
-          {removal.eligibilityError}
-        </p>
-      )}
-    </>
-  );
-}
-
-/** The confirmation behind the record menu's removal item. */
 function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: AccountRemoval }) {
   const { t } = useLocale();
   const { canDelete, open, setOpen, pending, eligibility, remove } = removal;
@@ -217,7 +202,9 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
           open={open}
           onOpenChange={setOpen}
           title={
-            eligibility.action === "delete" ? t("deleteThisAccount") : t("anonymizeThisAccount")
+            eligibility.action === "delete"
+              ? t("deleteThisAccount", { name: fullName(user) })
+              : t("anonymizeThisAccount", { name: fullName(user) })
           }
           description={
             eligibility.action === "delete"
@@ -235,14 +222,10 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
             <div className="text-muted-foreground space-y-2 text-pretty text-sm">
               <p>{t("accountAnonymizeConfirmBody")}</p>
               {eligibility.activeEventConsequences && (
-                <p role="alert" className="text-destructive">
-                  {t("accountAnonymizeActiveEvent")}
-                </p>
+                <FieldError className="pb-0">{t("accountAnonymizeActiveEvent")}</FieldError>
               )}
               {eligibility.requiresVenueExit && (
-                <p role="alert" className="text-destructive">
-                  {t("accountAnonymizeExitRequired")}
-                </p>
+                <FieldError className="pb-0">{t("accountAnonymizeExitRequired")}</FieldError>
               )}
               <p>
                 <Link href="/privacy" className="underline underline-offset-2">
@@ -258,6 +241,7 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
                   ? t("operationalHistoryRetainedConsequence")
                   : t("freshAccountRemovedConsequence")}
               </li>
+              {eligibility.requiresVenueExit && <li>{t("accountAnonymizeExitRequired")}</li>}
               {eligibility.integrityWarning && <li>{t("accountRemovalIntegrityWarning")}</li>}
               <li>{t("cantBeUndone")}</li>
             </ul>

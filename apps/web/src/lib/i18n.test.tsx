@@ -278,7 +278,7 @@ describe("Wallet setting interpolation", () => {
   it.each(["es", "gl", "en"] as const)("renders artwork dimensions in %s", (language) => {
     expect(
       translateMessage(language, "walletArtworkScale", { scale: 2, width: 640, height: 240 }),
-    ).toBe("2× · 640 × 240 px");
+    ).toBe("2×, 640 × 240 px");
     const delivery = translateMessage(language, "walletDeliveryCounts", {
       sent: 3,
       total: 8,

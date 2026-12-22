@@ -50,19 +50,7 @@ import {
   selectQueueLiveProps,
 } from "./state.js";
 
-/**
- * Which Live Activities a user should have, and which of them a device
- * shows (#966). Shared by `GET /api/me/live-activities` and the push worker:
- *
- * 1. `loadLiveActivityContext` reads every data set once for all candidate
- *    users (cheap pre-checks first: a data set is read only when some user
- *    may receive that kind and its window is open).
- * 2. `candidatesFor` applies the gates — kind enabled, the user holds one of
- *    its configured roles, and the kind's intrinsic capability or data — and
- *    returns the user's candidates in kind-priority order (the user's own
- *    kind order when they set one, else the organizer priority).
- * 3. `selectForDevice` keeps at most `maxConcurrent` of them per device.
- */
+/** #966: `maxConcurrent` is applied per device in `selectForDevice`, after per-user gates. */
 
 type QueueStatus = Awaited<ReturnType<typeof myQueueStatus>>[number];
 
@@ -70,14 +58,13 @@ export interface Candidate {
   kind: LiveActivityKind;
   subject: string;
   props: LiveActivityProps;
-  /** Kind priority for this user (lowest first): `userKindRank`. */
   priority: number;
 }
 
 interface UserFacts {
   isTestAccount: boolean;
   kinds: Set<LiveActivityConfigKind>;
-  /** The user's own kind order (`live_activity_kind_orders`); null = organizer order. */
+  /** `null` = organizer order. */
   order: LiveActivityConfigKind[] | null;
   capabilities: Set<string>;
   eventAccess: boolean;
@@ -86,7 +73,7 @@ interface UserFacts {
 export interface LiveActivityContext {
   now: Date;
   maxConcurrent: number;
-  /** Organizer rank of each kind (0 = highest). */
+  /** 0 = highest. */
   priority: Map<LiveActivityConfigKind, number>;
   users: Map<number, UserFacts>;
   judgingWindow: JudgingWindow;
@@ -96,7 +83,6 @@ export interface LiveActivityContext {
   attendeeItems: LiveAttendeeItem[];
   audiences: Map<number, Set<string>>;
   deadline: DeadlineWindow | null;
-  /** Minutes left when an unsubmitted team's deadline activity turns urgent (event setting). */
   deadlineClosingMinutes: number;
   submissions: Map<number, SubmissionFact>;
   accreditation: { endsAt: Date } | null;
@@ -115,7 +101,6 @@ function hasCapability(user: UserFacts, capability: string): boolean {
   return user.capabilities.has(capability) || user.capabilities.has(CAPABILITIES.ADMIN_ALL);
 }
 
-/** Users (of `userIds`) for whom `kind` is enabled and role-allowed. */
 function usersAllowed(
   users: Map<number, UserFacts>,
   kind: LiveActivityConfigKind,
@@ -209,8 +194,8 @@ export async function loadLiveActivityContext(
     accreditationCounts: new Map(),
     inside: null,
   };
-  // Multi-edition: nothing is live once the edition is closed, so the app gets
-  // nothing and the worker ends what is open.
+  // Nothing is live once the edition is closed (multi-edition plan), so the worker ends what is
+  // open.
   if (users.size > 0 && !(await isScopedEditionClosed(db))) await loadSections(ctx, db);
   return ctx;
 }
@@ -229,10 +214,9 @@ type SharedReads = {
   accreditationCounts: () => Promise<Map<boolean, AccreditationCounts>>;
 };
 
-/** Reads two sections may both need, made once per tick. */
 function sharedReads(db: Queryable): SharedReads {
   let occupancy: Promise<number> | undefined;
-  // Staff activities (denominator) and the desk share one read per tick.
+  // One read per tick.
   let accreditation: Promise<Map<boolean, AccreditationCounts>> | undefined;
   return {
     presentCount: () => {
@@ -246,16 +230,15 @@ function sharedReads(db: Queryable): SharedReads {
   };
 }
 
-// Queue (H38): only inside the judging window.
+// H38
 async function loadQueueSection(ctx: LiveActivityContext, db: Queryable): Promise<void> {
   ctx.judgingWindow = await readJudgingWindow(db);
   if (!ctx.judgingWindow.open) return;
-  // Bounded: only these users, and the status read only for those with queue
-  // entries (the batch pre-checks).
+  // Batch pre-check: status is read only for users with queue entries.
   ctx.queueStatuses = await participantQueueStatusesMany(usersAllowed(ctx.users, "queue"));
 }
 
-// Staff meals and activities (H25, H26).
+// H25, H26
 async function loadScannerSection(
   ctx: LiveActivityContext,
   db: Queryable,
@@ -271,13 +254,13 @@ async function loadScannerSection(
     ctx.activities.map((a) => a.id),
     db,
   );
-  // H24/H25: accredited people are the denominator of `scanned`.
+  // H24/H25
   if (ctx.activities.some((a) => ctx.now >= a.startsAt)) {
     ctx.accreditationCounts = await shared.accreditationCounts();
   }
 }
 
-// Attendee schedule items (H59).
+// H59
 async function loadAttendeeSection(ctx: LiveActivityContext, db: Queryable): Promise<void> {
   const attendees = usersAllowed(ctx.users, "attendee_activity");
   if (attendees.length === 0) return;
@@ -287,7 +270,7 @@ async function loadAttendeeSection(ctx: LiveActivityContext, db: Queryable): Pro
   }
 }
 
-// Submission deadline (H19, H20): participants with event access.
+// H19, H20
 async function loadDeadlineSection(ctx: LiveActivityContext, db: Queryable): Promise<void> {
   const participants = usersAllowed(
     ctx.users,
@@ -301,7 +284,7 @@ async function loadDeadlineSection(ctx: LiveActivityContext, db: Queryable): Pro
   if (ctx.deadline) ctx.submissions = await loadSubmissionFacts(participants, db);
 }
 
-// Accreditation desk (H22, H24).
+// H22, H24
 async function loadAccreditationSection(
   ctx: LiveActivityContext,
   db: Queryable,
@@ -314,17 +297,13 @@ async function loadAccreditationSection(
   ctx.accreditation = await readAccreditationWindow(db);
   if (!ctx.accreditation) return;
   ctx.accreditationCounts = await shared.accreditationCounts();
-  // The presence estimate covers real accounts only.
+  // H54: the presence estimate covers real accounts only.
   if (accreditors.some((id) => !ctx.users.get(id)?.isTestAccount)) {
     ctx.inside = await shared.presentCount();
   }
 }
 
-/**
- * Every Live Activity `userId` may have now, in priority order: kinds by
- * the user's own order, else their configured priority, then each kind's
- * own order (earliest activity first). Props carry no `rank` yet.
- */
+/** Props carry no `rank` yet. */
 export async function candidatesFor(
   userId: number,
   language: Language,
@@ -345,7 +324,7 @@ export async function candidatesFor(
       priority: userKindRank(candidate.kind, ctx.priority.get(candidate.kind) ?? 1_000, user.order),
     }),
   );
-  // Stable: within a kind the insertion order above is kept.
+  // Stable sort keeps the insertion order within a kind.
   return out.sort((a, b) => a.priority - b.priority);
 }
 
@@ -359,7 +338,7 @@ function activityCandidates(
   if (!user.kinds.has("activity") || !hasCapability(user, CAPABILITIES.ACTIVITY_SCAN)) return [];
   return ctx.activities.map((activity) => {
     const scanned = ctx.scannedCounts.get(scannedKey(activity.id, user.isTestAccount)) ?? 0;
-    // Same H54 side as `scanned`; null when that side has no accounts.
+    // H54: same side as `scanned`.
     const accredited = ctx.accreditationCounts.get(user.isTestAccount)?.accredited ?? null;
     return {
       kind: "activity",
@@ -454,7 +433,6 @@ function deadlineCandidates(
   ];
 }
 
-/** What the device already knows about a subject (from live_activity_sessions). */
 export interface KnownSession {
   open: boolean;
   dismissed: boolean;
@@ -462,23 +440,12 @@ export interface KnownSession {
 }
 
 export interface Selection {
-  /** Candidates the device should show, with `rank` set in their props. */
   shown: Candidate[];
-  /**
-   * Candidates the user dismissed in their current phase: still relevant, so
-   * the worker keeps their dismissal, but they take no slot.
-   */
+  /** Dismissed in their current phase: the worker keeps the dismissal but they take no slot. */
   suppressed: Candidate[];
 }
 
-/**
- * Keeps at most `maxConcurrent` candidates for one device. Order: kind
- * priority (the user's, see `candidatesFor`), then — the hysteresis — subjects already open on the device
- * before new ones of the same kind, then the kind's own order. A new
- * candidate of a higher-priority kind displaces a running lower one (which
- * is ended and restarts when a slot frees); within a kind a running activity
- * is never swapped for a new one, so two activities never flap.
- */
+/** Within a kind, open subjects win over new ones so two activities never flap. */
 export function selectForDevice(
   candidates: Candidate[],
   known: (candidate: Candidate) => KnownSession | undefined,
@@ -510,12 +477,7 @@ export function selectForDevice(
   return { shown, suppressed };
 }
 
-/**
- * `GET /api/me/live-activities` for one user (the app's foreground source).
- * With `deviceId` (the caller's own registered install) the per-device cut
- * also honors that device's open and dismissed sessions, exactly as the
- * worker does; without it, as for a device that shows nothing yet.
- */
+/** Without `deviceId`, the cut is computed as for a device showing nothing. */
 export async function myLiveActivities(
   userId: number,
   language: Language,

@@ -6,20 +6,20 @@ import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import {
   PermissionStateControl,
   permissionStateMessageKey,
 } from "@/components/common/permission-state-control";
+import { PlainButton } from "@/components/common/plain-button";
 import { PropertyList, SelectProperty, TextProperty } from "@/components/common/property-list";
-import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { RecordLayout } from "@/components/common/record-layout";
 import { SearchField } from "@/components/common/search-field";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
@@ -33,6 +33,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
 import { useLocale } from "@/lib/i18n";
@@ -40,7 +41,7 @@ import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { GrantRulesPanel } from "./grant-rules-panel";
-import { userDisplayName } from "./helpers";
+import { deletingRoleIsReversible, userDisplayName } from "./helpers";
 import type { RoleDetailsPatch } from "./use-roles";
 
 type CapabilityStateMap = Record<string, PermissionState>;
@@ -51,12 +52,7 @@ function toStateMap(role: RoleSummary): CapabilityStateMap {
   return map;
 }
 
-/**
- * H8: one role's record (T2): Permissions, Members and Rules views, with
- * name, visibility and event access edited in its property panel. Every save
- * calls back into the parent, which owns the roles and re-syncs this one in
- * place; this component holds only in-progress edits.
- */
+/** H8: edits go to the parent, which owns the roles; only in-progress edits live here. */
 export function RoleEditor({
   role,
   roles,
@@ -72,21 +68,20 @@ export function RoleEditor({
   onResetToDefault,
 }: {
   role: RoleSummary;
-  /** The whole hierarchy, to show what an inherited capability depends on. */
   roles: RoleSummary[];
   users: Map<number, UserListItem>;
-  /** Saves one property; rejects on failure (the panel reports it). */
+  /** Rejects on failure; the panel reports it. */
   onSaveDetails: (patch: Partial<RoleDetailsPatch>) => Promise<void>;
   onSaveCapabilities: (
     capabilities: { capability: string; state: PermissionState }[],
   ) => Promise<void>;
   onAddMember: (userId: number, user?: UserListItem) => Promise<void>;
   onRemoveMember: (userId: number) => Promise<void>;
-  /** Bulk removal (H8): parallelizes the same per-user DELETE, surfaces partial failures. */
+  /** H8 */
   onRemoveMembers: (userIds: number[]) => Promise<void>;
   onDelete: () => Promise<void>;
   searchUsers: (query: string) => Promise<UserOption[]>;
-  /** H8: only meaningful when role.isSeeded — reports drift from role_seed_defaults. */
+  /** H8: only meaningful when role.isSeeded. */
   loadSeedDiff: () => Promise<RoleSeedDiff>;
   onResetToDefault: () => Promise<void>;
 }) {
@@ -97,10 +92,7 @@ export function RoleEditor({
     aliases: { display: "capabilities", overview: "capabilities", advanced: "capabilities" },
   });
 
-  // H8: is_protected is the real, DB-enforced lockout (assertNotProtectedRole,
-  // role-authority.ts) — every control this UI disables mirrors exactly what
-  // the server refuses. system:superadmin is the only role that carries this
-  // flag today, but the check is generic for any future protected role.
+  // H8: mirrors the server's assertNotProtectedRole lockout.
   const isProtected = role.isProtected;
 
   const [caps, setCaps] = useState<CapabilityStateMap>(() => toStateMap(role));
@@ -114,21 +106,18 @@ export function RoleEditor({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // H8: seeded roles can drift from their seed-time snapshot as
-  // an admin edits their capabilities; re-check on every role change (and
-  // after every capability save/reset, since applyRole gives us a new
-  // `role` object) so the "reset to default" banner tracks live drift.
+  // H8: `role` is a new object after every capability save, so the drift banner is re-checked.
   const [seedDiff, setSeedDiff] = useState<RoleSeedDiff | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: loadSeedDiff is a fresh closure per render (like searchUsers); depending only on role identity is intentional.
+  const readSeedDiff = useEffectEvent(loadSeedDiff);
   useEffect(() => {
     let active = true;
     if (!role.isSeeded) {
       setSeedDiff(null);
       return;
     }
-    loadSeedDiff()
+    readSeedDiff()
       .then((d) => {
         if (active) setSeedDiff(d);
       })
@@ -176,7 +165,7 @@ export function RoleEditor({
     [roles, role.position],
   );
 
-  /** The lower roles that decide `cap` for a member who also holds them (H8). */
+  /** H8 */
   function inheritedFrom(cap: string): InheritSources | undefined {
     const deciding = lowerRoles.flatMap((r) => {
       const state = r.capabilities.find((c) => c.capability === cap)?.state;
@@ -231,7 +220,6 @@ export function RoleEditor({
           {null}
         </PageSection>
       )}
-      {/* The Permissions view names this panel (H8). */}
       <div className="space-y-3">
         {isProtected && (
           <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
@@ -245,6 +233,7 @@ export function RoleEditor({
         </div>
         {groups.length === 0 ? (
           <EmptyState
+            art="search"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={() => setCapQuery("")}>
@@ -297,13 +286,7 @@ export function RoleEditor({
     />
   );
 
-  // H8: per-role automatic grant/revoke rules — scoped to `role` (the rules
-  // that target it), reusing GrantRulesPanel's list/create/edit/delete logic
-  // in its scoped mode. The role picker in that mode is dropped entirely
-  // (you're already looking at the role), so no roles catalog is passed
-  // down here. A protected role can never be a rule's target (server-
-  // enforced), so this mirrors Capabilities/Members and disables mutation
-  // rather than hiding the tab.
+  // H8: a protected role can never be a rule's target.
   const grantRulesSection = <GrantRulesPanel scopedRole={role} disabled={isProtected} />;
 
   const deleteModal = (
@@ -311,7 +294,7 @@ export function RoleEditor({
       open={deleteOpen}
       onOpenChange={setDeleteOpen}
       title={t("deleteRoleQuestionInline", { name: role.name })}
-      description={t("permanentlyRemovesRoleDesc")}
+      description={t("deleteRoleAccessDesc")}
       cancelLabel={t("cancel")}
       confirmLabel={t("deleteRole")}
       destructive
@@ -332,7 +315,7 @@ export function RoleEditor({
       onConfirm={confirmReset}
     >
       {seedDiff && seedDiff.diff.length > 0 && (
-        <ul className="divide-border max-h-64 divide-y overflow-y-auto rounded-md border text-sm">
+        <ul className="divide-border max-h-64 divide-y overflow-y-auto rounded-control border text-sm">
           {seedDiff.diff.map((entry) => (
             <li
               key={entry.capability}
@@ -354,7 +337,6 @@ export function RoleEditor({
     { value: "yes", label: t("booleanYes") },
     { value: "no", label: t("booleanNo") },
   ];
-  const allowedCount = role.capabilities.filter((c) => c.state === "allow").length;
 
   return (
     <RecordLayout
@@ -372,12 +354,6 @@ export function RoleEditor({
               </StatusBadge>
             ) : undefined
           }
-          meta={
-            <KeyFacts>
-              <span key="members">{t("roleMembersCount", { count: role.memberIds.length })}</span>
-              <span key="allowed">{t("roleAllowedCount", { count: allowedCount })}</span>
-            </KeyFacts>
-          }
           secondaryActions={
             isProtected ? undefined : (
               <DropdownMenu>
@@ -387,7 +363,13 @@ export function RoleEditor({
                   </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={deleting}
+                    onSelect={() =>
+                      deletingRoleIsReversible(role) ? void confirmDelete() : setDeleteOpen(true)
+                    }
+                  >
                     <TrashIcon aria-hidden="true" />
                     {t("deleteRole")}
                   </DropdownMenuItem>
@@ -477,7 +459,7 @@ function CapabilityGroup({
     <TooltipProvider>
       <Collapsible open={open} onOpenChange={setOpen}>
         <CollapsibleTrigger asChild>
-          <button
+          <PlainButton
             type="button"
             className="button-interaction hover:bg-muted/50 flex min-h-10 w-full items-center justify-between gap-2 px-1 text-left"
           >
@@ -489,7 +471,7 @@ function CapabilityGroup({
                 open && "rotate-180",
               )}
             />
-          </button>
+          </PlainButton>
         </CollapsibleTrigger>
         <CollapsibleContent className="divide-border/60 divide-y border-t border-border/60">
           {capabilities.map((cap) => {
@@ -498,17 +480,16 @@ function CapabilityGroup({
             return (
               <div
                 key={cap}
-                className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2 pl-1"
+                className="flex min-h-12 items-center justify-between gap-3 py-2 pl-1 sm:flex-wrap"
               >
-                <div className="min-w-0 flex-1 basis-60">
-                  <p className="text-sm font-medium text-pretty">{capabilityTitle(cap, t)}</p>
+                <div className="min-w-0 flex-1 sm:basis-60">
+                  <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>
                   {source && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users reach the full list the same way as hover. */}
-                        <p tabIndex={0} className="text-muted-foreground w-fit text-xs">
+                        <PlainButton className="text-muted-foreground block w-fit cursor-default text-left text-xs">
                           {source.summary}
-                        </p>
+                        </PlainButton>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-80 text-pretty">
                         {source.detail}
@@ -561,8 +542,7 @@ function MembersPanel({
     [search, existingSet],
   );
 
-  // Drop any selected id that's no longer a member (removed elsewhere, or
-  // this role's membership changed under us via the live refresh).
+  // Members can be removed elsewhere while selected.
   useEffect(() => {
     setSelectedIds((prev) => {
       const next = new Set([...prev].filter((id) => existingSet.has(id)));
@@ -607,7 +587,6 @@ function MembersPanel({
     role.memberIds.length > 0 && role.memberIds.every((id) => selectedIds.has(id));
 
   return (
-    // The Members view names this panel (H8).
     <div className="space-y-3">
       {disabled && (
         <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
@@ -629,7 +608,7 @@ function MembersPanel({
         </div>
       )}
       {role.memberIds.length === 0 ? (
-        <EmptyState inline title={t("noMembersYetPeriod")} />
+        <EmptyState art="people" inline title={t("noMembersYetPeriod")} />
       ) : (
         <ul className="divide-border/60 divide-y border-y border-border/60">
           {!disabled && role.memberIds.length > 1 && (
@@ -678,7 +657,7 @@ function MembersPanel({
                   <div className="min-w-0">
                     <Link
                       href={`/users/${id}`}
-                      className="block truncate text-sm font-medium hover:underline"
+                      className="block truncate type-label hover:underline"
                     >
                       {user ? userDisplayName(user, t) : t("userNumberFallback", { id })}
                     </Link>

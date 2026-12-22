@@ -7,7 +7,7 @@ type HardwareShortcutsEvents = {
 };
 
 declare class HardwareShortcutsModule extends NativeModule<HardwareShortcutsEvents> {
-  /** Command + `input` triggers `onShortcut` with `id`. Replaces the previous set. */
+  /** Each `input` fires with Command held; replaces the previous set. */
   setShortcuts(items: HardwareShortcut[]): void;
 }
 

@@ -3,11 +3,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
-import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
+import { LoadFailure } from "@/components/common/load-failure";
+import { Markdown } from "@/components/common/markdown";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { JourneyDock } from "@/components/journey/journey-dock";
+import { JourneyCard } from "@/components/journey/journey-stage";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { FieldError } from "@/components/ui/field-error";
 import { rsvpSaveErrorKey, useRsvps } from "@/hooks/use-rsvps";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -27,18 +31,8 @@ interface GuidedRsvp {
 }
 
 /**
- * Attendee RSVP editor: one row per open RSVP (yes / no / unsure). Used as an
- * editable section of My profile and as the onboarding RSVP step. Every answer
- * is optional; locked items are read-only.
- *
- * Integration points for the host page:
- * - `<CateringRsvpSection userId onDirtyChange onSaved />` fetches and saves on its own,
- *   from the page's contextual save bar;
- *   show an explicit empty state when no activity is offered.
- * - `onSaved` runs after a successful save (refresh the session so
- *   `pendingProfileTasks` / the onboarding step re-evaluate).
- * - `<CateringRsvpForm items save .../>` is the controlled form for hosts that
- *   already hold the items (e.g. the onboarding flow).
+ * `onSaved` hosts must refresh the session so `pendingProfileTasks` and the onboarding step
+ * re-evaluate.
  */
 export function CateringRsvpSection({
   userId,
@@ -58,13 +52,18 @@ export function CateringRsvpSection({
   const { t } = useLocale();
 
   if (loadError && !items) {
-    return <ContextualError message={t("couldNotLoadRsvps")} onRetry={reload} />;
+    return <LoadFailure title={t("couldNotLoadRsvps")} error={loadError} onRetry={reload} />;
   }
-  if (!items) return <Skeleton className="h-24 w-full" />;
+  if (!items)
+    return (
+      <SkeletonRegion>
+        <SkeletonRows rows={3} />
+      </SkeletonRegion>
+    );
   if (items.length === 0)
     return (
       <>
-        <EmptyState title={t("rsvpNoItems")} />
+        <EmptyState art="calendar" title={t("rsvpNoItems")} />
         {guided && (
           <JourneyDock
             primary={{ label: t("onboardingContinue"), onClick: () => void onSaved?.() }}
@@ -212,7 +211,6 @@ export function CateringRsvpForm({
   );
 }
 
-/** Activities grouped by their day in the event's timezone, in the order given. */
 function byDay(items: readonly RsvpItem[], language: Language) {
   const days: { day: string; label: string; items: RsvpItem[] }[] = [];
   for (const item of items) {
@@ -239,6 +237,8 @@ function RsvpRow({
   onAnswer: (answer: RsvpAnswer) => void;
 }) {
   const { t, language } = useLocale();
+  const [described, setDescribed] = useState(false);
+  const descriptionId = useId();
   const answers: RsvpAnswer[] = ["yes", "no", "unsure"];
   const labels: Record<RsvpAnswer, string> = {
     yes: t("rsvpYes"),
@@ -248,7 +248,7 @@ function RsvpRow({
   return (
     <li data-activity={item.activityId} className="space-y-2 py-3">
       <div className="flex items-baseline justify-between gap-x-3">
-        <span className="min-w-0 font-medium text-sm wrap-anywhere">{item.name}</span>
+        <span className="min-w-0 type-label wrap-anywhere">{item.name}</span>
         <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
           {formatEventDate(item.date, language, "clock")}
         </span>
@@ -257,7 +257,19 @@ function RsvpRow({
         <p className="text-muted-foreground -mt-1.5 text-sm wrap-anywhere">{item.location}</p>
       )}
       {item.description && (
-        <p className="text-muted-foreground text-sm wrap-anywhere">{item.description}</p>
+        <>
+          <DisclosureButton open={described} controls={descriptionId} onOpenChange={setDescribed}>
+            {t("rsvpDescription")}
+            <span className="sr-only">{item.name}</span>
+          </DisclosureButton>
+          {described && (
+            <div id={descriptionId}>
+              <Markdown className="text-muted-foreground max-w-prose text-sm">
+                {item.description}
+              </Markdown>
+            </div>
+          )}
+        </>
       )}
       <div
         role="radiogroup"
@@ -276,11 +288,7 @@ function RsvpRow({
           </Choice>
         ))}
       </div>
-      {missing && (
-        <p role="alert" className="text-destructive text-sm">
-          {t("rsvpUnanswered")}
-        </p>
-      )}
+      {missing && <FieldError className="pb-0">{t("rsvpUnanswered")}</FieldError>}
       <p className="text-muted-foreground text-xs">
         {item.locked
           ? t("rsvpClosed")

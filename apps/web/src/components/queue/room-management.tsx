@@ -1,20 +1,21 @@
 "use client";
 
-// Queue admin surface for rooms and assignments (H29, H46).
+// H29, H46.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form-panel";
 import { RoomsTable } from "@/components/queue/rooms-table";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { ApiError } from "@/lib/api";
@@ -42,11 +43,10 @@ export function RoomManagement({
   actionHost,
 }: {
   embedded?: boolean;
-  /** Where an embedding page's header holds the create action. */
   actionHost?: HTMLDivElement | null;
 }) {
-  const isMobile = useIsMobile();
-  const { t } = useLocale();
+  const _isMobile = useIsMobile();
+  const { t, language } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -129,9 +129,7 @@ export function RoomManagement({
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
     [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
-    () => {
-      if (!editingRef.current) void load();
-    },
+    () => (editingRef.current ? undefined : load()),
   );
 
   const openCreatePanel = (trigger: HTMLButtonElement) => {
@@ -157,7 +155,7 @@ export function RoomManagement({
 
   const submitRoomPanel = async (values: RoomFormValues) => {
     if (panelMode === "create") {
-      const created = await createRoom({ name: values.name, location: values.location || null });
+      const created = await createRoom({ nameI18n: values.name, locationI18n: values.location });
       let assignmentError: string | null = null;
       if (values.enterpriseId) {
         try {
@@ -175,8 +173,8 @@ export function RoomManagement({
 
     if (!selectedRoom) return;
     const updated = await updateRoom(selectedRoom.id, {
-      name: values.name,
-      location: values.location || null,
+      nameI18n: values.name,
+      locationI18n: values.location,
     });
     setRooms((current) =>
       current.map((room) => (room.id === selectedRoom.id ? { ...room, ...updated } : room)),
@@ -231,11 +229,7 @@ export function RoomManagement({
 
   if (!canAdmin) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
-  const createAction = isMobile ? (
-    <IconButton label={t("createRoom")} onClick={(event) => openCreatePanel(event.currentTarget)}>
-      <PlusIcon aria-hidden="true" />
-    </IconButton>
-  ) : (
+  const createAction = (
     <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
       <PlusIcon className="size-4" aria-hidden="true" />
       {t("createRoom")}
@@ -243,16 +237,12 @@ export function RoomManagement({
   );
 
   return (
-    // docs/ui-standard.md §1, T1s: a few rooms read as a short list, with no search.
+    // docs/ui-standard.md §1, T1s: no search.
     <PageLayout width="reading">
       {embedded ? (
         actionHost && createPortal(createAction, actionHost)
       ) : (
-        <PageHeader
-          title={t("roomConfigurationTitle")}
-          mobileAction={isMobile && createAction}
-          primaryAction={!isMobile && createAction}
-        />
+        <PageHeader title={t("roomConfigurationTitle")} primaryAction={createAction} />
       )}
 
       <div className="space-y-4">
@@ -276,19 +266,17 @@ export function RoomManagement({
         onOpenChange={(open) => {
           if (!open) setRoomToDelete(null);
         }}
-        title={t("deleteRoom")}
-        description={t("deleteRoomDesc", { room: roomToDelete?.name ?? "" })}
+        title={t("deleteRoomQuestion", {
+          room: roomToDelete ? resolveRoom(roomToDelete, language).name : "",
+        })}
+        description={t("deleteRoomDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteRoom")}
         destructive
         pending={deleting}
         onConfirm={() => void removeRoom()}
       >
-        {deleteError && (
-          <p role="alert" className="text-sm text-destructive">
-            {deleteError}
-          </p>
-        )}
+        {deleteError && <FieldError className="pb-0">{deleteError}</FieldError>}
       </AlertModal>
 
       {panel.value && (

@@ -1,10 +1,9 @@
-import { ContextualError } from "@/components/common/contextual-error";
-import { Skeleton } from "@/components/ui/skeleton";
+import { LoadFailure } from "@/components/common/load-failure";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
-/** A list still loading, or why it did not; Retry only where trying again can help. */
+/** Retry is offered only where it can help. */
 export function PendingList({
   error,
   fallback,
@@ -17,17 +16,10 @@ export function PendingList({
   const { t } = useLocale();
   if (!error)
     return (
-      <div className="space-y-2">
-        {["head", "one", "two", "three", "four"].map((row) => (
-          <Skeleton key={row} className="h-11 w-full" />
-        ))}
-      </div>
+      <SkeletonRegion>
+        <SkeletonRows rows={5} compact />
+      </SkeletonRegion>
     );
-  const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
-  return (
-    <ContextualError
-      message={apiErrorText(error, t, t(fallback))}
-      onRetry={transient ? () => onRetry() : undefined}
-    />
-  );
+  const _transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+  return <LoadFailure title={t(fallback)} error={error} onRetry={() => onRetry()} />;
 }

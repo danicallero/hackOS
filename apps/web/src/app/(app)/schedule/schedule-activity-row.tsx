@@ -1,22 +1,21 @@
 "use client";
 
-// One activity in the Manage Schedule table (H59): the drag handle, the
-// selection checkbox, every column wired to its editor in schedule-cells.tsx,
-// and the row actions. Its own file because it is far past the ~150-line mark
-// the web README puts on a colocated component.
+// H59
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
+import { resolveLocation } from "@hackos/shared/localized-text";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { PlainButton } from "@/components/common/plain-button";
 import { StatusDot } from "@/components/common/status-dot";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -57,12 +56,6 @@ import {
   SELECT_COLUMN,
 } from "./schedule-table-config";
 
-// The row-level pieces of the Manage Schedule table (H59): the day heading, the
-// "+" that inserts a row between two others, the draft row it opens, the
-// new-date strip, and the activity row itself — which wires each column to its
-// editor in schedule-cells.tsx. Extracted from page.tsx, which the page-size
-// ratchet keeps to the page itself.
-
 export function ActivityRow({
   item,
   dayKey,
@@ -88,10 +81,10 @@ export function ActivityRow({
 }) {
   const { t, language } = useLocale();
   const audienceRoles = useAudienceRoles();
+  const location = resolveLocation(item, language);
 
   async function saveTime(field: "startsAt" | "endsAt", hhmm: string): Promise<boolean> {
-    // Both ends go up together: an end of 00:00 on a 23:00 item means midnight
-    // *tonight*, so the counterpart may have rolled a day (H59).
+    // H59: both ends go up together because the edit may roll the other one a day.
     const next = withTimeOfDayAcrossMidnight(item.startsAt, item.endsAt, field, hhmm);
     if (!next.ok) {
       if (next.reason === "rolledWindowTooLong") {
@@ -119,7 +112,7 @@ export function ActivityRow({
 
   async function saveLocation(next: string): Promise<boolean> {
     const trimmed = next.trim();
-    if (trimmed === (item.location ?? "")) return true;
+    if (trimmed === (location ?? "")) return true;
     try {
       const updated = await logisticsApi.updateSchedule(item.id, { location: trimmed || null });
       onUpdate(updated);
@@ -220,12 +213,11 @@ export function ActivityRow({
 
   const status = scheduleStatus(item);
   const sponsorship = sponsorshipStates(item);
-  // The holder is named by its mark, so its company logo would say it twice.
+  // The holder is named by its mark, so its logo would say it twice.
   const links = item.claimedBy
     ? { ...item, enterprises: item.enterprises?.filter((e) => e.id !== item.claimedBy?.id) }
     : item;
-  // An item that's already shown has nothing left to schedule, so the cell
-  // reads instead of edits (H59).
+  // H59
   const publishAtDisabledHint =
     item.visibility === "shown" ? t("publishDateAlreadyShownHint") : undefined;
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -293,9 +285,7 @@ export function ActivityRow({
           />
         ) : item.type ? (
           scheduleTypeLabel(item.type, t)
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       case "audience":
         return canEdit ? (
           <EditableAudienceCell
@@ -350,7 +340,7 @@ export function ActivityRow({
             className="text-muted-foreground block truncate px-1 py-0.5"
             title={publishAtDisabledHint}
           >
-            —
+            {t("notSet")}
           </span>
         ) : item.publishAt ? (
           formatEventDate(item.publishAt, language, "dateTime")
@@ -361,27 +351,25 @@ export function ActivityRow({
         return canEdit ? (
           <EditableTextCell
             fieldLabel={t("locationLabel")}
-            value={item.location ?? ""}
+            value={location ?? ""}
             placeholder={t("locationLabel")}
             onSave={saveLocation}
           />
-        ) : item.location ? (
-          <span className="block truncate" title={item.location}>
-            {item.location}
+        ) : location ? (
+          <span className="block truncate" title={location}>
+            {location}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       case "item":
         return (
-          <button
+          <PlainButton
             type="button"
             onClick={canEdit ? onOpenEdit : undefined}
             disabled={!canEdit}
             className={cn(
               "button-interaction",
               canEdit
-                ? "hover:bg-muted -mx-1 w-full rounded px-1 py-0.5 text-left disabled:cursor-default"
+                ? "hover:bg-muted -mx-1 w-full rounded-control px-1 py-0.5 text-left disabled:cursor-default"
                 : "-mx-1 w-full px-1 py-0.5 text-left",
             )}
           >
@@ -399,7 +387,7 @@ export function ActivityRow({
                 ))}
               </span>
             )}
-          </button>
+          </PlainButton>
         );
       case "owners":
         return canEdit ? (
@@ -408,9 +396,7 @@ export function ActivityRow({
           <span className="block truncate" title={ownerNames(item)}>
             {ownerNames(item)}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       case "notes":
         return canEdit ? (
           <EditableTextCell
@@ -422,9 +408,7 @@ export function ActivityRow({
           <span className="block truncate" title={item.notes}>
             {item.notes}
           </span>
-        ) : (
-          <span className="text-muted-foreground">—</span>
-        );
+        ) : null;
       default:
         return null;
     }
@@ -444,15 +428,13 @@ export function ActivityRow({
           : undefined
       }
       className={cn(
-        isDragging && "z-10 opacity-60 shadow-lg",
+        isDragging && "z-raised opacity-60 shadow-overlay",
         isOver && !isDragging && "bg-muted/50",
       )}
     >
       {canEdit && (
-        // The selection checkbox is a grid cell like any other, so arrow keys
-        // reach it — selecting rows for the bulk actions shouldn't need a
-        // mouse (H59). The drag handle stays out: reordering has its own
-        // keyboard path via the Move-to-date action.
+        // H59: the checkbox is a grid cell so selection works from the keyboard; the drag handle is
+        // not, as reordering has the Move-to-date action.
         <TableCell
           data-schedule-cell="true"
           data-schedule-row={item.id}
@@ -490,9 +472,8 @@ export function ActivityRow({
         </TableCell>
       ))}
       {canEdit && (
-        // Also a grid cell, so ArrowRight off the last column lands on the row
-        // actions instead of dead-ending; Tab from there walks the three
-        // buttons natively, which is why this one trigger doesn't take Tab.
+        // A grid cell so ArrowRight reaches the actions; this trigger leaves Tab to the native
+        // order.
         <TableCell
           className="text-right"
           data-schedule-cell="true"

@@ -1,11 +1,8 @@
 "use client";
 
 /**
- * Spreadsheet-style keyboard navigation for editable tables (H46, H59).
- *
- * The DOM half is shared by operational tables while each surface can keep
- * its own data prefix and save rules. A cell owns one focusable trigger; the
- * helper moves with Tab/arrows and returns focus after an inline editor saves.
+ * H46, H59: a cell owns one focusable trigger; each surface keeps its own data prefix and save
+ * rules.
  */
 
 type EditableTableNavigationDirection =
@@ -44,7 +41,8 @@ function cellElements(prefix: string): HTMLElement[] {
       return (
         target !== null &&
         !target.hasAttribute("disabled") &&
-        // A column can be hidden at this width; jsdom has no layout to ask.
+        // Skips columns hidden at this width; jsdom has no layout, so only `hidden` is checked
+        // there.
         target.checkVisibility?.() !== false
       );
     },
@@ -110,7 +108,7 @@ function focusCell(address: CellAddress, prefix: string, activate = true): void 
   if (activate && target.getAttribute(`data-${prefix}-activate`) === "true") target.click();
 }
 
-export function editableTableNavigationDirection(event: {
+function editableTableNavigationDirection(event: {
   key: string;
   shiftKey?: boolean;
 }): EditableTableNavigationDirection | null {
@@ -122,7 +120,6 @@ export function editableTableNavigationDirection(event: {
   return null;
 }
 
-/** Left/right stay with the text caret while a cell's input is open. */
 export function editableTableEditingNavigationDirection(event: {
   key: string;
   shiftKey?: boolean;
@@ -131,8 +128,8 @@ export function editableTableEditingNavigationDirection(event: {
   return direction === "nextInRow" || direction === "previousInRow" ? null : direction;
 }
 
-/** For a cell holding several controls: Tab visits each of them, arrows leave the cell. */
-export function editableTableArrowDirection(event: {
+/** For a cell with several controls: Tab visits each, arrows leave the cell. */
+function editableTableArrowDirection(event: {
   key: string;
 }): EditableTableNavigationDirection | null {
   return event.key === "Tab" ? null : editableTableNavigationDirection(event);
@@ -146,7 +143,6 @@ export function editableTableCellProps(prefix: string, row: string, column: stri
   };
 }
 
-/** Marks the control a cell hands focus to, and lets arrows move on from it. */
 export function editableTableControlProps(prefix: string) {
   return {
     [`data-${prefix}-focusable`]: "true",
@@ -170,10 +166,12 @@ export function handleEditableTableGridKeyDown(
   return true;
 }
 
-export function refocusEditableTableCell(element: HTMLElement, prefix: string): void {
+/** The cell is looked up on focus, because saving replaces the control inside it. */
+export function editableTableCellFocus(element: HTMLElement, prefix: string): () => void {
   const address = cellAddress(element, prefix);
-  if (!address) return;
-  requestAnimationFrame(() => focusCell(address, prefix, false));
+  return () => {
+    if (address) focusCell(address, prefix, false);
+  };
 }
 
 export async function commitAndNavigateEditableTableCell(

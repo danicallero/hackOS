@@ -8,7 +8,6 @@ import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { UnderlineNav } from "@/components/common/underline-nav";
 import { PendingList } from "@/components/logistics/pending-list";
 import {
   ActivityName,
@@ -24,12 +23,10 @@ import {
   STICKY,
 } from "@/components/logistics/rsvp-matrix";
 import { Button } from "@/components/ui/button";
-import { Tabs } from "@/components/ui/tabs";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useLocale } from "@/lib/i18n";
 import { rsvpWhen } from "@/lib/rsvp";
 import { useMe } from "@/lib/session";
-import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import {
   type AskedPeople,
@@ -62,25 +59,17 @@ import {
 
 export type AttendanceView = "rsvp" | "diets";
 
-const VIEW_LABEL = { rsvp: "rsvpOverviewTitle", diets: "rsvpTabDietary" } as const;
-/** The tabs this page had before its two views, still reached from saved links. */
-const OLD_TABS = { activities: "rsvp", dietary: "diets" } as const;
 const PEOPLE_PER_PAGE = 50;
 
 const isChosen = (chosen: readonly Choice[], value: string) =>
   chosen.length === 0 || chosen.some((choice) => choice.value === value);
 
 /**
- * RSVP answers and diets over one toolbar, whose search, role and company
- * survive changing view (H43, H55). The caller decides `views` by capability.
+ * RSVP answers or diets over one toolbar, whose search, role and company
+ * survive changing view (H43, H55). The caller decides `view` by capability.
  */
-export function AttendancePanel({ views }: { views: readonly AttendanceView[] }) {
+export function AttendancePanel({ view }: { view: AttendanceView }) {
   const { t, language } = useLocale();
-  const { tab: view, setTab } = useUrlTab<AttendanceView>({
-    values: views,
-    defaultValue: views[0] ?? "rsvp",
-    aliases: OLD_TABS,
-  });
   const [query, setQuery] = usePersistedState("attendance:q", "");
   const [roles, setRoles] = usePersistedState<Choice[]>("attendance:role", []);
   const [companies, setCompanies] = usePersistedState<Choice[]>("attendance:company", []);
@@ -205,16 +194,6 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
 
   return (
     <div className="space-y-4">
-      {views.length > 1 && (
-        <Tabs value={view} onValueChange={setTab}>
-          <UnderlineNav
-            label={t("rsvpAndDiets")}
-            value={view}
-            onValueChange={setTab}
-            items={views.map((item) => ({ value: item, label: t(VIEW_LABEL[item]) }))}
-          />
-        </Tabs>
-      )}
       <ListToolbar
         search={{
           id: "attendance-search",
@@ -253,6 +232,7 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
           )}
           {shownCount === 0 && filtered ? (
             <EmptyState
+              art="search"
               title={t("noFilteredResults")}
               action={
                 <Button variant="outline" onClick={clear}>
@@ -268,7 +248,7 @@ export function AttendancePanel({ views }: { views: readonly AttendanceView[] })
               everyone={!filtered}
             />
           ) : shownCount === 0 ? (
-            <EmptyState title={t("dietaryNone")} />
+            <EmptyState art="people" title={t("dietaryNone")} />
           ) : (
             <DietsTable key={pageKey} people={shownRestricted} />
           )}
@@ -295,7 +275,8 @@ function AskedSheet({
         a.item.startsAt.localeCompare(b.item.startsAt),
       )
     : asked;
-  if (activities.length === 0) return <EmptyState title={t("rsvpNoAskedActivities")} />;
+  if (activities.length === 0)
+    return <EmptyState art="calendar" title={t("rsvpNoAskedActivities")} />;
   const columns: Column<AskedPerson>[] = [
     {
       id: "person",
@@ -334,6 +315,7 @@ function AskedSheet({
       grid="rsvp"
       columns={columns}
       data={ownFirst(people, me?.id)}
+      empty={{ title: t("noPeopleYet"), art: "people" }}
       getRowId={(person) => String(person.userId)}
       pageSize={PEOPLE_PER_PAGE}
     />

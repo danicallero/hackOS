@@ -1,8 +1,8 @@
 import { Stack } from "expo-router/stack";
 
-import { useTabStackScreenOptions } from "@/lib/navigation";
+import { useTabStackScreenOptions } from "@/components/navigation";
 
-/** Gives the Diary tab its own native stack so `index.tsx` can drive a real header (large title + native search) via `navigation.setOptions` (#935). */
+/** #935: an own native stack, so `index.tsx` can drive a real header. */
 export default function DiaryLayout() {
   const stackScreenOptions = useTabStackScreenOptions();
   return (

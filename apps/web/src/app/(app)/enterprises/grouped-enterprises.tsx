@@ -2,11 +2,16 @@
 
 import { closestCenter, DndContext, type DragEndEvent, useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { createContext, useContext, useMemo } from "react";
 import { type Column, DataTable, DataTableRow } from "@/components/common/data-table";
-import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import {
+  DragHandle,
+  LIFTED_ROW,
+  SortableItem,
+  sortableRowStyle,
+} from "@/components/common/drag-handle";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -15,7 +20,6 @@ import {
   enterpriseHref,
   enterpriseRowActions,
 } from "./enterprise-columns";
-import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "./shared";
 
 type DragBindings = Pick<ReturnType<typeof useSortable>, "attributes" | "listeners">;
 const DragBindingsContext = createContext<DragBindings | null>(null);
@@ -37,8 +41,8 @@ function SortableEnterpriseRow({
     <DragBindingsContext.Provider value={bindings}>
       <DataTableRow
         ref={setNodeRef}
-        style={{ transform: CSS.Transform.toString(transform), transition }}
-        className={cn(props.className, isDragging && "relative z-10 bg-muted opacity-70")}
+        style={sortableRowStyle({ transform, transition })}
+        className={cn(props.className, isDragging && LIFTED_ROW)}
         onClick={props.onClick}
       >
         {children}
@@ -73,7 +77,10 @@ function DropSection({
   return (
     <section
       ref={setNodeRef}
-      className={cn("space-y-2 rounded-lg", isOver && "outline-2 outline-dashed outline-primary")}
+      className={cn(
+        "space-y-2 rounded-surface",
+        isOver && "outline-2 outline-dashed outline-primary",
+      )}
     >
       <h2 className="type-subheading">{title}</h2>
       {children}
@@ -81,7 +88,7 @@ function DropSection({
   );
 }
 
-/** H45: one table per priority, same columns as the list; drag a row to reorder it or into another priority. */
+/** H45 */
 export function GroupedEnterprises({
   enterprises,
   visible,
@@ -91,7 +98,6 @@ export function GroupedEnterprises({
   onVisibility,
 }: {
   enterprises: Enterprise[];
-  /** The ones the search and filters leave on screen. */
   visible: Enterprise[];
   columns: Column<Enterprise>[];
   busy: boolean;
@@ -102,7 +108,7 @@ export function GroupedEnterprises({
   const groups = useMemo(() => groupEnterprises(visible), [visible]);
   const sensors = useSortableSensors();
   const tableColumns = useMemo(
-    // Rows keep their manual order, so these tables do not sort.
+    // Manual order, so no column sorting.
     () =>
       columns
         .filter((column) => column.id !== "priority")
@@ -119,7 +125,7 @@ export function GroupedEnterprises({
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-      <div className="space-y-8">
+      <div className="space-y-(--page-section-gap)">
         {groups.map((group) => (
           <DropSection
             key={group.priority ?? "none"}
@@ -138,6 +144,7 @@ export function GroupedEnterprises({
                 tableClassName={ENTERPRISE_TABLE_CLASS}
                 columns={tableColumns}
                 data={group.items}
+                empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
                 getRowId={(e) => String(e.id)}
                 getRowHref={enterpriseHref}
                 rowName={(e) => e.name}
@@ -170,7 +177,7 @@ export function GroupedEnterprises({
           id={`${GROUP_PREFIX}${nextPriority}`}
           title={t("newPriorityGroup", { priority: nextPriority })}
         >
-          <div className="h-12 rounded-lg border border-dashed" />
+          <div className="h-12 rounded-surface border border-dashed" />
         </DropSection>
       </div>
     </DndContext>

@@ -1,13 +1,19 @@
 "use client";
 
-// H53/H13: resolve an audit response link into a workspace the viewer can open.
+// H53, H13
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { PageLayout } from "@/components/common/page-layout";
-import { Spinner } from "@/components/common/spinner";
+// H53/H13: resolve an audit response link into a workspace the viewer can open.
+import { PageState } from "@/components/common/page-state";
+import {
+  SkeletonForm,
+  SkeletonProperties,
+  SkeletonRegion,
+  SkeletonSection,
+} from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -42,16 +48,24 @@ export default function ResponseRedirectPage() {
   }, [data, canReview, id, router]);
 
   if (!canReview && !canDecide) return <AccessDenied ask={t("couldNotLoadReview")} />;
+  if (error)
+    return (
+      <PageState
+        title={t("couldNotLoadReview")}
+        description={apiErrorText(error, t, t("couldNotLoadReview"))}
+        onRetry={reload}
+      />
+    );
   return (
     <PageLayout>
-      {error ? (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadReview"))}
-          onRetry={reload}
-        />
-      ) : (
-        <Spinner />
-      )}
+      <SkeletonRegion>
+        <SkeletonSection>
+          <SkeletonProperties rows={5} />
+        </SkeletonSection>
+        <SkeletonSection>
+          <SkeletonForm fields={4} />
+        </SkeletonSection>
+      </SkeletonRegion>
     </PageLayout>
   );
 }

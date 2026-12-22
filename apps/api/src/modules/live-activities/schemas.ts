@@ -16,7 +16,7 @@ import {
 import { LANGS } from "@hackos/shared/locale";
 import { z } from "zod";
 
-/** Live Activity registry, read and configuration schemas (#966; H38, H25, H26, H59, H19, H22). */
+/** #966 */
 
 const languageSchema = z.enum(LANGS as [string, ...string[]]);
 const kindSchema = z.enum(Object.values(LIVE_ACTIVITY_KINDS) as [string, ...string[]]);
@@ -26,13 +26,11 @@ const tokenSchema = z.string().trim().min(1).max(500);
 export const upsertDeviceBodySchema = z.object({
   deviceId: deviceIdSchema,
   platform: z.enum(["ios", "android"]),
-  /** iOS 17.2+ ActivityKit push-to-start token (hex). Omit to keep, null to clear. */
   pushToStartToken: tokenSchema.nullable().optional(),
-  /** Expo push token used for Android data-only Live Update pushes. Omit to keep, null to clear. */
   expoPushToken: tokenSchema.nullable().optional(),
-  /** Language of the Live Activity labels; null falls back to the account language. */
+  /** null falls back to the account language. */
   language: languageSchema.nullable().optional(),
-  /** Per-device opt-out. Omit to keep (new devices start enabled). */
+  /** Omit to keep; new devices start enabled. */
   enabled: z.boolean().optional(),
 });
 
@@ -46,11 +44,9 @@ export const deviceResponseSchema = z.object({
 const sessionKeyShape = {
   deviceId: deviceIdSchema,
   kind: kindSchema,
-  /** See `SUBJECT_PATTERNS`. */
   subject: z.string().trim().min(1).max(100),
 };
 
-/** The one subject shape each kind uses (`@hackos/shared/live-activities` builds them). */
 const SUBJECT_PATTERNS: Record<string, RegExp> = {
   [LIVE_ACTIVITY_KINDS.QUEUE]: new RegExp(`^${QUEUE_LIVE_ACTIVITY_SUBJECT}$`),
   [LIVE_ACTIVITY_KINDS.ACTIVITY]: /^activity:[1-9]\d{0,9}$/,
@@ -73,7 +69,7 @@ const subjectRule = {
 export const upsertSessionBodySchema = z
   .object({
     ...sessionKeyShape,
-    /** iOS per-activity push token; null/omitted on Android (no per-activity token). */
+    /** Android has no per-activity token. */
     activityPushToken: tokenSchema.nullable().optional(),
   })
   .refine(subjectMatchesKind, subjectRule);
@@ -81,7 +77,7 @@ export const upsertSessionBodySchema = z
 export const endSessionBodySchema = z
   .object({
     ...sessionKeyShape,
-    /** Phase the activity showed when dismissed; it comes back only in another phase. */
+    /** It comes back only in another phase. */
     phase: z
       .enum([
         "waiting",
@@ -105,14 +101,12 @@ export const reopenDismissedBodySchema = z.object({ deviceId: deviceIdSchema });
 
 export const reopenDismissedResponseSchema = z.object({
   status: z.literal(true),
-  /** Dismissed sessions released on this device. */
   reopened: z.number().int(),
 });
 
 export const myLiveActivitiesQuerySchema = z.object({
-  /** Label language; defaults to the account language. */
   language: languageSchema.optional(),
-  /** The caller's own install: the per-device cut then honors its open and dismissed sessions. */
+  /** The per-device cut then honors its open and dismissed sessions. */
   deviceId: deviceIdSchema.optional(),
 });
 
@@ -151,10 +145,7 @@ const queueLivePropsSchema = z.object({
   updatedAt: isoString,
 });
 
-/**
- * Countdown format flags (#966): without them in the response the app's
- * foreground refresh would see an unchanged state at each format boundary.
- */
+/** #966: without these the app's foreground refresh sees no change at format boundaries. */
 const countdownFlagsShape = Object.fromEntries(
   COUNTDOWN_FLAG_KEYS.map((key) => [key, z.boolean().optional()]),
 ) as Record<(typeof COUNTDOWN_FLAG_KEYS)[number], z.ZodOptional<z.ZodBoolean>>;
@@ -289,7 +280,7 @@ export const liveActivitySettingsSchema = z.object({
   roles: z.array(z.object({ id: z.number().int(), name: z.string() })),
 });
 
-/** Array order of `kinds` is the priority (index 0 = highest); every kind exactly once. */
+/** Array order is the priority. */
 export const putLiveActivitySettingsBodySchema = z
   .object({
     maxConcurrent: z
@@ -357,10 +348,7 @@ const kindOrderSchema = z
     message: "order must list each Live Activity kind at most once",
   });
 
-/**
- * The kinds to change (each at most once; unlisted kinds keep their choice)
- * and/or the caller's kind order (`null` = back to the organizer order).
- */
+/** `null` order = organizer order; unlisted kinds keep their choice. */
 export const putMyLiveActivityPreferencesBodySchema = z
   .object({
     kinds: z.array(kindPreferenceSchema).min(1).max(LIVE_ACTIVITY_CONFIG_KINDS.length).optional(),

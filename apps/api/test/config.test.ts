@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-// Compose supplies an empty value when the optional fixture secret is unset.
-// Import config only after setting that value so this exercises boot parsing.
+// Compose supplies an empty value for the unset optional secret, which must be in place before
+// importing config.
 process.env.REVIEW_FIXTURE_PASSWORD = "";
 delete process.env.LOG_EXPO_PUSH_TICKETS;
 delete process.env.LOG_EXPO_PUSH_UNSAFE_DEBUG;
-// #966: Compose passes the optional APNs Live Activity settings as "" too.
+// #966: Compose passes the optional APNs settings as "" too.
 process.env.APNS_KEY_ID = "";
 process.env.APNS_AUTH_KEY_P8 = "";
 process.env.APNS_BUNDLE_ID = "";
@@ -42,7 +42,7 @@ describe("environment config", () => {
     expect(config.LIVE_ACTIVITY_ACCREDITATION_TAIL_MINUTES).toBe(60);
   });
 
-  // H52: either sender address alone is enough; the unset one mirrors it.
+  // H52
   async function mailConfig(from: string, authFrom: string) {
     vi.resetModules();
     process.env.MAIL_FROM_ADDRESS = from;
@@ -81,7 +81,7 @@ describe("environment config", () => {
     expect((await import("../src/config.js")).config.mailSenderConfigured).toBe(true);
   });
 
-  // #537: the dev default must never sign production sessions.
+  // #537
   async function bootWith(nodeEnv: string, secret: string | undefined) {
     vi.resetModules();
     const saved = { env: process.env.NODE_ENV, secret: process.env.BETTER_AUTH_SECRET };

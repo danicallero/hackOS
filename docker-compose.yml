@@ -1,4 +1,4 @@
-# Local dev infrastructure for hackOS (plan/01: Postgres + Valkey + MinIO; mail via Mailpit).
+# Local dev infrastructure for hackOS (Postgres + Valkey + MinIO; mail via Mailpit).
 # The API itself runs on the host during development (`pnpm dev`); apps/api/Dockerfile
 # exists for deployment builds and is wired here under the `full` profile.
 name: hackos

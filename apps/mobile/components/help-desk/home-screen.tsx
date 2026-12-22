@@ -9,8 +9,9 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { InfoNotice } from "@/components/status-notice";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
-import type { HelpRequest, MyHelperProfile, RequestSort } from "@/lib/help-desk";
+import type { HelpRequest, MyHelperProfile } from "@/lib/help-desk";
 import { defaultHelpListPrefs, useHelpListPrefs } from "@/lib/help-list-prefs";
+import type { RequestSort } from "@/lib/help-list-prefs-types";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { canUseHelpDesk, has } from "@/lib/tabs";
@@ -59,14 +60,7 @@ const VIEW_LABEL: Record<RequestView, MessageKey> = {
   mine: "helpMine",
 };
 
-/**
- * H64-H67: Help desk tab root. Participants land on their own requests; helpers land on where
- * they can help (their assignments, then the open queue); people holding both switch between
- * the two, helping first.
- * Request help is the trailing toolbar action; directory, coverage and helper
- * setup are one labeled group above the requests, whose live and closed
- * entries sit in their own sections.
- */
+/** H64-H67. */
 export function HelpDeskScreen() {
   const { t, language } = useLocale();
   const router = useRouter();

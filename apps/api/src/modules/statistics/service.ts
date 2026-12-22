@@ -3,7 +3,15 @@ import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
 import { pool, type Queryable } from "../../db/pool.js";
 import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { CSV_BOM, csvCell } from "../../lib/csv.js";
-import { ForbiddenError } from "../../lib/errors.js";
+import {
+  isCompatibleStatisticsPanel,
+  panelDefinition,
+  ROLE_SCOPE_PANEL_KEYS,
+  STATISTICS_PANEL_CATALOG,
+  type StatisticsPanelDefinition,
+  type StatisticsScopeKind,
+} from "../../lib/statistics-catalog.js";
+import { ForbiddenError } from "../../runtime/errors.js";
 import type { StatisticsConfig } from "../applications/schemas.js";
 import type { ApplicationRow } from "../applications/service.js";
 import {
@@ -14,14 +22,6 @@ import {
   type StatisticsParticipantFilter,
   statisticsPanelKeys,
 } from "../applications/stats.js";
-import {
-  isCompatibleStatisticsPanel,
-  panelDefinition,
-  ROLE_SCOPE_PANEL_KEYS,
-  STATISTICS_PANEL_CATALOG,
-  type StatisticsPanelDefinition,
-  type StatisticsScopeKind,
-} from "./catalog.js";
 
 export interface StatisticsScope {
   key: string;
@@ -43,9 +43,7 @@ export interface StatisticsQuery {
 }
 
 /**
- * The generic statistics resource key is intentionally explicit. It is used
- * by the API, UI preferences, and exports, which prevents a panel permission
- * from accidentally becoming a permission for an entire application.
+ * The resource key is explicit so a panel grant never becomes a grant for an entire application.
  */
 export function parseStatisticsScopeKey(key: string): {
   kind: StatisticsScopeKind;
@@ -60,7 +58,6 @@ export function statisticsScopeKey(kind: StatisticsScopeKind, id: number): strin
   return `${kind}:${id}`;
 }
 
-/** Resolve all visible scope ACLs in one position-ordered query. */
 async function statisticsPanelDecisionsByScope(
   scopeKeys: string[],
   userId: number,
@@ -104,9 +101,8 @@ async function statisticsPanelDecisionsByScope(
 }
 
 /**
- * List only scopes that the caller can query. Managers see the full catalog;
- * general readers inherit non-denied application/role panels; panel-only
- * readers see precisely the scopes with an explicit allow.
+ * Managers see all; general readers inherit non-denied panels; panel-only readers need an explicit
+ * allow.
  */
 export async function accessibleStatisticsScopes(
   userId: number,
@@ -322,9 +318,8 @@ function weightedAverageConfirmationHours(snapshots: Snapshot[]): number | null 
   return values.reduce((total, value) => total + value.avg, 0) / values.length;
 }
 
-// Medians cannot be combined from per-scope medians without the raw
-// durations. Keep the exact value for one scope and avoid presenting an
-// invented precision for an aggregate query.
+// Medians cannot be combined from per-scope medians, so aggregate queries report none rather than
+// invented precision.
 function singleScopeMedianHours(snapshots: Snapshot[]): number | null {
   if (snapshots.length !== 1) return null;
   const median = (snapshots[0]?.time_to_confirm_hours as Record<string, number | null> | undefined)
@@ -419,9 +414,7 @@ export function mergeApplicationSnapshots(snapshots: Snapshot[]): Record<string,
   };
 }
 
-/** Aggregate user-level logistics dimensions over all selected scopes. The
- * union removes duplicate users when a person belongs to two selected scopes,
- * and the raw user row never leaves this query. */
+/** The union avoids double-counting a user in two scopes; raw user rows never leave this query. */
 async function aggregateUserDistribution(
   applicationIds: number[],
   roleIds: number[],
@@ -532,10 +525,8 @@ function assertPanelAvailable(
     (scope) =>
       definition.supportedScopeKinds.includes(scope.kind) && scope.panelKeys.includes(panelKey),
   ).length;
-  // A mixed query may contain a scope that supports the panel but has an
-  // explicit deny; that scope contributes nothing. A query consisting only
-  // of denied scopes is still rejected, so a panel grant can never be used
-  // as a probe for an unauthorized resource.
+  // A query of only denied scopes is rejected, so a panel grant cannot probe an unauthorized
+  // resource.
   if (authorizedScopeCount === 0) throw new ForbiddenError("Statistics panel is not available");
 }
 
@@ -546,8 +537,7 @@ const SERIES_PANEL_KEYS: Record<string, string> = {
   submissions_by_day_of_week: "applications-by-day-of-week",
 };
 
-// `applicationStats` was filtered per scope; this second pass removes
-// compatible panels that the caller did not request from the merged view.
+// `applicationStats` filtered per scope; merging can reintroduce panels the caller did not request.
 function pruneUnrequestedApplicationPanels(
   result: Record<string, unknown>,
   allowedPanelSet: Set<string>,
@@ -676,7 +666,8 @@ function addLogisticsRows(result: Record<string, unknown>, add: CsvAdd): void {
     (result.food_intolerances_confirmed as
       | Array<{ label: Record<string, string>; n: number }>
       | undefined) ?? [];
-  for (const row of foods) add("food-intolerances", row.label.en ?? "", row.n);
+  for (const { label, n } of foods)
+    add("food-intolerances", label.en || label.es || label.gl || "", n);
 }
 
 function addTimeSeriesRows(result: Record<string, unknown>, add: CsvAdd): void {

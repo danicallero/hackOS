@@ -1,14 +1,11 @@
 "use client";
 
-import { EmptyState } from "@/components/common/empty-state";
-
-// The answers, staff notes and all-reviews panels shown inside the review modal.
-
-import { sponsorShareKey } from "@hackos/shared/applications";
+import { LOGISTICS_SECTION_KEY, sponsorShareKey } from "@hackos/shared/applications";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -16,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { groupApplicationFields } from "@/lib/application-field-groups";
-import { LOGISTICS_SECTION_KEY } from "@/lib/application-form";
 import {
   type FormSection,
   fmtScore,
@@ -59,7 +55,7 @@ export function AnswersSection({
   savingEdit: boolean;
   saveEdit: () => Promise<void>;
   answerFields: TemplateField[];
-  /** Read-only summary view: birth years read as ages. */
+  /** Birth years read as ages. */
   compactView: boolean;
   answerSections: FormSection[];
   answerValues: Record<string, unknown>;
@@ -99,7 +95,7 @@ export function AnswersSection({
                     const birthYear = value as unknown;
                     if (compactView && f.kind === "birth_year" && typeof birthYear === "number") {
                       return (
-                        <div key={f.key} className="space-y-1.5">
+                        <div key={f.key} className="space-y-(--space-related)">
                           <Label htmlFor={`review-age-${f.key}`}>{t("reviewAgeLabel")}</Label>
                           <Input
                             id={`review-age-${f.key}`}
@@ -170,14 +166,13 @@ export function AnswersSection({
           ))}
         </div>
       ) : (
-        <EmptyState inline title={t("noAnswersRecorded")} />
+        <EmptyState art="document" inline title={t("noAnswersRecorded")} />
       )}
     </div>
   );
 }
 
-/** H13: a resubmitted response shows the rejections it went through, so the
- *  re-review starts from why it came back. */
+/** H13 */
 export function PreviousRejections({ rejections }: { rejections: PreviousRejection[] }) {
   const { t, language } = useLocale();
   if (rejections.length === 0) return null;
@@ -196,7 +191,7 @@ export function PreviousRejections({ rejections }: { rejections: PreviousRejecti
                   rejection.notified ? null : t("rejectionNotNotified"),
                 ]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(", ")}
               </p>
               <p className="whitespace-pre-line">{rejection.reason ?? t("noRejectionReason")}</p>
             </li>
@@ -209,7 +204,7 @@ export function PreviousRejections({ rejections }: { rejections: PreviousRejecti
 
 const LANGUAGE_TAGS = { es: "spanishTag", gl: "galicianTag", en: "englishTag" } as const;
 
-/** Optional rejection reason, written in the applicant's language (H14). */
+/** H14 */
 export function RejectionReasonCard({
   reason,
   editable,
@@ -230,14 +225,14 @@ export function RejectionReasonCard({
   if (!editable) {
     return (
       <div className="space-y-1">
-        <p className="text-sm font-medium">{t("rejectionReason")}</p>
+        <p className="type-label">{t("rejectionReason")}</p>
         <p className="whitespace-pre-line text-sm text-muted-foreground">{reason}</p>
       </div>
     );
   }
   return (
     <div className="space-y-2">
-      <Label htmlFor="rejection-reason" className="text-sm font-medium">
+      <Label htmlFor="rejection-reason" className="type-label">
         {t("rejectionReason")}
       </Label>
       <Textarea
@@ -276,7 +271,7 @@ export function StaffNotesCard({
   const { t } = useLocale();
   return (
     <div className="space-y-2">
-      <Label htmlFor="review-internal-notes" className="text-sm font-medium">
+      <Label htmlFor="review-internal-notes" className="type-label">
         {t("internalNotesLabel")}
       </Label>
       <Textarea
@@ -324,8 +319,8 @@ export function ReviewsPage({
             {t("allReviewsTitle")}
           </h3>
           <p className="text-muted-foreground mt-1 text-sm">
-            avg {fmtScore(avgScore)}/5 · {reviewCount}{" "}
-            {reviewCount === 1 ? t("reviewWord") : t("reviewsWord")}
+            {fmtScore(avgScore) && `${t("reviewAverageScore", { score: fmtScore(avgScore) })}, `}
+            {reviewCount} {reviewCount === 1 ? t("reviewWord") : t("reviewsWord")}
           </p>
         </div>
       </div>
@@ -336,7 +331,7 @@ export function ReviewsPage({
           ))}
         </ul>
       ) : (
-        <EmptyState inline title={t("noReviewsYet")} />
+        <EmptyState art="star" inline title={t("noReviewsYet")} />
       )}
     </section>
   );
@@ -345,12 +340,12 @@ export function ReviewsPage({
 function ReviewBubble({ review }: { review: ReviewEntry }) {
   const { t, language } = useLocale();
   return (
-    <li className="border-border bg-muted/20 space-y-2 rounded-lg border p-4">
+    <li className="border-border bg-muted/20 space-y-2 rounded-surface border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium">{review.author_name ?? t("unknownReviewer")}</p>
+        <p className="type-label">{review.author_name ?? t("unknownReviewer")}</p>
         <div className="flex items-center gap-2">
           {review.score != null && (
-            <span className="text-sm font-medium tabular-nums">{review.score}/5</span>
+            <span className="type-label tabular-nums">{review.score}/5</span>
           )}
           <span className="text-muted-foreground text-xs">
             {formatEventDate(review.updated_at, language, "date")}

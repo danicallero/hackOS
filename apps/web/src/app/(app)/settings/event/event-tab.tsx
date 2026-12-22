@@ -1,13 +1,14 @@
 "use client";
 
-// Event identity and project participation settings (EVENT_MANAGE, H19).
-// Their dates live in the dates section (dates-tab.tsx).
+// H19
 
 import { Controller } from "react-hook-form";
 import { z } from "zod";
 import { FieldRow, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { TimezonePicker } from "@/components/common/timezone-picker";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -16,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { asI18n } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { EventConfig } from "@/lib/types";
 import { ConfigForm } from "./config-form";
@@ -25,7 +27,11 @@ import { useConfigForm } from "./use-config-form";
 const createSchema = (t: Translate) =>
   z.object({
     name: z.string().max(200, t("tooLong")),
-    tagline: z.string().max(500, t("tooLong")),
+    tagline: z.object({
+      en: z.string().max(500, t("tooLong")),
+      es: z.string().max(500, t("tooLong")),
+      gl: z.string().max(500, t("tooLong")),
+    }),
     timezone: z.string().min(1, t("required")).max(100, t("tooLong")),
     projectDraftVisibility: z.enum(["team_only", "attendees", "public"]),
     projectGalleryAudience: z.enum(["staff", "attendees", "public"]),
@@ -41,7 +47,7 @@ const createSchema = (t: Translate) =>
 
 type Values = z.infer<ReturnType<typeof createSchema>>;
 
-/** A stored value outside the select's options would render blank and mark the form dirty on load. */
+/** A stored value outside the options renders blank and marks the form dirty on load. */
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback;
 }
@@ -81,7 +87,7 @@ const AUDIENCES = [
 function fromConfig(cfg: EventConfig): Values {
   return {
     name: cfg.name ?? "",
-    tagline: cfg.tagline ?? "",
+    tagline: asI18n(cfg.taglineI18n, cfg.tagline ?? ""),
     timezone: cfg.timezone || "Europe/Madrid",
     projectDraftVisibility: oneOf(
       cfg.projectDraftVisibility,
@@ -112,7 +118,7 @@ export function EventTab({
     schema: createSchema(t),
     defaultValues: {
       name: "",
-      tagline: "",
+      tagline: { en: "", es: "", gl: "" },
       timezone: "Europe/Madrid",
       projectDraftVisibility: "team_only",
       projectGalleryAudience: "staff",
@@ -124,13 +130,15 @@ export function EventTab({
     onDirtyChange,
   });
   const { formState } = form;
+  const { en, es, gl } = formState.errors.tagline ?? {};
+  const taglineError = (en ?? es ?? gl)?.message;
 
   async function onSubmit(values: Values) {
     await save(
       view === "general"
         ? {
             name: values.name.trim() || null,
-            tagline: values.tagline.trim() || null,
+            taglineI18n: values.tagline,
             timezone: values.timezone.trim(),
           }
         : {
@@ -161,13 +169,20 @@ export function EventTab({
             <FieldRow id="event-name" label={t("name")} error={formState.errors.name?.message}>
               <Input id="event-name" className="w-full" {...form.register("name")} />
             </FieldRow>
-            <FieldRow
-              id="event-tagline"
-              label={t("taglineLabel")}
-              error={formState.errors.tagline?.message}
-            >
-              <Input id="event-tagline" className="w-full" {...form.register("tagline")} />
-            </FieldRow>
+            <Controller
+              control={form.control}
+              name="tagline"
+              render={({ field }) => (
+                <div className="space-y-(--space-related) py-2">
+                  <MultilingualInput
+                    label={t("taglineLabel")}
+                    value={field.value}
+                    onChange={field.onChange}
+                  />
+                  {taglineError && <FieldError>{taglineError}</FieldError>}
+                </div>
+              )}
+            />
             <Controller
               control={form.control}
               name="timezone"

@@ -88,6 +88,17 @@ describe("CateringRsvpForm", () => {
     expect(draft[2].answer).toBe("unsure");
   });
 
+  it("keeps the description closed until asked, then renders its Markdown (H48)", () => {
+    render([item({ description: "# Refuel\n\n- Have your **badge** ready" })]);
+    expect(container.textContent).not.toContain("Refuel");
+    const toggle = container.querySelector("[aria-expanded=false]") as HTMLElement;
+    click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(container.querySelector("h1")?.textContent).toBe("Refuel");
+    expect(container.querySelector("li li strong")?.textContent).toBe("badge");
+    expect(container.textContent).not.toMatch(/[#*]/);
+  });
+
   it("always offers unsure and never requires an answer", () => {
     render([item({})]);
     const labels = [...container.querySelectorAll("[role=radio]")].map((b) => b.textContent);

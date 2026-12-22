@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UnsavedChangesContext } from "@/hooks/use-unsaved-changes-guard";
 import EventSettingsPage from "./page";
 
-// #932, docs/ui-standard.md §1 T4: the section navigation and `?tab=` deep links.
+// #932
 
 let search = "";
 let caps = new Set<string>();
@@ -151,7 +151,6 @@ describe("EventSettingsPage", () => {
       });
     };
 
-    // Counts clicks that get past the guard's capture-phase interception.
     async function clickNav() {
       let reached = 0;
       const onClick = (e: Event) => {
@@ -214,7 +213,6 @@ describe("EventSettingsPage", () => {
       });
       expect(confirmSpy).not.toHaveBeenCalled();
 
-      // Reopening the section starts clean.
       search = "tab=venue";
       await render();
       expect(await clickNav()).toBe(1);

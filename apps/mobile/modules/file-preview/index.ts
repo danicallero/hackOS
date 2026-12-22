@@ -7,11 +7,11 @@ export interface RenderedPdf {
 }
 
 declare class FilePreviewModule extends NativeModule<Record<string, never>> {
-  /** iOS: Quick Look over the current screen, titled `title`; resolves when it closes. */
+  /** iOS only; resolves when Quick Look closes. */
   preview(fileUri: string, title: string): Promise<void>;
-  /** Android: the PDF's pages as JPEGs `widthPx` wide, via the platform PdfRenderer. */
+  /** Android only; JPEG pages `widthPx` wide. */
   renderPdf(fileUri: string, widthPx: number): Promise<RenderedPdf>;
 }
 
-/** null in Expo Go, on web and in development clients built before #935's viewer change. */
+/** null in Expo Go and in development clients built before #935's viewer change. */
 export default requireOptionalNativeModule<FilePreviewModule>("FilePreview");

@@ -7,7 +7,6 @@ import { apiImageSource } from "@/lib/directory";
 import { ambientVeil, heroTint, pageTint, type RGB } from "@/lib/hero-tint";
 import { useImageTint } from "@/lib/image-tint";
 
-/** The hero box: it starts above the content to cover the pull-down bounce. */
 const HERO_TOP = -300;
 const HERO_HEIGHT = 620;
 
@@ -23,18 +22,9 @@ const box = {
 const canBlur = Platform.OS !== "android" || Number(Platform.Version) >= 31;
 
 /**
- * A page header washed in an image's own colors (H44, H48): the image itself,
- * enlarged and softly blurred, under a veil
- * of the page color and fading into the page, so each side keeps its color.
- * It is the same request as the avatar or logo on the page, so the image is
- * downloaded once: iOS blurs the rendered backdrop, Android blurs the image with a style
- * filter, since Glide would fetch a transformed one again. Private photos stay
- * in memory only, like the avatar (#934). Without an image the hero is the
- * single-color wash (`fallback`, blue for people and projects).
- *
- * `overscroll` (the pull-down distance beyond the resting top, 0 or negative)
- * cancels the elastic bounce: the wash stays pinned to the top while a natural
- * scroll still carries it up with the content.
+ * H44, H48. One request for the backdrop and the avatar or logo, so the image is downloaded once;
+ * Android blurs with a style filter because Glide would fetch a transformed one again. Private
+ * photos stay in memory only (#934).
  */
 export function ImageHero({
   uri,
@@ -48,9 +38,8 @@ export function ImageHero({
   dark: boolean;
   fallback?: RGB;
   testID?: string;
-  /** Fade-in ms; 0 when the photo is already on screen elsewhere. */
   transition?: number;
-  /** Pull-down elastic offset (≤0): moves the wash back up to keep it pinned. */
+  /** ≤0; cancels the elastic bounce so the wash stays pinned to the top. */
   overscroll?: SharedValue<number>;
 }) {
   const pinned = useAnimatedStyle(
@@ -145,7 +134,6 @@ export function ImageBackdrop({
   );
 }
 
-/** Label color on an `ImageHero`: the page's own over an image, else the wash's pick. */
 export function useImageHeroForeground(
   uri: string | null | undefined,
   dark: boolean,

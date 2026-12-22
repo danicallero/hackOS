@@ -1,8 +1,4 @@
-/**
- * Canonical language catalog (H7): the single source of truth for which
- * locales hackOS supports, shared by web, mobile, and the API's email/push
- * renderer so no surface can drift onto its own list.
- */
+/** Single source of truth so no surface drifts onto its own locale list (H7). */
 export const LANGUAGES = {
   EN: "en",
   ES: "es",

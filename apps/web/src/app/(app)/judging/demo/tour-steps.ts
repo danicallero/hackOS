@@ -1,4 +1,4 @@
-/** The guided tour's steps (H29-H39). Pure: the simulation's state decides where it stands. */
+/** H29-H39 */
 
 import type { MessageKey } from "@/lib/i18n";
 import { JUDGING_ANCHORS, type JudgingAnchor } from "../judging-anchors";
@@ -13,6 +13,7 @@ type TourStepId =
   | "project"
   | "start"
   | "timer"
+  | "sendBack"
   | "viewProject"
   | "criteria"
   | "submit"
@@ -22,14 +23,12 @@ export interface TourStep {
   id: TourStepId;
   title: MessageKey;
   body: MessageKey;
-  /** First one on screen is pointed at. */
+  /** The first one on screen is pointed at. */
   anchors: JudgingAnchor[];
-  /** Which team the anchors belong to, when they repeat per team. */
   team?: "called" | "active";
   side: "right" | "bottom" | "top" | "left";
-  /** The person does it on the real control: there is no Next. */
+  /** Done on the real control, so there is no Next. */
   action?: true;
-  /** State of the room the step is about. */
   needs?: "in-room" | "presenting";
 }
 
@@ -102,6 +101,15 @@ export const TOUR_STEPS: readonly TourStep[] = [
     needs: "presenting",
   },
   {
+    id: "sendBack",
+    title: "judgingTourSendBackTitle",
+    body: "judgingTourSendBackBody",
+    anchors: [A.sendBack],
+    team: "active",
+    side: "bottom",
+    needs: "presenting",
+  },
+  {
     id: "viewProject",
     title: "judgingTourViewProjectTitle",
     body: "judgingTourViewProjectBody",
@@ -140,9 +148,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
 const indexOf = (id: TourStepId) => TOUR_STEPS.findIndex((step) => step.id === id);
 
 /**
- * Where the tour stands given what happened in the room. A step the person
- * already did is skipped, and undoing one goes back to it, so the tour never
- * asks for a control that is not there.
+ * A done step is skipped and an undone one returns, so the tour never asks for an
+ * absent control.
  */
 export function resolveTourStep(index: number, snapshot: JudgingDemoSnapshot): number {
   const step = TOUR_STEPS[index];

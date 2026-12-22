@@ -1,8 +1,7 @@
 import { useWindowDimensions } from "react-native";
-import { useBookCrease } from "@/lib/fold-region";
 import { type SideRegion, useSideRegion } from "@/lib/side-region";
+import { useBookCrease } from "@/theme/fold-region";
 
-/** Narrowest page or window the sign-in form is centered in instead of filling (form + gutters). */
 export const AUTH_CENTRED_MIN_WIDTH = 488;
 const MIN_PAGE_WIDTH = 320;
 

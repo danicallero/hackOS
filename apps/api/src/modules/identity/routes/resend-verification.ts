@@ -1,36 +1,21 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { TooManyRequestsError } from "../../../lib/errors.js";
 import type { RouteAccessPolicy } from "../../../lib/route-policy.js";
+import { TooManyRequestsError } from "../../../runtime/errors.js";
 import { auth } from "../auth.js";
 import { checkResendVerificationRateLimit } from "../rate-limit.js";
 
 /**
- * H3: resend verification email, rate limited (3/hour, 60s between
- * attempts) via Valkey. The built-in POST /api/auth/send-verification-email is
- * disabled over HTTP (auth.ts), so this route is the only entry. It has to be
- * a route of our own: the Better Auth pass-through (index.ts) never lets its
- * thrown errors reach our Fastify error handler, so there's no way to surface
- * a `TooManyRequestsError` (with `retry-after`) from inside it. Here we
- * enforce the limit ourselves first, then call Better Auth's endpoint
- * server-side (`auth.api.sendVerificationEmail`) to do the actual
- * (enumeration-safe, timing-equalized) token issuance + outbox enqueue.
- *
- * Latency (H3): without a session, better-auth@1.6.23
- * (`dist/api/routes/email-verification.mjs`, `/send-verification-email`,
- * `MINIMUM_MS = 500`) sleeps until 500 ms have elapsed so "unknown / already
- * verified" cannot be told apart from "unverified" by timing. Every
- * unauthenticated call therefore takes at least 500 ms; do not lower it.
- * Delivery is the notification outbox, never inline. Time above the floor is
- * not attributed here: each phase is timed and a slow request logs the split.
+ * H3: the built-in send route is disabled and the Better Auth pass-through cannot surface our
+ * 429, so the limit lives in this route. better-auth holds unauthenticated calls for at least
+ * 500 ms (anti-enumeration); do not lower it.
  */
 /** Better Auth's anti-enumeration floor for the unauthenticated path. */
 const ANTI_ENUMERATION_FLOOR_MS = 500;
 const SLOW_AUTH_MS = ANTI_ENUMERATION_FLOOR_MS + 250;
 const SLOW_LIMIT_MS = 100;
 
-/** Log fields when a phase exceeds its threshold, otherwise null. No PII. */
 export function slowResendPhases(
   limitMs: number,
   authMs: number,
@@ -62,9 +47,7 @@ export function registerResendVerificationRoutes(app: FastifyInstance): void {
           "Rate limited to 3/hour with a 60s cooldown between attempts (H3), enforced in Valkey before delegating the actual token issuance and outbox enqueue to Better Auth. `callbackURL` optionally carries the same-origin destination to return to after verifying (#188).",
         body: z.object({
           email: z.string().email(),
-          // The web app's own path to redirect back to after verification
-          // (#188 return-path continuity); forwarded to Better Auth as-is,
-          // which stamps it into the emailed verify link's callbackURL.
+          // #188
           callbackURL: z.string().optional(),
         }),
         response: { 200: z.object({ status: z.literal(true) }) },

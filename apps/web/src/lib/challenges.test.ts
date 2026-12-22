@@ -108,9 +108,7 @@ describe("canAccessSponsorWorkspace", () => {
   });
 
   it("admits a sponsor representative who also judges (sponsor+judge, H55 additive access)", () => {
-    // isEnterpriseJudge doesn't change this check — the sponsor workspace is
-    // reachable purely from the sponsor association, same as any other
-    // capability combination the account happens to hold.
+    // The sponsor association alone grants access.
     expect(canAccessSponsorWorkspace(false, true)).toBe(true);
   });
 

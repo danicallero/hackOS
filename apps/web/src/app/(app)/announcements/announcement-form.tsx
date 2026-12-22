@@ -17,15 +17,18 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
-import { BARE_FIELD, FieldError, Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
+import { EmptyLine } from "@/components/common/empty-state";
+import { BARE_FIELD, Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
+import { useFormTranslation } from "@/components/common/translation-review";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -36,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { useTextEdits } from "@/hooks/use-text-edits";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal, getTimeZoneLabel } from "@/lib/datetime";
 import { pickText, type Translate, useLocale } from "@/lib/i18n";
@@ -59,11 +63,7 @@ function channelLabel(channel: NotificationChannel, t: Translate): string {
 
 export const EMPTY_ANNOUNCEMENT_FORM: AnnouncementInput = emptyAnnouncementForm();
 
-/**
- * Form modal for creating or editing announcements.
- * Laid out like the programme creator (H48, H50). Handles trilingual content, scheduling, channel delivery, and recipient targeting.
- * Must be used with a `key` prop that changes when the entity changes (create vs. edit with different IDs) to reset form state on remount.
- */
+/** H48, H50. Needs a `key` that changes with the edited entity so form state resets. */
 export function AnnouncementFormModal({
   open,
   onOpenChange,
@@ -77,7 +77,6 @@ export function AnnouncementFormModal({
   onOpenChange: (open: boolean) => void;
   title: string;
   initial: AnnouncementInput;
-  /** Display info for `initial.recipientUserIds`, when editing (edit-mode hydration). */
   initialRecipients?: UserOption[];
   submitLabel: string;
   onSubmit: (values: AnnouncementInput) => Promise<void>;
@@ -87,41 +86,17 @@ export function AnnouncementFormModal({
   const [recipients, setRecipients] = useState<UserOption[]>(initialRecipients ?? []);
   const [roles, setRoles] = useState<Array<{ id: number; name: string }>>([]);
   const { intolerances } = useFoodIntolerances();
-  // Tracked as its own state rather than derived from role/intolerance filters:
-  // picking "By role" or "Specific people" starts with an empty
-  // selection, and a purely-derived mode would immediately snap back to
-  // "everyone" the moment those arrays are empty, making the mode
-  // unselectable in the first place.
+  // State of its own: a mode derived from the filters would snap back to "everyone"
+  // while the new selection is still empty.
   const [targetingMode, setTargetingModeState] = useState<TargetingMode>(targetingModeOf(initial));
   const [pending, setPending] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
-  // Hidden by default: only shown once the availability check confirms a
-  // provider is configured, so the form works identically (manual entry
-  // only) on a deployment with no translation provider at all.
-  const [translateAvailable, setTranslateAvailable] = useState(false);
-  const [translating, setTranslating] = useState(false);
   const [writingLanguage, setWritingLanguage] = useState<ContentLanguage>(() => {
     const filled = LANGUAGES.filter((code) =>
       code === "es" ? initial.title : initial.translations[code].title,
     );
     return filled.length === 0 || filled.includes(language) ? language : (filled[0] ?? language);
   });
-
-  // Check translation provider availability on mount (only once per session, not per entity)
-  useEffect(() => {
-    let cancelled = false;
-    notificationsApi
-      .translateAvailability()
-      .then((result) => {
-        if (!cancelled) setTranslateAvailable(result.available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -144,48 +119,38 @@ export function AnnouncementFormModal({
     gl: values.translations.gl,
     en: values.translations.en,
   };
-  const isComplete = (code: ContentLanguage) =>
-    Boolean(content[code].title.trim() && content[code].body.trim());
-  const translationSource = LANGUAGES.find(isComplete);
-  const translationTargets = LANGUAGES.filter((code) => !isComplete(code));
   const filledLanguages = new Set<ContentLanguage>(
     LANGUAGES.filter((code) => content[code].title.trim() || content[code].body.trim()),
   );
 
-  function write(field: "title" | "body", value: string) {
+  function writeIn(code: ContentLanguage, field: "title" | "body", value: string) {
     setValues((v) => ({
       ...v,
-      ...(writingLanguage === "es" ? { [field]: value } : {}),
+      ...(code === "es" ? { [field]: value } : {}),
       translations: {
         ...v.translations,
-        [writingLanguage]: { ...v.translations[writingLanguage], [field]: value },
+        [code]: { ...v.translations[code], [field]: value },
       },
     }));
   }
+  const edits = useTextEdits();
+  const write = (field: "title" | "body", value: string) => {
+    edits.mark(field, writingLanguage, content[writingLanguage][field], value);
+    writeIn(writingLanguage, field, value);
+  };
 
-  // Fills only the languages still empty, never a text someone typed.
-  async function autoTranslate() {
-    if (!translationSource || translationTargets.length === 0) return;
-    setTranslating(true);
-    try {
-      const { translations } = await notificationsApi.translateAnnouncement({
-        title: content[translationSource].title,
-        body: content[translationSource].body,
-        sourceLanguage: translationSource,
-        targetLanguages: translationTargets,
-      });
-      setValues((v) => ({
-        ...v,
-        title: translations.es?.title ?? v.title,
-        body: translations.es?.body ?? v.body,
-        translations: { ...v.translations, ...translations },
-      }));
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotTranslate")), t("toastTranslate"));
-    } finally {
-      setTranslating(false);
-    }
-  }
+  const contentTexts = (["title", "body"] as const).map((field) => ({
+    key: field,
+    label: t(field === "title" ? "titleLabel" : "messageLabel"),
+    values: { es: content.es[field], gl: content.gl[field], en: content.en[field] },
+  }));
+  const translation = useFormTranslation(
+    () => contentTexts,
+    (approved) => {
+      for (const item of approved) writeIn(item.target, item.key as "title" | "body", item.text);
+    },
+    edits,
+  );
 
   const invalidWindow =
     Boolean(values.publishAt) &&
@@ -338,7 +303,7 @@ export function AnnouncementFormModal({
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-(--page-section-gap)">
         <RowGroup>
           <div className="pr-2 pl-4">
             <div className="flex items-center gap-2">
@@ -364,11 +329,10 @@ export function AnnouncementFormModal({
                 writing={writingLanguage}
                 onWriting={(code) => setWritingLanguage(code as ContentLanguage)}
                 filled={filledLanguages}
-                canTranslate={
-                  translateAvailable && Boolean(translationSource) && translationTargets.length > 0
+                modified={contentTexts.some((text) => edits.of(text).length > 0)}
+                onTranslate={
+                  translation.available && filledLanguages.size > 0 ? translation.open : undefined
                 }
-                translating={translating}
-                onTranslate={() => void autoTranslate()}
               />
             </div>
           </div>
@@ -488,9 +452,7 @@ export function AnnouncementFormModal({
                       minQueryLength={2}
                     />
                     {recipients.length === 0 ? (
-                      <p className="text-muted-foreground text-sm">
-                        {t("announcementNoRecipientsYet")}
-                      </p>
+                      <EmptyLine className="py-3">{t("announcementNoRecipientsYet")}</EmptyLine>
                     ) : (
                       <ul className="divide-border divide-y">
                         {recipients.map((user) => (
@@ -601,6 +563,7 @@ export function AnnouncementFormModal({
             </Row>
           )}
         </RowGroup>
+        {translation.panel}
         <p className="text-muted-foreground px-4 text-xs text-pretty">
           {t("publishDestinationsHint", { timezone: getTimeZoneLabel() })}
         </p>

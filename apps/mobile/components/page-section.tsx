@@ -7,10 +7,7 @@ import { usePressOnce } from "@/lib/use-press-once";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { noTextShadow } from "@/theme/android-header";
 
-/**
- * A person's page leads each section with a larger title over a hairline, so a long, varied
- * profile reads as clear chapters on its wash (#935).
- */
+/** #935 */
 const ProminentSections = createContext(false);
 
 export const useProminentSections = () => useContext(ProminentSections);
@@ -19,7 +16,7 @@ export function ProminentSectionsProvider({ children }: { children: ReactNode })
   return <ProminentSections.Provider value>{children}</ProminentSections.Provider>;
 }
 
-/** The section heading of activity, person and company pages (`docs/DESIGN.md` §12). */
+/** See `docs/design-mobile.md`. */
 export function SectionTitle({
   children,
   color = colors.secondaryLabel,
@@ -27,7 +24,6 @@ export function SectionTitle({
 }: {
   children: string;
   color?: ColorValue;
-  /** A quiet fact of the whole section, at the title's end (a helper's presence). */
   trailing?: ReactNode;
 }) {
   const prominent = useContext(ProminentSections);
@@ -53,7 +49,6 @@ export function SectionTitle({
   );
 }
 
-/** Rows parted by hairlines. */
 export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: number }) {
   return (
     <View>
@@ -72,14 +67,12 @@ export function RowList({ children, inset = 0 }: { children: ReactNode; inset?: 
   );
 }
 
-/** A titled stretch of the page, without a card. */
 export function PageSection({
   title,
   trailing,
   children,
 }: {
   title: string;
-  /** Beside the title, at its end (the reader's actions on a person's About). */
   trailing?: ReactNode;
   children: ReactNode;
 }) {
@@ -91,11 +84,7 @@ export function PageSection({
   );
 }
 
-/**
- * The one row of those pages: a picture when there is one, a title, a line under it, a chevron.
- * With `href` it navigates and the picture zooms into the destination; otherwise it calls
- * `onPress`. `compact` is a line belonging to what is above it.
- */
+/** `href` navigates with a zoom into the destination, else `onPress`. */
 export function PageRow({
   leading,
   title,

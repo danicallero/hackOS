@@ -11,13 +11,7 @@ import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { useLocale } from "@/lib/i18n";
 import type { RoleSummary } from "@/lib/types";
 
-/**
- * H8: the role hierarchy as a short list (T1s). Each row opens the role's
- * record; drag or keyboard-move a row to reorder: the new position is the
- * midpoint between its new neighbours, and when there is no room `onReorder`
- * is not called. Protected roles (system:superadmin, CLI-only) are pinned on
- * top with a lock and never move.
- */
+/** H8: protected roles are pinned on top and never move. */
 export function RoleList({
   roles,
   onReorder,
@@ -100,7 +94,7 @@ function RoleRow({
         className="row-link flex min-h-10 min-w-0 flex-1 items-center gap-1 pr-2 outline-none"
       >
         <span className="flex w-80 min-w-0 shrink items-center gap-2">
-          <span className="text-sm font-medium wrap-anywhere">{role.name}</span>
+          <span className="type-label wrap-anywhere">{role.name}</span>
           {locked && (
             <StatusBadge
               icon={<LockIcon aria-hidden="true" />}
@@ -119,9 +113,8 @@ function RoleRow({
 }
 
 /**
- * Midpoint between the new neighbors of `reordered[toIndex]`. Returns null
- * when there's no integer room left (adjacent positions), so the caller can
- * refuse the move instead of colliding with an existing role.
+ * Returns null when adjacent positions leave no integer room, so the move is refused instead of
+ * colliding.
  */
 function computeNewPosition(reordered: RoleSummary[], toIndex: number): number | null {
   const above = reordered[toIndex - 1];

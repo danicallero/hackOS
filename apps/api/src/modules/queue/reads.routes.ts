@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../db/pool.js";
+import { logisticsTopicForFixture } from "../../lib/active-broadcast.js";
 import {
   getRequestAuthorizationContext,
   requireAnyCapability,
@@ -11,13 +12,11 @@ import {
   requireCapability,
 } from "../../lib/capabilities.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
-import { getRequestContext } from "../../lib/request-context.js";
 import { positiveInt } from "../../lib/schemas.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
-import { sharedVisibleWinnerRows } from "../challenges/winner-publication.js";
-import { logisticsTopicForFixture } from "../logistics/active-broadcast.js";
-import { requireScopedRefreshAccess, scopedRefreshTopic } from "../realtime/access.js";
+import { getRequestContext } from "../../runtime/request-context.js";
+import { requireScopedRefreshAccess, scopedRefreshTopic } from "../access/access.js";
 import { queueTopicForFixture } from "./broadcast.js";
 import {
   accessibleRoomIds,
@@ -50,7 +49,7 @@ const tvControlPolicy = {
 
 const scopedRefreshQuery = z.object({ topic: scopedRefreshTopic });
 
-/** Read APIs (H38-H42): scoped queue data, TV snapshots and SSE isolation. */
+/** H38-H42 */
 export function registerReadsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
@@ -213,21 +212,6 @@ export function registerReadsRoutes(app: FastifyInstance): void {
   );
 
   typed.get(
-    "/api/tv/winners",
-    {
-      config: { routeAccessPolicy: { kind: "public", anonymousCategory: "public-tv" } },
-      schema: {
-        summary: "Read published ceremony winners",
-        description:
-          "Public TV uses the centralized gallery audience and published timestamp policy; no winner property is returned before reveal (H60).",
-      },
-    },
-    async (q) => {
-      const winners = await sharedVisibleWinnerRows(pool, q.userId);
-      return winners.length ? { winners } : {};
-    },
-  );
-  typed.get(
     "/api/tv/rooms",
     {
       config: { routeAccessPolicy: { kind: "public", anonymousCategory: "public-tv" } },
@@ -243,8 +227,8 @@ export function registerReadsRoutes(app: FastifyInstance): void {
     "/api/tv/connections",
     {
       config: { routeAccessPolicy: { kind: "public", anonymousCategory: "public-tv" } },
-      // The wall shows the current edition only: an `X-Edition` override must not
-      // publish a past edition's named graph to anonymous callers (nor split the cache).
+      // An `X-Edition` override must not publish a past edition's named graph to anonymous
+      // callers, nor split the cache.
       preHandler: async () => {
         const ctx = getRequestContext();
         if (ctx) ctx.edition = undefined;
@@ -258,8 +242,8 @@ export function registerReadsRoutes(app: FastifyInstance): void {
     () => sharedCache("tv", "connections", 15, tvConnections),
   );
 
-  // Raw queue events contain operational room and team data. Public walls use
-  // the invalidation streams below and refetch their sanitized read models.
+  // Raw queue events carry operational data; public walls refetch sanitized read models on
+  // invalidation instead.
   typed.get(
     "/api/queue/stream",
     {

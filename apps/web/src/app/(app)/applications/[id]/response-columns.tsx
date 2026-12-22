@@ -12,7 +12,7 @@ import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
-/** Status badge, plus a marker when a re-review follows an earlier rejection (H13). */
+/** H13 */
 export function ResponseStatus({ response, t }: { response: ResponseRow; t: Translate }) {
   const rejectedBefore = (response.previous_rejections?.length ?? 0) > 0;
   return (
@@ -41,7 +41,6 @@ export function ResponseStatus({ response, t }: { response: ResponseRow; t: Tran
   );
 }
 
-/** Table columns of the responses list; the Sent workspace adds delivery and deadline. */
 export function buildResponseColumns({
   t,
   language,
@@ -60,7 +59,7 @@ export function buildResponseColumns({
       sortable: true,
       cell: (r) => (
         <div className="space-y-0.5">
-          <div className="font-medium">{r.name ?? "—"}</div>
+          <div className="font-medium">{r.name}</div>
           <div className="text-muted-foreground text-xs">{r.email}</div>
         </div>
       ),
@@ -79,13 +78,13 @@ export function buildResponseColumns({
       align: "right",
       sortable: true,
       cell: (r) => (
-        <span className="inline-flex items-center gap-1.5 text-sm">
+        <span className="inline-flex items-center gap-(--space-related) text-sm">
           {r.reviews.some((review) => review.author_id === meId && review.score != null) && (
             <CheckCircleIcon className="text-success size-3.5" aria-label={t("reviewedByYou")} />
           )}
           {fmtScore(r.avg_score)}
           {r.review_count > 0 && (
-            <span className="text-muted-foreground text-xs"> · {r.review_count}</span>
+            <span className="text-muted-foreground text-xs">, {r.review_count}</span>
           )}
         </span>
       ),
@@ -98,7 +97,7 @@ export function buildResponseColumns({
       sortable: true,
       cell: (r) => (
         <span className="text-muted-foreground text-sm">
-          {formatEventDate(r.submitted_at, language, "dateTime") || "—"}
+          {formatEventDate(r.submitted_at, language, "dateTime")}
         </span>
       ),
     },
@@ -114,7 +113,7 @@ export function buildResponseColumns({
       cell: (r) => (
         <span className="text-muted-foreground text-sm tabular-nums">
           {r.decision_sent_at
-            ? formatEventDate(r.decision_sent_at, language, "dateTime") || "—"
+            ? formatEventDate(r.decision_sent_at, language, "dateTime")
             : t("notSentYet")}
         </span>
       ),
@@ -127,9 +126,7 @@ export function buildResponseColumns({
       sortable: true,
       cell: (r) => (
         <span className="text-muted-foreground text-sm tabular-nums">
-          {r.confirmation_expires_at
-            ? formatEventDate(r.confirmation_expires_at, language, "dateTime") || "—"
-            : "—"}
+          {formatEventDate(r.confirmation_expires_at, language, "dateTime")}
         </span>
       ),
     });

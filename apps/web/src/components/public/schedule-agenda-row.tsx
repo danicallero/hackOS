@@ -1,6 +1,7 @@
 "use client";
 
-import { type ActivityKind, activityKindLabelKey } from "@hackos/shared/activity-kinds";
+import type { ActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { FlagIcon } from "@phosphor-icons/react/dist/csr/Flag";
@@ -10,6 +11,7 @@ import { MicrophoneStageIcon } from "@phosphor-icons/react/dist/csr/MicrophoneSt
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import { WrenchIcon } from "@phosphor-icons/react/dist/csr/Wrench";
 import Link from "next/link";
+import { PlainButton } from "@/components/common/plain-button";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
@@ -26,7 +28,7 @@ const KIND_ICON: Record<ActivityKind, PhosphorIcon> = {
   other: CalendarDotsIcon,
 };
 
-/** H47: one agenda entry on a narrow screen: clock, category timeline and card, as on mobile. */
+/** H47 */
 export function ScheduleAgendaRow({
   item,
   kind,
@@ -73,7 +75,7 @@ export function ScheduleAgendaRow({
         {badge}
       </span>
       <span className="mt-0.5 block text-xs text-muted-foreground">
-        {[t(activityKindLabelKey(kind)), item.location].filter(Boolean).join(", ")}
+        {[scheduleTypeMeta(kind, t), item.location].filter(Boolean).join(", ")}
       </span>
       <ScheduleLinks item={item} maxSpeakers={5} className="mt-2" />
     </>
@@ -89,7 +91,7 @@ export function ScheduleAgendaRow({
         >
           {start}
         </span>
-        <span className="block text-[0.6875rem] text-muted-foreground">{end}</span>
+        <span className="block text-xs text-muted-foreground">{end}</span>
       </time>
       <span aria-hidden="true" className="relative flex justify-center">
         <span
@@ -116,9 +118,9 @@ export function ScheduleAgendaRow({
             {card}
           </Link>
         ) : (
-          <button type="button" onClick={onOpen} className={cardClassName}>
+          <PlainButton type="button" onClick={onOpen} className={cardClassName}>
             {card}
-          </button>
+          </PlainButton>
         )}
       </div>
     </div>

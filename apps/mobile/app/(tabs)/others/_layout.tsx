@@ -1,7 +1,7 @@
 import { Stack } from "expo-router/stack";
 import { Platform } from "react-native";
+import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
-import { useTabStackScreenOptions } from "@/lib/navigation";
 import { isPadIdiom } from "@/lib/tabs";
 
 /**
@@ -49,7 +49,6 @@ export default function OthersLayout() {
         }}
       />
       <Stack.Screen name="scan-log" />
-      {/* Compact title over the scrolling queue, like Open-source licenses; iPad keeps its large title. */}
       <Stack.Screen
         name="queue"
         options={

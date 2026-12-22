@@ -160,7 +160,7 @@ class LiveUpdateSpecRecord : Record {
   )
 }
 
-/** JS bridge for Android Live Updates (#966, H38, H25, H26, H59, H19, H22); see LiveUpdatePoster. */
+/** #966, H38, H25, H26, H59, H19, H22 */
 class LiveUpdatesModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
@@ -208,7 +208,6 @@ class LiveUpdatesModule : Module() {
       if (!LiveUpdatePoster.isSupported()) emptyList() else LiveUpdatePoster.activeIds(context)
     }
 
-    // Real user dismissals since the last call (id → phase), then forgotten.
     Function("consumeDismissals") { LiveUpdateDismissals.consume(context) }
   }
 }

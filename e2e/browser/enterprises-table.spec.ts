@@ -1,5 +1,5 @@
-import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, keyboardDragReady, test } from "./fixtures";
+import { stubSponsorManager } from "./sponsor-manager-fixture";
 
 const enterprise = (id: number, name: string, overrides = {}) => ({
   id,
@@ -21,19 +21,7 @@ const enterprise = (id: number, name: string, overrides = {}) => ({
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("hackos-language", "en");
-    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
-  });
-  await page.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/me/public-profile") return route.fallback();
-    if (path === "/api/me")
-      return route.fulfill({
-        json: { ...shellUser, capabilities: [CAPABILITIES.SPONSORS_MANAGE] },
-      });
-    if (path === "/api/realtime/stream")
-      return route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
+  await stubSponsorManager(page, async (route, path) => {
     if (path === "/api/enterprises")
       return route.fulfill({
         json: { enterprises: [enterprise(1, "Acme"), enterprise(2, "Globex")] },
@@ -49,10 +37,10 @@ test("dragging an enterprise by keyboard saves the tier's order (H45)", async ({
     return route.fulfill({ json: { ids: [2, 1] } });
   });
   await page.goto("/enterprises");
-  await page.getByRole("tab", { name: "By priority" }).click();
+  await page.getByRole("radio", { name: "By priority" }).check({ force: true });
   const handle = page.getByRole("button", { name: "Drag to reorder Globex" });
   await handle.press("Space");
-  await expect(page.getByText(/Draggable item 2 was moved over/)).toBeAttached();
+  await keyboardDragReady(page);
   await handle.press("ArrowUp");
   await expect(page.getByText(/moved over droppable area 1\b/)).toBeAttached();
   await handle.press("Space");

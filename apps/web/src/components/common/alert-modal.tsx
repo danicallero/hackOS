@@ -34,15 +34,11 @@ export function AlertModal({
   onOpenChange?: (open: boolean) => void;
   onConfirm: () => void;
   children?: React.ReactNode;
-  /** Optional trigger for a self-managed confirmation dialog. */
   trigger?: React.ReactNode;
-  /** Close immediately after confirmation; async callers normally stay open while pending. */
   autoClose?: boolean;
   /**
-   * Put the destructive action where Cancel normally sits, and vice versa,
-   * for a rarer/higher-stakes confirmation (e.g. self-service account
-   * deletion) where the usual "confirm is on the right" muscle memory is a
-   * risk rather than a convenience.
+   * Swaps the destructive action and Cancel for higher-stakes confirmations, where "confirm is on
+   * the right" muscle memory is a risk.
    */
   reverseActions?: boolean;
 }) {
@@ -50,6 +46,11 @@ export function AlertModal({
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isOpen = open ?? uncontrolledOpen;
   const setOpen = onOpenChange ?? setUncontrolledOpen;
+  // The caller clears its subject to close; the title must keep naming it while the dialog leaves.
+  const [shown, setShown] = useState({ title, description });
+  if (isOpen && (shown.title !== title || shown.description !== description)) {
+    setShown({ title, description });
+  }
   function changeOpen(next: boolean) {
     if (!next && pending) return;
     setOpen(next);
@@ -76,9 +77,10 @@ export function AlertModal({
       {trigger && <AlertDialog.Trigger asChild>{trigger}</AlertDialog.Trigger>}
       <AlertDialog.Portal>
         <AlertDialog.Overlay
-          className="fixed inset-0 z-50 bg-black/50"
-          onPointerDown={(event) => {
-            if (event.button === 0 && event.target === event.currentTarget) changeOpen(false);
+          data-slot="alert-dialog-overlay"
+          className="fixed inset-0 z-overlay bg-scrim"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) changeOpen(false);
           }}
         />
         <AlertDialog.Content
@@ -86,24 +88,24 @@ export function AlertModal({
           data-slot="alert-dialog-content"
           className={cn(
             overlayVariants({ elevation: "modal" }),
-            "fixed inset-0 z-50 m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border/60 sm:max-w-(--modal-width-md)",
+            "fixed inset-0 z-overlay m-auto flex h-fit w-full min-w-0 flex-col max-w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-visible border-border/60 sm:max-w-(--modal-width-md)",
           )}
         >
           <div
             data-slot="alert-dialog-portal-container"
-            className="pointer-events-none fixed inset-0 z-50"
+            className="pointer-events-none fixed inset-0 z-overlay"
           />
           <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-6 [&>*]:min-w-0">
             <div className="space-y-2">
               <AlertDialog.Title className="type-section-title text-balance">
-                {title}
+                {shown.title}
               </AlertDialog.Title>
               <AlertDialog.Description className="text-muted-foreground text-pretty text-sm wrap-anywhere">
-                {description}
+                {shown.description}
               </AlertDialog.Description>
             </div>
             {children}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
               {reverseActions && confirmButton}
               <AlertDialog.Cancel asChild>
                 <Button variant="outline" disabled={pending}>

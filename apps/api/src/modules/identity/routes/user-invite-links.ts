@@ -11,14 +11,14 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../../lib/capabilities.js";
+import { idempotencyGuard } from "../../../lib/idempotency.js";
+import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from "../../../lib/errors.js";
-import { idempotencyGuard } from "../../../lib/idempotency.js";
-import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+} from "../../../runtime/errors.js";
 import {
   lockRoleGraph,
   requireInviteRoleAuthority,
@@ -123,10 +123,7 @@ async function listLinks(sponsorOnly: boolean): Promise<UserInviteLinkResponse[]
   return rows.map((row: Record<string, unknown>) => toResponse(row));
 }
 
-/**
- * Sponsor managers without invites:manage handle only their sponsor links:
- * kind sponsor, no pre-assigned roles (H8, H43, #929).
- */
+/** H8, H43, #929 */
 export async function sponsorOnlyCaller(req: FastifyRequest): Promise<boolean> {
   return !(await userHasCapability(
     getRequestAuthorizationContext(req),
@@ -145,7 +142,7 @@ function assertSponsorScope(
   }
 }
 
-/** H10: participant links name a current-edition form; no other kind can. */
+/** H10 */
 async function requireLinkApplication(
   client: Queryable,
   kind: UserInviteLinkKind,
@@ -224,7 +221,6 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
           applicationId: z.number().int().positive().optional(),
           roleIds: z.array(z.number().int().positive()).default([]),
           maxRedeems: z.number().int().positive().nullable().default(null),
-          // null means no automatic expiry.
           expiresInMinutes: z
             .number()
             .int()
@@ -250,12 +246,7 @@ export function registerUserInviteLinkRoutes(app: FastifyInstance): void {
       if (kind !== "sponsor" && enterpriseId !== undefined) {
         throw new BadRequestError("enterpriseId is only valid for sponsor invite links");
       }
-      // Roles can be pre-assigned on any kind of reusable link (H8/H10) — a
-      // sponsor or participant link can just as well carry a staff-side role.
-      // A staff-derived link (no enterprise, no late form access) still
-      // needs at least one role: that's the only thing a bare "staff" link
-      // is for, unlike sponsor (enterprise linking) or participant
-      // (late form access), which are meaningful with zero roles.
+      // H10: a bare staff link exists only to grant roles.
       if (kind === "staff" && roleIds.length === 0) {
         throw new BadRequestError("Staff invite links require at least one role");
       }

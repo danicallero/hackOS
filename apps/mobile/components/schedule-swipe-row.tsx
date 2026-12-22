@@ -1,10 +1,7 @@
 import { type ReactNode, useRef } from "react";
-import { type ColorValue, Platform, Text, View, type ViewStyle } from "react-native";
+import { type ColorValue, Text, View, type ViewStyle } from "react-native";
 import type { NativeGesture } from "react-native-gesture-handler";
-import Swipeable, {
-  type SwipeableMethods,
-  type SwipeableProps,
-} from "react-native-gesture-handler/ReanimatedSwipeable";
+import Swipeable, { type SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, {
   type AnimatedStyle,
   runOnJS,
@@ -17,6 +14,7 @@ import Animated, {
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import {
   CHROME_MAX_FONT_SIZE_MULTIPLIER,
   colors,
@@ -27,21 +25,9 @@ import {
   type,
 } from "@/theme";
 
-// RNGH's default horizontal activation threshold (10px, see
-// `dragOffsetFromRight`) is easy to false-trigger from the slight horizontal
-// drift of an otherwise-vertical scroll gesture on Android, which opens or
-// snaps shut the row mid-scroll and takes the edit/delete buttons along with
-// it. iOS doesn't exhibit this — its native scroll view already disambiguates
-// mostly-vertical touches before RNGH sees them — so only widen the
-// threshold on Android. `Swipeable` has no vertical counterpart to this prop
-// (no `failOffsetY`), so a hard/fast scroll can still occasionally cross this
-// distance before RNGH's own touch-slop resolves the gesture as vertical;
-// this only reduces how often that happens, it can't rule it out (#626).
-const ANDROID_DRAG_OFFSET_FROM_RIGHT = -48;
-
 const CIRCLE = MIN_TARGET;
 const SLOT = CIRCLE + space.md;
-/** A circle and its caption; a shorter row would clip them. */
+/** A shorter row would clip the circle and caption. */
 export const SWIPE_ROW_MIN_HEIGHT = CIRCLE + space.xl;
 // Drag past the open actions that arms the primary one, as in Mail.
 const FULL_SWIPE = 72;
@@ -95,8 +81,7 @@ export function ScheduleSwipeRow({
         if (openRow !== swipeable.current) openRow?.close();
         openRow = swipeable.current;
       }}
-      dragOffsetFromRight={Platform.OS === "android" ? ANDROID_DRAG_OFFSET_FROM_RIGHT : undefined}
-      simultaneousWith={scrollGesture as SwipeableProps["simultaneousWith"]}
+      {...swipeGestureProps(scrollGesture)}
       onSwipeableWillOpen={() => {
         if (!armed.current) return;
         armed.current = false;
@@ -202,9 +187,7 @@ function RevealAction({
   translation: SharedValue<number>;
   /** Set on a secondary action: it makes way for the stretching primary, then fades under it. */
   full?: SharedValue<number>;
-  /** Width of the opened actions. */
   rest: number;
-  /** Slot counted from the trailing edge. */
   position: number;
   stretch?: AnimatedStyle<ViewStyle>;
   icon: "pencil" | "trash.fill";

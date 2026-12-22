@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-// H1-H5: route titles must be discoverable through heading navigation.
+// H1-H5
 for (const route of ["/login", "/signup", "/forgot-password", "/reset-password?token=example"]) {
   test(`auth form heading: ${route}`, async ({ signIn, page }) => {
     await signIn.open();
@@ -19,12 +19,11 @@ test("sign-in focuses the invalid password and exposes its inline error", async 
   await signIn.submit.click();
   await expect(signIn.password).toBeFocused();
   await expect(signIn.password).toHaveAttribute("aria-invalid", "true");
-  const message = page.locator('[data-slot="form-message"]');
+  const message = page.locator('[role="alert"][id$="-form-item-message"]');
   await expect(message).toBeVisible();
   await expect(signIn.error).toHaveCount(0);
   const messageId = await message.getAttribute("id");
   expect((await signIn.password.getAttribute("aria-describedby"))?.split(" ")).toContain(messageId);
-  // The reveal button remains keyboard operable and preserves the input value.
   await signIn.password.fill("example password");
   const reveal = page.getByRole("button", {
     name: /mostrar contraseña|show password|mostrar contrasinal/i,
@@ -45,10 +44,9 @@ test("controlled side panel traps focus and returns to its external opener", asy
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=side-panel-editor");
   const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
-  // Safari's default macOS preference omits buttons from Tab traversal; explicit
-  // focus models Full Keyboard Access while retaining native button semantics.
+  // Safari's default omits buttons from Tab traversal; explicit focus models Full Keyboard Access.
   await opener.focus();
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Open record editor" });
@@ -106,13 +104,16 @@ test("native dialog trigger and a nested select retain their focus destinations"
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=components");
-  const primary = page.getByRole("button", { name: "Primary", exact: true }).first();
+  await page.goto("/design-system?view=button");
+  const primary = page.locator(
+    '[data-button-specimen="default"] [data-button-state="default"] button',
+  );
   await primary.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog", { name: "Dialog", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(primary).toBeFocused();
+  await page.goto("/design-system?view=side-panel-editor");
   const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
   await opener.focus();
   await page.keyboard.press("Enter");
@@ -138,9 +139,9 @@ test("reduced motion suppresses overlay animation without breaking focus", async
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=side-panel-editor");
   const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
-  // Keyboard activation: WebKit does not focus buttons on mouse click.
+  // WebKit does not focus buttons on mouse click.
   await opener.focus();
   await page.keyboard.press("Enter");
   const panel = page.getByRole("dialog", { name: "Open record editor" });
@@ -168,19 +169,19 @@ test("toast actions persist and expose independent native controls", async ({ pa
     localStorage.setItem("hackos-language", "en");
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
-  await page.goto("/design-system?view=components");
+  await page.goto("/design-system?view=toast");
   await page.getByRole("button", { name: "Show feedback with an action" }).click();
   const toast = page.locator("[data-sileo-toast]");
   await expect(toast).toHaveJSProperty("tagName", "DIV");
   const undo = toast.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeVisible();
-  // Cross the old 6–8 second expiry and verify keyboard access remains.
+  // Past the old 6–8 second expiry.
   await page.clock.fastForward(8_100);
   await expect(undo).toBeVisible();
   await undo.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-preview-notice]")).toBeVisible();
-  // Undo opens its own confirmation toast; each one must close from the keyboard.
+  // Undo opens its own confirmation toast.
   const closes = toast.getByRole("button", { name: "Close", exact: true });
   for (let remaining = await closes.count(); remaining > 0; remaining--) {
     await expect(closes.first()).toHaveJSProperty("tagName", "BUTTON");

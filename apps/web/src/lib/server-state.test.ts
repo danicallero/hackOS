@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  expireServerState,
   expireServerStatePrefix,
   invalidateServerState,
   peekServerState,
@@ -7,6 +8,7 @@ import {
   resetServerStateForTests,
   revalidateServerState,
   setServerStateIdentity,
+  writeServerState,
 } from "./server-state";
 
 afterEach(resetServerStateForTests);
@@ -60,6 +62,52 @@ describe("browser server state (#720)", () => {
     await expect(readServerState(["judging", "room-view", 3], fresh)).resolves.toEqual({
       version: 2,
     });
+    expect(fresh).toHaveBeenCalledOnce();
+  });
+
+  it("gives a reader whose request was invalidated the replacement, not the abort (H55)", async () => {
+    setServerStateIdentity(7);
+    const key = ["users", 5, "presence-timeline"];
+    const waiting = readServerState(
+      key,
+      (signal) =>
+        new Promise<string>((_, reject) =>
+          signal.addEventListener("abort", () => reject(new DOMException("x", "AbortError"))),
+        ),
+    );
+    invalidateServerState(key);
+    const fresh = vi.fn(async () => "fresh");
+    await readServerState(key, fresh);
+    await expect(waiting).resolves.toBe("fresh");
+    expect(fresh).toHaveBeenCalledOnce();
+  });
+
+  it("gives a waiting reader the value a mutation wrote (H55)", async () => {
+    setServerStateIdentity(7);
+    let resolve!: (value: string) => void;
+    const waiting = readServerState(["plan"], () => new Promise<string>((r) => (resolve = r)));
+    writeServerState(["plan"], "written");
+    resolve("older");
+    await expect(waiting).resolves.toBe("written");
+    expect(peekServerState(["plan"])).toBe("written");
+  });
+
+  it("lets an expired read finish and gives later readers a newer one (H55)", async () => {
+    setServerStateIdentity(7);
+    const aborted = vi.fn();
+    let resolve!: (value: string) => void;
+    const first = readServerState(["row"], (signal) => {
+      signal.addEventListener("abort", aborted);
+      return new Promise<string>((r) => (resolve = r));
+    });
+    expireServerState(["row"]);
+    const fresh = vi.fn(async () => "after");
+    const later = readServerState(["row"], fresh);
+    expect(fresh).not.toHaveBeenCalled();
+    resolve("before");
+    await expect(first).resolves.toBe("before");
+    await expect(later).resolves.toBe("after");
+    expect(aborted).not.toHaveBeenCalled();
     expect(fresh).toHaveBeenCalledOnce();
   });
 

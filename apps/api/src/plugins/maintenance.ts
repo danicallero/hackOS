@@ -1,11 +1,11 @@
 import { MAINTENANCE_STATUS_PATH } from "@hackos/shared/maintenance";
 import type { FastifyInstance } from "fastify";
 import fp from "fastify-plugin";
-import { MaintenanceError } from "../lib/errors.js";
 import { getMaintenanceStatus } from "../lib/maintenance.js";
 import { PROBE_PATHS, pathOf } from "../lib/request-path.js";
+import { MaintenanceError } from "../runtime/errors.js";
 
-/** Stay reachable while the database is being replaced (#539). */
+/** #539 */
 const ALLOWED_PATHS = new Set<string>([...PROBE_PATHS, MAINTENANCE_STATUS_PATH]);
 
 /**

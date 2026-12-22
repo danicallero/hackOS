@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MyResponseDetail } from "../lib";
+import type { MyResponseDetail } from "@/lib/my-applications";
 
 const { put, remove, success } = vi.hoisted(() => ({
   put: vi.fn(),
@@ -70,7 +70,7 @@ function Harness({
   const latestAnswerRevision = useRef(0);
   const hasLocalEdits = useRef(false);
   const [currentResponse, setResponse] = useState<MyResponseDetail | null>(initialResponse);
-  const [, setActionError] = useState<import("../lib").ActionError | null>(null);
+  const [, setActionError] = useState<import("@/lib/my-applications").ActionError | null>(null);
 
   const { discardDraft, discarding } = useApplicationDraft({
     applicationId: 4,

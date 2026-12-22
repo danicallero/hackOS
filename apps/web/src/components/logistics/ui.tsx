@@ -4,16 +4,13 @@ import { Label } from "@/components/ui/label";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { Translate } from "@/lib/i18n";
 
-/** Turn an unknown thrown value into a message, preferring ApiError copy. */
 export function errorMessage(err: unknown, t: Translate, fallback: string): string {
   return apiErrorText(err, t, fallback);
 }
 
 /**
- * Labeled form field wrapper used across the logistics stations.
- *
- * The label block keeps a stable height so a field with a subtitle/hint does
- * not move its control relative to a neighboring field (H22-H26).
+ * The label block keeps a stable height so a hint does not move its control relative to a
+ * neighboring field (H22-H26).
  */
 export function Field({
   id,
@@ -28,7 +25,7 @@ export function Field({
 }) {
   return (
     <div className="grid gap-2">
-      <div className="flex min-h-[var(--control-height-default)] flex-col justify-start">
+      <div className="flex min-h-control flex-col justify-start">
         <Label htmlFor={id}>{label}</Label>
         {hint && <p className="text-muted-foreground text-xs text-pretty">{hint}</p>}
       </div>
@@ -37,7 +34,6 @@ export function Field({
   );
 }
 
-/** Inline error banner shown under a scanner/form action. */
 export function InlineError({ message }: { message: string }) {
   return (
     <Alert variant="destructive" aria-live="assertive" aria-atomic="true">

@@ -4,7 +4,7 @@ import { withTransaction } from "../../db/pool.js";
 
 import { audit, auditMany } from "../../lib/audit.js";
 
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 import { anyEvaluationStarted } from "./evaluation-lock.js";
 
@@ -19,8 +19,6 @@ import { broadcastEntries } from "./internal.js";
 import { compactQueueGroupPositions, nextBottomPosition } from "./ordering.js";
 import type { QueueEntryRow } from "./types.js";
 
-// ── enqueue (admin) ──────────────────────────────────────────────────────────
-
 type QueueGenerationOutcome = {
   entry: QueueEntryRow;
   inserted: boolean;
@@ -30,10 +28,8 @@ type QueueGenerationOutcome = {
 type PresentationTimingPreference = "no_preference" | "early" | "middle" | "late";
 
 /**
- * A project's timing is a best-effort input only while a queue is first
- * populated.  Once it has entries, their order is operational state: a later
- * generation must append/revive without moving a team an operator has already
- * ordered. Inheriting a planning preference remains the projects boundary (#854).
+ * #854: timing preferences only shape the first population of a queue. Once it has
+ * entries, their order is operational state that generation must not move.
  */
 async function presentationTimingPreferences(
   client: pg.PoolClient,
@@ -56,12 +52,7 @@ async function presentationTimingPreferences(
   );
 }
 
-/**
- * Preserve the default generation order for teams without a preference, while
- * placing opted-in teams near the beginning, midpoint, or end of a fresh
- * queue. Stable ties deliberately make this a soft preference rather than a
- * scheduling promise.
- */
+/** Stable ties keep this a soft preference, not a scheduling promise. */
 function orderInitialQueueRepos(
   repoIds: number[],
   preferences: Map<number, PresentationTimingPreference>,
@@ -87,7 +78,6 @@ function orderInitialQueueRepos(
 type GenerationPair = { repoId: number; challengeId: number };
 const pairKey = ({ repoId, challengeId }: GenerationPair) => `${challengeId}:${repoId}`;
 
-/** Entries share one queue group; preserve the caller's candidate order while appending. */
 async function enqueueQueueRepos(
   client: pg.PoolClient,
   actorId: number,
@@ -247,11 +237,8 @@ export async function enqueueChallenge(
 ): Promise<{ inserted: number[]; alreadyQueued: number[] }> {
   let scopedMarker: boolean | null = null;
   const result = await withTransaction(async (client) => {
-    // H54: this endpoint accepts caller-supplied challenge/repo ids, so the
-    // capability check alone is not enough to keep synthetic queue graphs
-    // out of ordinary operators' writes. Validate the challenge and every
-    // repo before creating any entry; the same transaction also covers the
-    // prize-derived repo list used when the body omits repoIds.
+    // H54: the capability check alone would let caller-supplied ids write synthetic queue
+    // graphs.
     const fixtureMarker = await assertQueueChallengeScope(client, actorId, challengeId);
     scopedMarker = fixtureMarker;
     let ids = repoIds;
@@ -284,7 +271,7 @@ export async function enqueueChallenge(
   return { inserted: result.inserted.map((i) => i.entry.id), alreadyQueued: result.alreadyQueued };
 }
 
-/** Locks the group (serializing generation and clearing) and returns its fixture marker. */
+/** The lock serializes generation and clearing. */
 async function lockQueueGroup(
   client: pg.PoolClient,
   actorId: number,
@@ -299,7 +286,6 @@ async function lockQueueGroup(
   return assertQueueGroupScope(client, actorId, queueGroupId);
 }
 
-/** Every project eligible for the group's challenges, with the challenges it applies to. */
 async function collectCandidates(
   client: pg.PoolClient,
   challenges: Array<{ id: number }>,
@@ -326,7 +312,6 @@ async function collectCandidates(
   return candidates;
 }
 
-/** Per-challenge counts of inserted, revived and already-queued projects, plus the rows that changed. */
 function tallyOutcomes(
   challenges: Array<{ id: number }>,
   candidates: Map<number, number[]>,
@@ -354,11 +339,7 @@ function tallyOutcomes(
   return { changed, perChallenge };
 }
 
-/**
- * Generate one queue from its member challenges. Repeated calls only append
- * newly eligible projects (and entries previously cleared by this queue's own
- * reset); existing waiting, called, and evaluated teams keep their positions.
- */
+/** Repeated calls never move existing waiting, called or evaluated teams. */
 export async function enqueueQueueGroup(
   queueGroupId: number,
   actorId: number,
@@ -383,9 +364,8 @@ export async function enqueueQueueGroup(
        WHERE qgc.queue_group_id = $1 ORDER BY c.id`,
       [queueGroupId],
     );
-    // The group row lock serializes generation. Read whether this is a fresh
-    // queue before creating entries so a concurrent generation cannot move a
-    // queue that has become operational between this check and insertion.
+    // Read under the group lock, so a concurrent generation cannot reorder a queue that just
+    // became operational.
     const existingEntries = await client.query(
       `SELECT 1
          FROM queue_entries qe
@@ -423,7 +403,6 @@ export async function enqueueQueueGroup(
   };
 }
 
-/** Clear a queue before its first evaluation, preserving its group/configuration. */
 export async function clearQueueGroup(
   queueGroupId: number,
   actorId: number,

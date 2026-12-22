@@ -2,11 +2,15 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.js";
 import { pool } from "../db/pool.js";
-import { ServiceUnavailableError } from "./errors.js";
-import { httpRequestsInFlight, observeHttpRequest, observeHttpResponse } from "./metrics.js";
-import { RequestAdmission, type RequestAdmissionLease } from "./request-admission.js";
-import { getRequestContext } from "./request-context.js";
-import { classifyRequestLane, isSseRequest, type RequestLane } from "./request-lanes.js";
+import { ServiceUnavailableError } from "../runtime/errors.js";
+import {
+  httpRequestsInFlight,
+  observeHttpRequest,
+  observeHttpResponse,
+} from "../runtime/metrics.js";
+import { RequestAdmission, type RequestAdmissionLease } from "../runtime/request-admission.js";
+import { getRequestContext } from "../runtime/request-context.js";
+import { classifyRequestLane, isSseRequest, type RequestLane } from "../runtime/request-lanes.js";
 import { isProbePath, pathOf } from "./request-path.js";
 import { findReviewFixtureByUserId } from "./review-fixture-log.js";
 import { broadcast } from "./sse.js";
@@ -27,13 +31,10 @@ declare module "fastify" {
   }
 }
 
-/** Per-request admission and in-flight bookkeeping (#891, #1367). */
 interface AdmissionState {
   admissionAbort: AbortController;
-  /** Set once the request is counted in `hackos_http_requests_in_flight`. */
   startedAt?: bigint;
   inFlightReleased: boolean;
-  /** The client connection closed before a response finished. */
   closed: boolean;
   lease?: RequestAdmissionLease;
 }
@@ -102,12 +103,11 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
       const state = states.get(req);
       if (state) {
         if (state.lease === lease) state.lease = undefined;
-        // A request this old is either a leak or far beyond any legitimate
-        // finite request: stop counting it in flight as well. Its response
-        // metric is still recorded if it ever completes (#1367).
+        // A request this old is a leak or far beyond any legitimate finite request:
+        // stop counting it in flight. Its response metric is still recorded if it
+        // completes (#1367).
         releaseInFlight(state);
       }
-      // Route template only: never the raw URL, query string or identity.
       req.log.warn(
         {
           method: req.method,
@@ -149,9 +149,9 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
     }
     try {
       req.reviewFixtureContext = await findReviewFixtureByUserId(pool, req.userId);
-    } catch {
-      // Reviewer diagnostics must never turn an otherwise valid request into
-      // a failure when the optional lookup is unavailable.
+    } catch (err) {
+      // The diagnostics lookup must not fail an otherwise valid request.
+      req.log.warn({ err }, "Review fixture lookup failed");
       req.reviewFixtureContext = null;
     }
   };
@@ -218,7 +218,7 @@ export function registerAdmissionHooks(app: FastifyInstance): void {
   // Record completed responses only in onResponse, including handled errors.
 }
 
-/** Reviewer-fixture request trace (H54). */
+/** H54 */
 export function registerReviewFixtureLogHook(app: FastifyInstance): void {
   app.addHook("onResponse", async (req, reply) => {
     const fixture = req.reviewFixtureContext;
@@ -248,7 +248,7 @@ export function registerReviewFixtureLogHook(app: FastifyInstance): void {
   });
 }
 
-/** Payload-free refresh broadcasts after successful mutations (H53, #533). */
+/** H53, #533 */
 export function registerMutationRefreshHook(app: FastifyInstance): void {
   app.addHook("onResponse", async (req, reply) => {
     // Browser diagnostics are intentionally not a domain mutation: emitting

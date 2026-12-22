@@ -3,7 +3,6 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 const mockListeners: { type: string; scope: string; callback: () => void }[] = [];
 const mockStops = { domain: jest.fn(), publicContent: jest.fn() };
 const mockOnResync: Record<string, () => void> = {};
-// Plain functions: the project's jest config resets jest.fn implementations between tests.
 jest.mock("@/lib/server-events", () => ({
   isServerEventConnected: () => false,
   startDomainEventStream: (topic: string, options: { onResync: () => void }) => {

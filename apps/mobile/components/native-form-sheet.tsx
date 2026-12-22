@@ -14,25 +14,23 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { bookPageInsets, useBookCrease } from "@/lib/fold-region";
-import type { SheetRoute } from "@/lib/navigation";
+import type { SheetRoute } from "@/components/navigation";
 import {
   SideInsetsAppliedContext,
   SurfaceInsetsContext,
   useSideInsets,
 } from "@/lib/vertical-bar-edge";
+import { bookPageInsets, useBookCrease } from "@/theme/fold-region";
 
 type FormSheet = { content: ReactNode; onClose: () => void };
 type HorizontalInsets = { left: number; right: number };
 const NO_FRAME_INSETS: HorizontalInsets = { left: 0, right: 0 };
-/** `glass-sheet` is the frosted, resizable one, for reading over the page that opened it. */
-/** `form-screen` is a whole-screen card that rises from the bottom, for creators and editors. */
 const sheets = new Map<string, FormSheet>();
 const listeners = new Map<string, Set<() => void>>();
-/** What the X of a card drawn in a sheet route calls: it animates the card away before the pop. */
+/** Animates the card away before the pop. */
 export const SheetDismissContext = createContext<(() => void) | undefined>(undefined);
 
-/** Closes the route the caller is drawn in; undefined outside a sheet route. */
+/** Undefined outside a sheet route. */
 export const useSheetDismiss = () => useContext(SheetDismissContext);
 
 function subscribe(id: string, listener: () => void) {
@@ -66,7 +64,8 @@ export function NativeFormSheet({
   content,
   onClose,
   route = "/form-sheet",
-}: FormSheet & { route?: SheetRoute }) {
+  fullHeight = false,
+}: FormSheet & { route?: SheetRoute; fullHeight?: boolean }) {
   const id = useId();
   const router = useRouter();
 
@@ -75,11 +74,11 @@ export function NativeFormSheet({
   }, [id, content, onClose]);
 
   useEffect(() => {
-    router.push({ pathname: route, params: { id } });
+    router.push({ pathname: route, params: fullHeight ? { id, fullHeight: "true" } : { id } });
     return () => {
       deleteSheet(id);
     };
-  }, [id, route, router]);
+  }, [fullHeight, id, route, router]);
 
   return null;
 }

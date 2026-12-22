@@ -1,15 +1,18 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
+import { DraftSubmitBar } from "@/components/common/draft-submit-bar";
+import { FormColumns, SectionProgress } from "@/components/common/form-columns";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
-import { SaveStatus } from "@/components/common/save-status";
-import { StatusBadge } from "@/components/common/status-badge";
 import {
   type FieldValue,
   TemplateFieldControl,
@@ -38,25 +41,33 @@ import { API_URL } from "@/lib/env";
 import { pickText, useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
 import { projectsTitle } from "@/lib/nav";
+import { projectCoverUrl } from "@/lib/project-assets";
+import { requiredProgress } from "@/lib/required-answers";
 import { useSessionContext } from "@/lib/session";
+import { toast } from "@/lib/toast";
 import { DeleteProjectAction } from "./delete-project-action";
 import { GithubActivity } from "./github-activity";
 import { GithubLink } from "./github-link";
+import { MyQueue } from "./my-queue";
 import { ProjectChallenges } from "./project-challenges";
 import { ProjectRecord, ProjectRecordHeader } from "./project-overview";
+import { ProjectStatus } from "./project-status";
 import { ProjectVideo } from "./project-video";
+
+const UNDO_MS = 6_000;
 
 export function ProjectEditor({
   project: initialProject,
   staff = false,
+  reviewAction,
 }: {
   project: NativeProject;
   staff?: boolean;
+  reviewAction?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
   const { can, canAny } = useSessionContext();
   const [project, setProject] = useState(initialProject);
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
   const [repoUrl, setRepoUrl] = useState(initialProject.githubUrl ?? "");
@@ -84,6 +95,7 @@ export function ProjectEditor({
   const [members, setMembers] = useState(project.members);
   const [challenges, setChallenges] = useState(project.challenges);
   const [busy, setBusy] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -107,12 +119,15 @@ export function ProjectEditor({
       if (!(await draft.save())) return;
       const saved = await nativeProjects.submit(project.id);
       await reloadAfterTransition(saved.submissionStatus, false);
+      setJustSubmitted(saved.submissionStatus === "submitted");
     } catch (cause) {
       setError(apiErrorText(cause, t, t("couldNotSaveDraft")));
     } finally {
       setBusy(false);
     }
   }
+  const latestSubmit = useRef(submit);
+  latestSubmit.current = submit;
   /** Submission flags (edit, withdraw) flip server-side, so the working copy is read again. */
   async function reloadAfterTransition(
     nextStatus: NativeProject["submissionStatus"],
@@ -123,16 +138,22 @@ export function ProjectEditor({
     setEditing(nextEditing);
     setProject(await api.get<NativeProject>(`/api/me/projects/${project.id}`));
   }
+  // H20/H21: withdrawing is undone by submitting again inside the same window, so it asks nothing.
   async function withdraw() {
     setBusy(true);
     setError(null);
     try {
       await nativeProjects.withdrawSubmission(project.id);
       await reloadAfterTransition("draft", true);
-      setWithdrawOpen(false);
+      toast.success(t("projectWithdrawDesc"), {
+        compactTitle: t("toastWithdrawSubmission"),
+        duration: UNDO_MS,
+        action: { label: t("undo"), onClick: () => void latestSubmit.current() },
+      });
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveDraft")));
-      setWithdrawOpen(false);
+      const message = apiErrorText(cause, t, t("couldNotSaveDraft"));
+      setError(message);
+      toast.error(message, t("toastWithdrawSubmission"));
     } finally {
       setBusy(false);
     }
@@ -280,21 +301,28 @@ export function ProjectEditor({
         setEditing((value) => !value);
       }}
     >
+      {editing ? <EyeIcon aria-hidden="true" /> : <PencilSimpleIcon aria-hidden="true" />}
       {t(editing ? "viewProject" : "editProjectDetails")}
     </Button>
   ) : project.canWithdraw ? (
-    <Button variant="outline" disabled={busy} onClick={() => setWithdrawOpen(true)}>
+    <Button variant="outline" disabled={busy} loading={busy} onClick={() => void withdraw()}>
       {t("projectWithdrawCta")}
     </Button>
   ) : undefined;
   const returnAction = staff && status === "submitted" && can(CAPABILITIES.PROJECTS_EDIT) && (
-    <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
+    <Button
+      variant="ghost"
+      className="-ms-[calc(1.25rem+1px)]"
+      disabled={busy}
+      onClick={() => setReturnOpen(true)}
+    >
       {t("projectReturnCta")}
     </Button>
   );
   const header = (
     <ProjectRecordHeader
       name={name || project.name}
+      image={projectCoverUrl(project.files)}
       back={
         staff
           ? {
@@ -305,29 +333,45 @@ export function ProjectEditor({
             }
           : { href: "/my-project?view=all", label: t("myProjects") }
       }
-      state={
-        <StatusBadge tone={status === "submitted" ? "success" : "neutral"}>
-          {t(status === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
-        </StatusBadge>
-      }
       primaryAction={submitAction ?? editAction}
       secondaryActions={
-        returnAction || (submitAction && editAction) ? (
+        reviewAction || (submitAction && editAction) ? (
           <>
-            {returnAction}
+            {reviewAction}
             {submitAction && editAction}
           </>
         ) : undefined
       }
     />
   );
+  const progress = requiredProgress(project.template, draft.values);
+  const statusPanel = (
+    // Remounted when the celebration leaves, so the boat still sails for whoever just submitted.
+    <ProjectStatus
+      key={`${status}-${justSubmitted}`}
+      status={status}
+      submittedAt={project.submittedAt}
+      progress={progress}
+    />
+  );
+  const groups = groupApplicationFields(project.template, project.sections).map((group, index) => ({
+    ...group,
+    anchor: `project-section-${index}`,
+    title: group.section
+      ? pickText(group.section.title, language)
+      : index === 0
+        ? t("projectDetailsTitle")
+        : null,
+  }));
   const deleteAction = (
     <DeleteProjectAction
       project={{ ...project, name: name || project.name, members }}
       staff={staff}
       canManage={can(CAPABILITIES.PROJECTS_EDIT)}
       disabled={busy || draft.state === "saving"}
-    />
+    >
+      {returnAction}
+    </DeleteProjectAction>
   );
   return (
     <>
@@ -350,329 +394,310 @@ export function ProjectEditor({
         />
       </AlertModal>
       <AlertModal
-        open={withdrawOpen}
-        onOpenChange={setWithdrawOpen}
-        title={t("projectWithdrawTitle")}
-        description={t("projectWithdrawDesc")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("projectWithdrawCta")}
-        pending={busy}
-        onConfirm={() => void withdraw()}
-      />
-      <AlertModal
         open={leaveOpen}
         onOpenChange={setLeaveOpen}
-        title={t("leaveProjectTitle")}
+        title={t("leaveProjectTitle", { name: project.name })}
         destructive
         description={t("leaveProjectDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("leaveProjectCta")}
         pending={busy}
         onConfirm={() => void leave()}
-      >
-        <p className="wrap-anywhere text-sm font-medium">{project.name}</p>
-      </AlertModal>
+      />
       <AlertModal
         open={removeUser !== null}
         onOpenChange={(open) => !open && setRemoveUser(null)}
-        title={t("toastRemoveMember")}
-        description={t("leaveProjectDesc")}
+        title={t("removeProjectMemberTitle", {
+          name: members.find((member) => member.userId === removeUser)?.name ?? "",
+        })}
+        description={t("removeProjectMemberDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("remove")}
         destructive
         pending={busy}
         onConfirm={() => void changeMember(removeUser!)}
-      >
-        <p className="wrap-anywhere text-sm font-medium">
-          {members.find((member) => member.userId === removeUser)?.name}
-        </p>
-      </AlertModal>
+      />
       {editing ? (
         <PageLayout>
           {header}
-          <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-            <div className="min-w-0 space-y-6">
-              <DetailsSection
-                title={project.sections.length ? undefined : t("projectDetailsTitle")}
-              >
-                {draft.error && (
-                  <ContextualError message={draft.error} onRetry={() => void draft.save()} />
-                )}
-                {error && <ContextualError message={error} />}
-                <div className="space-y-8">
-                  {project.canEdit && (
-                    <div className="space-y-2">
-                      <Label htmlFor="project-edit-name">{t("projectNameLabel")}</Label>
-                      <Input
-                        id="project-edit-name"
-                        value={name}
-                        maxLength={200}
-                        disabled={busy}
-                        aria-invalid={nameError ? true : undefined}
-                        onChange={(event) => {
-                          setName(event.target.value);
-                          setNameError(null);
-                        }}
-                        onBlur={() => void saveName()}
-                      />
-                      {nameError && (
-                        <ContextualError message={nameError} onRetry={() => void saveName()} />
-                      )}
-                    </div>
-                  )}
-                  {groupApplicationFields(project.template, project.sections).map(
-                    (group, index) => (
-                      <section
-                        className="space-y-5 border-t border-border/60 pt-6 first:border-0 first:pt-0"
-                        key={group.section?.key ?? index}
-                      >
-                        {group.section && (
-                          <h2 className="type-section-title text-balance">
-                            {pickText(group.section.title, language)}
-                          </h2>
-                        )}
-                        {group.section?.description &&
-                          pickText(group.section.description, language) && (
-                            <LinkifiedText
-                              text={pickText(group.section.description, language)}
-                              className="block text-sm text-muted-foreground"
-                            />
-                          )}
-                        {group.fields.map((field) => (
-                          <div key={field.key} className="space-y-3">
-                            <TemplateFieldControl
-                              key={field.key}
-                              field={field}
-                              value={draft.values[field.key] as FieldValue}
-                              onChange={(value) => {
-                                draft.change(field.key, value);
-                                setFieldErrors((previous) => {
-                                  const next = { ...previous };
-                                  delete next[field.key];
-                                  return next;
-                                });
-                              }}
-                              onBlur={(value) => {
-                                const message = validateFieldOnBlur(field, value, t, language);
-                                setFieldErrors((previous) => {
-                                  const next = { ...previous };
-                                  if (message) next[field.key] = message;
-                                  else delete next[field.key];
-                                  return next;
-                                });
-                              }}
-                              disabled={!project.canEdit || busy}
-                              lang={language}
-                              error={fieldErrors[field.key]}
-                              downloadUrl={
-                                project.files?.find((file) => file.fieldKey === field.key)?.url
-                                  ? new URL(
-                                      project.files.find((file) => file.fieldKey === field.key)!
-                                        .url,
-                                      API_URL,
-                                    ).toString()
-                                  : undefined
-                              }
-                              uploadPath={`/api/me/projects/${project.id}/uploads?fieldKey=${encodeURIComponent(field.key)}`}
-                              files={project.files}
-                            />
-                            {field.project_video && (
-                              <ProjectVideo
-                                value={draft.values[field.key]}
-                                title={pickText(field.label, language)}
-                              />
-                            )}
-                          </div>
-                        ))}
-                      </section>
-                    ),
-                  )}
-                </div>
-              </DetailsSection>
-            </div>
-            <div className="min-w-0 space-y-8">
-              <div className="min-w-0 space-y-8">
-                <PageSection
-                  prominent
-                  title={t("surfaceTeam")}
-                  action={
-                    !staff &&
-                    members.filter((member) => member.status === "active").length > 1 &&
-                    editing && (
-                      <Button variant="outline" disabled={busy} onClick={() => setLeaveOpen(true)}>
-                        {t("leaveProjectCta")}
-                      </Button>
-                    )
-                  }
-                >
-                  <ul className="divide-y divide-border/60">
-                    {members
-                      .filter((member) => member.status !== "declined")
-                      .map((member) => (
-                        <li className="flex items-center gap-3 py-3" key={member.userId}>
-                          {
-                            <UserAvatar
-                              userId={member.userId}
-                              name={member.name ?? ""}
-                              image={member.photoUrl}
-                              className="size-8"
-                              decorative
-                            />
-                          }
-                          <span className="mr-auto min-w-0 flex-1 wrap-anywhere">
-                            {member.name}
-                          </span>
-                          {staff && project.canEdit && editing && (
-                            <Button
-                              variant="ghost"
-                              disabled={busy}
-                              onClick={() => setRemoveUser(member.userId)}
-                            >
-                              {t("remove")}
-                            </Button>
-                          )}
-                          {member.status === "invited" && (
-                            <span className="text-muted-foreground text-sm">
-                              {t("pendingInvitesTitle")}
-                            </span>
-                          )}
-                        </li>
-                      ))}
-                  </ul>
-                  {staff && project.canEdit && editing && (
-                    <div className="mt-4 space-y-2">
-                      <Label htmlFor="staff-project-member">{t("addMemberLabel")}</Label>
-                      <UserPicker
-                        id="staff-project-member"
-                        value={selectedUser}
-                        onChange={setSelectedUser}
-                        minQueryLength={2}
-                        search={async (q) =>
-                          (
-                            await api.get<{ users: UserOption[] }>(
-                              "/api/projects/member-candidates",
-                              {
-                                query: { q },
-                              },
-                            )
-                          ).users
-                        }
-                        disabled={busy}
-                      />
-                      <Button
-                        variant="outline"
-                        disabled={busy || !selectedUser}
-                        onClick={() => void changeMember()}
-                      >
-                        {t("addMemberLabel")}
-                      </Button>
-                    </div>
-                  )}
-                  {!staff && editing && (project.canInvite ?? project.canEdit) && (
-                    <form className="mt-4 space-y-2" onSubmit={invite}>
-                      <Label htmlFor="invite-email">{t("email")}</Label>
-                      <div className="flex flex-wrap gap-2">
-                        <Input
-                          id="invite-email"
-                          className="min-w-0 flex-1 basis-40"
-                          type="email"
-                          value={email}
-                          onChange={(event) => setEmail(event.target.value)}
-                          required
-                          disabled={busy}
-                        />
-                        <Button type="submit" variant="outline" disabled={busy}>
-                          {t("inviteMemberCta")}
-                        </Button>
-                      </div>
-                    </form>
-                  )}
-                </PageSection>
-                {staff && project.canEdit && (
-                  <div className="space-y-2">
-                    <Label htmlFor="staff-project-repo">{t("projectGithubUrlField")}</Label>
-                    <Input
-                      id="staff-project-repo"
-                      type="url"
-                      value={repoUrl}
-                      disabled={busy}
-                      onChange={(event) => setRepoUrl(event.target.value)}
-                      onBlur={() => void saveRepoUrl()}
-                    />
-                  </div>
-                )}
-                {!staff && project.isMember && (
-                  <GithubLink
-                    projectId={project.id}
-                    variant="plain"
-                    locked={status === "submitted"}
-                  />
+          <FormColumns
+            aside={
+              project.isMember ? (
+                <MyQueue projectId={project.id}>{statusPanel}</MyQueue>
+              ) : (
+                statusPanel
+              )
+            }
+            index={[
+              ...groups.flatMap(({ anchor, title, fields }) =>
+                title
+                  ? [
+                      {
+                        anchor,
+                        title,
+                        indicator: (
+                          <SectionProgress
+                            {...requiredProgress(fields, draft.values)}
+                            invalid={fields.some((field) => fieldErrors[field.key])}
+                          />
+                        ),
+                      },
+                    ]
+                  : [],
+              ),
+              { anchor: "project-team", title: t("surfaceTeam") },
+              { anchor: "project-challenges", title: t("challenges") },
+            ]}
+          >
+            {draft.error && (
+              <ContextualError message={draft.error} onRetry={() => void draft.save()} />
+            )}
+            {error && <ContextualError message={error} />}
+            {project.canEdit && (
+              <div className="space-y-2">
+                <Label htmlFor="project-edit-name">{t("projectNameLabel")}</Label>
+                <Input
+                  id="project-edit-name"
+                  value={name}
+                  maxLength={200}
+                  disabled={busy}
+                  aria-invalid={nameError ? true : undefined}
+                  onChange={(event) => {
+                    setName(event.target.value);
+                    setNameError(null);
+                  }}
+                  onBlur={() => void saveName()}
+                />
+                {nameError && (
+                  <ContextualError message={nameError} onRetry={() => void saveName()} />
                 )}
               </div>
-              <ProjectChallenges
-                project={{ ...project, challenges, canEdit: project.canEdit && editing }}
-                onChange={setChallenges}
-                staff={staff}
-              >
-                {editing && (
-                  <div className="space-y-2">
-                    <Label htmlFor="project-timing">{t("workGroupTiming")}</Label>
-                    <Select
-                      value={timing}
-                      onValueChange={(value) =>
-                        void saveTiming(value as NativeProject["presentationTimingPreference"])
-                      }
-                      disabled={busy || !project.canEdit}
-                    >
-                      <SelectTrigger id="project-timing" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="no_preference">{t("workGroupTimingNone")}</SelectItem>
-                        <SelectItem value="early">{t("workGroupTimingEarly")}</SelectItem>
-                        <SelectItem value="middle">{t("workGroupTimingMiddle")}</SelectItem>
-                        <SelectItem value="late">{t("workGroupTimingLate")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-              </ProjectChallenges>
-            </div>
-            <div
-              className="form-action-footer flex flex-wrap items-center justify-end gap-2 border-t border-border/60 lg:col-span-2"
-              data-surface="plain"
+            )}
+            {groups.map(({ section, fields, anchor, title }) => {
+              const description = section?.description && pickText(section.description, language);
+              const body = (
+                <div key={anchor} className="space-y-4 pt-2 pb-4">
+                  {description && (
+                    <LinkifiedText
+                      text={description}
+                      className="block text-sm text-muted-foreground text-pretty"
+                    />
+                  )}
+                  {fields.map((field) => (
+                    <div key={field.key} className="space-y-3">
+                      <TemplateFieldControl
+                        key={field.key}
+                        field={field}
+                        value={draft.values[field.key] as FieldValue}
+                        onChange={(value) => {
+                          draft.change(field.key, value);
+                          setFieldErrors((previous) => {
+                            const next = { ...previous };
+                            delete next[field.key];
+                            return next;
+                          });
+                        }}
+                        onBlur={(value) => {
+                          const message = validateFieldOnBlur(field, value, t, language);
+                          setFieldErrors((previous) => {
+                            const next = { ...previous };
+                            if (message) next[field.key] = message;
+                            else delete next[field.key];
+                            return next;
+                          });
+                        }}
+                        disabled={!project.canEdit || busy}
+                        lang={language}
+                        error={fieldErrors[field.key]}
+                        downloadUrl={
+                          project.files?.find((file) => file.fieldKey === field.key)?.url
+                            ? new URL(
+                                project.files.find((file) => file.fieldKey === field.key)!.url,
+                                API_URL,
+                              ).toString()
+                            : undefined
+                        }
+                        uploadPath={`/api/me/projects/${project.id}/uploads?fieldKey=${encodeURIComponent(field.key)}`}
+                        files={project.files}
+                      />
+                      {field.project_video && (
+                        <ProjectVideo
+                          value={draft.values[field.key]}
+                          title={pickText(field.label, language)}
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+              return title ? (
+                <PageSection key={anchor} prominent title={title} anchor={anchor}>
+                  {body}
+                </PageSection>
+              ) : (
+                <div key={anchor} className="border-t pt-2">
+                  {body}
+                </div>
+              );
+            })}
+            <PageSection
+              prominent
+              title={t("surfaceTeam")}
+              anchor="project-team"
+              action={
+                !staff &&
+                members.filter((member) => member.status === "active").length > 1 &&
+                editing && (
+                  <Button variant="outline" disabled={busy} onClick={() => setLeaveOpen(true)}>
+                    {t("leaveProjectCta")}
+                  </Button>
+                )
+              }
             >
-              <SaveStatus
-                state={draft.state}
-                showIcon={draft.state !== "saving"}
-                className="mr-auto max-sm:w-full"
-              />
-              <Button
-                variant="outline"
-                disabled={!project.canEdit || busy || draft.state === "saving"}
-                onClick={() => void draft.save()}
-              >
-                {t("saveDraft")}
-              </Button>
-              {!staff && (
-                <Button
-                  loading={busy}
-                  disabled={
-                    !(project.canSubmit ?? project.canEdit) || busy || draft.state === "saving"
-                  }
-                  onClick={() => void submit()}
-                >
-                  {t("projectSubmitCta")}
-                </Button>
+              <ul className="divide-y divide-border/60">
+                {members
+                  .filter((member) => member.status !== "declined")
+                  .map((member) => (
+                    <li className="flex items-center gap-3 py-3" key={member.userId}>
+                      {
+                        <UserAvatar
+                          userId={member.userId}
+                          name={memberName(member)}
+                          image={member.photoUrl}
+                          className="size-8"
+                          decorative
+                        />
+                      }
+                      <span className="mr-auto min-w-0 flex-1 wrap-anywhere">
+                        {memberName(member)}
+                      </span>
+                      {staff && project.canEdit && editing && (
+                        <Button
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() => setRemoveUser(member.userId)}
+                        >
+                          {t("remove")}
+                        </Button>
+                      )}
+                      {member.status === "invited" && (
+                        <span className="text-muted-foreground text-sm">
+                          {t("projectMemberInvited")}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+              </ul>
+              {staff && project.canEdit && editing && (
+                <div className="mt-4 space-y-2">
+                  <Label htmlFor="staff-project-member">{t("addMemberLabel")}</Label>
+                  <UserPicker
+                    id="staff-project-member"
+                    value={selectedUser}
+                    onChange={setSelectedUser}
+                    minQueryLength={2}
+                    search={async (q) =>
+                      (
+                        await api.get<{ users: UserOption[] }>("/api/projects/member-candidates", {
+                          query: { q },
+                        })
+                      ).users
+                    }
+                    disabled={busy}
+                  />
+                  <Button
+                    variant="outline"
+                    disabled={busy || !selectedUser}
+                    onClick={() => void changeMember()}
+                  >
+                    {t("addMemberLabel")}
+                  </Button>
+                </div>
               )}
-            </div>
-          </div>
+              {!staff && editing && (project.canInvite ?? project.canEdit) && (
+                <form className="mt-4 space-y-2" onSubmit={invite}>
+                  <Label htmlFor="invite-email">{t("email")}</Label>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      id="invite-email"
+                      className="min-w-0 flex-1 basis-40"
+                      type="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      required
+                      disabled={busy}
+                    />
+                    <Button type="submit" variant="outline" disabled={busy}>
+                      {t("inviteMemberCta")}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </PageSection>
+            <ProjectChallenges
+              project={{ ...project, challenges, canEdit: project.canEdit && editing }}
+              onChange={setChallenges}
+              staff={staff}
+              anchor="project-challenges"
+            >
+              {editing && (
+                <div className="space-y-2 pt-3">
+                  <Label htmlFor="project-timing">{t("workGroupTiming")}</Label>
+                  <Select
+                    value={timing}
+                    onValueChange={(value) =>
+                      void saveTiming(value as NativeProject["presentationTimingPreference"])
+                    }
+                    disabled={busy || !project.canEdit}
+                  >
+                    <SelectTrigger id="project-timing" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="no_preference">{t("workGroupTimingNone")}</SelectItem>
+                      <SelectItem value="early">{t("workGroupTimingEarly")}</SelectItem>
+                      <SelectItem value="middle">{t("workGroupTimingMiddle")}</SelectItem>
+                      <SelectItem value="late">{t("workGroupTimingLate")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </ProjectChallenges>
+            {staff && project.canEdit && (
+              <div className="space-y-2">
+                <Label htmlFor="staff-project-repo">{t("projectGithubUrlField")}</Label>
+                <Input
+                  id="staff-project-repo"
+                  type="url"
+                  value={repoUrl}
+                  disabled={busy}
+                  onChange={(event) => setRepoUrl(event.target.value)}
+                  onBlur={() => void saveRepoUrl()}
+                />
+              </div>
+            )}
+            {!staff && project.isMember && (
+              <GithubLink projectId={project.id} variant="plain" locked={status === "submitted"} />
+            )}
+          </FormColumns>
+          <DraftSubmitBar
+            saveState={draft.state}
+            saving={false}
+            submitting={busy}
+            disabled={!project.canEdit || draft.state === "saving"}
+            canSubmit={project.canSubmit ?? project.canEdit}
+            progress={progress}
+            submitLabel={t("projectSubmitCta")}
+            onSave={() => void draft.save()}
+            onSubmit={staff ? undefined : () => void submit()}
+          />
           {deleteAction}
         </PageLayout>
       ) : (
         <ProjectRecord
           showQueue
           header={header}
+          status={statusPanel}
           asideExtra={
             !staff && project.isMember ? (
               <GithubLink projectId={project.id} variant="aside" locked={status === "submitted"} />
@@ -710,18 +735,17 @@ export function ProjectEditor({
           }}
         />
       )}
+      {justSubmitted && (
+        <Celebration
+          art="ship"
+          title={t("projectSubmittedTitle")}
+          onDone={() => setJustSubmitted(false)}
+        />
+      )}
     </>
   );
 }
 
-/** The form's own sections carry their titles; without any, one heading names the fields. */
-function DetailsSection({ title, children }: { title?: string; children: React.ReactNode }) {
-  const body = <div className="space-y-(--space-within-section)">{children}</div>;
-  return title ? (
-    <PageSection prominent title={title}>
-      {body}
-    </PageSection>
-  ) : (
-    body
-  );
+function memberName(member: NativeProject["members"][number]) {
+  return `${member.name ?? ""} ${member.surname ?? ""}`.trim();
 }

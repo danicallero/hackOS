@@ -4,15 +4,11 @@ import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonPage } from "@/components/common/skeletons";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * Kept for shared links. Overview readers land on the live dashboard, the
- * Overview destination (T5); everyone else on the first People or Programme
- * view they can open.
- */
+/** Kept for shared links (T5). */
 const SCREENS: { href: string; capability: Capability }[] = [
   { href: "/logistics/stats?tab=during", capability: CAPABILITIES.LOGISTICS_STATS },
   { href: "/users?view=accreditation", capability: CAPABILITIES.ACCREDIT_SCAN },
@@ -36,9 +32,5 @@ export default function LogisticsIndexPage() {
     return <AccessDenied ask={t("logisticsDeniedDesc")} />;
   }
 
-  return (
-    <div className="flex justify-center py-16">
-      <Spinner className="size-6" />
-    </div>
-  );
+  return <SkeletonPage />;
 }

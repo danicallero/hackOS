@@ -21,7 +21,7 @@ export default function HomeLayout({ children }: { children: React.ReactNode }) 
   // The inbox's settings page carries its own way back instead of Home's views.
   const settings = pathname.startsWith("/inbox/");
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {settings ? null : status === "authenticated" ? (
         <HomeSectionHeader />
       ) : pathname === "/timetable" ? (

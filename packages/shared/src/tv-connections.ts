@@ -1,6 +1,5 @@
 /** Public TV connections graph contract shared by API and web (#934, #935). */
 
-/** Mode name added to the TV mode enum. */
 export const TV_CONNECTIONS_MODE = "connections" as const;
 
 export type TvConnectionNodeKind = "person" | "company";
@@ -37,7 +36,7 @@ export interface TvConnectionsResponse {
   totals: { people: number; companies: number; connections: number };
 }
 
-/** FNV-1a → [0, 1). Seeds placement from the node id, never from Math.random. */
+/** Placement is seeded from the node id, never Math.random, so it is stable across renders. */
 export function hashUnit(text: string, salt = 0): number {
   let hash = (2166136261 ^ salt) >>> 0;
   for (let i = 0; i < text.length; i++) {
@@ -54,9 +53,7 @@ const byDegree = (a: TvConnectionNode, b: TvConnectionNode) =>
   b.degree - a.degree || (a.id < b.id ? -1 : 1);
 
 export interface Section {
-  /** People in the section, most connected first. */
   people: string[];
-  /** Companies whose people are mostly in this section; they anchor the camera. */
   companies: string[];
 }
 

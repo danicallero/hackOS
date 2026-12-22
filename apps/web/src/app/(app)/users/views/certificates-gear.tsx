@@ -2,16 +2,16 @@
 
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import Link from "next/link";
-import { IconButton } from "@/components/common/icon-button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 
-/** H24, owner decision 3: the certificates' own register and settings sit behind their gear. */
+/** H24 */
 export function CertificatesGear() {
   const { t } = useLocale();
   return (

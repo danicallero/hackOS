@@ -1,12 +1,12 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { EditionClosedError, ForbiddenError } from "../../lib/errors.js";
-import { getEventTimezone } from "../event/service.js";
-import { hasEventAccess } from "../identity/role.js";
+import { getEventTimezone } from "../../lib/event-info.js";
+import { EditionClosedError, ForbiddenError } from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
 
-/** SQL owns clock boundaries for every native project projection (#1008). */
+/** #1008: SQL owns clock boundaries for every project projection. */
 export async function projectPhase(db: Queryable) {
   const { rows } = await db.query<{
     editing: boolean;
@@ -41,10 +41,8 @@ export async function projectPhase(db: Queryable) {
 }
 
 /**
- * Plan §8.2: the gallery rules in event_config (opening, audience, draft
- * visibility) describe the CURRENT edition. A closed edition that is no longer
- * current is an archive: its submitted projects are public for everyone.
- * `eventKey` defaults to the edition this request is scoped to.
+ * Plan §8.2: event_config's gallery rules describe the current edition only; an archived one is
+ * public. `eventKey` defaults to the request's edition.
  */
 export async function isArchivedEdition(db: Queryable, eventKey?: string): Promise<boolean> {
   const { rows } = await db.query<{ archived: boolean }>(
@@ -60,10 +58,8 @@ export async function isArchivedEdition(db: Queryable, eventKey?: string): Promi
 }
 
 /**
- * Closed-edition write guard for by-id project mutations: the project's own
- * edition decides, not the viewed one (the database trigger is the backstop,
- * but earlier phase checks would otherwise answer with a different error).
- * Superadmin writes (`hackos.edition_write_override`) pass.
+ * The project's own edition decides; the database trigger is only the backstop and earlier phase
+ * checks would answer with a different error. Superadmin writes pass.
  */
 export async function assertRepoEditionWritable(db: Queryable, repoId: number): Promise<void> {
   const { rows } = await db.query<{ event_key: string }>(
@@ -96,17 +92,14 @@ export async function projectViewer(db: Queryable, userId: number | null) {
 }
 
 /**
- * Gallery and published winners use the same audience decision (#1009,#1010).
- * H18: attendees and visitors browse once the gallery opens; project staff
- * (PROJECTS_READ, who already read every project) browse it at any time.
+ * #1009, #1010, H18: published winners share this audience; PROJECTS_READ staff browse at any time.
  */
 async function galleryAccess(
   db: Queryable,
   userId: number | null,
   /**
-   * Project content only: a synthetic review attendee browses the (fixture-only)
-   * gallery whatever the real event's gallery phase is. Published winners are
-   * real data and never take this bypass.
+   * A synthetic review attendee browses the fixture-only gallery in any phase. Published winners
+   * are real data and never take this bypass.
    */
   { fixtureBypass = false, eventKey }: { fixtureBypass?: boolean; eventKey?: string } = {},
 ): Promise<
@@ -132,7 +125,7 @@ export async function canViewGallery(
   return (await galleryAccess(db, userId, { eventKey })).allowed;
 }
 
-/** H18: a refused gallery read says whether it is not open yet (and when) or not for this audience. */
+/** H18: say whether it is not open yet or not for this audience. */
 export async function assertGalleryVisible(db: Queryable, userId: number | null) {
   const access = await galleryAccess(db, userId, { fixtureBypass: true });
   if (!access.allowed)
@@ -172,7 +165,7 @@ export async function canViewProject(
     return (await galleryAccess(db, userId, { fixtureBypass: true, eventKey: project.event_key }))
       .allowed;
   }
-  // Drafts of an archived edition are never public (the close moved them to not_submitted).
+  // Closing an edition moves its drafts to not_submitted; they are never public.
   if (await isArchivedEdition(db, project.event_key)) return false;
   return phase.draftsOpen && audienceAllows(phase.draftVisibility, viewer.attendee);
 }

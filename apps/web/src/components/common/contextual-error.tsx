@@ -3,16 +3,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
-/** Persistent error feedback for the region whose operation failed. */
 export function ContextualError({
   message,
   onRetry,
+  retrying = false,
   className,
 }: {
-  /** User-facing failure description, already localized. */
+  /** Already localized. */
   message: string;
-  /** Shows a Retry button when provided; omit for non-retriable failures. */
+  /** Omit for non-retriable failures. */
   onRetry?: () => void;
+  retrying?: boolean;
   className?: string;
 }) {
   const { t } = useLocale();
@@ -23,7 +24,7 @@ export function ContextualError({
       <AlertDescription className="min-w-0 gap-3">
         <p className="text-pretty">{message}</p>
         {onRetry && (
-          <Button type="button" variant="outline" onClick={onRetry}>
+          <Button type="button" variant="outline" onClick={onRetry} loading={retrying}>
             {t("retry")}
           </Button>
         )}

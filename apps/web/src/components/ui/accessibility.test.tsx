@@ -6,7 +6,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Command, CommandInput, CommandItem, CommandList } from "./command";
 import { Modal } from "../common/modal";
 import { SidePanelEditor } from "../common/side-panel-editor";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -46,7 +45,6 @@ for (const Editor of [Modal, SidePanelEditor]) {
     await act(async () => user.click(opener));
     const dialog = getByRole(document.body, "dialog", { name: "Editor" });
     expect(dialog.contains(document.activeElement)).toBe(true);
-    // Shift+Tab at the start wraps to the end; Tab wraps back to the input.
     getByRole(dialog, "textbox", { name: "Details" }).focus();
     await act(async () => user.tab({ shift: true }));
     expect(document.activeElement).toBe(getByRole(dialog, "button", { name: "close" }));
@@ -65,18 +63,6 @@ it("names the command search and retains its keyboard option navigation", async 
   await act(async () => user.click(input));
   await act(async () => user.keyboard("{ArrowDown}"));
   expect(input.getAttribute("aria-activedescendant")).toBe(getByRole(host, "option", { name: "Beta" }).id);
-});
-
-it("tabs use arrow keys, skip disabled items and link their panels", async () => {
-  await act(async () => root.render(<Tabs defaultValue="one"><TabsList aria-label="Views"><TabsTrigger value="one">One</TabsTrigger><TabsTrigger disabled value="two">Two</TabsTrigger><TabsTrigger value="three">Three</TabsTrigger></TabsList><TabsContent value="one">First</TabsContent><TabsContent value="three">Third</TabsContent></Tabs>));
-  const user = userEvent.setup();
-  await act(async () => user.tab());
-  expect(document.activeElement).toBe(getByRole(host, "tab", { name: "One" }));
-  await act(async () => user.keyboard("{ArrowRight}"));
-  const third = getByRole(host, "tab", { name: "Three" });
-  expect(document.activeElement).toBe(third);
-  expect(third.getAttribute("aria-selected")).toBe("true");
-  expect(getByRole(host, "tabpanel", { name: "Three" }).id).toBe(third.getAttribute("aria-controls"));
 });
 
 it("restores the parent dialog after a nested dialog closes", async () => {

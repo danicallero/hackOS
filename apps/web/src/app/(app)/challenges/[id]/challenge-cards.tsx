@@ -10,21 +10,22 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
+import { RecordLayout } from "@/components/common/record-layout";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { StatusBadge } from "@/components/common/status-badge";
+import { TranslateButton } from "@/components/common/translation-review";
+import { UnderlineNav } from "@/components/common/underline-nav";
 import {
   MultilingualInput,
   normalizePrizes,
   normalizeQuestions,
   PrizeBuilder,
-} from "@/components/common/questionnaire-builder";
-import { RecordLayout } from "@/components/common/record-layout";
-import { Spinner } from "@/components/common/spinner";
-import { StatusBadge } from "@/components/common/status-badge";
-import { UnderlineNav } from "@/components/common/underline-nav";
+} from "@/components/forms/questionnaire-builder";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
 import {
@@ -48,18 +49,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
+import { hasI18nText } from "@/lib/application-field-serialize";
 import {
   asI18n,
   type Challenge,
-  i18nWithEnglishFallback,
   isScheduled,
   type Prize,
   textForDisplay,
+  trimmedI18n,
 } from "@/lib/challenges";
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { loadStaffProjectPage } from "@/lib/native-projects";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, type ReviewedText, reviewTextsOf } from "@/lib/translations";
 import { useUrlTab } from "@/lib/url-tab";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { EditorSection } from "../editor-section";
@@ -81,9 +84,8 @@ const editSchema = z.object({
   mandatory: z.boolean(),
 });
 type EditValues = z.infer<typeof editSchema>;
-const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
+const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-(--page-section-gap)";
 const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners", "publish"] as const;
-/** Links to the tabs this editor used to have. */
 const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
 
 function toFormValues(challenge: Challenge): EditValues {
@@ -114,12 +116,9 @@ export function EditCard({
   aside,
 }: {
   challenge: Challenge;
-  /** Its queue and reviews, for whoever may read them (queue admins, the company, H40, H46). */
+  /** H40, H46 */
   showJudgingRecord: boolean;
-  /**
-   * The record header. `preview` reads the unsaved values held here; `menuItems`
-   * are this record's rare actions for the header's menu.
-   */
+  /** `preview` reads the unsaved values held here. */
   renderHeader: (actions: {
     preview: React.ReactNode;
     menuItems: React.ReactNode;
@@ -173,8 +172,6 @@ export function EditCard({
   const { reset } = form;
   const _visibility = form.watch("visibility");
 
-  // Resync local edit state from the freshly reloaded challenge after a save,
-  // and on Discard.
   const resetEdits = useCallback(() => {
     reset(toFormValues(challenge));
     setScheduledPublish(challenge.visibility === "hidden" && Boolean(challenge.available_from));
@@ -196,37 +193,28 @@ export function EditCard({
 
   async function onSubmit(values: EditValues) {
     const canEditGeneral = canAdmin || challenge.visibility !== "visible";
-    const title = titleI18n.en.trim();
-    if (!title) {
-      toast.error(t("englishTitleRequired"), t("toastSaveChallenge"));
+    if (!hasI18nText(titleI18n)) {
+      toast.error(t("challengeTitleRequired"), t("toastSaveChallenge"));
       return;
     }
-    const descriptionEn = descriptionI18n.en.trim();
-    const criteriaEn = criteriaI18n.en.trim();
     try {
       const originalQuestions = asQuestions(challenge.judging_panel_criteria);
       const questionsChanged = JSON.stringify(questions) !== JSON.stringify(originalQuestions);
       await api.patch<Challenge>(`/api/challenges/${challenge.id}`, {
         ...(canEditGeneral
           ? {
-              title,
-              titleI18n: i18nWithEnglishFallback(titleI18n),
-              description: descriptionEn,
-              descriptionI18n: Object.values(descriptionI18n).some((text) => text.trim())
-                ? i18nWithEnglishFallback(descriptionI18n)
-                : null,
-              criteria: criteriaEn || null,
-              criteriaI18n: Object.values(criteriaI18n).some((text) => text.trim())
-                ? i18nWithEnglishFallback(criteriaI18n)
-                : null,
+              titleI18n: trimmedI18n(titleI18n),
+              ...(hasI18nText(descriptionI18n)
+                ? { descriptionI18n: trimmedI18n(descriptionI18n) }
+                : { description: "", descriptionI18n: null }),
+              ...(hasI18nText(criteriaI18n)
+                ? { criteriaI18n: trimmedI18n(criteriaI18n) }
+                : { criteria: null, criteriaI18n: null }),
               prizes: normalizePrizes(prizes),
             }
           : {}),
         observations,
-        // Only send judgingPanelCriteria when it actually changed — the API
-        // rejects any patch that touches it once judging has started (H44),
-        // and this field is otherwise always present since Content/Judging
-        // share one form (issue #423).
+        // The API rejects any patch that touches the criteria once judging has started (H44, #423).
         ...(questionsChanged ? { judgingPanelCriteria: normalizeQuestions(questions) } : {}),
         maxInWaitingArea: values.maxInWaitingArea ? Number(values.maxInWaitingArea) : null,
         ...(canAdmin
@@ -242,6 +230,17 @@ export function EditCard({
     } catch (err) {
       toast.error(errorText(err, t, t("checkBuilderFields")), t("toastSaveChallenge"));
     }
+  }
+
+  const contentTexts = (content: object) => reviewTextsOf(content, t);
+  function applyTexts(approved: ReviewedText[]) {
+    const next = applyReviewedTexts(
+      { title: titleI18n, description: descriptionI18n, criteria: criteriaI18n },
+      approved,
+    );
+    setTitleI18n(next.title);
+    setDescriptionI18n(next.description);
+    setCriteriaI18n(next.criteria);
   }
 
   const generalDisabled = !canAdmin && challenge.visibility === "visible";
@@ -311,11 +310,16 @@ export function EditCard({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)}>
-        <RecordLayout header={renderHeader({ preview, menuItems })} views={views} aside={aside}>
+        <RecordLayout
+          wide
+          header={renderHeader({ preview, menuItems })}
+          views={views}
+          aside={aside}
+        >
           {tab === "content" && (
             <div>
               {generalDisabled ? (
-                <div className="space-y-8 py-6">
+                <div className="space-y-(--page-section-gap) py-6">
                   <Alert>
                     <InfoIcon aria-hidden="true" />
                     <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
@@ -329,8 +333,20 @@ export function EditCard({
                 </div>
               ) : (
                 <>
-                  <EditorSection title={t("challengeTextsTitle")}>
-                    <div className="space-y-5">
+                  <EditorSection
+                    title={t("challengeTextsTitle")}
+                    action={
+                      <TranslateButton
+                        texts={contentTexts({
+                          title: titleI18n,
+                          description: descriptionI18n,
+                          criteria: criteriaI18n,
+                        })}
+                        onApply={applyTexts}
+                      />
+                    }
+                  >
+                    <div className="space-y-(--page-section-gap)">
                       <MultilingualInput
                         label={t("titleLabel")}
                         value={titleI18n}
@@ -373,7 +389,7 @@ export function EditCard({
                 onChange={setQuestions}
               />
               <EditorSection title={t("judgingTimingTitle")}>
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-(--page-section-gap) sm:grid-cols-2">
                   <div className="space-y-2">
                     <div className="flex items-center gap-1">
                       <p className="type-label">{t("presentationTimePerTeam")}</p>
@@ -384,7 +400,7 @@ export function EditCard({
                     <div className="flex items-center gap-2">
                       <span className="text-sm tabular-nums">
                         {t("judgingMinutes", {
-                          // 8 minutes is the queue's default for an unset track (H39).
+                          // 480 s is the queue's default for an unset track (H39).
                           minutes: String((challenge.target_seconds_per_team ?? 480) / 60),
                         })}
                       </span>
@@ -436,7 +452,7 @@ export function EditCard({
             <div>
               {canAdmin ? (
                 <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
-                  <div className="space-y-5">
+                  <div className="space-y-(--page-section-gap)">
                     <PublicationFormFields
                       id="challenge-publication"
                       form={form}
@@ -471,7 +487,6 @@ export function EditCard({
             </div>
           )}
         </RecordLayout>
-        {/* Winners, queue and reviews own their data; the bar saves the other views' edits. */}
         {!ownsData && (
           <ContextualSaveBar
             dirty={hasUnsavedChanges}
@@ -482,7 +497,9 @@ export function EditCard({
         <AlertModal
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
-          title={t("deleteChallengeConfirmTitle")}
+          title={t("deleteChallengeConfirmTitle", {
+            name: textForDisplay(challenge.title, language),
+          })}
           description={t("deleteChallengeConfirmDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteChallenge")}
@@ -506,7 +523,7 @@ export function EditCard({
   );
 }
 
-/** Notes to the organisation stay editable after the reveal: they are never public (H71). */
+/** Never public, so editable after the reveal (H71). */
 function NotesField({
   id,
   label,
@@ -532,7 +549,7 @@ function NotesField({
   );
 }
 
-// ── H21: bulk enroll/withdraw every project on this challenge (admin-only) ──
+// H21
 
 interface BulkChallengeResponse {
   total: number;
@@ -595,7 +612,7 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
           key={confirmKey}
           open={confirmOpen}
           onOpenChange={(open) => !open && busy === null && setConfirming(null)}
-          title={t("bulkEnrollmentTitle")}
+          title={t(confirmingRemove ? "bulkRemoveQuestion" : "bulkAddQuestion")}
           description={t(confirmingRemove ? "bulkRemoveConfirm" : "bulkAddConfirm")}
           cancelLabel={t("cancel")}
           confirmLabel={t(confirmingRemove ? "bulkRemoveAllProjects" : "bulkAddAllProjects")}
@@ -608,11 +625,7 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
   );
 }
 
-// ── H46: internal winner ranking (admin / owning sponsor only) ─────────────
-// Reaching this page at all means GET /api/challenges/:id already passed the
-// same admin-or-owning-sponsor check the winners endpoints enforce, so no
-// extra capability gate is needed here — only the caller who could edit this
-// challenge ever sees this tab rendered with real data.
+// H46
 
 interface Winner {
   rank: number;
@@ -635,9 +648,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   const winners = data?.winners ?? [];
 
   async function addWinner(repoId: number) {
-    // Selecting a team always appends the next placement. Reordering a winner
-    // is not a separate task from choosing one, so there is no unexplained
-    // rank field to fill in.
+    // Always appends the next free placement; there is no rank field.
     const occupied = new Set(winners.map((winner) => winner.rank));
     let rank = 1;
     while (occupied.has(rank)) rank += 1;
@@ -669,16 +680,15 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   return (
     <EditorSection title={t("winnersTitle")} description={t("winnersDesc")}>
       {loadError ? (
-        <ContextualError
-          message={apiErrorText(loadError, t, t("couldNotLoadWinners"))}
-          onRetry={load}
-        />
+        <LoadFailure title={t("couldNotLoadWinners")} error={loadError} onRetry={load} />
       ) : loading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={2} trailing />
+        </SkeletonRegion>
       ) : (
         <div className="space-y-4">
           {winners.length === 0 ? (
-            <EmptyState title={t("noWinnersSetTitle")} />
+            <EmptyState art="trophy" title={t("noWinnersSetTitle")} />
           ) : (
             <ul className="divide-border divide-y">
               {winners.map((winner) => (
@@ -713,7 +723,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
               challengeId={challengeId}
               excludeIds={winners.map((winner) => winner.repoId)}
               disabled={busy}
-              onSelect={(repoId) => void addWinner(repoId)}
+              onChange={(repoId) => void addWinner(repoId)}
             />
           </div>
         </div>
@@ -722,10 +732,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   );
 }
 
-/**
- * Winners concern a representative once there is something to award: a winner
- * already set or a project submitted to the challenge (H46). Staff always see them.
- */
+/** H46 */
 function useWinnersRelevant(challengeId: number, canAdmin: boolean): boolean {
   const winners = useServerResource(
     ["challenge", challengeId, "winners"],
@@ -742,10 +749,7 @@ function useWinnersRelevant(challengeId: number, canAdmin: boolean): boolean {
   return (winners.data?.winners.length ?? 0) > 0 || (submitted.data ?? 0) > 0;
 }
 
-/**
- * H45: the organisation reveals challenges; a representative reads when, not a
- * form they cannot use. The hero already shows the state.
- */
+/** H45 */
 function RevealNotice({ challenge }: { challenge: Challenge }) {
   const { t, language } = useLocale();
   const scheduled = isScheduled(challenge.available_from) && challenge.available_from;

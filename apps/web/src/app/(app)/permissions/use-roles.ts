@@ -22,10 +22,7 @@ import { loadUserDirectory } from "@/lib/user-directory";
 
 export type RoleDetailsPatch = { name: string; isVisible: boolean; eventAccess: boolean };
 
-/**
- * H8: the role hierarchy shared by the roles list and a role's record. Every
- * mutation re-syncs the role in place, so neither screen refetches the tree.
- */
+/** H8 */
 export function useRoles() {
   const { t } = useLocale();
   const [roles, setRoles] = useState<RoleSummary[]>([]);
@@ -43,8 +40,7 @@ export function useRoles() {
     });
   }, []);
 
-  // H8: SSE also echoes our own mutations. Silent refreshes keep the list and
-  // its DndContext mounted; only the initial load shows the spinner.
+  // H8: SSE echoes our own mutations; silent refreshes keep the list and its DndContext mounted.
   const load = useCallback(
     async (opts?: { silent?: boolean; force?: boolean }) => {
       const generation = ++loadGeneration.current;
@@ -73,9 +69,9 @@ export function useRoles() {
     void load();
   }, [load]);
 
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
-    void load({ silent: true, force: true });
-  });
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () =>
+    load({ silent: true, force: true }),
+  );
 
   const applyRole = useCallback((updated: RoleSummary) => {
     setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
@@ -104,7 +100,6 @@ export function useRoles() {
     }
   }
 
-  /** One property from the record panel; the caller reports success with Undo. */
   async function saveDetails(role: RoleSummary, patch: Partial<RoleDetailsPatch>) {
     applyRole(
       await rolesApi.update(role.id, {
@@ -147,9 +142,8 @@ export function useRoles() {
     }
   }
 
-  // H8: the single-user DELETE already carries the authority checks and is
-  // serialized by the role row's lock server-side; one re-read afterwards
-  // picks up the final memberIds whatever the completion order.
+  // H8: each single-user DELETE is authorized and serialized on the role row server-side; one
+  // re-read picks up the final memberIds in any completion order.
   async function removeMembers(roleId: number, userIds: number[]) {
     const results = await Promise.allSettled(
       userIds.map((userId) => rolesApi.removeMember(roleId, userId)),

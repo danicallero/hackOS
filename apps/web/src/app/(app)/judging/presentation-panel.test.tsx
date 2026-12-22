@@ -54,7 +54,7 @@ function render(entry: Partial<QueueEntry>, onEntryAction = vi.fn()) {
   return onEntryAction;
 }
 
-// #926: the timer control follows the shared judging state machine.
+// #926
 it("offers resume for a paused presentation and sends that one action", () => {
   const onEntryAction = render({
     status: "presenting",

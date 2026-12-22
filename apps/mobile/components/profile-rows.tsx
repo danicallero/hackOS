@@ -4,15 +4,12 @@ import { PersonAvatar } from "@/components/person-avatar";
 import { UserAvatar } from "@/components/user-avatar";
 import { MIN_TARGET, space } from "@/theme";
 
-/**
- * H48: people or companies as rows opening their profile. `compact` is the byline under a title.
- */
+/** H48 */
 export function ProfileRows({
   items,
   kind = "person",
   compact = false,
 }: {
-  /** An entry without `href` has no profile to open. */
   items: (Omit<AvatarRowItem, "href"> & Partial<Pick<AvatarRowItem, "href">>)[];
   kind?: "person" | "sponsor";
   compact?: boolean;

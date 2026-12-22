@@ -2,8 +2,8 @@ import { useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { ScrollView, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { transparentDetailHeaderOptions } from "@/components/navigation";
 import { PresenceManagement } from "@/components/presence-management";
-import { transparentDetailHeaderOptions } from "@/lib/navigation";
 import { findPersonById } from "@/lib/scanner-db";
 import { type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -41,9 +41,6 @@ export function PresenceScreen() {
           : undefined
       : undefined;
 
-  // Presence is reachable from several stacks. Keep the native navigation
-  // chrome transparent and title-less in each one, leaving only its back
-  // action visible.
   useLayoutEffect(() => {
     navigation.setOptions(transparentDetailHeaderOptions);
   }, [navigation]);
@@ -87,10 +84,7 @@ export function PresenceScreen() {
         </Text>
       ) : null}
 
-      {/* This subpage always shows the summary + timeline, unlike the
-            compact link on the profile which hides for an unaccredited
-            person with no signals yet — reaching here already implies
-            there's something to look at. */}
+      {/* Unlike the profile's compact link, shown even for an unaccredited person with no signals. */}
       <PresenceManagement
         accredited
         badgeId={personBadgeId}

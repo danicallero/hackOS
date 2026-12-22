@@ -1,9 +1,9 @@
 import { createContext, useContext } from "react";
 import { Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { isIPadAppOnMac } from "@/lib/apple-platform";
-import { useVerticalBarEdge } from "@/lib/fold-region";
 import { navigationSideInsets } from "@/lib/side-region";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
+import { useVerticalBarEdge } from "@/theme/fold-region";
 
 export { useVerticalBarEdge };
 

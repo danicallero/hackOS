@@ -8,8 +8,8 @@ import { z } from "zod";
 import { AccountFields, accountShape, passwordsMatch } from "@/components/auth/account-fields";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthForm } from "@/components/auth/auth-form";
-import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { signIn, signUp } from "@/lib/auth-client";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -26,7 +26,7 @@ type Values = z.infer<ReturnType<typeof signupSchema>>;
 
 type AuthError = { code?: string; status?: number; message?: string };
 
-/** Keep Better Auth details in diagnostics while preserving H1's generic copy. */
+/** H1 */
 function localizedSignUpError(error: AuthError, t: Translate): string {
   const code = error.code?.toUpperCase();
   console.error("[auth:sign-up] request failed", {
@@ -38,7 +38,7 @@ function localizedSignUpError(error: AuthError, t: Translate): string {
   if (code === "INVALID_EMAIL") return t("validEmail");
   if (code === "PASSWORD_TOO_SHORT") return t("atLeastEight");
   if (code === "USER_ALREADY_EXISTS" || code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL") {
-    // Keep duplicate-account responses enumeration-safe (H1).
+    // Enumeration-safe (H1).
     return t("couldNotCreateAccount");
   }
   return t("couldNotCreateAccount");
@@ -48,13 +48,11 @@ function SignUpInner() {
   const router = useRouter();
   const { status, refresh } = useSessionContext();
   const { t, language } = useLocale();
-  // The application (or other same-origin destination) the visitor was
-  // trying to reach — carried through verification so they land back there
-  // instead of the schedule (#188: applicant return-path continuity).
+  // Carried through verification so the applicant lands back there (#188).
   const rawNext = useSearchParams().get("next");
   const next = safeReturnPath(rawNext, "");
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
-  // Kept in memory only, to sign the person in if they choose to verify later.
+  // Memory only, for signing in if they verify later.
   const submittedPassword = useRef("");
   const [continuing, setContinuing] = useState(false);
   const confirmationHeading = useRef<HTMLHeadingElement>(null);
@@ -82,7 +80,6 @@ function SignUpInner() {
     },
   });
 
-  // Already signed in: no reason to show the sign-up form again.
   useEffect(() => {
     if (status === "authenticated") router.replace(next || "/event");
   }, [status, router, next]);
@@ -96,16 +93,14 @@ function SignUpInner() {
   }
 
   async function onSubmit(values: Values) {
-    // Better Auth is enumeration-safe on sign-up (H1): whether or not the email
-    // already exists, we get a generic success and show the same notice.
+    // H1: an existing email also gets the generic success.
     const { error } = await signUp.email({
       email: values.email,
       password: values.password,
       name: values.name,
       surname: values.surname,
       language,
-      // Carried through to the verification email's redirect (#188): the API
-      // decodes this back into `next` on /verify-email.
+      // The API decodes this back into `next` on /verify-email (#188).
       ...(verificationCallbackURL ? { callbackURL: verificationCallbackURL } : {}),
     });
     if (error && error.status !== 200) {
@@ -116,7 +111,6 @@ function SignUpInner() {
     setSubmittedEmail(values.email);
   }
 
-  /** Verify later: sign in unverified and continue into the app, where the banner keeps asking. */
   async function continueUnverified() {
     if (!submittedEmail) return;
     setContinuing(true);
@@ -125,7 +119,7 @@ function SignUpInner() {
         email: submittedEmail,
         password: submittedPassword.current,
       });
-      if (result.error) throw new Error(result.error.message);
+      if (result.error) throw new Error();
       await refresh();
       router.push(next || "/event");
     } catch {
@@ -147,7 +141,7 @@ function SignUpInner() {
           <Button
             type="button"
             variant="link"
-            className="px-0 align-baseline"
+            className="align-baseline"
             disabled={cooldown > 0 || resending}
             onClick={() => void resend()}
             loading={resending}

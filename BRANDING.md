@@ -6,7 +6,7 @@ The HackUDC and GPUL **brand and artwork are not covered by that license**.
 They are the property of GPUL, for and by HackUDC, and may not be used by other
 events or deployments. That includes the HackUDC and GPUL names and logos, the
 hexagon mark, the mascots (Emilia and the avatar set), and the illustrations
-(seagull, cloud, wallet pass and certificate art). A fork or another
+(seagull, wallet pass and certificate art). A fork or another
 event's deployment must replace them with its own before going live.
 
 ## Where the HackUDC brand lives
@@ -14,8 +14,9 @@ event's deployment must replace them with its own before going live.
 | What | Where |
 |---|---|
 | Palette, typefaces | `apps/web/src/styles/theme.css`, `apps/web/public/fonts` |
-| Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, mobile splash/icon assets |
+| Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, the flag of the `ship` drawing in `packages/shared/src/mascot-art.ts`, mobile splash/icon assets |
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
+| Empty-state mascot drawings (web only) | `packages/shared/src/mascot-art.ts` (`EMILIA_ART`), chosen in `apps/web/src/lib/brand-artwork.ts` |
 | Event lockup in the onboarding header | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand/hackudc-lockup.svg` |
 | Event lockup in the mobile onboarding journey | `BRAND_EVENT_LOCKUP` in `apps/mobile/lib/brand-artwork.ts`, `apps/mobile/assets/brand/hackudc-lockup.svg` |
 | Link preview card | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/icons/brand-mark.svg`, `apps/web/public/brand/hackudc-lockup.svg` |
@@ -26,6 +27,6 @@ event's deployment must replace them with its own before going live.
 | Wallet pass, certificate and email art | `apps/api/assets`, `apps/api/src/modules/notifications/templates.ts` |
 
 Not every entry above is configurable yet: the auth and error artwork is
-(`brand-artwork.ts`); the rest are fixed files to be replaced in place until
+(`brand-artwork.ts`, where `null` draws generic art); the rest are fixed files to be replaced in place until
 they move behind the same kind of registry. See
-[docs/DESIGN.md § Branding a deployment](docs/DESIGN.md#branding-a-deployment).
+[docs/design-web.md § Branding a deployment](docs/design-web.md#branding-a-deployment).

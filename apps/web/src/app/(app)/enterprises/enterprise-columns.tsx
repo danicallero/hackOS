@@ -11,9 +11,9 @@ import { PublicationCell } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { type Enterprise, websiteLabel } from "@/lib/enterprises";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
-import { type Enterprise, websiteLabel } from "./shared";
 
 /** The website column leaves below 64 rem, so the rest fits without scrolling. */
 export const ENTERPRISE_TABLE_CLASS = "min-w-[40rem]";
@@ -44,7 +44,7 @@ function EnterpriseAvatar({ enterprise }: { enterprise: Enterprise }) {
   );
 }
 
-/** docs/ui-standard.md §3: read-only cells; a field is changed in the company's record. */
+/** docs/ui-standard.md §3 */
 export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
   return [
     {
@@ -80,7 +80,6 @@ export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
       id: "visibility",
       width: "w-52",
       header: t("colVisibility"),
-      // Visible first, then scheduled by date, then hidden.
       sortValue: (e) => (e.visibility === "visible" ? "0" : `1${e.available_from ?? "~"}`),
       cell: (e) => <PublicationCell visibility={e.visibility} availableFrom={e.available_from} />,
     },
@@ -150,7 +149,7 @@ export function EnterpriseMobileRow({
       title={
         <Link
           href={enterpriseHref(enterprise)}
-          className="focus-visible:ring-ring block truncate rounded-sm outline-none hover:underline focus-visible:ring-2"
+          className="focus-visible:ring-ring block truncate rounded-control outline-none hover:underline focus-visible:ring-2"
         >
           {enterprise.name}
         </Link>

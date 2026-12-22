@@ -83,9 +83,7 @@ export function AuthPasswordField<T extends FieldValues>({
   label: string;
   autoComplete?: "new-password" | "current-password";
   testId?: string;
-  /** Link beside the label, e.g. "Forgot password?". */
   labelAction?: ReactNode;
-  /** The rule to meet, shown until the field has its own error. */
   hint?: ReactNode;
 }) {
   return (
@@ -115,7 +113,6 @@ export function AuthPasswordField<T extends FieldValues>({
   );
 }
 
-/** Name and surname side by side. */
 export function AuthNameFields<T extends FieldValues>({
   control,
   nameKey,
@@ -140,8 +137,7 @@ export function AuthNameFields<T extends FieldValues>({
 }
 
 /**
- * The interface language, which account creation saves as the preference
- * (H7/H10). It is the locale itself, so it is not a form value.
+ * H7/H10: account creation saves the locale itself as the preference, so it is not a form value.
  */
 export function AuthLanguageSelect() {
   const { t, language, setLanguage } = useLocale();

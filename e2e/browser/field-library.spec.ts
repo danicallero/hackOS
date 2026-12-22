@@ -127,7 +127,11 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   await expect(manager.getByRole("textbox", { name: "Rename: Postgres", exact: true })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  const removeQuestion = async () => {
+    await page.getByRole("button", { name: "More options: Technologies", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Remove", exact: true }).click();
+  };
+  await removeQuestion();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("entire library");
   await page.screenshot({
@@ -136,7 +140,7 @@ test("question catalogue supports inline proposals, bulk curation and confirmed 
   });
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Search values", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await removeQuestion();
   await dialog.getByRole("button", { name: "Remove", exact: true }).click();
   await page.getByRole("button", { name: "Save questions", exact: true }).click();
   await expect.poll(() => fields.length).toBe(0);

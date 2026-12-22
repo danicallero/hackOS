@@ -1,7 +1,6 @@
 "use client";
 
-// H53: a person's audit trail, about them (their application, roles, badge,
-// passes, certificates, profile) and by them, in the global log's table.
+// H53
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -56,7 +55,13 @@ export function LogsTab({ userId }: { userId: number }) {
   );
 
   if (!canAudit) {
-    return <EmptyState title={t("auditLogUnavailableTitle")} description={t("needAuditReadCap")} />;
+    return (
+      <EmptyState
+        art="stop"
+        title={t("auditLogUnavailableTitle")}
+        description={t("needAuditReadCap")}
+      />
+    );
   }
 
   const filtered = Boolean(relation || actorQuery.trim());
@@ -106,7 +111,7 @@ export function LogsTab({ userId }: { userId: number }) {
         onRetry={refetch}
         empty={{
           title: t("noAuditEntriesYet"),
-          description: filtered ? t("noEntriesMatchFilters") : undefined,
+          art: "history",
         }}
         filteredEmpty={{
           active: filtered,

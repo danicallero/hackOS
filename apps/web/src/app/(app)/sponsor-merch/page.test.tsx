@@ -22,7 +22,8 @@ vi.mock("@/lib/api", () => {
   };
 });
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }) }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+const viewport = vi.hoisted(() => ({ mobile: false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => viewport.mobile }));
 vi.mock("@/lib/viewed-edition", () => ({ subscribeViewedEdition: () => () => {} }));
 vi.mock("@/components/common/page-header", () => ({
   PageHeader: ({
@@ -48,8 +49,8 @@ let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.resetAllMocks();
-  // Persisted filters/sort/page live in web storage; a leftover value would leak
-  // into the next test's rows.
+  viewport.mobile = false;
+  // Persisted filters live in web storage and would leak into the next test.
   window.sessionStorage.clear();
   vi.mocked(api.get).mockImplementation((async (path: string) =>
     path === "/api/sponsor-pages/merch"
@@ -58,7 +59,7 @@ beforeEach(() => {
         ? { body: { en: "Bring items", es: "", gl: "" } }
         : path.includes("/versions")
           ? {
-              total: 1,
+              total: 2,
               versions: [
                 {
                   id: 11,
@@ -68,6 +69,18 @@ beforeEach(() => {
                   snapshot: { item: "Deleted Tote", location: "totebag", observations: "" },
                   previousSnapshot: null,
                   createdAt: "2026-12-13T10:00:00.000Z",
+                  name: "Pat",
+                  surname: "Rep",
+                  restorable: true,
+                },
+                {
+                  id: 10,
+                  merchId: 7,
+                  enterpriseId: 1,
+                  action: "created",
+                  snapshot: { item: "Deleted Tote", location: "stand", observations: "" },
+                  previousSnapshot: null,
+                  createdAt: "2026-12-12T10:00:00.000Z",
                   name: "Pat",
                   surname: "Rep",
                   restorable: true,
@@ -126,8 +139,7 @@ async function type(target: string, text: string) {
   const field = document.querySelector<HTMLElement>(target)!;
   await act(async () => {
     await user.type(field, text);
-    // Enter hands focus back to the cell on the next frame; a timer, because an
-    // unpainted test page may never run animation frames.
+    // A timer, because an unpainted test page may never run animation frames.
     await new Promise<void>((resolve) => setTimeout(resolve, 20));
   });
 }
@@ -162,15 +174,12 @@ describe("sponsor merchandising page", () => {
     });
     expect(document.querySelector("#merch-draft-item")).toBeNull();
   });
-  it("adds a row in a dialog, never inside the table (docs/ui-standard.md §3)", async () => {
+  it("adds a row using the inline form", async () => {
     await renderPage();
     await click("merchAdd");
-    expect(
-      container.querySelector("table input, table textarea, table [role=combobox]"),
-    ).toBeNull();
     const dialogButton = (label: string) =>
-      [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-        (button) => button.textContent === label,
+      [...document.querySelectorAll<HTMLButtonElement>("tr:has(#merch-draft-item) button")].find(
+        (button) => button.getAttribute("aria-label") === label,
       )!;
     expect(dialogButton("save").disabled).toBe(true);
     await click(dialogButton("cancel"));
@@ -183,14 +192,13 @@ describe("sponsor merchandising page", () => {
       item: "Stickers",
       observations: "",
     });
-    await click("merchAdd");
-    await type("#merch-draft-item", "{Escape}");
-    expect(document.querySelector("#merch-draft-item")).toBeNull();
   });
   it("lists rows grouped in the company order the server sends", async () => {
     twoCompanies();
     await renderPage();
-    const items = [...container.querySelectorAll("table tbody tr td:first-child")];
+    const items = [...container.querySelectorAll("table tbody tr td:first-child")].filter(
+      (cell) => cell.textContent !== "merchAdd",
+    );
     expect(items.map((cell) => cell.textContent)).toEqual(["Mugs", "Pins"]);
   });
   it("shows another company's row without write controls when sharing is enabled", async () => {
@@ -250,11 +258,12 @@ describe("sponsor merchandising page", () => {
       observations: "",
     });
   });
-  it("keeps rows read-only and edits a field in the record's detail", async () => {
+  it("edits a field directly in the row", async () => {
     vi.mocked(api.patch).mockResolvedValue({ item: "Badges" });
     await renderPage();
-    expect(container.querySelector("table [data-slot='editable-cell-trigger']")).toBeNull();
-    await click("Pins");
+    expect(
+      container.querySelector('table [aria-label="editScheduleFieldAria: Pins"]'),
+    ).not.toBeNull();
     await click("editScheduleFieldAria: Pins");
     await type('textarea[aria-label="merchItem"]', "{Control>}a{/Control}Badges{Enter}");
     expect(api.patch).toHaveBeenCalledWith("/api/enterprises/1/merch/4", { item: "Badges" });
@@ -262,7 +271,6 @@ describe("sponsor merchandising page", () => {
   });
   it("does not save an emptied item or an unchanged note", async () => {
     await renderPage();
-    await click("Pins");
     await click("editScheduleFieldAria: Pins");
     await type('textarea[aria-label="merchItem"]', "{Control>}a{/Control}{Backspace}{Enter}");
     await click("editScheduleFieldAria: Box");
@@ -273,7 +281,6 @@ describe("sponsor merchandising page", () => {
   it("keeps the editor open when a save fails", async () => {
     vi.mocked(api.patch).mockRejectedValue(new Error("boom"));
     await renderPage();
-    await click("Pins");
     await click("editScheduleFieldAria: Box");
     await type('textarea[aria-label="merchObservations"]', "es{Enter}");
     expect(document.querySelector('textarea[aria-label="merchObservations"]')).not.toBeNull();
@@ -318,6 +325,7 @@ describe("sponsor merchandising page", () => {
     });
     expect(await document.body.textContent).toContain("Deleted Tote");
     expect(document.body.textContent).toContain("merchHistoryDeleted");
+    expect(document.body.textContent).not.toContain("restoreMerchVersionDesc");
     await act(async () => {
       await user.click(
         [...document.body.querySelectorAll("button")].find((button) =>
@@ -325,13 +333,19 @@ describe("sponsor merchandising page", () => {
         )!,
       );
     });
+    const confirm = document.body.querySelector('section[aria-label="restoreVersionTitle"]')!;
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(confirm.closest('[data-slot="sheet-content"]')).not.toBeNull();
+    expect(document.activeElement?.textContent).toBe("cancel");
+    expect(confirm.textContent).toContain("restoreMerchVersionDesc");
+    const otherRestores = [...document.body.querySelectorAll("button")].filter((button) =>
+      button.textContent?.startsWith("restore "),
+    );
+    expect(otherRestores.length).toBeGreaterThan(0);
+    expect(otherRestores.every((button) => button.disabled)).toBe(true);
     await act(async () => {
       await user.click(
-        [
-          ...document.body
-            .querySelector('[data-slot="alert-dialog-content"]')!
-            .querySelectorAll("button"),
-        ].find((button) => button.textContent === "restore")!,
+        [...confirm.querySelectorAll("button")].find((button) => button.textContent === "restore")!,
       );
     });
     expect(api.post).toHaveBeenCalledWith(
@@ -344,6 +358,29 @@ describe("sponsor merchandising page", () => {
     const reads = vi.mocked(api.get).mock.calls.map(([path]) => String(path));
     expect(reads.filter((path) => path === "/api/sponsor-merch")).toHaveLength(2);
   });
+  it("cancels a restore with Escape and keeps the history panel open (H74)", async () => {
+    await renderPage();
+    const user = userEvent.setup();
+    await act(async () => {
+      await user.click(container.querySelector('button[aria-label="versionHistory"]')!);
+    });
+    const restoreButton = () =>
+      [...document.body.querySelectorAll("button")].find((button) =>
+        button.textContent?.startsWith("restore "),
+      )!;
+    await act(async () => {
+      await user.click(restoreButton());
+    });
+    const confirm = () => document.body.querySelector('section[aria-label="restoreVersionTitle"]');
+    expect(confirm()).not.toBeNull();
+    await act(async () => {
+      await user.keyboard("{Escape}");
+    });
+    expect(confirm()).toBeNull();
+    expect(document.body.querySelector('[data-slot="sheet-content"]')).not.toBeNull();
+    expect(document.activeElement).toBe(restoreButton());
+    expect(api.post).not.toHaveBeenCalled();
+  });
   it("reloads the history each time the panel is opened (H74)", async () => {
     await renderPage();
     const reads = () =>
@@ -354,6 +391,22 @@ describe("sponsor merchandising page", () => {
     });
     await click("versionHistory");
     expect(reads()).toBe(2);
+  });
+  it("frames the record panel's choices as full-width fields, never a chip beside a chevron (H72)", async () => {
+    twoCompanies();
+    viewport.mobile = true;
+    await renderPage();
+    await click(buttons().find((button) => button.textContent === "PinsAcme")!);
+    const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+    const triggers = [...sheet.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')];
+    expect(triggers).toHaveLength(2);
+    for (const trigger of triggers) {
+      expect(trigger.classList).toContain("w-full");
+      expect(trigger.classList).not.toContain("w-fit");
+      expect(trigger.classList).not.toContain("border-0");
+    }
+    expect(triggers[1].textContent).toBe("merchStand");
+    expect(triggers[1].querySelector(".rounded-full")).toBeNull();
   });
   it("offers retry for a transient load error", async () => {
     const { ApiError } = await import("@/lib/api");

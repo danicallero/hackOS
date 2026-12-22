@@ -31,7 +31,7 @@ export function HomeOverview({
   const { t } = useLocale();
   const phase = useEventPhase(event);
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       {phase.kind !== "none" && (
         <section className="flex items-start gap-4 py-2" aria-label={phase.label}>
           <ClockCountdownIcon
@@ -42,7 +42,7 @@ export function HomeOverview({
             <EventPhaseDisplay
               phase={phase}
               labelClassName="type-section-title"
-              className="mt-4 block font-mono text-4xl font-semibold tabular-nums sm:text-6xl"
+              className="mt-4 block font-mono text-4xl font-semibold tabular-nums [word-spacing:-0.3em] sm:text-6xl"
             />
           </div>
         </section>
@@ -53,7 +53,7 @@ export function HomeOverview({
             {screenAnnouncements.map((item) => (
               <article
                 key={item.id}
-                className="border-primary/30 bg-primary/5 rounded-lg border px-4 py-3"
+                className="border-primary/30 bg-primary/5 rounded-surface border px-4 py-3"
               >
                 <h3 className="type-subheading">{item.title}</h3>
                 <p className="mt-1 whitespace-pre-wrap text-pretty text-sm text-muted-foreground">
@@ -64,24 +64,26 @@ export function HomeOverview({
           </div>
         </PageSection>
       )}
-      <PageSection prominent title={t("challengesAndPrizes")}>
-        {challenges.length ? (
-          <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {challenges.map((challenge) => (
-              <ChallengeCard key={challenge.id} challenge={challenge} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState inline title={t("challengesPending")} />
-        )}
-      </PageSection>
-      <PageSection prominent title={t("sponsors")}>
-        {sponsors.length ? (
-          <SponsorGrid sponsors={sponsors} />
-        ) : (
-          <EmptyState inline title={t("sponsorsPending")} />
-        )}
-      </PageSection>
+      <div className="grid items-start gap-(--page-section-gap) 2xl:grid-cols-2">
+        <PageSection prominent title={t("challengesAndPrizes")}>
+          {challenges.length ? (
+            <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-2">
+              {challenges.map((challenge) => (
+                <ChallengeCard key={challenge.id} challenge={challenge} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState art="challenges" inline title={t("challengesPending")} />
+          )}
+        </PageSection>
+        <PageSection prominent title={t("sponsors")}>
+          {sponsors.length ? (
+            <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-2" />
+          ) : (
+            <EmptyState art="shop" inline title={t("sponsorsPending")} />
+          )}
+        </PageSection>
+      </div>
       {collaborators.length > 0 && (
         <PageSection prominent title={t("collaborators")}>
           <SponsorGrid sponsors={collaborators} />

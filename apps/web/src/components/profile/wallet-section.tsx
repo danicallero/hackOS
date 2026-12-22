@@ -3,30 +3,23 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { IdentificationCardIcon } from "@phosphor-icons/react/dist/csr/IdentificationCard";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
-import { Spinner } from "@/components/common/spinner";
 import { WalletButtons, type WalletPurpose } from "@/components/common/wallet-buttons";
+import { Spinner } from "@/components/ui/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 
-/**
- * H28: the Wallet lives in the profile, as in the mobile Account tab. Ticket
- * and badge sit side by side, each a bounded pass with its own Wallet buttons.
- */
+/** H28 */
 export function WalletSection() {
   const { t } = useLocale();
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());
 
   if (ticket.error && !ticket.data) {
     return (
-      <ContextualError
-        message={apiErrorText(ticket.error, t, t("couldNotLoadYourApplications"))}
-        onRetry={ticket.reload}
-      />
+      <LoadFailure title={t("couldNotLoadQrCodes")} error={ticket.error} onRetry={ticket.reload} />
     );
   }
   if (!ticket.data) {
@@ -79,7 +72,9 @@ function Pass({
         </>
       ) : (
         <EmptyState
-          className="py-8"
+          inline
+          art={purpose === "ticket" ? "ticket" : "scanNfc"}
+          className="flex-1"
           title={purpose === "ticket" ? t("ticketNotReadyTitle") : t("badgeNotReadyTitle")}
           description={purpose === "ticket" ? t("noTicketYet") : t("noBadgeYet")}
         />

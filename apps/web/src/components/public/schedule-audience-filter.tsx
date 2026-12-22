@@ -5,15 +5,9 @@ import type { Translate } from "@/lib/i18n";
 import type { PublicScheduleItem, ScheduleAudience } from "@/lib/logistics";
 
 /**
- * The general schedule viewer's own audience filter (H59 follow-up), distinct
- * from the Manage Schedule table's `ScheduleFilterMenu` (schedule/
- * schedule-dialogs.tsx), which filters an *editor's* view while managing
- * every item including drafts. This one narrows what a viewer already
- * received from /api/public/activities — the API only ever sends items a
- * caller is entitled to see and strips role tags the caller doesn't hold, so
- * the segments worth offering are what is present across the items: "everyone"
- * for items without audience, plus each named role. A role the viewer cannot
- * name (no role list without schedule access) is not offered.
+ * H59 follow-up. The API only sends items the caller may see and strips role tags they do not hold,
+ * so options come from the items. A role the viewer cannot name (no role list without schedule
+ * access) is not offered.
  */
 export type ViewerScheduleSegment = "everyone" | ScheduleAudience;
 
@@ -21,7 +15,6 @@ function itemScheduleSegments(item: PublicScheduleItem): ViewerScheduleSegment[]
   return item.audiences && item.audiences.length > 0 ? item.audiences : ["everyone"];
 }
 
-/** Distinct segments across `items` with a displayable name, in a stable display order. */
 export function deriveViewerScheduleSegments(
   items: readonly PublicScheduleItem[],
   roleNames: ReadonlyMap<number, string>,

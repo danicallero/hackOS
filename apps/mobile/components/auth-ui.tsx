@@ -51,7 +51,6 @@ import { colors, radius, space, type } from "@/theme";
  */
 const formColumn = { alignSelf: "center", maxWidth: 440, width: "100%" } as const;
 
-/** Fits the sign-in footer: the account note, the legal links and the version. */
 const FLOW_FOOTER_HEIGHT = 120;
 
 function AuthFooter({ children }: { children?: ReactNode }) {
@@ -63,10 +62,7 @@ function authGutters(extra: { left: number; right: number }) {
   return { paddingLeft: 24 + extra.left, paddingRight: 24 + extra.right };
 }
 
-/**
- * A form screen scrolls (`scrollable`), so the keyboard can never cover its button, and only
- * moves when the focused field would be hidden. A state screen is fixed and centered.
- */
+/** Scrollable forms keep the keyboard from covering the button. */
 export function AuthScreen({
   children,
   footer,
@@ -79,11 +75,9 @@ export function AuthScreen({
   children: ReactNode;
   footer?: ReactNode;
   scrollable?: boolean;
-  /** H4: the signed-out flow sits on the same dark wash as the activity editor. */
+  /** H4. */
   backdrop?: boolean;
-  /** Floats over a backdrop screen, outside what scrolls. */
   toast?: ReactNode;
-  /** The side this screen slides in from and out to. */
   from?: "left" | "right";
   /** Dragging the content to the right goes back, as in any iOS push. */
   onSwipeBack?: () => void;
@@ -153,7 +147,6 @@ export function AuthScreen({
   );
 }
 
-/** The content of one signed-out screen, which slides over the layout's still backdrop. */
 function AuthStage({
   children,
   from,
@@ -308,7 +301,6 @@ export function AuthHeader({
   );
 }
 
-/** The card the fields of one form share, ruled between rows. */
 /** Each new rejection shakes what it is applied to, like a wrong passcode, with an error haptic. */
 export function useRejectionShake(rejections: number) {
   const reducedMotion = useReducedMotion();
@@ -334,7 +326,6 @@ export function AuthFieldGroup({
   rejections = 0,
 }: {
   children: ReactNode;
-  /** Each new rejection shakes the card, like a wrong passcode. */
   rejections?: number;
 }) {
   const shake = useRejectionShake(rejections);
@@ -533,7 +524,6 @@ export function AuthButton({
   onPress: () => void;
   disabled?: boolean;
   busy?: boolean;
-  /** An action that cannot be undone: red text on the light pill. */
   destructive?: boolean;
   testID?: string;
 }) {
@@ -572,7 +562,6 @@ export function AuthButton({
   );
 }
 
-/** A quiet text action of the signed-out flow. */
 export function AuthLink({
   label,
   onPress,

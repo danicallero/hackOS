@@ -25,16 +25,13 @@ import { PeopleTab } from "./views/people-tab";
 import { ScanPeopleView } from "./views/scan-people";
 import { queryLoadError } from "./views/shared";
 
-/**
- * People: one list, several views (object-first IA, H8). Each view is gated by
- * its own capabilities; a caller lands on the first view they may open.
- */
+/** Each view is gated by its own capabilities (H8). */
 export default function PeoplePage() {
   const { t } = useLocale();
   const { canAny } = useSessionContext();
   const requested = useSearchParams().get("view");
   const views = allowedViews(PEOPLE_VIEWS, canAny);
-  const current = resolveView(views, requested);
+  const current = resolveView(views, requested === "accreditation" ? "all" : requested);
   if (!current) return <AccessDenied ask={t("workspacePeople")} />;
   const nav = <ObjectViewsNav views={PEOPLE_VIEWS} current={current.id} label={t("peopleViews")} />;
   return <PeopleView key={current.id} view={current.id} nav={nav} />;
@@ -42,19 +39,25 @@ export default function PeoplePage() {
 
 function PeopleView({ view, nav }: { view: PeopleViewId; nav: React.ReactNode }) {
   const canReadUsers = useCan(CAPABILITIES.USERS_READ);
+  const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
+  const canPresence = useCan(CAPABILITIES.PRESENCE_SCAN);
+  const canStatistics = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canInvite = useCan(CAPABILITIES.INVITES_MANAGE);
   const canManageSponsors = useCan(CAPABILITIES.SPONSORS_MANAGE);
   switch (view) {
     case "all":
-      return canReadUsers ? <AllPeopleView nav={nav} /> : <ScanPeopleView nav={nav} />;
-    case "accreditation":
-      return (
-        <ViewFrame nav={nav}>
-          <PeopleTab />
-        </ViewFrame>
-      );
+      if (canReadUsers) return <AllPeopleView nav={nav} />;
+      if (canAccredit || canPresence || canStatistics)
+        return (
+          <ViewFrame nav={nav}>
+            <PeopleTab />
+          </ViewFrame>
+        );
+      return <ScanPeopleView nav={nav} />;
     case "presence":
       return <PresenceView nav={nav} />;
+    case "hours":
+      return <HoursView nav={nav} />;
     case "certificates":
       return (
         <ViewFrame nav={nav} actions={<CertificatesGear />}>
@@ -93,7 +96,7 @@ function ViewFrame({
   children: React.ReactNode;
 }) {
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <div className="flex flex-col gap-(--page-section-gap)">
         <PeopleHeader nav={nav} actions={actions} />
         {children}
@@ -104,27 +107,35 @@ function ViewFrame({
 
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
 
-/** Who is inside, what needs a repair, and each person's hours (H24). */
+/** H24 */
 function PresenceView({ nav }: { nav: React.ReactNode }) {
+  return (
+    <ViewFrame nav={nav} actions={<PresenceExport />}>
+      <OverviewTab />
+    </ViewFrame>
+  );
+}
+
+/** H24 */
+function HoursView({ nav }: { nav: React.ReactNode }) {
   const { t } = useLocale();
-  const canScanDoor = useCan(CAPABILITIES.PRESENCE_SCAN);
-  const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   const hours = useLiveQuery<PresenceHours[]>(
     logisticsApi.presenceHours,
     REALTIME_SCOPES.LOGISTICS,
     PRESENCE_EVENTS,
-    { enabled: canScanDoor, debounceMs: 400, resourceKey: ["logistics", "presence", "hours"] },
+    { debounceMs: 400, resourceKey: ["logistics", "presence", "hours"] },
   );
   return (
-    <ViewFrame nav={nav} actions={canStats ? <PresenceExportPanel /> : undefined}>
-      <OverviewTab />
-      {canScanDoor && (
-        <HoursTab
-          hours={hours.data ?? []}
-          loading={hours.loading}
-          hoursError={queryLoadError(hours.error, t, t("couldNotLoadStatistics"), hours.refetch)}
-        />
-      )}
+    <ViewFrame nav={nav} actions={<PresenceExport />}>
+      <HoursTab
+        hours={hours.data ?? []}
+        loading={hours.loading}
+        hoursError={queryLoadError(hours.error, t("couldNotLoadStatistics"), hours.refetch)}
+      />
     </ViewFrame>
   );
+}
+
+function PresenceExport() {
+  return useCan(CAPABILITIES.LOGISTICS_STATS) ? <PresenceExportPanel /> : null;
 }

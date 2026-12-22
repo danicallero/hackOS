@@ -8,7 +8,7 @@ import { notify } from "../../src/modules/notifications/service.js";
 import { asUser, buildTestApp, createUser, createUserWithCapabilities } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/** H51 preference API, in-app inbox API, and the H53 audit surface. */
+/** H51, H53 */
 
 let app: App;
 
@@ -67,7 +67,6 @@ describe("notification preferences (H51)", () => {
       { category: "announcements", channel: "email", enabled: false },
     ]);
 
-    // flip it back — upsert, not duplicate
     const flip = await app.inject({
       method: "PUT",
       url: "/api/me/notification-preferences",
@@ -196,7 +195,6 @@ describe("in-app inbox (H50/H51)", () => {
     expect(page.statusCode).toBe(200);
     expect(page.json().total).toBe(3);
     expect(page.json().items).toHaveLength(2);
-    // newest first
     expect(page.json().items[0].payload.subject).toBe("n2");
 
     const firstId = page.json().items[0].id;
@@ -216,7 +214,7 @@ describe("in-app inbox (H50/H51)", () => {
     expect(unread.json().total).toBe(2);
     expect(unread.json().items.every((i: { id: number }) => i.id !== firstId)).toBe(true);
 
-    // marking read twice keeps the original timestamp (COALESCE)
+    // The original timestamp is kept.
     const again = await app.inject({
       method: "POST",
       url: `/api/me/notifications/${firstId}/read`,
@@ -224,7 +222,7 @@ describe("in-app inbox (H50/H51)", () => {
     });
     expect(again.json().read_at).toBe(read.json().read_at);
 
-    // H51: marking unread clears the marker and returns it to the unread list
+    // H51
     const markUnread = await app.inject({
       method: "POST",
       url: `/api/me/notifications/${firstId}/unread`,
@@ -312,7 +310,6 @@ describe("in-app inbox (H50/H51)", () => {
     });
     expect(list.json().total).toBe(0);
 
-    // deleting again 404s — already gone
     const again = await app.inject({
       method: "DELETE",
       url: `/api/me/notifications/${id}`,
@@ -506,9 +503,7 @@ describe("audit surface (H53)", () => {
     const readerId = await createUserWithCapabilities([CAPABILITIES.AUDIT_READ]);
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
 
-    // The announcement-create audit() call (routes/announcements.ts) never
-    // passes ip/userAgent explicitly — this exercises the onRequest hook
-    // (plugins/request-context.ts) populating them automatically.
+    // Covers the onRequest hook filling ip/userAgent: the announcement route passes neither.
     const create = await app.inject({
       method: "POST",
       url: "/api/announcements",

@@ -16,7 +16,7 @@ import {
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
-/** Each transition leaves only from the states the plan names (H29-H35, H37). */
+/** H29-H35, H37 */
 
 const getApp = useTestApp();
 let app: App;

@@ -1,8 +1,7 @@
-// A person's university is the library answer on their newest application
-// response that has a `university` field; the profile carries no copy of it
-// (H12). Interpolate the scalar subquery wherever a university id is needed.
+// The profile carries no copy of the university: it is the library answer on the
+// newest response with a `university` field (H12).
 
-/** SQL scalar subquery: university id for the user whose id is `userIdSql` (e.g. "u.id"). */
+/** `userIdSql` is a SQL expression, e.g. "u.id". */
 export function userUniversityIdSql(userIdSql: string): string {
   return `(SELECT a.id FROM (
       SELECT CASE WHEN r.responses ->> (f.field ->> 'key') ~ '^[0-9]{1,9}$'

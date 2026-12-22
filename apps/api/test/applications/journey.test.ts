@@ -12,10 +12,8 @@ import {
 import { getResponse, latestConfirmationToken, sampleTemplate } from "./fixtures.js";
 
 /**
- * H11-H15 end to end through the HTTP API and the database, with no fixtures
- * touching application tables: one form with a single place goes from
- * creation to a full waitlist and back to a confirmed ticket. State-by-state
- * rules live in state-machine.test.ts; this proves the transitions compose.
+ * H11-H15 end to end with no fixtures touching application tables, to prove the transitions compose.
+ * State-by-state rules live in state-machine.test.ts.
  */
 
 const getApp = useTestApp();
@@ -46,8 +44,7 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     });
     expect(created.statusCode).toBe(201);
     const appId = created.json().id as number;
-    // The one setup shortcut: granting a role through the API needs a manager
-    // outranking it (covered in crud.test.ts); the ticket below needs the grant.
+    // Granting through the API needs an outranking manager (covered in crud.test.ts).
     await pool.query(
       `INSERT INTO application_grants_roles (application_id, role_id) VALUES ($1, $2)`,
       [appId, await createRole([], { name: "Participant", isSeeded: true })],
@@ -87,7 +84,6 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
         )
       ).rows.map((row) => row.template as string);
 
-    // Two applicants apply while places are still open; both wait in review.
     const first = await createUser({ emailVerified: true });
     const second = await createUser({ emailVerified: true });
     const late = await createUser({ emailVerified: true });
@@ -96,7 +92,6 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     const firstId = await responseOf(first);
     const secondId = await responseOf(second);
 
-    // The only place goes to the first; the second cannot also be accepted.
     expect(
       (await call(decider, "POST", `/api/responses/${firstId}/decide`, { decision: "accepted" }))
         .statusCode,
@@ -107,8 +102,7 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     expect(full.statusCode).toBe(409);
     expect(full.json().error.details.code).toBe("capacity_full");
 
-    // Staff switch the form to a waitlist: a new applicant must acknowledge
-    // it, then lands on the waitlist (not an unsent decision) and is told.
+    // H11
     expect(
       (await call(manager, "PATCH", `/api/applications/${appId}`, { waitlist_enabled: true }))
         .statusCode,
@@ -123,8 +117,7 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     expect(await seenByApplicant(late)).toBe("waitlist");
     expect(await emailsTo(late)).toEqual(["application.waitlisted"]);
 
-    // Staff also put the second applicant on the waitlist: unsent, so the
-    // applicant still sees "review" and nothing is emailed until the send.
+    // H13/H14: unsent until staff send.
     expect((await call(decider, "POST", `/api/responses/${secondId}/waitlist`)).statusCode).toBe(
       200,
     );
@@ -142,7 +135,6 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     expect((await getResponse(secondId)).status).toBe("waitlist");
     expect(await emailsTo(second)).toEqual(["application.waitlisted"]);
 
-    // The place holder gives it up; the earliest waitlisted applicant is promoted.
     expect((await call(first, "POST", `/api/me/responses/${firstId}/decline`)).statusCode).toBe(
       200,
     );
@@ -155,8 +147,6 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     );
     expect(await emailsTo(late)).toEqual(["application.waitlisted", "application.decision"]);
 
-    // The place is taken again: neither the other waitlisted applicant nor the
-    // one who declined can be accepted until it frees up.
     expect(
       (await call(decider, "POST", `/api/responses/${secondId}/decide`, { decision: "accepted" }))
         .statusCode,
@@ -165,7 +155,6 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
       409,
     );
 
-    // The promoted applicant confirms from the emailed link and gets the ticket.
     const confirmed = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
@@ -181,7 +170,6 @@ describe("one place, a waitlist and a freed place (H11-H15)", () => {
     expect(tickets.rows[0].n).toBe(1);
     expect(await seenByApplicant(late)).toBe("confirmed");
 
-    // Statistics see every stage the form went through.
     const stats = await call(decider, "POST", "/api/statistics/query", {
       scopes: [`application:${appId}`],
       panel_keys: ["overview"],

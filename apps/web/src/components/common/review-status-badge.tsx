@@ -1,18 +1,12 @@
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * Canonical evaluation status display across judging, project and review
- * workspaces (H36, H46). Drafts intentionally use info so the state reads
- * consistently on editing and read/correction surfaces.
- */
+/** H36, H46: drafts use info so the state reads the same on editing and correction surfaces. */
 export function ReviewStatusBadge({
   status,
   score,
 }: {
-  /** null renders "not started". */
   status: "draft" | "submitted" | null;
-  /** Shown inline when status is "submitted"; ignored otherwise. */
   score?: number | null;
 }) {
   const { t } = useLocale();

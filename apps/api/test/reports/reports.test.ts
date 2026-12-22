@@ -13,7 +13,7 @@ import {
 } from "../helpers.js";
 import { admitParticipant, setHackingWindow } from "../projects/fixtures.js";
 
-/** H18: attendees report user-generated content; organizers close the reports. */
+/** H18 */
 
 let app: App;
 let owner: number;
@@ -40,7 +40,6 @@ beforeEach(async () => {
       payload: { name: "Reported project" },
     })
   ).json().id;
-  // Drafts are readable by every attendee.
   await pool.query(`UPDATE event_config SET project_draft_visibility='attendees'`);
 });
 
@@ -132,8 +131,7 @@ describe("filing a report", () => {
     let responses: Awaited<ReturnType<typeof report>>[] = [];
     try {
       await gate.query("BEGIN");
-      // Block inserts until both requests are waiting in Postgres. Without
-      // serialization both requests reach the insert with the same count.
+      // Without serialization both requests reach the insert with the same count.
       await gate.query("LOCK TABLE content_reports IN SHARE MODE");
       const pending = Promise.all(
         pendingTargets.map((userId) => report(reporter, { userId, reason: "spam" })),

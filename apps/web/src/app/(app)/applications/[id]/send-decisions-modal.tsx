@@ -1,6 +1,6 @@
 "use client";
 
-// Batch send decisions (H14).
+// H14
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
@@ -54,8 +54,7 @@ export function SendDecisionsModal({
   async function send() {
     setBusy(true);
     try {
-      // POST /api/applications/:id/send-decisions (APPLICATIONS_DECIDE) — sends
-      // selected internal decisions in this wave (H14).
+      // H14
       const { sent, tokens } = await api.post<{
         sent: number;
         tokens: Array<{ responseId: number; token: string | null }>;
@@ -81,7 +80,7 @@ export function SendDecisionsModal({
       changeOpen(false);
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotSendDecisions")), t("sendDecisions"));
-      // Rows before the failure were already sent; show the real state.
+      // Rows before the failure were already sent.
       await onSent();
     } finally {
       setBusy(false);

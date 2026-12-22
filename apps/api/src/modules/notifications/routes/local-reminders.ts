@@ -3,16 +3,14 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../../db/pool.js";
 import { requireAuth } from "../../../lib/capabilities.js";
-import { NotFoundError } from "../../../lib/errors.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { NotFoundError } from "../../../runtime/errors.js";
 import { readNotificationAutomationSettings } from "../automation-settings.js";
 import { localRemindersBodySchema } from "../schemas.js";
 
 /**
- * H51/H59: phones schedule activity reminders themselves (also offline) from
- * the schedule, the person's opt-ins and these event-level settings. The
- * server keeps sending the push as a fallback to any device that has not
- * reported covering the item (see schedule-reminders.ts).
+ * H51/H59: phones schedule reminders themselves (also offline); the server push stays as fallback for
+ * any device that has not reported covering the item.
  */
 export function registerLocalReminderRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();

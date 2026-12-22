@@ -24,7 +24,7 @@ test.afterAll(async () => {
   );
 });
 
-// H20/H54: the export remains available beside project creation.
+// H20/H54
 for (const canExport of [true, false]) {
   test(`project creation preserves the export action (export permission: ${canExport})`, async ({
     page,
@@ -69,8 +69,7 @@ for (const canExport of [true, false]) {
         });
       if (path === "/api/exports/projects.csv") {
         exportRequests += 1;
-        // H54: use a real attachment response; WebKit does not emit a download
-        // event for this intercepted navigation when the body is fulfilled inline.
+        // H54: WebKit emits no download event for an intercepted body fulfilled inline.
         return route.continue({ url: downloadUrl });
       }
       return route.fulfill({ json: { items: [], unreadCount: 0 } });
@@ -80,8 +79,10 @@ for (const canExport of [true, false]) {
     await expect(
       page.getByRole("link", { name: "Neural Beans" }).locator("visible=true").first(),
     ).toBeVisible();
-    const exportLink = page.getByRole("link", { name: "Export CSV" });
+    const exportMenu = page.getByRole("button", { name: "Export", exact: true });
+    const exportLink = page.getByRole("menuitem", { name: "Projects (CSV)" });
     if (canExport) {
+      await exportMenu.click();
       await expect(exportLink).toBeVisible();
       await expect(exportLink).toHaveAttribute("href", /\/api\/exports\/projects\.csv$/);
       await mkdir("artifacts/project-export", { recursive: true });
@@ -89,9 +90,8 @@ for (const canExport of [true, false]) {
         path: `artifacts/project-export/actions-${info.project.name}.png`,
         fullPage: true,
       });
-      // WebKit on Linux (the CI runner) never emits Playwright's download event
-      // for this intercepted attachment navigation, even with a real attachment
-      // response, so there the click is verified by the export request it sends.
+      // WebKit on Linux (CI) emits no download event for this intercepted navigation even with a
+      // real attachment, so the export request is asserted instead.
       if (info.project.name === "webkit" && process.platform === "linux") {
         await exportLink.click();
         await expect.poll(() => exportRequests).toBe(1);
@@ -106,7 +106,7 @@ for (const canExport of [true, false]) {
         expect(exportRequests).toBe(1);
       }
     } else {
-      await expect(exportLink).toHaveCount(0);
+      await expect(exportMenu).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

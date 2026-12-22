@@ -2,7 +2,7 @@ import { createContext, createElement, type ReactNode, useContext, useMemo } fro
 import { Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSideRegion } from "@/lib/side-region";
-import { TABLET_TAB_BAR_MIN_WIDTH } from "@/lib/window-size";
+import { TABLET_TAB_BAR_MIN_WIDTH } from "@/theme/window-size";
 
 /** Visual height occupied by the floating tab bar, including its safe-area gap. */
 export const ROUTER_TAB_BAR_HEIGHT = 64;
@@ -13,11 +13,9 @@ const ROUTER_TAB_BAR_TABLET_BREAKPOINT = TABLET_TAB_BAR_MIN_WIDTH;
 const ROUTER_TAB_BAR_TABLET_DIRECT_TABS = 6;
 
 export interface RouterTabBarInsets {
-  /** The platform's bottom safe-area inset (home indicator/navigation bar). */
   safeAreaBottom: number;
   /** Space between the bottom of the screen and the tab surface. */
   tabBarBottomPadding: number;
-  /** Height of the tab surface itself. */
   tabBarHeight: number;
   /** Vertical padding inside the bar's outer safe-area wrapper. */
   tabBarVerticalPadding: number;
@@ -43,12 +41,10 @@ export function routerTabBarVerticalPaddingForWidth(width: number): number {
     : ROUTER_TAB_BAR_VERTICAL_PADDING;
 }
 
-/** Number of direct cells available before an overflow circle is needed. */
 export function routerTabBarDirectTabsForWidth(width: number): number {
   return width >= ROUTER_TAB_BAR_TABLET_BREAKPOINT ? ROUTER_TAB_BAR_TABLET_DIRECT_TABS : 4;
 }
 
-/** Direct-cell budget when no overflow circle is rendered. */
 export function routerTabBarMaxTabsWithoutOverflowForWidth(width: number): number {
   return width >= ROUTER_TAB_BAR_TABLET_BREAKPOINT ? ROUTER_TAB_BAR_TABLET_DIRECT_TABS : 5;
 }
@@ -110,7 +106,6 @@ export function routerTabBarInsets(
 
 const RouterTabBarInsetsContext = createContext<RouterTabBarInsets | null>(null);
 
-/** Provides the custom tab bar's geometry to every route rendered in its TabSlot. */
 export function RouterTabBarInsetsProvider({ children }: { children: ReactNode }) {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -135,7 +130,6 @@ export function useRouterTabBarInsets(): RouterTabBarInsets {
   return context ?? routerTabBarInsets(bottom, width, vertical);
 }
 
-/** Bottom content clearance needed for a scroll view beneath the custom bar. */
 export function useRouterTabBarBottomInset(): number {
   const tabBar = useContext(RouterTabBarInsetsContext);
   const { bottom } = useSafeAreaInsets();

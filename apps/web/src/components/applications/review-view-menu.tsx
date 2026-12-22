@@ -25,7 +25,6 @@ interface ReviewViewGroup {
   fields: TemplateField[];
 }
 
-/** Hidden answer keys: the reviewer's own choice when set, else the form's standard view. */
 export function useReviewView(applicationId: number, standardHidden: string[]) {
   const storageKey = `review-view:${applicationId}`;
   const [personal, setPersonal] = useState<string[] | null>(null);
@@ -45,7 +44,7 @@ export function useReviewView(applicationId: number, standardHidden: string[]) {
         if (next) window.localStorage.setItem(storageKey, JSON.stringify(next));
         else window.localStorage.removeItem(storageKey);
       } catch {
-        // storage unavailable: the choice just won't persist
+        // Blocked storage throws; the choice then holds for this visit only.
       }
     },
     [storageKey],
@@ -68,7 +67,7 @@ export function ReviewViewMenu({
   customized: boolean;
   lang: Language;
   disabled?: boolean;
-  /** Replaces this reviewer's hidden set; null returns to the standard view. */
+  /** Null returns to the standard view. */
   onChange: (next: string[] | null) => void;
   /** Present only for reviewers who may change the form's standard view. */
   onSaveStandard?: (hidden: string[]) => void;
