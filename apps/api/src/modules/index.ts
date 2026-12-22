@@ -27,6 +27,8 @@ import { registerRsvpsModule } from "./rsvps/index.js";
 import { registerSponsorsModule } from "./sponsors/index.js";
 import { registerStatisticsModule } from "./statistics/index.js";
 import { registerTelemetryModule } from "./telemetry/index.js";
+import { registerTranslationReviewModule } from "./translation-review/index.js";
+import { registerTranslationsModule } from "./translations/index.js";
 import { registerWalletModule } from "./wallet/index.js";
 
 /** Keep the list alphabetical to limit merge conflicts. */
@@ -60,5 +62,7 @@ export async function registerModules(app: FastifyInstance): Promise<void> {
   await registerSponsorsModule(app); // H43-H45
   await registerStatisticsModule(app); // H27
   registerTelemetryModule(app); // H38, H41-H42, #544
+  registerTranslationReviewModule(app); // H50
+  registerTranslationsModule(app); // H50
   await registerWalletModule(app);
 }

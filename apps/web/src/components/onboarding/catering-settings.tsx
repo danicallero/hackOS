@@ -7,15 +7,15 @@ import { EmptyState } from "@/components/common/empty-state";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldError } from "@/components/ui/field-error";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { useRsvpSettings } from "@/hooks/use-rsvp-settings";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
-import { LANGS, languageName, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
+import { EMPTY_I18N } from "@/lib/i18n-text";
 import {
   draftToBody,
   type RsvpSettings,
@@ -146,19 +146,19 @@ function SettingsForm({
               </div>
             </div>
 
-            <LocalizedFields
-              baseId={baseId}
+            <MultilingualInput
+              id={`${baseId}-name`}
               label={t("rsvpName")}
-              values={draft.nameI18n}
+              value={{ ...EMPTY_I18N, ...draft.nameI18n }}
               placeholder={settings.defaults.name}
               onChange={(nameI18n) => patch({ nameI18n })}
             />
-            <LocalizedFields
-              baseId={`${baseId}-d`}
+            <MultilingualInput
+              id={`${baseId}-description`}
               label={t("rsvpDescription")}
-              values={draft.descriptionI18n}
+              textarea
+              value={{ ...EMPTY_I18N, ...draft.descriptionI18n }}
               placeholder={settings.defaults.description ?? ""}
-              multiline
               onChange={(descriptionI18n) => patch({ descriptionI18n })}
             />
           </CollapsibleContent>
@@ -167,41 +167,6 @@ function SettingsForm({
 
       {settings.counts && <RsvpCounts counts={settings.counts} />}
     </div>
-  );
-}
-
-function LocalizedFields({
-  baseId,
-  label,
-  values,
-  placeholder,
-  multiline = false,
-  onChange,
-}: {
-  baseId: string;
-  label: string;
-  values: Record<string, string>;
-  placeholder: string;
-  multiline?: boolean;
-  onChange: (values: Record<string, string>) => void;
-}) {
-  const Field = multiline ? Textarea : Input;
-  return (
-    <fieldset className="space-y-2">
-      <legend className="type-label">{label}</legend>
-      <div className="grid items-start gap-2 sm:grid-cols-3">
-        {LANGS.map((lang) => (
-          <Field
-            key={lang}
-            id={`${baseId}-${lang}`}
-            aria-label={`${label} (${languageName(lang)})`}
-            placeholder={placeholder}
-            value={values[lang] ?? ""}
-            onChange={(e) => onChange({ ...values, [lang]: e.target.value })}
-          />
-        ))}
-      </div>
-    </fieldset>
   );
 }
 

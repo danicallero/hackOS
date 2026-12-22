@@ -13,6 +13,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { PageSection } from "@/components/common/page-section";
+import { TranslateButton } from "@/components/common/translation-review";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,8 +26,10 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { EMPTY_I18N } from "@/lib/i18n-text";
 import { invalidateServerState, revalidateServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import { ApplePassOptions, GooglePassOptions } from "./wallet-guided-options";
 
 const assetLabels: Record<WalletArtworkSlot, MessageKey> = {
@@ -52,11 +56,12 @@ interface Operation {
   failed: number;
   skipped: number;
 }
-const blankAlert: WalletAlert = {
-  es: { title: "", body: "" },
-  gl: { title: "", body: "" },
-  en: { title: "", body: "" },
-};
+const BLANK_ALERT = { title: EMPTY_I18N, body: EMPTY_I18N };
+const alertByLanguage = ({ title, body }: typeof BLANK_ALERT): WalletAlert => ({
+  es: { title: title.es, body: body.es },
+  gl: { title: title.gl, body: body.gl },
+  en: { title: title.en, body: body.en },
+});
 const OPTION_KEYS = ["appleOptions", "googleClassOptions", "googleObjectOptions"] as const;
 type OptionKey = (typeof OPTION_KEYS)[number];
 const optionsToText = (settings: WalletSettings): Record<OptionKey, string> => ({
@@ -250,7 +255,10 @@ export function WalletRuntimeEditor({
     googleClassOptions: "{}",
     googleObjectOptions: "{}",
   });
-  const [alert, setAlert] = useState<WalletAlert>(blankAlert);
+  const [alert, setAlert] = useState(BLANK_ALERT);
+  const alertComplete = [alert.title, alert.body].every((text) =>
+    Object.values(text).every((value) => value.trim()),
+  );
   const [confirm, setConfirm] = useState(false);
   const [operation, setOperation] = useState<Operation | null>(null);
 
@@ -391,7 +399,7 @@ export function WalletRuntimeEditor({
       setOperation(
         await api.post<Operation>(
           "/api/event/wallet/operations",
-          kind === "alert" ? { kind, translations: alert } : { kind },
+          kind === "alert" ? { kind, translations: alertByLanguage(alert) } : { kind },
         ),
       );
       setConfirm(false);
@@ -615,46 +623,33 @@ export function WalletRuntimeEditor({
             }}
             className="space-y-4"
           >
-            <div className="grid gap-4 sm:grid-cols-3">
-              {(["es", "gl", "en"] as const).map((language) => (
-                <fieldset key={language} disabled={busy} className="space-y-3">
-                  <legend className="mb-2 type-label">{language.toUpperCase()}</legend>
-                  <div className="space-y-2">
-                    <Label htmlFor={`${id}-alert-title-${language}`}>{t("walletAlertTitle")}</Label>
-                    <Input
-                      id={`${id}-alert-title-${language}`}
-                      required
-                      maxLength={100}
-                      value={alert[language].title}
-                      onChange={(event) =>
-                        setAlert({
-                          ...alert,
-                          [language]: { ...alert[language], title: event.target.value },
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={`${id}-alert-body-${language}`}>{t("walletAlertBody")}</Label>
-                    <Textarea
-                      id={`${id}-alert-body-${language}`}
-                      required
-                      maxLength={500}
-                      value={alert[language].body}
-                      onChange={(event) =>
-                        setAlert({
-                          ...alert,
-                          [language]: { ...alert[language], body: event.target.value },
-                        })
-                      }
-                    />
-                  </div>
-                </fieldset>
-              ))}
+            <MultilingualInput
+              id={`${id}-alert-title`}
+              label={t("walletAlertTitle")}
+              maxLength={100}
+              disabled={busy}
+              value={alert.title}
+              onChange={(title) => setAlert({ ...alert, title })}
+            />
+            <MultilingualInput
+              id={`${id}-alert-body`}
+              label={t("walletAlertBody")}
+              textarea
+              maxLength={500}
+              disabled={busy}
+              value={alert.body}
+              onChange={(body) => setAlert({ ...alert, body })}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <TranslateButton
+                texts={reviewTextsOf(alert, t)}
+                onApply={(approved) => setAlert((texts) => applyReviewedTexts(texts, approved))}
+                disabled={busy}
+              />
+              <Button type="submit" disabled={busy || !alertComplete}>
+                {t("walletSendAlert")}
+              </Button>
             </div>
-            <Button type="submit" disabled={busy}>
-              {t("walletSendAlert")}
-            </Button>
           </form>
           <div role="status" aria-live="polite" className="text-sm">
             {operation

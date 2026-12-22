@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/lib/native-projects";
 import { fetchPublicChallenges } from "@/lib/public-content";
@@ -71,10 +72,7 @@ export function ProjectChallenges({
       setBusy(false);
     }
   }
-  const title = (challenge: Challenge) =>
-    typeof challenge.title === "string"
-      ? challenge.title
-      : challenge.title[language] || challenge.title.en;
+  const title = (challenge: Challenge) => textForDisplay(challenge.title, language);
   return (
     <PageSection prominent title={t("challenges")}>
       {Boolean(error || catalogueResource.error) && (

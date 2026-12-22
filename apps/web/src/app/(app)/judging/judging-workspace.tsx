@@ -4,6 +4,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
+import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -329,6 +330,8 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       <PageState
         title={t(demo ? "judgingDemoTitle" : "judging")}
         description={t("noJudgingRoomsAvailable")}
+        art="lost"
+        artVariant={LOST_MAP_VARIANT}
       />
     );
   }

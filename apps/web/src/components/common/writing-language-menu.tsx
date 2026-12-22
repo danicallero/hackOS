@@ -23,8 +23,6 @@ export function WritingLanguageMenu({
   writing,
   onWriting,
   filled,
-  canTranslate = false,
-  translating = false,
   onTranslate,
   disabled = false,
   size,
@@ -32,8 +30,6 @@ export function WritingLanguageMenu({
   writing: Language;
   onWriting: (language: Language) => void;
   filled: ReadonlySet<Language>;
-  canTranslate?: boolean;
-  translating?: boolean;
   onTranslate?: () => void;
   disabled?: boolean;
   size?: "xs";
@@ -68,16 +64,10 @@ export function WritingLanguageMenu({
             {language === writing ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
           </DropdownMenuItem>
         ))}
-        {onTranslate && (canTranslate || translating) ? (
+        {onTranslate ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={translating || !canTranslate}
-              onSelect={(event) => {
-                event.preventDefault();
-                onTranslate();
-              }}
-            >
+            <DropdownMenuItem onSelect={onTranslate}>
               {t("translateAutomatically")}
             </DropdownMenuItem>
           </>

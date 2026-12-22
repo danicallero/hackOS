@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import { validateFieldOnBlur } from "@/lib/application-validation";
+import { textForDisplay } from "@/lib/challenges";
 import { pickText, useLocale } from "@/lib/i18n";
 import {
   invalidateProjectReads,
@@ -60,10 +61,7 @@ export function CreateProjectPanel({
     (signal) => api.get<Challenge[]>("/api/projects/estimates", { signal }),
     { enabled: open },
   );
-  const challengeTitle = (challenge: Challenge) =>
-    typeof challenge.title === "string"
-      ? challenge.title
-      : challenge.title[language] || challenge.title.en;
+  const challengeTitle = (challenge: Challenge) => textForDisplay(challenge.title, language);
   const memberIds = members.map((member) => member.id);
   const existing = useServerResource(
     ["projects", "management", "members", memberIds.join(",")],

@@ -228,7 +228,7 @@ export function EmptyArt({
 }: {
   kind: EmptyArtKind;
   className?: string;
-  /** Pins one drawing, for the design system; screens take turns. */
+  /** Pins one drawing; without it they take turns. */
   variant?: number;
 }) {
   const mascot = MASCOT[kind];
@@ -298,7 +298,7 @@ export function EmptyArt({
       <g filter={`url(#${id}-rough)`}>
         <g filter={`url(#${id}-grit)`}>
           {mascot
-            ? variant !== null && drawing(mascot[variant] ?? "")
+            ? variant !== null && drawing(mascot[variant] ?? mascot[0] ?? "")
             : ART[kind as Exclude<EmptyArtKind, "lost">]}
         </g>
       </g>

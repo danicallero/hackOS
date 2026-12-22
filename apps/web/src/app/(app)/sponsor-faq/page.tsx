@@ -22,6 +22,7 @@ import {
   FaqItemsDisplay,
   type SponsorFaqResponse,
 } from "@/components/common/sponsor-faq";
+import { TranslateButton } from "@/components/common/translation-review";
 import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -39,6 +40,7 @@ import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 
 export default function SponsorFaqPage() {
   const { t } = useLocale();
@@ -115,9 +117,19 @@ export default function SponsorFaqPage() {
         title={t("companyFaqTitle")}
         secondaryActions={
           draft.length > 0 ? (
-            <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
-              {preview ? t("editFaq") : t("viewAsSponsor")}
-            </Button>
+            <>
+              {!preview && (
+                <TranslateButton
+                  texts={reviewTextsOf(draft, t)}
+                  onApply={(approved) =>
+                    setDraft((current) => applyReviewedTexts(current, approved))
+                  }
+                />
+              )}
+              <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
+                {preview ? t("editFaq") : t("viewAsSponsor")}
+              </Button>
+            </>
           ) : undefined
         }
       />

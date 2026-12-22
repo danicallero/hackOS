@@ -115,29 +115,6 @@ export function upsertScheduleItem(
  */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
 
-export async function fetchScheduleTranslateAvailability(): Promise<boolean> {
-  const response = await apiFetch<{ available: boolean }>("/api/schedule/translate-availability");
-  return response.available;
-}
-
-/**
- * Machine-translates arbitrary title+description content into
- * targetLanguages, auto-detecting the source language — content-scoped (no
- * id), so both the create and edit forms can call it before the item is
- * saved. Doesn't persist; save the result via saveScheduleTranslations.
- */
-export async function translateScheduleContent(body: {
-  title: string;
-  description?: string | null;
-  targetLanguages: Language[];
-}): Promise<ScheduleTranslations> {
-  return apiFetch<ScheduleTranslations>("/api/schedule/translate", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
 export async function saveScheduleTranslations(
   id: number,
   translations: ScheduleTranslations,

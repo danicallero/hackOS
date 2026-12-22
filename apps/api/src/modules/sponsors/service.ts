@@ -14,6 +14,7 @@ import {
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
@@ -878,3 +879,76 @@ export async function updateSponsorFaq(
     return { items: rows[0].items };
   });
 }
+
+export const enterpriseTexts: LocalizedContentSource = {
+  type: "enterprise",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT e.id, e.name, e.description_i18n FROM enterprises e
+        WHERE e.event_key = current_edition() AND e.description_i18n IS NOT NULL
+          AND NOT ${ENTERPRISE_HAS_SYNTHETIC}
+        ORDER BY e.name, e.id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      label: row.name,
+      content: { description: row.description_i18n },
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT description_i18n FROM enterprises
+          WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Enterprise not found", { id });
+      const next = change({ description: rows[0].description_i18n });
+      const { description, descriptionI18n } = withDescriptionMirror({
+        descriptionI18n: next.description,
+      } as { description?: string | null; descriptionI18n: I18nText });
+      await client.query(
+        `UPDATE enterprises SET description = $2, description_i18n = $3 WHERE id = $1`,
+        [id, description, descriptionI18n],
+      );
+      await audit(client, {
+        actorId,
+        entityType: "enterprise",
+        entityId: id,
+        action: "updated",
+        after: { fields: ["descriptionI18n"] },
+      });
+    });
+  },
+};
+
+export const sponsorFaqTexts: LocalizedContentSource = {
+  type: "sponsor_faq",
+  currentEditionOnly: true,
+  async list(db) {
+    const { rows } = await db.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
+    return rows.map((row) => ({ id: "1", label: "", content: { items: row.items } }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT items FROM sponsor_faq WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Sponsor FAQ not found");
+      const next = change({ items: rows[0].items });
+      await client.query(`UPDATE sponsor_faq SET items = $2::jsonb WHERE id = $1`, [
+        id,
+        JSON.stringify(next.items),
+      ]);
+      await audit(client, {
+        actorId,
+        entityType: "sponsor_faq",
+        entityId: 1,
+        action: "updated",
+        before: { items: rows[0].items },
+        after: { items: next.items },
+      });
+    });
+  },
+};

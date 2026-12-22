@@ -31,6 +31,7 @@ import {
 } from "@/components/common/builder-row";
 import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/drag-handle";
 import { PlainButton } from "@/components/common/plain-button";
+import { useTextTranslation } from "@/components/common/translation-review";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { OptionsEditor } from "@/components/forms/field-editor/options-editor";
@@ -54,8 +55,9 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { hasI18nText } from "@/lib/application-field-serialize";
 import { LOCALES } from "@/lib/application-form";
-import { i18nWithEnglishFallback, type Prize } from "@/lib/challenges";
+import { type Prize, textForDisplay, trimmedI18n } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import { openJudgingDemo } from "@/lib/judging-demo-form";
@@ -96,10 +98,15 @@ function slug(value: string): string {
     .slice(0, 40);
 }
 
-function defaultQuestion(kind: BuilderKind, index: number, t: Translate): Question {
+function defaultQuestion(
+  kind: BuilderKind,
+  index: number,
+  t: Translate,
+  language: Language,
+): Question {
   const base = {
     key: `${kind}_${index + 1}`,
-    label: { ...EMPTY_I18N, en: questionTypeLabel(kind, t) },
+    label: { ...EMPTY_I18N, [language]: questionTypeLabel(kind, t) },
     required: true,
   };
   if (kind === "scale") return { ...base, kind, min: 0, max: 10 };
@@ -112,8 +119,14 @@ function defaultQuestion(kind: BuilderKind, index: number, t: Translate): Questi
       ...base,
       kind,
       options: [
-        { value: "option_1", label: { ...EMPTY_I18N, en: "Option 1" } },
-        { value: "option_2", label: { ...EMPTY_I18N, en: "Option 2" } },
+        {
+          value: "option_1",
+          label: { ...EMPTY_I18N, [language]: t("optionNumber", { number: 1 }) },
+        },
+        {
+          value: "option_2",
+          label: { ...EMPTY_I18N, [language]: t("optionNumber", { number: 2 }) },
+        },
       ],
     };
   }
@@ -123,14 +136,13 @@ function defaultQuestion(kind: BuilderKind, index: number, t: Translate): Questi
 export function normalizeQuestions(questions: Question[]): Question[] {
   return questionnaireSchema.parse(
     questions.map((question) => {
-      if (!question.label.en.trim()) {
-        throw new Error(`Question "${question.key || "untitled"}" needs an English label.`);
-      }
+      if (!hasI18nText(question.label))
+        throw new Error(`Question "${question.key || "untitled"}" needs a label.`);
       const normalized = {
         ...question,
-        label: i18nWithEnglishFallback(question.label),
-        description: question.description?.en?.trim()
-          ? i18nWithEnglishFallback(question.description)
+        label: trimmedI18n(question.label),
+        description: hasI18nText(question.description)
+          ? trimmedI18n(question.description)
           : undefined,
       };
       if (normalized.kind === "single_choice" || normalized.kind === "multi_choice") {
@@ -138,7 +150,7 @@ export function normalizeQuestions(questions: Question[]): Question[] {
           ...normalized,
           options: normalized.options.map((option) => ({
             value: option.value.trim(),
-            label: i18nWithEnglishFallback(requireOptionLabel(question.key, option.label)),
+            label: trimmedI18n(requireOptionLabel(question.key, option.label)),
           })),
         };
       }
@@ -148,7 +160,7 @@ export function normalizeQuestions(questions: Question[]): Question[] {
 }
 
 function requireOptionLabel(questionKey: string, label: I18nText): I18nText {
-  if (!label.en.trim()) throw new Error(`An option in "${questionKey}" needs an English label.`);
+  if (!hasI18nText(label)) throw new Error(`An option in "${questionKey}" needs a label.`);
   return label;
 }
 
@@ -317,7 +329,7 @@ export function JudgingPanelBuilder({
           <DropdownMenuItem
             key={type.kind}
             onSelect={() => {
-              onChange([...value, defaultQuestion(type.kind, value.length, t)]);
+              onChange([...value, defaultQuestion(type.kind, value.length, t, language)]);
               setActiveIndex(value.length);
             }}
           >
@@ -390,7 +402,7 @@ export function JudgingPanelBuilder({
 }
 
 function questionTitle(question: Question, language: Language): string {
-  return question.label[language]?.trim() || question.label.en || question.key;
+  return textForDisplay(question.label, language) || question.key;
 }
 
 function questionMeta(question: Question, t: Translate): string {
@@ -460,14 +472,6 @@ function JudgingQuestionRow({
     );
   }
 
-  const setLabel = (loc: (typeof LOCALES)[number], val: string) =>
-    onChange({ ...question, label: { ...question.label, [loc]: val } });
-  const setDescription = (loc: (typeof LOCALES)[number], val: string) =>
-    onChange({
-      ...question,
-      description: { ...(question.description ?? EMPTY_I18N), [loc]: val },
-    });
-
   return (
     <div ref={cardRef} data-builder-item="" className="bg-background @container rounded-surface">
       <BuilderRow
@@ -482,20 +486,21 @@ function JudgingQuestionRow({
       <div className="space-y-4 px-4 pb-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 @2xl:grid-cols-[minmax(0,1fr)_12rem_auto]">
           <div className="col-span-full space-y-(--space-related) @2xl:col-span-1">
-            <Label htmlFor={`question-${index}-label`}>{t("labelField")} (EN)</Label>
-            <Input
+            <MultilingualInput
               id={`question-${index}-label`}
-              value={question.label.en}
-              onChange={(e) => setLabel("en", e.target.value)}
+              label={t("labelField")}
+              value={question.label}
+              onChange={(label) => onChange({ ...question, label })}
               disabled={disabled}
-              className="text-base font-medium"
             />
           </div>
           <div className="space-y-(--space-related)">
             <Label htmlFor={`question-${index}-kind`}>{t("colType")}</Label>
             <Select
               value={question.kind}
-              onValueChange={(kind) => onChange(retargetQuestion(question, kind as BuilderKind, t))}
+              onValueChange={(kind) =>
+                onChange(retargetQuestion(question, kind as BuilderKind, t, language))
+              }
               disabled={disabled}
             >
               <SelectTrigger id={`question-${index}-kind`} className="w-full">
@@ -526,15 +531,14 @@ function JudgingQuestionRow({
           </div>
         </div>
 
-        <div className="space-y-(--space-related)">
-          <Label htmlFor={`question-${index}-description`}>{t("descriptionLabel")} (EN)</Label>
-          <Textarea
-            id={`question-${index}-description`}
-            value={question.description?.en ?? ""}
-            onChange={(e) => setDescription("en", e.target.value)}
-            disabled={disabled}
-          />
-        </div>
+        <MultilingualInput
+          id={`question-${index}-description`}
+          label={t("descriptionLabel")}
+          textarea
+          value={question.description ?? EMPTY_I18N}
+          onChange={(description) => onChange({ ...question, description })}
+          disabled={disabled}
+        />
 
         <QuestionSettings
           question={question}
@@ -544,38 +548,8 @@ function JudgingQuestionRow({
         />
 
         <details className="border-t pt-4">
-          <summary className="cursor-pointer type-label">{t("translationsAndSettings")}</summary>
+          <summary className="cursor-pointer type-label">{t("advancedFieldSettings")}</summary>
           <div className="mt-4 space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-                <div key={loc} className="space-y-(--space-related)">
-                  <Label htmlFor={`question-${index}-label-${loc}`}>
-                    {t("labelField")} ({loc.toUpperCase()})
-                  </Label>
-                  <Input
-                    id={`question-${index}-label-${loc}`}
-                    value={question.label[loc]}
-                    onChange={(e) => setLabel(loc, e.target.value)}
-                    disabled={disabled}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-                <div key={loc} className="space-y-(--space-related)">
-                  <Label htmlFor={`question-${index}-description-${loc}`}>
-                    {t("descriptionLabel")} ({loc.toUpperCase()})
-                  </Label>
-                  <Input
-                    id={`question-${index}-description-${loc}`}
-                    value={question.description?.[loc] ?? ""}
-                    onChange={(e) => setDescription(loc, e.target.value)}
-                    disabled={disabled}
-                  />
-                </div>
-              ))}
-            </div>
             <Field id={`question-${index}-key`} label={t("fieldKeyLabel")} hint={t("fieldKeyHint")}>
               <Input
                 id={`question-${index}-key`}
@@ -605,7 +579,7 @@ function QuestionSettings({
   idPrefix: string;
   disabled: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   if (question.kind === "scale") {
     return (
       <p className="text-muted-foreground text-sm">
@@ -658,7 +632,7 @@ function QuestionSettings({
     return (
       <OptionsEditor
         options={question.options}
-        primaryLocale="en"
+        primaryLocale={language}
         onChange={(options) =>
           onChange({
             ...question,
@@ -673,7 +647,7 @@ function QuestionSettings({
           while (used.has(`option_${number}`)) number += 1;
           return {
             value: `option_${number}`,
-            label: { ...EMPTY_I18N, en: `Option ${number}` },
+            label: { ...EMPTY_I18N, [language]: t("optionNumber", { number }) },
           };
         }}
       />
@@ -689,8 +663,18 @@ export function MultilingualInput({
   textarea,
   optional,
   hint,
+  id,
+  disabled,
+  required,
+  maxLength,
+  placeholder,
 }: {
   label: string;
+  id?: string;
+  disabled?: boolean;
+  required?: boolean;
+  maxLength?: number;
+  placeholder?: string;
   hint?: React.ReactNode;
   value: I18nText;
   onChange: (value: I18nText) => void;
@@ -703,6 +687,7 @@ export function MultilingualInput({
       ? language
       : (LOCALES.find((locale) => value[locale].trim()) ?? language),
   );
+  const translation = useTextTranslation({ label, value, onChange });
   const Control = textarea ? Textarea : Input;
   const filled = new Set(LOCALES.filter((language) => Boolean(value[language].trim())));
   return (
@@ -719,14 +704,22 @@ export function MultilingualInput({
           writing={writingLanguage}
           onWriting={setWritingLanguage}
           filled={filled}
+          disabled={disabled}
+          {...translation.menuProps}
         />
       </div>
       <Control
         value={value[writingLanguage]}
-        placeholder={writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")}
+        id={id}
+        lang={writingLanguage}
+        disabled={disabled}
+        required={required}
+        maxLength={maxLength}
+        placeholder={placeholder}
         aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
         onChange={(event) => onChange({ ...value, [writingLanguage]: event.target.value })}
       />
+      {translation.panel}
     </div>
   );
 }
@@ -785,8 +778,13 @@ function QuestionIcon({ kind }: { kind: string }) {
   return <TextTIcon aria-hidden="true" className={className} />;
 }
 
-function retargetQuestion(question: Question, kind: BuilderKind, t: Translate): Question {
-  const next = defaultQuestion(kind, 0, t);
+function retargetQuestion(
+  question: Question,
+  kind: BuilderKind,
+  t: Translate,
+  language: Language,
+): Question {
+  const next = defaultQuestion(kind, 0, t, language);
   return {
     ...next,
     key: question.key,

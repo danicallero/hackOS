@@ -28,6 +28,7 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { precomputeLogoColor } from "@/lib/company";
 import { DIARY_KEY, fetchDiary, invalidateDiary } from "@/lib/diary";
 import { apiAssetUrl, type DirectoryEntry, personCompanies } from "@/lib/directory";
@@ -292,7 +293,7 @@ export function PersonProfile({
       <ChallengeRow
         key={challenge.id}
         id={challenge.id}
-        title={published?.title[language] || published?.title.en || challenge.name}
+        title={textForDisplay(published?.title, language) || challenge.name}
         company={published?.enterprise}
         compact={compact}
       />

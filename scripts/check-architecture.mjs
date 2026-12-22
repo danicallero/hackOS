@@ -25,7 +25,7 @@ const SCOPES = {
       runtime: ["src/runtime"],
       platform: ["src/db", "src/lib"],
       foundations: modules("access", "form-libraries", "github", "sponsor-access", "telemetry"),
-      services: modules("identity", "notifications", "wallet"),
+      services: modules("identity", "notifications", "translations", "wallet"),
       domains: modules(
         "account-removal",
         "applications",
@@ -50,7 +50,7 @@ const SCOPES = {
         "reports",
         "statistics",
       ),
-      administration: modules("editions", "event"),
+      administration: modules("editions", "event", "translation-review"),
     },
     parentOfLayeredFolders: "src/modules",
     parentsOfAcyclicFolders: ["src", "src/modules"],
@@ -158,7 +158,7 @@ function cycles(graph) {
     }
     if (low.get(node) !== order.get(node)) return;
     const component = stack.splice(stack.indexOf(node));
-    if (component.length > 1) found.push(component.sort());
+    if (component.length > 1) found.push(component.sort((a, b) => a.localeCompare(b)));
   };
   for (const node of graph.keys()) if (!order.has(node)) visit(node);
   return found;

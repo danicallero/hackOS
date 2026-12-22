@@ -80,7 +80,7 @@ native stack (`components/pane-people-stack.ios.tsx`, an independent react-navig
 its root bar carries the title, role filter and sync status, `People` is pushed with the native
 large title, back item, integrated search and filter, and the route's header is hidden
 (`headerShown: false`) because a native bar over the pane swallows touches on RN chrome drawn
-under it. Android and web use `PeopleFinderPane`, an RN panel with the same header.
+under it. Android uses `PeopleFinderPane`, an RN panel with the same header.
 `lib/scan-pane.ts` holds the pure rules (`peopleDestination`, `backAction`, `collapseProgress`).
 An empty detail pane (no scan yet, no activity selected) shows `PanePlaceholder`, a
 ContentUnavailableView-style symbol, headline and line that fade out when a result replaces them.
@@ -176,7 +176,7 @@ Activities does) and hides the route header (H4, H55): the list pane's bar holds
 and the native integrated search, with the cards below; the detail pane's bar holds the alerts and add
 items (passed as `barItems`). The route header stays hidden in every window, a folded Duo included: a
 visible route header there inset the nested stacks and pushed the list bar off screen, so no pane
-position depends on a header height. Android, web and iPad on Mac keep per-column title bands, with
+position depends on a header height. Android and iPad on Mac keep per-column title bands, with
 `components/system-blur.tsx` (`expo-blur`, a native dependency) behind the detail title.
 
 ### Fold and island (iOS 27.1)

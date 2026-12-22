@@ -1,4 +1,7 @@
-import type { Queryable } from "../../db/pool.js";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import type { Language } from "@hackos/shared/locale";
+import { type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import {
   assertFixtureSubjectScope,
@@ -6,11 +9,11 @@ import {
   isSyntheticOperator,
 } from "../../lib/fixture-subject-scope.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { broadcast } from "../../lib/sse.js";
 import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { type NotificationChannel, notifyMany } from "./service.js";
-import type { Language } from "./translate/index.js";
-import type { AnnouncementTranslation } from "./translate/types.js";
 
 /**
  * H50 announcements: `fanned_out_at` marks the one-time notification fan-out.
@@ -36,6 +39,7 @@ export interface AnnouncementInput {
 const SCREEN_PLACEMENTS = ["none", "embedded", "fullscreen"] as const;
 export type ScreenPlacement = (typeof SCREEN_PLACEMENTS)[number];
 export type AnnouncementLanguage = Language;
+export type AnnouncementTranslation = { title: string; body: string };
 export type AnnouncementTranslations = Partial<
   Record<AnnouncementLanguage, AnnouncementTranslation>
 >;
@@ -726,3 +730,69 @@ export async function fanOutIfVisibleNow(db: Queryable, announcement: Announceme
     await fanOutAnnouncement(db, announcement);
   }
 }
+
+function announcementContent(announcement: Announcement): LocalizedContent {
+  const pick = (field: keyof AnnouncementTranslation) =>
+    Object.fromEntries(
+      Object.entries(announcement.translations).map(([language, text]) => [language, text[field]]),
+    );
+  return { title: pick("title"), body: pick("body") };
+}
+
+/** Nobody reads a new translation once a notify-only announcement went out or a screen one expired. */
+function stillShown(announcement: Announcement): boolean {
+  if (announcement.screen_placement === "none") return announcement.fanned_out_at === null;
+  return announcement.expires_at === null || new Date(announcement.expires_at) > new Date();
+}
+
+export const announcementTexts: LocalizedContentSource = {
+  type: "announcement",
+  completeLanguages: true,
+  async list(db, actorId) {
+    const { items } = await listAnnouncementsAdmin(db, { offset: 0 }, actorId);
+    return items.filter(stillShown).map((item) => ({
+      id: String(item.id),
+      label: item.title,
+      content: announcementContent(item),
+    }));
+  },
+  async edit(actorId, id, change) {
+    const updated = await withTransaction(async (client) => {
+      const before = await announcementAuditSnapshot(
+        client,
+        await getAnnouncement(client, Number(id), actorId),
+      );
+      const next = change(announcementContent(before)) as Record<
+        keyof AnnouncementTranslation,
+        Partial<Record<Language, string>>
+      >;
+      const translations = Object.fromEntries(
+        ANNOUNCEMENT_LANGUAGES.flatMap((language) => {
+          const text = { title: next.title[language] ?? "", body: next.body[language] ?? "" };
+          if (!text.title.trim() && !text.body.trim()) return [];
+          if (!isCompleteTranslation(text))
+            throw new BadRequestError("An announcement needs its title and body in each language", {
+              code: ERROR_REASONS.TRANSLATION_LANGUAGE_INCOMPLETE,
+            });
+          return [[language, text]];
+        }),
+      ) as AnnouncementTranslations;
+      const announcement = await updateAnnouncement(
+        client,
+        before.id,
+        { title: before.title, body: before.body, translations },
+        actorId,
+      );
+      await audit(client, {
+        actorId,
+        entityType: "announcement",
+        entityId: before.id,
+        action: "update",
+        before,
+        after: await announcementAuditSnapshot(client, announcement),
+      });
+      return announcement;
+    });
+    await broadcast(SSE_TOPICS.CONTENT, EVENTS.CONTENT_ANNOUNCEMENT, updated);
+  },
+};

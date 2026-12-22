@@ -7,6 +7,7 @@ import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { Button } from "@/components/ui/button";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { INDEXABLE_ROBOTS } from "@/lib/metadata";
 import type { NativeProject } from "@/lib/native-projects";
@@ -103,7 +104,7 @@ export default async function GalleryPage({
         winnersOnly={query.winnersOnly === "true"}
         challenges={catalogue.map((challenge) => ({
           id: challenge.id,
-          title: challenge.title[language] ?? Object.values(challenge.title)[0],
+          title: textForDisplay(challenge.title, language),
         }))}
       />
       <div className={GALLERY_GRID}>

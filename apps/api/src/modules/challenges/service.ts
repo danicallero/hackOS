@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
-import type { Question } from "@hackos/shared/questions";
+import type { I18nText, Question } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
@@ -10,6 +10,8 @@ import {
   assertFixtureQueueScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { mirrorTranslations } from "../../lib/i18n-text.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { translationsOf } from "../../lib/translations.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { notifyMany } from "../notifications/service.js";
@@ -29,6 +31,10 @@ import {
   type PublishChallengeBody,
   type UpdateChallengeBody,
 } from "./schemas.js";
+
+/** The plain columns serve consumers without languages: English, or whichever was written. */
+const plainMirror = (text: I18nText | null | undefined): string =>
+  (text && mirrorTranslations(text).text) || "";
 
 /** Sponsor owners cannot edit these on a publicly visible challenge; admins can. */
 function isFrozenForOwner(visibility: string): boolean {
@@ -278,12 +284,12 @@ async function ensureEnterpriseSponsorAnchor(db: Queryable, enterpriseId: number
 }
 
 /**
- * Plain-string consumers (queue, projects, exports) read title/criteria, which must mirror their
- * i18n .en.
+ * Plain-string consumers (queue, projects, exports) read title/criteria, which must mirror
+ * their first written language, English first.
  */
 async function newChallengeTitle(client: Queryable, input: CreateChallengeBody) {
   const titleI18n = input.titleI18n;
-  const title = titleI18n?.en.trim() || input.title;
+  const title = plainMirror(titleI18n) || input.title;
   if (title) return { title, titleI18n };
   const { rows } = await client.query<{ name: string }>(
     `SELECT name FROM enterprises WHERE id = $1`,
@@ -298,7 +304,7 @@ function newChallengeValues(input: CreateChallengeBody) {
   const translated = (value: unknown) => (value ? JSON.stringify(value) : null);
   const optional = (value: unknown) => (value === undefined ? null : JSON.stringify(value));
   return [
-    input.descriptionI18n ? input.descriptionI18n.en : (input.description ?? ""),
+    input.descriptionI18n ? plainMirror(input.descriptionI18n) : (input.description ?? ""),
     translated(input.descriptionI18n),
     criteriaText(input),
     translated(input.criteriaI18n),
@@ -313,7 +319,7 @@ function newChallengeValues(input: CreateChallengeBody) {
 }
 
 function criteriaText(input: CreateChallengeBody): string | null {
-  return input.criteriaI18n ? input.criteriaI18n.en.trim() || null : (input.criteria ?? null);
+  return input.criteriaI18n ? plainMirror(input.criteriaI18n) || null : (input.criteria ?? null);
 }
 
 async function editionRepoIds(client: Queryable, fixtureMarker: boolean, challengeId: number) {
@@ -535,12 +541,11 @@ function assertOwnerMayEdit(
 
 const jsonOrNull = (value: unknown) => (value === null ? null : JSON.stringify(value));
 
-// title/criteria mirror their i18n .en for plain-string consumers.
 function titleColumns(patch: ChallengePatch, before: { title: string }): Column[] {
   if (patch.titleI18n !== undefined)
     return [
       ["title_i18n", jsonOrNull(patch.titleI18n), "::jsonb"],
-      ["title", patch.titleI18n?.en.trim() || patch.title || before.title],
+      ["title", plainMirror(patch.titleI18n) || patch.title || before.title],
     ];
   return patch.title === undefined ? [] : [["title", patch.title]];
 }
@@ -549,7 +554,10 @@ function descriptionColumns(patch: ChallengePatch): Column[] {
   if (patch.descriptionI18n !== undefined)
     return [
       ["description_i18n", jsonOrNull(patch.descriptionI18n), "::jsonb"],
-      ["description", patch.descriptionI18n?.en ?? patch.description ?? ""],
+      [
+        "description",
+        patch.descriptionI18n ? plainMirror(patch.descriptionI18n) : (patch.description ?? ""),
+      ],
     ];
   return patch.description === undefined ? [] : [["description", patch.description]];
 }
@@ -560,7 +568,7 @@ function criteriaColumns(patch: ChallengePatch): Column[] {
       ["criteria_i18n", jsonOrNull(patch.criteriaI18n), "::jsonb"],
       [
         "criteria",
-        patch.criteriaI18n ? patch.criteriaI18n.en.trim() || null : (patch.criteria ?? null),
+        patch.criteriaI18n ? plainMirror(patch.criteriaI18n) || null : (patch.criteria ?? null),
       ],
     ];
   return patch.criteria === undefined ? [] : [["criteria", patch.criteria]];
@@ -856,3 +864,56 @@ export async function previewPanel(challengeId: number, fixtureMarker = false) {
     judgingStartsAt: startsAt ? startsAt.toISOString() : null,
   };
 }
+
+const CHALLENGE_TEXTS = {
+  title: "titleI18n",
+  description: "descriptionI18n",
+  criteria: "criteriaI18n",
+} as const satisfies Record<string, keyof ChallengePatch>;
+
+function challengeContent(row: Record<string, unknown>): LocalizedContent {
+  return {
+    title: translationsOf(row.title_i18n, row.title as string),
+    description: translationsOf(row.description_i18n, row.description as string | null),
+    criteria: translationsOf(row.criteria_i18n, row.criteria as string | null),
+    judging: row.judging_panel_criteria,
+  };
+}
+
+export const challengeTexts: LocalizedContentSource = {
+  type: "challenge",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT ${EDITABLE_COLUMNS} FROM challenges
+        WHERE event_key = current_edition() AND NOT is_test_account ORDER BY title, id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      label: row.title,
+      content: challengeContent(row),
+    }));
+  },
+  async edit(actorId, id, change) {
+    await editChallenge(Number(id), actorId, "admin", {
+      action: "updated",
+      // Whether the panel is touched is only known once the row is locked, too late for its locks.
+      locksPanel: true,
+      patchFor: async (_client, current) => {
+        const before = challengeContent(current);
+        const next = change(before);
+        const patch: ChallengePatch = {};
+        for (const [field, column] of Object.entries(CHALLENGE_TEXTS))
+          if (!isDeepStrictEqual(next[field], before[field]))
+            patch[column as "titleI18n"] = {
+              en: "",
+              es: "",
+              gl: "",
+              ...(next[field] as Partial<I18nText>),
+            };
+        if (!isDeepStrictEqual(next.judging, before.judging))
+          patch.judgingPanelCriteria = next.judging as ChallengePatch["judgingPanelCriteria"];
+        return patch;
+      },
+    });
+  },
+};

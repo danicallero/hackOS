@@ -7,6 +7,7 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import {
   BadRequestError,
   ConflictError,
@@ -82,31 +83,39 @@ export async function snapshotProjectSubmission(
     [id, actorId, source, formVersion],
   );
 }
+/** Callers hold the project-form advisory lock. */
+async function writeNativeForm(
+  db: Queryable,
+  actorId: number,
+  form: Pick<ProjectForm, "template" | "sections"> & Partial<ProjectForm>,
+) {
+  const before = await nativeForm(db);
+  const template = await syncFieldLibraries(db, null, form.template, form.library_deletions);
+  const { rows } = await db.query(
+    `INSERT INTO project_form_versions(template,sections,created_by) VALUES($1,$2,$3) RETURNING id AS version,template,sections`,
+    [JSON.stringify(template), JSON.stringify(form.sections), actorId],
+  );
+  // H16
+  const descriptionField = projectDescriptionField(template);
+  if (descriptionField)
+    await db.query(
+      `UPDATE repos SET description=btrim(responses->>$1) WHERE jsonb_typeof(responses->$1)='string' AND btrim(responses->>$1)<>'' AND description IS DISTINCT FROM btrim(responses->>$1)`,
+      [descriptionField.key],
+    );
+  await audit(db, {
+    actorId,
+    entityType: "project_form",
+    entityId: rows[0].version,
+    action: "update",
+    before,
+    after: rows[0],
+  });
+  return rows[0];
+}
 export async function saveNativeForm(actorId: number, form: ProjectForm) {
   return withTransaction(async (db) => {
     await db.query(`SELECT pg_advisory_xact_lock(hashtextextended('project-form',0))`);
-    const before = await nativeForm(db);
-    const template = await syncFieldLibraries(db, null, form.template, form.library_deletions);
-    const { rows } = await db.query(
-      `INSERT INTO project_form_versions(template,sections,created_by) VALUES($1,$2,$3) RETURNING id AS version,template,sections`,
-      [JSON.stringify(template), JSON.stringify(form.sections), actorId],
-    );
-    // H16
-    const descriptionField = projectDescriptionField(template);
-    if (descriptionField)
-      await db.query(
-        `UPDATE repos SET description=btrim(responses->>$1) WHERE jsonb_typeof(responses->$1)='string' AND btrim(responses->>$1)<>'' AND description IS DISTINCT FROM btrim(responses->>$1)`,
-        [descriptionField.key],
-      );
-    await audit(db, {
-      actorId,
-      entityType: "project_form",
-      entityId: rows[0].version,
-      action: "update",
-      before,
-      after: rows[0],
-    });
-    return rows[0];
+    return writeNativeForm(db, actorId, form);
   });
 }
 async function lockDraftForSave(db: Queryable, userId: number, id: number, staff: boolean) {
@@ -624,3 +633,21 @@ export async function projectEstimates(challengeIds: number[] | "all", fixtureMa
   );
   return rows;
 }
+
+export const projectFormTexts: LocalizedContentSource = {
+  type: "project_form",
+  async list(db) {
+    const form = await nativeForm(db);
+    if (!form) return [];
+    const { template, sections } = form;
+    return [{ id: "1", label: "", content: { template, sections } }];
+  },
+  async edit(actorId, _id, change) {
+    await withTransaction(async (db) => {
+      await db.query(`SELECT pg_advisory_xact_lock(hashtextextended('project-form',0))`);
+      const { template, sections } = (await nativeForm(db)) ?? {};
+      const next = change({ template, sections });
+      await writeNativeForm(db, actorId, next as Pick<ProjectForm, "template" | "sections">);
+    });
+  },
+};

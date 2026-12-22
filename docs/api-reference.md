@@ -64,6 +64,8 @@ work with `registerWorker(name, processor)` at import time (`lib/queues.ts`).
 | sponsors | H43-H46, H58, H68-H74 | [sponsors](./api/sponsors.md) |
 | statistics | H27 | [reporting](./api/reporting.md#statistics-h27) |
 | telemetry | #544 | [reporting](./api/reporting.md#telemetry-544) |
+| translation-review | H50 | [translations](./translations.md) |
+| translations | H50 | [translations](./translations.md) |
 | wallet | H28 | [logistics](./api/logistics.md#logistics-h22h28-h59) |
 
 ## Cross-cutting conventions

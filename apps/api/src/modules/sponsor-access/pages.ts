@@ -6,6 +6,7 @@ import { z } from "zod";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { UnauthorizedError } from "../../runtime/errors.js";
 import { requireSponsorPortalAccess } from "./access.js";
@@ -104,3 +105,34 @@ export function registerSponsorPageRoutes(app: FastifyInstance): void {
     },
   );
 }
+
+export const sponsorPageTexts: LocalizedContentSource = {
+  type: "sponsor_page",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT page_key, body FROM sponsor_page_instructions
+        WHERE event_key = current_edition() ORDER BY page_key`,
+    );
+    return rows.map((row) => ({ id: row.page_key, label: "", content: { body: row.body } }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const page = params.shape.page.parse(id);
+      const before = await readPage(client, page, true);
+      const { body } = change({ body: before.body });
+      await client.query(
+        `UPDATE sponsor_page_instructions SET body = $2::jsonb
+          WHERE event_key = current_edition() AND page_key = $1`,
+        [page, JSON.stringify(body)],
+      );
+      await audit(client, {
+        actorId,
+        entityType: "sponsor_page_instructions",
+        entityId: page,
+        action: "updated",
+        before,
+        after: { ...before, body },
+      });
+    });
+  },
+};

@@ -159,5 +159,13 @@
   "apiError_challenge_visible_locked": "This challenge is already public: only admins can edit the public content now.",
   "apiError_file_too_large": "The file is over the {maxMb} MB limit.",
   "helpDeskOwnChallengesOnly": "Only requests about {company}'s challenges",
-  "helpDeskOwnChallengesOnlyHint": "Includes the ones the company adds later. We won't alert you about other questions."
+  "helpDeskOwnChallengesOnlyHint": "Includes the ones the company adds later. We won't alert you about other questions.",
+  "apiError_translation_unavailable": "Automatic translation is not set up on this server.",
+  "apiError_translation_failed": "The translation service did not respond. Try again or write the text by hand.",
+  "apiError_translation_changed": "This text changed since you opened it. Close it and open it again to review the current version.",
+  "apiError_translation_language_incomplete": "An announcement needs a title and a message in each language. Complete both before approving.",
+  "noPendingTranslations": "No pending translations",
+  "approveTranslationOf": "Approve {text}",
+  "approveAllTranslations": "Approve all ({count})",
+  "couldNotApproveTranslation": "Could not approve the translation."
 }

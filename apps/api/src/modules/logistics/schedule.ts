@@ -2,6 +2,7 @@ import { DEFAULT_ACTIVITY_KIND, isMealActivityKind } from "@hackos/shared/activi
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { LANGS, type Language } from "@hackos/shared/locale";
 import type { AttendanceKind } from "@hackos/shared/onboarding";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
@@ -11,14 +12,13 @@ import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capab
 import { currentEventKey } from "../../lib/event-context.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { REVIEW_FIXTURE_ROLES } from "../access/review-fixture-roles.js";
 import { roleAudienceTagsForUsers } from "../access/role-audiences.js";
 import { normalizeLanguage } from "../notifications/templates.js";
-import type { Language } from "../notifications/translate/index.js";
-import { isTranslationAvailable, translateFields } from "../notifications/translate/index.js";
 import { assertRsvpRoles, validateRsvpSettings } from "../rsvps/settings.js";
 import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 import { copySlotToActivity, unplaceActivity } from "./sponsor-activity-sync.js";
@@ -33,12 +33,9 @@ function claimedBy(row: Record<string, unknown>) {
   return (row.claimed_by ?? null) as { id: number; name: string } | null;
 }
 
-const ALL_LANGUAGES: Language[] = ["es", "gl", "en"];
-
 /**
- * H50: `primaryLanguage` is set once from the author's account language; translation
- * auto-detects the source rather than trusting it. Automatic translation never overwrites a
- * locale that has text.
+ * H50: `primaryLanguage` comes from the author's account language, so translation auto-detects
+ * the source rather than trusting it.
  */
 export type ScheduleTranslation = { title?: string; description?: string | null };
 export type ScheduleTranslations = Partial<Record<Language, ScheduleTranslation>>;
@@ -559,27 +556,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
     return { item, withLinks: await withLinks(client, item) };
   });
   await emitScheduleChanged({ action: "create", item: created.item });
-  return autoTranslateOnCreate(actorId, created.withLinks);
-}
-
-/**
- * H50: the quick "New item" row has no translation UI. The item is already committed, so a
- * provider failure is logged and leaves it untranslated.
- */
-async function autoTranslateOnCreate<T extends ReturnType<typeof serialize>>(
-  actorId: number | null,
-  item: T,
-) {
-  if (!isTranslationAvailable() || !item.title.trim()) return item;
-  try {
-    return await translateScheduleContent(
-      { title: item.title, description: item.description },
-      ALL_LANGUAGES.filter((language) => language !== item.primaryLanguage),
-    ).then((translations) => saveScheduleTranslations(actorId, item.id, translations, item));
-  } catch (err) {
-    console.error("[schedule] auto-translate failed", item.id, err);
-    return item;
-  }
+  return created.withLinks;
 }
 
 /**
@@ -862,8 +839,6 @@ export async function applyScheduleTranslations(
   actorId: number | null,
   id: number,
   translations: ScheduleTranslations,
-  /** Nothing is written if the item's text changed meanwhile. */
-  source?: { title: string; description: string | null },
 ) {
   const current = await client.query(
     `SELECT ${SCHEDULE_COLUMNS} FROM schedule WHERE id = $1 FOR UPDATE`,
@@ -875,8 +850,6 @@ export async function applyScheduleTranslations(
       code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
     });
   const before = serialize(current.rows[0]);
-  if (source && (before.title !== source.title || before.description !== source.description))
-    return { plain: before, withLinks: await withLinks(client, before) };
   const nextTitleI18n = { ...before.titleI18n } as Record<string, string>;
   const nextDescriptionI18n = { ...before.descriptionI18n } as Record<string, string | null>;
   for (const [lang, translation] of Object.entries(translations) as [
@@ -913,36 +886,12 @@ export async function saveScheduleTranslations(
   actorId: number | null,
   id: number,
   translations: ScheduleTranslations,
-  source?: { title: string; description: string | null },
 ) {
   const saved = await withTransaction((client) =>
-    applyScheduleTranslations(client, actorId, id, translations, source),
+    applyScheduleTranslations(client, actorId, id, translations),
   );
   await emitScheduleChanged({ action: "update", item: saved.plain });
   return saved.withLinks;
-}
-
-/**
- * H50: auto-detects the source because staff type in any language. Callers request only blank
- * locales.
- */
-export async function translateScheduleContent(
-  content: { title: string; description?: string | null },
-  targets: Language[],
-): Promise<ScheduleTranslations> {
-  const translated = await translateFields(
-    { title: content.title, description: content.description ?? "" },
-    "auto",
-    targets,
-  );
-  const translations: ScheduleTranslations = {};
-  for (const [lang, fields] of Object.entries(translated) as [
-    Language,
-    { title: string; description: string },
-  ][]) {
-    translations[lang] = { title: fields.title, description: fields.description || null };
-  }
-  return translations;
 }
 
 export async function setScheduleVisibility(
@@ -1384,3 +1333,74 @@ export async function listScheduleForAudiences(
     ),
   );
 }
+
+const TEXT_COLUMNS = "id, title, description, primary_language, title_i18n, description_i18n";
+
+/** A description only counts once written in the item's own language, the column it lives in. */
+export function authoredContent(row: Record<string, unknown>): LocalizedContent {
+  const primary = row.primary_language as Language;
+  const description = (row.description as string | null)?.trim();
+  return {
+    title: { ...((row.title_i18n as object | null) ?? {}), [primary]: row.title },
+    ...(description
+      ? {
+          description: {
+            ...((row.description_i18n as object | null) ?? {}),
+            [primary]: row.description,
+          },
+        }
+      : {}),
+  };
+}
+
+/** The languages other than the authored one, as `applyScheduleTranslations` takes them. */
+export function translationsFrom(
+  content: LocalizedContent,
+  primary: Language,
+): ScheduleTranslations {
+  const title = content.title as Partial<Record<Language, string>>;
+  const description = content.description as Partial<Record<Language, string | null>> | undefined;
+  return Object.fromEntries(
+    LANGS.filter((language) => language !== primary).map((language) => [
+      language,
+      { title: title[language], description: description?.[language] },
+    ]),
+  );
+}
+
+export const scheduleTexts: LocalizedContentSource = {
+  type: "schedule",
+  detectSource: true,
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT ${TEXT_COLUMNS} FROM schedule WHERE event_key = current_edition() ORDER BY starts_at, id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      label: row.title,
+      content: authoredContent(row),
+    }));
+  },
+  async edit(actorId, id, change) {
+    const saved = await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT ${TEXT_COLUMNS} FROM schedule
+          WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0])
+        throw new NotFoundError("Schedule item not found", {
+          id,
+          code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
+        });
+      const next = change(authoredContent(rows[0]));
+      return applyScheduleTranslations(
+        client,
+        actorId,
+        Number(rows[0].id),
+        translationsFrom(next, rows[0].primary_language),
+      );
+    });
+    await emitScheduleChanged({ action: "update", item: saved.plain });
+  },
+};

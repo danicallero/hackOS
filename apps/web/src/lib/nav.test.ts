@@ -349,8 +349,8 @@ describe("capability-gated workspace, no association or wildcard", () => {
 
   it("exposes Manage schedule only with schedule-management capability", () => {
     const ctx = contextFor([CAPABILITIES.SCHEDULE_MANAGE]);
-    expect(visibleWorkspaceIds(ctx)).toEqual(["companies", "programme"]);
-    expect(visibleHrefs(ctx)).toEqual(["/sponsor-logistics", "/schedule"]);
+    expect(visibleWorkspaceIds(ctx)).toEqual(["companies", "programme", "control"]);
+    expect(visibleHrefs(ctx)).toEqual(["/sponsor-logistics", "/schedule", "/translations"]);
   });
 
   it("exposes the schedule to a read-only holder", () => {
@@ -361,8 +361,8 @@ describe("capability-gated workspace, no association or wildcard", () => {
 
   it("keeps announcement management in Program without adding Manage schedule", () => {
     const ctx = contextFor([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
-    expect(visibleWorkspaceIds(ctx)).toEqual(["programme"]);
-    expect(visibleHrefs(ctx)).toEqual(["/announcements"]);
+    expect(visibleWorkspaceIds(ctx)).toEqual(["programme", "control"]);
+    expect(visibleHrefs(ctx)).toEqual(["/announcements", "/translations"]);
     expect(WORKSPACES.some((workspace) => workspace.id === "communications")).toBe(false);
   });
 

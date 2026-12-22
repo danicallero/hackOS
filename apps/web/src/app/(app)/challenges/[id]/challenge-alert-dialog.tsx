@@ -4,23 +4,16 @@ import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useState } from "react";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
+import { TranslateButton } from "@/components/common/translation-review";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
+import { EMPTY_I18N } from "@/lib/i18n-text";
 import { toast } from "@/lib/toast";
-
-type Localized = Record<"en" | "es" | "gl", string>;
-const empty: Localized = { en: "", es: "", gl: "" };
-const languageKeys = {
-  en: "challengeAlertLanguageEn",
-  es: "challengeAlertLanguageEs",
-  gl: "challengeAlertLanguageGl",
-} as const;
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 
 /** On a phone the page opens it from its menu: three actions leave no room for the title. */
 export function ChallengeAlertDialog({
@@ -35,8 +28,8 @@ export function ChallengeAlertDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useLocale();
-  const [title, setTitle] = useState<Localized>(empty);
-  const [body, setBody] = useState<Localized>(empty);
+  const [title, setTitle] = useState(EMPTY_I18N);
+  const [body, setBody] = useState(EMPTY_I18N);
   const [allParticipants, setAllParticipants] = useState(false);
   const [sending, setSending] = useState(false);
   const complete =
@@ -62,8 +55,8 @@ export function ChallengeAlertDialog({
         compactTitle: t("sendChallengeAlert"),
       });
       setOpen(false);
-      setTitle(empty);
-      setBody(empty);
+      setTitle(EMPTY_I18N);
+      setBody(EMPTY_I18N);
     } catch (error) {
       toast.error(apiErrorText(error, t, t("couldNotSendChallengeAlert")), t("sendChallengeAlert"));
     } finally {
@@ -90,9 +83,20 @@ export function ChallengeAlertDialog({
         title={t("sendChallengeAlert")}
         description={t("challengeAlertRecipients")}
         footer={
-          <SubmitButton form="challenge-alert-form" disabled={!complete} pending={sending}>
-            {sending ? t("sending") : t("send")}
-          </SubmitButton>
+          <>
+            <TranslateButton
+              texts={reviewTextsOf({ title, body }, t)}
+              onApply={(approved) => {
+                const next = applyReviewedTexts({ title, body }, approved);
+                setTitle(next.title);
+                setBody(next.body);
+              }}
+              disabled={sending}
+            />
+            <SubmitButton form="challenge-alert-form" disabled={!complete} pending={sending}>
+              {sending ? t("sending") : t("send")}
+            </SubmitButton>
+          </>
         }
       >
         <form id="challenge-alert-form" onSubmit={send} className="space-y-(--page-section-gap)">
@@ -106,31 +110,19 @@ export function ChallengeAlertDialog({
               {t("challengeAlertAllParticipants")}
             </label>
           )}
-          {(["en", "es", "gl"] as const).map((language) => (
-            <fieldset className="space-y-4" key={language}>
-              <legend className="type-subheading">{t(languageKeys[language])}</legend>
-              <div className="space-y-2">
-                <Label htmlFor={`alert-title-${language}`}>{t("challengeAlertTitle")}</Label>
-                <Input
-                  id={`alert-title-${language}`}
-                  onChange={(event) =>
-                    setTitle((value) => ({ ...value, [language]: event.target.value }))
-                  }
-                  value={title[language]}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor={`alert-body-${language}`}>{t("messageLabel")}</Label>
-                <Textarea
-                  id={`alert-body-${language}`}
-                  onChange={(event) =>
-                    setBody((value) => ({ ...value, [language]: event.target.value }))
-                  }
-                  value={body[language]}
-                />
-              </div>
-            </fieldset>
-          ))}
+          <MultilingualInput
+            id="alert-title"
+            label={t("challengeAlertTitle")}
+            value={title}
+            onChange={setTitle}
+          />
+          <MultilingualInput
+            id="alert-body"
+            label={t("messageLabel")}
+            textarea
+            value={body}
+            onChange={setBody}
+          />
         </form>
       </SidePanelEditor>
     </>

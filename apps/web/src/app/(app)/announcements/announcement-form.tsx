@@ -22,6 +22,7 @@ import { BARE_FIELD, Row, RowGroup, SwitchRow } from "@/components/common/form-r
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
+import { useFormTranslation } from "@/components/common/translation-review";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Button } from "@/components/ui/button";
@@ -89,30 +90,12 @@ export function AnnouncementFormModal({
   const [targetingMode, setTargetingModeState] = useState<TargetingMode>(targetingModeOf(initial));
   const [pending, setPending] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
-  // Hidden until a provider is confirmed: a deployment may have none.
-  const [translateAvailable, setTranslateAvailable] = useState(false);
-  const [translating, setTranslating] = useState(false);
   const [writingLanguage, setWritingLanguage] = useState<ContentLanguage>(() => {
     const filled = LANGUAGES.filter((code) =>
       code === "es" ? initial.title : initial.translations[code].title,
     );
     return filled.length === 0 || filled.includes(language) ? language : (filled[0] ?? language);
   });
-
-  useEffect(() => {
-    let cancelled = false;
-    notificationsApi
-      .translateAvailability()
-      .then((result) => {
-        if (!cancelled) setTranslateAvailable(result.available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -135,48 +118,33 @@ export function AnnouncementFormModal({
     gl: values.translations.gl,
     en: values.translations.en,
   };
-  const isComplete = (code: ContentLanguage) =>
-    Boolean(content[code].title.trim() && content[code].body.trim());
-  const translationSource = LANGUAGES.find(isComplete);
-  const translationTargets = LANGUAGES.filter((code) => !isComplete(code));
   const filledLanguages = new Set<ContentLanguage>(
     LANGUAGES.filter((code) => content[code].title.trim() || content[code].body.trim()),
   );
 
-  function write(field: "title" | "body", value: string) {
+  function writeIn(code: ContentLanguage, field: "title" | "body", value: string) {
     setValues((v) => ({
       ...v,
-      ...(writingLanguage === "es" ? { [field]: value } : {}),
+      ...(code === "es" ? { [field]: value } : {}),
       translations: {
         ...v.translations,
-        [writingLanguage]: { ...v.translations[writingLanguage], [field]: value },
+        [code]: { ...v.translations[code], [field]: value },
       },
     }));
   }
+  const write = (field: "title" | "body", value: string) => writeIn(writingLanguage, field, value);
 
-  // Never overwrite text someone typed.
-  async function autoTranslate() {
-    if (!translationSource || translationTargets.length === 0) return;
-    setTranslating(true);
-    try {
-      const { translations } = await notificationsApi.translateAnnouncement({
-        title: content[translationSource].title,
-        body: content[translationSource].body,
-        sourceLanguage: translationSource,
-        targetLanguages: translationTargets,
-      });
-      setValues((v) => ({
-        ...v,
-        title: translations.es?.title ?? v.title,
-        body: translations.es?.body ?? v.body,
-        translations: { ...v.translations, ...translations },
-      }));
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotTranslate")), t("toastTranslate"));
-    } finally {
-      setTranslating(false);
-    }
-  }
+  const contentTexts = (["title", "body"] as const).map((field) => ({
+    key: field,
+    label: t(field === "title" ? "titleLabel" : "messageLabel"),
+    values: { es: content.es[field], gl: content.gl[field], en: content.en[field] },
+  }));
+  const translation = useFormTranslation(
+    () => contentTexts,
+    (approved) => {
+      for (const item of approved) writeIn(item.target, item.key as "title" | "body", item.text);
+    },
+  );
 
   const invalidWindow =
     Boolean(values.publishAt) &&
@@ -355,11 +323,9 @@ export function AnnouncementFormModal({
                 writing={writingLanguage}
                 onWriting={(code) => setWritingLanguage(code as ContentLanguage)}
                 filled={filledLanguages}
-                canTranslate={
-                  translateAvailable && Boolean(translationSource) && translationTargets.length > 0
+                onTranslate={
+                  translation.available && filledLanguages.size > 0 ? translation.open : undefined
                 }
-                translating={translating}
-                onTranslate={() => void autoTranslate()}
               />
             </div>
           </div>
@@ -590,6 +556,7 @@ export function AnnouncementFormModal({
             </Row>
           )}
         </RowGroup>
+        {translation.panel}
         <p className="text-muted-foreground px-4 text-xs text-pretty">
           {t("publishDestinationsHint", { timezone: getTimeZoneLabel() })}
         </p>

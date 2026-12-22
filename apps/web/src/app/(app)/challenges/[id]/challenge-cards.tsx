@@ -18,6 +18,7 @@ import { PublicationFormFields } from "@/components/common/publication-form-fiel
 import { RecordLayout } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
+import { TranslateButton } from "@/components/common/translation-review";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import {
   MultilingualInput,
@@ -48,18 +49,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
+import { hasI18nText } from "@/lib/application-field-serialize";
 import {
   asI18n,
   type Challenge,
-  i18nWithEnglishFallback,
   isScheduled,
   type Prize,
   textForDisplay,
+  trimmedI18n,
 } from "@/lib/challenges";
 import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { loadStaffProjectPage } from "@/lib/native-projects";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, type ReviewedText, reviewTextsOf } from "@/lib/translations";
 import { useUrlTab } from "@/lib/url-tab";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { EditorSection } from "../editor-section";
@@ -190,29 +193,23 @@ export function EditCard({
 
   async function onSubmit(values: EditValues) {
     const canEditGeneral = canAdmin || challenge.visibility !== "visible";
-    const title = titleI18n.en.trim();
-    if (!title) {
-      toast.error(t("englishTitleRequired"), t("toastSaveChallenge"));
+    if (!hasI18nText(titleI18n)) {
+      toast.error(t("challengeTitleRequired"), t("toastSaveChallenge"));
       return;
     }
-    const descriptionEn = descriptionI18n.en.trim();
-    const criteriaEn = criteriaI18n.en.trim();
     try {
       const originalQuestions = asQuestions(challenge.judging_panel_criteria);
       const questionsChanged = JSON.stringify(questions) !== JSON.stringify(originalQuestions);
       await api.patch<Challenge>(`/api/challenges/${challenge.id}`, {
         ...(canEditGeneral
           ? {
-              title,
-              titleI18n: i18nWithEnglishFallback(titleI18n),
-              description: descriptionEn,
-              descriptionI18n: Object.values(descriptionI18n).some((text) => text.trim())
-                ? i18nWithEnglishFallback(descriptionI18n)
-                : null,
-              criteria: criteriaEn || null,
-              criteriaI18n: Object.values(criteriaI18n).some((text) => text.trim())
-                ? i18nWithEnglishFallback(criteriaI18n)
-                : null,
+              titleI18n: trimmedI18n(titleI18n),
+              ...(hasI18nText(descriptionI18n)
+                ? { descriptionI18n: trimmedI18n(descriptionI18n) }
+                : { description: "", descriptionI18n: null }),
+              ...(hasI18nText(criteriaI18n)
+                ? { criteriaI18n: trimmedI18n(criteriaI18n) }
+                : { criteria: null, criteriaI18n: null }),
               prizes: normalizePrizes(prizes),
             }
           : {}),
@@ -233,6 +230,17 @@ export function EditCard({
     } catch (err) {
       toast.error(errorText(err, t, t("checkBuilderFields")), t("toastSaveChallenge"));
     }
+  }
+
+  const contentTexts = (content: object) => reviewTextsOf(content, t);
+  function applyTexts(approved: ReviewedText[]) {
+    const next = applyReviewedTexts(
+      { title: titleI18n, description: descriptionI18n, criteria: criteriaI18n },
+      approved,
+    );
+    setTitleI18n(next.title);
+    setDescriptionI18n(next.description);
+    setCriteriaI18n(next.criteria);
   }
 
   const generalDisabled = !canAdmin && challenge.visibility === "visible";
@@ -325,7 +333,19 @@ export function EditCard({
                 </div>
               ) : (
                 <>
-                  <EditorSection title={t("challengeTextsTitle")}>
+                  <EditorSection
+                    title={t("challengeTextsTitle")}
+                    action={
+                      <TranslateButton
+                        texts={contentTexts({
+                          title: titleI18n,
+                          description: descriptionI18n,
+                          criteria: criteriaI18n,
+                        })}
+                        onApply={applyTexts}
+                      />
+                    }
+                  >
                     <div className="space-y-(--page-section-gap)">
                       <MultilingualInput
                         label={t("titleLabel")}

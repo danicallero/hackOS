@@ -1,0 +1,102 @@
+# Translations (H50)
+
+How every text written in Spanish, Galician and English gets translated,
+reviewed and kept up to date.
+
+## Contents
+
+- [Rules](#rules)
+- [Where it appears](#where-it-appears)
+- [API](#api)
+- [Adding a multilingual text](#adding-a-multilingual-text)
+- [Translation memory](#translation-memory)
+- [Markdown](#markdown)
+- [Provider](#provider)
+
+## Rules
+
+- A text can be written in any language. The source is the first written one in
+  the order Spanish, Galician, English.
+- Only blank and outdated languages are translated. With two written, only the
+  third is. Text a person typed is never replaced, only offered again.
+- A translation is **outdated** when it came from an earlier version of the
+  original. A text of more than three words that is identical to the English one
+  also counts, until someone approves it: older forms copied English into blanks.
+- Nothing machine-made is saved or shown to attendees until a person approves
+  it, edited or not. Until then readers get the written language.
+- Translation runs when someone asks for it, never while typing or on save.
+- Without a provider the translate action is hidden and everything, the
+  Translations page included, still works by hand.
+
+## Where it appears
+
+- **Forms.** The writing-language menu of a field, or one `TranslateButton` for
+  a form with several texts, opens the review panel. Approved texts go into the
+  form and are saved with it.
+- **Translations page** (`/translations`, Control workspace). Lists stored
+  content with missing or outdated languages, filtered by type and state.
+  Approving there saves the record at once. A row stays in place after its last
+  approval until the list is filtered again.
+- **Mobile.** The announcement and schedule forms open
+  `components/translation-review-sheet.tsx`, with the same rules.
+
+Web pieces: `components/common/translation-review.tsx` and
+`lib/translations.ts`. Shared contracts: `packages/shared/src/translation.ts`.
+
+## API
+
+| Route | Who | Does |
+|---|---|---|
+| `GET /api/translations/availability` | Any writer | Whether a provider is configured |
+| `POST /api/translations/suggest` | Any writer, 30 a minute | State and suggestions for the texts sent; saves nothing in records |
+| `POST /api/translations/reviewed` | Any writer | Remembers pairs approved inside a form |
+| `GET /api/translations/content` | `TRANSLATION_CAPABILITIES` | Stored content the caller may edit, with its state |
+| `POST /api/translations/approve` | `TRANSLATION_CAPABILITIES` | Saves approved texts in one record |
+
+Writers are staff with a content capability and company representatives (H44).
+Each content type needs its own capability (`CONTENT_CAPABILITIES`, H8).
+
+`approve` sends what the reviewer saw. If the original or the translation
+changed meanwhile the answer is `409 translation_changed` and nothing is saved.
+Each write goes through its own module, with that module's locks, validation and
+audit row (H53). Announcements are saved a whole language at a time, so
+approving a title approves its message too.
+
+`/api/announcements/translate` and `/api/schedule/translate` remain for released
+app versions and use the same engine.
+
+## Adding a multilingual text
+
+1. Store it as `{es, gl, en}` and edit it with `MultilingualInput` or
+   `LocalizedField`: both already translate.
+2. Export a `LocalizedContentSource` (`src/lib/localized-content.ts`) from its
+   module: `list` reads the records, `edit` locks one and saves it with audit.
+3. Add its type to `CONTENT_TYPES` and `CONTENT_CAPABILITIES`, the source to
+   `modules/translation-review/review.ts` and its name to `CONTENT_TYPE_LABELS`.
+
+## Translation memory
+
+`translation_memory` stores which original each translation came from, keyed by
+the hashes of both texts, not by record. It answers repeated texts without
+calling the provider and reveals outdated translations. Wording reviewed by
+staff wins over the machine's; wording from representatives is never suggested
+to others. It is shared by all editions.
+
+Because it is keyed by content, restoring an old original can mark a valid
+translation as outdated. Approving it unchanged clears the mark.
+
+## Markdown
+
+`markdown-segments.ts` parses the text and sends only its prose. Markers, code,
+URLs, raw HTML and placeholders stay local, so they are neither altered nor
+billed. A sentence with inline formatting travels with short tags to keep word
+order. If the provider breaks those tags, the sentence is translated in separate
+runs instead.
+
+## Provider
+
+`TRANSLATE_PROVIDER` picks Google Cloud Translation v2
+(`GOOGLE_TRANSLATE_API_KEY`) or a self-hosted LibreTranslate
+(`LIBRETRANSLATE_URL`, `LIBRETRANSLATE_API_KEY`): see
+[env-vars.md](./env-vars.md). Adapters live in `modules/translations/provider/`.
+Tests stub `fetch` and never call a live service.

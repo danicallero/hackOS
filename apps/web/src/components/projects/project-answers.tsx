@@ -3,9 +3,10 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/ssr/ArrowSquareOu
 import { FileIcon } from "@phosphor-icons/react/dist/ssr/File";
 import ReactMarkdown from "react-markdown";
 import { LinkifiedText } from "@/components/common/linkified-text";
-
 import { Button } from "@/components/ui/button";
 import { groupApplicationFields } from "@/lib/application-field-groups";
+import { hasI18nText } from "@/lib/application-field-serialize";
+import { textForDisplay } from "@/lib/challenges";
 import { externalUrlHref } from "@/lib/external-url";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectAssetUrl } from "@/lib/project-assets";
@@ -62,31 +63,33 @@ export function ProjectAnswers({
           }
         >
           {group.section && (
-            <h2 className="type-section-title">
-              {group.section.title[language] || group.section.title.en}
-            </h2>
+            <h2 className="type-section-title">{textForDisplay(group.section.title, language)}</h2>
           )}
-          {group.section?.description?.[language] && (
+          {hasI18nText(group.section?.description) && (
             <LinkifiedText
-              text={group.section.description[language]}
+              text={textForDisplay(group.section?.description, language)}
               className="mb-4 block text-sm text-muted-foreground"
             />
           )}
           <dl className="space-y-(--page-section-gap)">
             {group.fields.map((field) => {
               const value = project.responses[field.key];
-              const label = field.label[language] || field.label.en;
+              const label = textForDisplay(field.label, language);
               const files = project.files?.filter((file) => file.fieldKey === field.key) ?? [];
               const text = Array.isArray(value)
                 ? value
                     .map(
                       (item) =>
-                        field.options?.find((option) => option.value === item)?.label[language] ??
-                        String(item),
+                        textForDisplay(
+                          field.options?.find((option) => option.value === item)?.label,
+                          language,
+                        ) || String(item),
                     )
                     .join(", ")
-                : (field.options?.find((option) => option.value === value)?.label[language] ??
-                  String(value ?? ""));
+                : textForDisplay(
+                    field.options?.find((option) => option.value === value)?.label,
+                    language,
+                  ) || String(value ?? "");
               const url = field.validation?.text_condition === "url" ? externalUrlHref(text) : null;
               const about = field.key === description?.key;
               return (

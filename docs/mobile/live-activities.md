@@ -287,7 +287,6 @@ throttles background wakes, and does not let a backgrounded app start a new
 activity (only update or end one); those cases wait for APNs or the next
 foreground reconcile.
 - The activity scanner bumps the live counter right after a first-time scan.
-- Web is a no-op (`host.ts`).
 
 ## Deep links
 

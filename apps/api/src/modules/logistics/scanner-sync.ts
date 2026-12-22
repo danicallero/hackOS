@@ -1,8 +1,8 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { Language } from "@hackos/shared/locale";
 import { pool } from "../../db/pool.js";
 import { isSyntheticOperator, scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { photoUrl } from "../../lib/profile-files.js";
-import type { Language } from "../notifications/translate/index.js";
 import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 /**

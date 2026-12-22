@@ -104,6 +104,8 @@ hand-roll tinted boxes), `ContextualError` (beside content or after an action),
 Trilingual writing fields use `WritingLanguageMenu` to select one locale at a
 time. Filled locales carry a marker, and the active locale carries a check.
 Use the shared menu instead of adding a separate expandable translation grid.
+A form with several texts adds one `TranslateButton`, which opens the review
+panel over all of them ([Translations](../translations.md)).
 
 ## Avatars
 

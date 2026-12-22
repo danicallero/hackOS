@@ -14,6 +14,8 @@ import {
 } from "../../../lib/route-policy.js";
 import { sharedCache } from "../../../lib/shared-cache.js";
 import { broadcast } from "../../../lib/sse.js";
+import { isTranslationAvailable } from "../../translations/provider/index.js";
+import { translateFieldsForReleasedApps } from "../../translations/released-apps.js";
 import {
   announcementAuditSnapshot,
   createAnnouncement,
@@ -35,7 +37,6 @@ import {
   announcementTranslateBodySchema,
   announcementUpdateBodySchema,
 } from "../schemas.js";
-import { isTranslationAvailable, translateAnnouncementContent } from "../translate/index.js";
 
 /** H50 */
 export function registerAnnouncementRoutes(app: FastifyInstance): void {
@@ -128,9 +129,9 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       ...routeAccess(manage),
       preHandler: requireCapability(CAPABILITIES.ANNOUNCEMENTS_MANAGE),
       schema: {
-        summary: "Whether automatic translation is configured",
+        summary: "Whether automatic translation is configured (released apps)",
         description:
-          "Lets both frontends hide/disable the auto-translate action when no provider is configured, instead of offering an action that will fail (see modules/notifications/translate/).",
+          "Kept for released app versions; current clients read `/api/translations/availability`. Lets both frontends hide/disable the auto-translate action when no provider is configured, instead of offering an action that will fail.",
       },
     },
     async () => ({ available: isTranslationAvailable() }),
@@ -142,15 +143,15 @@ export function registerAnnouncementRoutes(app: FastifyInstance): void {
       ...routeAccess({ ...manage, emailVerification: "none" }),
       preHandler: requireCapability(CAPABILITIES.ANNOUNCEMENTS_MANAGE),
       schema: {
-        summary: "Auto-translate announcement content",
+        summary: "Auto-translate announcement content (released apps)",
         description:
-          "Machine-translates a title+body from sourceLanguage into each of targetLanguages via the configured provider (modules/notifications/translate/). Returns 503 when no provider is configured — always optional, manual translation entry keeps working either way.",
+          "Kept for released app versions; current clients use `/api/translations/suggest`. Machine-translates a title+body from sourceLanguage into each of targetLanguages via the configured provider. Returns 503 when no provider is configured — always optional, manual translation entry keeps working either way.",
         body: announcementTranslateBodySchema,
       },
     },
     async (req) => {
       const { title, body, sourceLanguage, targetLanguages } = req.body;
-      const translations = await translateAnnouncementContent(
+      const translations = await translateFieldsForReleasedApps(
         { title, body },
         sourceLanguage,
         targetLanguages,

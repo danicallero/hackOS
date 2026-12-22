@@ -226,32 +226,16 @@ followed by a process restart.
 
 ## Automatic translation (optional)
 
-`translations` (`title`/`body` per `es | gl | en`) can be filled by hand, or
-staff can write the content in whichever of the three languages comes
-naturally and hit "Translate automatically" to machine-translate the rest —
-both frontends detect the first complete language as the source and only
-fill languages that are still empty, never overwriting a manual edit.
+`translations` (`title`/`body` per `es | gl | en`) can be filled by hand or
+through the shared review panel, which translates the blank languages and
+applies only what staff approve: [Translations](./translations.md).
 Saving only requires one complete language; when the other languages are blank,
 that language becomes the canonical fallback and is delivered to recipients
 whose language has no translation. Partial language entries still need both
 title and body before saving.
 
-The provider is fully optional and isolated behind
-`modules/notifications/translate/`: `translateFields()` /
-`isTranslationAvailable()` in `translate/index.ts` are the only functions
-anything else calls, dispatching on `TRANSLATE_PROVIDER` to either the
-Google Cloud Translation v2 adapter (`translate/google.ts`,
-`GOOGLE_TRANSLATE_API_KEY`) or a self-hosted LibreTranslate adapter
-(`translate/libretranslate.ts`, `LIBRETRANSLATE_URL` +
-`LIBRETRANSLATE_API_KEY`, see `docs/env-vars.md`) — mirroring the
-the email adapter boundary in `channels/email-adapters/`. `translateFields`
-is field-shape-agnostic (announcements pass `{title, body}`, schedule passes
-`{title, description}`) so a third translatable entity needs no provider
-change. `GET /api/announcements/translate-availability`
-lets both frontends hide/disable the action when unset instead of offering
-one that will 503; every translation surface keeps working with manual-only
-entry regardless of whether a provider is configured. Exercised in tests via
-a stubbed `global.fetch`, never a live network call.
+`/api/announcements/translate` and `/api/schedule/translate`, with their
+`translate-availability` reads, stay for released app versions.
 
 ### Schedule item translation (H50 extension)
 
@@ -281,30 +265,16 @@ toggle, drag-to-a-new-day — never touches language anchoring). Both
 editor's own (the editor filled in only that one) anchors to it instead, so one
 language is enough to save. `createScheduleItem`
 sets `primary_language` the same way, from the author's own account language
-at creation (`getUserLanguage`). Every translate call passes `source: "auto"`
-down to the provider (`translateFields` in `translate/index.ts`; Google's v2
-API auto-detects when `source` is omitted, LibreTranslate accepts the literal
-`"auto"`), so what actually gets translated is whatever was typed, not an
-assumption pinned to the account language.
+at creation (`getUserLanguage`). That language is an assumption, so schedule
+texts ask the provider to detect what was really typed (`detectSource`).
 
-Translation is content-scoped, not id-scoped: `POST /api/schedule/translate`
-(`translateScheduleContent`) takes a title/description directly and returns
-translations without touching the database, so both the create and edit forms
-can call it before the item is even saved. Automatic translation only ever
-fills a **blank** locale — callers are responsible for excluding any locale
-that already has translated text (mirrors announcements' "only fill languages
-that are still empty" rule); to redo one, clear it by hand first. Creating a
-schedule item (`createScheduleItem`) also auto-translates in the background
-right after insert whenever a provider is configured — this is what makes the
-manage table's quick "New item" row (title-only, no UI for translations of
-its own) come out translated with no extra client-side wiring. `PUT
-/api/schedule/:id/translations` (`saveScheduleTranslations`) persists
-whatever it's given unconditionally (manual edits are trusted input, not
-subject to the blank-only rule) and mirrors the result onto the item's linked
+Nothing is translated when an item is created: a new entry waits on the
+Translations page, or in its form, until someone approves its translations.
+`PUT /api/schedule/:id/translations` (`saveScheduleTranslations`) persists
+whatever it is given and mirrors the result onto the item's linked
 `activities` row (`name_i18n`/`description_i18n`) — the same mirroring
 `updateScheduleItem` already does for the canonical title/description, so the
-H25/H26 scanner station and activity tracker see translated labels too, with
-no separate translate action of their own.
+H25/H26 scanner station and activity tracker see translated labels too.
 
 Every schedule read (`listSchedule`, `listScheduleForAudiences`) returns
 `primaryLanguage` + `titleI18n`/`descriptionI18n` so every viewer — not just
@@ -315,16 +285,10 @@ that fallback client-side; every viewer-facing schedule read (web
 `/timetable`, the TV display; mobile's Schedule tab and detail
 screen) resolves through it before handing items to their renderers, so those
 renderers keep reading plain `item.title`/`item.description` unchanged.
-`ScheduleFormModal` (both frontends) labels Title/Description with the
-viewer's own account language (no control to change it) plus a translations
-panel — collapsed by default, an auto-translate action stays visible either
-way — covering the other two locales (only the still-blank ones are
-requested; a locale with translated text is never silently overwritten) or
-hand-edit. Staged locally in create mode and persisted right after the item
-is created; in edit mode it's pre-populated from the item's existing
-translations plus its previous primary-language text (now just another
-locale from this viewer's perspective), and persisted alongside the
-re-anchoring save.
+Both schedule forms open on the viewer's account language and switch with the
+writing-language menu, whose translate action opens the review panel. Texts are
+staged in the form and saved right after the item, previous primary-language
+text included as one more locale.
 
 The mobile scan-station UI (`components/activities-screen.tsx`,
 `activity-scanner-screen.tsx`) doesn't read `scannableActivities()` — it reads
@@ -395,8 +359,8 @@ edit/Add actions open `AnnouncementFormModal`
 form field-for-field, same as `ScheduleFormModal` does for schedule items.
 `lib/announcements-admin.ts` holds the admin API client, including
 `fetchAnnouncementRecipientCandidates` against the `ANNOUNCEMENTS_MANAGE`-scoped
-candidates endpoint above, plus `fetchTranslateAvailability`/`translateAnnouncement`
-for the same optional auto-translate action as web. Each language's Title
+candidates endpoint above. Its translate action opens the shared
+`TranslationReviewSheet`. Each language's Title
 field has `returnKeyType="next"` chained to its own Message field
 (`bodyRefs`) — a multiline field's own return key inserts a newline instead,
 so the chain stops there rather than trying to jump languages.

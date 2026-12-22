@@ -7,7 +7,7 @@ import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { colors, radius, type } from "@/theme";
 
-/** H22-H26, #935: Android and web; iOS prompts natively (`scanner-code-entry.ios.tsx`). */
+/** H22-H26, #935: Android only; iOS prompts natively (`scanner-code-entry.ios.tsx`). */
 export function ScannerCodeCard({
   visible,
   onValue,
