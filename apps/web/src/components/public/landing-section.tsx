@@ -33,11 +33,13 @@ export function LandingSection({
 
 export function LandingRow({
   href,
+  leading,
   title,
   detail,
   trailing,
 }: {
   href: string;
+  leading?: ReactNode;
   title: string;
   detail: string;
   trailing?: ReactNode;
@@ -47,9 +49,10 @@ export function LandingRow({
       href={href}
       className="row-link group flex min-w-0 items-center gap-(--space-within-section) py-4"
     >
+      {leading}
       <span className="min-w-0 flex-1">
         <span className="block text-lg font-medium wrap-anywhere">{title}</span>
-        <span className="text-muted-foreground block text-base wrap-anywhere">{detail}</span>
+        <span className="text-muted-foreground line-clamp-2 text-base wrap-anywhere">{detail}</span>
       </span>
       {trailing}
       <CaretRightIcon

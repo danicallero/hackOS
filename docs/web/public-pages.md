@@ -39,7 +39,8 @@ blocks, cards or artwork. Size carries the hierarchy, so the page never reads as
    outline button here, so it does not compete.
 2. A row of facts: countdown, dates, venue, and the deadline when one form is open.
 3. `LandingSection`s, one topic each, title beside content from 1024 px: announcements;
-   two or more open forms, or else the next four activities; the first three challenges,
+   once the gallery is public, three projects (`LandingProjects`: published winners, or the
+   first ones of the gallery until there are any) with a link to the rest; two or more open forms, or else the next four activities; the first three challenges,
    with a button for the rest; sponsors; collaborators.
 
 The rest belongs to the timetable, challenge and gallery pages. A section with nothing

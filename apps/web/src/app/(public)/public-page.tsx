@@ -11,6 +11,7 @@ import { AppStoreNotice } from "@/components/public/app-store-notice";
 import { prizeNames } from "@/components/public/challenge-view";
 import { HomeOverview } from "@/components/public/home-overview";
 import { LANDING_WRAP, LandingHero, LandingSkeleton } from "@/components/public/landing-hero";
+import { LandingProjects } from "@/components/public/landing-projects";
 import { LandingSchedule } from "@/components/public/landing-schedule";
 import { LandingRow, LandingSection } from "@/components/public/landing-section";
 import {
@@ -28,6 +29,8 @@ import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import {
+  type FeaturedProjects,
+  getFeaturedProjects,
   getPublicAnnouncements,
   getPublicApplications,
   getPublicChallenges,
@@ -113,6 +116,21 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
   useEffect(() => {
     if (!embedded && content?.event.name) document.title = content.event.name;
   }, [content, embedded]);
+  // Its own request: only an open gallery answers it, and it must not hold back the rest (H18).
+  const galleryOpen = !embedded && content !== null && isGalleryPublic(content.event, now);
+  const [projects, setProjects] = useState<FeaturedProjects | null>(null);
+  const [projectsError, setProjectsError] = useState<unknown>(null);
+  const loadProjects = useCallback(async () => {
+    try {
+      setProjects(await getFeaturedProjects());
+      setProjectsError(null);
+    } catch (reason) {
+      setProjectsError(reason);
+    }
+  }, []);
+  useEffect(() => {
+    if (galleryOpen) void loadProjects();
+  }, [galleryOpen, loadProjects]);
   const Landmark = embedded ? "div" : "main";
   return (
     <div className={embedded ? "min-w-0" : "relative flex min-h-dvh min-w-0 flex-col"}>
@@ -141,6 +159,9 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
           ) : (
             <PublicPageContent
               content={offerApply ? content : { ...content, openApplications: [] }}
+              projects={projects}
+              projectsError={projectsError}
+              onRetryProjects={() => void loadProjects()}
               language={language}
               t={t}
               now={now}
@@ -163,11 +184,17 @@ function isGalleryPublic(event: PublicEvent, now: number) {
 
 function PublicPageContent({
   content,
+  projects,
+  projectsError,
+  onRetryProjects,
   language,
   t,
   now,
 }: {
   content: Content;
+  projects: FeaturedProjects | null;
+  projectsError: unknown;
+  onRetryProjects: () => void;
   language: Language;
   t: Translate;
   now: number;
@@ -214,6 +241,19 @@ function PublicPageContent({
             </article>
           ))}
         </RowList>
+      ),
+    },
+    (projectsError !== null || Boolean(projects?.items.length)) && {
+      id: "projects",
+      title: t("projects"),
+      body: projects ? (
+        <LandingProjects {...projects} />
+      ) : (
+        <LoadFailure
+          title={t("couldNotLoadProjects")}
+          error={projectsError}
+          onRetry={onRetryProjects}
+        />
       ),
     },
     // While people choose how to take part, the forms matter more than the timetable.

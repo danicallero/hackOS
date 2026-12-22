@@ -10,8 +10,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
   api: {
-    get: async (path: string) => {
+    get: async (path: string, options?: { query?: { winnersOnly?: boolean } }) => {
       if (mocks.fail) throw mocks.fail;
+      if (options?.query?.winnersOnly) path += "?winnersOnly";
+      if (mocks.feeds[path] instanceof Error) throw mocks.feeds[path];
       return mocks.feeds[path] ?? { items: [], applications: [] };
     },
   },
@@ -139,6 +141,66 @@ describe("public landing (H49)", () => {
     root = createRoot(container);
     await render();
     expect(links()).toContain("/gallery");
+  });
+
+  describe("projects (H18, H60)", () => {
+    const open = {
+      ...event,
+      projectGalleryAudience: "public",
+      projectGalleryOpensAt: "2027-02-19T00:00:00Z",
+    };
+    const project = (id: number, winners: unknown[] = []) => ({
+      id,
+      name: `Project ${id}`,
+      description: "Summary",
+      winners,
+    });
+    const winner = project(9, [{ challengeId: 1, rank: 1, challengeTitle: "Best AI" }]);
+
+    it("shows published winners first and links to the rest", async () => {
+      mocks.feeds["/api/public/event"] = open;
+      mocks.feeds["/api/public/projects"] = { items: [project(1), project(2)], total: 12 };
+      mocks.feeds["/api/public/projects?winnersOnly"] = { items: [winner], total: 1 };
+      await render();
+      expect(headings()).toEqual(["projects"]);
+      expect(links()).toContain("/gallery/9");
+      expect(links()).not.toContain("/gallery/1");
+      expect(container.querySelector("#projects")?.textContent).toContain("Best AI");
+      expect(container.querySelector('#projects a[href="/gallery"]')).not.toBeNull();
+    });
+
+    it("shows gallery projects until there are winners", async () => {
+      mocks.feeds["/api/public/event"] = open;
+      mocks.feeds["/api/public/projects"] = { items: [project(1)], total: 1 };
+      await render();
+      expect(links()).toContain("/gallery/1");
+      expect(container.querySelector('#projects a[href="/gallery"]')).toBeNull();
+    });
+
+    it("asks for nothing while the gallery is closed, and leaves out an empty one", async () => {
+      mocks.feeds["/api/public/projects"] = { items: [project(1)], total: 1 };
+      await render();
+      expect(headings()).toEqual([]);
+      await act(async () => root.unmount());
+      resetServerStateForTests();
+      mocks.feeds["/api/public/event"] = open;
+      mocks.feeds["/api/public/projects"] = { items: [], total: 0 };
+      root = createRoot(container);
+      await render();
+      expect(headings()).toEqual([]);
+    });
+
+    it("keeps the rest of the page when they fail to load, and retries", async () => {
+      mocks.feeds["/api/public/event"] = open;
+      mocks.feeds["/api/public/projects"] = new ApiError(503, "unavailable", "down");
+      await render();
+      expect(container.querySelector("h1")?.textContent).toBe("Test event");
+      mocks.feeds["/api/public/projects"] = { items: [project(1)], total: 1 };
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>('#projects [role="alert"] button')?.click(),
+      );
+      expect(links()).toContain("/gallery/1");
+    });
   });
 
   it("shows the schedule and announcements in the viewer's language", async () => {
