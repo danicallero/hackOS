@@ -5,19 +5,15 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { useState } from "react";
-import { CertificatesPanel } from "@/components/certificates/certificates-panel";
-import { IssueCertificateDialog } from "@/components/certificates/issue-certificate-dialog";
+import { IssueCertificatePanel } from "@/components/certificates/issue-certificate-panel";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { Modal } from "@/components/common/modal";
 import { RangePager } from "@/components/common/range-pager";
-import { Spinner } from "@/components/common/spinner";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ActivityExportPanel } from "@/components/exports/activity-export-panel";
 import { PresenceExportPanel } from "@/components/exports/presence-export-panel";
-import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,8 +24,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePagedResource } from "@/hooks/use-paged-resource";
-import { useServerResource } from "@/hooks/use-server-resource";
-import { api, apiDownload } from "@/lib/api";
+import { usePersistedState } from "@/hooks/use-persisted-state";
+import { apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type CertificateParticipant,
@@ -37,8 +33,9 @@ import {
   defaultParticipantStatus,
   type ParticipantStatus,
 } from "@/lib/certificates";
+import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
-import type { PresenceTimelineData } from "@/lib/logistics";
+import { personAttendanceHref } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
 
 const personName = (person: CertificateParticipant) =>
@@ -58,19 +55,21 @@ function AwardStatus({ eligibility }: Pick<CertificateParticipant, "eligibility"
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** #1083: review awards against all evidence; university exports share the same hours. */
+/** #1083. The filters survive opening a record and coming back. */
 export function AttendanceCertificatesTab() {
   const { t } = useLocale();
   const canExport = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canExportActivities = useCan(CAPABILITIES.EXPORTS_RUN);
   const [activityExportOpen, setActivityExportOpen] = useState(false);
   const [presenceExportOpen, setPresenceExportOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const [university, setUniversity] = useState("");
-  const [chosenStatus, setStatus] = useState<ParticipantStatus | null>(null);
-  const [sort, setSort] = useState<SortKey[]>([]);
-  const [offset, setOffset] = useState(0);
-  const [person, setPerson] = useState<CertificateParticipant | null>(null);
+  const [search, setSearch] = usePersistedState("certificates-list:q", "");
+  const [university, setUniversity] = usePersistedState("certificates-list:university", "");
+  const [chosenStatus, setStatus] = usePersistedState<ParticipantStatus | null>(
+    "certificates-list:status",
+    null,
+  );
+  const [sort, setSort] = usePersistedState<SortKey[]>("certificates-list:sort", []);
+  const [offset, setOffset] = usePersistedState("certificates-list:offset", 0);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const q = useDebouncedValue(search.trim(), SEARCH_DEBOUNCE_MS);
@@ -230,7 +229,7 @@ export function AttendanceCertificatesTab() {
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
-            <IssueCertificateDialog onIssued={roster.reload} />
+            <IssueCertificatePanel onIssued={roster.reload} />
           </div>
         }
       />
@@ -246,9 +245,9 @@ export function AttendanceCertificatesTab() {
         columns={columns}
         data={people}
         getRowId={(p) => String(p.userId)}
-        onRowClick={setPerson}
+        getRowHref={(p) => personAttendanceHref(p.userId)}
         renderMobileRow={(p) => (
-          <MobileLinkRow title={personName(p)} onOpen={() => setPerson(p)}>
+          <MobileLinkRow title={personName(p)} href={personAttendanceHref(p.userId)}>
             {p.universityName && <span>{p.universityName}</span>}
             <span className="tabular-nums">
               {t("certificateMeasuredHours")}: {p.eligibility.hours}
@@ -262,12 +261,14 @@ export function AttendanceCertificatesTab() {
           </MobileLinkRow>
         )}
         loading={roster.initialLoading}
+        empty={{ title: t("noPeopleYet"), art: "people" }}
         sort={sort}
         onSortChange={setSort}
         error={
           roster.error
             ? {
-                message: apiErrorText(roster.error, t, t("couldNotLoadCertificates")),
+                title: t("couldNotLoadCertificates"),
+                cause: roster.error,
                 onRetry: roster.reload,
               }
             : undefined
@@ -279,50 +280,6 @@ export function AttendanceCertificatesTab() {
         total={page?.total ?? 0}
         onOffsetChange={setOffset}
       />
-      <Modal
-        open={person !== null}
-        onOpenChange={(open) => !open && setPerson(null)}
-        size="xl"
-        title={person ? personName(person) : t("certificates")}
-      >
-        {person && (
-          // On wide screens each column scrolls on its own, so the documents
-          // never wait for the evidence list to reach its end.
-          <div className="grid gap-6 lg:h-[min(70dvh,52rem)] lg:grid-cols-[minmax(0,1fr)_26rem]">
-            <div className="min-h-0 lg:overflow-y-auto lg:overscroll-contain">
-              <CertificateEvidence key={person.userId} userId={person.userId} />
-            </div>
-            <div className="min-h-0 lg:overflow-y-auto lg:overscroll-contain">
-              <CertificatesPanel
-                key={`award-${person.userId}`}
-                staffUserId={person.userId}
-                onChanged={roster.reload}
-              />
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
-}
-
-function CertificateEvidence({ userId }: { userId: number }) {
-  const { t } = useLocale();
-  const evidence = useServerResource(["certificate-evidence", userId], () =>
-    api.get<PresenceTimelineData>(`/api/users/${userId}/certificate-evidence`),
-  );
-  if (evidence.error)
-    return (
-      <ContextualError
-        message={apiErrorText(evidence.error, t, t("couldNotLoadCertificates"))}
-        onRetry={evidence.reload}
-      />
-    );
-  if (!evidence.data)
-    return (
-      <div role="status">
-        <Spinner className="size-6" />
-      </div>
-    );
-  return <PresenceTimeline compact data={evidence.data} />;
 }

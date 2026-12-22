@@ -1,17 +1,14 @@
 "use client";
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import type {
-  MyResponseDetail,
-  MyResponseSummary,
-  PublicForm,
-} from "@/app/(app)/my-applications/lib";
-import { mayNeedPlace, nextSteps } from "@/components/home/next-steps";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";
+import { fetchRsvps, rsvpsKey } from "@/hooks/use-rsvps";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import type { MyResponseDetail, MyResponseSummary, PublicForm } from "@/lib/my-applications";
 import { fetchMyProjects, MY_PROJECTS_KEY } from "@/lib/native-projects";
+import { mayNeedPlace, nextSteps } from "@/lib/next-steps";
 import {
   fetchPublicApplications,
   fetchPublicEvent,
@@ -20,11 +17,7 @@ import {
 } from "@/lib/public-content";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * The signed-in person's pending items for Home (H12, H15, H20, H38). Every
- * read is the one its own page uses, and follows the personal stream, so a
- * call to the judging room shows up without a reload.
- */
+/** H12, H15, H20, H38, H59. */
 export function useNextSteps() {
   const { me } = useSessionContext();
   const now = useNow(60_000);
@@ -46,6 +39,8 @@ export function useNextSteps() {
     { resourceKey: MY_PROJECTS_KEY, enabled: hasProject },
   );
   const event = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent, { enabled: hasProject });
+  const attends = me?.hasEventAccess ?? false;
+  const rsvps = useServerResource(rsvpsKey(me?.id ?? null), fetchRsvps, { enabled: attends });
   const acceptedForm = applications.data?.responses.find(
     (response) => response.status === "accepted",
   )?.application_id;
@@ -59,6 +54,7 @@ export function useNextSteps() {
     applications,
     ...(seeksPlace ? [forms] : []),
     ...(hasProject ? [projects, event] : []),
+    ...(attends ? [rsvps] : []),
   ];
   const failed = reads.find((read) => read.error && !read.data);
   return {
@@ -68,6 +64,7 @@ export function useNextSteps() {
           responses: applications.data?.responses ?? [],
           forms: forms.data?.applications ?? [],
           projects: hasProject ? (projects.data?.projects ?? []) : [],
+          rsvps: attends ? (rsvps.data?.items ?? []) : [],
           event: event.data,
           now,
         })
@@ -82,6 +79,7 @@ export function useNextSteps() {
         projects.refetch();
         event.reload();
       }
+      if (attends) rsvps.reload();
     },
   };
 }

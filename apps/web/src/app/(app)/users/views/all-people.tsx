@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -24,9 +23,9 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -53,17 +52,15 @@ import {
 } from "../user-filters";
 import { UsersActions } from "../users-actions";
 
-/** The record's name; a person who has not given one is known by their email. */
 function fullName(u: UserListItem): string {
   return [u.name, u.surname].filter(Boolean).join(" ").trim() || u.email;
 }
 
-/** Initials come from the name, or the email when no name is on file. */
 function avatarName(u: UserListItem): string {
   return [u.name, u.surname].filter(Boolean).join(" ").trim() || u.email;
 }
 
-/** H8: roles are arbitrary names now, not a fixed category set — show the name as-is. */
+/** H8: role names are free-form, so they show untranslated. */
 function roleLabel(role: UserListItem["visibleRoleName"], t: Translate): string {
   return role ?? t("roleUnassigned");
 }
@@ -104,7 +101,6 @@ const DEFAULT_COLUMNS = new Set<UserColumnId>([
   "created",
 ]);
 
-/** Persist the visible-column choice so it survives reloads (H-usability). */
 const COLUMNS_STORAGE_KEY = "hackos.users.visibleColumns";
 
 function loadStoredColumns(): Set<UserColumnId> {
@@ -153,11 +149,7 @@ function applicationLabel(status: string | null, t: Translate): string {
   }
 }
 
-/** Presence needs the live occupancy set, so the column list is built per-render
- * (see `useCan(PRESENCE_SCAN | LOGISTICS_STATS)` in the page component). */
-/**
- * #934: each person has a real photo or the shared deterministic mascot.
- */
+/** #934 */
 function UserPhotoSlot({ user, className }: { user: UserListItem; className: string }) {
   return (
     <UserAvatar
@@ -204,7 +196,7 @@ function buildColumns(
       header: t("email"),
       sortValue: (u) => u.email.toLowerCase(),
       cell: (u) => (
-        // docs/ui-standard.md §3: two statuses per row at most; only the exception is worth a word.
+        // docs/ui-standard.md §3: at most two statuses per row, only exceptions.
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="text-muted-foreground truncate">{u.email}</span>
           {!u.emailVerified && (
@@ -219,7 +211,7 @@ function buildColumns(
       id: "application",
       header: t("colApplication"),
       sortValue: (u) => APPLICATION_FILTER_ORDER.indexOf(u.applicationStatus ?? NO_APPLICATION),
-      // docs/ui-standard.md §3: an empty cell is blank, never "No application".
+      // docs/ui-standard.md §3: empty cells stay blank.
       cell: (u) =>
         u.applicationStatus && (
           <StatusBadge tone={applicationStatusTone(u.applicationStatus)}>
@@ -298,10 +290,10 @@ function UserMobileRow({
   return (
     <Link
       href={`/users/${user.id}`}
-      className="focus-visible:ring-ring flex min-w-0 items-start gap-2.5 px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      className="focus-visible:ring-ring flex min-w-0 items-start gap-3 px-2 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <UserPhotoSlot user={user} className="mt-0.5 size-9" />
-      <div className="min-w-0 flex-1 space-y-1.5">
+      <div className="min-w-0 flex-1 space-y-(--space-related)">
         <div className="flex min-w-0 flex-wrap items-start gap-2">
           <span className="min-w-0 flex-1 wrap-anywhere font-semibold">{name}</span>
           {user.isTestAccount && (
@@ -347,11 +339,10 @@ function UserMobileRow({
   );
 }
 
-/** People › All: the full directory for `users:read` (H7, H10). */
+/** H7, H10 */
 export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   const { t, language } = useLocale();
   const isMobile = useIsMobile();
-  const [inviteOpen, setInviteOpen] = useState(false);
   const COLUMN_LABEL = useMemo(() => columnLabel(t), [t]);
   const [q, setQ] = usePersistedState("users-list:q", "");
   const query = useDebouncedValue(q.trim(), 250);
@@ -394,8 +385,8 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
     "users-list:spot",
     [],
   );
-  // Older sessions persisted synthetic buckets ("accepted_pending",
-  // "not_confirmed"); keep only real statuses so a stale value can't hide rows.
+  // Older sessions persisted synthetic buckets ("accepted_pending", "not_confirmed"); drop them so
+  // a stale value cannot hide rows.
   const spotFilter = (Array.isArray(spotSelection) ? spotSelection : [spotSelection]).filter(
     (status) => APPLICATION_FILTER_ORDER.includes(status),
   );
@@ -407,11 +398,8 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   const showPresence = canScanPresence || canStats;
   const [presentIds, setPresentIds] = useState<Set<number> | null>(null);
 
-  // Restore the saved column choice on mount (after hydration to avoid a
-  // server/client mismatch — a lazy useState initializer would read
-  // localStorage during the client's first render, which is the render
-  // hydration diffs against the server-rendered DEFAULT_COLUMNS markup),
-  // then persist any change back to localStorage.
+  // Read storage after mount: a lazy useState initializer would differ from the server-rendered
+  // columns and break hydration.
   useEffect(() => {
     setVisibleColumns(loadStoredColumns());
     setColumnsHydrated(true);
@@ -422,12 +410,10 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
     try {
       window.localStorage.setItem(COLUMNS_STORAGE_KEY, JSON.stringify([...visibleColumns]));
     } catch {
-      // Storage unavailable (private mode, quota) — non-fatal.
+      // Storage throws in private mode or over quota; the choice then lasts only for this visit.
     }
   }, [visibleColumns, columnsHydrated]);
 
-  // Live occupancy for the optional Presence column — only fetched for staff
-  // who could otherwise see it via the presence/stats panels anyway.
   const loadPresence = useCallback(() => {
     if (!showPresence) {
       setPresentIds(null);
@@ -551,23 +537,14 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   ];
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("workspacePeople")}
         nav={nav}
         count={users.length > 0 ? users.length : undefined}
-        primaryAction={!isMobile && canInvite && <InviteUserDialog />}
-        secondaryActions={!isMobile && <UsersActions users={filteredUsers} />}
-        mobileAction={
-          isMobile && (
-            <UsersActions
-              users={filteredUsers}
-              onInvite={canInvite ? () => setInviteOpen(true) : undefined}
-            />
-          )
-        }
+        primaryAction={canInvite && <InviteUserDialog />}
+        secondaryActions={<UsersActions users={filteredUsers} />}
       />
-      {isMobile && canInvite && <InviteUserDialog open={inviteOpen} onOpenChange={setInviteOpen} />}
 
       <div className="space-y-4">
         {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}
@@ -589,7 +566,6 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>{t("visibleFields")}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
                   {availableColumnOptions.map((id) => (
                     <DropdownMenuCheckboxItem
                       key={id}
@@ -634,9 +610,18 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
           pageSize={50}
           pageSizeOptions={[25, 50, 100, 200]}
           loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => reloadUsers() } : undefined}
+          error={
+            loadError
+              ? {
+                  title: t("couldNotLoadUsers"),
+                  cause: directoryError,
+                  onRetry: () => reloadUsers(),
+                }
+              : undefined
+          }
           empty={{
             title: t("noUsersYet"),
+            art: "people",
           }}
           filteredEmpty={{ active: hasFilters, onClear: clearUserFilters }}
         />

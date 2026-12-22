@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H11, H17, H24, H39, H47, H52: the event's calendar is saved as a whole or not at all. */
+/** H11, H17, H24, H39, H47, H52 */
 
 const getApp = useTestApp();
 const ALL = [
@@ -35,7 +35,6 @@ beforeEach(async () => {
 
 afterAll(clearJudgingWindow);
 
-/** The per-test reset keeps the queue settings singleton. */
 async function clearJudgingWindow() {
   await pool.query("UPDATE queue_settings SET schedule_start_at = NULL, schedule_end_at = NULL");
 }

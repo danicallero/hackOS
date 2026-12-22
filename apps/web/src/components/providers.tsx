@@ -13,18 +13,9 @@ import { LocaleProvider } from "@/lib/i18n";
 import { SessionProvider } from "@/lib/session";
 
 /**
- * Global client providers, mounted once in the root layout:
- * - next-themes: follows the system appearance by default, class strategy on <html>.
- * - IconContext: shared Phosphor weight, base size and inherited color.
- * - SessionProvider: /api/me + capability gating (H8/H55).
- * - TooltipProvider: required once for all shadcn tooltips.
- * - Toaster: Sileo toasts for success, status, action and business-error feedback.
- *
- * There is no global "reload the page on any mutation" mechanism — every
- * page that needs live data owns a scoped `useLiveQuery` (or a focused
- * `useLiveReload`/`useEventSource`) subscription instead, so another user's
- * unrelated write never blows away this tab's scroll position, open modal,
- * or in-progress form.
+ * H8/H55. There is no global reload on mutation: each page owns a scoped `useLiveQuery` (or
+ * `useLiveReload`/`useEventSource`), so another user's write never resets this tab's scroll, modal
+ * or form.
  */
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

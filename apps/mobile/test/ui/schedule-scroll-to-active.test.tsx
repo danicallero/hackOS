@@ -1,3 +1,4 @@
+import "./schedule-list-mocks";
 import { screen, waitFor } from "@testing-library/react-native";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 
@@ -24,15 +25,18 @@ let mockFailNextScroll = false;
  * press on an already-open Schedule. */
 let mockIsFocused = false;
 
-jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
+type ScrollFailHandler = (info: {
+  averageItemLength: number;
+  highestMeasuredFrameIndex: number;
+  index: number;
+}) => void;
+
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
   const React = require("react");
   const Actual = RN.SectionList;
   const Spy = React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
-    // Untyped on purpose: babel-plugin-jest-hoist rejects the parameter names
-    // in a function type annotation written inside a jest.mock factory.
-    const onFail = props.onScrollToIndexFailed;
+    const onFail = props.onScrollToIndexFailed as ScrollFailHandler | undefined;
     React.useImperativeHandle(ref, () => ({
       scrollToLocation: (params: {
         sectionIndex: number;
@@ -40,7 +44,7 @@ jest.mock("react-native", () => {
         animated?: boolean;
       }) => {
         mockScrollCalls.push(params);
-        if (mockFailNextScroll && typeof onFail === "function") {
+        if (mockFailNextScroll && onFail) {
           mockFailNextScroll = false;
           onFail({ averageItemLength: 100, highestMeasuredFrameIndex: 2, index: 12 });
         }
@@ -94,27 +98,8 @@ jest.mock("expo-router/stack", () => {
   });
   return { __esModule: true, default: { Screen: () => null, Toolbar } };
 });
-jest.mock("@/lib/api", () => ({
-  ApiError: class ApiError extends Error {},
-  apiFetch: jest.fn(),
-}));
-jest.mock("@/lib/me-context", () => ({
-  useMeContext: () => ({ me: { id: 1, capabilities: [] } }),
-}));
-jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({ language: "en", t: (key: string) => key }),
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: {
-    accent: "#007aff",
-    background: "#f5f5f7",
-    label: "#171717",
-    secondaryLabel: "#5f6368",
-    separator: "#d1d1d6",
-    surface: "#ffffff",
-    tertiaryLabel: "#7c7c80",
-  },
 }));
 
 import ScheduleScreen from "@/app/(tabs)/schedule";

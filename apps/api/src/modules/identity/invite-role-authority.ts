@@ -1,4 +1,4 @@
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import {
   assertNotProtectedRole,
   lockRoleGraph,
@@ -6,18 +6,11 @@ import {
   requireRoleAssignmentAuthorityMany,
   requireWildcardRoleAuthority,
   rolesGrantWildcard,
-} from "./role-authority.js";
+} from "../access/role-authority.js";
 
 /**
- * Deferred invitation grants (H8, H10, H53) use the same role-graph lock and
- * wildcard-provenance rules whether the invitation is email-bound or
- * reusable. The invite/link `role_ids` column now holds `roles.id` values.
- *
- * Also enforces the protected-role CLI-only lockout (H8) here: without this
- * check, a wildcard ('*') holder who isn't the CLI operator themselves could
- * otherwise pre-assign a protected role (system:superadmin today) to a fresh
- * invitee through this deferred path and slip past every role-route's own
- * assertNotProtectedRole guard.
+ * H8, H10, H53: without the protected-role check, a wildcard holder could pre-assign a protected
+ * role that every role route refuses.
  */
 export async function inviteContainsWildcardRole(
   client: RoleGraphClient,
@@ -30,7 +23,6 @@ export async function inviteContainsWildcardRole(
     [roleIds],
   );
   const byId = new Map(rows.map((row) => [Number(row.id), row]));
-  // Validate in the caller's order so the first offending role is reported.
   const present: number[] = [];
   for (const roleId of roleIds) {
     const row = byId.get(roleId);
@@ -47,9 +39,6 @@ export async function inviteContainsWildcardRole(
   return rolesGrantWildcard(client, present);
 }
 
-/**
- * H8: a deferred assignment needs the same authority as a direct one.
- */
 export async function requireInviteRoleAuthority(
   client: RoleGraphClient,
   actorId: number,

@@ -1,25 +1,25 @@
-import type { Queryable } from "../../db/pool.js";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import type { Language } from "@hackos/shared/locale";
+import { type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureSubjectScope,
   fixtureSubjectScopeErrors,
   isSyntheticOperator,
 } from "../../lib/fixture-subject-scope.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { broadcast } from "../../lib/sse.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { type NotificationChannel, notifyMany } from "./service.js";
-import type { Language } from "./translate/index.js";
 
 /**
- * H50 announcements: publish_at + expires_at is the vigencia window
- * ("aparece y desaparece solo"). `fanned_out_at` tracks whether the one-time
- * per-user notification fan-out has already run for a given row.
+ * H50 announcements: `fanned_out_at` marks the one-time notification fan-out.
  *
- * DELTA(H50, 0601): role/intolerance targeting and a per-announcement channel
- * candidate set. Current holders of `roleIds`, optionally narrowed by
- * `intoleranceIds`, and explicit `recipientUserIds` are mutually exclusive.
- * Empty role/intolerance filters AND no recipients means "everyone".
+ * DELTA(H50, 0601): role/intolerance filters and explicit recipients are mutually exclusive; no
+ * filter and no recipients means everyone.
  */
 
 export interface AnnouncementInput {
@@ -53,9 +53,7 @@ function isCompleteTranslation(
 }
 
 /**
- * Keep the canonical fields aligned with the first complete translation. An
- * announcement may intentionally contain just one language; those canonical
- * fields are the final fallback for every recipient (H50).
+ * H50: an announcement may hold a single language, which is then every recipient's final fallback.
  */
 function normalizeAnnouncementContent(input: {
   title: string;
@@ -123,7 +121,6 @@ function assertVisibilityWindow(
   }
 }
 
-/** Role/dietary filters and an explicit recipient list are mutually exclusive targeting modes. */
 function assertTargetingExclusivity(
   screenPlacement: ScreenPlacement,
   roleIds: number[],
@@ -191,10 +188,8 @@ async function announcementFixtureMarker(
 }
 
 /**
- * The author foreign key is intentionally detached during account removal.
- * Keep the fixture boundary in an identity-free audit marker so a synthetic
- * announcement cannot become a normal public/admin announcement after its
- * author is scrubbed.
+ * Account removal detaches the author, so an identity-free audit marker keeps a synthetic
+ * announcement from turning into a normal one.
  */
 async function markAnnouncementFixture(
   db: Queryable,
@@ -293,7 +288,7 @@ async function getAnnouncementRecipientIds(
   return rows.map((r) => Number((r as { user_id: number }).user_id));
 }
 
-/** H50/H53: capture the audience at mutation time without copying recipient identities. */
+/** H50/H53: the audience at mutation time, without copying recipient identities. */
 export async function announcementAuditSnapshot(db: Queryable, announcement: Announcement) {
   // H53: read content and targeting under the same row lock; a stale caller
   // snapshot must never inherit another version's broader audience.
@@ -326,7 +321,7 @@ export interface AnnouncementTargetingOptions {
   roles: Array<{ id: number; name: string }>;
 }
 
-/** Role catalog scoped to announcement managers, avoiding the broader role-management read grant. */
+/** Spares announcement managers the broader role-management read grant. */
 export async function listAnnouncementTargetingOptions(
   db: Queryable,
 ): Promise<AnnouncementTargetingOptions> {
@@ -336,7 +331,6 @@ export async function listAnnouncementTargetingOptions(
   return { roles: rows.map((row) => ({ id: Number(row.id), name: row.name })) };
 }
 
-/** Display-friendly recipient list for the admin edit UI (id-only version above drives targeting logic). */
 export async function getAnnouncementRecipients(
   db: Queryable,
   announcementId: number,
@@ -358,7 +352,7 @@ export async function getAnnouncementRecipients(
   return rows as AnnouncementRecipient[];
 }
 
-/** Minimal account identity fields for an ANNOUNCEMENTS_MANAGE holder picking specific recipients — deliberately not gated by the broader USERS_READ (mirrors listScheduleOwnerCandidates). */
+/** Deliberately not gated by the broader USERS_READ. */
 export async function listAnnouncementRecipientCandidates(
   db: Queryable,
   query: string,
@@ -572,7 +566,6 @@ export async function listAnnouncementsAdmin(
        LEFT JOIN users author ON author.id = a.author_id
       WHERE a.event_key = current_edition()${markerClause}`;
   const countParams = [...params];
-  // Scoped to the viewed edition (multi-edition plan).
   const { rows } = await db.query(
     `SELECT a.* ${filter}
       ORDER BY a.created_at DESC, a.id DESC ${pageClause(page, params)}`,
@@ -583,10 +576,7 @@ export async function listAnnouncementsAdmin(
   return { items: rows, total: counted[0].total as number };
 }
 
-/**
- * Public feed (H49/H50): announcements inside their vigencia window. Notify-only
- * rows addressed to specific people or dietary groups are private.
- */
+/** H49/H50: notify-only rows addressed to specific people or dietary groups stay private. */
 export async function listAnnouncementsPublic(db: Queryable): Promise<PublicAnnouncement[]> {
   const fixtureMarkerSql = announcementFixtureMarkerSql();
   const { rows } = await db.query(
@@ -648,24 +638,8 @@ function translatedContent(
 }
 
 /**
- * Fans out this announcement's chosen channels (each still filtered through
- * the recipient's own H51 preferences) to its resolved recipients, then
- * marks it as fanned out so a later poll of the visibility publisher doesn't
- * repeat it. NOT idempotent by itself — it always re-sends, so callers must
- * gate on fanned_out_at IS NULL (fanOutIfVisibleNow below, and the
- * publisher's claim query in announcements-publisher.ts both do).
- *
- * This already gives the "notify once at publish time" behavior for a
- * screen+notify announcement too: the window (publish_at/expires_at) governs
- * whether the row is on-screen, but the notify fan-out is a one-shot side
- * effect of becoming visible, not something repeated for the window's
- * duration — fanned_out_at prevents any repeat even though the row stays
- * visible/pollable for the rest of its window. No special-casing needed here
- * for the notify-only vs. screen-placed distinction.
- *
- * Mutates `announcement.fanned_out_at` so callers holding the row object
- * (e.g. the create route returning it as the response body) see the marker
- * without a re-read.
+ * Always re-sends: callers must gate on `fanned_out_at IS NULL`. Each recipient's H51 preferences
+ * still filter the channels, and `announcement.fanned_out_at` is mutated for the caller.
  */
 export async function fanOutAnnouncements(
   db: Queryable,
@@ -734,7 +708,6 @@ export async function fanOutAnnouncement(db: Queryable, announcement: Announceme
   return fanOutAnnouncements(db, [announcement]);
 }
 
-/** Currently-visible now AND not yet fanned out — used both at create-time (immediate visibility) and by the publisher poll (timed reveal). */
 function isCurrentlyVisible(a: Pick<Announcement, "publish_at" | "expires_at">): boolean {
   const now = Date.now();
   const publishOk = !a.publish_at || new Date(a.publish_at).getTime() <= now;
@@ -742,13 +715,11 @@ function isCurrentlyVisible(a: Pick<Announcement, "publish_at" | "expires_at">):
   return publishOk && expiryOk;
 }
 
-/** Called right after create/update: fans out immediately if the row is visible right now and hasn't been fanned out yet. */
 export async function fanOutIfVisibleNow(db: Queryable, announcement: Announcement): Promise<void> {
   if (!announcement.notify_users) return;
   if (announcement.fanned_out_at) return;
-  // H8: an announcement authored while viewing another open edition is not
-  // pushed to people now; only the active edition's announcements fan out
-  // (the publisher poll covers it if that edition becomes active later).
+  // H8: only the active edition's announcements are pushed now; the publisher covers another edition
+  // if it becomes active later.
   const { rows } = await db.query<{ is_active: boolean }>(
     `SELECT event_key = COALESCE((SELECT event_key FROM event_config WHERE id = 1), 'default') AS is_active
        FROM announcements WHERE id = $1`,
@@ -759,3 +730,69 @@ export async function fanOutIfVisibleNow(db: Queryable, announcement: Announceme
     await fanOutAnnouncement(db, announcement);
   }
 }
+
+function announcementContent(announcement: Announcement): LocalizedContent {
+  const pick = (field: keyof AnnouncementTranslation) =>
+    Object.fromEntries(
+      Object.entries(announcement.translations).map(([language, text]) => [language, text[field]]),
+    );
+  return { title: pick("title"), body: pick("body") };
+}
+
+/** Nobody reads a new translation once a notify-only announcement went out or a screen one expired. */
+function stillShown(announcement: Announcement): boolean {
+  if (announcement.screen_placement === "none") return announcement.fanned_out_at === null;
+  return announcement.expires_at === null || new Date(announcement.expires_at) > new Date();
+}
+
+export const announcementTexts: LocalizedContentSource = {
+  type: "announcement",
+  completeLanguages: true,
+  async list(db, actorId) {
+    const { items } = await listAnnouncementsAdmin(db, { offset: 0 }, actorId);
+    return items.filter(stillShown).map((item) => ({
+      id: String(item.id),
+      label: item.title,
+      content: announcementContent(item),
+    }));
+  },
+  async edit(actorId, id, change) {
+    const updated = await withTransaction(async (client) => {
+      const before = await announcementAuditSnapshot(
+        client,
+        await getAnnouncement(client, Number(id), actorId),
+      );
+      const next = change(announcementContent(before)) as Record<
+        keyof AnnouncementTranslation,
+        Partial<Record<Language, string>>
+      >;
+      const translations = Object.fromEntries(
+        ANNOUNCEMENT_LANGUAGES.flatMap((language) => {
+          const text = { title: next.title[language] ?? "", body: next.body[language] ?? "" };
+          if (!text.title.trim() && !text.body.trim()) return [];
+          if (!isCompleteTranslation(text))
+            throw new BadRequestError("An announcement needs its title and body in each language", {
+              code: ERROR_REASONS.TRANSLATION_LANGUAGE_INCOMPLETE,
+            });
+          return [[language, text]];
+        }),
+      ) as AnnouncementTranslations;
+      const announcement = await updateAnnouncement(
+        client,
+        before.id,
+        { title: before.title, body: before.body, translations },
+        actorId,
+      );
+      await audit(client, {
+        actorId,
+        entityType: "announcement",
+        entityId: before.id,
+        action: "update",
+        before,
+        after: await announcementAuditSnapshot(client, announcement),
+      });
+      return announcement;
+    });
+    await broadcast(SSE_TOPICS.CONTENT, EVENTS.CONTENT_ANNOUNCEMENT, updated);
+  },
+};

@@ -1,11 +1,11 @@
 # Sponsors
 
 Sponsor routes and request/response contracts are listed in the
-[`API reference`](./api-reference.md#sponsors-h43h45-h58-h71-h72-h74). Sponsor
+[`API reference`](./api/sponsors.md#sponsors-h43h45-h58-h72-h74). Sponsor
 representatives are identified by their `sponsors` membership rows. The
-`sponsors:manage` capability grants organization-wide management; unrelated
-staff and challenge judges do not gain sponsor portal access through this
-feature.
+`sponsors:manage` capability grants organization-wide management. Staff can
+open only the Company portal views granted by their capabilities; a sponsor
+association gives representatives their own companies' views.
 
 ## Representatives of several companies (H44, H68, H72)
 
@@ -14,10 +14,10 @@ for each of them with the same rights as a single-company representative.
 `GET /api/enterprises/mine` returns `{ enterprises }`, every company the caller
 represents in the viewed edition by name (empty for nobody). On the web:
 
-- `/enterprises` opens the company directly for a representative of one, and
-  lists the companies for a representative of several (`my-enterprises.tsx`).
+- The Company portal opens a representative's company directly when they have
+  one, and lists their companies when they represent several.
   The sidebar entry sits after Home either way: **My company** for exactly one
-  (`soleSponsorEnterpriseId`), **My enterprises** for several.
+  (`soleSponsorEnterpriseId`), **My companies** for several.
 - In Logistics, Merchandising and Challenges show every company the person
   represents as its own editable group, with the company column naming each
   row's owner and a company picker on new rows. RSVP lists each company's
@@ -37,7 +37,20 @@ A representative can read their own company's page
 (`GET /api/enterprises/:id/profile`) before the reveal, because onboarding ends by
 handing them to it (H59). That page still lists only revealed challenges. Any other
 hidden company answers 404 to them, as it does to every attendee without
-`sponsors:manage`.
+`sponsors:manage`. The Company portal opens the record below its tabs, with
+the logo and name above the website and publication state, and a ruled description
+section in the left content column. The back arrow appears only when there is a
+company list to return to, and always returns to that list within the portal.
+Planning tasks stay in one column and members plus manager tags or representative
+FAQ stay together in the other. Its details editor previews the public header,
+website and description using the current draft. Staff can edit a company's
+category, priority, representative limit and visibility in Details;
+representatives only edit their presentation.
+The tags section keeps NFC and QR actions in its heading, followed by the
+company's tags or an NFC-themed empty state, then any scanning activation notice.
+The company overview groups unfinished planning actions under To do and links
+talk summaries to Talks. Suggestions include missing profile fields and the
+organisation's text entries from the sponsor FAQ; questions remain in FAQ.
 
 ## H71 cross-company reads
 
@@ -71,16 +84,19 @@ company, on the hour it takes, and nothing more; they cannot edit them.
 
 Challenges and merchandising are two instances of one sheet,
 `apps/web/src/components/common/sponsor-sheet/`: one row per record, grouped by
-company, with inline editors for short values, a labelled detail view per row and
-quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
+company, with inline editors for short values, a labelled detail side panel per row and
+quick row creation (on phones, or without inline editing, the new row is a side
+panel too). `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
 organisation or `{ companies }`, the companies the person represents, which
 makes only those companies' rows editable. A host passes `header` to put the instructions, history and settings gear
 (secondary actions) and the add button (primary action) in its heading (without it they sit in the toolbar). Everyone
 uses both sheets from [Logistics](./navigation.md#sponsor-logistics)
 (`/sponsor-logistics`), where a hosted `PageHeader` places those actions beside
-the title. `?company=<id>` opens either sheet filtered by a company, linked from
-the company summary for sponsor managers.
+the title. Staff do not get redirected out of the Challenges view: holders of
+`sponsors:manage`, `queue:admin` or `challenges:manage` use the shared sheet
+there, as do sponsor managers. `?company=<id>` opens either sheet filtered by
+a company, linked from the company summary for sponsor managers.
 
 | Spreadsheet column | Field | Edited |
 |---|---|---|
@@ -101,8 +117,11 @@ rows. Those rows have no edit or delete actions, and the response's
 company-scoped write routes continue to enforce enterprise membership, whether
 or not sharing is enabled.
 
+On desktop, merchandising fields are edited in the list and adding appends an
+empty row to it. On phones a row opens its detail and adding opens a dialog.
+
 Activities sharing is outside this release. Adding it later should use a
-separate page key and independent switch; H73 is also deferred.
+separate page key and independent switch.
 
 ## Representative invitations (H8, H43)
 

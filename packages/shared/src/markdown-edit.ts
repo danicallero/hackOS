@@ -12,7 +12,6 @@ const HEADING = /^#{1,6}\s+/;
 const BULLET = /^[-*]\s+/;
 const NUMBERED = /^\d+\.\s+/;
 
-/** Bold or italic: wraps the selection in `marker`, unwraps it when it already is. */
 export function toggleWrap(text: string, { start, end }: Selection, marker: string): TextEdit {
   const before = text.slice(0, start);
   const selected = text.slice(start, end);
@@ -46,7 +45,6 @@ export function insertLink(text: string, { start, end }: Selection): TextEdit {
   };
 }
 
-/** The lines the selection touches, as [from, to) offsets into the text. */
 function lineRange(text: string, { start, end }: Selection): Selection {
   const from = start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1;
   const next = text.indexOf("\n", end);
@@ -75,7 +73,6 @@ function rewriteLines(
 const stripMarkers = (line: string) =>
   line.replace(HEADING, "").replace(BULLET, "").replace(NUMBERED, "");
 
-/** Toggles a heading of `depth` on the touched lines (an existing heading is replaced). */
 export function toggleHeading(text: string, selection: Selection, depth: 1 | 2): TextEdit {
   const prefix = `${"#".repeat(depth)} `;
   return rewriteLines(text, selection, (lines) =>
@@ -85,7 +82,6 @@ export function toggleHeading(text: string, selection: Selection, depth: 1 | 2):
   );
 }
 
-/** Toggles a bulleted or numbered list on the touched lines. */
 export function toggleList(text: string, selection: Selection, ordered: boolean): TextEdit {
   const marker = ordered ? NUMBERED : BULLET;
   return rewriteLines(text, selection, (lines) =>
@@ -154,7 +150,26 @@ export function styledRuns(text: string): Run[] {
   });
 }
 
-/** The first line with words in it, without its Markdown markers. */
+/** For readers that cannot render Markdown, such as a calendar: links keep their address. */
+export function plainText(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(HEADING, "")
+        .replace(/^(\s*)\*\s+/, "$1- ")
+        .replace(INLINE, (_match, bold, italic, label, address) =>
+          address === undefined
+            ? (bold ?? italic)
+            : label && label !== address
+              ? `${label} (${address})`
+              : address,
+        ),
+    )
+    .join("\n")
+    .trim();
+}
+
 export function plainPreview(text: string): string | undefined {
   const plain = styledRuns(text)
     .filter((run) => run.kind !== "marker")

@@ -2,6 +2,7 @@ import { wallClockToInstant } from "@hackos/shared/event-time";
 import type { AvailabilityInterval, HelperCard, HelpRequest } from "@hackos/shared/help-desk";
 import { apiFetch } from "./api";
 import { eventDayKey, formatEventTime, getEventTimeZone } from "./event-time";
+import type { RequestSort } from "./help-list-prefs-types";
 import { canUseHelpDesk } from "./tabs";
 
 export type {
@@ -15,7 +16,7 @@ export type {
   MyHelperProfile,
 } from "@hackos/shared/help-desk";
 
-/** A challenge a request or sponsor can be tied to (H65 extension). */
+/** H65. */
 export interface HelpChallenge {
   id: number;
   name: string;
@@ -60,7 +61,6 @@ export function filterHelpers(helpers: HelperCard[], filter: HelperFilter): Help
 const DAY = { weekday: "short", day: "numeric", month: "short" } as const;
 const CLOCK = { hour: "2-digit", minute: "2-digit" } as const;
 
-/** "10:00–13:00" in the event's time zone. */
 export function clockRange(interval: AvailabilityInterval, language: string): string {
   // An end on a later day names it: "13:30 – Thu 10:00" reads as one overnight stretch.
   const endFormat =
@@ -70,12 +70,10 @@ export function clockRange(interval: AvailabilityInterval, language: string): st
   return `${formatEventTime(interval.startsAt, language, CLOCK)} – ${formatEventTime(interval.endsAt, language, endFormat)}`;
 }
 
-/** An event-zone day heading ("Sat 27 Nov"). */
 export function dayLabel(value: string, language: string): string {
   return formatEventTime(value, language, DAY);
 }
 
-/** An instant as the event-zone clock, with the day when it is not today ("Sat 27 Nov, 10:42"). */
 export function shortMoment(value: string, language: string, now = Date.now()): string {
   return eventDayKey(value) === eventDayKey(now)
     ? formatEventTime(value, language, CLOCK)
@@ -86,7 +84,6 @@ export function shortMoment(value: string, language: string, now = Date.now()): 
 const TOOLBAR_ICON = 44;
 const TOOLBAR_GAP = 8;
 const TOOLBAR_EDGE = 16;
-/** Horizontal padding inside a prominent (labelled) toolbar button. */
 const TOOLBAR_LABEL_PADDING = 32;
 
 /**
@@ -112,10 +109,7 @@ export interface AvailabilityDay {
   ranges: { index: number; interval: AvailabilityInterval; label: string }[];
 }
 
-/**
- * H62: intervals grouped by event-zone day, earliest first, as Calendar lists
- * them ("Sat 27 Nov" · "10:00–13:00"). `index` is the position in the input.
- */
+/** H62. `index` is the position in the input. */
 export function availabilityDays(
   intervals: AvailabilityInterval[],
   language: string,
@@ -209,12 +203,10 @@ export const DAY_MINUTES = 1440;
 export const SNAP_MINUTES = 30;
 const MINUTE = 60_000;
 
-/** The instant of an event-zone day's midnight. */
 function dayStart(dayKey: string, timeZone: string): number {
   return Date.parse(wallClockToInstant(`${dayKey}T00:00`, timeZone) ?? "");
 }
 
-/** The part of a stated interval that falls on one event-zone day line. */
 export interface DayPiece {
   /** Position of the interval in the input. */
   index: number;
@@ -275,7 +267,6 @@ export function minutesBefore(
   return Number.isFinite(minutes) ? Math.min(DAY_MINUTES, Math.max(0, minutes)) : 0;
 }
 
-/** The snapped minute of the day under a touch `x` on a line `width` points wide. */
 export function minuteAt(x: number, width: number): number {
   if (width <= 0) return 0;
   const ratio = Math.min(1, Math.max(0, x / width));
@@ -307,8 +298,6 @@ export function slotInterval(
   );
   return { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() };
 }
-
-export type RequestSort = "newest" | "oldest";
 
 /** The queue filters: states and challenges, both empty meaning everything. */
 export interface RequestFilters {

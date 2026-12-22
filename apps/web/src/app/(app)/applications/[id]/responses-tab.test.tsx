@@ -49,7 +49,6 @@ vi.mock("@/components/common/list-toolbar", () => ({
     />
   ),
 }));
-// A plain fetch-on-key-change stand-in for the live query (SSE is irrelevant here).
 vi.mock("@/hooks/use-live-query", () => ({
   useLiveQuery: (
     fetcher: (signal: AbortSignal) => Promise<unknown>,

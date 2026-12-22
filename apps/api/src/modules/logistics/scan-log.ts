@@ -1,39 +1,9 @@
+import type { ScanLogEntry, ScanLogPage } from "@hackos/shared/scan-log";
 import { pool } from "../../db/pool.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
-import { getEventTimezone } from "../event/service.js";
 
-/**
- * Team-wide scan history and per-staff counts (extends H22-H27): every scan
- * table already carries the actor who performed it (`check_in_logs.staff_id`,
- * `time_logs.scanned_by`, `activity_logs.logged_by`) — this reads that data,
- * it doesn't add any. Mirrors `presenceTimeline`'s subject-scoped UNION ALL
- * (presence.ts), but scoped by actor instead of subject, and across all
- * three log tables instead of two.
- */
-
-export interface ScanLogEntry {
-  id: number;
-  source: "accreditation" | "door" | "activity";
-  occurredAt: string;
-  detail: string | null;
-  subjectUserId: number;
-  subjectName: string;
-  subjectSurname: string;
-  /** The badge and method are recorded for accreditation scans only. */
-  badgeId: string | null;
-  method: "manual" | "qr" | "nfc" | null;
-  activityId: number | null;
-  activityName: string | null;
-  activityCategory: string | null;
-  doorKind: "in" | "out" | null;
-  doorLocation: string | null;
-  notes: string | null;
-}
-
-export interface ScanLogPage {
-  items: ScanLogEntry[];
-  total: number;
-}
+/** H22-H27 */
 
 function scanLogUnion(subjectFilter: string): string {
   return `
@@ -90,10 +60,7 @@ function scanLogEntry(r: any): ScanLogEntry {
 }
 
 /**
- * Paginated scan-log feed for one staff member, most recent first (H22-H27,
- * H54). The reader is separate from the selected staff member because the
- * fixture boundary is determined by the authenticated reader, not by a
- * client-selected target.
+ * H54: the fixture boundary follows the authenticated reader, not the selected staff member.
  */
 export async function queryScanLog(
   staffId: number,
@@ -143,7 +110,7 @@ export interface MyStaffScanStats extends StaffScanCounts {
 const isoOrNull = (value: unknown): string | null =>
   value ? new Date(String(value)).toISOString() : null;
 
-/** A tie keeps the earliest hour: `hourly` is ascending and only a strictly larger count wins. */
+/** A tie keeps the earliest hour. */
 function busiest(hourly: ScanHourBucket[]): ScanHourBucket | null {
   return hourly.reduce<ScanHourBucket | null>(
     (best, bucket) => (best == null || bucket.count > best.count ? bucket : best),
@@ -151,11 +118,7 @@ function busiest(hourly: ScanHourBucket[]): ScanHourBucket | null {
   );
 }
 
-/**
- * Competition rank by total among staff with at least one counted scan. Only
- * the position and the field size leave this function, never another staff
- * member's identity or counts.
- */
+/** Only position and field size leave this function, never another staff member's data. */
 async function rankAmongStaff(
   staffId: number,
 ): Promise<{ rank: number | null; staffCount: number }> {
@@ -167,11 +130,7 @@ async function rankAmongStaff(
   };
 }
 
-/**
- * Counts of scans a single staff member performed, by domain, plus facts about
- * their own scanning for the mobile Statistics page (H27). Night scans use the
- * event's own time zone so "night" means the venue's night, not UTC's.
- */
+/** H27: "night" is in the event's time zone, not UTC. */
 export async function staffScanCounts(staffId: number): Promise<MyStaffScanStats> {
   const subjectFilter = await fixtureReadFilter(pool, staffId, "u");
   const union = scanLogUnion(subjectFilter);
@@ -225,7 +184,6 @@ export interface StaffScanRankingRow extends StaffScanCounts {
   total: number;
 }
 
-/** Ranking of every staff member who performed at least one scan, busiest first. */
 export async function staffScanRanking(): Promise<StaffScanRankingRow[]> {
   const { rows } = await pool.query(
     `WITH staff_ids AS (

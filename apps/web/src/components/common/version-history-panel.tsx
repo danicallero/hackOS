@@ -1,12 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
+import { flushSync } from "react-dom";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { InlineConfirm } from "@/components/common/inline-confirm";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
@@ -58,6 +59,28 @@ export function VersionHistoryPanel({
   const [pending, setPending] = useState(false);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const idempotencyKey = useRef<string | null>(null);
+  const restoreButtons = useRef(new Map<number, HTMLButtonElement>());
+  // The sheet can call its Escape handler with an earlier render's closure, so it reads the confirmation here.
+  const confirming = useRef({ selected, pending });
+  confirming.current = { selected, pending };
+
+  // The confirmation replaces the entry's Restore button, so focus goes back to it once it returns.
+  function closeConfirm() {
+    const { selected } = confirming.current;
+    if (!selected) return;
+    const { id } = selected;
+    flushSync(() => {
+      setSelected(null);
+      setRestoreError(null);
+      setPending(false);
+    });
+    idempotencyKey.current = null;
+    restoreButtons.current.get(id)?.focus();
+  }
+
+  function cancelRestore() {
+    if (!confirming.current.pending) closeConfirm();
+  }
 
   async function restore() {
     if (!selected) return;
@@ -66,8 +89,7 @@ export function VersionHistoryPanel({
     try {
       idempotencyKey.current ??= crypto.randomUUID();
       await onRestore(selected, idempotencyKey.current);
-      setSelected(null);
-      idempotencyKey.current = null;
+      closeConfirm();
     } catch (reason) {
       setRestoreError(reason instanceof Error ? reason.message : t("couldNotRestoreVersion"));
     } finally {
@@ -76,120 +98,131 @@ export function VersionHistoryPanel({
   }
 
   return (
-    <>
-      <SidePanelEditor
-        open={open}
-        onOpenChange={setOpen}
-        title={t("versionHistory")}
-        description={description}
-        trigger={trigger}
-        size="wide"
-      >
-        {error ? (
-          <div className="space-y-3">
-            {error}
-            {onRetry && (
-              <Button variant="outline" onClick={onRetry}>
-                {t("retry")}
-              </Button>
-            )}
-          </div>
-        ) : loading ? (
-          <Spinner className="size-5" />
-        ) : !entries?.length ? (
-          <EmptyState title={t("noVersionsYetTitle")} />
-        ) : (
-          <ol className="divide-border divide-y">
-            {entries.map((entry) => (
-              <li key={entry.id} className="space-y-2 py-4 first:pt-0">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                  <p className="min-w-0 break-words text-sm font-medium">{entry.title}</p>
-                  <time
-                    className="text-muted-foreground text-xs tabular-nums"
-                    dateTime={entry.createdAt}
-                  >
-                    {formatEventDate(entry.createdAt, language, "dateTime")}
-                  </time>
+    <SidePanelEditor
+      open={open}
+      onOpenChange={(next) => {
+        if (pending) return;
+        setOpen(next);
+        if (!next) {
+          setSelected(null);
+          idempotencyKey.current = null;
+          setRestoreError(null);
+        }
+      }}
+      onEscapeKeyDown={(event) => {
+        if (!confirming.current.selected) return;
+        event.preventDefault();
+        cancelRestore();
+      }}
+      title={t("versionHistory")}
+      description={restoreWarning}
+      trigger={trigger}
+      size="wide"
+    >
+      {error ? (
+        <div className="space-y-3">
+          {error}
+          {onRetry && (
+            <Button variant="outline" onClick={onRetry}>
+              {t("retry")}
+            </Button>
+          )}
+        </div>
+      ) : loading ? (
+        <Spinner className="size-5" />
+      ) : !entries?.length ? (
+        <EmptyState art="history" title={t("noVersionsYetTitle")} />
+      ) : (
+        <ol className="divide-border divide-y">
+          {entries.map((entry) => (
+            <li key={entry.id} className="space-y-2 py-4 first:pt-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <p className="min-w-0 break-words type-label">{entry.title}</p>
+                <time
+                  className="text-muted-foreground text-xs tabular-nums"
+                  dateTime={entry.createdAt}
+                >
+                  {formatEventDate(entry.createdAt, language, "dateTime")}
+                </time>
+              </div>
+              <p className="text-muted-foreground text-xs">
+                {entry.author || t("editedBySystemLabel")}
+              </p>
+              {entry.note && <p className="text-xs font-medium">{entry.note}</p>}
+              {entry.initial ? (
+                <p className="text-muted-foreground text-xs">{t("initialVersionLabel")}</p>
+              ) : entry.changes.length ? (
+                <dl className="space-y-2">
+                  {entry.changes.map((change) => (
+                    <div key={change.field} className="grid gap-1 text-xs sm:grid-cols-[8rem_1fr]">
+                      <dt className="text-muted-foreground font-medium">{change.field}</dt>
+                      <dd className="min-w-0 break-words">
+                        <span className="text-muted-foreground line-through">
+                          {change.before || t("notSet")}
+                        </span>
+                        <span aria-hidden="true" className="px-2">
+                          →
+                        </span>
+                        <span>{change.after || t("notSet")}</span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+              {selected?.id === entry.id ? (
+                <div className="space-y-3 pt-2">
+                  <InlineConfirm
+                    title={t("restoreVersionTitle")}
+                    description={description}
+                    cancelLabel={t("cancel")}
+                    confirmLabel={t("restore")}
+                    pending={pending}
+                    onCancel={cancelRestore}
+                    onConfirm={() => void restore()}
+                  />
+                  {restoreError && <ContextualError message={restoreError} />}
                 </div>
-                <p className="text-muted-foreground text-xs">
-                  {entry.author || t("editedBySystemLabel")}
-                </p>
-                {entry.note && <p className="text-xs font-medium">{entry.note}</p>}
-                {entry.initial ? (
-                  <p className="text-muted-foreground text-xs">{t("initialVersionLabel")}</p>
-                ) : entry.changes.length ? (
-                  <dl className="space-y-2">
-                    {entry.changes.map((change) => (
-                      <div
-                        key={change.field}
-                        className="grid gap-1 text-xs sm:grid-cols-[8rem_1fr]"
-                      >
-                        <dt className="text-muted-foreground font-medium">{change.field}</dt>
-                        <dd className="min-w-0 break-words">
-                          <span className="text-muted-foreground line-through">
-                            {change.before || "—"}
-                          </span>
-                          <span aria-hidden="true" className="px-2">
-                            →
-                          </span>
-                          <span>{change.after || "—"}</span>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!entry.restorable}
-                  onClick={() => {
-                    setRestoreError(null);
-                    idempotencyKey.current = null;
-                    setSelected(entry);
-                  }}
-                >
-                  {t("restore")}
-                  <span className="sr-only">
-                    {" "}
-                    {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}
-                  </span>
-                </Button>
-              </li>
-            ))}
-            {onLoadMore && (
-              <li className="py-4">
-                <Button
-                  variant="outline"
-                  loading={loadingMore}
-                  disabled={loadingMore}
-                  onClick={onLoadMore}
-                >
-                  {t("loadMore")}
-                </Button>
-              </li>
-            )}
-          </ol>
-        )}
-      </SidePanelEditor>
-      <AlertModal
-        open={selected !== null}
-        onOpenChange={(next) => {
-          if (!next && !pending) {
-            setSelected(null);
-            idempotencyKey.current = null;
-            setRestoreError(null);
-          }
-        }}
-        title={t("restoreVersionTitle")}
-        description={restoreWarning ? `${description} ${restoreWarning}` : description}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("restore")}
-        pending={pending}
-        confirmDisabled={!selected?.restorable}
-        onConfirm={() => void restore()}
-      >
-        {restoreError && <ContextualError message={restoreError} />}
-      </AlertModal>
-    </>
+              ) : (
+                <div className="pt-2">
+                  <Button
+                    ref={(node) => {
+                      if (node) restoreButtons.current.set(entry.id, node);
+                      else restoreButtons.current.delete(entry.id);
+                    }}
+                    type="button"
+                    variant="outline"
+                    // H74: one confirmation at a time, the other entries wait until it is answered.
+                    disabled={!entry.restorable || selected !== null}
+                    onClick={() => {
+                      setRestoreError(null);
+                      idempotencyKey.current = null;
+                      setSelected(entry);
+                    }}
+                  >
+                    {t("restore")}
+                    <span className="sr-only">
+                      {" "}
+                      {recordName}, {formatEventDate(entry.createdAt, language, "dateTime")}
+                    </span>
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+          {onLoadMore && (
+            <li className="py-4">
+              <Button
+                variant="outline"
+                loading={loadingMore}
+                disabled={loadingMore}
+                onClick={onLoadMore}
+              >
+                {t("loadMore")}
+              </Button>
+            </li>
+          )}
+        </ol>
+      )}
+    </SidePanelEditor>
   );
 }

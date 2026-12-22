@@ -10,9 +10,9 @@ import { z } from "zod";
 import { AuthCard, AuthCardFooter } from "@/components/auth/auth-card";
 import { AuthEmailField, AuthPasswordField } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
-import { Spinner } from "@/components/common/spinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { signIn } from "@/lib/auth-client";
 import { API_URL } from "@/lib/env";
@@ -31,7 +31,7 @@ type Values = { email: string; password: string };
 
 type AuthError = { code?: string; status?: number; message?: string };
 
-/** Keep Better Auth details in diagnostics while presenting stable H4 copy. */
+/** H4 */
 function localizedSignInError(error: AuthError, t: Translate): string {
   const code = error.code?.toUpperCase();
   console.error("[auth:sign-in] request failed", {
@@ -52,10 +52,9 @@ function LoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawNext = searchParams.get("next");
-  // An email-bound invitation fixes the account that may sign in.
   const lockedEmail = searchParams.get("email");
   const next = safeReturnPath(rawNext);
-  // Signing in from an invite (H9, H10): creating an account must go back to that claim.
+  // Creating an account from an invite must return to the claim (H9, H10).
   const claimPath = next.startsWith("/claim-account?") ? next : null;
   const inviteToken = claimPath
     ? new URLSearchParams(claimPath.slice(claimPath.indexOf("?"))).get("token")
@@ -64,6 +63,9 @@ function LoginInner() {
   const { status, refresh } = useSessionContext();
   const { t } = useLocale();
   const [removalProgress, setRemovalProgress] = useState<AccountRemovalProgress | null>(null);
+  // The form waits for both late extras so it is laid out once (H72).
+  const [progressRead, setProgressRead] = useState(false);
+  const [inviteSettled, setInviteSettled] = useState(inviteToken === null);
   const form = useForm<Values>({
     mode: "onBlur",
     reValidateMode: "onBlur",
@@ -78,17 +80,16 @@ function LoginInner() {
 
   const emailValue = useWatch({ control: form.control, name: "email" });
 
-  // Already signed in: bounce straight to the destination instead of showing
-  // the form again — /login isn't admin-only, any signed-in user lands here.
   useEffect(() => {
     if (status !== "authenticated") return;
-    // API paths (the GitHub callback) live on the API origin: navigate there with a full load.
+    // API paths (the GitHub callback) live on the API origin and need a full load.
     if (next.startsWith("/api/")) window.location.assign(`${API_URL}${next}`);
     else router.replace(next);
   }, [status, next, router]);
 
   useEffect(() => {
     setRemovalProgress(readAccountRemovalProgress());
+    setProgressRead(true);
   }, []);
 
   useEffect(() => {
@@ -97,7 +98,8 @@ function LoginInner() {
       .get<InviteLookup>("/api/invites/lookup", { query: { token: inviteToken } })
       .then((lookup) => setInvite(lookup.expired ? null : lookup))
       // The claim page reports an unusable invite; signing in works without it.
-      .catch(() => setInvite(null));
+      .catch(() => setInvite(null))
+      .finally(() => setInviteSettled(true));
   }, [inviteToken]);
 
   function dismissRemovalProgress() {
@@ -105,7 +107,7 @@ function LoginInner() {
     setRemovalProgress(null);
   }
 
-  if (status === "loading" || status === "authenticated") {
+  if (status === "loading" || status === "authenticated" || !progressRead || !inviteSettled) {
     return (
       <div className="flex justify-center py-10">
         <Spinner className="size-6" />

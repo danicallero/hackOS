@@ -1,16 +1,10 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
-import {
-  asUser,
-  buildTestApp,
-  createUserWithCapabilities,
-  seedAttendeeRoles,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUserWithCapabilities, seedAttendeeRoles, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   createChallenge,
@@ -20,35 +14,21 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/**
- * H18/H54: the synthetic review operator and ordinary operators never reach each
- * other's queue, project or challenge data. Every route that takes an id is
- * called with both kinds of id, by both kinds of operator.
- */
+/** H18, H54 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
   config.REVIEW_FIXTURE_PASSWORD = "review-fixture-password";
   config.REVIEW_FIXTURE_DELETION_PIN = "246810";
   await seedAttendeeRoles();
+  app = await getApp();
 });
 
 afterEach(() => {
   config.REVIEW_FIXTURE_PASSWORD = undefined;
   config.REVIEW_FIXTURE_DELETION_PIN = undefined;
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 type Ids = {
@@ -59,7 +39,6 @@ type Ids = {
   repoId: number;
 };
 
-/** One id of every kind from the synthetic graph, and from an ordinary one. */
 async function graphs(): Promise<{ fixture: Ids; real: Ids }> {
   const { rows: rooms } = await pool.query(`SELECT id FROM rooms ORDER BY id LIMIT 1`);
   const { rows: entries } = await pool.query(
@@ -114,23 +93,23 @@ function fill(url: string, ids: Ids): string | null {
   return ok ? filled : null;
 }
 
+async function regeneratedQueueOperator(): Promise<number> {
+  const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
+  const regenerated = await app.inject({
+    method: "POST",
+    url: "/api/admin/review-fixtures/regenerate",
+    headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
+  });
+  expect(regenerated.statusCode).toBe(200);
+  const accounts = regenerated.json().accounts as Array<{ fixtureKey: string; email: string }>;
+  const operator = accounts.find((account) => account.fixtureKey === "staff-queue-operator");
+  const { rows } = await pool.query(`SELECT id FROM users WHERE email = $1`, [operator?.email]);
+  return rows[0].id;
+}
+
 describe("review fixture boundary on queue, project and challenge routes", () => {
   it("keeps the synthetic operator and ordinary operators on their own side of every id route", async () => {
-    app = await buildTestApp();
-    const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
-    const regenerated = await app.inject({
-      method: "POST",
-      url: "/api/admin/review-fixtures/regenerate",
-      headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
-    });
-    expect(regenerated.statusCode).toBe(200);
-    const operatorEmail = (
-      regenerated.json().accounts as Array<{ fixtureKey: string; email: string }>
-    ).find((account) => account.fixtureKey === "staff-queue-operator")?.email as string;
-    const { rows: operatorRows } = await pool.query(`SELECT id FROM users WHERE email = $1`, [
-      operatorEmail,
-    ]);
-    const syntheticOperator = operatorRows[0].id as number;
+    const syntheticOperator = await regeneratedQueueOperator();
     const { fixture, real } = await graphs();
     const ordinaryOperator = await createUserWithCapabilities([
       CAPABILITIES.QUEUE_OPERATE,
@@ -164,12 +143,10 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
       const onFixture = fill(route.url, fixture);
       const onReal = fill(route.url, real);
       if (!onFixture || !onReal) continue;
-      // The synthetic operator may never act on ordinary data...
       const crossed = await call(syntheticOperator, route.method, onReal);
       if (![403, 404, 409].includes(crossed.statusCode)) {
         leaks.push(`synthetic ${route.method} ${route.url} -> ${crossed.statusCode}`);
       }
-      // ...and ordinary operators, wildcard included, never on synthetic data.
       for (const user of ordinary) {
         const reached = await call(user, route.method, onFixture);
         if (![403, 404, 409].includes(reached.statusCode)) {
@@ -179,7 +156,7 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
     }
     expect(leaks).toEqual([]);
 
-    // A request that names ids from both sides is refused whichever side the caller is on.
+    // Mixed ids are refused whichever side the caller is on.
     const mixed = await call(syntheticOperator, "POST", `/api/repos/${fixture.repoId}/challenges`);
     expect(mixed.statusCode).toBe(400);
     const crossBody = await app.inject({
@@ -190,7 +167,7 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
     });
     expect(crossBody.statusCode).toBe(403);
 
-    // Positive control: the synthetic operator reaches its own data.
+    // Positive control.
     for (const url of [
       `/api/queue/rooms/${fixture.roomId}/view`,
       `/api/queue/entries/${fixture.entryId}/history`,
@@ -201,18 +178,7 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
   });
 
   it("lists only each side's own rooms, groups, challenges and projects", async () => {
-    app = await buildTestApp();
-    const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
-    const regenerated = await app.inject({
-      method: "POST",
-      url: "/api/admin/review-fixtures/regenerate",
-      headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
-    });
-    const operatorEmail = (
-      regenerated.json().accounts as Array<{ fixtureKey: string; email: string }>
-    ).find((account) => account.fixtureKey === "staff-queue-operator")?.email as string;
-    const { rows } = await pool.query(`SELECT id FROM users WHERE email = $1`, [operatorEmail]);
-    const syntheticOperator = rows[0].id as number;
+    const syntheticOperator = await regeneratedQueueOperator();
     await graphs();
     const ordinaryOperator = await createUserWithCapabilities([
       CAPABILITIES.QUEUE_OPERATE,
@@ -257,18 +223,7 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
   });
 
   it("lets the synthetic operator run the synthetic rooms end to end", async () => {
-    app = await buildTestApp();
-    const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
-    const regenerated = await app.inject({
-      method: "POST",
-      url: "/api/admin/review-fixtures/regenerate",
-      headers: { ...asUser(admin), "idempotency-key": crypto.randomUUID() },
-    });
-    const operatorEmail = (
-      regenerated.json().accounts as Array<{ fixtureKey: string; email: string }>
-    ).find((account) => account.fixtureKey === "staff-queue-operator")?.email as string;
-    const { rows } = await pool.query(`SELECT id FROM users WHERE email = $1`, [operatorEmail]);
-    const operator = rows[0].id as number;
+    const operator = await regeneratedQueueOperator();
     const status = async (repo: string) => {
       const { rows: entry } = await pool.query(
         `SELECT qe.id, qe.status FROM queue_entries qe JOIN repos r ON r.id = qe.repo_id
@@ -285,14 +240,12 @@ describe("review fixture boundary on queue, project and challenge routes", () =>
         payload,
       });
 
-    // Room B: the presenting team is scored.
     const ember = await status("Ember Engine");
     expect(ember.status).toBe("presenting");
     const completed = await post(`/api/queue/entries/${ember.id}/complete`);
     expect(completed.statusCode).toBe(200);
     expect((await status("Ember Engine")).status).toBe("completed");
 
-    // Room A: the team inside is scored, then the called team is brought in.
     const tidal = await status("Tidal Lab");
     expect(tidal.status).toBe("in_room");
     expect((await post(`/api/queue/entries/${tidal.id}/start`)).statusCode).toBe(200);

@@ -1,4 +1,4 @@
-/** H49: canonical title and origin shared by the public page metadata and social card. */
+// H49: page metadata and the social card must agree on title and origin.
 const DEFAULT_SITE_URL = "http://localhost:3001";
 
 const normalizeOrigin = (value: string | undefined, fallback: string) => {
@@ -19,5 +19,5 @@ export const SITE_TITLE = "hackOS — Hackathon management";
 
 export const SOCIAL_IMAGE_PATH = "/og";
 
-/** Pages meant for search engines and answer engines; images stay out of image search. */
+/** `noimageindex` keeps images out of image search while the page stays indexable. */
 export const INDEXABLE_ROBOTS = { index: true, follow: true, noimageindex: true } as const;

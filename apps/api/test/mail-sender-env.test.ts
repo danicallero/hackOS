@@ -8,8 +8,8 @@ const compose = readFileSync(
 const block = (name: string) =>
   new RegExp(`^${name}: &[\\w-]+\\n((?:  .*\\n|\\n)*)`, "m").exec(compose)?.[1] ?? "";
 
-// The API shows applicants the admission decision's sender when they submit, so
-// it needs the sender in production. It must never get the SMTP credentials.
+// The API shows applicants the decision email's sender, so it needs it in production, but must
+// never get SMTP credentials.
 describe("deployed mail environment", () => {
   it("gives the API the sender but not the relay credentials", () => {
     const api = block("x-api-env");

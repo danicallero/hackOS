@@ -1,18 +1,17 @@
 "use client";
 
-// H11/H12: waitlist wording around an application. The applicant must know,
-// before filling in and before submitting, that there is no place for them.
+// H11, H12: the applicant must know there is no place before filling in and before submitting.
 
+import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
+import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
+import { useEffect, useRef } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { Modal } from "@/components/common/modal";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 
-/** Shown above the form while it is a waitlist. */
 export function WaitlistFormNotice() {
   const { t } = useLocale();
   return (
@@ -24,7 +23,6 @@ export function WaitlistFormNotice() {
   );
 }
 
-/** Required confirmation before the submit button becomes available. */
 export function WaitlistAck({
   checked,
   disabled,
@@ -70,7 +68,7 @@ export function WithdrawWaitlistModal({
     <AlertModal
       open={open}
       onOpenChange={onOpenChange}
-      title={t("withdrawFromWaitlist")}
+      title={t("withdrawFromWaitlistQuestion")}
       description={t("withdrawFromWaitlistDesc")}
       cancelLabel={t("stayOnWaitlist")}
       confirmLabel={t("yesWithdrawFromWaitlist")}
@@ -81,36 +79,27 @@ export function WithdrawWaitlistModal({
   );
 }
 
-/** What happens next, right after submitting (a waitlist says so plainly). */
-export function SubmissionNoticeModal({
-  open,
-  waitlist,
-  sender,
-  onOpenChange,
-}: {
-  open: boolean;
-  waitlist: boolean;
-  sender: string;
-  onOpenChange: (open: boolean) => void;
-}) {
+export function SubmissionNotice({ waitlist, sender }: { waitlist: boolean; sender: string }) {
   const { t } = useLocale();
+  const ref = useRef<HTMLDivElement>(null);
+  // Submitting collapses the answers above, which can leave this notice outside the viewport.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, []);
   return (
-    <Modal
-      open={open}
-      onOpenChange={onOpenChange}
-      title={waitlist ? t("waitlistJoinedTitle") : t("applicationSubmissionNoticeTitle")}
-      footer={<Button onClick={() => onOpenChange(false)}>{t("close")}</Button>}
-    >
-      <div className="space-y-3">
-        <p className="text-pretty text-sm">
+    <Alert ref={ref} variant={waitlist ? "default" : "success"}>
+      {waitlist ? (
+        <EnvelopeSimpleIcon aria-hidden="true" />
+      ) : (
+        <CheckCircleIcon aria-hidden="true" />
+      )}
+      <AlertDescription>
+        <p className="text-pretty">
           {waitlist
-            ? t("waitlistJoinedBody", { sender })
-            : t("applicationSubmissionNoticeDecision", { sender })}
+            ? `${t("waitlistSenderNotice", { sender })} ${t("waitlistJoinedSpam")}`
+            : `${t("applicationSubmissionNoticeDecision", { sender })} ${t("applicationSubmissionNoticeSpam")}`}
         </p>
-        <p className="text-muted-foreground text-pretty text-sm">
-          {waitlist ? t("waitlistJoinedSpam") : t("applicationSubmissionNoticeSpam")}
-        </p>
-      </div>
-    </Modal>
+      </AlertDescription>
+    </Alert>
   );
 }

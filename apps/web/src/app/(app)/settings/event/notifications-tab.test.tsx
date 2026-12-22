@@ -7,8 +7,7 @@ import { toast } from "@/lib/toast";
 import { NotificationsTab } from "./notifications-tab";
 import { sectionHarness } from "./notifications-test-harness";
 
-// H34, H38, H45, H51: reminders and judging alerts share the Notifications
-// section's one save, each gated by its own capability (H8, R011).
+// H34, H38, H45, H51, H8, R011
 
 vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), put: vi.fn() },

@@ -4,11 +4,11 @@ import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { SOCIAL_ICON, SocialLinks } from "@/components/profile/social-links";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -28,13 +28,10 @@ import {
   type SocialKind,
   type SocialLink,
 } from "@/lib/directory";
-import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/**
- * Public profile form pieces and the reader's card (#934, #935), shared by
- * My profile and the user-management moderation tab.
- */
+/** #934, #935 */
 
 export const OWN_CV_PATH = "/api/me/public-profile/cv";
 
@@ -94,7 +91,6 @@ export function settingsFrom(profile: PublicProfile): Settings {
   };
 }
 
-/** The links that would be saved: trimmed, without empty rows. */
 export function savedLinks(links: EditableLink[]): SocialLink[] {
   return links
     .map(({ kind, url }) => ({ kind, url: url.trim() }))
@@ -111,9 +107,7 @@ export function ProfileVisibilityFields({
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
-  /** Own profile: a hairline list with the switches on the right, like the account rows. */
   rows?: boolean;
-  /** Only participants have a project and challenges to show. */
   participant?: boolean;
 }) {
   const { t } = useLocale();
@@ -180,7 +174,6 @@ export function ProfileTextFields({
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
   className: string;
-  /** Own profile only: shows the member's linked GitHub account as their GitHub link. */
   github?: GithubLink;
   /** Participants are asked what they study; everyone else what they do. */
   participant?: boolean;
@@ -366,7 +359,6 @@ export interface GithubAccountStatus {
 
 export interface GithubLink {
   status: GithubAccountStatus | null;
-  /** True while leaving for GitHub. */
   linking: boolean;
   onLink: () => void;
 }
@@ -453,7 +445,7 @@ function LinksEditor({
   return (
     <fieldset className="min-w-0 space-y-3" aria-labelledby={headingId}>
       <div className="flex items-baseline justify-between gap-3">
-        <span id={headingId} className="block text-sm font-medium">
+        <span id={headingId} className="block type-label">
           {t("publicProfileLinks")}
         </span>
         <span className="text-muted-foreground text-xs tabular-nums">
@@ -575,12 +567,6 @@ function nextKind(links: EditableLink[]): SocialKind {
   return LINK_KINDS.find((kind) => !used.has(kind)) ?? "other";
 }
 
-const PROJECT_KIND: Record<"project" | "workGroup", MessageKey> = {
-  project: "publicProfileProject",
-  workGroup: "publicProfileWorkGroup",
-};
-
-/** The card as the people who scanned the owner see it. */
 export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
   const { t } = useLocale();
   return (
@@ -600,7 +586,7 @@ export function DirectoryCard({ entry }: { entry: DirectoryEntry }) {
             key={`${project.kind}-${project.id}`}
             className="text-muted-foreground text-sm wrap-anywhere"
           >
-            <span className="sr-only">{t(PROJECT_KIND[project.kind])}: </span>
+            <span className="sr-only">{t("publicProfileProject")}: </span>
             {project.name}
           </p>
         ))}

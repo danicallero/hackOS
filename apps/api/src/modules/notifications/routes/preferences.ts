@@ -25,7 +25,7 @@ function savePreferences(save: typeof setPreferences) {
   };
 }
 
-/** H51: participant-facing notification preference matrix, incl. schedule:<id> reminder opt-ins. */
+/** H51 */
 export function registerPreferenceRoutes(app: FastifyInstance): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 

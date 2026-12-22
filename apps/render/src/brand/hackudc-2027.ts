@@ -90,7 +90,7 @@ export const HACKUDC_2027: BrandLibrary = {
     scallop: brandDir("characters/scallop.png", 1600, 535),
   },
   illustrations: {
-    cloud: repo("apps/web/public/errors/nube.png", 900, 457),
+    cloud: brandDir("illustrations/cloud.png", 900, 457),
     lighthouse: brandDir("illustrations/lighthouse.svg", 253.25, 383.43),
     streetlight: brandDir("illustrations/streetlight.svg", 762.57524, 801.76925),
     seagullWingsUp: brandDir("illustrations/seagull-wings-up.svg", 430.29, 395.3),

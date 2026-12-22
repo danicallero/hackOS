@@ -37,7 +37,6 @@ import { ProfilePhotoViewer } from "@/components/profile-photo-viewer";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { apiImageSource } from "@/lib/directory";
-import { useOcclusionRegion } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { mascotAvatar } from "@/lib/mascot-avatar";
@@ -82,9 +81,10 @@ import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
-import { motion, space } from "@/theme/tokens";
+import { useOcclusionRegion } from "@/theme/fold-region";
+import { motion, space, zIndex } from "@/theme/tokens";
 
-/** A second drawing of a text already read once (on the photo, docked in the bar): screen readers skip it. */
+/** Already read elsewhere, so screen readers skip it. */
 const DRAWN_COPY = {
   accessibilityElementsHidden: true,
   importantForAccessibility: "no-hide-descendants",
@@ -92,41 +92,26 @@ const DRAWN_COPY = {
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-/** Dark behind the status bar's light text over the open photo. */
 const TOP_SCRIM = "linear-gradient(to bottom, rgba(0,0,0,0.35) 0%, rgba(0,0,0,0) 100%)";
-/** The open photo's foot under the name: blurred and slightly darkened. */
 const FOOT_SHADE = "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.28) 100%)";
-/** UIScrollView's normal deceleration: a release at v pt/ms comes to rest about 500·v further. */
+/** UIScrollView deceleration: a release at v pt/ms comes to rest about 500v further. */
 const GLIDE_PROJECTION = 500;
-/**
- * A release's velocity as the page's offset moves, in pt/ms: iOS reports it so, Android reports
- * the finger's in px/ms, the other way round.
- */
+/** In pt/ms of page offset: iOS reports it so, Android reports the finger's in px/ms, reversed. */
 const RELEASE_VELOCITY_SCALE = Platform.OS === "android" ? -1 / PixelRatio.get() : 1;
-/**
- * The bar's band is opaque down to the collapsed header's foot (26 pt below its row's centre, where
- * the content docks), then soft over 24 pt; it fades in over the first 8 pt the content passes
- * under the title.
- */
 const BAR_BLUR_BELOW_ROW = 26 + space.xxl;
 const BAR_BLUR_FADE = 8;
-/** Black reaching down to the island's foot, then falling off over 36 pt. */
 const SHADE_REACH = 1000;
 const SHADE_FALLOFF = 36;
 const SHADE = `linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) ${(
   (SHADE_REACH / (SHADE_REACH + SHADE_FALLOFF)) * 100
 ).toFixed(2)}%, rgba(0,0,0,0) 100%)`;
-/** The pinch zooms up to this and dims the page with 50% black at twice the size. */
 const PINCH_MAX = 10;
 const PINCH_DIM = 0.5;
-/** The status line's colour on the open photo. */
 const ON_PHOTO_STATUS = "rgba(255,255,255,0.85)";
 
 const NO_ROOM: ProfileTitleRoom = { left: 0, right: 0 };
 /** Where the avatar drains without a camera above it: a notch-sized gap just past the top edge. */
 const TOP_EDGE_SLIT = { width: 150, height: 30 };
-
-/* Camera target ------------------------------------------------------------------------------- */
 
 function islandFrameForRegion(region: DivisionRegion | null): ProfileCameraCutoutFrame | null {
   // H7: a top-connected occlusion is a notch, not a floating island.
@@ -140,7 +125,7 @@ function islandFrameForRegion(region: DivisionRegion | null): ProfileCameraCutou
   };
 }
 
-/** The camera cutout the avatar is drawn into, in window coordinates (#935). */
+/** #935 */
 function useCameraTarget(safeTop: number) {
   const { width, height } = useWindowDimensions();
   const region = useOcclusionRegion();
@@ -172,14 +157,11 @@ function useCameraTarget(safeTop: number) {
   return { target, lateral };
 }
 
-/* The page ------------------------------------------------------------------------------------ */
-
 export type ProfilePageController = ReturnType<typeof useProfilePage>;
 
 /**
- * A profile page as one surface (H7, H55, #935): a native scroll view, so the glide and the
- * edges' bounce are the platform's; the header (avatar or photo,
- * name, status) is drawn over it from the scroll offset alone (`lib/profile-page.ts`).
+ * H7, H55, #935: a native scroll view so glide and bounce are the platform's; the header is drawn
+ * over it from the scroll offset alone (`lib/profile-page.ts`).
  */
 export function useProfilePage({
   avatarSize,
@@ -190,14 +172,10 @@ export function useProfilePage({
   onExpand,
 }: {
   avatarSize: number;
-  /** Extra room above the avatar for a control in the bar's row that it would touch. */
   drop?: number;
-  /** The bar's button row centre (window coordinates), where the docked title lines up. */
   barCentreY?: number;
-  /** Whether the header has a status line under the name. */
   hasStatus?: boolean;
   expandable?: boolean;
-  /** Runs each time the photo opens: the pull that opens it is the page's refresh too. */
   onExpand?: () => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -210,7 +188,7 @@ export function useProfilePage({
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const rootRef = useRef<View>(null);
   const [contentBottom, setContentBottom] = useState(0);
-  // A narrow band (a folded Duo beside its column) wraps the name: the header grows for it (H55).
+  // H55: a narrow band wraps the name, so the header grows.
   const [nameLines, setNameLines] = useState(1);
   const { bandLeft, bandWidth } = profileBand({
     originX: origin.x,
@@ -267,7 +245,6 @@ export function useProfilePage({
   const offset = useSharedValue(0);
   const expand = useSharedValue(0);
   const expanded = useSharedValue(false);
-  /** The viewer covers the header's photo: hidden from the viewer's first frame to its last. */
   const galleryShown = useSharedValue(false);
   const [open, setOpen] = useState(false);
   const [gallery, setGallery] = useState<ProfileRect | null>(null);
@@ -301,14 +278,10 @@ export function useProfilePage({
   const dragging = useSharedValue(false);
   const expandAt = -profilePullResistance(PROFILE_PULL_EXPAND);
   const galleryAt = -profilePullResistance(PROFILE_PULL_GALLERY);
-  // The page is a native scroll view, so its glide, edges and bounce are the platform's own; the
-  // header reads its offset, and a drag's stretch at the top opens and closes the photo (H55).
-  /** The page's own offset; below zero only where the platform scroll stretches past the top. */
+  // H55: the header reads the native scroll offset; a drag's stretch at the top opens and closes the
+  // photo.
   const scrollY = useSharedValue(0);
-  /**
-   * Android's scroll view never goes above its top, so a drag down there is drawn as a pull of
-   * our own (H55): the page reads it as the stretch iOS gives natively.
-   */
+  /** H55: Android's scroll view never goes above its top, so a pull of our own mimics iOS's stretch. */
   const pull = useSharedValue(0);
   const followDrag = (y: number) => {
     "worklet";
@@ -393,7 +366,6 @@ export function useProfilePage({
     },
     [maxOffset, reduceMotion, scrollRef],
   );
-  /** For `useScrollToTop`: the tab's re-press returns to the top. */
   const scrollToTopRef = useMemo(
     () => ({ current: { scrollToTop: () => scrollPageTo(0) } }),
     [scrollPageTo],
@@ -452,7 +424,6 @@ export function useProfilePage({
   };
 }
 
-/** The round avatar where the page draws it: riding a stretch, drawn into the island, or riding the page. */
 function avatarCircle(
   offset: number,
   rest: ProfileRect,
@@ -472,10 +443,6 @@ function avatarCircle(
   };
 }
 
-/**
- * The page: its content scrolls under the header. Children are the page's own content,
- * starting under the status line.
- */
 export function ProfilePage({
   controller,
   image,
@@ -497,21 +464,16 @@ export function ProfilePage({
   name: string;
   status?: string | null;
   userId?: string | number;
-  /** The signed-in person's own photo: kept on disk to show offline. */
   persist?: boolean;
   nameColor?: string;
-  /** How far the bar's keys reach in from the band's edges (pt): the docked title keeps clear. */
   titleRoom?: ProfileTitleRoom;
-  /** The page's wash: the bar's band is drawn from it where the system draws no edge. */
   barBackdrop?: ReactNode;
   /**
    * The screen has a native (transparent) bar: on iOS 26 the system's soft scroll edge sits
    * under the title, as on the company and activity pages, instead of a band of our own.
    */
   nativeBar?: boolean;
-  /** Drawn over the avatar at rest (a change-photo menu); it leaves as the avatar moves. */
   avatarControl?: ReactNode;
-  /** In the photo viewer's trailing corner: the photo's edit menu. */
   photoEditControl?: ReactNode;
   children: ReactNode;
   testID?: string;
@@ -555,12 +517,10 @@ export function ProfilePage({
   const content = useAnimatedStyle(() => ({
     transform: [{ translateY: pose.value.contentShift + pull.value }],
   }));
-  // The header holds still over the scrolling content: it moves from the offset alone.
   const fixed = useAnimatedStyle(() => ({
     transform: [{ translateY: offset.value + pull.value }],
   }));
   const scrollGesture = Gesture.Simultaneous(pullGesture, Gesture.Native());
-  // The bar's edge, once the content passes under the docked title.
   const barBlur = useDerivedValue(() => {
     const scroll = Math.max(0, offset.value) - pose.value.contentShift;
     return Math.min(1, Math.max(0, (scroll - layout.collapsedScroll) / BAR_BLUR_FADE));
@@ -573,7 +533,6 @@ export function ProfilePage({
       if (systemEdge && next !== previous) runOnJS(setUnderBar)(next);
     },
   );
-  // The titles ride Android's pull with the header and leave with it under the viewer.
   const overScroll = useAnimatedStyle(() => ({
     opacity: galleryShown.value ? 0 : 1,
     transform: [{ translateY: pull.value }],
@@ -653,8 +612,8 @@ export function ProfilePage({
             />
           </View>
         )}
-        {/* Above the band, whose own zIndex reaches past its wrapper on Android. */}
-        <View style={[StyleSheet.absoluteFill, { zIndex: 6 }]}>
+        {/* The band's zIndex reaches past its wrapper on Android. */}
+        <View style={[StyleSheet.absoluteFill, { zIndex: zIndex.bandContent }]}>
           <ProfileTitles
             controller={controller}
             pose={pose}
@@ -748,7 +707,6 @@ function ProfileHeader({
   const blackProps = useAnimatedProps(() => {
     const p = suctionPose.value;
     if (!p) return { d: "" };
-    // A photo closing on a scrolled page is the circle the neck reaches for.
     const closing = pose.value.shown && offset.value > 0;
     const r = pose.value.rect;
     return {
@@ -782,7 +740,6 @@ function ProfileHeader({
     ),
   }));
 
-  // The avatar and the photo are one view: the circle grows into the open photo.
   const frame = useAnimatedStyle(() => {
     const p = pose.value;
     let alpha = 1;
@@ -863,7 +820,6 @@ function ProfileHeader({
     opacity: PINCH_DIM * Math.min(1, Math.max(0, pinchScale.value - 1)),
   }));
 
-  // The avatar's control (the photo menu) only where the avatar rests.
   const controlShown = useSharedValue(1);
   useAnimatedReaction(
     () => !pose.value.shown && Math.abs(offset.value) < 2,
@@ -879,7 +835,7 @@ function ProfileHeader({
   }));
 
   return (
-    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: 20 }]}>
+    <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { zIndex: zIndex.overlay }]}>
       {open && overPhoto ? (
         <StatusBar style="light" hidden={Platform.OS === "android"} animated />
       ) : null}
@@ -1127,7 +1083,6 @@ function ProfileHeader({
   );
 }
 
-/** The name and status over the page: they ride it, dock in the bar, or sit on the open photo. */
 function ProfileTitles({
   controller,
   pose,

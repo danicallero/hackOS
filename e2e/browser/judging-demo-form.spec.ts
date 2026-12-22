@@ -45,7 +45,7 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
           available_from: null,
         },
       });
-    // The editor asks whether there is anything to award yet (H46).
+    // H46
     if (path === "/api/challenges/1/winners") return route.fulfill({ json: { winners: [] } });
     if (path === "/api/repos")
       return route.fulfill({ json: { repos: [], total: 0, counts: { draft: 0, submitted: 0 } } });
@@ -93,7 +93,6 @@ test("a sponsor tries an unsaved judging form in the demo (H44)", async ({ page,
       .dispatchEvent("click")
       .catch(() => undefined),
   ]);
-  // The builder keeps its unsaved question.
   await expect(page.getByText("Boolean").first()).toBeVisible();
 
   await page.goto("/judging/demo?form=builder");

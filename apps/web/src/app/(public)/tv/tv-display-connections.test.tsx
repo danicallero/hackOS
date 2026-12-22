@@ -3,11 +3,11 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { TvDisplay } from "./tv-display";
 
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("./marquee-text", () => ({
   MarqueeText: ({ text }: { text: string }) => <span>{text}</span>,
 }));
-vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
+vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 const locale = vi.hoisted(() => ({ t: (key: string) => key, setLanguage: () => undefined }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => locale }));
 vi.mock("@/lib/api", () => ({

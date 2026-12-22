@@ -3,10 +3,10 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool, withTransaction } from "../../src/db/pool.js";
-import { prepareEventReminder } from "../../src/modules/event/reminder-email.js";
-import { runEventRemindersOnce } from "../../src/modules/event/reminders.js";
 import { SupersededDispatchError } from "../../src/modules/notifications/errors.js";
+import { prepareEventReminder } from "../../src/modules/notifications/reminder-email.js";
 import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
+import { runEventRemindersOnce } from "../../src/modules/reminders/event-reminders.js";
 import {
   assignRole,
   asUser,
@@ -45,8 +45,7 @@ describe("scheduled event-access reminder (H45,H52)", () => {
       403,
     );
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
-    // H45/H52 / #894: scheduling uses the database clock, which may lag
-    // the application host. Derive both rejected boundaries from that clock.
+    // H45/H52, #894: the database clock may lag the host.
     const { rows } = await pool.query(
       "SELECT clock_timestamp() - interval '1 second' AS past, event_starts_at + interval '1 day' AS after_open FROM event_config WHERE id = 1",
     );
@@ -60,8 +59,7 @@ describe("scheduled event-access reminder (H45,H52)", () => {
   it("rolls back event edits when scheduling fails and enforces the field capability", async () => {
     app = await getApp();
     const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
-    // H45/H52 / #895: reject a database-relative past instant so this
-    // exercises transaction rollback independently of host/database skew.
+    // H45/H52, #895
     const { rows } = await pool.query("SELECT clock_timestamp() - interval '1 second' AS past");
     const invalid = await app.inject({
       method: "PUT",

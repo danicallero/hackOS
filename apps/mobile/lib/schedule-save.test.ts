@@ -22,7 +22,7 @@ function form(overrides: Partial<ScheduleInput> = {}): ScheduleInput {
   return {
     title: "",
     description: null,
-    location: null,
+    locationI18n: { en: "", es: "", gl: "" },
     type: null,
     requiresScan: false,
     startsAt: "2026-10-12T10:00:00.000Z",

@@ -1,14 +1,14 @@
 import type { Language } from "@hackos/shared/locale";
+import type { I18nText } from "@hackos/shared/questions";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { apiFetch } from "./api";
-import type { CompanyRef, ScheduleSpeaker } from "./company";
 import type { useLocale } from "./i18n";
 import { writeCachedValue } from "./offline-cache";
 import { durationMinutes } from "./presence-timeline";
 
 type Translate = ReturnType<typeof useLocale>["t"];
 
-/** The schedule has no push channel on mobile: screens refetch this often while focused. */
+/** Fallback poll while focused, for when the public-content stream is down. */
 export const SCHEDULE_POLL_MS = 60_000;
 /** A schedule read younger than this is reused when a screen regains focus while the stream is up. */
 export const SCHEDULE_FRESH_MS = 60_000;
@@ -24,6 +24,8 @@ export interface ScheduleItem {
   title: string;
   description: string | null;
   location: string | null;
+  /** Absent from a cached payload or an older server. */
+  locationI18n?: I18nText | null;
   type: string | null;
   startsAt: string;
   endsAt: string;
@@ -81,7 +83,23 @@ export type {
 
 import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
 
-/** Replace one item in the in-memory/offline schedule snapshot after a save. */
+/** H48. */
+export interface ScheduleSpeaker {
+  userId: number;
+  name: string;
+  firstName: string;
+  surname: string | null;
+  avatarUrl: string | null;
+  /** Every company the speaker belongs to, oldest membership first. */
+  enterprises: { id: number; name: string }[];
+}
+
+export interface CompanyRef {
+  id: number;
+  name: string;
+  logoUrl: string | null;
+}
+
 export function upsertScheduleItem(
   current: ScheduleItem[] | null,
   updated: ScheduleItem,
@@ -100,31 +118,6 @@ export function upsertScheduleItem(
  */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
 
-/** H50 extension: whether automatic translation is configured for this deployment. */
-export async function fetchScheduleTranslateAvailability(): Promise<boolean> {
-  const response = await apiFetch<{ available: boolean }>("/api/schedule/translate-availability");
-  return response.available;
-}
-
-/**
- * Machine-translates arbitrary title+description content into
- * targetLanguages, auto-detecting the source language — content-scoped (no
- * id), so both the create and edit forms can call it before the item is
- * saved. Doesn't persist; save the result via saveScheduleTranslations.
- */
-export async function translateScheduleContent(body: {
-  title: string;
-  description?: string | null;
-  targetLanguages: Language[];
-}): Promise<ScheduleTranslations> {
-  return apiFetch<ScheduleTranslations>("/api/schedule/translate", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
-
-/** Manually saves/redoes one or more locales' title/description without touching the others. */
 export async function saveScheduleTranslations(
   id: number,
   translations: ScheduleTranslations,
@@ -198,7 +191,6 @@ export async function fetchScheduleOwnerCandidates(
   return response.users;
 }
 
-/** The publicly visible roles an item can be addressed to (staff only). */
 export async function fetchScheduleAudienceRoles(): Promise<{ id: number; name: string }[]> {
   return apiFetch<{ id: number; name: string }[]>("/api/schedule/audience-roles");
 }
@@ -255,7 +247,6 @@ export async function removeScheduleOwner(scheduleId: number, ownerId: number): 
 
 export { scheduleTypeLabel } from "@hackos/shared/display-labels";
 
-/** `1 h 30 min` / `45 min` — the wall-clock length of a schedule item. */
 export function scheduleDurationLabel(
   item: Pick<ScheduleItem, "startsAt" | "endsAt">,
   t: Translate,

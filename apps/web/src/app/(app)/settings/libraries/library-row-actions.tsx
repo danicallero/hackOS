@@ -3,7 +3,6 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import type { RowAction } from "@/components/common/row-actions";
 import type { Translate } from "@/lib/i18n";
 
-/** The menu every catalog row shares: merge and delete. */
 export function libraryRowActions(
   t: Translate,
   {

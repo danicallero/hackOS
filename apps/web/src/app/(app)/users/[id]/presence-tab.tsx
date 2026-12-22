@@ -1,7 +1,6 @@
 "use client";
 
-// Door in/out intervals and their corrections (H24): the timeline plus the
-// four modals that edit or delete a log.
+// H24
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -9,12 +8,13 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { errorMessage, InlineError } from "@/components/logistics/ui";
@@ -27,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError } from "@/lib/api";
@@ -53,9 +52,8 @@ import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { formatUserDate } from "./shared";
 
 /**
- * The web projection follows the mobile presence model (H24): one timeline
- * owns both the guaranteed/provisional summary and every signal/window. This
- * keeps edits, conflict repair, and freshness on the same read model.
+ * H24: follows the mobile presence model, so edits, conflict repair and freshness share one read
+ * model.
  */
 export function PresenceSection({ userId }: { userId: number }) {
   const { t } = useLocale();
@@ -81,24 +79,26 @@ export function PresenceSection({ userId }: { userId: number }) {
     loading,
     error,
     reload: load,
+    refresh,
   } = useServerResource(
     ["users", userId, "presence-timeline"],
     (signal) => logisticsApi.presenceTimeline(userId, signal),
     { enabled: canRead },
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], load, {
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh, {
     enabled: canRead,
   });
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN, EVENTS.DOMAIN_CHANGED],
-    load,
+    refresh,
     { enabled: canRead },
   );
 
   if (!canRead || (error instanceof ApiError && error.status === 403)) {
     return (
       <EmptyState
+        art="stop"
         title={t("presenceUnavailableTitle")}
         description={t("presenceUnavailableDesc")}
       />
@@ -106,16 +106,18 @@ export function PresenceSection({ userId }: { userId: number }) {
   }
   if (loading) {
     return (
-      <div className="space-y-2">
-        <Skeleton className="h-10 w-40" />
-        <Skeleton className="h-32 w-full" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <SkeletonRows rows={3} compact />
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
   if (error || !timeline) {
     return (
-      <ContextualError
-        message={errorMessage(error, t, t("couldNotLoadPresenceTitle"))}
+      <LoadFailure
+        title={t("couldNotLoadPresenceTitle")}
+        error={error}
         onRetry={() => void load()}
       />
     );
@@ -140,7 +142,7 @@ export function PresenceSection({ userId }: { userId: number }) {
               </Button>
             )}
             {canEdit && (
-              <Button type="button" onClick={() => setAddingSignal(true)}>
+              <Button type="button" variant="outline" onClick={() => setAddingSignal(true)}>
                 <PlusIcon className="size-4" aria-hidden="true" />
                 {t("addPresenceSignal")}
               </Button>

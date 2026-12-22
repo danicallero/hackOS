@@ -12,7 +12,7 @@ const getActivity = vi.hoisted(() => vi.fn());
 const stream = vi.hoisted(() => ({ onEvent: () => {} }));
 
 vi.mock("@/lib/api", () => ({ api: { get: getActivity }, isNotFoundError: () => false }));
-vi.mock("@/hooks/use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (_scope: string, options: { onEvent: () => void }) => {
     stream.onEvent = options.onEvent;
     return { connected: true };
@@ -25,7 +25,7 @@ vi.mock("@/components/common/data-table", () => ({
   DataTable: () => <div data-testid="activity-table" />,
 }));
 vi.mock("@/components/common/empty-state", () => ({ EmptyState: () => null }));
-vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
+vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/components/common/status-badge", () => ({
   StatusBadge: ({ children }: { children: React.ReactNode }) => <span>{children}</span>,
 }));

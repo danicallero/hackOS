@@ -10,11 +10,7 @@ import { useSessionContext } from "@/lib/session";
 import { sponsorLogisticsHref } from "@/lib/sponsor-logistics";
 import { StaffChallengeList } from "./challenge-list";
 
-/**
- * Challenges: every company's challenges for staff, opening each record
- * (object-first IA, H44, H45, H71). A representative keeps their company's
- * portal, so their links land there.
- */
+/** H44, H45, H71: a representative keeps their company's portal. */
 export default function ChallengesPage() {
   const { t } = useLocale();
   const { canAny, me, status } = useSessionContext();
@@ -29,8 +25,9 @@ export default function ChallengesPage() {
     if (me?.isSponsorRep) redirect(sponsorLogisticsHref("challenges", companyId));
     return <AccessDenied ask={t("challenges")} />;
   }
+
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <StaffChallengeList
         companyId={companyId}
         canCreate={canAny(CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.CHALLENGES_MANAGE)}
@@ -40,13 +37,17 @@ export default function ChallengesPage() {
   );
 }
 
-/** `?company=<enterpriseId>` opens the list on that company, once: the address must not keep reapplying it. */
+/** Applied once: the address must not keep reapplying it. */
 function useLinkedCompany(): number | undefined {
   const router = useRouter();
   const requested = Number(useSearchParams().get("company")) || undefined;
   const [companyId] = useState(requested);
   useEffect(() => {
-    if (requested) router.replace("/challenges", { scroll: false });
+    if (requested) {
+      const params = new URLSearchParams(window.location.search);
+      params.delete("company");
+      router.replace(`/challenges${params.size ? `?${params}` : ""}`, { scroll: false });
+    }
   }, [requested, router]);
   return companyId;
 }

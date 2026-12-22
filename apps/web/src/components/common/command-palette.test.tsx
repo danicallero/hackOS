@@ -21,7 +21,6 @@ vi.mock("@/lib/session", () => ({
       capabilities.some((capability) => session.capabilities.includes(capability)),
   }),
 }));
-// The sidebar's predicate over a stubbed session: gating stays capability-based.
 vi.mock("@/hooks/use-nav-visibility", () => ({
   useNavVisibility: () => (item: NavItem) => {
     const can = (capability: Capability) => session.capabilities.includes(capability);

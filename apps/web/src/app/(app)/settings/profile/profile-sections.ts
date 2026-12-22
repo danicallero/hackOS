@@ -2,18 +2,10 @@ import type { MessageKey } from "@/lib/i18n";
 import { canOfferHelp } from "@/lib/mentor-profile";
 import type { Me } from "@/lib/types";
 
-export type ProfileTabId =
-  | "attendance"
-  | "preferences"
-  | "public"
-  | "mentoring"
-  | "wallet"
-  | "account"
-  | "danger";
+export type ProfileTabId = "attendance" | "public" | "mentoring" | "wallet" | "account" | "danger";
 
 export type ProfileSectionId =
   | "personal"
-  | "prefs"
   | "public"
   | "mentor"
   | "share"
@@ -28,7 +20,7 @@ export type ProfileSectionId =
 
 export interface SectionDef {
   id: ProfileSectionId;
-  /** Omitted when the page's section heading already names it. */
+  /** Omitted when the section heading already names it. */
   title?: MessageKey;
 }
 
@@ -64,11 +56,6 @@ const TABS: TabDef[] = [
     ],
   },
   {
-    id: "preferences",
-    title: "preferences",
-    sections: [{ id: "prefs" }],
-  },
-  {
     id: "account",
     title: "accountTitle",
     sections: [
@@ -87,12 +74,8 @@ const TABS: TabDef[] = [
 ];
 
 /**
- * The settings sections (`?tab=`) and the parts each holds for this account. Passes follow the personal nav's
- * rule (hidden for pure applicants); certificates and the public profile need
- * current event access, as their APIs do (#934, #1083). A section with no
- * part left is dropped. The help desk section follows the API's helper
- * eligibility, so an accepted mentor can prepare it before confirmation,
- * without event access (H61).
+ * Each part is gated like its API (#934, #1083). Help desk follows helper eligibility, so an
+ * accepted mentor can prepare it before confirming (H61).
  */
 export function visibleProfileTabs(
   me: Me,

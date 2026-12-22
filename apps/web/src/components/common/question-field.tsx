@@ -1,9 +1,6 @@
 "use client";
 
-// Renderer for one typed question of a JSONB question set (H44): the judging
-// panel uses it inside a room, the reviews overview reuses it to show and
-// correct the same answers after the fact. Kept here (not in the judging page)
-// so both surfaces render an evaluation identically.
+// H44: shared by the judging panel and the reviews overview so an evaluation renders identically.
 
 import type { AnswerValue, Question } from "@hackos/shared/questions";
 import { useId } from "react";
@@ -19,12 +16,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-// Label picker lives with the challenge types that define TranslatedText.
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
-/** Renders the input control matching `question.kind` (scale, integer/float,
- *  boolean, single/multi choice, long text, or plain text). */
 export function QuestionField({
   question,
   value,
@@ -33,17 +28,19 @@ export function QuestionField({
   onFocus,
   onBlur,
   lockedMessage,
+  framed = true,
   onChange,
 }: {
   question: Question;
-  /** Current answer; use `normalizeAnswers`/`defaultValue` to seed this from storage. */
+  /** Seed from storage with `normalizeAnswers`/`defaultValue`. */
   value: AnswerValue | undefined;
   disabled: boolean;
-  /** Used by collaborative text fields while another editor owns the lease. */
+  /** Set while another editor owns the lease. */
   readOnly?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
   lockedMessage?: string | null;
+  framed?: boolean;
   onChange: (value: AnswerValue) => void;
 }) {
   const { t, language } = useLocale();
@@ -63,7 +60,10 @@ export function QuestionField({
   };
 
   return (
-    <fieldset aria-labelledby={labelId} className="min-w-0 space-y-2 rounded-md border p-4">
+    <fieldset
+      aria-labelledby={labelId}
+      className={cn("min-w-0 space-y-2", framed ? "rounded-control border p-4" : "py-4")}
+    >
       <Label
         id={labelId}
         htmlFor={
@@ -72,7 +72,7 @@ export function QuestionField({
             ? undefined
             : id
         }
-        className="text-sm font-medium"
+        className="type-label"
       >
         {label}
         {question.required ? (

@@ -1,6 +1,6 @@
 import type { PublicScheduleItem } from "@/lib/logistics";
 
-/** Distinct companies linked to `items` (H48), by name. */
+/** H48 */
 export function deriveScheduleCompanies(
   items: readonly PublicScheduleItem[],
 ): { id: number; name: string }[] {
@@ -17,7 +17,6 @@ export function matchesScheduleCompanyFilter(
   return (item.enterprises ?? []).some((e) => selected.has(String(e.id)));
 }
 
-/** Searchable text of an item's speakers and companies. */
 export function scheduleLinksText(item: PublicScheduleItem): string {
   return [
     ...(item.speakers ?? []).map((s) => s.name),

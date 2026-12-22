@@ -16,7 +16,7 @@ export function LibraryToolbar({
   onSearchChange: (value: string) => void;
   searchLabel: string;
   count: number;
-  /** Omitted when the catalog is not created here (categories are added by helpers). */
+  /** Omitted when the catalog is not created here (helpers add categories). */
   add?: { label: string; onClick: () => void };
 }) {
   const { t } = useLocale();

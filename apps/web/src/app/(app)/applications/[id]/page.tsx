@@ -1,18 +1,11 @@
 "use client";
 
-// Application form record (H10–H15, H57), one view per job, each gated by
-// capability: Review, Waitlist, Outbox and Sent are the responses; Duplicates
-// (applications:review); Questions (applications:manage); Settings holds the
-// form's settings (manage) and late submissions (applications:decide).
-// A reviewer without applications:decide sees Outbox and Sent read-only:
-// ResponsesTab and ReviewModal gate every send/resend/revoke on decide (H57).
-//
-// NOTE: the applications template uses templateFieldSchema (FIELD_KINDS), not
-// the judging questionSchema. i18n labels carry {en,es,gl} (plan/07 §2).
+// H10-H15, H57: without applications:decide, Outbox and Sent are read-only; each
+// send/resend/revoke is gated in ResponsesTab and ReviewModal. i18n labels carry
+// {en,es,gl} (plan/07 §2).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -22,21 +15,17 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
+import { FormRowsVariant } from "@/components/common/form-rows";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { SaveStatus } from "@/components/common/save-status";
-import { Spinner } from "@/components/common/spinner";
+import { SettingsNav } from "@/components/common/settings-layout";
+import { SkeletonInline, SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { QuestionsCard } from "@/components/forms/questions-card";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import {
@@ -44,7 +33,7 @@ import {
   useUnsavedChangesGuard,
 } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { type ApplicationForm, type ApplicationStats, windowState } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
@@ -79,10 +68,9 @@ export default function ApplicationDetailPage() {
   const canReview = useCan(CAPABILITIES.APPLICATIONS_REVIEW);
   const canDecide = useCan(CAPABILITIES.APPLICATIONS_DECIDE);
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
-  // H57: a reviewer can see the outbox/sent rows read-only, not just deciders —
-  // ResponsesTab/ReviewModal independently gate every actual action on canDecide.
+  // H57
   const canSeeDecisions = canReview || canDecide;
-  // H57: the day-to-day lists come first, then the form's questions and settings.
+  // H57
   const applicationTabs = [
     canReview ? "review" : null,
     canReview ? "waitlist" : null,
@@ -103,9 +91,28 @@ export default function ApplicationDetailPage() {
       | "questions"
       | "settings" => value !== null,
   );
-  // Access to this page already requires one of manage/review/decide (nav.ts),
-  // so applicationTabs is never empty — the first gated tab is a safe default.
-  const responseRequested = useSearchParams().has("response");
+  // nav.ts requires manage, review or decide, so applicationTabs is never empty.
+  const searchParams = useSearchParams();
+  const responseRequested = searchParams.has("response");
+  const settingsSections = [
+    ...(canManage
+      ? [
+          { id: "basics", label: t("builderBasics") },
+          { id: "dates", label: t("datesSettingsTitle") },
+          { id: "admission", label: t("applicationAdmissionSettings") },
+          { id: "logistics", label: t("builderLogistics") },
+        ]
+      : []),
+    ...(canDecide ? [{ id: "late", label: t("lateGrantsTab") }] : []),
+    ...(canManage ? [{ id: "danger", label: t("dangerZone") }] : []),
+  ];
+  const requestedSettings =
+    searchParams.get("section") ?? (searchParams.get("tab") === "late" ? "late" : null);
+  const selectedSettings =
+    settingsSections.find(
+      (section) => section.id === (requestedSettings === "form" ? "basics" : requestedSettings),
+    )?.id ?? settingsSections[0]?.id;
+
   const defaultTab =
     responseRequested && canReview
       ? "review"
@@ -117,10 +124,7 @@ export default function ApplicationDetailPage() {
     aliases: { builder: "questions", late: "settings" },
   });
 
-  // H11-H14: every application workspace uses the protected metadata endpoint.
-  // This lets decision-only staff open a closed form without granting the
-  // builder's update controls. A failed live refresh keeps the last complete
-  // shell, so stats, tabs and the active list survive a transient error.
+  // H11-H14: the protected metadata endpoint lets decision-only staff open a closed form.
   const {
     data: form,
     error: formError,
@@ -159,11 +163,6 @@ export default function ApplicationDetailPage() {
     numbered: boolean;
   } | null>(null);
 
-  // The builder (Form settings + Questions) is the only tab with local
-  // unsaved edits — track both cards' dirtiness so leaving the page (or
-  // switching to another tab) while either is dirty asks for confirmation
-  // instead of silently discarding the draft, matching the event-settings
-  // builder's guard.
   const metadataDirtyRef = useRef(false);
   const questionsDirtyRef = useRef(false);
   const [builderDirty, setBuilderDirty] = useState(false);
@@ -222,30 +221,23 @@ export default function ApplicationDetailPage() {
       : t("sendDecisionsCount", { total: sendTarget.count }));
 
   if (Number.isFinite(id) && formLoading && !form) {
-    return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
-    );
+    return <SkeletonRecord />;
   }
 
   if (!Number.isFinite(id) || (formError && !form)) {
     return (
-      <div className="space-y-6">
-        <EmptyState
-          title={t("formNotFound")}
-          description={
-            formError
-              ? apiErrorText(formError, t, t("couldNotLoadForm"))
-              : t("formCouldNotBeLoaded")
-          }
-        />
-      </div>
+      <PageState
+        art={formError && canRetry(formError) ? "warning" : "lost"}
+        title={t(formError && canRetry(formError) ? "couldNotLoadForm" : "formNotFound")}
+        description={
+          formError ? apiErrorText(formError, t, t("couldNotLoadForm")) : t("formCouldNotBeLoaded")
+        }
+        onRetry={formError && canRetry(formError) ? () => void loadForm() : undefined}
+      />
     );
   }
 
   const w = form ? windowState(form, t) : null;
-  // The funnel summarises responses, so the form's own views go without it.
   const responseView = tab !== "questions" && tab !== "settings";
   const views = (
     <UnderlineNav
@@ -273,38 +265,24 @@ export default function ApplicationDetailPage() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <Tabs value={tab} onValueChange={changeTab} className="block space-y-(--page-section-gap)">
         <PageHeader
           nav={views}
           context={<BackLink href="/applications" label={t("applications")} />}
           title={form ? form.name : t("applicationNumber", { id })}
+          titleState={w && <StatusBadge tone={w.tone}>{w.label}</StatusBadge>}
           state={
-            w ? (
-              <>
-                <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
-                {/* Questions and settings save on their own; this keeps an unsaved edit visible elsewhere. */}
-                {builderDirty && tab !== "questions" && tab !== "settings" && (
-                  <SaveStatus state="unsaved" />
-                )}
-              </>
+            builderDirty && tab !== "questions" && tab !== "settings" ? (
+              <SaveStatus state="unsaved" />
             ) : undefined
           }
           secondaryActions={
             canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton label={t("moreActions")} variant="outline">
-                    <DotsThreeIcon aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void newDecisionWave(sendTarget.wave)}>
-                    <PlusIcon aria-hidden="true" />
-                    {t("newDecisionWave")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button variant="outline" onClick={() => void newDecisionWave(sendTarget.wave)}>
+                <PlusIcon aria-hidden="true" />
+                {t("newDecisionWave")}
+              </Button>
             ) : undefined
           }
           primaryAction={
@@ -320,7 +298,9 @@ export default function ApplicationDetailPage() {
         <AlertModal
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
-          title={t("deleteApplication")}
+          title={t("deleteApplicationQuestion", {
+            name: form ? form.name : t("applicationNumber", { id }),
+          })}
           description={t("deleteApplicationWarning")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
@@ -350,6 +330,9 @@ export default function ApplicationDetailPage() {
             onRetry={() => refetchStats()}
           />
         )}
+        {canStats && responseView && !stats?.counts_by_status && !statsError && (
+          <StatsStripSkeleton />
+        )}
         {canStats && responseView && stats?.counts_by_status && <StatsStrip stats={stats} />}
 
         {applicationTabs.length > 0 && (
@@ -365,6 +348,7 @@ export default function ApplicationDetailPage() {
                     />
                   ) : (
                     <EmptyState
+                      art="clock"
                       title={t("metadataUnavailable")}
                       description={t("metadataUnavailableDesc")}
                     />
@@ -374,22 +358,59 @@ export default function ApplicationDetailPage() {
             )}
             {(canManage || canDecide) && (
               <TabsContent value="settings" className="pt-2">
-                <div className="max-w-(--page-width-content) space-y-(--page-section-gap)">
-                  {canManage &&
-                    (form ? (
-                      <MetadataCard
-                        form={form}
-                        onSaved={loadForm}
-                        onDirtyChange={setMetadataDirty}
-                      />
-                    ) : (
-                      <EmptyState
-                        title={t("metadataUnavailable")}
-                        description={t("metadataUnavailableDesc")}
-                      />
-                    ))}
-                  {canDecide && <LateGrantsTab id={id} />}
-                  {canManage && <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />}
+                <div className="grid min-w-0 gap-(--page-section-gap) lg:grid-cols-[13.75rem_minmax(0,1fr)]">
+                  <SettingsNav
+                    label={t("formSettingsView")}
+                    current={selectedSettings ?? null}
+                    groups={[
+                      {
+                        id: "settings",
+                        items: settingsSections.map((section) => ({
+                          ...section,
+                          href: `?tab=settings&section=${section.id}`,
+                        })),
+                      },
+                    ]}
+                  />
+                  <div className="@container/settings min-w-0 max-w-200">
+                    <FormRowsVariant value="settings">
+                      {canManage && (
+                        <div
+                          hidden={
+                            !["basics", "dates", "admission", "logistics"].includes(
+                              selectedSettings ?? "",
+                            )
+                          }
+                        >
+                          {form ? (
+                            <MetadataCard
+                              key={selectedSettings}
+                              form={form}
+                              section={
+                                selectedSettings === "dates" ||
+                                selectedSettings === "admission" ||
+                                selectedSettings === "logistics"
+                                  ? selectedSettings
+                                  : "basics"
+                              }
+                              onSaved={loadForm}
+                              onDirtyChange={setMetadataDirty}
+                            />
+                          ) : (
+                            <EmptyState
+                              art="clock"
+                              title={t("metadataUnavailable")}
+                              description={t("metadataUnavailableDesc")}
+                            />
+                          )}
+                        </div>
+                      )}
+                      {canDecide && selectedSettings === "late" && <LateGrantsTab id={id} />}
+                      {canManage && selectedSettings === "danger" && (
+                        <ApplicationDangerZone onDelete={() => setDeleteOpen(true)} />
+                      )}
+                    </FormRowsVariant>
+                  </div>
                 </div>
               </TabsContent>
             )}
@@ -473,5 +494,23 @@ export default function ApplicationDetailPage() {
 }
 
 function StatsStrip({ stats }: { stats: ApplicationStats }) {
-  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-xl border p-5" />;
+  return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-surface border p-5" />;
+}
+
+// Same frame as the funnel summary so the tabs do not move when statistics arrive (H72).
+function StatsStripSkeleton() {
+  return (
+    <div aria-hidden="true" className="space-y-(--page-section-gap) rounded-surface border p-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-(--page-section-gap) gap-y-2">
+        <SkeletonInline className="block h-14 w-40" />
+        <SkeletonInline className="block h-14 w-32" />
+      </div>
+      <SkeletonInline className="block h-3 w-full rounded-full" />
+      <div className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-(--page-section-gap) sm:grid-cols-3 lg:grid-cols-6">
+        {["review", "waitlist", "accepted", "confirmed", "rejected", "dropped"].map((key) => (
+          <SkeletonInline key={key} className="block h-14 w-full" />
+        ))}
+      </div>
+    </div>
+  );
 }

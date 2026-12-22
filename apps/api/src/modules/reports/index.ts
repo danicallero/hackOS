@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { registerReportRoutes } from "./routes.js";
 
-/** H18: attendee reports of user-generated content and the organizer inbox. */
+/** H18 */
 export function registerReportsModule(app: FastifyInstance): void {
   registerReportRoutes(app);
 }

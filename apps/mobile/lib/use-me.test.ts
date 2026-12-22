@@ -59,24 +59,24 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+beforeEach(() => {
+  mockApiFetch.mockReset();
+  mockGetCookie.mockReset().mockReturnValue("session=staff-a");
+  mockCacheStore.clear();
+  listeners = new Set();
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_event, cb) => {
+    const listener = cb as (state: string) => void;
+    listeners.add(listener);
+    return { remove: () => listeners.delete(listener) };
+  });
+  (AppState as { currentState: string }).currentState = "active";
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 describe("useMe foreground revalidation (H55)", () => {
-  beforeEach(() => {
-    mockApiFetch.mockReset();
-    mockGetCookie.mockReset().mockReturnValue("session=staff-a");
-    mockCacheStore.clear();
-    listeners = new Set();
-    jest.spyOn(AppState, "addEventListener").mockImplementation((_event, cb) => {
-      const listener = cb as (state: string) => void;
-      listeners.add(listener);
-      return { remove: () => listeners.delete(listener) };
-    });
-    (AppState as { currentState: string }).currentState = "active";
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it("keeps loading false while revalidating an already-loaded profile in the background", async () => {
     const initialFetch = deferred<{ id: number; capabilities: string[] }>();
     mockApiFetch.mockReturnValueOnce(initialFetch.promise);
@@ -217,23 +217,6 @@ describe("useMe foreground revalidation (H55)", () => {
 });
 
 describe("useMe offline fallback", () => {
-  beforeEach(() => {
-    mockApiFetch.mockReset();
-    mockGetCookie.mockReset().mockReturnValue("session=staff-a");
-    mockCacheStore.clear();
-    listeners = new Set();
-    jest.spyOn(AppState, "addEventListener").mockImplementation((_event, cb) => {
-      const listener = cb as (state: string) => void;
-      listeners.add(listener);
-      return { remove: () => listeners.delete(listener) };
-    });
-    (AppState as { currentState: string }).currentState = "active";
-  });
-
-  afterEach(() => {
-    jest.restoreAllMocks();
-  });
-
   it("serves the last cached profile when the live fetch can't reach the server", async () => {
     mockCacheStore.set(profileCacheKeyForSession("session=staff-a"), {
       data: { id: 1, capabilities: ["accredit:scan"] },

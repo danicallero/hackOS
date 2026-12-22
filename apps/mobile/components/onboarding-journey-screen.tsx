@@ -109,7 +109,6 @@ const ICONS: Record<JourneyStep, SymbolViewProps["name"]> = {
   notifications: "bell",
 };
 
-/** Each step borrows an activity category's colour, so moving on is visible at a glance. */
 const WASH: Record<JourneyStep, string> = {
   dietary: "meal",
   dietary_review: "meal",
@@ -120,9 +119,8 @@ const WASH: Record<JourneyStep, string> = {
 };
 
 /**
- * The resumable onboarding journey, one step at a time. The server decides which
- * steps are open (anything done on the web, skipped or declined is not listed);
- * each answer is persisted, and leaving at any point only postpones the rest.
+ * The server decides which steps are open; each answer persists, and leaving only postpones the
+ * rest.
  */
 export default function OnboardingJourneyScreen() {
   const router = useRouter();
@@ -188,7 +186,6 @@ export default function OnboardingJourneyScreen() {
 
   const step = queue && index >= 0 ? (queue[index] ?? null) : null;
   const data = useStepData(queue, step);
-  // A step with phases of its own reports how far through them the person is.
   const [phaseFraction, setPhaseFraction] = useState<number | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: each step starts its bar over.
   useEffect(() => setPhaseFraction(null), [step]);
@@ -293,7 +290,6 @@ const PageContext = createContext<{
 
 interface DockAction {
   label: string;
-  /** What choosing it means, when the label alone does not say. */
   consequence?: string;
   onPress: () => void;
   disabled?: boolean;
@@ -363,10 +359,7 @@ function useKeyboardOpen() {
   return open;
 }
 
-/**
- * Back and the one way forward, which stays disabled until the step can be finished. Putting
- * the step off is the only other exit: quiet, above them, and gone while typing.
- */
+/** Disabled until the step can be finished; the postpone link hides while typing. */
 function Dock({
   primary,
   secondary,
@@ -377,7 +370,6 @@ function Dock({
   primary?: DockAction;
   secondary?: DockAction;
   later?: Pick<DockAction, "onPress" | "disabled">;
-  /** Overrides going to the previous step, for a step with phases of its own. */
   onBack?: () => void;
   children?: ReactNode;
 }) {
@@ -400,7 +392,6 @@ function Dock({
   );
 }
 
-/** One of a choice step's two answers: picking it only selects, Continue acts on it. */
 function ChoiceCard({
   label,
   consequence,
@@ -409,7 +400,6 @@ function ChoiceCard({
   onPress,
 }: {
   label: string;
-  /** What choosing it means, when the label alone does not say. */
   consequence?: string;
   selected: boolean;
   disabled?: boolean;
@@ -469,7 +459,6 @@ function Choices({ children }: { children: ReactNode }) {
   );
 }
 
-/** Why the organization asks, before the questions. */
 function Lead({ text }: { text: MessageKey }) {
   const { t } = useLocale();
   return (
@@ -479,7 +468,6 @@ function Lead({ text }: { text: MessageKey }) {
   );
 }
 
-/** One step: what it says scrolls, what it asks stays docked at the bottom. */
 function StepPage({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   const page = useContext(PageContext);
   const readable = useParticipantLayout("form", true);
@@ -545,7 +533,6 @@ function StepPage({ children, actions }: { children: ReactNode; actions: ReactNo
   );
 }
 
-/** The edition's own mark: the journey speaks for the event, not for the app. */
 function EventLockup() {
   const { source, width, height, label } = BRAND_EVENT_LOCKUP;
   const tall = 20;
@@ -654,7 +641,6 @@ function PointRow({
   );
 }
 
-/** The points share one of the editor's translucent cards. */
 function Points({ children }: { children: ReactNode }) {
   const ink = useInk();
   return (
@@ -672,7 +658,6 @@ function Points({ children }: { children: ReactNode }) {
   );
 }
 
-/** Why first, then the two answers, so the person decides before any form appears. */
 function Why({
   points,
   note,
@@ -727,13 +712,12 @@ function StepBody({ step, onDone, onLeave }: StepProps) {
 
 const ANSWERED = { complete: "completed", skip: "skipped", decline: "declined" } as const;
 
-/** A closed step takes only a change of mind: finishing what was turned down, or turning it down. */
+/** A closed step takes only a change of mind. */
 function changesAnswer(answered: OnboardingStatus | undefined, action: keyof typeof ANSWERED) {
   if (!answered) return true;
   return action !== "skip" && answered !== ANSWERED[action];
 }
 
-/** Persists an answer, then moves on; a failure keeps the person on the step with Retry. */
 function useDecide(step: OnboardingStep, onDone: () => void) {
   const { me } = useMeContext();
   const [busy, setBusy] = useState(false);
@@ -760,7 +744,6 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
     busy,
     error,
     run,
-    /** "Remind me later", while the server still lets the step be put off. */
     exit: page?.deferrable.has(step)
       ? {
           disabled: busy,
@@ -778,7 +761,7 @@ function useDecide(step: OnboardingStep, onDone: () => void) {
         decided?.set(step, ANSWERED[action]);
         if (!me) return;
         if (step === "notifications") await markDeviceStep(me.id, "notifications");
-        // Just entered here: nothing left to read back.
+        // Just entered here: nothing to read back.
         if (step === "dietary") await markDeviceStep(me.id, "dietary_review");
       }),
   };
@@ -823,7 +806,7 @@ function DietaryStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Dietary data entered elsewhere, read back: changed here while still open, by the staff once locked. */
+/** Still editable while open; only staff can change it once locked. */
 function DietaryReviewStep({ onDone }: { onDone: () => void }) {
   const { t, language } = useLocale();
   const { me } = useMeContext();
@@ -894,8 +877,8 @@ function afterReturn(run: () => Promise<unknown>) {
 }
 
 /**
- * Consent is only ever the explicit opt-in: setting up opens the profile editor
- * and the step completes once the profile is shared; opting out saves it hidden.
+ * Consent is only the explicit opt-in: the step completes once the profile is shared, and opting
+ * out saves it hidden.
  */
 function NetworkingStep({ onDone }: { onDone: () => void }) {
   const { t } = useLocale();
@@ -1251,7 +1234,6 @@ function NotificationChoices({ data, onDone }: { data: StepData; onDone: () => v
 
 const PHONE_CATEGORIES = ["announcements", "schedule", "challenge"] as const;
 
-/** Push alerts for this phone; every switch saves as it changes. */
 function PhoneAlerts({
   preferences,
 }: {
@@ -1280,7 +1262,6 @@ function PhoneAlerts({
   );
 }
 
-/** Live Activities: the master switch, then which kinds may take a slot. */
 function LiveActivitiesPhase() {
   const { t } = useLocale();
   const liveActivities = useLiveActivitiesSetting();

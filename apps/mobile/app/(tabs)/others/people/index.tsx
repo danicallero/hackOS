@@ -1,3 +1,3 @@
-import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
+import { makePeopleDirectoryRoute } from "@/components/person-route";
 
-export default PeopleDirectoryScreen;
+export default makePeopleDirectoryRoute();

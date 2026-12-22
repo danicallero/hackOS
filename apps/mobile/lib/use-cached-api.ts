@@ -16,7 +16,6 @@ export const BACKGROUND_REVALIDATION_MS = 60_000;
 export interface UseCachedApiOptions {
   /** Do not read, fetch, or expose account-owned data before identity is known. */
   enabled?: boolean;
-  /** Optional safety poll for data normally refreshed by an event stream. */
   pollMs?: number;
   /** SSE-backed models poll only while their logical scope is disconnected (#892). */
   pollWhen?: () => boolean;

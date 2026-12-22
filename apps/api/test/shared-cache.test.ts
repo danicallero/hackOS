@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { invalidateSharedCache, sharedCache } from "../src/lib/shared-cache.js";
 import { broadcast } from "../src/lib/sse.js";
-import { closeValkey } from "../src/lib/valkey.js";
+import { closeValkey, valkey } from "../src/lib/valkey.js";
 
 afterAll(closeValkey);
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("sharedCache (H18, H47, H45)", () => {
   it("computes once for concurrent callers and serves later ones from the cache", async () => {
@@ -44,6 +47,23 @@ describe("sharedCache (H18, H47, H45)", () => {
     await sharedCache(namespace, "k", 30, compute);
     await invalidateSharedCache(namespace);
     expect(await sharedCache(namespace, "k", 30, compute)).toEqual({ value: 2 });
+  });
+
+  it.each([
+    ["read", "get"],
+    ["wait", "set"],
+    ["write", "set"],
+    ["unlock", "del"],
+  ] as const)("logs a failed cache %s and still returns the value", async (step, command) => {
+    const namespace = `test-${randomUUID()}`;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const failure = new Error("valkey down");
+    const spy = vi.spyOn(valkey, command);
+    // The lock is the first SET of a miss; the entry write is the second.
+    if (step === "write") spy.mockResolvedValueOnce("OK").mockRejectedValueOnce(failure);
+    else spy.mockRejectedValueOnce(failure);
+    expect(await sharedCache(namespace, "k", 30, async () => ({ value: 1 }))).toEqual({ value: 1 });
+    expect(logged).toHaveBeenCalledWith(`[cache] ${step}(${namespace}) failed`, failure);
   });
 
   it.each([

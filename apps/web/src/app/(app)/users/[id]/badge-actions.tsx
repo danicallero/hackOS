@@ -1,6 +1,8 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
+import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { Modal } from "@/components/common/modal";
@@ -14,10 +16,7 @@ import { type AccreditationLookup, logisticsApi, personName } from "@/lib/logist
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
-/**
- * H22-H24: what the accreditation desk reads about a person (badge, event
- * access) and the last door pass, each behind its own capability.
- */
+/** H22-H24: each read sits behind its own capability. */
 export function usePersonAccreditation(userId: number) {
   const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
   const canScanDoor = useCan(CAPABILITIES.PRESENCE_SCAN);
@@ -51,11 +50,7 @@ export function usePersonAccreditation(userId: number) {
   };
 }
 
-/**
- * H22/H23: assign a badge (the record's primary action), or rotate and remove
- * it from the record's menu. Reading it by camera or RFID is done in the
- * mobile app.
- */
+/** H22/H23: reading a badge by camera or RFID happens in the mobile app. */
 export function useBadgeActions(person: AccreditationLookup | null, onChanged: () => void) {
   const { t } = useLocale();
   const [dialog, setDialog] = useState<"save" | "remove" | null>(null);
@@ -113,12 +108,21 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
   const saveLabel = accredited ? t("rotateBadge") : t("assignBadgeAction");
 
   return {
-    primary: accredited ? null : <Button onClick={() => open("save")}>{saveLabel}</Button>,
+    primary: accredited ? null : (
+      <Button onClick={() => open("save")}>
+        <IdentificationBadgeIcon aria-hidden="true" />
+        {saveLabel}
+      </Button>
+    ),
     menuItems: accredited ? (
       <>
-        <DropdownMenuItem onSelect={() => open("save")}>{saveLabel}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => open("save")}>
+          <IdentificationBadgeIcon aria-hidden="true" />
+          {saveLabel}
+        </DropdownMenuItem>
         {person.currentBadge && (
           <DropdownMenuItem variant="destructive" onSelect={() => open("remove")}>
+            <ProhibitIcon aria-hidden="true" />
             {t("removeBadge")}
           </DropdownMenuItem>
         )}
@@ -166,8 +170,8 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
         <AlertModal
           open={dialog === "remove"}
           onOpenChange={(next) => !next && setDialog(null)}
-          title={t("removeBadge")}
-          description={t("removeBadgeConfirm", { badge: person.currentBadge ?? "" })}
+          title={t("removeBadgeQuestion", { badge: person.currentBadge ?? "" })}
+          description={t("removeBadgeConfirm")}
           cancelLabel={t("cancel")}
           confirmLabel={t("removeBadge")}
           destructive

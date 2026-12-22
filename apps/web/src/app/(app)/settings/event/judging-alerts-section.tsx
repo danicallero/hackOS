@@ -1,10 +1,10 @@
 "use client";
 
-// The automatic "you're up soon" notice and the staff warning for a team that
-// has been called too long (H34, H38); QUEUE_ADMIN.
+// H34, H38
 
 import { RowGroup } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { getQueueSettings, type QueueSettings, updateQueueSettings } from "@/lib/queue";
@@ -15,7 +15,6 @@ import { useSettingsDraft } from "./use-settings-draft";
 const PRE_CALL_RANGE = { min: 0, max: 240 };
 const CALLED_TOO_LONG_RANGE = { min: 1, max: 240 };
 
-/** Null while a field is empty or out of range. */
 interface Draft {
   preCallMinutes: number | null;
   calledTooLongMinutes: number | null;
@@ -72,7 +71,9 @@ export function JudgingAlertsSection({ state }: { state: ReturnType<typeof useJu
           error={state.error}
           errorKey="couldNotLoadJudgingAlerts"
           onRetry={state.reload}
-        />
+        >
+          <SkeletonRows rows={2} compact />
+        </SettingsLoadState>
       )}
     </AnnotatedSection>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-// The person's projects and their queue state across challenges (H16-H17).
+// H16-H17
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import Link from "next/link";
@@ -8,16 +8,17 @@ import { useMemo } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
-import { Spinner } from "@/components/common/spinner";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Button } from "@/components/ui/button";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { type RepoWithExtras, userProjects } from "@/lib/projects";
 import { matchesSearch } from "@/lib/search-text";
+import type { Language } from "@/lib/types";
 
-function buildProjectColumns(t: Translate): Column<RepoWithExtras>[] {
+function buildProjectColumns(t: Translate, language: Language): Column<RepoWithExtras>[] {
   return [
     {
       id: "name",
@@ -33,9 +34,7 @@ function buildProjectColumns(t: Translate): Column<RepoWithExtras>[] {
         project.challenges?.length ? (
           <span className="text-muted-foreground wrap-anywhere text-sm">
             {project.challenges
-              .map((challenge) =>
-                typeof challenge.title === "string" ? challenge.title : challenge.title.en,
-              )
+              .map((challenge) => textForDisplay(challenge.title, language))
               .join(", ")}
           </span>
         ) : (
@@ -75,42 +74,28 @@ function ProjectLink({ href, label }: { href: string; label: string }) {
 }
 
 export function ProjectsTab({ userId }: { userId: number }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const search = useListSearch();
   const resource = useServerResource(["user", userId, "projects"], (signal) =>
     userProjects(userId, signal),
   );
   const projects = resource.data?.projects ?? [];
-  const error = resource.error
-    ? apiErrorText(resource.error, t, t("couldNotLoadUserProjects"))
-    : "";
-  const projectColumns = useMemo(() => buildProjectColumns(t), [t]);
+  const projectColumns = useMemo(() => buildProjectColumns(t, language), [t, language]);
 
-  if (resource.loading) {
+  if (resource.error) {
     return (
-      <div className="flex items-center justify-center py-12">
-        <Spinner className="size-6" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <EmptyState
+      <LoadFailure
         title={t("projectsCouldNotLoad")}
-        description={error}
-        action={
-          <Button variant="outline" onClick={resource.reload}>
-            {t("tryAgain")}
-          </Button>
-        }
+        error={resource.error}
+        onRetry={resource.reload}
       />
     );
   }
 
-  if (projects.length === 0) {
+  if (!resource.loading && projects.length === 0) {
     return (
       <EmptyState
+        art="folder"
         title={t("noProjectsYet")}
         action={
           <Button variant="outline" asChild>
@@ -123,7 +108,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
 
   const visible = projects.filter((project) =>
     matchesSearch(
-      `${project.name} ${(project.challenges ?? []).map((challenge) => (typeof challenge.title === "string" ? challenge.title : challenge.title.en)).join(" ")}`,
+      `${project.name} ${(project.challenges ?? []).map((challenge) => textForDisplay(challenge.title, language)).join(" ")}`,
       search.query,
     ),
   );
@@ -142,6 +127,8 @@ export function ProjectsTab({ userId }: { userId: number }) {
         data={visible}
         getRowId={(project) => String(project.id)}
         getRowHref={(project) => `/projects/${project.id}`}
+        loading={resource.loading}
+        empty={{ title: t("noProjectsYet"), art: "folder" }}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
       />

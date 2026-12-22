@@ -71,7 +71,7 @@ describe("warning text contrast", () => {
       const warning = tokenColor(theme, "--warning");
       const warningForeground = tokenColor(theme, "--warning-foreground");
       const card = tokenColor(theme, "--card");
-      const shell = selector === ":root" ? card : tokenColor(theme, "--hackos-shell");
+      const shell = tokenColor(theme, "--hackos-shell");
 
       // Statistic cards use the card canvas; alerts and banners retain a 10% wash.
       expectAa(warningForeground, card);
@@ -111,8 +111,7 @@ describe("edition theme contrast", () => {
       for (const surface of ["--background", "--card", "--hackos-shell", "--secondary"]) {
         const background = tokenColor(theme, surface);
         expectAa(tokenColor(theme, "--muted-foreground"), background);
-        // H49/H55: field/unchecked-checkbox boundaries must remain identifiable,
-        // independently of decorative separators, on every adjacent surface.
+        // H49/H55
         expect(contrast(tokenColor(theme, "--input"), background)).toBeGreaterThanOrEqual(3);
         for (const tone of ["--success", "--destructive", "--info"]) {
           const color = tokenColor(theme, tone);

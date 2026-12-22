@@ -2,11 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 
-/**
- * H4: a full-screen backdrop that runs under the system's side column (a folded Duo's hinge bar)
- * while the content stays clear of it. Every backdrop surface goes through here, so none shows a
- * bare strip.
- */
+/** H4: every backdrop goes through here so a folded Duo's side column shows no bare strip. */
 export function SideBleed({
   children,
   reach = "column",
@@ -15,9 +11,9 @@ export function SideBleed({
 }: {
   children: ReactNode;
   testID?: string;
-  /** `window` for a wash that sits in a width-capped frame and has no mark to keep in place. */
+  /** `window`: for a wash in a width-capped frame with no mark to keep in place. */
   reach?: "column" | "window";
-  /** `right` for a pane that borders other content on its left. */
+  /** `right`: for a pane bordering content on its left. */
   edge?: "both" | "right";
 }) {
   const side = useSideInsets();

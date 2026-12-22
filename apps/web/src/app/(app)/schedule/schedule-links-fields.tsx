@@ -1,8 +1,6 @@
 "use client";
 
-// Speakers and linked companies of a schedule item (H48/H59/H69): all are
-// replace-all lists sent with the item itself, so they work the same in
-// create and edit mode.
+// H48, H59, H69: replace-all lists sent with the item, so create and edit work the same.
 
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -15,17 +13,16 @@ import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
-import { IconButton } from "@/components/common/icon-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type ScheduleSpeaker } from "@/lib/logistics";
 import { listEnterprises } from "@/lib/queue";
 import { toast } from "@/lib/toast";
 import type { EnterpriseSummary } from "@/lib/types";
 
-/** What the speaker and company ids of a schedule item stand for. */
 export function useScheduleLinks(initialSpeakers: ScheduleSpeaker[]) {
   const [picked, setPicked] = useState<Record<number, { name: string; avatarUrl: string | null }>>(
     () => Object.fromEntries(initialSpeakers.map((s) => [s.userId, s])),
@@ -122,7 +119,7 @@ export function ScheduleLinksFields({
             onChange={(_, user) => {
               if (!user || speakerUserIds.includes(user.id)) return;
               const name = [user.name, user.surname].filter(Boolean).join(" ").trim() || user.email;
-              setPicked((p) => ({ ...p, [user.id]: { name, avatarUrl: null } }));
+              setPicked((p) => ({ ...p, [user.id]: { name, avatarUrl: user.photoUrl ?? null } }));
               onChange({ speakerUserIds: [...speakerUserIds, user.id] });
             }}
           />
@@ -164,7 +161,6 @@ export function ScheduleLinksFields({
   );
 }
 
-/** Chosen people or companies, in display order. */
 function SortableRows({
   label,
   removeLabel,
@@ -198,7 +194,7 @@ function SortableRows({
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={ids.map(String)} strategy={verticalListSortingStrategy}>
-        {/* Bounded: a ceremony can have ~15 speakers; the list scrolls instead of growing the modal. */}
+        {/* Bounded: a ceremony can have ~15 speakers. */}
         <ul aria-label={label} className="max-h-64 divide-y overflow-y-auto border-b">
           {ids.map((id, index) => {
             const name = nameOf(id);

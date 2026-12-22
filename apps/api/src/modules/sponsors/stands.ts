@@ -2,42 +2,34 @@ import { randomBytes } from "node:crypto";
 import type pg from "pg";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
-import { AppError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureEnterpriseScope } from "../../lib/fixture-queue-scope.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
-import {
-  descriptionTranslations,
-  ENTERPRISE_HAS_REAL,
-  ENTERPRISE_HAS_SYNTHETIC,
-} from "./service.js";
+import { AppError, ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
+import { descriptionTranslations, ENTERPRISE_HAS_REAL } from "./service.js";
 
 /**
- * Company tags (#935). Staff define NFC tags or wristbands (by the 7-byte
- * NTAG UID, uppercase hex like badges) and printable QR tokens for a
- * company; an attendee who scans one collects that company's badge in their
- * event diary ("visited stand X"). Tags belong to the company, never to a
- * representative or participant. The same UID may also be a person's badge;
- * scanning it saves both explicitly linked destinations. The tables keep the
- * original `stand` naming.
+ * Company tags (#935): tags belong to the company, never to a representative or participant. The same
+ * UID may also be a person's badge; scanning it saves both.
  */
 
 export interface StandTag {
   id: number;
   kind: "nfc" | "qr";
   code: string;
-  /** Optional staff label to tell a company's tags apart. */
+  /** Tells a company's tags apart. */
   label: string | null;
   createdAt: string;
 }
 
-/** The public sponsor card shown in a diary: nothing beyond the public sponsor page. */
+/** Nothing beyond the public sponsor page. */
 export interface SponsorCard {
   enterpriseId: number;
   name: string;
   logoUrl: string | null;
   logoNegativeUrl: string | null;
   description: string | null;
-  /** H44: per-language description (non-empty only). */
+  /** H44 */
   descriptionTranslations: Record<string, string>;
   website: string | null;
   challenges: { id: number; name: string }[];
@@ -99,18 +91,15 @@ const IN_USE_MESSAGE = {
   stand: "This tag is already a company tag",
 } as const;
 
-/** A tag that belongs to a company of a closed edition (plan §9). */
+/** A company of a closed edition (plan §9). */
 interface ReassignableTag {
   id: number;
   enterpriseId: number;
 }
 
 /**
- * #935: person badges and stand tags are independent assignments. Ticket
- * tokens remain reserved; a tag can belong to only one company at a time.
- * Plan §9: the code stays globally unique, but a tag whose company belongs to
- * a closed edition is free to be reassigned to a company of the scoped
- * edition; the existing tag is returned in that case. Any other holder keeps it.
+ * #935, plan §9: codes are globally unique, except that a closed edition's company frees its tag for
+ * the scoped edition; that tag is returned. Ticket tokens stay reserved.
  */
 async function assertCodeFree(
   db: pg.PoolClient,
@@ -200,7 +189,7 @@ export async function addStandTag(
   });
 }
 
-/** Set or clear a tag's label. Repeating the current label writes nothing. */
+/** Repeating the current label writes nothing. */
 export async function setStandTagLabel(
   actorId: number,
   enterpriseId: number,
@@ -254,22 +243,15 @@ export async function removeStandTag(
   });
 }
 
-/** The enterprise owning a scanned code, with its edition and the scoped one. */
 export interface StandCodeOwner {
   enterpriseId: number;
   scannable: boolean;
-  /** Edition of the owning enterprise. */
   eventKey: string;
-  /** Edition the scan runs in (`current_edition()`). */
   scopedKey: string;
   editionStatus: "draft" | "active" | "closed";
 }
 
-/**
- * The enterprise a scanned code belongs to, whatever its visibility, and
- * whether staff made its stand scannable (migration 0703). The caller decides
- * what a code of another edition means (closed: `EditionClosedError`).
- */
+/** A code of another edition is the caller's decision (closed: `EditionClosedError`). */
 export async function standEnterpriseForCode(
   db: Queryable,
   code: string,
@@ -294,11 +276,7 @@ export async function standEnterpriseForCode(
     : null;
 }
 
-/**
- * Public cards of the given enterprises that are revealed right now (H45
- * visibility, never a review fixture), keyed by enterprise id. Challenges are
- * the published ones the enterprise authored.
- */
+/** H45: never a review fixture. */
 export async function visibleSponsorCards(
   db: Queryable,
   enterpriseIds: number[],
@@ -341,12 +319,8 @@ export async function visibleSponsorCards(
   );
 }
 
-// ── Staff company-tag management (#935) ─────────────────────────────────────
-// Global sponsor administrators (`sponsors:manage`) decide which companies
-// attendees can collect and define their tags. Reads and writes keep the
-// review-fixture boundary of the enterprise list.
+// Staff company-tag management (#935) keeps the enterprise list's review-fixture boundary.
 
-/** One row of the staff Company tags table, with every tag and its serial. */
 export interface StandSummary {
   tags: StandTag[];
   enterpriseId: number;
@@ -358,11 +332,11 @@ export interface StandSummary {
   scannable: boolean;
   nfcCount: number;
   qrCount: number;
-  /** The newest QR tag, for a one-click SVG download; null without a QR. */
+  /** null without a QR. */
   latestQrTagId: number | null;
 }
 
-/** Enterprises the actor may see: real ones, or only fixtures for a synthetic operator. */
+/** A synthetic operator sees only fixtures. */
 async function enterpriseScope(db: Queryable, actorId: number): Promise<string> {
   const markers = (await isSyntheticOperator(db, actorId))
     ? `(${ENTERPRISE_HAS_SYNTHETIC} AND NOT ${ENTERPRISE_HAS_REAL})`
@@ -411,10 +385,7 @@ export async function listStands(actorId: number): Promise<StandSummary[]> {
   }));
 }
 
-/**
- * Turn an enterprise's stand scanning on or off. Repeating the current value
- * writes nothing and is not audited (`changed: false`).
- */
+/** Repeating the current value writes nothing and is not audited. */
 export async function setStandScannable(
   actorId: number,
   enterpriseId: number,
@@ -447,10 +418,8 @@ export async function setStandScannable(
 }
 
 /**
- * Generate one QR tag for every scannable enterprise that has none. The
- * enterprises are locked first (the same lock a single tag write takes), so a
- * concurrent or repeated run finds the QR the other one created and adds
- * nothing. Each created tag is audited like a single one.
+ * Enterprises are locked first, the same lock a single tag write takes, so concurrent runs add
+ * nothing.
  */
 export async function generateMissingQrTags(
   actorId: number,
@@ -527,11 +496,7 @@ interface StandCode {
   label: string | null;
 }
 
-/**
- * Every code of the scannable stands, for printing outside hackOS. Codes are
- * what an attendee scans, so the export is audited with its format and size
- * (never the codes). Nothing to export is an explicit 409.
- */
+/** The audit records format and size, never the codes. */
 export async function exportStandCodes(
   actorId: number,
   format: "csv" | "svg",
@@ -574,7 +539,6 @@ export async function exportStandCodes(
   });
 }
 
-/** One QR tag of an enterprise with the company name, for its printable SVG. */
 export async function standQrTag(
   actorId: number,
   enterpriseId: number,

@@ -7,10 +7,10 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { BadRequestError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { keyByIp, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
+import { BadRequestError } from "../../runtime/errors.js";
 import {
   cancelDuplicateCase,
   decideDuplicateMerge,
@@ -27,10 +27,8 @@ const responsePairSchema = z.tuple([z.number().int().positive(), z.number().int(
 const tokenSchema = z.object({ token: z.string().min(1).max(200) });
 
 /**
- * Duplicate applications (H13 review, H54 removal of the merged account).
- * Reviewers read and dismiss pairs; proposing or withdrawing a merge edits
- * answers, so it needs APPLICATIONS_EDIT_RESPONSE. The applicant answers
- * through the emailed link (token routes, like the H15 confirmation link).
+ * Duplicate applications (H13 review, H54 removal of the merged account). Proposing or withdrawing
+ * a merge edits answers, so it needs APPLICATIONS_EDIT_RESPONSE.
  */
 export function registerDuplicateRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();

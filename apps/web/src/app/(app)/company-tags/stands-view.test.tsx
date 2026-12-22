@@ -12,6 +12,7 @@ const env = vi.hoisted(() => ({
   canManage: true,
 }));
 
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("@/lib/api", () => {
   class ApiError extends Error {
     constructor(
@@ -30,6 +31,7 @@ vi.mock("@/lib/api", () => {
   };
 });
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));
@@ -161,7 +163,6 @@ describe("Stands page (#935)", () => {
     expect(rowText("Gamma")).toContain("standNotScannable");
     expect(container.querySelector("table [role=switch]")).toBeNull();
     expect(button("standsGenerateMissingQrCount(count=1)").disabled).toBe(false);
-    // Each tag shows its label, the full serial or a shortened QR token.
     expect(text).toContain("Lanyard Ana");
     expect(text).toContain("04A1B2C3D4E5F6");
     expect(text).toContain("STAND-…HT3W");

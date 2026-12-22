@@ -1,9 +1,6 @@
 "use client";
 
-// Upload control for the "file" application field kind (H12). The template field
-// carries allowed_file_types / max_file_size_mb; the server re-validates both
-// (apps/api/src/modules/applications/upload.routes.ts). On success the
-// returned object URL is stored as the field's value in the response object.
+// H12: the server re-validates type and size (apps/api/src/modules/applications/upload.routes.ts).
 
 import { fieldUploadMaxMb } from "@hackos/shared/forms";
 import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
@@ -12,8 +9,9 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef, useState } from "react";
 import { FileLink } from "@/components/common/file-link";
-import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
 import { apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { compressPhoto, PHOTO_MAX_BYTES, STORED_PHOTO_TYPES } from "@/lib/compress-image";
@@ -40,24 +38,19 @@ export function FileUploadField({
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
 }: {
-  /** Owning application; the upload route stores the file under this id. */
   applicationId?: number;
-  /** H16: projects share the upload control with their own scoped route. */
+  /** H16 */
   uploadPath?: string;
   downloadUrl?: string;
-  /** The uploaded file's original name, when the caller knows it (project files, H16). */
   fileName?: string;
-  /** Existing response being corrected by staff; absent for applicant-owned uploads. */
+  /** Set when staff correct a response; absent for applicant uploads. */
   responseId?: number;
-  /** Template field key the upload is attached to, used in the upload route path. */
   fieldKey: string;
-  /** The stored object URL, or "" when nothing is uploaded yet. */
   value: string;
   onChange: (url: string) => void;
   onBlur?: () => void;
-  /** File extensions accepted (e.g. [".pdf", ".png"]); unset allows any type. */
   allowedTypes?: string[];
-  /** The field's own limit in MB; never above the upload cap. */
+  /** Never above the upload cap. */
   maxSizeMb?: number;
   disabled?: boolean;
   id?: string;
@@ -114,7 +107,7 @@ export function FileUploadField({
           }),
         },
       );
-      // Store the private object key; reads resolve to a presigned URL on demand.
+      // Store the private object key, not a URL.
       const key = payload.objectKey ?? payload.key;
       if (!key) throw new Error(t("uploadFailed"));
       setUploadedUrl(payload.url ? new URL(payload.url, API_URL).toString() : null);
@@ -162,7 +155,7 @@ export function FileUploadField({
         }}
       />
       {value ? (
-        <div className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+        <div className="flex items-center gap-2 rounded-control border px-3 py-2 text-sm">
           <FileIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
           <FileLink value={uploadedUrl ?? downloadUrl ?? value} className="min-w-0 flex-1 truncate">
             <span className="truncate">{fileName}</span>
@@ -207,22 +200,21 @@ export function FileUploadField({
         </span>
       )}
       {uploadError && (
-        <p id={uploadErrorId} role="alert" className="text-destructive text-sm">
+        <FieldError id={uploadErrorId} className="pb-0">
           {uploadError}
-        </p>
+        </FieldError>
       )}
       <p className="text-muted-foreground flex items-center gap-1 text-xs">
         <PaperclipIcon aria-hidden="true" className="size-3" />
-        {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")} · {maxMb} MB
+        {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")}, {maxMb} MB
       </p>
     </div>
   );
 }
 
 /**
- * A photo over the cap is compressed on device (JPEG when the field accepts
- * it, otherwise its own format) instead of refused; other files are unchanged.
- * A photo that still cannot fit falls through to the size check.
+ * A photo over the cap is compressed on device instead of refused; one that still cannot fit falls
+ * through to the size check.
  */
 async function shrinkPhoto(file: File, allowedTypes: string[] | undefined, maxMb: number) {
   const maxBytes = Math.min(maxMb * 1024 * 1024, PHOTO_MAX_BYTES);

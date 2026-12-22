@@ -1,10 +1,6 @@
 "use client";
 
-// Minimal companion window for review-modal.tsx's "open review window"
-// action: only the score/notes composer, never the application shell. Kept
-// as its own route (rather than a mode of /applications/[id]) so it has no
-// sidebar, no navigation chrome, and can be dropped into a real popup or a
-// Document Picture-in-Picture window unmodified.
+// Its own route, so it has no app shell and fits a popup or Document Picture-in-Picture window.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useParams, useSearchParams } from "next/navigation";
@@ -15,7 +11,8 @@ import {
 } from "@/components/applications/review-composer";
 import { type ReviewSyncMessage, useReviewSync } from "@/components/applications/review-sync";
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
-import { Spinner } from "@/components/common/spinner";
+import { EmptyState } from "@/components/common/empty-state";
+import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
@@ -42,9 +39,6 @@ function ReviewPopupInner() {
 
   const review = useReviewAutosave(responseId, canReview, { score: null, notes: "" });
 
-  // Independent fetch of whichever response is currently active — on first
-  // load, and again whenever the main tab's navigation moves it to a
-  // different applicant (see useReviewSync below).
   // biome-ignore lint/correctness/useExhaustiveDependencies: review.seed is stable per canReview; re-fetching on it would reload on every permission change
   useEffect(() => {
     let cancelled = false;
@@ -73,8 +67,7 @@ function ReviewPopupInner() {
     };
   }, [responseId, me?.id]);
 
-  // Independent autosave (H29): this window keeps working — and keeps
-  // saving — even if the reviewer closes the main modal tab that opened it.
+  // H29: autosaves on its own, so closing the main tab loses nothing.
   useReviewSync(
     applicationId,
     review.responseId === responseId && status !== null
@@ -88,7 +81,6 @@ function ReviewPopupInner() {
       : null,
     (message: ReviewSyncMessage) => {
       if (message.responseId !== responseId) {
-        // The main tab navigated to a different applicant — follow it.
         setResponseId(message.responseId);
         setStatus(message.status);
         review.seed(
@@ -130,7 +122,7 @@ function ReviewPopupInner() {
   return (
     <div className="min-h-dvh p-3">
       <div className="mb-2 min-w-0">
-        <p className="truncate text-sm font-medium" title={applicant.name ?? applicant.email}>
+        <p className="truncate type-label" title={applicant.name ?? applicant.email}>
           {applicant.name ?? applicant.email}
         </p>
         {applicant.name && (
@@ -140,7 +132,7 @@ function ReviewPopupInner() {
       {canScore ? (
         <ReviewPanelCard {...composerProps} />
       ) : (
-        <p className="text-muted-foreground text-sm">{t("reviewComposerUnavailable")}</p>
+        <EmptyState inline art="star" title={t("reviewComposerUnavailable")} />
       )}
     </div>
   );

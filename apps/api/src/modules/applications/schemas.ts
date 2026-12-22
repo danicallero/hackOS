@@ -3,13 +3,7 @@ import { z } from "zod";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { responseFilterShape, responseSortShape } from "./response-list-query.js";
 
-/**
- * Zod schemas for the applications module (H11-H15, H27, H56).
- *
- * The application `template` is a form schema: an ordered array of field
- * definitions the client renders dynamically. Response values are keyed by
- * `field.key`. i18n labels carry en/es/gl per plan/07 §2.
- */
+/** Applications (H11-H15, H27, H56). i18n labels carry en/es/gl (plan/07 §2). */
 
 export * from "@hackos/shared/forms";
 
@@ -17,7 +11,7 @@ import { fieldsReferenceKnownSections, sectionsSchema, templateSchema } from "@h
 
 const timestampCoerce = z.union([z.string(), z.null()]).optional();
 
-/** H16: photo-list fields upload through project storage; applications have no such route. */
+/** H16: photo-list fields upload through project storage, which applications have no route for. */
 const noImagesFields = (template: { kind: string; project_description?: boolean }[] | undefined) =>
   !template?.some((field) => field.kind === "images" || field.project_description);
 const NO_IMAGES_MESSAGE =
@@ -37,8 +31,7 @@ export const createApplicationSchema = z
     ask_food_intolerances: z.boolean().default(false),
     waitlist_enabled: z.boolean().default(false),
     attendance_kind: z.enum(["participant", "mentor", "staff"]).default("participant"),
-    // H8/H11: roles granted alongside ticket issuance on confirmation.
-    // Omitted/null grants nothing.
+    // H8/H11: omitted or null grants nothing.
     grants_role_ids: z.array(z.number().int().positive()).nullish(),
   })
   .strict()
@@ -62,20 +55,17 @@ export const updateApplicationSchema = z
     ask_food_intolerances: z.boolean().optional(),
     waitlist_enabled: z.boolean().optional(),
     attendance_kind: z.enum(["participant", "mentor", "staff"]).optional(),
-    /** Answer keys hidden in the standard review view (H13); reviewers can still show everything. */
+    /** H13 */
     review_hidden_fields: z.array(z.string().min(1).max(200)).max(500).optional(),
-    // Omitted = leave the form's role grants unchanged; explicit [] clears
-    // every grant; a non-empty array replaces the full set (H8/H11).
+    // H8/H11: omitted leaves grants unchanged; [] clears them; a list replaces them.
     grants_role_ids: z.array(z.number().int().positive()).nullish(),
-    /** Explicit builder key renames, used to carry existing answers forward (H11, H12). */
+    /** H11, H12: carries existing answers over to renamed keys. */
     library_deletions: libraryDeletionsSchema.optional(),
     field_renames: z.array(z.object({ from: z.string().min(1), to: z.string().min(1) })).optional(),
   })
   .strict()
   .refine(
-    // Only checkable when both sides of the PATCH are present together — a
-    // partial update touching just one of template/sections can't be
-    // validated against the other half without the current DB row.
+    // A PATCH with only one side is checked against the stored other side in planSchemaChange.
     (b) =>
       b.template === undefined ||
       b.sections === undefined ||
@@ -89,14 +79,13 @@ export const updateApplicationSchema = z
 
 export const idParamSchema = z.object({ id: z.coerce.number().int().positive() });
 export const uploadQuerySchema = z.object({
-  /** Present only when staff correct an existing response. */
   responseId: z.coerce.number().int().positive().optional(),
 });
 export const responseIdParamSchema = z.object({
   responseId: z.coerce.number().int().positive(),
 });
 
-/** Draft save: free-form response object, validated against the template only at submit. */
+/** Validated against the template only at submit. */
 export const saveDraftSchema = z.object({
   responses: z.record(z.string(), z.unknown()).default({}),
 });
@@ -106,7 +95,7 @@ export const submitSchema = z.object({
   food_intolerances: z.array(z.number().int().positive()).default([]),
   food_intolerance_notes: z.string().nullish(),
   shirt_size: z.string().min(1).nullish(),
-  /** H12: the applicant saw that this form is a waitlist and chose to join it. */
+  /** H12 */
   waitlist_ack: z.boolean().default(false),
 });
 
@@ -118,7 +107,7 @@ export const reviewUpsertSchema = z.object({
 
 export const staffNotesSchema = z.object({ staff_notes: z.string().nullish() });
 
-/** H14: a rejection may instead return the response as a draft when sent. */
+/** H14 */
 const returnToDraftFlag = z.boolean().default(false);
 
 export const decisionWaveSchema = z.number().int().positive().max(2147483647);
@@ -129,13 +118,13 @@ export const decideSchema = z.object({
   wave: decisionWaveSchema.optional(),
 });
 
-/** H14: optional destination wave for a reserve-list decision. */
+/** H14 */
 export const waitlistSchema = z.preprocess(
   (body) => body ?? {},
   z.object({ wave: decisionWaveSchema.optional() }),
 );
 
-/** H14: optional reason for an unsent internal rejection; null/blank clears it. */
+/** H14 */
 export const rejectionReasonSchema = z.object({
   reason: z.string().trim().max(1000).nullish(),
 });
@@ -149,10 +138,7 @@ export const sendDecisionsSchema = z.object({
 
 export const confirmTokenSchema = z.object({ token: z.string().min(1) });
 
-/**
- * Email-link confirm response (H15, issue #369). `wallet_token` is scoped to
- * this user's entrance pass and expires; it is never a session credential.
- */
+/** H15, issue #369: `wallet_token` is scoped to the entrance pass and expires; never a session. */
 export const confirmByEmailResponseSchema = z.object({
   status: z.string(),
   already_confirmed: z.boolean(),
@@ -160,9 +146,7 @@ export const confirmByEmailResponseSchema = z.object({
   user_id: z.number().int(),
   masked_email: z.string(),
   holder_name: z.string(),
-  // Keep the historical string contract for the already-published client:
-  // a form whose confirmed roles grant no event access returns an empty
-  // string instead of changing the field type to null.
+  // Published clients expect a string: empty, not null, when no confirmed role grants event access.
   wallet_token: z.string(),
   wallet_token_expires_at: z.string(),
 });
@@ -183,14 +167,12 @@ export const responseCountsQuerySchema = z.object({
 
 export const responseIdsQuerySchema = z.object({ ...responseFilterShape, ...responseSortShape });
 
-// ── batch operations ─────────────────────────────────────────────────────────
-
 export const batchIdsSchema = z.object({
   response_ids: z
     .array(z.number().int().positive())
     .min(1)
     .max(100)
-    // A repeated id would run the same transition (and email) twice (H14).
+    // H14: a repeated id would run the same transition and email twice.
     .refine((ids) => new Set(ids).size === ids.length, "response_ids must be unique"),
 });
 
@@ -216,19 +198,18 @@ export const revertDecisionSchema = z.object({
   return_to_draft: returnToDraftFlag,
 });
 
-/** H12/H14: return one response to its owner for revision. */
+/** H12/H14 */
 export const returnToDraftSchema = z.object({
-  /** Applies only to this returned draft, never reopens the whole form. */
+  /** Does not reopen the form for anyone else. */
   allow_resubmit_after_close: z.boolean().default(false),
-  /** On the next valid submit, send a fresh acceptance + confirmation link. */
+  /** Sends a fresh acceptance and confirmation link. */
   auto_accept_on_resubmit: z.boolean().default(false),
 });
 
 export const batchReturnToDraftSchema = batchIdsSchema.extend(returnToDraftSchema.shape);
 
-/** H10: let one existing account submit one form outside its window. */
+/** H10 */
 export const lateGrantSchema = z.object({
-  /** On submit, send the acceptance and confirmation link without review. */
   auto_accept: z.boolean().default(false),
   expires_at: z.iso.datetime({ offset: true }).nullable().default(null),
 });

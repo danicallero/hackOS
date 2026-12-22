@@ -3,15 +3,16 @@
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, type DataTableProps } from "@/components/common/data-table";
 import { InlineSelectCell } from "@/components/common/editable-cells";
 import type { FilterDefinition } from "@/components/common/filter-menu";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
-import { Modal } from "@/components/common/modal";
 import type { RowAction } from "@/components/common/row-actions";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,
@@ -19,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -40,7 +42,6 @@ interface TableProps<R extends SheetRow, D extends SheetDraft> {
   columns: SheetColumn<R, D>[];
   companyLabel: string;
   companies: SheetCompany[];
-  /** Moves a record to another of the viewer's companies, from its detail. */
   onMove?: (row: R, enterpriseId: number) => Promise<void>;
   moveErrorMessage?: string;
   rows: R[];
@@ -53,35 +54,30 @@ interface TableProps<R extends SheetRow, D extends SheetDraft> {
 
 export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   extends TableProps<R, D> {
-  /** Prefixes element ids, persisted filters and keyboard navigation. */
   id: string;
-  /** Page-wide controls: instructions, history and the settings gear (H71). */
+  /** H71 */
   actions?: React.ReactNode;
-  /**
-   * The hosting page's heading: `actions` are its secondary actions, the add button its primary. Without it
-   * they sit in the toolbar, so an embedding host brings no second header.
-   */
+  /** Without it the actions sit in the toolbar, so an embedding host brings no second header. */
   header?: (actions: React.ReactNode, create: React.ReactNode) => React.ReactNode;
   notice?: React.ReactNode;
-  /** Replaces the sheet when its records cannot be read. */
   failure?: React.ReactNode;
   searchLabel: string;
   searchText: (value: R | D) => string;
   filters?: FilterDefinition[];
   passes?: (value: R | D) => boolean;
   onClearFilters?: () => void;
-  /** Applies the company filter from a link into the page. */
   companyId?: number;
-  emptyTitle: string;
-  /** The record's own page, which replaces the detail; null keeps the detail. */
+  empty: DataTableProps<never>["empty"];
+  inlineEditing?: boolean;
+  /** Null keeps the detail. */
   recordHref?: (row: R, writable: boolean) => string | null;
   children?: React.ReactNode;
 }
 
-/**
- * A planning sheet where each company keeps its rows and, once shared, reads the
- * others' (H71). Content only: the hosting page owns the layout and heading.
- */
+const DETAIL_ROW =
+  "grid gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline";
+
+/** H71: the hosting page owns layout and heading. */
 export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   id,
   actions,
@@ -94,8 +90,9 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   passes,
   onClearFilters,
   companyId,
-  emptyTitle,
+  empty,
   recordHref,
+  inlineEditing = false,
   children,
   ...table
 }: SponsorSheetProps<R, D>) {
@@ -143,6 +140,11 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         a.enterpriseId - b.enterpriseId ||
         a.id - b.id,
     );
+  // H55: an edit that stops matching the filters keeps its row.
+  const held = useHeldList(rows, (row) => row.id, {
+    scope: JSON.stringify([needle, activeCompanies, filters.map((filter) => filter.value)]),
+    source: allRows,
+  });
   const hasFilters =
     Boolean(needle) || activeCompanies.length > 0 || filters.some((f) => f.value.length > 0);
   const opened = allRows.find((row) => row.id === openId);
@@ -162,14 +164,17 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   const hrefOf = (row: R) => recordHref?.(row, table.writable(row)) ?? null;
   const openRow = (row: R) => setOpenId(row.id);
 
-  // docs/ui-standard.md §3: rows only read; a record changes in its detail. The record's
-  // name leads the row, so the company column can hide when every row shares it.
+  // docs/ui-standard.md §3: rows are read-only, and the name leads so the company column can hide.
   const readOnly = (column: SheetColumn<R, D>): Column<R> => ({
     id: column.id,
     header: column.label,
     width: column.width,
+    editable: inlineEditing,
     attribute: column.attribute,
-    cell: column.cell,
+    cell: (row) =>
+      inlineEditing && column.detail
+        ? column.detail(row, { writable: table.writable(row), grid: id, inPanel: false })
+        : column.cell(row),
   });
   const named = columns.find((column) => column.name) ?? columns[0];
   const tableColumns: Column<R>[] = [
@@ -177,6 +182,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     {
       id: "company",
       header: table.companyLabel,
+      editable: inlineEditing,
       attribute: (row) => row.enterpriseId,
       cell: (row) => <span className="block truncate">{companyName(companies, row)}</span>,
     },
@@ -188,7 +194,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
     setSaving(true);
     try {
       await add.create(draft);
-      // The new row must not vanish behind the filters it does not match.
+      // The new row must not vanish behind filters it does not match.
       if (!matches(draft, companyName(companies, { id: 0, enterpriseId: draft.enterpriseId })))
         clearFilters();
       setDraft(null);
@@ -236,7 +242,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
       {notice}
       {failure ?? (
         <div className="space-y-4">
-          {/* A first-time empty replaces the toolbar too (docs/ui-standard.md §3). */}
+          {/* docs/ui-standard.md §3 */}
           {(!header || table.loading || allRows.length > 0) && (
             <ListToolbar
               search={{
@@ -254,7 +260,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
                   >
                     {hasFilters &&
-                      t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
+                      t("sheetFilteredCount", { shown: held.items.length, total: allRows.length })}
                   </span>
                   {!header && actions}
                   {!header && addButton}
@@ -264,15 +270,70 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
           )}
           <DataTable
             columns={tableColumns}
-            data={rows}
-            hideConstantColumns
+            appendRow={
+              inlineEditing && add && !isMobile ? (
+                draft ? (
+                  <TableDraftRow
+                    onSave={() => void create()}
+                    onCancel={() => setDraft(null)}
+                    saving={saving}
+                    ready={add.ready(draft)}
+                  >
+                    {tableColumns.map((tableColumn) => (
+                      <TableDraftCell key={tableColumn.id}>
+                        {tableColumn.id !== "company" ? (
+                          columns
+                            .find((column) => column.id === tableColumn.id)
+                            ?.draft?.({
+                              draft,
+                              autoFocusId: `${id}-draft-item`,
+                              patch: (patch) => setDraft({ ...draft, ...patch }),
+                              onKeyDown: () => {},
+                            })
+                        ) : add.companies.length > 1 ? (
+                          <Select
+                            value={String(draft.enterpriseId)}
+                            onValueChange={(value) =>
+                              setDraft({ ...draft, enterpriseId: Number(value) })
+                            }
+                          >
+                            <SelectTrigger className="w-full" aria-label={table.companyLabel}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {add.companies.map((company) => (
+                                <SelectItem key={company.id} value={String(company.id)}>
+                                  {company.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          add.companies[0]?.name
+                        )}
+                      </TableDraftCell>
+                    ))}
+                  </TableDraftRow>
+                ) : (
+                  <TableAddRow
+                    label={add.label}
+                    colSpan={tableColumns.length + 1}
+                    disabled={!add.companies.length}
+                    empty={held.items.length === 0}
+                    onClick={() => insert()}
+                  />
+                )
+              ) : undefined
+            }
+            data={held.items}
+            hideConstantColumns={!inlineEditing}
             getRowId={(row) => String(row.id)}
             getRowHref={recordHref ? hrefOf : undefined}
-            onRowClick={openRow}
+            onRowClick={inlineEditing ? undefined : openRow}
             rowName={table.rowName}
             rowActions={table.rowActions}
             loading={table.loading}
-            empty={{ title: emptyTitle }}
+            empty={empty}
             filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
             renderMobileRow={(row) => (
               <MobileLinkRow
@@ -288,24 +349,23 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         </div>
       )}
       {detailRow && (
-        <Modal
+        <SidePanelEditor
           key={detailKey}
           open={detailOpen}
           onOpenChange={(open) => !open && setOpenId(null)}
           title={table.rowName(detailRow)}
-          size="lg"
+          size="wide"
         >
           <dl className="divide-y divide-border/60">
-            <div className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]">
-              <dt className="text-muted-foreground type-meta py-1">{table.companyLabel}</dt>
+            <div className={DETAIL_ROW}>
+              <dt className="text-muted-foreground type-meta">{table.companyLabel}</dt>
               <dd className="relative min-w-0 wrap-anywhere">
                 {table.onMove && table.writable(detailRow) && add && add.companies.length > 1 ? (
                   <InlineSelectCell
                     grid={`${id}-detail`}
                     errorMessage={table.moveErrorMessage ?? ""}
                     errorTitle={table.rowName(detailRow)}
-                    wrap
-                    className="-mx-1 w-fit"
+                    framed
                     fieldLabel={table.companyLabel}
                     value={String(detailRow.enterpriseId)}
                     options={add.companies.map((company) => String(company.id))}
@@ -323,11 +383,8 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
               </dd>
             </div>
             {columns.map((column) => (
-              <div
-                key={column.id}
-                className="grid gap-x-4 gap-y-1 py-2 sm:grid-cols-[11rem_minmax(0,1fr)]"
-              >
-                <dt className="text-muted-foreground type-meta py-1">{column.label}</dt>
+              <div key={column.id} className={DETAIL_ROW}>
+                <dt className="text-muted-foreground type-meta">{column.label}</dt>
                 <dd
                   className="relative min-w-0 wrap-anywhere"
                   {...{
@@ -340,20 +397,20 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     ? column.detail(detailRow, {
                         writable: table.writable(detailRow),
                         grid: `${id}-detail`,
+                        inPanel: true,
                       })
                     : column.cell(detailRow)}
                 </dd>
               </div>
             ))}
           </dl>
-        </Modal>
+        </SidePanelEditor>
       )}
-      {draft && add && (
-        <Modal
+      {draft && add && (!inlineEditing || isMobile) && (
+        <SidePanelEditor
           open
           onOpenChange={(open) => !open && !saving && setDraft(null)}
           title={add.label}
-          size="lg"
           footer={
             <>
               <Button variant="outline" disabled={saving} onClick={() => setDraft(null)}>
@@ -367,7 +424,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         >
           <div className="space-y-4">
             {add.companies.length > 1 && (
-              <div className="space-y-1.5">
+              <div className="space-y-(--space-related)">
                 <label htmlFor={`${id}-draft-company`} className="type-label">
                   {table.companyLabel}
                 </label>
@@ -391,7 +448,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
             {columns
               .filter((column) => column.draft)
               .map((column) => (
-                <div key={column.id} className="space-y-1.5">
+                <div key={column.id} className="space-y-(--space-related)">
                   <span className="type-label block">{column.label}</span>
                   {column.draft?.({
                     draft,
@@ -406,7 +463,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                 </div>
               ))}
           </div>
-        </Modal>
+        </SidePanelEditor>
       )}
       {children}
     </div>

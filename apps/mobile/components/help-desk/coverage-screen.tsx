@@ -14,12 +14,7 @@ import { CoverageDayStrip } from "./coverage-chart";
 import { HelpPage, HelpText } from "./primitives";
 import { GroupHeader, HelpGroup } from "./rows";
 
-/**
- * H67: coverage across the event, read like a Calendar day list. "Now" keeps
- * scheduled helpers apart from those also inside the venue (H24); each day
- * then lists ranges of equal coverage, so a gap with nobody scheduled is one
- * highlighted row rather than a run of hourly zeros.
- */
+/** H67, H24. */
 export function HelpCoverageScreen() {
   const { t, language } = useLocale();
   const { me } = useMeContext();
@@ -113,7 +108,6 @@ export function HelpCoverageScreen() {
   );
 }
 
-/** The current count of one kind of coverage: the number first, what it counts under it. */
 function CoverageStat({
   icon,
   label,

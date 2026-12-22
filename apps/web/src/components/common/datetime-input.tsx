@@ -2,27 +2,27 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useEventZoneHint } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** Safari (desktop and iOS) doesn't enter "type a segment" mode on Tab focus
- *  the way Chromium/Gecko do, leaving the field unusable via keyboard there
- *  (#490) — there's no feature-detection equivalent, hence the UA sniff. */
+/**
+ * #490: Safari does not enter segment typing on Tab focus, leaving the field unusable by keyboard,
+ * and there is no feature detection for it.
+ */
 function isSafari(): boolean {
   if (typeof navigator === "undefined") return false;
   return /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
 }
 
-/** On Safari, opens the native picker on keyboard focus — its arrow-key/Enter
- *  controls are keyboard-operable, unlike the raw field. Skipped on pointer
- *  focus so a click into a segment isn't interrupted by an unwanted popover.
- *  Each call gets its own pointer-tracking ref, so callers must invoke this
- *  once per input rather than sharing a single instance. */
+/**
+ * Safari's native picker is keyboard-operable, unlike the raw field. Pointer focus is skipped so a
+ * click into a segment opens no popover. Call once per input: each call owns its pointer flag.
+ */
 function useOpenPickerOnKeyboardFocus(): Pick<
   React.ComponentProps<typeof Input>,
   "onPointerDown" | "onFocus"
@@ -39,7 +39,7 @@ function useOpenPickerOnKeyboardFocus(): Pick<
         try {
           e.currentTarget.showPicker?.();
         } catch {
-          // No transient user activation (e.g. programmatic focus) — skip silently.
+          // showPicker throws without transient user activation (programmatic focus).
         }
       }
     },
@@ -47,24 +47,10 @@ function useOpenPickerOnKeyboardFocus(): Pick<
 }
 
 /**
- * `<input type="date">` / `<input type="datetime-local">` with a reliable Clear
- * button. Native inputs have no consistent way to blank a once-set value
- * (Safari has none), and a blank value is how callers send `null` to the API.
- * Controlled: `value` is the date/datetime-local string, `onChange` gets ""
- * when cleared. From `sm` up a min-width keeps the native date/time text from
- * getting clipped when the input sits in a narrow flex or grid slot; on phones
- * that min-width (and the control's own intrinsic width, which is what iOS
- * Safari sizes it from) is dropped instead, since a grid/flex item that can't
- * shrink pushes the whole dialog into horizontal scroll (H59).
- *
- * Values are the EVENT's wall clock (H45/H47), not the browser's; when the
- * browser sits in another zone a terse zone name (e.g. "CEST") follows the
- * time so the reading is never ambiguous.
- *
- * `nullOption` replaces a "leave blank to mean X" hint with an explicit
- * checkbox: checked means the value is null/blank (the input is disabled),
- * unchecking populates the input with `nullOption.defaultValue()` (or now)
- * so there's something concrete to edit.
+ * Native inputs cannot reliably be cleared (Safari has no way) and a blank value is how callers
+ * send `null`. The `sm` min-width stops native text clipping; on phones it is dropped because iOS
+ * Safari would push the dialog into horizontal scroll (H59). Values are the event's wall clock, not
+ * the browser's (H45/H47). `nullOption` makes "blank means X" an explicit checkbox.
  */
 export function DateTimeInput({
   value,
@@ -75,6 +61,7 @@ export function DateTimeInput({
   suggestedDate = "",
   disabled,
   onClear,
+  clearable = true,
   id,
   min,
   max,
@@ -87,10 +74,11 @@ export function DateTimeInput({
   className?: string;
   type?: "date" | "datetime-local";
   nullOption?: { label: string; defaultValue?: () => string };
-  /** Day shown while `value` is blank; it is stored only once a time or day is picked. */
+  /** Shown while `value` is blank; stored only once a time or day is picked. */
   suggestedDate?: string;
   disabled?: boolean;
   onClear?: () => void;
+  clearable?: boolean;
 } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type" | "disabled">) {
   const { t, language } = useLocale();
   const zoneHint = useEventZoneHint(language);
@@ -104,19 +92,16 @@ export function DateTimeInput({
   const dateFocusHandlers = useOpenPickerOnKeyboardFocus();
   const timeFocusHandlers = useOpenPickerOnKeyboardFocus();
 
-  // `min`/`max` describe one combined timestamp boundary, which a lone date
-  // input or lone time input can't fully express — a min of
-  // "2026-08-22T10:00" doesn't mean "10:00 or later on any date". Best
-  // effort: constrain the date picker to the boundary dates outright, and
-  // only constrain the time picker once the boundary date is the one
-  // selected (matches what a native combined widget actually enforces).
+  // A lone date or time input cannot express a combined timestamp boundary: the date picker takes
+  // the boundary dates, the time picker only on a boundary date.
   const [minDate, minTime] = splitDateTimeLocal(typeof min === "string" ? min : "");
   const [maxDate, maxTime] = splitDateTimeLocal(typeof max === "string" ? max : "");
-  const timeMin = minDate && datePart === minDate ? minTime : undefined;
-  const timeMax = maxDate && datePart === maxDate ? maxTime : undefined;
+  const timeMin = minDate && shownDate === minDate ? minTime : undefined;
+  const timeMax = maxDate && shownDate === maxDate ? maxTime : undefined;
 
   function handleDateChange(nextDate: string) {
-    onChange(nextDate ? `${nextDate}T${timePart || "00:00"}` : "");
+    if (type === "date") onChange(nextDate);
+    else onChange(nextDate ? `${nextDate}T${timePart || "00:00"}` : "");
   }
 
   function handleTimeChange(nextTime: string) {
@@ -159,11 +144,7 @@ export function DateTimeInput({
             value={shownDate}
             onChange={(e) => handleDateChange(e.target.value)}
             onBlur={(e) => {
-              // Belt-and-braces: keyboard-only entry (type a segment, Tab to
-              // the next field, never touching the picker) can leave the
-              // native control showing a fully-typed value whose final
-              // segment never fired a React onChange — re-sync from the DOM
-              // on blur so a value the user can see never fails to save.
+              // Typing a segment then Tab can leave a complete value that never fired onChange.
               if (e.target.value !== shownDate) handleDateChange(e.target.value);
             }}
             disabled={isDisabled}
@@ -172,16 +153,13 @@ export function DateTimeInput({
             {...dateFocusHandlers}
             className={cn(
               "min-w-0 max-w-full sm:min-w-38",
-              type === "date" && value && "pr-9",
+              type === "date" && clearable && value && "pr-9",
               className,
             )}
             {...props}
           />
-          {/* Two single-purpose native controls, not one combined widget: the
-            browser's combined date+time popup can silently reset the time
-            segment to midnight when a date is picked (seen live in
-            production). Values still join/split as one "yyyy-MM-ddTHH:mm"
-            string at the value/onChange boundary. */}
+          {/* Two controls because the browser's combined date+time popup can reset the time to
+              midnight when a date is picked. */}
           {type === "datetime-local" && (
             <Input
               size={size}
@@ -203,7 +181,7 @@ export function DateTimeInput({
               className={cn("min-w-0 max-w-full sm:min-w-26", value && "pr-9", className)}
             />
           )}
-          {value && !disabled && (
+          {clearable && value && !disabled && (
             <IconButton
               type="button"
               variant="ghost"
@@ -227,7 +205,7 @@ export function DateTimeInput({
   );
 }
 
-/** Preserves seconds when present ("HH:mm:ss") — callers with `step` under 60s rely on them. */
+/** Seconds are kept for callers with `step` under 60s. */
 function splitDateTimeLocal(value: string): [date: string, time: string] {
   if (!value) return ["", ""];
   const [date, time = ""] = value.split("T");

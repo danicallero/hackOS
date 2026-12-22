@@ -1,11 +1,17 @@
-import type { SortKey } from "@/components/common/data-table";
+import type { SortKey } from "@/lib/data-table";
 import type { StaffProjectQuery, StaffProjectSort } from "./native-projects";
 
 export const STAFF_PROJECT_PAGE_SIZE = 50;
 
-const SORTABLE = new Set<StaffProjectSort>(["name", "commits", "pullRequests"]);
+const SORTABLE = new Set<StaffProjectSort>([
+  "name",
+  "commits",
+  "pullRequests",
+  "evaluation",
+  "score",
+]);
 
-/** The list sorts by one column on the server; a header click chain beyond the first key is ignored. */
+/** The server sorts by one column, so further sort keys are dropped. */
 export function sortQuery(sort: readonly SortKey[]): Pick<StaffProjectQuery, "sort" | "dir"> {
   const [first] = sort;
   if (!first || !SORTABLE.has(first.id as StaffProjectSort)) return {};
@@ -16,6 +22,7 @@ export function staffProjectQuery(filters: {
   search: string;
   submission: string;
   challengeId: string;
+  evaluation?: string;
   sort: readonly SortKey[];
   offset: number;
 }): StaffProjectQuery {
@@ -24,6 +31,12 @@ export function staffProjectQuery(filters: {
     submission:
       filters.submission === "draft" || filters.submission === "submitted"
         ? filters.submission
+        : undefined,
+    evaluation:
+      filters.evaluation === "evaluated" ||
+      filters.evaluation === "in_progress" ||
+      filters.evaluation === "none"
+        ? filters.evaluation
         : undefined,
     challengeId: filters.challengeId ? Number(filters.challengeId) : undefined,
     ...sortQuery(filters.sort),
@@ -40,6 +53,7 @@ export function staffProjectKey(query: StaffProjectQuery) {
     query.q ?? "",
     query.submission ?? "",
     query.challengeId ?? "",
+    query.evaluation ?? "",
     query.sort ?? "",
     query.dir ?? "",
     query.offset,

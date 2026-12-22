@@ -22,7 +22,6 @@ async function post(url: string, actor: number, payload: object) {
   return app.inject({ method: "POST", url, headers: asUser(actor), payload });
 }
 
-/** Make every write matching `event` on `table` fail until the returned call. */
 async function breakWrites(table: string, event: "INSERT" | "DELETE") {
   await pool.query(
     `CREATE OR REPLACE FUNCTION test_boom() RETURNS trigger LANGUAGE plpgsql
@@ -318,7 +317,6 @@ describe("H54 stalled account removal", () => {
       log.mockRestore();
       await restore();
     }
-    // Retries are spaced: nothing happens until the grace period passes again.
     expect((await runPresenceEventEndCloserOnce()).finalized).toEqual([]);
     await age();
     expect((await runPresenceEventEndCloserOnce()).finalized).toEqual([uid]);

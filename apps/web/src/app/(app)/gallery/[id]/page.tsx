@@ -4,7 +4,7 @@ import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/projec
 import { ProjectRecordActions } from "@/components/projects/project-record-actions";
 import { ApiError } from "@/lib/api";
 import { INDEXABLE_ROBOTS, SITE_URL } from "@/lib/metadata";
-import { projectAssetUrl } from "@/lib/project-assets";
+import { projectAssetUrl, projectCoverUrl } from "@/lib/project-assets";
 import { shareMetadata } from "@/lib/share-card";
 import { galleryProject } from "../data";
 import { GalleryRefresh } from "../gallery-refresh";
@@ -21,7 +21,6 @@ export async function generateMetadata({
     const url = new URL(`/gallery/${project.id}`, SITE_URL).toString();
     const description = project.description ?? undefined;
     const card = await shareMetadata({ kind: "project", id: Number(project.id) });
-    // A project screenshot says more than the card; without one the card names the project.
     const images = image
       ? [projectAssetUrl(image.thumbnailUrl ?? image.url)]
       : card.openGraph?.images;
@@ -60,6 +59,7 @@ export default async function ProjectGalleryPage({ params }: { params: Promise<{
         header={
           <ProjectRecordHeader
             name={project.name}
+            image={projectCoverUrl(project.files)}
             back={{ href: "/gallery", label: copy.projectGallery }}
             edition={project.edition?.name}
             primaryAction={

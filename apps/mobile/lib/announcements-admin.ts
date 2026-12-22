@@ -24,7 +24,6 @@ export interface AnnouncementRecipient {
   email: string;
 }
 
-/** Admin record — `GET /api/announcements` and `GET /api/announcements/:id`. */
 export interface AdminAnnouncement {
   id: number;
   author_id: number;
@@ -108,29 +107,4 @@ export async function fetchFoodIntolerances(): Promise<
     intolerances: Array<{ id: number; label: Record<string, string> }>;
   }>("/api/public/food-intolerances");
   return response.intolerances;
-}
-
-/** Whether the deployment has a translation provider configured — hide/disable the action when false. */
-export async function fetchTranslateAvailability(): Promise<boolean> {
-  const response = await apiFetch<{ available: boolean }>(
-    "/api/announcements/translate-availability",
-  );
-  return response.available;
-}
-
-export async function translateAnnouncement(input: {
-  title: string;
-  body: string;
-  sourceLanguage: AnnouncementLanguage;
-  targetLanguages: AnnouncementLanguage[];
-}): Promise<AnnouncementTranslations> {
-  const response = await apiFetch<{ translations: AnnouncementTranslations }>(
-    "/api/announcements/translate",
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    },
-  );
-  return response.translations;
 }

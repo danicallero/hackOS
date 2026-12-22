@@ -70,7 +70,7 @@ test("native draft autosaves, validates and submits at desktop and narrow widths
     .fill("Coffee roasting with machine learning.");
   await expect.poll(() => responses.summary).toBe("Coffee roasting with machine learning.");
   await page.getByRole("button", { name: "Submit project" }).click();
-  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+  await expect(page.getByText("Shipped", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );

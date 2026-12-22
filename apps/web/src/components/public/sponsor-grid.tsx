@@ -8,15 +8,17 @@ import { cn } from "@/lib/utils";
 import type { PublicSponsor } from "./public-types";
 
 /**
- * H45: enterprise priority is ascending (1 is primary), shared by both event
- * surfaces. A logo opens the company page for signed-in viewers (H44; the page
- * needs a session) and the company's website otherwise.
+ * H45: enterprise priority is ascending (1 is primary). The company page
+ * needs a session, so signed-out viewers get the company's website (H44).
  */
 export function SponsorGrid({
   sponsors,
+  boxed = false,
   className,
 }: {
   sponsors: PublicSponsor[];
+  /** Draws each tile's edge, so it shares a top with the cards beside it. */
+  boxed?: boolean;
   className?: string;
 }) {
   const { status } = useSessionContext();
@@ -24,9 +26,16 @@ export function SponsorGrid({
   const ordered = [...sponsors].sort(
     (a, b) => (a.priority ?? 9999) - (b.priority ?? 9999) || a.name.localeCompare(b.name),
   );
+  // Without an edge to centre in, a mark starts at the section's text edge.
+  const tile = boxed ? "h-40 justify-center p-6" : "h-36 justify-start px-3 py-5";
   return (
-    // The tiles' padding hangs outside the column, so the first mark lines up with the heading.
-    <ul className={cn("-mx-4 grid grid-cols-3 gap-2 sm:grid-cols-4 xl:grid-cols-6", className)}>
+    <ul
+      className={cn(
+        "grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4",
+        !boxed && "-mx-3",
+        className,
+      )}
+    >
       {ordered.map((sponsor) => {
         const name = <span className="whitespace-normal font-medium">{sponsor.name}</span>;
         const mark = sponsor.logoUrl ? (
@@ -34,22 +43,25 @@ export function SponsorGrid({
             logoUrl={sponsor.logoUrl}
             logoNegativeUrl={sponsor.logoNegativeUrl}
             alt={sponsor.name}
-            className="max-h-12 max-w-full object-contain"
+            className={cn("size-full object-contain", !boxed && "origin-left object-left")}
             fallback={name}
           />
         ) : (
           name
         );
         return (
-          <li key={sponsor.enterpriseId}>
+          <li
+            key={sponsor.enterpriseId}
+            className={cn(boxed && "rounded-surface border border-border/60 bg-card")}
+          >
             {signedIn ? (
-              <Button asChild variant="ghost" className="w-full justify-start rounded-surface p-4">
+              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
                 <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
                   {mark}
                 </Link>
               </Button>
             ) : sponsor.website ? (
-              <Button asChild variant="ghost" className="w-full justify-start rounded-surface p-4">
+              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
                 <a
                   href={sponsor.website}
                   target="_blank"
@@ -60,7 +72,7 @@ export function SponsorGrid({
                 </a>
               </Button>
             ) : (
-              <div className="flex h-24 items-center p-4">{mark}</div>
+              <div className={cn("flex items-center", tile)}>{mark}</div>
             )}
           </li>
         );

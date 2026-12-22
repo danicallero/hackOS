@@ -1,14 +1,13 @@
 "use client";
 
-import { EmptyState } from "@/components/common/empty-state";
-
+import { EmptyLine } from "@/components/common/empty-state";
 import { MultiSelect } from "@/components/common/multi-select";
 
-// Read-only preview of the form as an applicant sees it (H11).
+// H11
 
 import { useState } from "react";
 import { LinkifiedText } from "@/components/common/linkified-text";
-import { Modal } from "@/components/common/modal";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -25,8 +24,8 @@ import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
-/** Read-only preview of the form as an applicant sees it (H11). */
-export function FormPreviewModal({
+/** H11 */
+export function FormPreviewSheet({
   open,
   onOpenChange,
   name,
@@ -42,12 +41,17 @@ export function FormPreviewModal({
   const { t, language } = useLocale();
   const [locale, setLocale] = useState<Language>(language);
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={t("previewTitle", { name })} size="lg">
+    <SidePanelEditor
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t("previewTitle", { name })}
+      size="wide"
+    >
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <Label htmlFor="modal-preview-locale">{t("previewLocale")}</Label>
+          <Label htmlFor="form-preview-locale">{t("previewLocale")}</Label>
           <Select value={locale} onValueChange={(value) => setLocale(value as Language)}>
-            <SelectTrigger id="modal-preview-locale" className="w-36">
+            <SelectTrigger id="form-preview-locale" className="w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -61,7 +65,7 @@ export function FormPreviewModal({
         </div>
         <FormPreviewPanel fields={fields} sections={sections} locale={locale} />
       </div>
-    </Modal>
+    </SidePanelEditor>
   );
 }
 
@@ -77,7 +81,7 @@ function FormPreviewPanel({
   const { t } = useLocale();
   const groups = groupApplicationFields(fields, sections);
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {groups.map((group, i) => (
         <div key={group.section?.key ?? `ungrouped-${i}`} className="space-y-3">
           {group.section && (
@@ -101,7 +105,7 @@ function FormPreviewPanel({
 
 function FieldGroupFields({ fields, locale }: { fields: TemplateField[]; locale: Language }) {
   return (
-    <div className="bg-muted/20 space-y-4 rounded-lg border p-4">
+    <div className="bg-muted/20 space-y-4 rounded-surface border p-4">
       {fields.map((f) => (
         <FieldPreviewRow key={f.key} field={f} locale={locale} />
       ))}
@@ -109,12 +113,7 @@ function FieldGroupFields({ fields, locale }: { fields: TemplateField[]; locale:
   );
 }
 
-/**
- * The disabled answer control alone, matching a field's kind — no label. Used
- * both inside `FieldPreviewRow` and directly by the active `FieldEditor` for
- * kinds with nothing else to configure beyond title/type (text/date/etc — the
- * choice kinds render their editable `OptionsEditor` instead).
- */
+/** No label: the active `FieldEditor` supplies its own. */
 function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; locale: Language }) {
   const { t } = useLocale();
   const opts = f.options ?? [];
@@ -134,13 +133,13 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
   }
   if (f.kind === "select" || f.kind === "multiselect") {
     return (
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-(--space-related)">
         {opts.length === 0 ? (
-          <EmptyState inline title={t("noOptionsDefined")} />
+          <EmptyLine className="w-full py-3">{t("noOptionsDefined")}</EmptyLine>
         ) : (
           opts.map((o, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: options are positional and their value can be transiently blank/duplicate while being edited
-            <span key={i} className="border-input rounded-md border px-2 py-0.5 text-sm">
+            <span key={i} className="border-input rounded-control border px-2 py-0.5 text-sm">
               {pickText(o.label, locale) || o.value}
             </span>
           ))
@@ -178,22 +177,15 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
   );
 }
 
-/**
- * Read-only rendering of one field exactly as an applicant would see it:
- * label + a disabled answer control matching its kind + help text. Shared by
- * the builder's preview modal and, unfocused, by the question card itself —
- * a question shows its live preview until you click into it to edit (see
- * `FieldEditor` in forms/field-editor).
- */
-export function FieldPreviewRow({ field: f, locale }: { field: TemplateField; locale: Language }) {
+function FieldPreviewRow({ field: f, locale }: { field: TemplateField; locale: Language }) {
   const { t } = useLocale();
   const label = pickText(f.label, locale) || t("primaryApplicantLabel");
   const fieldId = `preview-${f.key}`;
   const isChoice = f.kind === "select" || f.kind === "multiselect";
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-(--space-related)">
       {isChoice ? (
-        <p className="text-sm font-medium">
+        <p className="type-label">
           {label}
           {f.required && <span className="text-destructive"> *</span>}
         </p>

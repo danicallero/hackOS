@@ -7,7 +7,7 @@ import {
   enqueueRepo,
 } from "../queue/fixtures.js";
 
-/** Live Activity suite fixtures (#966). Direct SQL, like the queue/logistics suites. */
+/** #966 */
 
 export async function openJudgingWindow(): Promise<void> {
   await pool.query(
@@ -33,7 +33,6 @@ export async function resetJudgingWindow(): Promise<void> {
   );
 }
 
-/** A scannable activity linked to a schedule row starting `startsInMinutes` from now. */
 export async function createScannableActivity(
   options: Partial<{
     name: string;
@@ -84,7 +83,6 @@ export async function logScan(activityId: number, userId: number): Promise<void>
   ]);
 }
 
-/** A participant waiting in one queue served by one room. */
 export async function participantInQueue(
   options: Partial<{ userId: number; position: number; title: string; roomName: string }> = {},
 ): Promise<{ userId: number; entryId: number; challengeId: number; roomId: number }> {
@@ -95,7 +93,6 @@ export async function participantInQueue(
   const { repoId, memberIds } = await createRepoWithTeam(
     options.userId !== undefined ? [options.userId] : undefined,
   );
-  // Teams ahead so the participant's own rank is `position`.
   for (let i = 1; i < (options.position ?? 1); i += 1) {
     const { repoId: otherRepo } = await createRepoWithTeam();
     await enqueueRepo(challengeId, otherRepo, i);
@@ -167,10 +164,8 @@ const DEFAULT_KIND_ORDER = [
 ] as const;
 
 /**
- * truncateAll wipes 0604's seeded configuration and roles. Recreate it the
- * permissive way for tests about a kind's own gates: every kind enabled in
- * the default order, one role (without event access, so it changes no other
- * fact) allowed for every kind and held by every user existing now.
+ * truncateAll wipes the 0604 seed; the role here has no event access so it changes no other
+ * fact.
  */
 export async function allowLiveActivities(
   options: Partial<{ maxConcurrent: number; kinds: readonly string[] }> = {},

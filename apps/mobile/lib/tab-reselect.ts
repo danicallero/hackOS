@@ -22,7 +22,6 @@ export function subscribeTabReselect(tabName: string, listener: Listener): () =>
   };
 }
 
-/** Runs `handler` when the user presses the already-selected tab `tabName`. */
 export function useTabReselect(tabName: string, handler: () => void): void {
   const latest = useRef(handler);
   latest.current = handler;

@@ -102,8 +102,8 @@ export function UserRosterExportPanel({
     >
       <div className="space-y-2">
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">{t("userRosterFields")}</legend>
-          <div className="grid gap-1.5">
+          <legend className="type-label">{t("userRosterFields")}</legend>
+          <div className="grid gap-(--space-related)">
             {[
               ["name", t("name")],
               ["email", t("email")],
@@ -140,7 +140,7 @@ export function UserRosterExportPanel({
           <span>{t("userRosterDietaryOnly")}</span>
         </label>
         <div className="space-y-2">
-          <label htmlFor="user-roster-roles" className="text-sm font-medium">
+          <label htmlFor="user-roster-roles" className="type-label">
             {t("userRosterRoles")}
           </label>
           <MultiSelect

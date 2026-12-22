@@ -2,9 +2,9 @@ import "./identity/env.js";
 import Fastify from "fastify";
 import { afterEach, describe, expect, it } from "vitest";
 import { registerRoutePolicyInfrastructure } from "../src/lib/route-policy.js";
+import { registerInviteRoutes } from "../src/modules/account/routes/invites.js";
 import { registerUploadRoutes } from "../src/modules/applications/upload.routes.js";
 import { registerWorkflowRoutes } from "../src/modules/exports/workflow.routes.js";
-import { registerInviteRoutes } from "../src/modules/identity/routes/invites.js";
 
 describe("identity, applications and exports route policy ledger", () => {
   const apps: ReturnType<typeof Fastify>[] = [];

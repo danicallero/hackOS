@@ -8,7 +8,7 @@ import { ShareNetworkIcon } from "@phosphor-icons/react/dist/csr/ShareNetwork";
 import { XLogoIcon } from "@phosphor-icons/react/dist/csr/XLogo";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { SegmentedControl } from "@/components/common/segmented-control";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
+import { JourneyDock } from "@/components/journey/journey-dock";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -18,8 +18,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsTrigger } from "@/components/ui/tabs";
 import { apiAssetUrl } from "@/lib/directory";
 import { saveBlob } from "@/lib/download";
 import { useLocale } from "@/lib/i18n";
@@ -30,31 +30,19 @@ import { cn } from "@/lib/utils";
 import copyFragments from "./social-sharing.locales.json";
 
 /**
- * Personalized "I'm going" share card. The PNG is drawn in the browser from
- * the attendee's own name and (optionally) photo plus the shipped brand
- * artwork under `/onboarding`; nothing is sent to an image service, no URL
- * carrying a token is shared, and every action (download, copy, share) needs
- * an explicit click. LinkedIn and X cannot receive an image from a link, so
- * their buttons only prefill the caption and the UI says to attach the file.
+ * Drawn in the browser: nothing is sent to an image service and no URL carrying a token is shared.
+ * LinkedIn and X cannot receive an image from a link, so their buttons only prefill the caption.
  */
 
 export interface SocialSharingEvent {
   name: string;
   year: number | string;
-  /** Shown only when the event provides it; never derived or invented. */
   dateLabel?: string;
   location?: string;
-  /** Length of the hacking window in hours, when the event has one (the caption says "36 hours of development"). */
   hours?: number;
-  /** The hacking window's first and last instant; the caption words them as "from 28 to 29 October". */
   dates?: { start: string; end: string; timezone: string };
-  /**
-   * Public event page. Added to the caption and shown on the image as its
-   * host. Only http(s) is accepted; query and fragment are dropped so no
-   * token or tracking parameter can travel with it.
-   */
+  /** Query and fragment are dropped so no token or tracking parameter can travel with it. */
   url?: string;
-  /** Same-origin or CORS-enabled image; the bundled HackUDC wordmark is the fallback. */
   logo?: string;
 }
 
@@ -62,22 +50,17 @@ export interface SocialSharingAttendee {
   userId?: string | number;
   displayName: string;
   roleLabel?: string;
-  /** Authenticated photo route (`/api/users/:id/photo`) or a blob/data/http(s) URL. */
   photoUrl?: string | null;
 }
 
 export interface SocialSharingProps {
   event: SocialSharingEvent;
   attendee: SocialSharingAttendee;
-  /** Guided layout only: Continue, available once an image was downloaded or shared. */
   onContinue?: () => void;
   className?: string;
   hideTitle?: boolean;
-  /** The host's control for changing the photo shown on the card, beside the format choice. */
   photoAction?: React.ReactNode;
-  /** Onboarding layout: the preview beside three numbered actions (format, photo, post). */
   guided?: boolean;
-  /** Guided layout only: a line under the post actions. */
   postNote?: React.ReactNode;
 }
 
@@ -94,10 +77,9 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
   portrait: { width: 1080, height: 1350 },
   story: { width: 1080, height: 1920 },
 };
-/** Output is drawn at 2× (e.g. 2400×1260 and 2160×3840). */
 export const SHARE_SCALE = 2;
 
-/** The Wallet pass palette: brand blue body, ink type, red labels, ink canvas (docs/DESIGN.md §2). */
+/** The Wallet pass palette: brand blue body, ink type, red labels, ink canvas (docs/design-web.md § Edition standard). */
 const COLORS = {
   ink: "#030846",
   inkSoft: "rgba(3, 8, 70, 0.72)",
@@ -119,7 +101,6 @@ export const SHARE_ART = {
   /** Emilia's head on the pass blue (cropped from errors/emilia-404.png): the photo when there is none to use. */
   seagullPortrait: "/onboarding/emilia-portrait.png",
 };
-/** Strip proportions; the band is this tall at any card width. */
 const STRIP_RATIO = 294 / 1125;
 
 type Copy = (typeof copyFragments)["es"];
@@ -135,7 +116,6 @@ function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 }
 
-/** The supplied date label plus the year, unless the label already carries it. */
 export function dateWithYear(
   event: Pick<SocialSharingEvent, "year" | "dateLabel">,
 ): string | undefined {
@@ -144,7 +124,6 @@ export function dateWithYear(
   return event.dateLabel.includes(year) ? event.dateLabel : `${event.dateLabel} ${year}`;
 }
 
-/** A public event URL without query or fragment, or null when it is not plain http(s). */
 export function publicEventUrl(value: string | undefined): URL | null {
   if (!value) return null;
   try {
@@ -160,7 +139,6 @@ export function publicEventUrl(value: string | undefined): URL | null {
   }
 }
 
-/** "28 to 29 October", worded per language from the event's own time zone. */
 function captionDates(
   language: Language,
   dates: NonNullable<SocialSharingEvent["dates"]>,
@@ -189,11 +167,6 @@ function captionDates(
     : fill(copy.captionDatesDiff, { start: startDay, startMonth, end: endDay, endMonth });
 }
 
-/**
- * Caption in the viewer's language, e.g. "¡Voy a HackUDC! 36 horas de desarrollo en A
- * Coruña del 28 al 29 de octubre. Nos vemos ahí." and the event page on its own line.
- * Hours, place, dates and link appear only when the event supplied them.
- */
 export function buildCaption(
   language: Language,
   event: Pick<SocialSharingEvent, "name" | "year" | "location" | "url" | "hours" | "dates">,
@@ -215,12 +188,10 @@ export function buildCaption(
   });
 }
 
-/** Opens LinkedIn's composer with the text prefilled. Links cannot attach the image. */
 export function linkedInShareUrl(caption: string): string {
   return `https://www.linkedin.com/feed/?shareActive=true&text=${encodeURIComponent(caption)}`;
 }
 
-/** Opens X's composer with the text prefilled. Links cannot attach the image. */
 export function xShareUrl(caption: string): string {
   return `https://x.com/intent/post?text=${encodeURIComponent(caption)}`;
 }
@@ -242,11 +213,8 @@ export function shareFileName(
   return `${[slug(eventTitle(event)), slug(displayName), format].filter(Boolean).join("-")}.png`;
 }
 
-/* ---------------------------------------------------------------- assets */
-
 type Drawable = CanvasImageSource & { width: number; height: number };
 
-/** Frees a decoded ImageBitmap's pixels; plain `<img>` sources have nothing to release. */
 function releaseImage(image: Drawable | null | undefined): void {
   if (image && "close" in image && typeof image.close === "function") image.close();
 }
@@ -265,9 +233,8 @@ function isAllowedImageUrl(url: string): boolean {
 }
 
 /**
- * Reads an image through `fetch` into a blob, so the canvas is never tainted
- * and the private photo route is read with the session cookie. Throws for
- * unsupported schemes, non-2xx answers and undecodable bodies.
+ * Fetched into a blob so the canvas is never tainted and the private photo route is read with the
+ * session cookie.
  */
 export async function fetchImage(
   url: string,
@@ -290,8 +257,8 @@ export async function fetchImage(
   }
 }
 
-/** Waits for the brand fonts; a failure keeps the fallback stack so the card still renders. */
-async function loadFonts(): Promise<string> {
+/** A failure keeps the fallback stack so the card still renders. */
+export async function loadFonts(): Promise<string> {
   const sans =
     (typeof document !== "undefined" && getComputedStyle(document.body).fontFamily) ||
     FALLBACK_SANS;
@@ -300,8 +267,8 @@ async function loadFonts(): Promise<string> {
       document.fonts.load(`500 24px ${sans}`),
       document.fonts.load(`600 24px ${sans}`),
     ]);
-  } catch {
-    // Missing fonts degrade to the fallback families in the stacks above.
+  } catch (error) {
+    console.warn("[share-card] fonts not loaded", error);
   }
   return sans;
 }
@@ -311,7 +278,6 @@ async function loadArt() {
   return { seagull };
 }
 
-/** How the top band identifies the event: the pass strip, the event's own logo, or its name as text. */
 export type CardBand =
   | { kind: "strip"; image: Drawable; organizer: Drawable | null }
   | { kind: "logo"; image: Drawable }
@@ -335,26 +301,19 @@ async function loadBand(
   return { band: { kind: "text" }, customLogo: null };
 }
 
-/* --------------------------------------------------------------- drawing */
-
 export interface DrawCardOptions {
   format: ShareFormat;
   eventName: string;
-  /** "Voy a HackUDC 2027": top-left of the pass. */
   line: string;
   displayName: string;
   roleLabel?: string;
-  /** Date and place exactly as the event supplied them; omitted when it supplied none. */
-  /** Event date as supplied, with the year; shown in the pass header. */
   date?: string;
   labels: { name: string; role: string };
   photo: Drawable | null;
   mascot?: Drawable;
   mascotBackground?: string;
   band: CardBand;
-  /** Public event host (e.g. "hackudc.com"), shown on the poster; omitted without an event link. */
   host?: string;
-  /** Brand artwork around the pass; may be missing. */
   art: { seagull: Drawable | null };
   sansFont: string;
 }
@@ -377,7 +336,6 @@ function wrap(ctx: Ctx, text: string, maxWidth: number): string[] {
   return lines;
 }
 
-/** Largest font size (>= min) at which `text` fits `maxLines` lines in `maxWidth`. */
 function fitText(
   ctx: Ctx,
   text: string,
@@ -447,7 +405,6 @@ function drawPhotoTile(ctx: Ctx, o: DrawCardOptions, r: Rect) {
   ctx.textBaseline = "alphabetic";
 }
 
-/** The event band: the pass strip, the event's own logo on cream, or its name as text. */
 function drawBand(ctx: Ctx, o: DrawCardOptions, r: Rect) {
   const { band } = o;
   if (band.kind === "strip") {
@@ -473,7 +430,6 @@ function drawBand(ctx: Ctx, o: DrawCardOptions, r: Rect) {
   ctx.textBaseline = "alphabetic";
 }
 
-/** Red mono label over an ink value, as in the Wallet pass fields. */
 function drawField(
   ctx: Ctx,
   o: DrawCardOptions,
@@ -506,12 +462,7 @@ function drawField(
   return y - at.y;
 }
 
-/**
- * The Wallet pass at its real proportions (838 x 1165): header with the
- * organizer logo and date, the strip, NAME and ROLE side by side, the photo
- * where the QR sits, the hackOS mark in the corner. Drawn with its top-left
- * at the origin; the caller positions and tilts it.
- */
+/** Drawn with its top-left at the origin; the caller positions and tilts it. */
 function drawPass(ctx: Ctx, o: DrawCardOptions, w: number) {
   const h = w * (1165 / 838);
   const pad = w * 0.06;
@@ -520,7 +471,6 @@ function drawPass(ctx: Ctx, o: DrawCardOptions, w: number) {
   ctx.roundRect(0, 0, w, h, w * 0.04);
   ctx.fill();
 
-  // Header: organizer logo left, supplied date/place right.
   const headerH = w * 0.19;
   if (o.band.kind === "strip" && o.band.organizer) {
     const logo = o.band.organizer;
@@ -536,7 +486,6 @@ function drawPass(ctx: Ctx, o: DrawCardOptions, w: number) {
     ctx.textAlign = "left";
   }
 
-  // Strip.
   const bandH = Math.round(w * STRIP_RATIO);
   ctx.save();
   ctx.beginPath();
@@ -545,7 +494,6 @@ function drawPass(ctx: Ctx, o: DrawCardOptions, w: number) {
   drawBand(ctx, o, { x: 0, y: headerH, w, h: bandH });
   ctx.restore();
 
-  // Fields: NAME and ROLE share a row; a missing role leaves the name the full width.
   const fieldsY = headerH + bandH + w * 0.05;
   const inner = w - pad * 2;
   const nameW = o.roleLabel ? inner * 0.58 : inner;
@@ -563,12 +511,10 @@ function drawPass(ctx: Ctx, o: DrawCardOptions, w: number) {
     );
   }
 
-  // Photo where the QR sits.
   const tile = w * 0.5;
   drawPhotoTile(ctx, o, { x: (w - tile) / 2, y: h - tile - w * 0.1, w: tile, h: tile });
 }
 
-/** Emilia perched on the pass's top edge. */
 function drawSeagull(ctx: Ctx, o: DrawCardOptions, passW: number, height: number, along: number) {
   const gull = o.art.seagull;
   if (!gull) return;
@@ -577,14 +523,9 @@ function drawSeagull(ctx: Ctx, o: DrawCardOptions, passW: number, height: number
 }
 
 /**
- * Vertical formats follow the landscape hierarchy (event line, name, role),
- * all left-aligned on one margin: the text block on top, the tilted pass
- * anchored to the right below it as the focal point, the host as the call to
- * action centered under the pass. The column is centered inside the format's safe
- * band, so no format has dead space at one end. Story keeps the
- * top ~250 px and bottom ~340 px free of content (the bands Instagram overlays);
- * portrait and square keep a margin so the 3:4 profile-grid crop does not cut
- * anything (design notes in docs/onboarding-social-sharing.md).
+ * Story keeps the top ~250 px and bottom ~340 px free of content (the bands Instagram overlays);
+ * portrait and square keep a margin against the 3:4 profile-grid crop
+ * (docs/onboarding-social-sharing.md).
  */
 const STACK_LAYOUT = {
   portrait: {
@@ -616,7 +557,6 @@ interface PosterRow {
   lineHeight: number;
 }
 
-/** Event line, name (the hero) and role as measured rows, ready to draw at any alignment. */
 function posterRows(
   ctx: Ctx,
   o: DrawCardOptions,
@@ -685,7 +625,7 @@ function drawPosterRows(
   ctx.textAlign = "left";
 }
 
-/** Paints the whole card on `ctx` in logical units (the caller applies the 2x scale). */
+/** Logical units; the caller applies the 2x scale. */
 export function drawShareCard(ctx: Ctx, o: DrawCardOptions): void {
   const { width, height } = SHARE_SIZES[o.format];
   ctx.fillStyle = COLORS.ink;
@@ -710,7 +650,6 @@ export function drawShareCard(ctx: Ctx, o: DrawCardOptions): void {
   };
 
   if (o.format === "landscape" || o.format === "square") {
-    // Side by side: text column left, tilted pass right.
     const wide = o.format === "landscape";
     const margin = wide ? 72 : 64;
     const passW = wide ? 352 : 470;
@@ -725,8 +664,6 @@ export function drawShareCard(ctx: Ctx, o: DrawCardOptions): void {
       wide ? 2 : 3,
       2,
     );
-    // Landscape and Square: the text block sits at the top-left. Square centers gull, pass and
-    // the host beneath it as one group.
     const groupTop = (height - (gull + passH + 70)) / 2 - 30;
     drawPosterRows(ctx, rows, margin, wide ? 128 : 64, "left");
     const passCenter = {
@@ -753,8 +690,6 @@ export function drawShareCard(ctx: Ctx, o: DrawCardOptions): void {
   // The story tilts its pass, whose lower-left corner dips, so it needs a taller strip for the host.
   const hostBlock = o.host ? layout.host * (o.format === "story" ? 3.4 : 2.2) : 20;
   if (o.format === "story") {
-    // The ticket is anchored at the bottom-right corner and grows to the left
-    // (and up) as far as the text block allows; tilted a little counter-clockwise.
     const tilt = -3 * (Math.PI / 180);
     drawPosterRows(ctx, rows, margin, layout.top, "left");
     const textBottom = layout.top + textH;
@@ -836,7 +771,6 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
-/** Renders `options` to a PNG blob at 2× resolution. */
 export async function renderShareImage(options: DrawCardOptions): Promise<Blob> {
   const canvas = createShareCanvas(options.format);
   const ctx = canvas.getContext("2d");
@@ -846,11 +780,7 @@ export async function renderShareImage(options: DrawCardOptions): Promise<Blob> 
   return canvasToBlob(canvas);
 }
 
-/**
- * Draws the personalized card for `format`; re-renders when any input changes.
- * Shared by the share step and the read-only preview offered after confirming
- * a place (H15), so both always show the same artwork.
- */
+/** H15: shared with the preview after confirming a place, so both show the same artwork. */
 export function useShareImage(
   event: SocialSharingEvent,
   attendee: SocialSharingAttendee,
@@ -965,8 +895,6 @@ export function useShareImage(
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { render, retry };
 }
-
-/* ------------------------------------------------------------- component */
 
 export type RenderState =
   | { status: "loading" }
@@ -1123,9 +1051,7 @@ export function SocialSharing({
       )}
       {render.status === "error" && (
         <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
-          <p role="alert" className="text-destructive text-sm">
-            {copy.renderError}
-          </p>
+          <FieldError className="pb-0">{copy.renderError}</FieldError>
           <Button variant="outline" onClick={retry}>
             {copy.retry}
           </Button>
@@ -1143,15 +1069,12 @@ export function SocialSharing({
     </>
   );
   const formatPicker = (
-    <Tabs value={format} onValueChange={(value) => setFormat(value as ShareFormat)}>
-      <SegmentedControl aria-label={copy.format}>
-        {formats.map(({ value, label }) => (
-          <TabsTrigger key={value} value={value}>
-            {label}
-          </TabsTrigger>
-        ))}
-      </SegmentedControl>
-    </Tabs>
+    <SegmentedControl
+      label={copy.format}
+      value={format}
+      onValueChange={setFormat}
+      items={formats}
+    />
   );
   const shareMenu = (
     <DropdownMenu>
@@ -1225,15 +1148,18 @@ export function SocialSharing({
 
   if (guided)
     return (
-      <section aria-labelledby={`${ids}-title`} className={cn("w-full space-y-6", className)}>
+      <section
+        aria-labelledby={`${ids}-title`}
+        className={cn("w-full space-y-(--page-section-gap)", className)}
+      >
         {heading}
-        <div className="grid items-start gap-6">
+        <div className="grid items-start gap-(--page-section-gap)">
           <div className="space-y-2">
             {figureEl}
             {photoNote}
           </div>
           <div className="space-y-4">
-            <ol className="space-y-5">
+            <ol className="space-y-(--page-section-gap)">
               <GuidedStep n={1} label={copy.format}>
                 {formatPicker}
               </GuidedStep>

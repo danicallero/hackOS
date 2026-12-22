@@ -1,13 +1,14 @@
 "use client";
 
-// The room list (H29, H46). docs/ui-standard.md §3: nothing is edited in a row;
-// the row opens the room's side panel, where its name, location and company change.
+// H29, H46. docs/ui-standard.md §3: nothing is edited in a row.
 
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
+import { PlainButton } from "@/components/common/plain-button";
 import type { RowAction } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
@@ -41,7 +42,9 @@ export function RoomsTable({
   onOpenEdit: (roomId: number) => void;
   onOpenDelete: (room: Room) => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
+  const localized = rooms.map((room) => resolveRoom(room, language));
+  const stored = (id: number) => rooms.find((room) => room.id === id) as Room;
 
   const columns: Column<Room>[] = [
     {
@@ -80,27 +83,27 @@ export function RoomsTable({
     label: t("deleteRoom"),
     icon: <TrashIcon aria-hidden="true" />,
     destructive: true,
-    onSelect: () => onOpenDelete(room),
+    onSelect: () => onOpenDelete(stored(room.id)),
   });
 
   return (
     <DataTable
       columns={columns}
-      data={rooms}
+      data={localized}
       getRowId={(room) => String(room.id)}
       onRowClick={(room) => onOpenEdit(room.id)}
       hideConstantColumns
       loading={loading}
-      error={error ? { message: error, onRetry } : undefined}
-      empty={{ title: emptyTitle, action: emptyAction }}
+      error={error ? { title: t("couldNotLoadQueueSetup"), cause: error, onRetry } : undefined}
+      empty={{ title: emptyTitle, art: "list", action: emptyAction }}
       rowName={(room) => room.name}
       rowActions={(room) => [deleteAction(room)]}
       renderMobileRow={(room) => (
         <MobileRow
           title={
-            <button type="button" className="text-left" onClick={() => onOpenEdit(room.id)}>
+            <PlainButton type="button" className="text-left" onClick={() => onOpenEdit(room.id)}>
               {room.name}
-            </button>
+            </PlainButton>
           }
           name={room.name}
           actions={[deleteAction(room)]}

@@ -4,13 +4,14 @@
 > writing code. This file contains the conventions themselves.
 
 Hackathon management platform: one API replacing four legacy tools. **Functional
-source of truth: `plan/historias-hackos.md`** (user stories H1-H67; H6 retired). If docs
+source of truth: `plan/historias-hackos.md`** (user stories H1-H75; H6 retired). If docs
 conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.md`.
 
 ## Layout
 
 - `apps/api` — Fastify 5 + BullMQ + Postgres + Valkey.
-- `apps/web` — Next.js 16; conventions in `apps/web/README.md`.
+- `apps/web` — Next.js 16; conventions in `apps/web/README.md`
+  (index of `docs/web/`).
 - `apps/mobile` — Expo Router; `docs/mobile.md`, `docs/mobile-release.md`.
 - `apps/render` — campaign render command line (HyperFrames); `docs/campaign-render.md`.
 - `packages/shared` — contracts shared by API, web and mobile. Capability and
@@ -29,7 +30,7 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
 3. **Audit sensitive mutations** (H53): call `audit(client, …)` from
    `src/lib/audit.ts` inside the SAME transaction as the domain write.
 4. **Explicit business errors**: throw `AppError` subclasses
-   (`src/lib/errors.ts`). Never swallow errors or return silent success.
+   (`src/runtime/errors.ts`). Never swallow errors or return silent success.
 5. **Idempotency on critical mutations** (scanners, queue transitions,
    confirmations): add `preHandler: idempotencyGuard`.
 6. **Concurrency**: state transitions use `withTransaction` +
@@ -58,10 +59,21 @@ conflict, that file wins. Hard invariants live in `plan/07-datos-relevantes-ers.
     shortcut, known bug, race, swallowed error, skipped test or missing
     validation ("too complex", "best effort", "not worth it", "for now") is a
     defect: fix the problem, never document it.
+    Agents never justify a workaround or error, in code or in a reply. "It can't
+    be fixed" or "can't be done" is a claim: try the fix first, and if it still
+    fails, show the command or error that proves it and leave the decision to
+    the user.
 11. **Lists that open are sized by the window, never by their container.** Use
     the shared `Select`/`DropdownMenu`/`Popover`/pickers, never a hand-positioned
-    list, and follow `docs/DESIGN.md` § Lists that open. Any change to an overlay
+    list, and follow `docs/design-web.md` § Lists that open. Any change to an overlay
     primitive runs `e2e/browser/overlay-lists.spec.ts`.
+
+12. **A reported defect is a class, not a spot.** Before fixing, search web,
+    mobile and API for the same failure. Fix it in the shared component or hook,
+    fix every other occurrence in the same change, and add what stops it coming
+    back: a test or lint check, or a rule in the owning doc when neither can
+    express it. Report what you searched and what you found. Only the user
+    narrows a fix to one place.
 
 ## Brand assets are not open-licensed
 
@@ -72,8 +84,9 @@ tokens and `apps/web/src/lib/brand-artwork.ts`, never hard-coded files.
 
 ## Reflections are a required check
 
-Before changing code, docs, tests, or configuration, read the entire
-`.claude/reflections/lessons.md`. Compare the intended change with every
+Before changing code, docs, tests, or configuration, read all of
+`.claude/reflections/lessons.md`, plus `lessons-web.md` before touching `apps/web`
+and `lessons-mobile.md` before touching `apps/mobile`. Compare the intended change with every
 applicable active lesson before editing, then re-check the actual diff against
 those lessons after substantial edits and before validation or commit/PR. Apply
 each lesson's validation steps when they fit the change; if a lesson conflicts
@@ -101,7 +114,8 @@ check in the work process for the whole task, not only at startup.
   `03xx` projects · `04xx` queue/judging · `05xx` logistics ·
   `06xx` notifications · `07xx` sponsors/content · `08xx` roles/permissions
   (H8 rework replacing the capability-group model — see
-  `apps/api/src/lib/capabilities.ts`) · `09xx` help desk (H61-H67) · `10xx` editions (multi-edition, `docs/multi-edition-plan.md`).
+  `apps/api/src/lib/capabilities.ts`) · `09xx` help desk (H61-H67) · `10xx` editions (multi-edition, `docs/multi-edition-plan.md`) and the
+  sponsor and RSVP work built on them.
 - Document schema deltas vs `plan/schema-boceto.dbml` with a `DELTA(Hxx)`
   comment in the migration.
 - Tables with `updated_at` need the `set_updated_at` trigger (see 0001).
@@ -143,10 +157,10 @@ everything configurable comes from `src/config.ts` (zod-validated env).
 
 ## Pull requests and merges
 
-- **An implementation or issue-fix request includes its draft PR.** After the
-  change is validated, open the PR without waiting to be asked ("PR" alone
-  means open it now) and report the URL; skip it only when the user asked for
-  local-only work.
+- **An implementation or issue-fix request includes its draft PR.** Open it as
+  soon as there is a first commit, without waiting to be asked, so parallel work
+  can see it; say in the body what is still unchecked, and report the URL. Skip
+  it only when the user asked for local-only work.
 - **Open every pull request as a draft** (`gh pr create --draft` or the
   GitHub UI). Mark it ready for review only when the change is ready for the
   full CI matrix; draft updates intentionally run only lightweight checks.
@@ -185,14 +199,14 @@ Concrete triggers — if your change does X, update Y:
 | You changed | Update |
 |---|---|
 | A route's request/response shape or behavior | Its Zod schema's `summary`/`description` (this **is** the API doc — `/documentation` is generated from it, nothing to hand-sync) |
-| A new module, or a module's schema/state machine | The relevant file in `docs/` (add a new one if the module has none yet; follow the format in `docs/api-reference.md` or `docs/projects.md`) and its entry in `docs/api-reference.md` § Modules |
+| A new module, or a module's schema/state machine | The relevant file in `docs/` (add a new one if the module has none yet; follow the format in `docs/api/` or `docs/projects.md`) and its entry in `docs/api-reference.md` § Modules |
 | A new `docs/*.md` file | Its link in `docs/README.md`'s index |
 | `packages/shared/src/capabilities.ts` or `events.ts` | Any doc that enumerates capabilities/events by name (grep before assuming there are none) |
 | A `deploy/docker-compose.yml` env var (added/renamed/removed) | The matching row in `docs/env-vars.md`, `deploy/README.md`'s configuration/service-only tables, and `deploy/.env.example` when it is non-secret |
 | Root-level dev workflow (`pnpm` scripts, ports, infra services) | `README.md` |
-| `apps/web` conventions or component library | `apps/web/README.md` |
-| Design tokens, container/action hierarchy, accessibility or copy rules (any UI surface) | `docs/DESIGN.md` — the consolidated design/UX rulebook |
-| `apps/mobile` screens, scanners, or story coverage | `docs/mobile.md` (build/signing/store steps: `docs/mobile-release.md`) |
+| `apps/web` conventions or component library | The topic file in `docs/web/`; a shared component also its `/design-system` page |
+| Design tokens, accessibility or copy rules | `docs/DESIGN.md` (all surfaces), `docs/design-web.md`, `docs/design-mobile.md` or `docs/design-tv.md`; web components: `docs/ui-standard.md` |
+| `apps/mobile` screens, scanners, or story coverage | The area file in `docs/mobile/` (build/signing/store steps: `docs/mobile-release.md`) |
 | Navigation (`apps/web/src/lib/nav.ts` workspaces, `apps/mobile/lib/tabs.ts` tabs) | `docs/navigation.md`'s workspace/tab mapping |
 | Worker registration or tick cadence (`registerWorker`) | `docs/background-workers.md`'s queue table |
 | A conflict between `plan/` and any other doc | Nothing in `plan/` — it's read-only and wins by definition. Fix the other doc, or flag the conflict to a human if `plan/` itself looks wrong. |

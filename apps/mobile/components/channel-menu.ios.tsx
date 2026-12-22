@@ -2,10 +2,7 @@ import { Button, Divider, Host, Menu, RNHostView, Toggle } from "@expo/ui/swift-
 import { disabled, menuActionDismissBehavior } from "@expo/ui/swift-ui/modifiers";
 import type { ChannelMenuProps } from "@/components/channel-menu";
 
-/**
- * H51: a type's channels in a SwiftUI menu that stays open while they are switched, as the
- * filters' menus do; Off, which clears them all, closes it.
- */
+/** H51: stays open while channels are switched; Off closes it. */
 export function ChannelMenu({ items, offLabel, onToggle, onOff, children }: ChannelMenuProps) {
   const anyOn = items.some((item) => item.selected && !item.disabled);
   const toggles = items.map((item) => (

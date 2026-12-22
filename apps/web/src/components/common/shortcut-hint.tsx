@@ -11,11 +11,7 @@ import {
 } from "@/lib/shortcuts";
 import { cn } from "@/lib/utils";
 
-/**
- * The one visual form of a keyboard shortcut (#1182, docs/DESIGN.md §9): a
- * `<kbd>` chip rendered from the registry, ⌘ on Apple platforms and Ctrl
- * elsewhere. Inverts itself inside a tooltip.
- */
+/** #1182, docs/design-web.md § Keyboard shortcuts */
 export function ShortcutKbd({
   shortcut,
   className,
@@ -26,8 +22,8 @@ export function ShortcutKbd({
     <kbd
       data-slot="kbd"
       className={cn(
-        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm border bg-muted px-1 font-sans text-[11px] leading-none font-medium text-foreground select-none",
-        "in-data-[slot=tooltip-content]:border-background/25 in-data-[slot=tooltip-content]:bg-background/15 in-data-[slot=tooltip-content]:text-background",
+        "inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-control border bg-muted px-1 font-sans text-xs leading-none font-medium text-foreground select-none",
+        "in-data-[slot=tooltip-content]:border-background/20 in-data-[slot=tooltip-content]:bg-background/10 in-data-[slot=tooltip-content]:text-background",
         className,
       )}
       {...props}
@@ -38,10 +34,8 @@ export function ShortcutKbd({
 }
 
 /**
- * Shows a control's shortcut on hover and keyboard focus, and sets its
- * `aria-keyshortcuts` from the same registry entry. The tooltip reads
- * "label ⌘K" when the control has a label tooltip (icon-only or collapsed
- * controls), and just the chip when its visible text already names it.
+ * Sets `aria-keyshortcuts` from the registry. The tooltip includes the label only when the
+ * control's visible text does not name it.
  */
 export function ShortcutTooltip({
   shortcut,
@@ -53,13 +47,11 @@ export function ShortcutTooltip({
   shortcut: ShortcutId;
   label?: string;
   side?: ComponentProps<typeof TooltipContent>["side"];
-  /** Keeps the shortcut announced while a visible hint replaces the tooltip. */
   hidden?: boolean;
   children: ReactElement;
 }) {
   const apple = useIsApplePlatform();
-  // Self-provided, as upstream shadcn's Tooltip does, so shared controls
-  // (FormActions, SearchField) work in any tree.
+  // Self-provided, as in upstream shadcn, so shared controls work in any tree.
   return (
     <TooltipProvider>
       <Tooltip>

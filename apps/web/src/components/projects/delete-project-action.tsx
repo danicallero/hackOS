@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,14 @@ export function DeleteProjectAction({
   staff,
   canManage = false,
   disabled,
+  children,
 }: {
   project: Pick<NativeProject, "id" | "name" | "canEdit" | "canWithdraw" | "members">;
   staff: boolean;
   canManage?: boolean;
   disabled?: boolean;
+  /** Another rare action on the project, listed under the deletion. */
+  children?: ReactNode;
 }) {
   const { t } = useLocale();
   const router = useRouter();
@@ -48,7 +51,7 @@ export function DeleteProjectAction({
     }
   }
   return (
-    <div className="border-t border-border/60 pt-4">
+    <div className="flex flex-col items-start border-t border-border/60 pt-4">
       <Button
         variant="ghost"
         className="-ms-[calc(1.25rem+1px)] text-destructive hover:text-destructive"
@@ -60,10 +63,11 @@ export function DeleteProjectAction({
       >
         {t("deleteWorkGroupCta")}
       </Button>
+      {children}
       <AlertModal
         open={open}
         onOpenChange={setOpen}
-        title={t("deleteWorkGroupTitle")}
+        title={t("deleteWorkGroupTitle", { name })}
         description={t("deleteWorkGroupDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteWorkGroupCta")}
@@ -71,7 +75,6 @@ export function DeleteProjectAction({
         pending={busy}
         onConfirm={() => void remove()}
       >
-        <p className="wrap-anywhere text-sm font-medium">{name}</p>
         {error && <ContextualError message={error} />}
       </AlertModal>
     </div>

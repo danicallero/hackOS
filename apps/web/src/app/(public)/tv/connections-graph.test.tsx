@@ -18,9 +18,9 @@ import {
   DATA_MS,
   LABEL_LEAD_MS,
   logoCandidates,
-  MOVE_MS,
   nodeScale,
-  OVERVIEW_DWELL_MS,
+  plateLines,
+  STEP_MS,
 } from "./connections-graph";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -59,7 +59,7 @@ describe("ConnectionsGraph", () => {
       expect(container.querySelectorAll("svg line").length).toBeGreaterThan(500),
     );
     const svg = container.querySelector("svg");
-    expect(svg?.querySelectorAll("circle").length).toBeGreaterThanOrEqual(520);
+    expect(svg?.querySelectorAll("[data-nid]").length).toBeGreaterThanOrEqual(520);
     expect(container.querySelector("[data-testid=connections-caption]")).toBeNull();
     act(() => root.unmount());
     container.remove();
@@ -80,7 +80,7 @@ describe("ConnectionsGraph", () => {
     expect(logoCandidates({ ...co, logoUrl: null, logoNegativeUrl: null }, true)).toEqual([]);
   });
 
-  it("draws a company without a logo as a neutral disc with its initial", async () => {
+  it("draws a company without a logo as a plate with its name", async () => {
     const nodes: TvConnectionNode[] = [
       { id: "c", kind: "company", label: "acme", degree: 2, logoUrl: null, logoNegativeUrl: null },
       { id: "a", kind: "person", label: "Ana", degree: 1 },
@@ -98,9 +98,8 @@ describe("ConnectionsGraph", () => {
     );
     const company = container.querySelector("[data-company]");
     expect(company?.querySelector("image")).toBeNull();
-    expect(company?.querySelector("text")?.textContent).toBe("A");
-    // No company name label anywhere; glow gradients are gone too.
-    expect(container.textContent).not.toContain("acme");
+    expect(company?.querySelector("rect")).not.toBeNull();
+    expect(company?.textContent).toBe("acme");
     expect(container.querySelector("radialGradient, filter, path")).toBeNull();
     act(() => root.unmount());
     container.remove();
@@ -114,6 +113,7 @@ describe("ConnectionsGraph", () => {
         "requestAnimationFrame",
         "cancelAnimationFrame",
         "performance",
+        "Date",
       ],
     });
     try {
@@ -146,9 +146,8 @@ describe("ConnectionsGraph", () => {
       });
       const svgRoot = container.querySelector("svg g");
       if (svgRoot) observer.observe(svgRoot, { subtree: true, childList: true });
-      // Step into the first section, frame by frame.
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(OVERVIEW_DWELL_MS + MOVE_MS + 100);
+        await vi.advanceTimersByTimeAsync(STEP_MS + 100);
       });
       for (let t = 0; t < 40; t++)
         await act(async () => {
@@ -158,13 +157,14 @@ describe("ConnectionsGraph", () => {
       expect(after).toHaveLength(before.length);
       for (let i = 0; i < before.length; i++) expect(after[i]).toBe(before[i]);
       expect(mutations.reduce((a, b) => a + b, 0)).toBe(0);
-      // Plain text names: few, and no stroke or halo.
       const texts = container.querySelectorAll("svg > g:last-child text");
       expect(texts.length).toBeGreaterThan(0);
       expect(texts.length).toBeLessThanOrEqual(TV_NAMED_PER_SECTION);
-      const group = container.querySelector("svg > g:last-child");
-      expect(group?.getAttribute("stroke")).toBeNull();
-      expect(group?.getAttribute("paint-order")).toBeNull();
+      // Every name belongs to the one group on screen, never to a dimmed or hidden person.
+      const groups = [...texts].map((text) => text.textContent?.match(/Person (\d)-/)?.[1]);
+      expect(new Set(groups).size).toBe(1);
+      expect(texts[0]?.getAttribute("paint-order")).toBe("stroke");
+      expect(texts[0]?.getAttribute("stroke")).toBe("#030846");
       observer.disconnect();
       act(() => root.unmount());
       container.remove();
@@ -181,6 +181,7 @@ describe("ConnectionsGraph", () => {
         "requestAnimationFrame",
         "cancelAnimationFrame",
         "performance",
+        "Date",
       ],
     });
     try {
@@ -200,14 +201,13 @@ describe("ConnectionsGraph", () => {
       );
       const labelCount = () => container.querySelectorAll("svg > g:last-child text").length;
       // Overview, three sections, overview, then the loop wraps onto another overview.
-      const sectionMs = 10_000 + MOVE_MS;
-      const overviewMs = OVERVIEW_DWELL_MS + MOVE_MS;
-      const cycleMs = overviewMs * 3 + sectionMs * 3;
+      const sectionMs = STEP_MS;
+      const cycleMs = STEP_MS * 6;
       for (let t = 0; t < cycleMs; t += 500)
         await act(async () => {
           await vi.advanceTimersByTimeAsync(500);
         });
-      // Into the first section again: labeled, where the stalled tour stayed on the overview.
+      // The stalled tour would have stayed on the overview.
       let seen = 0;
       for (let t = 0; t < sectionMs; t += 500) {
         await act(async () => {
@@ -263,6 +263,7 @@ describe("ConnectionsGraph", () => {
         "requestAnimationFrame",
         "cancelAnimationFrame",
         "performance",
+        "Date",
       ],
     });
     try {
@@ -302,7 +303,6 @@ describe("ConnectionsGraph", () => {
       expect(el("b")).toBe(kept);
       expect(container.querySelectorAll("[data-ghost]")).toHaveLength(0);
 
-      // a leaves, e arrives.
       const second = {
         nodes: [company, ...["b", "c", "d", "e"].map((i) => person(i))],
         edges: ["b", "c", "d", "e"].map((i) => ({ source: i, target: "co" })),
@@ -316,7 +316,6 @@ describe("ConnectionsGraph", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(LABEL_LEAD_MS + DATA_MS / 2);
       });
-      // Mid-transition: still mounted, partly faded.
       const mid = Number(el("a")?.style.opacity);
       expect(mid).toBeGreaterThan(0);
       expect(mid).toBeLessThan(0.92);
@@ -395,6 +394,14 @@ describe("nodeScale", () => {
     expect(nodeScale(st, false, 4) * 4).toBeCloseTo(1);
     expect(nodeScale({ ...st, d: 0 }, false, 4)).toBeCloseTo(4 ** -0.3);
     expect(nodeScale(st, true, 4) * 4).toBeLessThan(0.5);
-    expect(nodeScale({ ...st, d: 0 }, true, 4)).toBeCloseTo(0.5);
+    expect(nodeScale({ ...st, d: 0 }, true, 4)).toBeCloseTo(4 ** -0.75);
+  });
+});
+
+describe("plateLines", () => {
+  it("keeps a short name on one line and splits a long one on a space", () => {
+    expect(plateLines("Nimbus")).toEqual(["Nimbus"]);
+    expect(plateLines("Acme Robotics Spain")).toEqual(["Acme Robotics", "Spain"]);
+    expect(plateLines("Supercalifragilistic")).toEqual(["Supercalifr…"]);
   });
 });

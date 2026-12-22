@@ -32,7 +32,6 @@ const subscribeAttempts = (listener: () => void) => {
   };
 };
 
-/** Test helper: forget in-flight and failed retries between tests. */
 export function resetStatusNoticeAttempts() {
   attempts.clear();
   emitAttempts();
@@ -63,12 +62,6 @@ async function runAttempt(key: string, action: Action) {
   emitAttempts();
 }
 
-/**
- * The app's one status line for a failed or unreachable load: a full-width capsule
- * with an icon, a short message and a trailing action. The action swaps in place
- * (same width, no animation) between its label, a spinner while it runs and a red
- * cross if it fails.
- */
 function StatusNotice({
   tone,
   icon,
@@ -80,7 +73,6 @@ function StatusNotice({
   icon: SymbolViewProps["name"];
   text: string;
   actionLabel: string;
-  /** Resolve `false` (or reject) when the attempt failed; anything else counts as done. */
   onAction?: Action;
 }) {
   // The theme tokens are module-level: subscribe so a live light/dark switch repaints the notice.
@@ -194,7 +186,6 @@ function useScreenFocused(): boolean {
   }
 }
 
-/** Registers a notice and returns what (if anything) this instance should render. */
 function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }): {
   tone: Tone;
   icon: SymbolViewProps["name"];
@@ -247,7 +238,7 @@ function useNoticeSlot(slot: Omit<Slot, "id" | "action"> & { action?: Action }):
   };
 }
 
-/** Offline: scanning and cached data keep working. Not an error, so never red. */
+/** Offline is not an error, so never red. */
 export function OfflineNotice({
   updatedAt,
   onReconnect,
@@ -268,12 +259,10 @@ export function OfflineNotice({
   return view ? <StatusNotice {...view} onAction={view.action} /> : null;
 }
 
-/** A neutral, action-less line for a state the person cannot change (never red, never retried). */
 export function InfoNotice({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
   return <StatusNotice tone="offline" icon={icon} text={text} actionLabel="" />;
 }
 
-/** A real failure (the server answered, or the request could not be served). */
 export function ErrorNotice({ message, onRetry }: { message: string; onRetry?: Action }) {
   const { t } = useLocale();
   const view = useNoticeSlot({

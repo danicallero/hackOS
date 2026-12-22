@@ -24,6 +24,8 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
+import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -33,11 +35,8 @@ import { cn } from "@/lib/utils";
 export interface FilterOption {
   value: string;
   label: string;
-  /** Optional semantic CSS color for categorical identity. */
   color?: string;
-  /** Status tone, rendered with the same dot the list uses for that state. */
   tone?: Tone;
-  /** How many records this option would match; shown at the trailing edge. */
   count?: number;
 }
 
@@ -73,17 +72,15 @@ function clearFilter(filter: FilterDefinition) {
   else filter.onChange(filter.resetValue);
 }
 
-/** One categorical filter menu; controlled values stay owned by each list. */
-/**
- * docs/ui-standard.md §3: a labelled "Filter" button with the applied count,
- * and the applied values as removable chips on the same row.
- */
+/** docs/ui-standard.md §3 */
 export function FilterMenu({
   filters,
   className,
+  scrollChips = false,
 }: {
   filters: readonly FilterDefinition[];
   className?: string;
+  scrollChips?: boolean;
 }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -95,8 +92,8 @@ export function FilterMenu({
   const active = filters.filter((filter) => activeValues(filter).length > 0);
   const activeCount = active.reduce((total, filter) => total + activeValues(filter).length, 0);
 
-  // A multiple-choice category stays in one menu on every viewport, so
-  // selecting chips cannot move a hover submenu out from under the pointer.
+  // Multiple-choice stays in one menu so selecting chips cannot move a hover submenu from under the
+  // pointer.
   useEffect(() => {
     if (!open || (!isMobile && !mobileFilterId)) return;
     const selector = mobileFilterId ? "[data-filter-menu-back]" : '[role^="menuitem"]';
@@ -111,7 +108,14 @@ export function FilterMenu({
   }
 
   return (
-    <div className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}>
+    <div
+      className={cn(
+        "flex min-w-0 items-center gap-2",
+        !scrollChips && "flex-wrap",
+        isMobile && "contents",
+        className,
+      )}
+    >
       <DropdownMenu
         open={open}
         onOpenChange={(next) => {
@@ -120,11 +124,30 @@ export function FilterMenu({
         }}
       >
         <DropdownMenuTrigger asChild>
-          <Button ref={triggerRef} variant="outline" type="button" className="shrink-0">
-            <FunnelIcon aria-hidden="true" />
-            {t("filtersLabel")}
-            {activeCount > 0 && <CountChip>{activeCount}</CountChip>}
-          </Button>
+          {isMobile ? (
+            <IconButton
+              ref={triggerRef}
+              label={activeCount > 0 ? `${t("filtersLabel")}: ${activeCount}` : t("filtersLabel")}
+              variant="outline"
+              className="relative shrink-0"
+            >
+              <FunnelIcon aria-hidden="true" />
+              {activeCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums"
+                >
+                  {activeCount}
+                </span>
+              )}
+            </IconButton>
+          ) : (
+            <Button ref={triggerRef} variant="outline" type="button" className="shrink-0">
+              <FunnelIcon aria-hidden="true" />
+              {t("filtersLabel")}
+              {activeCount > 0 && <CountChip>{activeCount}</CountChip>}
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent
           ref={contentRef}
@@ -211,7 +234,15 @@ export function FilterMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {active.length > 0 && (
-        <div className="contents">
+        <div
+          className={
+            isMobile
+              ? "order-last flex basis-full items-center gap-2 overflow-x-auto overscroll-x-contain"
+              : scrollChips
+                ? "flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
+                : "contents"
+          }
+        >
           {active.flatMap((filter) =>
             activeValues(filter).map((value) => {
               const label = filter.options.find((option) => option.value === value)?.label ?? value;
@@ -221,7 +252,7 @@ export function FilterMenu({
                   type="button"
                   variant="secondary"
                   size="xs"
-                  className="max-w-full font-normal"
+                  className={cn("max-w-full font-normal", (isMobile || scrollChips) && "shrink-0")}
                   onClick={() => {
                     if (filter.type === "multiple") {
                       filter.onChange(filter.value.filter((selected) => selected !== value));
@@ -275,7 +306,6 @@ function OptionContent({ option }: { option: FilterOption }) {
 
 const SEARCH_THRESHOLD = 7;
 
-/** Best matches first: names that start with the query, then those containing it. */
 function matchOptions(options: readonly FilterOption[], query: string): FilterOption[] {
   const needle = normalizeSearchText(query);
   if (!needle) return [...options];
@@ -307,13 +337,13 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
   }
 
   const search = searchable && (
-    <div className="bg-popover sticky top-0 z-10 -mx-1 -mt-1 mb-1 border-b p-2">
+    <div className="bg-popover sticky top-0 z-raised -mx-1 -mt-1 mb-1 border-b p-2">
       <div className="relative">
         <MagnifyingGlassIcon
           aria-hidden="true"
           className="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2"
         />
-        <input
+        <Input
           data-filter-search
           type="search"
           value={query}
@@ -321,8 +351,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
           aria-label={`${t("search")}: ${filter.label}`}
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            // Menu typeahead and shortcuts must not steal what is typed here;
-            // arrows still move into the list and Escape still closes the menu.
+            // Menu typeahead must not steal typing; arrows and Escape still reach the menu.
             if (event.key === "Enter") {
               event.preventDefault();
               event.stopPropagation();
@@ -335,7 +364,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
               event.stopPropagation();
             }
           }}
-          className="border-input bg-background placeholder:text-muted-foreground h-[var(--control-height-default)] w-full rounded-md border pr-2 pl-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="pr-2 pl-8 text-sm [&::-webkit-search-cancel-button]:appearance-none"
         />
       </div>
     </div>
@@ -376,8 +405,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
           <DropdownMenuCheckboxItem
             key={option.value}
             checked={checked}
-            // Multi-select reads as a checklist: every option shows its box, not
-            // only the selected ones, so unselected rows don't look like plain text.
+            // Multi-select shows every box so unselected rows don't look like plain text.
             className="pl-2 [&>span:first-child]:hidden"
             onSelect={(event) => event.preventDefault()}
             onCheckedChange={() => toggle(option)}
@@ -385,7 +413,7 @@ function FilterOptions({ filter }: { filter: FilterDefinition }) {
             <span
               aria-hidden="true"
               className={cn(
-                "flex size-4 shrink-0 items-center justify-center rounded-[4px] border",
+                "flex size-4 shrink-0 items-center justify-center rounded-mark border",
                 checked ? "border-primary bg-primary text-primary-foreground" : "border-input",
               )}
             >

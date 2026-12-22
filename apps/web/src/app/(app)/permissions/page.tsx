@@ -10,12 +10,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
@@ -49,9 +49,7 @@ import { permissionTemplateName } from "./helpers";
 import { RoleList } from "./role-list";
 import { useRoles } from "./use-roles";
 
-// H8: the role hierarchy (T1s); each role opens its record at
-// /permissions/[roleId]. Grant rules belong to their role; the Rules view
-// lists them all read-only and opens each rule's role.
+// H8: grant rules belong to their role; the Rules view here is read-only.
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -83,7 +81,7 @@ function PermissionsPageContent() {
   const data = useRoles();
   const { roles, templates, loading, loadError, load } = data;
   const [createOpen, setCreateOpen] = useState(false);
-  const { tab, hrefFor } = useUrlTab({
+  const { tab, navItem } = useUrlTab({
     values: ["roles", "rules", "deleted"] as const,
     defaultValue: "roles",
   });
@@ -165,14 +163,16 @@ function PermissionsPageContent() {
   const trashPanel = (
     <>
       {trashLoading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={3} trailing framed />
+        </SkeletonRegion>
       ) : deletedRoles.length === 0 ? (
-        <EmptyState inline title={t("noDeletedRoles")} />
+        <EmptyState art="shield" inline title={t("noDeletedRoles")} />
       ) : (
         <ul className="divide-border/60 divide-y border-y">
           {deletedRoles.map((r) => (
             <li key={r.id} className="flex min-h-12 items-center justify-between gap-3 pl-1">
-              <span className="truncate text-sm font-medium">{r.name}</span>
+              <span className="truncate type-label">{r.name}</span>
               <Button
                 variant="outline"
                 disabled={restoringId === r.id}
@@ -189,7 +189,7 @@ function PermissionsPageContent() {
   );
 
   return (
-    <PageLayout width="reading">
+    <PageLayout width="workspace">
       <PageHeader
         title={t("rolesTitle")}
         primaryAction={
@@ -200,24 +200,25 @@ function PermissionsPageContent() {
         nav={
           <UnderlineNav
             label={t("rolesTitle")}
-            items={(
-              [
-                ["roles", t("rolesTitle")],
-                ["rules", t("grantRulesTitle")],
-                ["deleted", t("deletedRolesView")],
-              ] as const
-            ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+            items={[
+              navItem("roles", t("rolesTitle")),
+              navItem("rules", t("grantRulesTitle")),
+              navItem("deleted", t("deletedRolesView")),
+            ]}
           />
         }
       />
       {tab === "rules" && <GrantRulesOverview />}
       {tab === "deleted" && trashPanel}
       {tab !== "roles" ? null : loadError ? (
-        <ContextualError message={loadError} onRetry={() => void load()} />
+        <LoadFailure title={t("couldNotLoadRoles")} error={loadError} onRetry={() => void load()} />
       ) : loading ? (
-        <Spinner className="size-5" />
+        <SkeletonRegion>
+          <SkeletonRows rows={5} meta trailing framed />
+        </SkeletonRegion>
       ) : roles.length === 0 ? (
         <EmptyState
+          art="people"
           title={t("noRolesYetTitle")}
           action={
             <Button type="button" onClick={() => setCreateOpen(true)}>
@@ -246,7 +247,11 @@ function PermissionsPageContent() {
         }
       >
         <Form {...form}>
-          <form id="create-role-form" onSubmit={form.handleSubmit(onCreate)} className="space-y-5">
+          <form
+            id="create-role-form"
+            onSubmit={form.handleSubmit(onCreate)}
+            className="space-y-(--page-section-gap)"
+          >
             <FormField
               control={form.control}
               name="name"

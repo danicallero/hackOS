@@ -15,14 +15,9 @@ import { useMeContext } from "@/lib/me-context";
 export const unstable_settings = { initialRouteName: "schedule" };
 
 /**
- * H55: one custom router tab bar on every iOS and Android surface. Five
- * destinations fit directly; `Others` is a separate native menu circle only
- * when the capability-driven navigation set is larger than that budget.
- *
- * The overflow entries are pseudo-tabs, not ordinary stack links. Their
- * replace/no-op contract lives in `OpaqueRouterTabs` and
- * `lib/operations-navigation.ts`, so selecting a different overflow section
- * never accumulates duplicate screens.
+ * H55: the overflow entries are pseudo-tabs, not stack links. Their replace/no-op contract
+ * (`OpaqueRouterTabs`, `lib/operations-navigation.ts`) keeps duplicate screens from
+ * accumulating.
  */
 export default function TabLayout() {
   useColorScheme();

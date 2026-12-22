@@ -9,7 +9,6 @@ import {
 import { api } from "./api";
 import type { Language } from "./types";
 
-/** GET/PUT /api/event/onboarding (EVENT_MANAGE). */
 export interface OnboardingSettingsResponse {
   eventKey: string;
   revision: number;
@@ -29,7 +28,7 @@ export interface SettingsForm {
   mentorOptOutKinds: AttendanceKind[];
 }
 
-/** Mirrors the shared resolver's defaults: every step on for every kind; only the profile is required. */
+/** Mirrors the shared resolver's defaults. */
 function defaults(step: OnboardingStep): StepForm {
   return {
     enabled: true,
@@ -51,7 +50,7 @@ export function toForm(config: OnboardingConfig): SettingsForm {
   };
 }
 
-/** The full config the API stores; a required step is always enabled and networking never required. */
+/** The API requires a required step to be enabled, and never requires networking. */
 export function toConfig(form: SettingsForm, previous: OnboardingConfig = {}): OnboardingConfig {
   const config: Record<string, unknown> = {};
   for (const step of ONBOARDING_STEPS) {

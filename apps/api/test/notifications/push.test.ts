@@ -13,7 +13,7 @@ import { notify } from "../../src/modules/notifications/service.js";
 import { createUser } from "../helpers.js";
 import { enqueueOutbox, getOutboxRow, resetNotificationsState } from "./notif-helpers.js";
 
-/** Expo Push channel (H51, H55) — always via stubbed fetch, never live. */
+/** H51, H55: always stubbed fetch. */
 
 beforeEach(async () => {
   await resetNotificationsState();
@@ -33,7 +33,6 @@ afterAll(async () => {
   await pool.end();
 });
 
-/** The delayed receipt jobs the drain scheduled. */
 async function receiptJobs() {
   const { getQueue } = await import("../../src/lib/queues.js");
   return getQueue(PUSH_RECEIPTS_QUEUE).getJobs(["delayed"]);
@@ -45,6 +44,28 @@ async function runReceiptJobs(): Promise<void> {
 
 async function addPushToken(userId: number, token: string): Promise<void> {
   await pool.query(`INSERT INTO push_tokens (user_id, token) VALUES ($1, $2)`, [userId, token]);
+}
+
+async function deliveredQueuePush(template: string, vars: Record<string, string>) {
+  const userId = await createUser();
+  await addPushToken(userId, "ExponentPushToken[queue]");
+  await enqueueOutbox(userId, "push", { template, vars }, "queue");
+
+  const fetchMock = vi.fn(
+    async () =>
+      new Response(JSON.stringify({ data: [{ status: "ok" }] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+
+  await drainOutboxOnce();
+
+  const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
+  const [message] = JSON.parse(init.body) as Record<string, unknown>[];
+  if (!message) throw new Error("Expected one push message");
+  return message;
 }
 
 describe("push channel", () => {
@@ -112,31 +133,10 @@ describe("push channel", () => {
   });
 
   it("puts the enter-now action and room in the notification header", async () => {
-    const userId = await createUser();
-    await addPushToken(userId, "ExponentPushToken[enter]");
-    await enqueueOutbox(
-      userId,
-      "push",
-      {
-        template: "queue.enter",
-        vars: { roomName: "Sala 2", challengeName: "Sustainability" },
-      },
-      "queue",
-    );
-
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ data: [{ status: "ok" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    await drainOutboxOnce();
-
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
-    const [message] = JSON.parse(init.body) as { title: string; body: string }[];
+    const message = await deliveredQueuePush("queue.enter", {
+      roomName: "Sala 2",
+      challengeName: "Sustainability",
+    });
     expect(message).toMatchObject({
       title: "Enter Sala 2 now",
       body: "It's your team's turn for Sustainability.",
@@ -144,31 +144,11 @@ describe("push channel", () => {
   });
 
   it("uses compact, ready-to-act copy for pre-call notifications (H38)", async () => {
-    const userId = await createUser();
-    await addPushToken(userId, "ExponentPushToken[precall]");
-    await enqueueOutbox(
-      userId,
-      "push",
-      {
-        template: "queue.precall",
-        vars: { teamName: "Rocket", challengeName: "Sustainability", etaMinutes: "8" },
-      },
-      "queue",
-    );
-
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ data: [{ status: "ok" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    await drainOutboxOnce();
-
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
-    const [message] = JSON.parse(init.body) as { title: string; body: string }[];
+    const message = await deliveredQueuePush("queue.precall", {
+      teamName: "Rocket",
+      challengeName: "Sustainability",
+      etaMinutes: "8",
+    });
     expect(message).toMatchObject({
       title: "Get ready: we’ll call you soon",
       body: "Do not go to the room yet. We’ll call Rocket for Sustainability in about 8 minutes.",
@@ -176,44 +156,19 @@ describe("push channel", () => {
   });
 
   it("includes category and template in the push data payload for client-side routing", async () => {
-    const userId = await createUser();
-    await addPushToken(userId, "ExponentPushToken[ccc]");
-    await enqueueOutbox(
-      userId,
-      "push",
-      {
-        template: "queue.called",
-        vars: { roomName: "Sala 1", teamName: "Rocket", challengeName: "General" },
-      },
-      "queue",
-    );
-
-    const fetchMock = vi.fn(
-      async () =>
-        new Response(JSON.stringify({ data: [{ status: "ok" }] }), {
-          status: 200,
-          headers: { "content-type": "application/json" },
-        }),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-
-    await drainOutboxOnce();
-
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, { body: string }];
-    const messages = JSON.parse(init.body) as {
-      data: Record<string, unknown>;
-      priority: string;
-      interruptionLevel: string;
-      sound: string;
-    }[];
-    expect(messages[0]!.data).toMatchObject({
+    const message = await deliveredQueuePush("queue.called", {
+      roomName: "Sala 1",
+      teamName: "Rocket",
+      challengeName: "General",
+    });
+    expect(message.data).toMatchObject({
       category: "queue",
       template: "queue.called",
       roomName: "Sala 1",
       teamName: "Rocket",
       challengeName: "General",
     });
-    expect(messages[0]).toMatchObject({
+    expect(message).toMatchObject({
       priority: "high",
       interruptionLevel: "time-sensitive",
       sound: "default",
@@ -330,7 +285,7 @@ describe("push channel", () => {
     // may contain token/request data.
     expect(row.last_error).toContain("MessageRateExceeded");
     expect(row.last_error).not.toContain("rate limited");
-    // token kept — only DeviceNotRegistered removes it
+    // Only DeviceNotRegistered removes a token.
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM push_tokens`);
     expect(rows[0].n).toBe(1);
   });

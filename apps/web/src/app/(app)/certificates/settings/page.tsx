@@ -1,16 +1,17 @@
 "use client";
 
-// Certificate settings behind the certificates view's gear (H24, owner
-// decision 3): the types, the issuing policy and the presence policy that
-// decides their hours. One capability; each form keeps its own save (R011).
+// H24; each form keeps its own save (R011).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useSearchParams } from "next/navigation";
+import { useState } from "react";
 import { CertificateTypesManager } from "@/components/certificates/certificate-types-manager";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
+import { PageState } from "@/components/common/page-state";
 import { SettingsLayout } from "@/components/common/settings-layout";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
+import { Button } from "@/components/ui/button";
 import { useSectionDirty } from "@/hooks/use-section-dirty";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -33,6 +34,7 @@ export default function CertificateSettingsPage() {
   const active = SECTIONS.find((section) => section === requested) ?? null;
   const shown: Section = active ?? "types";
   const { onDirtyChange } = useSectionDirty(shown);
+  const [creating, setCreating] = useState(false);
 
   if (!allowed) return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
 
@@ -58,9 +60,19 @@ export default function CertificateSettingsPage() {
         ]}
         active={active}
         indexHref="/certificates/settings"
+        primaryAction={
+          shown === "types" ? (
+            <Button onClick={() => setCreating(true)}>
+              <PlusIcon aria-hidden="true" />
+              {t("certificateCreateType")}
+            </Button>
+          ) : undefined
+        }
       >
         <div key={shown}>
-          {shown === "types" && <CertificateTypesManager />}
+          {shown === "types" && (
+            <CertificateTypesManager creating={creating} onCreatingEnd={() => setCreating(false)} />
+          )}
           {shown === "policy" && <CertificatePolicySection onDirtyChange={onDirtyChange} />}
           {shown === "presence" && <PresencePolicyForm onDirtyChange={onDirtyChange} />}
         </div>
@@ -76,16 +88,18 @@ function CertificatePolicySection({ onDirtyChange }: { onDirtyChange: (dirty: bo
   );
   if (resource.error)
     return (
-      <ContextualError
-        message={apiErrorText(resource.error, t, t("couldNotLoadCertificates"))}
+      <PageState
+        title={t("couldNotLoadCertificates")}
+        description={apiErrorText(resource.error, t, t("couldNotLoadCertificates"))}
+        back={{ href: "/users?view=certificates", label: t("certificates") }}
         onRetry={resource.reload}
       />
     );
   if (!resource.data)
     return (
-      <div role="status" aria-busy="true" aria-label={t("loading")}>
-        <Skeleton className="h-64 w-full max-w-132" />
-      </div>
+      <SkeletonRegion className="max-w-132">
+        <SkeletonForm fields={4} />
+      </SkeletonRegion>
     );
   return (
     <CertificatePolicyForm

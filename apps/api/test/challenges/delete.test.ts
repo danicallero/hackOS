@@ -5,13 +5,21 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createEntrant, createOwnedChallenge, groupOf } from "./fixtures.js";
 
-/** H44: permanent challenge delete — blocked, not cascaded, the moment anything real is attached. */
+/** H44 */
 
 const getApp = useTestApp();
 
 async function seedRoom(name: string): Promise<number> {
   const { rows } = await pool.query(`INSERT INTO rooms (name) VALUES ($1) RETURNING id`, [name]);
   return Number(rows[0].id);
+}
+
+async function enterpriseOf(challengeId: number): Promise<number> {
+  const { rows } = await pool.query(
+    `SELECT s.enterprise_id FROM challenges c JOIN sponsors s ON s.id = c.author WHERE c.id = $1`,
+    [challengeId],
+  );
+  return Number(rows[0].enterprise_id);
 }
 
 describe("challenge delete (H44)", () => {
@@ -35,6 +43,77 @@ describe("challenge delete (H44)", () => {
       [challengeId],
     );
     expect(audit.rows.map((r) => r.action)).toContain("deleted");
+  });
+
+  it("removes the judging queue of a deleted challenge from the queue list (H46)", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([
+      CAPABILITIES.SPONSORS_MANAGE,
+      CAPABILITIES.QUEUE_ADMIN,
+    ]);
+    const challengeId = await createOwnedChallenge(await createUser(), "Deletable Challenge");
+    const keptId = await createOwnedChallenge(await createUser(), "Kept Challenge");
+    const groupId = await groupOf(challengeId);
+    const keptGroupId = await groupOf(keptId);
+
+    const res = await server.inject({
+      method: "DELETE",
+      url: `/api/challenges/${challengeId}`,
+      headers: asUser(admin),
+    });
+    expect(res.statusCode).toBe(204);
+
+    const list = await server.inject({
+      method: "GET",
+      url: "/api/queue/groups",
+      headers: asUser(admin),
+    });
+    expect(list.json().groups.map((group: { id: number }) => group.id)).toEqual([keptGroupId]);
+
+    const queue = await server.inject({
+      method: "GET",
+      url: `/api/queue/groups/${groupId}/queue`,
+      headers: asUser(admin),
+    });
+    expect(queue.statusCode).toBe(404);
+  });
+
+  it("drops a shared queue only when its last challenge goes, even concurrently (H46)", async () => {
+    const server = await getApp();
+    const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
+    const ids: number[] = [];
+    ids.push(await createOwnedChallenge(await createUser(), "Shared 1"));
+    for (const title of ["Shared 2", "Shared 3"]) {
+      const { rows } = await pool.query(
+        `INSERT INTO challenges (author, title)
+         SELECT author, $2 FROM challenges WHERE id = $1 RETURNING id`,
+        [ids[0], title],
+      );
+      ids.push(Number(rows[0].id));
+    }
+    const merged = await server.inject({
+      method: "POST",
+      url: `/api/enterprises/${await enterpriseOf(ids[0]!)}/queue-groups/merge`,
+      headers: asUser(admin),
+      payload: { challengeIds: ids, displayName: "Shared" },
+    });
+    expect(merged.statusCode).toBe(201);
+    const groupId = await groupOf(ids[0]!);
+    const remove = (id: number) =>
+      server.inject({
+        method: "DELETE",
+        url: `/api/challenges/${id}`,
+        headers: asUser(admin),
+      });
+    const groupCount = async () =>
+      (await pool.query(`SELECT 1 FROM queue_groups WHERE id = $1`, [groupId])).rowCount;
+
+    expect((await remove(ids[0]!)).statusCode).toBe(204);
+    expect(await groupCount()).toBe(1);
+
+    const results = await Promise.all([remove(ids[1]!), remove(ids[2]!)]);
+    expect(results.map((res) => res.statusCode)).toEqual([204, 204]);
+    expect(await groupCount()).toBe(0);
   });
 
   it("blocks delete when the challenge has queue entries", async () => {
@@ -79,13 +158,9 @@ describe("challenge delete (H44)", () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.SPONSORS_MANAGE]);
     const challengeId = await createOwnedChallenge(await createUser(), "Deletable Challenge");
     const roomId = await seedRoom("delete-test-room");
-    const { rows: enterpriseRows } = await pool.query(
-      `SELECT s.enterprise_id FROM challenges c JOIN sponsors s ON s.id = c.author WHERE c.id = $1`,
-      [challengeId],
-    );
     await pool.query(`INSERT INTO room_enterprises (room_id, enterprise_id) VALUES ($1, $2)`, [
       roomId,
-      enterpriseRows[0].enterprise_id,
+      await enterpriseOf(challengeId),
     ]);
     await pool.query(`INSERT INTO room_queue_groups (room_id, queue_group_id) VALUES ($1, $2)`, [
       roomId,
@@ -112,7 +187,6 @@ describe("challenge delete (H44)", () => {
     });
     expect(anonymous.statusCode).toBe(401);
 
-    // Ownership grants edit access but not delete — delete is admin-only.
     const asOwner = await server.inject({
       method: "DELETE",
       url: `/api/challenges/${challengeId}`,

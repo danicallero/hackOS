@@ -5,7 +5,6 @@ import { useLocale } from "@/lib/i18n";
 import { isTransientError } from "@/lib/offline-error";
 import { space } from "@/theme";
 
-/** The next page of an infinite list: its spinner, or why it failed. */
 export function ListFooter({
   loading,
   error,

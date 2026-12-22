@@ -25,7 +25,6 @@ export function resetNotificationOnboardingHandled(): void {
 
 export const NOTIFICATION_ONBOARDING_PATH = "/notification-onboarding";
 
-/** Categories whose email the prompt asks about. */
 export const ONBOARDING_CATEGORIES = ["queue", "schedule", "challenge"] as const;
 
 export function shouldPresentNotificationOnboarding({

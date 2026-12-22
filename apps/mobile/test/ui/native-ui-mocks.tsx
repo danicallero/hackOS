@@ -1,0 +1,52 @@
+import { Pressable, Text, View } from "react-native";
+
+/** Plain stand-ins for `components/native-ui` that keep labels, roles and disabled states. */
+export const nativeUi = {
+  ROW_ICON_INSET: 58,
+  RowIcon: () => null,
+  ActionButton: ({
+    busy,
+    disabled,
+    label,
+    onPress,
+  }: {
+    busy?: boolean;
+    disabled?: boolean;
+    label: string;
+    onPress: () => void;
+  }) => (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ busy, disabled: busy || disabled }}
+      disabled={busy || disabled}
+      onPress={onPress}
+    >
+      <Text>{label}</Text>
+    </Pressable>
+  ),
+  AndroidStatusBarScrim: () => null,
+  InfoRow: ({ label, value }: { label: string; value: string }) => (
+    <View>
+      <Text>{label}</Text>
+      <Text>{value}</Text>
+    </View>
+  ),
+  Section: ({
+    title,
+    footer,
+    children,
+  }: {
+    title?: string;
+    footer?: string;
+    children: React.ReactNode;
+  }) => (
+    <View>
+      {title ? <Text>{title}</Text> : null}
+      {children}
+      {footer ? <Text>{footer}</Text> : null}
+    </View>
+  ),
+  Separator: () => <View />,
+  StatusPill: ({ children }: { children: React.ReactNode }) => <Text>{children}</Text>,
+};

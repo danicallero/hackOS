@@ -1,13 +1,3 @@
-import { Stack } from "expo-router/stack";
+import { makePresenceRoute } from "@/components/person-route";
 
-import { PresenceScreen } from "@/components/presence-screen";
-import { transparentDetailHeaderOptions } from "@/lib/navigation";
-
-export default function OthersPresenceRoute() {
-  return (
-    <>
-      <Stack.Screen options={transparentDetailHeaderOptions} />
-      <PresenceScreen />
-    </>
-  );
-}
+export default makePresenceRoute();

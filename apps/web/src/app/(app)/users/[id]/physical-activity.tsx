@@ -1,13 +1,13 @@
 "use client";
 
-// Meals and registrable activities consumed by this person (H25-H26).
+// H25-H26
 
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
@@ -22,7 +22,7 @@ export function PhysicalActivity({
   embedded?: boolean;
 }) {
   const { language, t } = useLocale();
-  const { data, error, loading } = useLiveQuery(
+  const { data, error, loading, refetch } = useLiveQuery(
     (signal) => api.get<UserActivity>(`/api/users/${userId}/activity`, { signal }),
     domainScope(SSE_TOPICS.IDENTITY),
     [EVENTS.DOMAIN_CHANGED],
@@ -31,14 +31,20 @@ export function PhysicalActivity({
 
   if (loading && !error) {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <SkeletonRows rows={4} compact />
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
   if (!data) {
     return (
-      <EmptyState title={t("couldNotLoadActivityTitle")} description={t("passesUnavailable")} />
+      <LoadFailure
+        title={t("couldNotLoadActivityTitle")}
+        error={error}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
@@ -71,7 +77,7 @@ export function PhysicalActivity({
       data={data.passes}
       getRowId={(p) => String(p.id)}
       pageSize={10}
-      empty={{ title: t("noPassesYet") }}
+      empty={{ title: t("noPassesYet"), art: "ticket" }}
     />
   );
 

@@ -1,8 +1,4 @@
-/**
- * The app's one way to report a failed action. Screens call `showError`; the
- * topmost mounted `ErrorToastHost` draws it (a sheet mounts its own host
- * because a native modal covers the root one).
- */
+/** A sheet mounts its own host because a native modal covers the root one. */
 export interface ToastError {
   message: string;
   /** Only for transient failures (network, timeout, 429, 5xx): R038. */

@@ -6,14 +6,13 @@ import {
   getRequestAuthorizationContext,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import type {
   ContextualPolicyResolver,
   ContextualResourceLocator,
 } from "../../lib/route-policy.js";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
 
-/** How a user was allowed to touch a challenge. */
 export type ChallengeAccess = "admin" | "owner" | "assigned_judge";
 
 export interface ChallengeResource {
@@ -29,10 +28,8 @@ function challengeIdFrom(request: FastifyRequest, locator: ContextualResourceLoc
 }
 
 /**
- * True when `userId` is a sponsor rep of the enterprise that owns the
- * challenge. Ownership chain: challenges.author → sponsors.id →
- * sponsors.enterprise_id; the user must hold a sponsor row on that same
- * enterprise (H44: "editar mi reto").
+ * H44: ownership is challenges.author -> sponsors.id -> sponsors.enterprise_id; the user needs a
+ * sponsor row on that enterprise.
  */
 async function ownsChallenge(userId: number, challengeId: number): Promise<boolean> {
   const fixtureMarker = await isSyntheticOperator(pool, userId);
@@ -55,10 +52,7 @@ async function ensureExists(challengeId: number, fixtureMarker: boolean): Promis
   if (rowCount === 0) throw new NotFoundError("Challenge not found", { challengeId });
 }
 
-/**
- * True when `userId` is an org admin over challenges (QUEUE_ADMIN,
- * SPONSORS_MANAGE, or the narrower CHALLENGES_MANAGE — H8).
- */
+/** H8 */
 export async function isChallengeAdmin(context: AuthorizationContext): Promise<boolean> {
   return (
     (await userHasCapability(context, CAPABILITIES.QUEUE_ADMIN)) ||
@@ -78,12 +72,9 @@ async function requireActiveChallengeUser(userId: number | null): Promise<number
 }
 
 /**
- * H44/H8: editing a challenge (description, prizes, judging panel) is allowed
- * for org admins (QUEUE_ADMIN or SPONSORS_MANAGE) and for sponsor reps of the
- * owning enterprise. Ownership alone grants a rep access, so a rep can always reach their own challenge
- * regardless of what perms they were granted. Challenge existence is public, so
- * a missing challenge 404s before any permission check. Returns how access was
- * granted (the publish-gate on general fields is applied by the service).
+ * H44/H8: ownership alone grants a rep access, whatever their permissions. Challenge existence is
+ * public, so a missing one 404s before any permission check. The service applies the publish gate
+ * on general fields.
  */
 export async function assertCanEditChallenge(
   context: AuthorizationContext,
@@ -98,11 +89,7 @@ export async function assertCanEditChallenge(
   throw new ForbiddenError("Not allowed to edit this challenge", { challengeId });
 }
 
-/**
- * Previewing the judging panel is available to everyone with edit rights plus
- * the people who will actually judge (JUDGE_PANEL) or run the queue
- * (QUEUE_OPERATE) — H44 lets sponsors "preview the panel before judging".
- */
+/** H44: sponsors preview the panel before judging, as do the people who judge or run the queue. */
 async function assertCanViewPanel(
   context: AuthorizationContext,
   challengeId: number,
@@ -131,7 +118,7 @@ async function assertCanViewPanel(
   throw new ForbiddenError("Not allowed to view this panel", { challengeId });
 }
 
-/** H44/H46 resolver: admin access is global; sponsor and judge links are exact. */
+/** H44/H46: admin access is global; sponsor and judge links are exact. */
 export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> = {
   name: "challenge-access",
   async resolve(request, locator) {
@@ -152,7 +139,7 @@ export const challengeAccessPolicy: ContextualPolicyResolver<ChallengeResource> 
   },
 };
 
-/** Contextual edit guard: assigned judges may view, never alter, a challenge. */
+/** Assigned judges may view, never alter, a challenge. */
 export function requireChallengeEdit(locator: ContextualResourceLocator): preHandlerHookHandler {
   return async (request) => {
     const challenge = await challengeAccessPolicy.resolve(request, locator);
@@ -170,7 +157,6 @@ export function challengeEditAccessFor(request: FastifyRequest): ChallengeAccess
   return result;
 }
 
-/** Contextual read guard for panel/read-only challenge resources. */
 export function requireChallengeAccess(locator: ContextualResourceLocator): preHandlerHookHandler {
   return async (request) => {
     const challenge = await challengeAccessPolicy.resolve(request, locator);
@@ -178,7 +164,6 @@ export function requireChallengeAccess(locator: ContextualResourceLocator): preH
   };
 }
 
-/** Directory access is limited to global admins, a sponsor relationship, or an assigned judge. */
 export const requireChallengeListAccess: preHandlerHookHandler = async (request) => {
   const userId = await requireActiveChallengeUser(request.userId);
   if (await isChallengeAdmin(getRequestAuthorizationContext(request))) return;

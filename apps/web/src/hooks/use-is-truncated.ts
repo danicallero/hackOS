@@ -2,10 +2,7 @@
 
 import { type RefObject, useLayoutEffect, useState } from "react";
 
-/**
- * Whether any line inside `ref` is cut by its ellipsis: a tooltip that repeats
- * text the reader can already see is noise (docs/ui-standard.md §3, Table).
- */
+/** A tooltip repeating fully visible text is noise (docs/ui-standard.md §3, Table). */
 export function useIsTruncated(ref: RefObject<HTMLElement | null>, text: string): boolean {
   const [truncated, setTruncated] = useState(false);
   useLayoutEffect(() => {

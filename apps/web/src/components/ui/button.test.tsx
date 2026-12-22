@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { IconButton } from "../common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { SubmitButton } from "../common/submit-button";
 import { Button } from "./button";
 

@@ -1,4 +1,4 @@
-/** Original HackUDC artwork, in a fixed catalog shared by both clients (#934, H55). */
+/** #934, H55 */
 export const MASCOT_AVATARS = [
   "emilia-original",
   "emilia-center",

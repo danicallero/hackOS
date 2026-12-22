@@ -8,10 +8,7 @@ async function mutated<T>(request: Promise<T>): Promise<T> {
   return result;
 }
 
-/**
- * `/api/roles`. Every mutation drops the cached permissions resources itself,
- * so a caller cannot forget to (stale roster/role lists otherwise).
- */
+/** Mutations drop the cached permission reads here so callers cannot forget to. */
 export const rolesApi = {
   list: (signal?: AbortSignal) => api.get<RoleSummary[]>("/api/roles", { signal }),
   listWithDeleted: () => api.get<RoleSummary[]>("/api/roles", { query: { includeDeleted: true } }),

@@ -17,15 +17,35 @@ export function revokedBadgesFromSnapshot(snapshot: {
   return [...revoked];
 }
 
+/** People matching the query by name, email or badge, ordered by surname. */
+export function searchScannerPeople(people: ScannerPerson[], query: string): ScannerPerson[] {
+  const needle = query.trim().toLocaleLowerCase();
+  return people
+    .filter((person) =>
+      [person.name, person.surname, person.email, person.badgeId]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(needle),
+    )
+    .sort((a, b) =>
+      [a.surname, a.name, a.userId]
+        .join(" ")
+        .localeCompare([b.surname, b.name, b.userId].join(" ")),
+    );
+}
+
 export function requestForScanPayload(
   payload: ScanPayload,
-  idempotencyKey: string,
+  scanId: string,
+  rejections = 0,
 ): {
   path: string;
   method: "POST" | "PATCH" | "DELETE";
   body: Record<string, unknown>;
   headers: Record<string, string>;
 } {
+  const idempotencyKey = rejections === 0 ? scanId : `${scanId}:${rejections}`;
   const headers = { "content-type": "application/json", "idempotency-key": idempotencyKey };
   if (payload.kind === "accreditation") {
     return {
@@ -145,7 +165,9 @@ export function requestForScanPayload(
       ticketToken: payload.ticketToken,
       expectedUserId: payload.expectedUserId,
       allowRepeat: payload.allowRepeat,
+      takenOffline: payload.takenOffline,
       scannedAt: payload.scannedAt,
+      ...(payload.deviceId ? { deviceId: payload.deviceId, clientScanId: scanId } : {}),
     },
   };
 }
@@ -156,7 +178,7 @@ export function requestForPendingScan(scan: PendingScan): {
   body: Record<string, unknown>;
   headers: Record<string, string>;
 } {
-  return requestForScanPayload(scan.payload, scan.id);
+  return requestForScanPayload(scan.payload, scan.id, scan.rejections);
 }
 
 /**

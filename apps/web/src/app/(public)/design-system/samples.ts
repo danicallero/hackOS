@@ -1,6 +1,3 @@
-import type { MessageKey } from "@/lib/i18n";
-
-/** Synthetic records for the specimens: no application data is read or changed. */
 export interface SamplePerson {
   id: string;
   name: string;
@@ -112,18 +109,4 @@ export const SAMPLE_SIGNUPS = [
 
 export const SAMPLE_BY_ROLE = ROLES.map((label, index) => ({ label, n: [312, 24, 18, 9][index] }));
 
-/** The page's sibling views: one per page template, then the components. */
-export const DESIGN_SYSTEM_VIEWS = [
-  { id: "index", label: "designSystemViewIndex", anatomy: "designSystemAnatomyIndex" },
-  { id: "record", label: "designSystemViewRecord", anatomy: "designSystemAnatomyRecord" },
-  { id: "inbox", label: "designSystemViewInbox", anatomy: "designSystemAnatomyInbox" },
-  { id: "settings", label: "designSystemViewSettings", anatomy: "designSystemAnatomySettings" },
-  { id: "dashboard", label: "designSystemViewDashboard", anatomy: "designSystemAnatomyDashboard" },
-  { id: "console", label: "designSystemViewConsole", anatomy: "designSystemAnatomyConsole" },
-  { id: "components", label: "designSystemViewComponents", anatomy: null },
-] as const satisfies readonly { id: string; label: MessageKey; anatomy: MessageKey | null }[];
-
-export type DesignSystemView = (typeof DESIGN_SYSTEM_VIEWS)[number]["id"];
-
-export const designSystemHref = (view: DesignSystemView, extra = "") =>
-  `/design-system?view=${view}${extra}`;
+export const designSystemHref = (view: string, extra = "") => `/design-system?view=${view}${extra}`;

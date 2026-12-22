@@ -5,11 +5,7 @@ import { rolesApi } from "@/lib/roles-api";
 import type { RoleSummary } from "@/lib/types";
 import { useServerResource } from "./use-server-resource";
 
-/**
- * Role list shared through the permissions server-state key. A failed read
- * surfaces as `error` (roles stays empty), never as an empty list that looks
- * like "no roles exist".
- */
+/** A failed read is `error`, never an empty list that reads as "no roles exist". */
 export function useRoles({ enabled = true }: { enabled?: boolean } = {}): {
   roles: RoleSummary[];
   error: unknown;

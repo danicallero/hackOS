@@ -1,8 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H73: side-by-side sections keep their heading rules level whether a heading
-// holds an action or not, and while either column is loading or failed.
+// H73
 const enterprise = {
   id: 7,
   name: "Acme Example Labs",
@@ -71,7 +70,7 @@ for (const state of ["ready", "error", "loading"] as const) {
   test(`company headings share one rule while ${state} (H73)`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openCompany(page, state);
-    // Sections rise 4 px once as they arrive (docs/ui-standard.md §5); measure the settled layout.
+    // Sections rise as they arrive (docs/ui-standard.md §5); measure the settled layout.
     await page.evaluate(() =>
       Promise.all(
         document

@@ -7,7 +7,7 @@ export interface RoleAttendance {
   inside: number;
 }
 
-/** H27: the API splits a role by operator status; the dashboard reads one row per role. */
+/** H27: the API splits a role by operator status. */
 export function attendanceByRole(rows: LogisticsStats["attendanceByRole"]): RoleAttendance[] {
   const byRole = new Map<string, RoleAttendance>();
   for (const { role, eligible, accredited, inside } of rows) {

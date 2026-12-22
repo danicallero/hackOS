@@ -13,7 +13,7 @@ const hour = (from: number) => ({
   location: "Planta 1",
 });
 
-// H68: an hour's block shows its whole text and a day never scrolls on its own.
+// H68
 for (const size of [
   { width: 390, height: 844 },
   { width: 1440, height: 900 },
@@ -39,7 +39,7 @@ for (const size of [
     await expect(track.locator("[aria-label]")).toHaveCount(3);
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: info.outputPath("sponsor-hours.png") });
-    // Text is squeezed inside its own line box, so the block itself never overflows.
+    // Text is squeezed inside its line box, so the block itself never overflows.
     expect(
       await track
         .locator("[aria-label] span")

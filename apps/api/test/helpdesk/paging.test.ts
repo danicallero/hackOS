@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H63, H65, H66: opt-in pagination of the helper directory and the helper inbox. */
+/** H63, H65, H66 */
 
 let app: App;
 const getApp = useTestApp();

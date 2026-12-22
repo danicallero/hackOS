@@ -1,9 +1,8 @@
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { useDrift } from "@/components/auth-backdrop";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
+import { useDrift } from "@/components/use-drift";
 import { colors } from "@/theme";
 
-/** The large faint figure of a washed screen, drifting like the signed-out mark. */
 export function DriftingSymbol({
   name,
   top,

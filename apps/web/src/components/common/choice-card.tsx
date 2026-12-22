@@ -3,7 +3,8 @@
 import type { Icon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
-import { Spinner } from "@/components/common/spinner";
+import { PlainButton } from "@/components/common/plain-button";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 const NEXT_KEYS: Record<string, number> = {
@@ -13,10 +14,19 @@ const NEXT_KEYS: Record<string, number> = {
   ArrowLeft: -1,
 };
 
-/**
- * A question answered by picking one `ChoiceCard` with `checked`. The arrow keys move
- * the answer like any radio group; the step's own primary acts on it.
- */
+/** Arrow keys move the answer like any radio group; the step's own primary button acts on it. */
+function moveChoice(event: KeyboardEvent<HTMLButtonElement>) {
+  const step = NEXT_KEYS[event.key];
+  const group = event.currentTarget.closest('[role="radiogroup"]');
+  if (!step || !group) return;
+  const radios = [...group.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)')];
+  event.preventDefault();
+  const at = radios.indexOf(event.currentTarget);
+  const target = radios[(at + step + radios.length) % radios.length];
+  target.focus();
+  target.click();
+}
+
 export function ChoiceGroup({
   label,
   labelledBy,
@@ -28,36 +38,15 @@ export function ChoiceGroup({
   className?: string;
   children: ReactNode;
 }) {
-  function move(event: KeyboardEvent<HTMLDivElement>) {
-    const step = NEXT_KEYS[event.key];
-    if (!step) return;
-    const radios = [
-      ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
-    ];
-    const at = radios.indexOf(document.activeElement as HTMLButtonElement);
-    if (at < 0) return;
-    event.preventDefault();
-    const target = radios[(at + step + radios.length) % radios.length];
-    target.focus();
-    target.click();
-  }
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      aria-labelledby={labelledBy}
-      className={className}
-      onKeyDown={move}
-    >
+    <div role="radiogroup" aria-label={label} aria-labelledby={labelledBy} className={className}>
       {children}
     </div>
   );
 }
 
 /**
- * One answer to a question that is a decision, with its consequence beside it.
- * Without `checked` it acts at once (a caret shows it moves on); with it, it is a
- * radio and belongs in a `role="radiogroup"`.
+ * Without `checked` it acts at once; with it, it is a radio and belongs in a `ChoiceGroup`.
  */
 export function ChoiceCard({
   icon: ChoiceIcon,
@@ -79,9 +68,9 @@ export function ChoiceCard({
   const id = useId();
   const radio = checked !== undefined;
   return (
-    <button
+    <PlainButton
       type="button"
-      {...(radio ? { role: "radio", "aria-checked": checked } : {})}
+      {...(radio ? { role: "radio", "aria-checked": checked, onKeyDown: moveChoice } : {})}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-body`}
       disabled={disabled}
@@ -111,6 +100,6 @@ export function ChoiceCard({
       ) : radio ? null : (
         <CaretRightIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
       )}
-    </button>
+    </PlainButton>
   );
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { MyResponseSummary, PublicForm } from "@/app/(app)/my-applications/lib";
+import type { MyResponseSummary, PublicForm } from "@/lib/my-applications";
 import type { NativeProject } from "@/lib/native-projects";
+import { mayNeedPlace, nextSteps } from "@/lib/next-steps";
+import type { RsvpItem } from "@/lib/rsvp";
 import type { Me } from "@/lib/types";
-import { mayNeedPlace, nextSteps } from "./next-steps";
 
 const NOW = Date.parse("2027-02-20T12:00:00Z");
 const LATER = "2027-02-21T09:00:00Z";
@@ -48,6 +49,7 @@ const steps = (input: Partial<Input>) =>
     responses: [],
     forms: [],
     projects: [],
+    rsvps: [],
     event: { hackingEndsAt: LATER, projectSubmissionsCloseAt: null },
     now: NOW,
     ...input,
@@ -131,6 +133,22 @@ describe("nextSteps (H12, H15, H20, H38)", () => {
     expect(deadline({ hackingEndsAt: LATER, projectSubmissionsCloseAt: null })).toEqual([LATER]);
     expect(deadline({ hackingEndsAt: LATER, projectSubmissionsCloseAt: EARLIER })).toEqual([null]);
     expect(deadline(null)).toEqual([null]);
+  });
+
+  it("asks for the RSVPs still open and unanswered, soonest to close first (H59)", () => {
+    const rsvp = (activityId: number, facts: Partial<RsvpItem> = {}) =>
+      ({ activityId, answer: null, locked: false, closesAt: LATER, ...facts }) as RsvpItem;
+    const [step] = steps({
+      rsvps: [
+        rsvp(1),
+        rsvp(2, { closesAt: "2027-02-20T18:00:00Z" }),
+        rsvp(3, { answer: "unsure" }),
+        rsvp(4, { locked: true }),
+        rsvp(5, { closesAt: EARLIER }),
+      ],
+    });
+    expect(step.kind === "rsvp" && step.items.map((item) => item.activityId)).toEqual([2, 1]);
+    expect(kinds({ rsvps: [rsvp(3, { answer: "no" }), rsvp(4, { locked: true })] })).toEqual([]);
   });
 
   it("does not ask for a submission the person cannot make", () => {

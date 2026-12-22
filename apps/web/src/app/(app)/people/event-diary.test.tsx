@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { invalidateDiary } from "@/lib/diary";
 import { resetServerStateForTests } from "@/lib/server-state";
-import type { CollectionItem, SponsorCollection } from "./company-collection";
+import type { CollectionItem, SponsorCollection } from "@/lib/sponsor-collection";
 import type { DiaryEntry } from "./event-diary";
 
 const navigation = vi.hoisted(() => ({ search: "", replace: vi.fn(), push: vi.fn() }));
@@ -27,7 +27,7 @@ vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {},
 }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ isPureApplicant: env.isPureApplicant }),
 }));
@@ -195,7 +195,6 @@ describe("EventDiary (#935)", () => {
     const rows = [...table().querySelectorAll("tbody tr")];
     expect(rows[0].className).toContain("cursor-pointer");
     expect(table().querySelector('a[href="/people/41"]')).not.toBeNull();
-    // A person who no longer shares a profile has no destination.
     expect(rows[1].className).not.toContain("cursor-pointer");
     await act(async () => (rows[0].querySelector("td") as HTMLElement).click());
     expect(navigation.push).toHaveBeenCalledWith("/people/41");
@@ -280,13 +279,17 @@ describe("EventDiary (#935)", () => {
     await act(async () => user.click(button("openMenuAria: Ana P.")!));
     await act(async () => user.click(menuItem("diaryAddNote")));
     expect(navigation.push).not.toHaveBeenCalled();
-    const textarea = document.querySelector<HTMLTextAreaElement>("#diary-note")!;
+    const textarea = document.querySelector<HTMLTextAreaElement>("#diary-note-1")!;
     expect(textarea.maxLength).toBe(500);
     await act(async () => user.type(textarea, "Met at lunch"));
-    const saveButton = [...document.querySelectorAll("button")].find(
-      (b) => b.textContent === "save",
-    )!;
-    await act(async () => user.click(saveButton));
+    // A click elsewhere, or a search that no longer matches, keeps what is being written.
+    await act(async () => user.click(document.body));
+    const search = container.querySelector<HTMLInputElement>("#diary-search")!;
+    await act(async () => user.type(search, "zzz"));
+    expect(textarea.isConnected).toBe(true);
+    expect(textarea.value).toBe("Met at lunch");
+    await act(async () => user.clear(search));
+    await act(async () => user.click(button("save")!));
     expect(patch).toHaveBeenCalledWith("/api/me/diary/1", { note: "Met at lunch" });
     expect(table().textContent).toContain("Met at lunch");
     expect(env.toastSuccess).toHaveBeenCalledWith("diaryNoteSaved", {
@@ -430,29 +433,12 @@ describe("Companies collection (#935)", () => {
     ).toHaveLength(1);
   });
 
-  it("opens a collected company and favorites it without removing it", async () => {
-    collection = {
-      total: 2,
-      collected: 1,
-      items: [company(), company({ enterpriseId: 6, name: "Beta", entry: null })],
-    };
-    patch.mockResolvedValue({ ...stand(), starred: true });
+  it("opens a company as its own page, with nothing over the album", async () => {
+    collection = { total: 1, collected: 1, items: [company()] };
     await openCompanies();
-    const user = userEvent.setup();
-    await act(async () => user.click(button("moreActions")!));
-    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
-    expect(dialog.textContent).toContain("We make things");
-    expect(dialog.textContent).toContain("Open data");
-    const favourite = [...dialog.querySelectorAll("button")].find(
-      (b) => b.textContent === "diaryFavourite",
-    )!;
-    await act(async () => user.click(favourite));
-    expect(patch).toHaveBeenCalledWith("/api/me/diary/2", { starred: true });
-    expect(favourite.getAttribute("aria-pressed")).toBe("true");
-    patch.mockResolvedValue({ ...stand(), starred: false });
-    await act(async () => user.click(favourite));
-    expect(del).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('diaryCollectionCount {"collected":1,"total":2}');
+    expect(tile("Acme")?.getAttribute("href")).toBe("/companies/5");
+    expect(button("moreActions")).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it("filters the album to favourites", async () => {

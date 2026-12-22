@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createUser, useTestApp } from "../helpers.js";
 import { createApplication, createResponse } from "./fixtures.js";
 
-/** H27: a limited role receives only the panels it was granted. */
+/** H27 */
 
 useTestApp();
 

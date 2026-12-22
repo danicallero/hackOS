@@ -1,11 +1,12 @@
 "use client";
 
-// One event date in the calendar: its time and name, and its editor in place (H17, H24, H47).
+// H17, H24, H47
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { ChoiceRow, Row } from "@/components/common/form-rows";
+import { PlainButton } from "@/components/common/plain-button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { FOLLOW, isFollowing, type Moment, type Values } from "./dates-model";
@@ -32,21 +33,17 @@ export function DateRow({
 }: {
   moment: Moment;
   values: Values;
-  /** Rows of a day lead with their time; undated rows have none to show. */
   dated: boolean;
   time: string;
-  /** The saved date, while the row differs from it. */
   before?: string;
   status?: string;
   error?: string;
-  /** A consequence worth knowing that does not stop the save. */
+  /** Does not stop the save. */
   warning?: string;
   open: boolean;
-  /** The row has, or is being given, a date of its own. */
   custom: boolean;
   suggestedDay: string;
   onToggle: () => void;
-  /** An answer that needs no date. */
   onChoose: (value: string) => void;
   onChange: (value: string) => void;
   onCustom: () => void;
@@ -76,7 +73,7 @@ export function DateRow({
       errorId={`${id}-error`}
       className="flex-col items-stretch justify-center gap-0"
     >
-      <button
+      <PlainButton
         type="button"
         id={id}
         aria-expanded={open}
@@ -104,7 +101,7 @@ export function DateRow({
           aria-hidden="true"
           className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")}
         />
-      </button>
+      </PlainButton>
       {open && (
         // biome-ignore lint/a11y/useSemanticElements: a fieldset cannot be named by the row's own button.
         <div

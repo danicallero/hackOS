@@ -1,6 +1,5 @@
 /**
- * Sponsor managers without invites:manage see only sponsor links, matching
- * the API's scope (H8, H43, #929).
+ * Matches the API's scope: without invites:manage only sponsor links are visible (H8, H43, #929).
  */
 export function invitationScope({
   canInvite,

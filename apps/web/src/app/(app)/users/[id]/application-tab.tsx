@@ -1,12 +1,13 @@
 "use client";
 
-// This person's application response and its decision state (H11-H15).
+// H11-H15
 
 import { useState } from "react";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -116,14 +117,17 @@ export function ApplicationTab({ userId }: { userId: number }) {
 
   if (state === "loading") {
     return (
-      <div className="flex justify-center py-12">
-        <Spinner className="size-5" />
-      </div>
+      <SkeletonRegion>
+        <SkeletonSection prominent>
+          <SkeletonRows rows={3} meta trailing />
+        </SkeletonSection>
+      </SkeletonRegion>
     );
   }
   if (state === "forbidden") {
     return (
       <EmptyState
+        art="stop"
         title={t("applicationsHiddenTitle")}
         description={t("needApplicationsReviewCap")}
       />
@@ -131,14 +135,15 @@ export function ApplicationTab({ userId }: { userId: number }) {
   }
   if (state === "error" || !rows) {
     return (
-      <EmptyState
+      <LoadFailure
         title={t("couldNotLoadApplicationsTitle")}
-        description={t("applicationsUnavailable")}
+        error={applications.error}
+        onRetry={applications.reload}
       />
     );
   }
   if (rows.length === 0) {
-    return <EmptyState title={t("noApplicationsYet")} />;
+    return <EmptyState art="document" title={t("noApplicationsYet")} />;
   }
   return (
     <PageSection prominent title={t("applications")}>
@@ -146,7 +151,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
         {rows.map((r) => (
           <li key={r.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{r.application_name}</p>
+              <p className="truncate type-label">{r.application_name}</p>
               <p className="text-muted-foreground text-xs">
                 {grantedRoleNameLabel(r.application_granted_role_name, t)}
                 {r.submitted_at

@@ -1,11 +1,10 @@
 import { APPLICATION_STATUS_ORDER } from "@/lib/application-workflow";
 import type { UserListItem } from "@/lib/types";
 
-/** Filter value for users without an application / without a visible role. */
 export const NO_APPLICATION = "none";
 export const NO_ROLE = "__none__";
 
-/** No application first, then the shared workflow order (H10-H15). */
+/** H10-H15 */
 export const APPLICATION_FILTER_ORDER: readonly string[] = [
   NO_APPLICATION,
   ...APPLICATION_STATUS_ORDER,
@@ -30,14 +29,14 @@ function matches(user: UserListItem, selected: FacetSelection, skip?: Facet): bo
   );
 }
 
-/** Categories combine with AND, options within one category with OR, so
- * "Role: Hacker" + "Application: Confirmed" narrows instead of widening. */
 export function filterUsers(users: readonly UserListItem[], selected: FacetSelection) {
   return users.filter((user) => matches(user, selected));
 }
 
-/** Per-option counts against every *other* active category, so each number is
- * what ticking that option would add. */
+/**
+ * Each facet is counted against the other active ones, so a number is what ticking that option
+ * would add.
+ */
 export function facetCounts(users: readonly UserListItem[], selected: FacetSelection) {
   const counts = Object.fromEntries(FACETS.map((facet) => [facet, new Map()])) as Record<
     Facet,
@@ -53,8 +52,7 @@ export function facetCounts(users: readonly UserListItem[], selected: FacetSelec
   return counts;
 }
 
-/** Values someone actually has (plus any already selected): roles by name with
- * Unassigned last (H8), statuses in workflow order. */
+/** H8 */
 export function facetOptions(
   users: readonly UserListItem[],
   facet: "role" | "spot",

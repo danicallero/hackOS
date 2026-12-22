@@ -2,9 +2,8 @@ import { domainScope, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared/events"
 import { API_URL } from "./env";
 
 /**
- * Keep browser observations aligned with the API ingestion enums (H38, #544).
- * These values are deliberately not derived from a full URL or event payload:
- * IDs, query strings, user agents and arbitrary text must never leave the tab.
+ * Mirrors the API ingestion enums (H38, #544). Never derived from a full URL or payload:
+ * IDs, query strings, user agents and free text must not leave the tab.
  */
 type RealtimeSurface = "participant-queue" | "judging" | "logistics" | "public-tv" | "content";
 
@@ -54,10 +53,7 @@ function streamUrl(streamPath: string): URL | null {
   }
 }
 
-/**
- * Map a logical realtime scope to the server's bounded metric dimensions.
- * Entry IDs and topic names are never included in a report.
- */
+/** Entry IDs and topic names are never reported. */
 export function telemetryScopeForRealtimeScope(scope: string): RealtimeTelemetryScope | null {
   if (scope === REALTIME_SCOPES.PERSONAL) return { surface: "participant-queue", topic: "user" };
   if (scope === REALTIME_SCOPES.QUEUE) return { surface: "judging", topic: "queue" };
@@ -71,12 +67,10 @@ export function telemetryScopeForRealtimeScope(scope: string): RealtimeTelemetry
   if (scope === REALTIME_SCOPES.PUBLIC_CONTENT) {
     return { surface: "content", topic: "public-content" };
   }
-  // Other domain scopes stay out until the API adds matching telemetry enums
-  // rather than being mislabeled as another surface.
+  // Unmapped until the API has matching enums, rather than mislabeled as another surface.
   return null;
 }
 
-/** Map the physical stream URL (multiplexed or public) to metric dimensions. */
 export function telemetryScopeForStream(streamPath: string): RealtimeTelemetryScope | null {
   const url = streamUrl(streamPath);
   if (!url) return null;
@@ -94,9 +88,7 @@ function scopeKey(scope: RealtimeTelemetryScope): string {
 }
 
 function reportRefetchStorm(scope: RealtimeTelemetryScope, observation: RefetchObservation): void {
-  // This endpoint is intentionally called directly. It is not a domain API
-  // read, so routing it through apiFetch would make the diagnostic request
-  // look like another refresh to any future request instrumentation (#544).
+  // Bypasses apiFetch so the diagnostic is not counted as another refresh (#544).
   let telemetryUrl: string;
   try {
     telemetryUrl = new URL(TELEMETRY_PATH, API_URL).toString();
@@ -116,16 +108,11 @@ function reportRefetchStorm(scope: RealtimeTelemetryScope, observation: RefetchO
     }),
     keepalive: true,
   }).catch(() => {
-    // Diagnostics are best effort. A telemetry outage must never affect the
-    // read-model refresh it is observing or produce a feedback request.
+    // A telemetry outage must not affect the refresh being observed or raise feedback.
   });
 }
 
-/**
- * Count actual read-model requests, not event frames. Once a scope reaches
- * the storm threshold, report one aggregate for the fixed window and suppress
- * further reports until the next window (H38, #544).
- */
+// H38, #544: counts read requests, not event frames; one report per window past the storm threshold.
 export function observeRefetch(
   scope: RealtimeTelemetryScope | null,
   trigger: RealtimeRefetchTrigger,
@@ -155,11 +142,7 @@ export function observeRefetch(
   refetchObservations.set(key, observation);
 }
 
-/**
- * Physical source accounting is local-only: the API's SSE gauge is the server
- * source of truth, while this keeps browser tests and diagnostics honest about
- * the one-EventSource-per-topic/tab invariant (H41-H42, #544).
- */
+/** Local only (the API's SSE gauge is the source of truth): checks one connection per topic per tab (H41-H42, #544). */
 export function observePhysicalSseConnection(streamPath: string, state: "opened" | "closed"): void {
   const scope = telemetryScopeForStream(streamPath);
   if (!scope) return;
@@ -177,7 +160,6 @@ export function observePhysicalSseConnection(streamPath: string, state: "opened"
   physicalConnections.set(scope.topic, current);
 }
 
-/** A narrow read-only snapshot used by focused broker tests and diagnostics. */
 export function physicalSseConnectionStats(streamPath: string): PhysicalConnectionObservation {
   const scope = telemetryScopeForStream(streamPath);
   const current = scope ? physicalConnections.get(scope.topic) : undefined;

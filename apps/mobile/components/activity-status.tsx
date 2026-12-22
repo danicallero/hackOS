@@ -13,7 +13,7 @@ import { noTextShadow } from "@/theme/android-header";
 const DOT = space.sm;
 const TABULAR = { fontVariant: ["tabular-nums" as const] };
 
-/** H45: the countdown before an activity, or that it is on and how long it has left. */
+/** H45. */
 export function ActivityStatus({
   label,
   time,

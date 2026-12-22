@@ -1,28 +1,18 @@
 "use client";
 
-// The directories behind the application autocompletes (H12). There is no admin
-// GET: they are listed through the public search endpoint and curated here.
+// H12: there is no admin GET; entries are listed through the public search endpoint.
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
-import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
+import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -36,7 +26,6 @@ import { libraryRowActions } from "./library-row-actions";
 import { LibraryTable, libraryNameColumn } from "./library-table";
 import { LibraryToolbar } from "./library-toolbar";
 
-const FORM_ID = "directory-entry-form";
 const NAME_MAX_LENGTH = 200;
 const schema = z.object({ name: z.string().trim().min(1, "Required").max(NAME_MAX_LENGTH) });
 type Values = z.infer<typeof schema>;
@@ -66,6 +55,8 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     "couldNotLoadDirectory",
   );
   const entries = data ?? [];
+  // H55: the search runs on the server, so a renamed row is held by hand.
+  const held = useHeldList(entries, (entry) => entry.id, { scope: query });
   const [creating, setCreating] = useState(false);
   const form = useForm<Values>({
     mode: "onBlur",
@@ -73,7 +64,11 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     resolver: zodResolver(schema),
     defaultValues: { name: "" },
   });
-  const merge = useDirectoryMerge(definition, () => load());
+  function drop(id: number) {
+    held.release(id);
+    load();
+  }
+  const merge = useDirectoryMerge(definition, drop);
   const removal = useLibraryDelete<DirectoryEntry>({
     path,
     title: t(copy.deleteTitle),
@@ -86,7 +81,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       (error.details as { reason?: string } | undefined)?.reason === inUse.reason
         ? t(inUse.message)
         : apiErrorText(error, t, t(copy.couldNotDelete)),
-    onDeleted: () => load(),
+    onDeleted: drop,
   });
 
   function openCreate() {
@@ -100,6 +95,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       resourceKey,
       entries.map((entry) => (entry.id === row.id ? { ...entry, name } : entry)),
     );
+    held.hold({ ...row, name });
   }
 
   async function create(values: Values) {
@@ -129,66 +125,67 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         search={search}
         onSearchChange={setSearch}
         searchLabel={t(copy.search)}
-        count={entries.length}
+        count={held.items.length}
         add={{ label: t(copy.add), onClick: openCreate }}
       />
 
-      <LibraryTable
-        columns={columns}
-        entries={entries}
-        getName={(row) => row.name}
-        loading={loading}
-        search={search}
-        onClearSearch={() => setSearch("")}
-        error={loadError}
-        onRetry={() => load()}
-        emptyTitle={t(copy.empty)}
-        rowActions={(row) =>
-          libraryRowActions(t, {
-            merge: { label: t(copy.merge), onSelect: () => merge.open(row) },
-            onDelete: () => removal.request(row),
-          })
-        }
-      />
-
-      <SidePanelEditor
-        open={creating}
-        onOpenChange={setCreating}
-        icon={GraduationCapIcon}
-        title={t(copy.newTitle)}
-        footer={
-          <>
-            <Button type="button" variant="outline" onClick={() => setCreating(false)}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton form={FORM_ID} pending={form.formState.isSubmitting}>
-              {t(copy.add)}
-            </SubmitButton>
-          </>
-        }
-      >
-        <Form {...form}>
-          <form id={FORM_ID} onSubmit={form.handleSubmit(create)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("name")}</FormLabel>
-                  <FormControl>
-                    <Input
-                      maxLength={NAME_MAX_LENGTH}
-                      placeholder={namePlaceholder && t(namePlaceholder)}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-          </form>
-        </Form>
-      </SidePanelEditor>
+      <Form {...form}>
+        <LibraryTable
+          columns={columns}
+          entries={held.items}
+          getName={(row) => row.name}
+          loading={loading}
+          search={search}
+          onClearSearch={() => setSearch("")}
+          error={loadError}
+          errorTitle={t("couldNotLoadDirectory")}
+          onRetry={() => load()}
+          emptyTitle={t(copy.empty)}
+          appendRow={
+            creating ? (
+              <TableDraftRow
+                onSave={() => void form.handleSubmit(create)()}
+                onCancel={() => setCreating(false)}
+                saving={form.formState.isSubmitting}
+              >
+                <TableDraftCell>
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            aria-label={t("name")}
+                            autoFocus
+                            maxLength={NAME_MAX_LENGTH}
+                            placeholder={namePlaceholder && t(namePlaceholder)}
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </TableDraftCell>
+              </TableDraftRow>
+            ) : (
+              <TableAddRow
+                label={t(copy.add)}
+                colSpan={2}
+                empty={held.items.length === 0}
+                onClick={openCreate}
+              />
+            )
+          }
+          rowActions={(row) =>
+            libraryRowActions(t, {
+              merge: { label: t(copy.merge), onSelect: () => merge.open(row) },
+              onDelete: () => removal.request(row),
+            })
+          }
+        />
+      </Form>
 
       {removal.dialog}
       {merge.dialog}

@@ -1,5 +1,6 @@
 import { isMaintenanceError, maintenancePhaseOf } from "@hackos/shared/maintenance";
 import { REQUEST_TIMEOUT_MS, withRequestTimeout } from "@hackos/shared/request-timeout";
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { authClient } from "./auth-client";
 import { clientHeaders } from "./client-build";
 import { editionHeaders } from "./edition";
@@ -21,17 +22,13 @@ export class ApiError extends Error {
 }
 
 /**
- * A device clock running ahead of the server's causes otherwise-valid
- * offline scans (H25) to be rejected as "in the future" — see
- * apps/api/src/lib/clock.ts CLOCK_SKEW_TOLERANCE_MS. Every response carries
- * a standard `Date` header, so we track the observed skew here without a
- * dedicated time endpoint.
+ * H25: a device clock ahead of the server's gets offline scans rejected as future
+ * (apps/api/src/lib/clock.ts). The skew is read from each response's `Date` header.
  */
 export const CLOCK_SKEW_TOLERANCE_MS = 60_000;
 
 let clockSkewMs: number | null = null;
 
-/** Capture the current mobile session without making callers import Better Auth internals. */
 export function getCurrentSessionCookie(): string {
   return authClient.getCookie();
 }
@@ -64,11 +61,8 @@ export type ApiFetchInit = RequestInit & {
 };
 
 /**
- * Thin wrapper around the Better Auth client's underlying fetch
- * (`authClient.$fetch`, powered by better-fetch) so every authenticated call
- * to the hackOS API — not just the /api/auth/* endpoints Better Auth itself
- * exposes — carries the session Cookie header `expoClient` restores from
- * `expo-secure-store`. Throws on non-2xx so callers can rely on try/catch.
+ * Goes through Better Auth's `$fetch` so every call carries the session cookie it restores from
+ * SecureStore. Throws on non-2xx.
  */
 export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T> {
   if (!path.startsWith("/") || path.startsWith("//")) {
@@ -78,11 +72,8 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
   const { sessionCookie, currentEdition, ...requestInit } = init ?? {};
   const boundSessionCookie = sessionCookie ?? getCurrentSessionCookie();
 
-  // Better Auth appends its own /api/auth base path to relative requests.
-  // Our application endpoints live alongside that mount, so give $fetch an
-  // absolute same-origin URL. The Expo fetch plugin still runs and attaches
-  // the restored session cookie and mobile-origin headers.
-  const url = `${API_URL.replace(/\/+$/, "")}${path}`;
+  // `$fetch` resolves relative paths under /api/auth, so pass an absolute URL.
+  const url = `${withoutTrailingSlashes(API_URL)}${path}`;
   const method = requestInit.method?.toUpperCase() ?? "GET";
   const mutationHeaders = new Headers(requestInit.headers);
   for (const [name, value] of Object.entries(clientHeaders())) mutationHeaders.set(name, value);
@@ -104,13 +95,9 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
     method: requestInit.method as "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | undefined,
     body: requestInit.body,
     headers: Object.fromEntries(mutationHeaders.entries()),
-    // The Expo plugin's init hook runs before Better Fetch's request hooks
-    // and normally reads whichever cookie is in SecureStore at that moment.
-    // Override it at the last point before transport so an in-flight scanner
-    // replay cannot switch staff identity between account sessions.
-    // Capture the cookie when the operation starts. Better Auth may otherwise
-    // read SecureStore again after a logout/login race and authenticate an
-    // in-flight response as the next account.
+    // The Expo plugin reads SecureStore in its init hook, so after a logout/login race an in-flight
+    // request (a scanner replay) would go out as the next account. Override the captured cookie
+    // last.
     onRequest: boundSessionCookie
       ? ({ headers }) => {
           headers.set("cookie", boundSessionCookie);

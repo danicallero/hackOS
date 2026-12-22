@@ -1,12 +1,10 @@
 @layer components {
-  /* A whole list row that navigates (a challenge, a person, a repository).
-     The wash runs past the text so it reads as clickable while the label stays
-     aligned with the section heading; a foreground tint works on plain pages
-     and over tinted heroes alike. */
+  /* The wash runs past the text while the label stays aligned with the section heading;
+     a foreground tint works on plain pages and tinted heroes alike. */
   .row-link {
     margin-inline: -0.625rem;
     padding-inline: 0.625rem;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-control);
     cursor: pointer;
     transition: background-color var(--button-feedback-duration) ease-out;
   }
@@ -84,7 +82,7 @@
     --button-foreground: var(--primary-foreground);
     --button-hover: var(--button-primary-hover);
     --button-pressed: var(--button-primary-pressed);
-    @apply shadow-xs;
+    @apply shadow-floating;
   }
 
   .button-secondary {
@@ -115,7 +113,7 @@
     text-underline-offset: 4px;
   }
 
-  /* Hover belongs only to devices with a cursor, including cursor-equipped tablets. */
+  /* Includes cursor-equipped tablets. */
   @media (hover: hover) and (pointer: fine) {
     .button:not(:disabled, [aria-disabled="true"]):hover {
       background-color: var(--button-hover);
@@ -128,9 +126,15 @@
     .button-link:not(:disabled, [aria-disabled="true"]):hover {
       text-decoration-color: currentColor;
     }
+
+    /* InlineConfirm: a button that appeared under a resting pointer waits for it to move. */
+    .button[data-hover-armed="false"]:hover {
+      background-color: var(--button-background);
+      border-color: var(--button-border);
+    }
   }
 
-  /* The public specimen uses these attributes to display states side by side. */
+  /* For the design-system specimen. */
   .button[data-preview-state="hover"] {
     background-color: var(--button-hover);
   }
@@ -157,6 +161,7 @@
 
   /* A solid, offset perimeter stays visible beside filled and outlined controls. */
   .button:focus-visible,
+  .button[data-focus-visible]:focus,
   .button[data-preview-state="focus"] {
     outline: 2px solid var(--ring);
     outline-offset: 3px;

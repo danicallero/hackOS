@@ -38,7 +38,7 @@ vi.mock("@/lib/i18n", async (original) => ({
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ me: mocks.me, can: () => false }),
 }));
-vi.mock("@/app/(app)/enterprises/[id]/company-data", () => ({
+vi.mock("@/components/sponsors/company-data", () => ({
   useCompanyPending: () => ({ items: mocks.companyItems }),
 }));
 vi.mock("@/hooks/use-now", () => ({ useNow: () => Date.parse("2027-02-20T12:00:00Z") }));
@@ -54,7 +54,7 @@ vi.mock("@/hooks/use-server-resource", () => ({
   useServerResource: (key: readonly unknown[], _fetch: unknown, options?: { enabled?: boolean }) =>
     read(mocks.resources, key, options?.enabled),
 }));
-vi.mock("@/app/(public)/public-page", () => ({ PublicPage: () => <p>event information</p> }));
+vi.mock("@/components/public/public-page", () => ({ PublicPage: () => <p>event information</p> }));
 
 import { MY_PROJECTS_KEY } from "@/lib/native-projects";
 import { PUBLIC_APPLICATIONS_KEY, PUBLIC_EVENT_KEY } from "@/lib/public-content";
@@ -124,6 +124,29 @@ afterEach(() => {
 });
 
 describe("Home (H12, H15, H20, H38, H47)", () => {
+  it("lists the queues the team waits in, not the call that already leads the page (H38)", async () => {
+    const entry = (entryId: number, status: string, position: number | null) => ({
+      entryId,
+      repoId: 3,
+      repoName: "SafeWalk",
+      challengeTitle: `Reto ${entryId}`,
+      status,
+      position,
+      etaMinutes: position && position * 10,
+      room: null,
+      rooms: [{ id: 1, name: "Aula 1", location: null }],
+    });
+    mocks.live["my-queue"] = {
+      data: [entry(1, "waiting", 4), entry(2, "called", null), entry(3, "completed", null)],
+    };
+    await render();
+    expect(container.textContent).toContain("4 queuePositionLabel");
+    expect(container.textContent).toContain("queueEtaLine(queueEtaMinutes(40))");
+    expect(container.textContent).toContain("queuePresentInOne(Aula 1)");
+    expect(container.textContent).not.toMatch(/Reto [23]/);
+    expect(links().map(([, href]) => href)).toEqual(["/my-project/3"]);
+  });
+
   it("shows only the event information when nothing is pending", async () => {
     await render();
     expect(container.textContent).toBe("event information");
@@ -155,6 +178,28 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     expect(container.textContent).toContain("youreInConfirmTitle");
     expect(container.textContent).toContain("deadlineLabel(");
     expect(links()).toEqual([["confirmPlace", "/my-applications/1"]]);
+  });
+
+  it("points to the unanswered RSVPs until none can be answered (H59)", async () => {
+    const rsvp = (activityId: number, name: string, answer: string | null = null) => ({
+      activityId,
+      name,
+      answer,
+      locked: false,
+      closesAt: "2027-02-25T20:00:00Z",
+    });
+    mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno")] } };
+    await render();
+    expect(container.textContent).toContain("homeRsvpsPending(2)");
+    expect(links()).toEqual([["homeRsvpAnswer", "/settings/profile?tab=attendance"]]);
+
+    mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno", "no")] } };
+    await render();
+    expect(container.textContent).toContain("homeRsvpPending(Cena)");
+
+    mocks.resources.me = { data: { items: [rsvp(1, "Cena", "yes")] } };
+    await render();
+    expect(container.textContent).toBe("event information");
   });
 
   it("sends a new account straight to the only open form", async () => {

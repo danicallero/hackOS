@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 
-/** Kept for shared links: accreditation, presence and certificates are People views (H22-H24). */
+/** Kept for shared links (H22-H24). */
 const VIEW_FOR_TAB: Record<string, string> = {
   overview: "presence",
   people: "accreditation",
-  hours: "presence",
+  hours: "hours",
   certificates: "certificates",
 };
 

@@ -71,10 +71,12 @@ import { showFailure } from "@/lib/show-failure";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { colors, radius, type } from "@/theme";
+import { fixedTitle } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -99,20 +101,8 @@ const JSON_HEADERS = () => ({
 });
 
 /**
- * Event diary (#935), in two segments:
- * - People: those this attendee scanned, searched locally (cards never carry
- *   an email). There is no directory to browse: a person gets in only by a
- *   badge scan. The star only marks a saved person; only "Remove from diary"
- *   removes one.
- * - Companies: a sticker album of the sponsor stands to collect.
- * The screen uses the platform header, laid out like Activities: on iOS 26
- * the native bar with the title as a leading item, the native search and the
- * favorites filter as a native toolbar button; elsewhere
- * `LegacyScreenHeader`. Search and
- * the filter apply to People only. Scanning is the shared `BadgeLinkActions`
- * pill in the content (R008: NFC direct where supported, QR and manual code
- * in its menu). Cards come live from the API and are never cached on the
- * device, so a profile hidden later disappears here.
+ * #935, R008. A person gets in only by a badge scan. Cards are never cached on the device, so a
+ * profile hidden later disappears here.
  */
 export function DiaryScreen() {
   const colorScheme = useColorScheme();
@@ -121,8 +111,6 @@ export function DiaryScreen() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  // iOS 26 gets the native large-title header with its own search bar;
-  // Android and earlier iOS keep the shared hand-rolled header.
   const glassAvailable = isRealLiquidGlassAvailable();
   const androidTopInset = useAndroidTopInset();
   const legacyTopInset = process.env.EXPO_OS === "ios" ? insets.top : androidTopInset;
@@ -160,7 +148,6 @@ export function DiaryScreen() {
   const [scanning, setScanning] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
   const [celebration, setCelebration] = useState<ConnectionCelebrationTarget | null>(null);
-  // The person met, held back from the list until the celebration ends.
   const metEntry = useRef<DiaryEntry | null>(null);
   const celebrations = useRef(0);
   const [companyCelebration, setCompanyCelebration] = useState<CompanyCelebrationTarget | null>(
@@ -481,17 +468,20 @@ export function DiaryScreen() {
     ready: !engagedThisVisit,
     interrupted: !focused || engaged,
   });
-  // Search and the favorites filter apply to People only, once there is
-  // anyone to search; Companies shows the header without them.
   const searchable = section === "people" && (entries?.length ?? 0) > 0;
   const activeQuery = searchable ? query : "";
   const activeFavourites = searchable && favouritesOnly;
   const searching = activeQuery.trim() !== "" || activeFavourites;
-  const visible = useMemo(
+  const matching = useMemo(
     () =>
       filterDiaryEntries(entries ?? [], { query: activeQuery, favouritesOnly: activeFavourites }),
     [entries, activeQuery, activeFavourites],
   );
+  // H55: unstarring under "favourites" keeps the person until the filter changes.
+  const { items: visible } = useHeldList(matching, (entry) => entry.id, {
+    scope: JSON.stringify([activeQuery, activeFavourites]),
+    source: entries ?? [],
+  });
   // A saved person's page opens on what the card shows (#935), from memory only.
   useEffect(() => {
     seedPeople(
@@ -546,7 +536,6 @@ export function DiaryScreen() {
 
   function selectSection(next: DiarySection) {
     setSection(next);
-    // The query belongs to People; leaving it closes the field.
     if (next !== "people") {
       setSearchOpen(false);
       setQuery("");
@@ -762,7 +751,7 @@ export function DiaryScreen() {
                 // A fixed color, not the dynamic label: iOS 26 flips a bar
                 // item's light/dark appearance with what scrolls behind it,
                 // which turned the title white over the blue scan pill.
-                color: colorScheme === "dark" ? "#ffffff" : "#000000",
+                color: fixedTitle[colorScheme === "dark" ? "dark" : "light"],
                 fontSize: (windowWidth < FULL_TITLE_MIN_WIDTH ? type.title2 : type.title).fontSize,
                 fontWeight: "700",
               }}
@@ -868,7 +857,7 @@ export function DiaryScreen() {
   );
 }
 
-/** The favorites filter (#935) in `LegacyScreenHeader`, on People only. */
+/** #935. */
 function FavouritesToggle({
   visible,
   on,
@@ -895,7 +884,6 @@ function FavouritesToggle({
   );
 }
 
-/** The wallet (badge QR) button in `LegacyScreenHeader`, beside the favorites star. */
 function WalletToggle({ onToggle }: { onToggle: () => void }) {
   const { t } = useLocale();
   return (

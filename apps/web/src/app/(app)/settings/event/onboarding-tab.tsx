@@ -1,21 +1,18 @@
 "use client";
 
-// Onboarding category: which steps the journey has, who it applies to and what
-// is required. It has its own endpoint and save scope (#R011); a step that is
-// required can never be switched off, and networking consent never required.
+// R011: a required step can never be switched off, and networking consent never required.
 
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { AnnotatedSection } from "@/components/common/settings-layout";
-import { Spinner } from "@/components/common/spinner";
-import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -28,7 +25,6 @@ import {
   toForm,
 } from "@/lib/onboarding-settings";
 import { toast } from "@/lib/toast";
-import type { Language } from "@/lib/types";
 import { ConfigForm } from "./config-form";
 
 const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
@@ -38,8 +34,6 @@ const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   staff: "onboardingKindStaff",
 };
 
-const LANGUAGES: Language[] = ["es", "gl", "en"];
-
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
   const settings = useServerResource(["event", "onboarding"], (signal) =>
@@ -48,7 +42,6 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [baseline, setBaseline] = useState<string>("");
   const [pending, setPending] = useState(false);
-  const [writing, setWriting] = useState<Language>("es");
   const stored = settings.data;
 
   useEffect(() => {
@@ -63,12 +56,18 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
 
   if (settings.error)
     return (
-      <ContextualError
-        message={apiErrorText(settings.error, t, t("couldNotLoadEventSettings"))}
+      <LoadFailure
+        title={t("couldNotLoadEventSettings")}
+        error={settings.error}
         onRetry={settings.reload}
       />
     );
-  if (!form || !stored) return <Spinner className="size-5" />;
+  if (!form || !stored)
+    return (
+      <SkeletonRegion>
+        <SkeletonRows rows={5} meta />
+      </SkeletonRegion>
+    );
 
   function patchStep(step: OnboardingStep, patch: Partial<SettingsForm["steps"][OnboardingStep]>) {
     setForm((current) => {
@@ -120,7 +119,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         return (
           <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
             <RowGroup>
-              <Row className="flex-wrap gap-x-6 gap-y-2 py-3">
+              <Row className="flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3">
                 <ToggleField
                   id={`${id}-enabled`}
                   label={t("onboardingSettingEnabled")}
@@ -143,7 +142,10 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                 />
               </Row>
               <Row>
-                <fieldset disabled={!item.enabled} className="flex flex-wrap gap-x-6 gap-y-2 py-3">
+                <fieldset
+                  disabled={!item.enabled}
+                  className="flex flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3"
+                >
                   <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
                     {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}
                   </legend>
@@ -169,34 +171,14 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
               </Row>
               {step === "welcome" && (
                 <Row>
-                  <div className="w-full space-y-1 py-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor={`${id}-message`} className="font-normal">
-                        {t("onboardingWelcomeMessage")}
-                      </Label>
-                      <WritingLanguageMenu
-                        writing={writing}
-                        onWriting={setWriting}
-                        filled={
-                          new Set(LANGUAGES.filter((lang) => form.welcomeMessage[lang].trim()))
-                        }
-                      />
-                    </div>
-                    <Textarea
+                  <div className="w-full py-2">
+                    <MultilingualInput
                       id={`${id}-message`}
-                      lang={writing}
-                      rows={3}
+                      label={t("onboardingWelcomeMessage")}
+                      textarea
                       maxLength={1000}
-                      value={form.welcomeMessage[writing]}
-                      onChange={(event) =>
-                        setForm({
-                          ...form,
-                          welcomeMessage: {
-                            ...form.welcomeMessage,
-                            [writing]: event.target.value,
-                          },
-                        })
-                      }
+                      value={form.welcomeMessage}
+                      onChange={(welcomeMessage) => setForm({ ...form, welcomeMessage })}
                     />
                   </div>
                 </Row>

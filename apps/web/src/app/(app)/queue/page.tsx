@@ -2,19 +2,22 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import type { Language } from "@hackos/shared/locale";
+import { resolveMirroredText } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { Spinner } from "@/components/common/spinner";
+import { PageState } from "@/components/common/page-state";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
+import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
-import type { SseEnvelope } from "@/hooks/use-event-source";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -24,14 +27,21 @@ import { enqueueAllChallengeQueues, getAllRoomViews, type RoomView } from "@/lib
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import type { SseEnvelope } from "@/lib/use-event-source";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
 import { queueOperationsAccess } from "./queue-access";
 import { QueuesPanel } from "./queues-panel";
 import { TeamQueueSearch } from "./team-queue-search";
 
+/** H29: events from an older server carry only the plain name. */
+const eventRoomName = (name: unknown, translations: unknown, language: Language) =>
+  typeof name === "string"
+    ? resolveMirroredText(name, translations as I18nText | null | undefined, language)
+    : null;
+
 export default function QueueOperationsPage() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { can, me } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
   const canExport = can(CAPABILITIES.JUDGING_EXPORT);
@@ -42,10 +52,8 @@ export default function QueueOperationsPage() {
     canManageSponsors: can(CAPABILITIES.SPONSORS_MANAGE),
     isSponsorRep: Boolean(me?.isSponsorRep),
   });
-  // Two projections of the same thing, as header views (docs/ui-standard.md §3):
-  // rooms working queues, and the queues themselves. A queue no room serves is
-  // only reachable from the second.
-  const { tab: requestedTab, hrefFor } = useUrlTab({
+  // A queue no room serves is only reachable from the queues view.
+  const { tab: requestedTab, navItem } = useUrlTab({
     values: canAdmin
       ? (["rooms", "queues", "configuration"] as const)
       : (["rooms", "queues"] as const),
@@ -53,10 +61,10 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  // Stored as "1"/"0" before it was JSON; either reads back truthy/falsy.
+  // Older clients stored "1"/"0".
   const [storedArrivalHints, setArrivalHints] = usePersistedState<boolean | 0 | 1>(
     "queue-ops-arrival-hints",
     false,
@@ -75,7 +83,7 @@ export default function QueueOperationsPage() {
         if (!event.data || typeof event.data !== "object") return;
         const data = event.data as Record<string, unknown>;
         const team = typeof data.teamName === "string" ? data.teamName : t("challengeFallback");
-        const room = typeof data.roomName === "string" ? data.roomName : t("noLocation");
+        const room = eventRoomName(data.roomName, data.roomNameI18n, language) ?? t("noLocation");
         toast.info(team, {
           compactTitle: t("toastTeamCalled"),
           description: t("teamShouldArriveDescription", { room }),
@@ -87,14 +95,14 @@ export default function QueueOperationsPage() {
         return;
       const data = event.data as Record<string, unknown>;
       const team = typeof data.team_name === "string" ? data.team_name : t("challengeFallback");
-      const room = typeof data.room_name === "string" ? data.room_name : null;
-      toast.info(room ? `${team} · ${room}` : team, {
+      const room = eventRoomName(data.room_name, data.room_name_i18n, language);
+      toast.info(room ? `${team}, ${room}` : team, {
         compactTitle: t("toastNotifyEntry"),
         description: t("teamAskedToEnter"),
         duration: 5_000,
       });
     },
-    [t],
+    [t, language],
   );
 
   const roomViews = useLiveQuery<RoomView[]>(
@@ -133,21 +141,22 @@ export default function QueueOperationsPage() {
 
   if (canViewRooms && roomViews.loading) {
     return (
-      <div className="flex items-center justify-center py-20">
-        <Spinner className="size-6" />
-      </div>
+      <PageLayout width="workspace">
+        <PageHeader title={t("queueOperations")} />
+        <SkeletonRegion>
+          <SkeletonRows rows={6} meta />
+        </SkeletonRegion>
+      </PageLayout>
     );
   }
 
   if (canViewRooms && roomViews.error) {
     return (
-      <PageLayout>
-        <PageHeader title={t("queueOperations")} />
-        <EmptyState
-          title={t("couldNotLoadQueueOps")}
-          description={errorText(roomViews.error, t, t("tryAgain"))}
-        />
-      </PageLayout>
+      <PageState
+        title={t("couldNotLoadQueueOps")}
+        description={errorText(roomViews.error, t, t("tryAgain"))}
+        onRetry={() => void roomViews.refetch()}
+      />
     );
   }
 
@@ -186,25 +195,18 @@ export default function QueueOperationsPage() {
             <UnderlineNav
               label={t("queueOperations")}
               items={[
-                { value: "rooms" as const, label: t("allRoomsOverview") },
-                { value: "queues" as const, label: t("judgingQueues") },
-                ...(canAdmin
-                  ? [{ value: "configuration" as const, label: t("roomConfigurationTitle") }]
-                  : []),
-              ].map(({ value, label }) => ({
-                href: hrefFor(value),
-                label,
-                current: tab === value,
-              }))}
+                navItem("rooms", t("allRoomsOverview")),
+                navItem("queues", t("judgingQueues")),
+                ...(canAdmin ? [navItem("configuration", t("roomConfigurationTitle"))] : []),
+              ]}
             />
           )
         }
-        mobileAction={isMobile && roomCreateHost}
         primaryAction={
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
           ) : (
-            !isMobile && roomCreateHost
+            roomCreateHost
           )
         }
         secondaryActions={
@@ -222,16 +224,16 @@ export default function QueueOperationsPage() {
       {canViewRooms &&
         tab === "rooms" &&
         (rooms.length === 0 ? (
-          <EmptyState title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
+          <EmptyState art="list" title={t("noRoomsYet")} description={t("noRoomsYetDescription")} />
         ) : (
           <QueueOperatorConsole
             rooms={rooms}
             canOperate={can(CAPABILITIES.QUEUE_OPERATE) || canAdmin}
             connected={roomViews.connected}
+            hasConnected={roomViews.hasConnected}
             above={searchPanel}
             toolbar={
               <>
-                {/* A preference of this console, so it sits with its figures, not with the page's actions. */}
                 <label
                   className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
                   htmlFor="arrival-hints"
@@ -253,7 +255,6 @@ export default function QueueOperationsPage() {
           />
         ))}
       {tab === "queues" && (
-        // docs/ui-standard.md §1, T1s: a short grouped list sits at reading width.
         <div className="max-w-(--page-width-reading)">
           <QueuesPanel />
         </div>

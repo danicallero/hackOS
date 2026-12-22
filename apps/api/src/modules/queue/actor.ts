@@ -1,5 +1,5 @@
 import type { FastifyRequest } from "fastify";
-import { UnauthorizedError } from "../../lib/errors.js";
+import { UnauthorizedError } from "../../runtime/errors.js";
 
 export function actor(userId: number | null): number {
   if (userId == null) throw new UnauthorizedError();

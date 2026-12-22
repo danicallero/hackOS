@@ -13,17 +13,14 @@ const TEXT_WIDTH = 700;
 const LOCKUP_HEIGHT = 80;
 const { lockup, mark: brandMark } = BRAND_SHARE;
 const LOCKUP_WIDTH = Math.round((LOCKUP_HEIGHT * lockup.width) / lockup.height);
-/**
- * The large mark enters from the right at full height, so its top and bottom
- * strokes run along the card's edges, until half of its lighthouse shows.
- */
+/** The mark enters from the right at full height until half its lighthouse shows. */
 const WATERMARK_WIDTH = Math.round((HEIGHT * brandMark.width) / brandMark.height);
 const WATERMARK_LEFT = Math.round(WIDTH - WATERMARK_WIDTH * brandMark.towerAxis);
 
 /** Statically rooted in public/, so the build does not trace the whole project. */
 const publicFile = (file: string) => readFile(path.join(process.cwd(), "public", file));
 
-/** The edition palette, from the one file a deployment restyles (docs/DESIGN.md § Branding). */
+/** docs/design-web.md § Branding: one file restyles a deployment. */
 async function palette() {
   const css = await readFile(path.join(process.cwd(), "src/styles/theme.css"), "utf8");
   const token = (name: string) => {
@@ -34,13 +31,11 @@ async function palette() {
   return { ink: token("ink"), sky: token("blue"), paper: token("cream") };
 }
 
-/** Brand SVGs recolored from the palette, as the web does (components/common/brand.tsx). */
 async function tinted(file: string, color: string) {
   const svg = String(await publicFile(file)).replace(/fill:\s*#[0-9a-fA-F]+/g, `fill:${color}`);
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
 
-/** Sizes are picked by length so long names stay whole and short ones fill the card. */
 function headlineSize(headline: string): number {
   if (headline.length <= 14) return 112;
   return headline.length <= 32 ? 88 : 64;
@@ -121,7 +116,7 @@ function Card({
   );
 }
 
-/** Link preview image. `to` is a destination of lib/share-destination; `v` only busts caches. */
+/** `v` only busts caches. */
 export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const lang = query.get("lang");

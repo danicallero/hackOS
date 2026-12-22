@@ -4,29 +4,21 @@ import { auditMany } from "../../lib/audit.js";
 
 import { isScopedEditionClosed } from "../../lib/edition.js";
 
-import { lockRoleGraph } from "../identity/role-authority.js";
+import { lockRoleGraph } from "../access/role-authority.js";
 
-import { reconcileTicketAccessMany } from "../logistics/tickets.js";
+import { reconcileTicketAccessMany } from "../wallet/tickets.js";
 
 import { pushTicketVoid, revokeApplicationGrantedRolesMany } from "./internal.js";
 
 import type { ResponseRow } from "./types.js";
 
-// ── expirer (plan/07 §5.2) ────────────────────────────────────────────────────
-
-/**
- * Mark accepted responses whose confirmation window has elapsed as expired,
- * one audit row each. Directly invokable so tests don't wait on BullMQ repeat
- * timing.
- */
+/** plan/07 §5.2: exported so tests do not wait on BullMQ repeat timing. */
 export async function expireDueConfirmations(): Promise<{ expired: number }> {
   const voided: { userId: number; passIds: number[] }[] = [];
   const result = await withTransaction(async (client) => {
     // Workers ignore a closed edition and only touch the current one.
     if (await isScopedEditionClosed(client)) return { expired: 0 };
-    // Resolve candidates without locking responses, then acquire each owner
-    // first. Removal uses user -> application_response ordering; expiring a
-    // response must follow that order too or it can race the scrub.
+    // Removal locks the user before its application_response; the same order here avoids racing the scrub.
     const { rows: candidates } = await client.query<{ id: number; user_id: number }>(
       `SELECT r.id, r.user_id FROM application_responses r
        JOIN applications a ON a.id = r.application_id

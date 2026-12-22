@@ -10,10 +10,7 @@ import {
   truncateAll,
 } from "./helpers.js";
 
-/**
- * Phase 0 smoke suite: infra reachable, schema applied, and the three core
- * contracts (capabilities H8, audit H53, idempotency) actually work.
- */
+/** H8, H53 */
 
 let app: App;
 
@@ -168,9 +165,6 @@ describe("foundation", () => {
     );
 
     const userId = await createUser();
-    // One assigned role leaves accredit:scan at the implicit INHERIT
-    // default; the other ALLOWs it — resolution must fall through to it
-    // regardless of relative position (no DENY exists to short-circuit).
     const inheriting = await createRole([]);
     const granting = await createRole([CAPABILITIES.ACCREDIT_SCAN]);
     await assignRole(userId, inheriting);
@@ -277,9 +271,7 @@ describe("foundation", () => {
     });
     expect(mismatch.statusCode).toBe(409);
 
-    // #994: the oldest scan the mobile queue still replays (plus half of the
-    // clock-drift margin) survives the purge and still returns the stored
-    // response; once past retention the key is gone and the request re-executes.
+    // #994: covers the oldest scan the mobile queue still replays plus half the clock-drift margin.
     const { pool } = await import("../src/db/pool.js");
     const { purgeExpiredIdempotencyKeys } = await import("../src/lib/idempotency.js");
     const { IDEMPOTENCY_RETENTION_DAYS, SCANNER_REPLAY_MAX_AGE_DAYS } = await import(

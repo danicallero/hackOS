@@ -21,10 +21,7 @@ export const LIVE_ACTIVITY_KINDS = {
 
 export type LiveActivityKind = (typeof LIVE_ACTIVITY_KINDS)[keyof typeof LIVE_ACTIVITY_KINDS];
 
-/**
- * `createLiveActivity` names on iOS. APNs `content-state.name` must match
- * them exactly or the activity silently never updates.
- */
+/** APNs `content-state.name` must match these exactly or the activity silently never updates. */
 export const LIVE_ACTIVITY_WIDGET_NAMES: Record<LiveActivityKind, string> = {
   queue: "QueueActivity",
   activity: "StaffActivity",
@@ -33,10 +30,7 @@ export const LIVE_ACTIVITY_WIDGET_NAMES: Record<LiveActivityKind, string> = {
   accreditation: "AccreditationActivity",
 };
 
-/**
- * Kinds organizers configure (`GET/PUT /api/live-activities/settings`), in
- * their default priority order. Same ids as `LiveActivityKind`.
- */
+/** Order is the default priority. */
 export const LIVE_ACTIVITY_CONFIG_KINDS = [
   "activity",
   "queue",
@@ -154,17 +148,13 @@ export const LIVE_ACTIVITY_PROPS_VERSION = 1;
 export type QueueLivePhase = "waiting" | "called" | "in_room";
 
 export interface QueueLiveLabels {
-  /** "Position" */
   position: string;
-  /** "Wait" */
   wait: string;
   /** "Go to" — prefixes the room once called. */
   goTo: string;
-  /** "In room" */
   inRoom: string;
   /** "+{count} more queues" with `{count}` already substituted, or null. */
   moreQueues: string | null;
-  /** Minutes unit, e.g. "min". */
   minutes: string;
   /** "Called" — labels the time elapsed since the call. Optional: added after v1 shipped. */
   called?: string;
@@ -349,11 +339,8 @@ export function nextCountdownBoundary(target: string | Date, now: Date | number)
 }
 
 export interface ActivityLiveLabels {
-  /** "Starts in" */
   startsIn: string;
-  /** "Scanned" */
   scanned: string;
-  /** "Scan" — the single action. */
   scan: string;
   /** "Ends in" — labels the live countdown to the end. Optional: added after v1 shipped. */
   endsIn?: string;
@@ -407,9 +394,7 @@ export interface ActivityLiveProps {
   updatedAt: string;
 }
 
-// ── Attendee activity (H59, #966) ─────────────────────────────────────────
-
-/** Subject of the attendee Live Activity for a schedule item. */
+/** H59, #966 */
 export function attendeeActivityLiveActivitySubject(scheduleId: number): string {
   return `schedule:${scheduleId}`;
 }
@@ -439,7 +424,7 @@ export interface AttendeeActivityLiveLabels {
 export interface AttendeeActivityLiveProps {
   v: typeof LIVE_ACTIVITY_PROPS_VERSION;
   kind: "attendee_activity";
-  /** `upcoming` before `startsAt` (countdown), `live` until `endsAt` ("Now · ends in"). */
+  /** Before `startsAt` / until `endsAt`. */
   phase: AttendeeActivityLivePhase;
   scheduleId: number;
   /** Localized title (requested language, English, then the authored title). */
@@ -483,11 +468,9 @@ export const DEADLINE_LIVE_ACTIVITY_SUBJECT = "deadline";
 export type DeadlineLivePhase = "open" | "closing" | "submitted";
 
 export interface DeadlineLiveLabels {
-  /** "Submissions close" — the title. */
   title: string;
   /** "Closes in" — labels the countdown. */
   closesIn: string;
-  /** "Submitted" — the done state. */
   submitted: string;
   /** "Not submitted" — shown in `closing`. */
   notSubmitted: string;
@@ -536,13 +519,11 @@ export const ACCREDITATION_LIVE_ACTIVITY_SUBJECT = "accreditation";
 export interface AccreditationLiveLabels {
   /** "Accreditation" — the title. */
   title: string;
-  /** "Accredited" — labels `accredited` / `eligible`. */
   accredited: string;
   /** "Inside" — labels the presence estimate. */
   inside: string;
   /** "Last 10 min" — labels `recentArrivals`. */
   lastTenMinutes: string;
-  /** "Scan" — the single action. */
   scan: string;
 }
 
@@ -577,11 +558,8 @@ export type LiveActivityProps =
   | AccreditationLiveProps;
 
 /**
- * Notification push categories that announce a change a Live Activity shows:
- * the participant's queue (H29 call and pre-call) and schedule reminders
- * (`schedule:<id>`, H59). The API marks their iOS pushes `content-available`
- * and the app refreshes its Live Activities when one arrives, in case the
- * activity's own APNs update is late.
+ * The API marks these iOS pushes `content-available` so the app refreshes its Live
+ * Activities in case the activity's own APNs update is late (H29, H59).
  */
 export function isLiveActivityPushCategory(category: unknown): boolean {
   return typeof category === "string" && (category === "queue" || category.startsWith("schedule:"));
@@ -659,7 +637,6 @@ export interface AndroidLiveUpdateMessage {
     event: "start" | "update" | "end";
     kind: LiveActivityKind;
     subject: string;
-    /** Absent on `end`. */
     props?: LiveActivityProps;
     /** Device rank (0 = most important), for the notification sort key; absent on `end`. */
     rank?: number;

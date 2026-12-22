@@ -41,10 +41,6 @@ const prominentChip = {
   paddingVertical: 6,
 } as const;
 
-/**
- * Everything that opens from a profile's identity (the reader's own actions, CV, networks) as one
- * row of equal round buttons under the name.
- */
 export function IdentityButtons({
   links,
   cv,
@@ -53,9 +49,9 @@ export function IdentityButtons({
 }: {
   links: DirectoryEntry["socials"];
   cv?: { busy: boolean; onPress: () => void };
-  /** Bare glyphs from the leading edge, without round fills: a person's page (#935). */
+  /** #935 */
   bare?: boolean;
-  /** The reader's own actions on this person, anchored at the row's end (#935). */
+  /** #935 */
   trailing?: ReactNode;
 }) {
   const { t } = useLocale();
@@ -87,7 +83,6 @@ export function IdentityButtons({
       <View
         style={{ alignItems: "center", alignSelf: "stretch", flexDirection: "row", gap: space.sm }}
       >
-        {/* The glyphs' own 44pt targets pad them: the first one starts at the text's edge. */}
         <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", marginLeft: -11 }}>
           {items}
         </View>
@@ -118,7 +113,6 @@ function CvGlyph({ color }: { color: ColorValue }) {
   );
 }
 
-/** A bare glyph button of a person's row: a network, the CV, or the reader's favourite or note. */
 export function BareAction({
   role = "button",
   label,
@@ -154,7 +148,6 @@ export function BareAction({
   );
 }
 
-/** A round control of a content page's header: networks, CV, favourite, note. */
 export function RoundAction({
   role = "button",
   label,
@@ -192,7 +185,6 @@ export function RoundAction({
   );
 }
 
-/** Short facts as small tags inside one card; one that opens something is pressable. */
 export function Chips({
   title,
   items,
@@ -290,7 +282,6 @@ export function Chips({
   );
 }
 
-/** A named thing inside a titled section that opens its own page. */
 export function EntryRow({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <PressableFeedback
@@ -318,7 +309,6 @@ export function EntryRow({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
-/** Projects, each followed by the challenges it is in. */
 export function ProjectList({
   title,
   projects,

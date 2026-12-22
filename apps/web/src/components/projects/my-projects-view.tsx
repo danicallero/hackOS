@@ -6,11 +6,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,8 +64,7 @@ export function MyProjectsView() {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
-  const error =
-    actionError ?? (loadError ? apiErrorText(loadError, t, t("couldNotLoadProject")) : null);
+  // Direct visits only: the navigation already opens the gallery for pure applicants.
   useEffect(() => {
     if (isPureApplicant) router.replace("/gallery");
   }, [isPureApplicant, router]);
@@ -114,16 +114,15 @@ export function MyProjectsView() {
           ) : undefined
         }
       />
-      {error && (
-        <ContextualError
-          message={error}
-          onRetry={() => {
-            setActionError(null);
-            reload();
-          }}
-        />
+      {actionError && <ContextualError message={actionError} />}
+      {!projects && loadError != null && (
+        <LoadFailure title={t("couldNotLoadProjects")} error={loadError} onRetry={reload} />
       )}
-      {!projects && !error && <Spinner />}
+      {!projects && !loadError && (
+        <SkeletonRegion>
+          <SkeletonRows rows={2} meta />
+        </SkeletonRegion>
+      )}
       {invites.length > 0 && (
         <PageSection prominent title={t("pendingInvitesTitle")}>
           <ul className="divide-y divide-border/60">
@@ -151,7 +150,11 @@ export function MyProjectsView() {
         </PageSection>
       )}
       {projects?.length === 0 && (
-        <EmptyState title={t("myProjectsEmptyTitle")} description={creationHold || undefined} />
+        <EmptyState
+          art="folder"
+          title={t("myProjectsEmptyTitle")}
+          description={creationHold || undefined}
+        />
       )}
       {projects && projects.length > 0 && (
         <div className="space-y-2">
@@ -186,7 +189,7 @@ export function MyProjectsView() {
             disabled={busy}
           />
         </form>
-        {error && <ContextualError message={error} />}
+        {actionError && <ContextualError message={actionError} />}
       </SidePanelEditor>
     </PageLayout>
   );

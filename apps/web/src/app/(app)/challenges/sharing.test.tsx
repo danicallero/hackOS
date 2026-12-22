@@ -1,10 +1,8 @@
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -18,6 +16,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 const session = vi.hoisted(() => ({ rep: true, manager: false }));
 const push = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn() }),
   usePathname: () => "/challenges",
@@ -36,21 +35,9 @@ vi.mock("@/lib/session", () => ({
   useCan: () => session.manager,
 }));
 vi.mock("@/hooks/use-editions", () => ({ useViewedEditionKey: () => null }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/api", () => ({
-  ApiError: class ApiError extends Error {
-    constructor(
-      public status: number,
-      public code: string,
-      message: string,
-    ) {
-      super(message);
-    }
-  },
-  isNotFoundError: (err: unknown) => (err as { status?: number })?.status === 404,
-  api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn() },
-}));
+vi.mock("@/lib/api", () => import("@/test/api-mock"));
 
 import { PageHeader } from "@/components/common/page-header";
 import { ApiError, api } from "@/lib/api";
@@ -98,8 +85,7 @@ const sheet = (
 );
 const requested = () => vi.mocked(api.get).mock.calls.map(([path]) => path);
 
-let root: Root;
-let container: HTMLDivElement;
+const dom = setupReactRoot();
 beforeEach(() => {
   vi.resetAllMocks();
   window.matchMedia = vi.fn().mockReturnValue({
@@ -110,27 +96,19 @@ beforeEach(() => {
   resetServerStateForTests();
   session.rep = true;
   session.manager = false;
-  container = document.createElement("div");
-  // The desktop table, not the phone list.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
-  document.body.append(container);
-  root = createRoot(container);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
 });
 
 async function render(node: React.ReactNode) {
   await act(async () => {
-    root.render(node);
+    dom.root.render(node);
   });
 }
 
 const buttons = () => [...document.querySelectorAll("button")];
 const labelled = (text: string) => buttons().find((button) => button.textContent === text);
 function opener(title: string) {
-  const row = [...container.querySelectorAll("tbody tr")].find((tr) =>
+  const row = [...dom.container.querySelectorAll("tbody tr")].find((tr) =>
     tr.textContent?.includes(title),
   )!;
   return row.querySelector<HTMLElement>("td:first-child a, td:first-child button")!;
@@ -140,14 +118,14 @@ describe("cross-company challenges (H71)", () => {
   it("lists prize names and, once shared, other companies' challenges read-only", async () => {
     respond(true);
     await render(sheet);
-    expect(container.textContent).toContain("Laptop, Keyboard");
-    expect(container.textContent).toContain("Rival challenge");
-    expect(container.textContent).toContain("Drone");
-    expect(container.textContent).toContain("Bring a charger");
-    expect(container.querySelector('a[href="/challenges/1"]')).not.toBeNull();
-    expect(container.querySelector('a[href="/challenges/2"]')).toBeNull();
-    expect(container.querySelector('[aria-label="sponsorPageSettings"]')).toBeNull();
-    expect(container.querySelector('[role="checkbox"]')).toBeNull();
+    expect(dom.container.textContent).toContain("Laptop, Keyboard");
+    expect(dom.container.textContent).toContain("Rival challenge");
+    expect(dom.container.textContent).toContain("Drone");
+    expect(dom.container.textContent).toContain("Bring a charger");
+    expect(dom.container.querySelector('a[href="/challenges/1"]')).not.toBeNull();
+    expect(dom.container.querySelector('a[href="/challenges/2"]')).toBeNull();
+    expect(dom.container.querySelector('[aria-label="sponsorPageSettings"]')).toBeNull();
+    expect(dom.container.querySelector('[role="checkbox"]')).toBeNull();
     expect(labelled("newChallenge")).toBeUndefined();
   });
 
@@ -161,7 +139,9 @@ describe("cross-company challenges (H71)", () => {
       return { challenges: [mine] };
     }) as typeof api.get);
     await render(sheet);
-    const titles = [...container.querySelectorAll("tbody tr")].map((tr) => tr.textContent ?? "");
+    const titles = [...dom.container.querySelectorAll("tbody tr")].map(
+      (tr) => tr.textContent ?? "",
+    );
     const own = titles.findIndex((text) => text.includes("Own challenge"));
     const other = titles.findIndex((text) => text.includes("Rival challenge"));
     expect(own).toBeGreaterThanOrEqual(0);
@@ -191,8 +171,8 @@ describe("cross-company challenges (H71)", () => {
   it("does not ask for other companies' challenges while the page is not shared", async () => {
     respond(false);
     await render(sheet);
-    expect(container.textContent).toContain("Own challenge");
-    expect(container.textContent).not.toContain("Rival challenge");
+    expect(dom.container.textContent).toContain("Own challenge");
+    expect(dom.container.textContent).not.toContain("Rival challenge");
     expect(requested()).not.toContain("/api/sponsor-challenges");
   });
 
@@ -211,12 +191,11 @@ describe("cross-company challenges (H71)", () => {
     await render(sheet);
     const user = userEvent.setup();
     await act(async () =>
-      user.click(container.querySelector('[aria-label="sponsorPageSettings"]')!),
+      user.click(dom.container.querySelector('[aria-label="sponsorPageSettings"]')!),
     );
     const toggle = () => document.querySelector('[role="menuitemcheckbox"]')!;
     await act(async () => user.click(toggle()));
     expect(api.put).toHaveBeenCalledWith("/api/sponsor-pages/challenges", { shared: true });
-    // The menu stays open, showing the new state.
     expect(toggle().getAttribute("aria-checked")).toBe("true");
   });
 
@@ -226,7 +205,7 @@ describe("cross-company challenges (H71)", () => {
   ])("explains a %i and offers retry only when it can help", async (status, message, retry) => {
     vi.mocked(api.get).mockRejectedValue(new ApiError(status, "error", "Failed"));
     await render(sheet);
-    expect(container.textContent).toContain(message);
-    expect(container.textContent?.includes("retry")).toBe(retry);
+    expect(dom.container.textContent).toContain(message);
+    expect(dom.container.textContent?.includes("retry")).toBe(retry);
   });
 });

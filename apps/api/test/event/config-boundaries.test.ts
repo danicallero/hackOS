@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H45/H53: event settings are validated on entry and audited with their previous values. */
+/** H45/H53 */
 
 const getApp = useTestApp();
 

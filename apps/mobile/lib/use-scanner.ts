@@ -26,7 +26,6 @@ const TRANSIENT_STATUSES = [401, 403, 408, 429];
 
 export interface ScannerSyncError {
   message: string;
-  /** A genuine server rejection (e.g. conflict) rather than a transient blip. */
   conflict: boolean;
   /** The HTTP status that produced the error, when an API response did. */
   status: number | null;
@@ -74,21 +73,8 @@ function initialSnapshot(): ScannerSyncSnapshot {
 }
 
 /**
- * One `ScannerSyncStore` per signed-in staff member backs every mounted
- * screen that calls `useScannerSync()` — general/activity scanners, the
- * people directory, activities, presence management, and the sync-queue
- * screen can all be alive at once in the tab/stack navigator. Before this
- * store existed, each of those was an independent `useState` + its own 15s
- * `setInterval` + its own `AppState` listener, so N mounted screens meant N
- * concurrent `/api/scanner/snapshot` fetches and N full SQLite
- * replace-all writes every 15s instead of one. `synchronizeScanner()`
- * already dedupes *concurrent* calls for the same owner, but not
- * *successive* ones — each independent timer still kicked off its own run
- * as soon as the previous one settled.
- *
- * The store is looked up (and lazily created) by `ownerUserId`; the offline
- * queue and cached directory are already partitioned per user in SQLite
- * (scanner-db.ts), so it's keyed the same way here.
+ * One store per signed-in staff member backs every mounted `useScannerSync()`, so N mounted screens
+ * share one timer, AppState listener, snapshot fetch and replace-all write per tick.
  */
 class ScannerSyncStore {
   private readonly ownerUserId: number;
@@ -120,12 +106,16 @@ class ScannerSyncStore {
   };
 
   refreshLocal = async (): Promise<void> => {
-    const [meta, scans, errors] = await Promise.all([
-      getScannerMeta(this.ownerUserId),
-      pendingScans(this.ownerUserId),
-      syncErrorHistory(this.ownerUserId),
-    ]);
-    this.setState({ lastSync: meta.lastSync, queue: scans, errorHistory: errors });
+    try {
+      const [meta, scans, errors] = await Promise.all([
+        getScannerMeta(this.ownerUserId),
+        pendingScans(this.ownerUserId),
+        syncErrorHistory(this.ownerUserId),
+      ]);
+      this.setState({ lastSync: meta.lastSync, queue: scans, errorHistory: errors });
+    } catch (cause) {
+      if (this.state.localError === null) this.setState({ localError: asLocalError(cause) });
+    }
   };
 
   sync = async (): Promise<ScannerSnapshot | undefined> => {
@@ -160,11 +150,8 @@ class ScannerSyncStore {
         },
       });
     } finally {
-      // Keep local queue metadata best-effort too. A locked/corrupt backup
-      // must not keep a successful server sync in the loading state.
-      void this.refreshLocal().catch((cause) => {
-        if (this.state.localError === null) this.setState({ localError: asLocalError(cause) });
-      });
+      // A locked or corrupt backup must not keep a successful server sync loading.
+      void this.refreshLocal();
       this.setState({ clockSkewMs: getClockSkewMs(), syncing: false });
     }
   };
@@ -174,7 +161,6 @@ class ScannerSyncStore {
     await this.sync();
   };
 
-  /** Retries just the one scan the operator picked, rather than every failed entry in the queue. */
   retryOne = async (id: string): Promise<void> => {
     await retryScan(id, this.ownerUserId);
     await this.sync();
@@ -192,7 +178,6 @@ class ScannerSyncStore {
     await this.refreshLocal();
   };
 
-  /** Called once by each mounted `useScannerSync()` consumer; returns its release function. */
   acquire(): () => void {
     this.refCount += 1;
     if (this.refCount === 1) this.start();
@@ -219,9 +204,7 @@ class ScannerSyncStore {
   private start() {
     // Do not let a broken local backup prevent the first online snapshot.
     // `sync` fetches the server directory and publishes it independently.
-    void this.refreshLocal().catch((cause) => {
-      this.setState({ localError: asLocalError(cause) });
-    });
+    void this.refreshLocal();
     void this.sync().catch(() => undefined);
     this.intervalHandle = setInterval(() => {
       // Pausing auto-retry only skips the network attempt — local state
@@ -263,15 +246,8 @@ const noSubscribe = () => () => {};
 const getEmptySnapshot = () => EMPTY_SNAPSHOT;
 
 /**
- * Every read/replay here is scoped to the currently signed-in staff member
- * (`me.id`) — the offline scan queue is encrypted and partitioned per user
- * (scanner-db.ts), so this hook only ever sees this operator's own pending
- * scans, never a predecessor's still-unsynced work on a shared device.
- *
- * Multiple screens mounted at once for the same operator share a single
- * `ScannerSyncStore` (one 15s timer, one `AppState` listener, one
- * `/api/scanner/snapshot` fetch per tick) instead of each running its own —
- * see the class doc above.
+ * Scoped to the signed-in staff member (`me.id`): a predecessor's unsynced scans on a shared device
+ * are never visible.
  */
 export function useScannerSync() {
   const { me } = useMeContext();

@@ -10,6 +10,7 @@ import { type ComponentProps, useCallback, useEffect, useRef, useState } from "r
 import {
   type ColorValue,
   type LayoutChangeEvent,
+  Linking,
   Platform,
   Pressable,
   Text,
@@ -51,6 +52,7 @@ import { apiFetch } from "@/lib/api";
 import { appVersionLabel } from "@/lib/app-version";
 import { forceLocalSignOut, signOut } from "@/lib/auth-client";
 import { viewedEditionSummary } from "@/lib/edition";
+import { EVENT_WEBSITE_URL } from "@/lib/env";
 import { haptic } from "@/lib/haptics";
 import { type Lang, useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
@@ -59,7 +61,6 @@ import { PROFILE_TASKS_PATH } from "@/lib/profile-tasks";
 import { roleDisplayName } from "@/lib/role-filters";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { useRsvps } from "@/lib/rsvps";
-import { wipeAttendanceRoster } from "@/lib/scanner-db";
 import { useSideRegion } from "@/lib/side-region";
 import { canManageStands, canViewStaffStatistics, isPadIdiom } from "@/lib/tabs";
 import { useApiModeSwitcher } from "@/lib/use-api-mode-switcher";
@@ -75,12 +76,11 @@ import { colors, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
 const LANGUAGES: Lang[] = ["en", "es", "gl"];
-/** H51: wait for the sheet dismissal + push transition before the visible scroll. */
+/** H51: the sheet dismissal and push transition must end before the visible scroll. */
 const TRANSITION_SETTLE_MS = 450;
-/** H51: time the animated scroll takes before the Preferences row flashes. */
+/** H51: the animated scroll must end before the Preferences row flashes. */
 const SCROLL_SETTLE_MS = 450;
 
-/** Account overview with the same participant-owned profile fields exposed on web. */
 export default function AccountScreen() {
   useColorScheme();
   const router = useRouter();
@@ -120,7 +120,6 @@ export default function AccountScreen() {
   // H55: on iOS the page runs under the side column (its open photo too); the rows stay clear.
   const rowInsets = process.env.EXPO_OS === "ios" ? sideInsets : { left: 0, right: 0 };
   const barTop = useBarTop();
-  // The pull that opens the photo is also the page's refresh.
   const page = useProfilePage({
     avatarSize,
     drop: ticketDrop,
@@ -148,6 +147,7 @@ export default function AccountScreen() {
   const [refreshingAccount, setRefreshingAccount] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<Error | null>(null);
+  const [applicationsError, setApplicationsError] = useState<Error | null>(null);
   const highlight = useNotificationsHighlight(
     page.scrollTo,
     page.viewportHeight,
@@ -190,9 +190,17 @@ export default function AccountScreen() {
     }
   }
 
+  async function openApplications() {
+    try {
+      await Linking.openURL(`${EVENT_WEBSITE_URL}/my-applications`);
+      setApplicationsError(null);
+    } catch (cause) {
+      setApplicationsError(cause instanceof Error ? cause : new Error(String(cause)));
+    }
+  }
+
   async function endSession() {
     if (!me || signingOut) return;
-    const ownerUserId = me.id;
     setSigningOut(true);
     setSignOutError(null);
     try {
@@ -202,14 +210,6 @@ export default function AccountScreen() {
       setSignOutError(cause instanceof Error ? cause : new Error(t("signOutError")));
       setSigningOut(false);
       return;
-    }
-    // The roster is shared event data, while the offline scan queue is
-    // user-owned and intentionally remains available after a re-login.
-    try {
-      await wipeAttendanceRoster(ownerUserId);
-    } catch {
-      // Best effort: a failed local roster wipe must not resurface after the
-      // on-device session is already gone.
     }
   }
 
@@ -331,6 +331,9 @@ export default function AccountScreen() {
               onRetry={languageRetry ? () => void changeLanguage(languageRetry) : undefined}
             />
           ) : null}
+          {applicationsError ? (
+            <RequestFeedback error={applicationsError} onRetry={() => void openApplications()} />
+          ) : null}
           {offline ? (
             <StaleDataBanner updatedAt={staleSince} />
           ) : error ? (
@@ -407,6 +410,13 @@ export default function AccountScreen() {
               />
             )}
             {/* #934, #935: always available, not tied to the event window. */}
+            <Separator inset={ROW_ICON_INSET} />
+            <AccountSubpageRow
+              label={t("accountMyApplications")}
+              icon="doc.text"
+              external
+              onPress={() => void openApplications()}
+            />
             <Separator inset={ROW_ICON_INSET} />
             <AccountSubpageRow
               label={t("accountNetworkingProfile")}
@@ -571,16 +581,10 @@ export default function AccountScreen() {
   );
 }
 
-/**
- * H51: the alerts gear opens Account with `?highlight=notifications`. The
- * param is consumed once: scroll the Notifications section into view, flash
- * the Preferences row, then clear the param so a re-render or refocus does
- * not replay it.
- */
+/** H51: the `highlight` param is consumed once, so a re-render or refocus does not replay it. */
 function useNotificationsHighlight(
   scrollTo: (y: number, animated?: boolean) => void,
   viewportHeight: number,
-  /** Where the page's content starts, under the header. */
   contentTop: number,
 ) {
   const router = useRouter();
@@ -665,22 +669,24 @@ function AccountSubpageRow({
   label,
   icon,
   iconColor,
+  external = false,
   onPress,
 }: {
   label: string;
   icon: Parameters<typeof InfoRow>[0]["icon"];
   iconColor?: ColorValue;
+  external?: boolean;
   onPress: () => void;
 }) {
   return (
     <PressableFeedback
       feedback="opacity"
       accessibilityLabel={label}
-      accessibilityRole="button"
+      accessibilityRole={external ? "link" : "button"}
       onPress={onPress}
     >
       <InfoRow
-        accessoryIcon="chevron.right"
+        accessoryIcon={external ? "arrow.up.right" : "chevron.right"}
         icon={icon}
         iconColor={iconColor}
         label={label}
@@ -716,12 +722,21 @@ function LanguageRow({
   );
 }
 
-/** Edition selector (multi-edition): shown only when there is more than one edition to view. */
 function EditionRow() {
   const { t } = useLocale();
-  const { editions = [], me, viewedEdition = null, switchEdition } = useMeContext();
+  const {
+    editions = [],
+    editionsError,
+    me,
+    retryEditions,
+    viewedEdition = null,
+    switchEdition,
+  } = useMeContext();
   const [switching, setSwitching] = useState(false);
   const [failed, setFailed] = useState<Error | null>(null);
+  if (editionsError && editions.length === 0) {
+    return <RequestFeedback error={editionsError} onRetry={retryEditions} />;
+  }
   if (!shouldShowEditionSelector(editions)) return null;
   const selected = viewedEditionSummary(editions, viewedEdition);
   const name = selected?.name ?? me?.edition?.name ?? "";
@@ -826,9 +841,8 @@ function MenuRow({
   }
 
   const row = <InfoRow label={label} value={value} icon={icon} accessoryIcon="chevron.down" />;
-  // Material's DropdownMenu aligns its popup to the start edge of the anchor, so a
-  // full-width trigger opened it at the screen's left edge. Keep the whole row
-  // tappable but anchor the menu to a 1dp strip at the row's trailing edge.
+  // The popover aligns its right edge to its anchor: a 1dp strip insets it to the row's value while
+  // the whole row stays tappable.
   return (
     <View>
       <Pressable {...accessibility} onPress={() => menuRef.current?.show()}>

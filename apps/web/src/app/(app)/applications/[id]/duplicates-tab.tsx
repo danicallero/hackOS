@@ -1,13 +1,7 @@
 "use client";
 
-// Duplicate applications (H13, H54). Pairs of responses that look like one
-// person applying from two accounts — same DNI, or very similar names or
-// email local parts. A reviewer compares a pair and either dismisses it or
-// proposes a merge choosing each answer and the submission date to keep. When
-// one of the two is already accepted there is nothing to merge: the reviewer
-// asks instead whether to delete the other account, or, when both are
-// accepted with the same DNI, which account to keep. The applicant answers
-// from an emailed link (see /applications/duplicate).
+// H13, H54: duplicate applications. An accepted response cannot be merged into, so
+// those pairs resolve by deleting an account. The applicant answers by emailed link.
 
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -19,14 +13,14 @@ import {
   type LibraryNames,
   loadLibraryNames,
 } from "@/components/applications/answers-export";
-import { AlertModal } from "@/components/common/alert-modal";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { Modal } from "@/components/common/modal";
+import { InlineConfirm } from "@/components/common/inline-confirm";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { formatEventDate } from "@/lib/datetime";
@@ -73,10 +67,8 @@ interface Overview {
   cases: DuplicateCase[];
 }
 
-/** Answer keys that live on the user row or travel with another answer. */
 const HIDDEN_KEYS = new Set(["food_intolerances", "food_intolerance_notes"]);
 const SHARE_SUFFIX = sponsorShareKey("");
-/** A pair with one of these (or two, same DNI) is resolved by deleting an account. */
 const ACCEPTED_STATUSES = new Set(["accepted", "confirmed", "accepted_internal"]);
 
 function caseStatus(row: DuplicateCase, t: Translate): { label: string; tone: Tone } {
@@ -101,7 +93,7 @@ function Person({ response, t }: { response: DuplicateResponse | undefined; t: T
   }
   return (
     <div className="min-w-0 space-y-0.5">
-      <div className="truncate font-medium">{response.name ?? "—"}</div>
+      <div className="truncate font-medium">{response.name}</div>
       <div className="text-muted-foreground truncate text-xs">{response.email}</div>
     </div>
   );
@@ -211,7 +203,7 @@ export function DuplicatesTab({
       sortValue: (row) => row.resolved_at ?? row.created_at,
       cell: (row) => (
         <span className="text-muted-foreground text-sm tabular-nums">
-          {formatEventDate(row.resolved_at ?? row.created_at, language, "dateTime") || "—"}
+          {formatEventDate(row.resolved_at ?? row.created_at, language, "dateTime")}
         </span>
       ),
     },
@@ -223,7 +215,7 @@ export function DuplicatesTab({
     : null;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-(--page-section-gap)">
       <section className="space-y-3">
         <h2 className="type-subheading">{t("duplicateCandidatesHeading")}</h2>
         <DataTable
@@ -235,12 +227,13 @@ export function DuplicatesTab({
           error={
             error && !data
               ? {
-                  message: apiErrorText(error, t, t("duplicateCouldNotLoad")),
+                  title: t("duplicateCouldNotLoad"),
+                  cause: error,
                   onRetry: () => void refetch(),
                 }
               : undefined
           }
-          empty={{ title: t("duplicateNoneTitle") }}
+          empty={{ title: t("duplicateNoneTitle"), art: "done" }}
           pageSize={25}
         />
       </section>
@@ -252,6 +245,7 @@ export function DuplicatesTab({
             columns={caseColumns}
             data={data?.cases ?? []}
             getRowId={(row) => String(row.id)}
+            empty={{ title: t("noResultsLabel"), art: "search" }}
             rowActions={(row) => {
               if (row.status !== "dismissed" && !(row.status === "pending" && canEdit)) return [];
               const dismissed = row.status === "dismissed";
@@ -273,7 +267,7 @@ export function DuplicatesTab({
       )}
 
       {compared && comparePair?.[0] && comparePair[1] && (
-        <CompareModal
+        <ComparePanel
           key={compareKey}
           open={compareOpen}
           applicationId={id}
@@ -294,13 +288,31 @@ export function DuplicatesTab({
   );
 }
 
+function keyLabel(key: string): string {
+  const words = key.replace(/[_-]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function PairTag({ index, className }: { index: number; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "text-muted-foreground w-3 shrink-0 text-xs font-semibold sm:hidden",
+        className,
+      )}
+    >
+      {index === 0 ? "A" : "B"}
+    </span>
+  );
+}
+
 const hasValue = (value: unknown) =>
   value !== undefined &&
   value !== null &&
   value !== "" &&
   !(Array.isArray(value) && value.length === 0);
 
-/** The earliest submitted response, else the first: the default date to keep. */
 function defaultSubmission(first: DuplicateResponse, second: DuplicateResponse): number {
   if (first.submitted_at && second.submitted_at) {
     return first.submitted_at <= second.submitted_at ? first.id : second.id;
@@ -308,7 +320,7 @@ function defaultSubmission(first: DuplicateResponse, second: DuplicateResponse):
   return second.submitted_at ? second.id : first.id;
 }
 
-function CompareModal({
+function ComparePanel({
   open,
   applicationId,
   first,
@@ -343,7 +355,6 @@ function CompareModal({
     };
   }, [template, first.responses, second.responses, language]);
 
-  // Template order (by section), then any answer the current form no longer asks.
   const fields = useMemo(() => {
     const order = new Map(sections.map((section, index) => [section.key, index]));
     const known = [...template].sort(
@@ -355,7 +366,7 @@ function CompareModal({
       .map(
         (key): TemplateField => ({
           key,
-          label: { es: key, gl: key, en: key },
+          label: { es: keyLabel(key), gl: keyLabel(key), en: keyLabel(key) },
           kind: "text",
           required: false,
         }),
@@ -378,24 +389,21 @@ function CompareModal({
   const [submittedFrom, setSubmittedFrom] = useState(() => defaultSubmission(first, second));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState<"dismiss" | "propose" | null>(null);
-  // One accepted application cannot be merged into: ask to delete the other account.
   const accepted = [first, second].filter((response) => ACCEPTED_STATUSES.has(response.status));
-  // Both accepted: the applicant chooses the account, only for the same DNI.
   const choice = accepted.length === 2 && sameDni;
   const removal = accepted.length === 1 || choice;
   const canPropose = canEdit && (accepted.length < 2 || choice);
-  // A removal leaves the kept application as it is: highlight its answers
-  // (none when the applicant chooses).
+  // A removal leaves the kept application unchanged.
   const keptId = accepted.length === 1 ? accepted[0]?.id : removal ? -1 : undefined;
   const proposeLabel = t(
     choice ? "duplicateProposeChoice" : removal ? "duplicateProposeRemoval" : "duplicatePropose",
   );
 
   const text = (field: TemplateField, value: unknown) => {
-    if (!hasValue(value)) return "—";
+    if (!hasValue(value)) return "";
     if (field.kind === "file" && typeof value === "string") return value.split("/").pop() ?? value;
     return libraries
-      ? fieldValueText(field, value, language, t, libraries) || "—"
+      ? fieldValueText(field, value, language, t, libraries)
       : typeof value === "object"
         ? JSON.stringify(value)
         : String(value);
@@ -435,7 +443,7 @@ function CompareModal({
       toast.success(t("duplicateProposeSent"), { compactTitle: proposeLabel });
       await onDone();
     } catch (err) {
-      setConfirmOpen(false);
+      // Stays open so the reviewer can send again or cancel (H13).
       showErrorToast(err, proposeLabel);
     } finally {
       setPending(null);
@@ -446,37 +454,80 @@ function CompareModal({
   const pair = [first, second] as const;
 
   return (
-    <Modal
+    <SidePanelEditor
       open={open}
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && pending === null && onClose()}
       title={t("duplicateCompareTitle")}
-      size="xl"
+      size="expanded"
       footer={
-        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          <Button
-            variant="outline"
-            disabled={pending !== null}
-            loading={pending === "dismiss"}
-            onClick={() => void dismiss()}
+        // One shared cell, so opening the confirmation cannot resize the footer (H13).
+        <div className="grid w-full">
+          <div
+            inert={confirmOpen}
+            aria-hidden={confirmOpen || undefined}
+            className={cn(
+              "col-start-1 row-start-1 flex flex-col gap-2 self-end sm:flex-row sm:justify-between",
+              confirmOpen && "invisible",
+            )}
           >
-            {t("duplicateDismiss")}
-          </Button>
-          {canPropose && (
-            <Button disabled={pending !== null} onClick={() => setConfirmOpen(true)}>
-              {proposeLabel}
+            <Button
+              variant="outline"
+              disabled={pending !== null}
+              loading={pending === "dismiss"}
+              onClick={() => void dismiss()}
+            >
+              {t("duplicateDismiss")}
             </Button>
+            {canPropose && (
+              <Button disabled={pending !== null} onClick={() => setConfirmOpen(true)}>
+                {proposeLabel}
+              </Button>
+            )}
+          </div>
+          {canPropose && (
+            // A proposal emails both owners at once and has no undo (H13).
+            <InlineConfirm
+              variant="bar"
+              active={confirmOpen}
+              className="col-start-1 row-start-1 self-end"
+              title={t(
+                choice
+                  ? "duplicateChoiceConfirmTitle"
+                  : removal
+                    ? "duplicateRemovalConfirmTitle"
+                    : "duplicateProposeConfirmTitle",
+              )}
+              description={t(
+                choice
+                  ? "duplicateChoiceConfirmDesc"
+                  : removal
+                    ? "duplicateRemovalConfirmDesc"
+                    : "duplicateProposeConfirmDesc",
+              )}
+              cancelLabel={t("cancel")}
+              confirmLabel={t("duplicateProposeSend")}
+              pending={pending === "propose"}
+              onCancel={() => setConfirmOpen(false)}
+              onConfirm={() => void propose()}
+            />
           )}
         </div>
       }
     >
-      <div className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {pair.map((response) => (
-            <div key={response.id} className="min-w-0 space-y-1.5">
-              <Person response={response} t={t} />
-              <StatusBadge tone={applicationStatusTone(response.status)}>
-                {applicationStatusLabel(response.status, t)}
-              </StatusBadge>
+      <div className="space-y-(--page-section-gap)">
+        <div className="grid gap-x-2 gap-y-3 sm:grid-cols-2">
+          {pair.map((response, index) => (
+            <div key={response.id} className="flex min-w-0 items-start gap-2">
+              <PairTag index={index} className="leading-6" />
+              <div className="min-w-0 flex-1 space-y-0.5">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="truncate font-medium">{response.name}</span>
+                  <StatusBadge tone={applicationStatusTone(response.status)} className="shrink-0">
+                    {applicationStatusLabel(response.status, t)}
+                  </StatusBadge>
+                </div>
+                <div className="text-muted-foreground truncate text-xs">{response.email}</div>
+              </div>
             </div>
           ))}
         </div>
@@ -514,37 +565,10 @@ function CompareModal({
           />
         ))}
       </div>
-
-      <AlertModal
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t(
-          choice
-            ? "duplicateChoiceConfirmTitle"
-            : removal
-              ? "duplicateRemovalConfirmTitle"
-              : "duplicateProposeConfirmTitle",
-        )}
-        description={t(
-          choice
-            ? "duplicateChoiceConfirmDesc"
-            : removal
-              ? "duplicateRemovalConfirmDesc"
-              : "duplicateProposeConfirmDesc",
-        )}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("duplicateProposeSend")}
-        pending={pending === "propose"}
-        onConfirm={() => void propose()}
-      />
-    </Modal>
+    </SidePanelEditor>
   );
 }
 
-/**
- * One question of the comparison. Different answers are a choice between the
- * two responses; an identical answer is shown once.
- */
 function ChoiceRow({
   label,
   name,
@@ -564,51 +588,57 @@ function ChoiceRow({
   if (!a || !b) return null;
   const same = a.text === b.text;
   return (
-    <fieldset className="border-border space-y-2 border-t pt-4">
-      <legend className="text-muted-foreground float-left mb-2 w-full text-xs font-medium">
-        {label}
-      </legend>
+    <div className="border-border space-y-2 border-t pt-4">
       {same ? (
-        <p className="whitespace-pre-wrap break-words text-sm">{a.text}</p>
-      ) : (
-        <div className="grid clear-both gap-2 sm:grid-cols-2">
-          {options.map((option) => {
-            const checked = selected === option.id;
-            const value = (
-              <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
-            );
-            const className = cn(
-              "flex min-w-0 items-start gap-2 rounded-md border p-2.5 text-sm",
-              checked ? "border-primary bg-primary/5" : "border-border",
-              option.disabled && "text-muted-foreground",
-            );
-            // Without edit access the comparison is read-only: no choice to make.
-            if (readOnly) {
-              return (
-                <div key={option.id} className={className}>
-                  {value}
-                </div>
-              );
-            }
-            return (
-              <label
+        <>
+          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <p className="whitespace-pre-wrap break-words text-sm">{a.text}</p>
+        </>
+      ) : readOnly ? (
+        <>
+          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {options.map((option, index) => (
+              <div
                 key={option.id}
-                className={cn(className, option.disabled ? "cursor-default" : "cursor-pointer")}
+                className={cn(
+                  "flex min-w-0 gap-2 rounded-control border p-2.5 text-sm",
+                  selected === option.id ? "border-primary bg-primary/5" : "border-border",
+                  option.disabled && "text-muted-foreground",
+                )}
               >
-                <input
-                  type="radio"
-                  name={name}
-                  className="accent-primary mt-0.5 shrink-0"
-                  checked={checked}
-                  disabled={option.disabled}
-                  onChange={() => onSelect(option.id)}
-                />
-                {value}
-              </label>
-            );
-          })}
-        </div>
+                <PairTag index={index} className="leading-5" />
+                <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : (
+        <RadioGroup
+          label={label}
+          showLabel
+          labelClassName="text-muted-foreground text-xs"
+          name={name}
+          variant="card"
+          layout="grid"
+          value={selected}
+          onValueChange={onSelect}
+        >
+          {options.map((option, index) => (
+            <RadioOption
+              key={option.id}
+              value={option.id}
+              label={
+                <span className="flex min-w-0 gap-2">
+                  <PairTag index={index} className="leading-5" />
+                  <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
+                </span>
+              }
+              disabled={option.disabled}
+            />
+          ))}
+        </RadioGroup>
       )}
-    </fieldset>
+    </div>
   );
 }

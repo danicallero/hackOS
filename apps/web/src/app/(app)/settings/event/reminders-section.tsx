@@ -1,7 +1,6 @@
 "use client";
 
-// The event-level switch and lead time of the schedule-item reminder (H45, H51).
-// People's own opt-ins stay in their preferences.
+// H45, H51
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import {
@@ -11,6 +10,7 @@ import {
 } from "@hackos/shared/notification-automation";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
+import { SkeletonRows } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -23,7 +23,6 @@ const PATH = "/api/notifications/automation";
 
 interface Draft {
   scheduleRemindersEnabled: boolean;
-  /** Null while the field is empty or out of range. */
   scheduleReminderLeadMinutes: number | null;
 }
 
@@ -33,7 +32,7 @@ export function useReminders(enabled: boolean) {
     (signal) => api.get<NotificationAutomationSettings>(PATH, { signal }),
     { enabled },
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.refresh);
 
   return useSettingsDraft<NotificationAutomationSettings, Draft>({
     resource,
@@ -90,7 +89,9 @@ export function RemindersSection({ state }: { state: ReturnType<typeof useRemind
           error={state.error}
           errorKey="couldNotLoadNotificationSettings"
           onRetry={state.reload}
-        />
+        >
+          <SkeletonRows rows={3} compact />
+        </SettingsLoadState>
       )}
     </AnnotatedSection>
   );

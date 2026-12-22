@@ -1,8 +1,21 @@
-// Server-like stub of the applications responses routes (H13, H14): the review
-// tab filters, sorts, counts and pages on the API, so specs serve rows through
-// this instead of returning a bare list.
-// biome-ignore lint/suspicious/noExplicitAny: rows are arbitrary stub payloads.
-type Row = Record<string, any>;
+// H13, H14: the review tab filters, sorts and pages on the API, so the stub must too.
+interface Row {
+  id: number;
+  status: string;
+  name?: string;
+  email?: string;
+  decision_wave?: number | null;
+  reviews?: { author_id?: number; score?: number | string | null; notes?: string | null }[];
+  food_intolerances?: unknown[];
+  food_intolerance_notes?: string | null;
+  shirt_size?: unknown;
+  responses?: Record<string, unknown>;
+  avg_score?: number | string | null;
+  review_count?: number;
+  submitted_at?: string | null;
+  decision_sent_at?: string | null;
+  confirmation_expires_at?: string | null;
+}
 
 function answerValues(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(answerValues);
@@ -39,13 +52,13 @@ function matches(row: Row, params: URLSearchParams, meId: number): boolean {
   const search = params.get("search")?.trim();
   if (search) {
     const haystack = fold(
-      [row.name, row.email, ...(row.reviews ?? []).map((r: Row) => r.notes)].join(" "),
+      [row.name, row.email, ...(row.reviews ?? []).map((r) => r.notes)].join(" "),
     );
     if (!search.split(/\s+/).every((token) => haystack.includes(fold(token)))) return false;
   }
   const mine = params.get("my_review")?.split(",");
   if (mine && mine.length < 2) {
-    const reviewed = (row.reviews ?? []).some((r: Row) => r.author_id === meId && r.score != null);
+    const reviewed = (row.reviews ?? []).some((r) => r.author_id === meId && r.score != null);
     if (reviewed !== (mine[0] === "reviewed")) return false;
   }
   const dietary = params.get("dietary")?.split(",");
@@ -77,7 +90,7 @@ function matches(row: Row, params: URLSearchParams, meId: number): boolean {
 function sortValue(row: Row, field: string): string | number {
   switch (field) {
     case "name":
-      return fold(row.name ?? row.email);
+      return fold(row.name ?? row.email ?? "");
     case "avg_score":
       return Number(row.avg_score ?? -1);
     case "review_count":
@@ -93,10 +106,7 @@ function sortValue(row: Row, field: string): string | number {
   }
 }
 
-/**
- * JSON for the list, counts or ids route when `url` is one of them, else null.
- * `statuses` options default to every status present.
- */
+/** Null when `url` is not a responses route. */
 export function responsesApiJson(
   url: URL,
   rows: Row[],

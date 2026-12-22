@@ -23,6 +23,7 @@ const shardDirectories = [
     "github",
     "statistics",
     "reports",
+    "translations",
   ],
   ["identity"],
   ["helpdesk", "live-activities"],

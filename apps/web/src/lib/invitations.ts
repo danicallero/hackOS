@@ -1,5 +1,5 @@
-import type { SortKey } from "@/components/common/data-table";
 import { api } from "@/lib/api";
+import type { SortKey } from "@/lib/data-table";
 import type { InviteKind } from "@/lib/types";
 
 export type InvitationSource = "email" | "user-link" | "enterprise-link";
@@ -69,7 +69,6 @@ export function invitationsKey(query: InvitationQuery) {
   return ["invites", "directory", query.status, query.q, query.sort, query.offset] as const;
 }
 
-/** GET /api/invites/directory — one page of emails and links with whole-list counts. */
 export function listInvitations(query: InvitationQuery, signal?: AbortSignal) {
   return api.get<InvitationPage>("/api/invites/directory", {
     signal,
@@ -83,7 +82,7 @@ export function listInvitations(query: InvitationQuery, signal?: AbortSignal) {
   });
 }
 
-/** The offset of the last page, for when a mutation leaves the current one past the end. */
+/** For when a mutation leaves the current page past the end. */
 export function lastPageOffset(total: number, pageSize: number): number {
   return Math.max(0, Math.floor((total - 1) / pageSize) * pageSize);
 }

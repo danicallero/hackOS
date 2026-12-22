@@ -52,7 +52,6 @@ describe("pickDominantColor", () => {
   });
 });
 
-/** A `size`² image: `inner` inside a `pad`-pixel ring of `ring`. */
 function framed(size: number, pad: number, ring: number[], inner: number[]): number[] {
   const out: number[] = [];
   for (let y = 0; y < size; y += 1)
