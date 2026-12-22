@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -47,15 +48,20 @@ export function InlineTextForm({
   const [draft, setDraft] = useState(value ?? "");
   const [pending, setPending] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const focusWhenSettled = useFocusWhenSettled(pending);
   useUnsavedChangesGuard(draft.trim() !== (value ?? ""));
 
-  function close() {
+  function hasFocus() {
     const focused = document.activeElement;
-    const focusWithin = focused === document.body || Boolean(form.current?.contains(focused));
-    onClose(focusWithin);
+    return focused === document.body || Boolean(form.current?.contains(focused));
+  }
+
+  function close() {
+    const focusWithin = hasFocus();
     if (focusWithin) {
-      requestAnimationFrame(() => document.getElementById(inlineEditorTriggerId(id))?.focus());
+      focusWhenSettled(() => document.getElementById(inlineEditorTriggerId(id))?.focus());
     }
+    onClose(focusWithin);
   }
 
   async function submit(event: React.FormEvent) {
@@ -64,6 +70,7 @@ export function InlineTextForm({
     setPending(true);
     try {
       if (await onSave(draft.trim() || null)) close();
+      else if (hasFocus()) focusWhenSettled(() => document.getElementById(id)?.focus());
     } finally {
       setPending(false);
     }

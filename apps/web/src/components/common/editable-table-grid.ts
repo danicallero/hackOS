@@ -166,10 +166,12 @@ export function handleEditableTableGridKeyDown(
   return true;
 }
 
-export function refocusEditableTableCell(element: HTMLElement, prefix: string): void {
+/** The cell is looked up on focus, because saving replaces the control inside it. */
+export function editableTableCellFocus(element: HTMLElement, prefix: string): () => void {
   const address = cellAddress(element, prefix);
-  if (!address) return;
-  requestAnimationFrame(() => focusCell(address, prefix, false));
+  return () => {
+    if (address) focusCell(address, prefix, false);
+  };
 }
 
 export async function commitAndNavigateEditableTableCell(

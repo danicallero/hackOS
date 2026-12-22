@@ -3,9 +3,9 @@
 import { useState } from "react";
 import {
   commitAndNavigateEditableTableCell,
+  editableTableCellFocus,
   editableTableEditingNavigationDirection,
   handleEditableTableGridKeyDown,
-  refocusEditableTableCell,
 } from "@/components/common/editable-table-grid";
 import { PlainButton } from "@/components/common/plain-button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useInlineEditState } from "@/hooks/use-inline-edit-state";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -58,6 +59,7 @@ export function InlineTextCell({
   const { t } = useLocale();
   const { editing, setEditing, draft, setDraft, saving, setSaving, inputRef } =
     useInlineEditState(value);
+  const focusWhenSettled = useFocusWhenSettled(saving);
 
   async function commit(nextDraft = draft): Promise<boolean> {
     if (saving) return false;
@@ -117,11 +119,11 @@ export function InlineTextCell({
       }
       if (event.key === "Enter" && !(multiline && event.shiftKey)) {
         event.preventDefault();
-        void commit(field.value).then(() => refocusEditableTableCell(field, grid));
+        void commit(field.value).then(() => focusWhenSettled(editableTableCellFocus(field, grid)));
       } else if (event.key === "Escape") {
         setDraft(value);
         setEditing(false);
-        refocusEditableTableCell(field, grid);
+        focusWhenSettled(editableTableCellFocus(field, grid));
       }
     },
   };
