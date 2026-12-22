@@ -28,6 +28,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
     data: plan,
     error,
     reload,
+    refresh,
     mutate,
   } = useServerResource(["users", userId, "meal-plan"], (signal) =>
     api.get<MealPlan>(`/api/users/${userId}/meal-plan`, { signal }),
@@ -35,7 +36,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED, EVENTS.DOMAIN_CHANGED],
-    reload,
+    refresh,
   );
   // Only explicit answers are sent, so saving never turns "no answer" into "not attending".
   const [edits, setEdits] = useState<{ userId: number; meals: Record<number, boolean> }>();

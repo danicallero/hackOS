@@ -58,6 +58,22 @@ describe("useLiveReload", () => {
     expect(reload).toHaveBeenCalledTimes(2);
   });
 
+  it("waits for a running loader and then loads once more (H55)", async () => {
+    let finish!: () => void;
+    reload.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    act(() => root.render(<Harness />));
+    stream.onEvent();
+    act(() => vi.advanceTimersByTime(250));
+    for (let i = 0; i < 5; i++) {
+      stream.onEvent();
+      act(() => vi.advanceTimersByTime(250));
+    }
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    act(() => vi.advanceTimersByTime(250));
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
   it("passes enabled through and drops a pending reload on unmount", () => {
     act(() => root.render(<Harness enabled={false} />));
     expect(stream.options?.enabled).toBe(false);

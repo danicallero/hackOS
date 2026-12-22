@@ -187,12 +187,10 @@ The system preferences are handled globally, in `globals.css` and `theme.css`:
   (public top bar, notification trigger) opaque. The dimming scrim
   behind modals is not a surface and stays. Side panels are opaque like
   dialogs: page text and hairlines showing through a panel read as its own.
-- **Route transitions** crossfade the content region only
-  (`(app)/template.tsx` with `<ViewTransition>`, timed in `globals.css`); shell,
-  sidebar and skip link stay still. Animate only `opacity`/`transform`, keep
-  `default="none"` so dialogs, filters and Suspense don't trigger it, and close
-  dialogs before navigating (the snapshot paints above overlays). Instant under
-  reduced motion; `(public)` and `(auth)` have none.
+- **Route changes are instant.** Never wrap a route in React's
+  `<ViewTransition>`: React holds the new page's effects, and so its requests,
+  until the animation finishes, and a transition that stalls leaves the page on
+  its skeleton. `e2e/browser/app-shell.spec.ts` covers it.
 - **No flash between pages.** A list already seen paints at once and
   revalidates in the background (`apps/web/README.md` § Browser server state);
   skeletons appear only for a first, uncached read, after 300 ms

@@ -28,6 +28,11 @@ export function isNotFoundError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
 
+/** Only a transient failure offers Retry: network, 429 or 5xx. */
+export function isTransientError(err: unknown): boolean {
+  return !(err instanceof ApiError) || err.status === 429 || err.status >= 500;
+}
+
 type Json = Record<string, unknown> | unknown[];
 
 interface RequestOptions extends Omit<RequestInit, "body"> {

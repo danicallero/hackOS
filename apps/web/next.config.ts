@@ -14,9 +14,6 @@ const nextConfig: NextConfig = {
   // @hackos/shared ships raw TypeScript (exports point at src/*.ts); let Next
   // compile it as part of the app build.
   transpilePackages: ["@hackos/shared"],
-  // Route changes are React transitions; <ViewTransition> in (app)/template.tsx
-  // crossfades the content region (docs/design-web.md, route transitions).
-  experimental: { viewTransition: true },
   // Link previewers read only <head>; streamed metadata would arrive after it.
   htmlLimitedBots: /.*/,
   // The share card (app/og) reads the edition palette at runtime.

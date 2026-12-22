@@ -8,8 +8,10 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { QrCode, SkeletonQrCode } from "@/components/common/qr-code";
 import { SkeletonRegion, SkeletonSection } from "@/components/common/skeletons";
+import { Button } from "@/components/ui/button";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { isTransientError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
@@ -24,14 +26,15 @@ export function QrTab({ user }: { user: UserDetail }) {
     loading,
     error,
     reload,
+    refresh,
   } = useServerResource(["users", user.id, "ticket", user.badgeId], (signal) =>
     logisticsApi.userTicket(user.id, signal),
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_ACCREDITED, EVENTS.LOGISTICS_BADGE_ROTATED],
-    reload,
+    refresh,
     { enabled: canAccredit },
   );
 
@@ -54,6 +57,13 @@ export function QrTab({ user }: { user: UserDetail }) {
         art="warning"
         title={t("couldNotLoadQrCodes")}
         description={apiErrorText(error, t, t("couldNotLoadQrPayloads"))}
+        action={
+          isTransientError(error) ? (
+            <Button type="button" variant="outline" onClick={reload}>
+              {t("retry")}
+            </Button>
+          ) : undefined
+        }
       />
     );
   }

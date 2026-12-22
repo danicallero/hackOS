@@ -129,9 +129,7 @@ export function RoomManagement({
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
     [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
-    () => {
-      if (!editingRef.current) void load();
-    },
+    () => (editingRef.current ? undefined : load()),
   );
 
   const openCreatePanel = (trigger: HTMLButtonElement) => {

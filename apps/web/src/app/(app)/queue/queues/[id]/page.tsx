@@ -125,9 +125,7 @@ export default function QueueDetailPage() {
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
     [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
-    () => {
-      void load();
-    },
+    load,
     { enabled: Number.isFinite(queueGroupId) },
   );
 

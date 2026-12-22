@@ -108,7 +108,7 @@ export function TopicsPicker({
     [EVENTS.DOMAIN_CHANGED],
     () => {
       expireServerStatePrefix(["helpdesk", "topics"]);
-      resource.reload();
+      resource.refresh();
     },
     { enabled: canOffer || canRequest || canReadCoverage },
   );

@@ -10,7 +10,7 @@ import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/comm
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { ApiError, api } from "@/lib/api";
+import { ApiError, api, isTransientError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
 import {
@@ -137,7 +137,14 @@ export function ApplicationTab({ userId }: { userId: number }) {
       <EmptyState
         art="warning"
         title={t("couldNotLoadApplicationsTitle")}
-        description={t("applicationsUnavailable")}
+        description={apiErrorText(applications.error, t, t("applicationsUnavailable"))}
+        action={
+          isTransientError(applications.error) ? (
+            <Button type="button" variant="outline" onClick={applications.reload}>
+              {t("retry")}
+            </Button>
+          ) : undefined
+        }
       />
     );
   }

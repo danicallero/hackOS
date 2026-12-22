@@ -9,7 +9,9 @@ let fallbackTitle = "";
 export function PageTitle({ title }: { title: string }) {
   useEffect(() => {
     if (mountedTitles.length === 0) fallbackTitle = document.title;
-    const label = title.trim();
+    // Reading document.title collapses whitespace; an uncollapsed label never compares equal, so
+    // the observer below would rewrite the title forever and freeze the tab.
+    const label = title.replace(/\s+/g, " ").trim();
     const current = label && label !== "hackOS" ? `${label} | hackOS` : "hackOS";
     const entry = { title: current };
     mountedTitles.push(entry);

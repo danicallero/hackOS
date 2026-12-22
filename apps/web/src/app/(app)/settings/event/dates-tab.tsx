@@ -84,11 +84,12 @@ export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
     data: saved,
     error,
     reload,
+    refresh,
     mutate,
   } = useServerResource(["event", "dates"], (signal) =>
     api.get<EventDatesConfig>("/api/event/dates", { signal }),
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], refresh);
 
   if (error) {
     return (

@@ -79,18 +79,19 @@ export function PresenceSection({ userId }: { userId: number }) {
     loading,
     error,
     reload: load,
+    refresh,
   } = useServerResource(
     ["users", userId, "presence-timeline"],
     (signal) => logisticsApi.presenceTimeline(userId, signal),
     { enabled: canRead },
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], load, {
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh, {
     enabled: canRead,
   });
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN, EVENTS.DOMAIN_CHANGED],
-    load,
+    refresh,
     { enabled: canRead },
   );
 

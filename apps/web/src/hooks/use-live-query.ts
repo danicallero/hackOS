@@ -9,6 +9,7 @@ import {
   telemetryScopeForRealtimeScope,
 } from "@/lib/realtime-telemetry";
 import {
+  expireServerState,
   invalidateServerState,
   peekServerState,
   readServerState,
@@ -20,6 +21,8 @@ import { useEventSource } from "./use-event-source";
 
 const FALLBACK_POLL_MS = 15_000;
 const BACKGROUND_REVALIDATION_MS = 60_000;
+/** Steady events keep restarting the debounce; a refetch still runs at least this often. */
+const MAX_REFETCH_WAIT_MS = 1_000;
 /** #1012. */
 const STALE_BASE_DELAY_MS = 5_000;
 const STALE_MAX_DELAY_MS = 60_000;
@@ -212,6 +215,7 @@ export function useLiveQuery<T>(
   }, [enabled, refetch, queryKeyValue, resourceKey]);
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const waitingSinceRef = useRef<number | null>(null);
   const onMatchingEventRef = useRef(onMatchingEvent);
   const onResyncRef = useRef(onResync);
   useEffect(() => {
@@ -220,13 +224,19 @@ export function useLiveQuery<T>(
   }, [onMatchingEvent, onResync]);
 
   const scheduleRefetch = useCallback(() => {
-    invalidateServerState(resourceKey);
-    // The superseded request may resolve despite the abort and must not paint.
-    if (requestRef.current) requestRef.current.cancelled = true;
+    expireServerState(resourceKey);
     if (timer.current) clearTimeout(timer.current);
+    const now = Date.now();
+    waitingSinceRef.current ??= now;
+    const delay = jitterMs === undefined ? debounceMs : Math.random() * jitterMs;
+    const maxWait = Math.max(MAX_REFETCH_WAIT_MS, debounceMs, jitterMs ?? 0);
     timer.current = setTimeout(
-      () => refetch("sse"),
-      jitterMs === undefined ? debounceMs : Math.random() * jitterMs,
+      () => {
+        timer.current = null;
+        waitingSinceRef.current = null;
+        refetch("sse");
+      },
+      Math.max(0, Math.min(delay, waitingSinceRef.current + maxWait - now)),
     );
   }, [refetch, debounceMs, jitterMs, resourceKey]);
 

@@ -40,12 +40,12 @@ export function DangerZone() {
   const {
     data: eligibility,
     loading,
-    reload,
+    refresh,
   } = useServerResource(["me", "removal-eligibility"], (signal) =>
     api.get<AccountRemovalEligibility>("/api/me/removal-eligibility", { signal }),
   );
 
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
 
   async function finishLocalAccountClosure(
     pendingCleanup: boolean,

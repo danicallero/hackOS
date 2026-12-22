@@ -69,9 +69,9 @@ export function useRoles() {
     void load();
   }, [load]);
 
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
-    void load({ silent: true, force: true });
-  });
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () =>
+    load({ silent: true, force: true }),
+  );
 
   const applyRole = useCallback((updated: RoleSummary) => {
     setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));

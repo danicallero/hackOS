@@ -5,7 +5,6 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { HeaderHostContext } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { SECTION_HEADER_TRANSITION } from "@/components/common/section-navigation";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useOwnCompanies } from "@/hooks/use-own-company-id";
@@ -37,7 +36,7 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
 
   return (
     <PageLayout width="workspace">
-      <div className="relative z-raised" style={SECTION_HEADER_TRANSITION}>
+      <div className="relative z-raised">
         <PageHeader
           title={t("sponsorLogistics")}
           tabTitle={companyTitle}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface UrlTabOptions<T extends string> {
   values: readonly T[];
@@ -18,6 +18,18 @@ export function resolveUrlTab<T extends string>(
   if (requested && options.values.includes(requested as T)) return requested as T;
   if (requested && options.aliases?.[requested]) return options.aliases[requested] as T;
   return options.defaultValue;
+}
+
+const inPlaceListeners = new Set<() => void>();
+
+/**
+ * Next mirrors the History API into `useSearchParams` inside a transition, which pending work can
+ * hold back. Announcing the change lets `useUrlTab` commit the selection at once (H55).
+ */
+export function replaceUrlInPlace(target: URL): void {
+  if (target.href === window.location.href) return;
+  window.history.replaceState(null, "", target);
+  for (const listener of inPlaceListeners) listener();
 }
 
 /**
@@ -43,6 +55,19 @@ export function useUrlTab<T extends string>({
     setTrackedResolved(resolved);
     setTabState(resolved);
   }
+
+  useEffect(() => {
+    const follow = () => {
+      const next = new URLSearchParams(window.location.search).get(param);
+      setTabState(
+        resolveUrlTab(next, { values: valuesKey.split("\u0000") as T[], defaultValue, aliases }),
+      );
+    };
+    inPlaceListeners.add(follow);
+    return () => {
+      inPlaceListeners.delete(follow);
+    };
+  }, [valuesKey, defaultValue, aliases, param]);
 
   const setTab = useCallback(
     (next: string) => {

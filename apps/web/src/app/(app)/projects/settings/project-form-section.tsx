@@ -18,8 +18,9 @@ export function ProjectFormSection({ onDirtyChange }: { onDirtyChange: (dirty: b
     data: definition,
     error,
     reload,
+    refresh,
   } = useServerResource(["project-form"], nativeProjects.definition);
-  useLiveReload(domainScope(SSE_TOPICS.PROJECTS), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.PROJECTS), [EVENTS.DOMAIN_CHANGED], refresh);
   if (error) {
     return (
       <ContextualError
