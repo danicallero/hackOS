@@ -112,72 +112,52 @@ interface ExportFailure {
 
 const MAX_FAILURES_IN_HEADER = 50;
 
+function staticField(key: string, en: string, es: string, gl: string): StaticFieldDefinition {
+  return { key, label: { en, es, gl } };
+}
+
 const PROFILE_FIELDS: StaticFieldDefinition[] = [
-  { key: "name", label: { en: "Name", es: "Nombre", gl: "Nome" } },
-  { key: "surname", label: { en: "Last name", es: "Apellidos", gl: "Apelidos" } },
-  { key: "email", label: { en: "Email", es: "Correo electrónico", gl: "Correo electrónico" } },
-  { key: "dni", label: { en: "DNI", es: "DNI", gl: "DNI" } },
-  {
-    key: "shirt_size",
-    label: { en: "Shirt size", es: "Talla de camiseta", gl: "Talla de camiseta" },
-  },
-  {
-    key: "food_intolerances",
-    label: {
-      en: "Food intolerances",
-      es: "Intolerancias alimentarias",
-      gl: "Intolerancias alimentarias",
-    },
-  },
-  {
-    key: "food_intolerance_notes",
-    label: {
-      en: "Food intolerance notes",
-      es: "Notas de intolerancias alimentarias",
-      gl: "Notas de intolerancias alimentarias",
-    },
-  },
-  {
-    key: "dietary_data_state",
-    label: {
-      en: "Dietary data state",
-      es: "Estado de datos alimentarios",
-      gl: "Estado dos datos alimentarios",
-    },
-  },
-  { key: "language", label: { en: "Language", es: "Idioma", gl: "Idioma" } },
-  { key: "notes", label: { en: "Profile notes", es: "Notas del perfil", gl: "Notas do perfil" } },
+  staticField("name", "Name", "Nombre", "Nome"),
+  staticField("surname", "Last name", "Apellidos", "Apelidos"),
+  staticField("email", "Email", "Correo electrónico", "Correo electrónico"),
+  staticField("dni", "DNI", "DNI", "DNI"),
+  staticField("shirt_size", "Shirt size", "Talla de camiseta", "Talla de camiseta"),
+  staticField(
+    "food_intolerances",
+    "Food intolerances",
+    "Intolerancias alimentarias",
+    "Intolerancias alimentarias",
+  ),
+  staticField(
+    "food_intolerance_notes",
+    "Food intolerance notes",
+    "Notas de intolerancias alimentarias",
+    "Notas de intolerancias alimentarias",
+  ),
+  staticField(
+    "dietary_data_state",
+    "Dietary data state",
+    "Estado de datos alimentarios",
+    "Estado dos datos alimentarios",
+  ),
+  staticField("language", "Language", "Idioma", "Idioma"),
+  staticField("notes", "Profile notes", "Notas del perfil", "Notas do perfil"),
 ];
 
 const METADATA_FIELDS: StaticFieldDefinition[] = [
-  { key: "response_id", label: { en: "Response ID", es: "ID de respuesta", gl: "ID da resposta" } },
-  { key: "user_id", label: { en: "User ID", es: "ID de usuario", gl: "ID de usuario" } },
-  {
-    key: "application_id",
-    label: { en: "Application ID", es: "ID de application", gl: "ID da application" },
-  },
-  { key: "application_name", label: { en: "Application", es: "Application", gl: "Application" } },
-  {
-    key: "application_granted_role_name",
-    label: { en: "Granted role", es: "Rol concedido", gl: "Rol concedido" },
-  },
-  { key: "status", label: { en: "Status", es: "Estado", gl: "Estado" } },
-  { key: "created_at", label: { en: "Created at", es: "Creada el", gl: "Creada o" } },
-  { key: "submitted_at", label: { en: "Submitted at", es: "Enviada el", gl: "Enviada o" } },
-  {
-    key: "decision_sent_at",
-    label: { en: "Decision sent at", es: "Decisión enviada el", gl: "Decisión enviada o" },
-  },
-  { key: "confirmed_at", label: { en: "Confirmed at", es: "Confirmada el", gl: "Confirmada o" } },
-  { key: "declined_at", label: { en: "Declined at", es: "Renuncia el", gl: "Renuncia o" } },
-  {
-    key: "staff_notes",
-    label: { en: "Staff notes", es: "Notas del equipo", gl: "Notas do equipo" },
-  },
-  {
-    key: "review_avg_score",
-    label: { en: "Grade", es: "Nota", gl: "Nota" },
-  },
+  staticField("response_id", "Response ID", "ID de respuesta", "ID da resposta"),
+  staticField("user_id", "User ID", "ID de usuario", "ID de usuario"),
+  staticField("application_id", "Application ID", "ID de application", "ID da application"),
+  staticField("application_name", "Application", "Application", "Application"),
+  staticField("application_granted_role_name", "Granted role", "Rol concedido", "Rol concedido"),
+  staticField("status", "Status", "Estado", "Estado"),
+  staticField("created_at", "Created at", "Creada el", "Creada o"),
+  staticField("submitted_at", "Submitted at", "Enviada el", "Enviada o"),
+  staticField("decision_sent_at", "Decision sent at", "Decisión enviada el", "Decisión enviada o"),
+  staticField("confirmed_at", "Confirmed at", "Confirmada el", "Confirmada o"),
+  staticField("declined_at", "Declined at", "Renuncia el", "Renuncia o"),
+  staticField("staff_notes", "Staff notes", "Notas del equipo", "Notas do equipo"),
+  staticField("review_avg_score", "Grade", "Nota", "Nota"),
 ];
 
 interface ApplicationExportField {

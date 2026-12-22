@@ -37,24 +37,6 @@ async function staffInBoth(capabilities: string[]): Promise<number> {
   return userId;
 }
 
-async function challengeIn(eventKey: string): Promise<number> {
-  const pool = await db();
-  const ownerId = await createUser();
-  const enterprise = await pool.query(
-    `INSERT INTO enterprises (name, event_key) VALUES ($1, $2) RETURNING id`,
-    [`ent-${crypto.randomUUID()}`, eventKey],
-  );
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, ownerId],
-  );
-  const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-    [sponsor.rows[0].id, `Challenge ${eventKey} ${crypto.randomUUID().slice(0, 6)}`],
-  );
-  return rows[0].id;
-}
-
 async function submittedRepoIn(eventKey: string, challengeId: number): Promise<number> {
   const pool = await db();
   const memberId = await createUser();
@@ -86,8 +68,8 @@ describe("bulk queue generation (H29)", () => {
   it("enqueues only the viewed edition's challenges and refuses another edition's challenge", async () => {
     await createEdition("e2");
     const staff = await staffInBoth([CAPABILITIES.QUEUE_ADMIN]);
-    const c1 = await challengeIn("default");
-    const c2 = await challengeIn("e2");
+    const c1 = await createChallenge({ eventKey: "default" });
+    const c2 = await createChallenge({ eventKey: "e2" });
     const repo1 = await submittedRepoIn("default", c1);
     await submittedRepoIn("e2", c2);
     const app = await getApp();
@@ -134,7 +116,7 @@ describe("by-id queue resources of another edition (H8, H29, H46)", () => {
       CAPABILITIES.QUEUE_OPERATE,
       CAPABILITIES.JUDGE_PANEL,
     ]);
-    const c2 = await challengeIn("e2");
+    const c2 = await createChallenge({ eventKey: "e2" });
     const entryId = await enqueueRepo(
       c2,
       (
@@ -211,7 +193,7 @@ describe("queue reset (H8)", () => {
   it("is a current-edition action", async () => {
     await createEdition("e2");
     const admin = await staffInBoth([CAPABILITIES.ADMIN_ALL]);
-    const c2 = await challengeIn("e2");
+    const c2 = await createChallenge({ eventKey: "e2" });
     const entryId = await enqueueRepo(
       c2,
       (

@@ -17,6 +17,24 @@ export function revokedBadgesFromSnapshot(snapshot: {
   return [...revoked];
 }
 
+/** People matching the query by name, email or badge, ordered by surname. */
+export function searchScannerPeople(people: ScannerPerson[], query: string): ScannerPerson[] {
+  const needle = query.trim().toLocaleLowerCase();
+  return people
+    .filter((person) =>
+      [person.name, person.surname, person.email, person.badgeId]
+        .filter(Boolean)
+        .join(" ")
+        .toLocaleLowerCase()
+        .includes(needle),
+    )
+    .sort((a, b) =>
+      [a.surname, a.name, a.userId]
+        .join(" ")
+        .localeCompare([b.surname, b.name, b.userId].join(" ")),
+    );
+}
+
 export function requestForScanPayload(
   payload: ScanPayload,
   idempotencyKey: string,

@@ -166,6 +166,23 @@ export function resolveTimer(config: LiveScreenConfig, event: PublicEvent | null
 
 export const DEFAULT_ROTATION_SECONDS = 30;
 
+/** Below the floor rows crowd; above the ceiling a portrait screen spreads them into islands. */
+export const SCHEDULE_ROW_MIN_EM = 3.6;
+export const SCHEDULE_ROW_MAX_EM = 5.5;
+
+/** Only whole rows, so the last one is never cut by the block's edge. */
+export function scheduleRows(
+  heightEm: number,
+  wanted: number,
+  fill: boolean,
+): { rows: number; rowEm: number } {
+  if (heightEm <= 0) return { rows: wanted, rowEm: 0 };
+  const fit = Math.max(1, Math.floor(heightEm / SCHEDULE_ROW_MIN_EM));
+  const filled = fill ? Math.ceil(heightEm / SCHEDULE_ROW_MAX_EM) : 0;
+  const rows = Math.min(fit, Math.max(1, wanted, filled));
+  return { rows, rowEm: Math.min(SCHEDULE_ROW_MAX_EM, heightEm / rows) };
+}
+
 interface ScheduleWindowItem {
   id: number;
   startsAt: string;

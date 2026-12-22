@@ -93,6 +93,55 @@ async function createUserInviteLink(
   return res.json();
 }
 
+async function exhaustTwoRedeemLink(
+  a: App,
+  token: string,
+  expected: {
+    invite: { kind: string; enterpriseName: string | null };
+    emails: [string, string, string];
+  },
+): Promise<number> {
+  const lookup = await a.inject({ method: "GET", url: `/api/invites/lookup?token=${token}` });
+  expect(lookup.statusCode).toBe(200);
+  expect(lookup.json()).toMatchObject({
+    email: null,
+    ...expected.invite,
+    reusable: true,
+    maxRedeems: 2,
+    redeemedCount: 0,
+    remainingRedeems: 2,
+    expired: false,
+  });
+
+  const accept = (claimant: { name?: string; email?: string }) =>
+    a.inject({
+      method: "POST",
+      url: "/api/invites/accept",
+      payload: { ...ACCEPT_BASE, token, ...claimant },
+    });
+  expect((await accept({})).statusCode).toBe(400);
+
+  const [firstEmail, secondEmail, thirdEmail] = expected.emails;
+  const first = await accept({ email: firstEmail });
+  expect(first.statusCode).toBe(201);
+  expect((await accept({ name: "Second", email: secondEmail })).statusCode).toBe(201);
+  expect((await accept({ name: "Third", email: thirdEmail })).statusCode).toBe(409);
+  return first.json().userId;
+}
+
+async function expectOneWinner(a: App, token: string, emails: [string, string]): Promise<void> {
+  const responses = await Promise.all(
+    emails.map((email, index) =>
+      a.inject({
+        method: "POST",
+        url: "/api/invites/accept",
+        payload: { ...ACCEPT_BASE, name: `Rival ${index + 1}`, token, email },
+      }),
+    ),
+  );
+  expect(responses.map((response) => response.statusCode).sort()).toEqual([201, 409]);
+}
+
 async function lateForm(): Promise<number> {
   const { createApplication } = await import("../applications/fixtures.js");
   return createApplication({ close_at: new Date(Date.now() - 60_000).toISOString() });
@@ -1345,58 +1394,10 @@ describe("H9 invite regeneration", () => {
     expect(stored[0].expires_at).toBeTruthy();
     expect(stored[0].revoked_at).toBeNull();
 
-    const lookup = await a.inject({
-      method: "GET",
-      url: `/api/invites/lookup?token=${link.token}`,
+    await exhaustTwoRedeemLink(a, link.token, {
+      invite: { kind: "sponsor", enterpriseName: "ReusableCo" },
+      emails: ["first@reusable.test", "second@reusable.test", "third@reusable.test"],
     });
-    expect(lookup.statusCode).toBe(200);
-    expect(lookup.json()).toMatchObject({
-      email: null,
-      kind: "sponsor",
-      enterpriseName: "ReusableCo",
-      reusable: true,
-      maxRedeems: 2,
-      redeemedCount: 0,
-      remainingRedeems: 2,
-      expired: false,
-    });
-
-    const missingEmail = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: { ...ACCEPT_BASE, token: link.token },
-    });
-    expect(missingEmail.statusCode).toBe(400);
-
-    const first = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: { ...ACCEPT_BASE, token: link.token, email: "first@reusable.test" },
-    });
-    expect(first.statusCode).toBe(201);
-    const second = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: {
-        ...ACCEPT_BASE,
-        name: "Second",
-        token: link.token,
-        email: "second@reusable.test",
-      },
-    });
-    expect(second.statusCode).toBe(201);
-
-    const exhausted = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: {
-        ...ACCEPT_BASE,
-        name: "Third",
-        token: link.token,
-        email: "third@reusable.test",
-      },
-    });
-    expect(exhausted.statusCode).toBe(409);
 
     const list = await a.inject({
       method: "GET",
@@ -1447,24 +1448,7 @@ describe("H9 invite regeneration", () => {
       expiresInMinutes: null,
     });
 
-    const [first, second] = await Promise.all([
-      a.inject({
-        method: "POST",
-        url: "/api/invites/accept",
-        payload: { ...ACCEPT_BASE, token: link.token, email: "race-one@reusable.test" },
-      }),
-      a.inject({
-        method: "POST",
-        url: "/api/invites/accept",
-        payload: {
-          ...ACCEPT_BASE,
-          name: "Rival",
-          token: link.token,
-          email: "race-two@reusable.test",
-        },
-      }),
-    ]);
-    expect([first.statusCode, second.statusCode].sort()).toEqual([201, 409]);
+    await expectOneWinner(a, link.token, ["race-one@reusable.test", "race-two@reusable.test"]);
   });
 
   it("fails closed if an ordinary deferred role later gains wildcard access", async () => {
@@ -1742,74 +1726,30 @@ describe("H10 reusable user invite links", () => {
     });
     expect(link.url).toContain(link.token);
 
-    const lookup = await a.inject({
-      method: "GET",
-      url: `/api/invites/lookup?token=${link.token}`,
+    const firstUserId = await exhaustTwoRedeemLink(a, link.token, {
+      invite: { kind: "staff", enterpriseName: null },
+      emails: [
+        "link-staff-one@example.com",
+        "link-staff-two@example.com",
+        "link-staff-three@example.com",
+      ],
     });
-    expect(lookup.statusCode).toBe(200);
-    expect(lookup.json()).toMatchObject({
-      email: null,
-      kind: "staff",
-      enterpriseName: null,
-      reusable: true,
-      maxRedeems: 2,
-      redeemedCount: 0,
-      remainingRedeems: 2,
-      expired: false,
-    });
-
-    const missingEmail = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: { ...ACCEPT_BASE, token: link.token },
-    });
-    expect(missingEmail.statusCode).toBe(400);
-
-    const first = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: { ...ACCEPT_BASE, token: link.token, email: "link-staff-one@example.com" },
-    });
-    expect(first.statusCode).toBe(201);
-    const second = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: {
-        ...ACCEPT_BASE,
-        name: "Second",
-        token: link.token,
-        email: "link-staff-two@example.com",
-      },
-    });
-    expect(second.statusCode).toBe(201);
-
-    const exhausted = await a.inject({
-      method: "POST",
-      url: "/api/invites/accept",
-      payload: {
-        ...ACCEPT_BASE,
-        name: "Third",
-        token: link.token,
-        email: "link-staff-three@example.com",
-      },
-    });
-    expect(exhausted.statusCode).toBe(409);
 
     const { userHasCapability } = await import("../../src/lib/capabilities.js");
     expect(
       await userHasCapability(
-        await authorizationContextFor(first.json().userId),
+        await authorizationContextFor(firstUserId),
         CAPABILITIES.QUEUE_OPERATE,
       ),
     ).toBe(true);
     const { rows: memberships } = await pool.query(
       `SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`,
-      [first.json().userId, groupId],
+      [firstUserId, groupId],
     );
     expect(memberships).toHaveLength(1);
 
     const { rows: users } = await pool.query(`SELECT email_verified FROM users WHERE id = $1`, [
-      first.json().userId,
+      firstUserId,
     ]);
     expect(users[0].email_verified).toBe(false);
     const { rows: redemptions } = await pool.query(
@@ -1890,24 +1830,10 @@ describe("H10 reusable user invite links", () => {
       expiresInMinutes: null,
     });
 
-    const [first, second] = await Promise.all([
-      a.inject({
-        method: "POST",
-        url: "/api/invites/accept",
-        payload: { ...ACCEPT_BASE, token: link.token, email: "race-link-one@example.com" },
-      }),
-      a.inject({
-        method: "POST",
-        url: "/api/invites/accept",
-        payload: {
-          ...ACCEPT_BASE,
-          name: "Rival",
-          token: link.token,
-          email: "race-link-two@example.com",
-        },
-      }),
+    await expectOneWinner(a, link.token, [
+      "race-link-one@example.com",
+      "race-link-two@example.com",
     ]);
-    expect([first.statusCode, second.statusCode].sort()).toEqual([201, 409]);
   });
 });
 

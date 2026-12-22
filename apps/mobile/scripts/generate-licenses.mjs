@@ -70,7 +70,7 @@ export function sourceUrl(manifest) {
       .replace(/#.*$/, "");
     if (url.startsWith("https://")) {
       // Monorepo packages point at their own folder.
-      const directory = repository.directory?.replace(/^\/+|\/+$/g, "");
+      const directory = repository.directory?.replace(/^\/+|(?<!\/)\/+$/g, "");
       return directory && /^https:\/\/(github|gitlab)\.com\//.test(url)
         ? `${url}/tree/HEAD/${directory}`
         : url;

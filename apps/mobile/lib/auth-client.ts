@@ -1,5 +1,6 @@
 import { expoClient } from "@better-auth/expo/client";
 import { REQUEST_TIMEOUT_MS } from "@hackos/shared/request-timeout";
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { inferAdditionalFields } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 import * as SecureStore from "expo-secure-store";
@@ -144,7 +145,7 @@ export function forceLocalSignOut(): void {
 
 async function revokeServerSession(sessionCookie: string): Promise<void> {
   try {
-    await authClient.$fetch(`${API_URL.replace(/\/+$/, "")}/api/auth/sign-out`, {
+    await authClient.$fetch(`${withoutTrailingSlashes(API_URL)}/api/auth/sign-out`, {
       method: "POST",
       onRequest: ({ headers }) => headers.set("cookie", sessionCookie),
     });

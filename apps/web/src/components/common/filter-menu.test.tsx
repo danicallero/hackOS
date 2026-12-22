@@ -2,8 +2,8 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { getByRole, queryByRole } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 import { FilterMenu } from "./filter-menu";
 
 const viewport = vi.hoisted(() => ({ mobile: false }));
@@ -20,9 +20,6 @@ vi.mock("@/lib/i18n", () => ({
       })[key] ?? `Remove ${params?.name}`,
   }),
 }));
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
 
 const UNIVERSITIES = [
   "UDC",
@@ -94,25 +91,16 @@ function FilteredList({ initiallyFiltered = false }: { initiallyFiltered?: boole
 }
 
 describe("FilterMenu", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+  const dom = setupReactRoot();
   let user: ReturnType<typeof userEvent.setup>;
 
   beforeEach(() => {
     viewport.mobile = false;
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
     user = userEvent.setup();
   });
 
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-
   it("opens a desktop submenu by keyboard and displays the chosen filter", async () => {
-    act(() => root.render(<FilteredList />));
+    act(() => dom.root.render(<FilteredList />));
     const trigger = getByRole(document.body, "button", { name: "Filters" });
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}{ArrowRight}"));
@@ -124,7 +112,7 @@ describe("FilterMenu", () => {
   });
 
   it("searches a long option list, ranks prefix matches first and Enter picks the first", async () => {
-    act(() => root.render(<SearchableList />));
+    act(() => dom.root.render(<SearchableList />));
     await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
     await act(async () => user.click(getByRole(document.body, "menuitem", { name: "University" })));
     const search = getByRole(document.body, "searchbox");
@@ -144,7 +132,7 @@ describe("FilterMenu", () => {
   });
 
   it("removes only the selected chip and returns focus to the filter trigger", async () => {
-    act(() => root.render(<FilteredList initiallyFiltered />));
+    act(() => dom.root.render(<FilteredList initiallyFiltered />));
     await act(async () =>
       user.click(getByRole(document.body, "button", { name: "Remove Audience: Staff" })),
     );
@@ -155,18 +143,18 @@ describe("FilterMenu", () => {
   });
 
   it("clears all categories together, including single and multiple selections", async () => {
-    act(() => root.render(<FilteredList initiallyFiltered />));
+    act(() => dom.root.render(<FilteredList initiallyFiltered />));
     await act(async () => user.click(getByRole(document.body, "button", { name: "Filters 3" })));
     await act(async () =>
       user.click(getByRole(document.body, "menuitem", { name: "Clear filters" })),
     );
-    expect(container.querySelectorAll('button[aria-label^="Remove"]')).toHaveLength(0);
+    expect(dom.container.querySelectorAll('button[aria-label^="Remove"]')).toHaveLength(0);
     expect(getByRole(document.body, "button", { name: "Filters" })).toBeDefined();
   });
 
   it("keeps mobile multiple choices open and provides a focused route back to categories", async () => {
     viewport.mobile = true;
-    act(() => root.render(<FilteredList />));
+    act(() => dom.root.render(<FilteredList />));
     await act(async () => user.click(getByRole(document.body, "button", { name: "Filters" })));
     await act(async () => user.click(getByRole(document.body, "menuitem", { name: "Audience" })));
     expect(document.activeElement).toBe(getByRole(document.body, "menuitem", { name: "Back" }));

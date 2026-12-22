@@ -1,3 +1,4 @@
+import "./schedule-list-mocks";
 import { screen, waitFor } from "@testing-library/react-native";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 
@@ -30,7 +31,6 @@ type ScrollFailHandler = (info: {
   index: number;
 }) => void;
 
-jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
   const React = require("react");
@@ -98,27 +98,8 @@ jest.mock("expo-router/stack", () => {
   });
   return { __esModule: true, default: { Screen: () => null, Toolbar } };
 });
-jest.mock("@/lib/api", () => ({
-  ApiError: class ApiError extends Error {},
-  apiFetch: jest.fn(),
-}));
-jest.mock("@/lib/me-context", () => ({
-  useMeContext: () => ({ me: { id: 1, capabilities: [] } }),
-}));
-jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({ language: "en", t: (key: string) => key }),
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: {
-    accent: "#007aff",
-    background: "#f5f5f7",
-    label: "#171717",
-    secondaryLabel: "#5f6368",
-    separator: "#d1d1d6",
-    surface: "#ffffff",
-    tertiaryLabel: "#7c7c80",
-  },
 }));
 
 import ScheduleScreen from "@/app/(tabs)/schedule";

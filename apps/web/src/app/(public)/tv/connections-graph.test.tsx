@@ -160,6 +160,9 @@ describe("ConnectionsGraph", () => {
       const texts = container.querySelectorAll("svg > g:last-child text");
       expect(texts.length).toBeGreaterThan(0);
       expect(texts.length).toBeLessThanOrEqual(TV_NAMED_PER_SECTION);
+      // Every name belongs to the one group on screen, never to a dimmed or hidden person.
+      const groups = [...texts].map((text) => text.textContent?.match(/Person (\d)-/)?.[1]);
+      expect(new Set(groups).size).toBe(1);
       expect(texts[0]?.getAttribute("paint-order")).toBe("stroke");
       expect(texts[0]?.getAttribute("stroke")).toBe("#030846");
       observer.disconnect();

@@ -288,6 +288,14 @@ export function booleanProp(name: string, description: MessageKey): PropRow {
   return { name, type: "boolean", default: "false", description };
 }
 
+export function requiredProp(name: string, type: string, description: MessageKey): PropRow {
+  return { name, type, description, required: true };
+}
+
+export function textGuideline(doText: MessageKey, dontText: MessageKey): Guideline {
+  return { do: { text: doText }, dont: { text: dontText } };
+}
+
 export interface ComponentDoc {
   /** "<Name> is used to …": one sentence, present tense. */
   purpose: MessageKey;

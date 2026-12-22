@@ -1,5 +1,5 @@
-import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
+import "./scanner-pane-mocks";
+import { fireEvent, screen } from "@testing-library/react-native";
 
 const mockScreenOptions = jest.fn();
 jest.mock("expo-router", () => ({
@@ -45,62 +45,25 @@ jest.mock("@/components/glass-view", () => ({
   GlassView: require("react-native").View,
   isRealLiquidGlassAvailable: () => true,
 }));
-jest.mock("@/components/filter-menu", () => ({
-  FilterMenu: () => require("react-native").Text && null,
-}));
 jest.mock("@/components/QrCamera", () => ({ QrCamera: () => null }));
 jest.mock("@/components/person-operations-screen", () => ({ PersonOperationsScreen: () => null }));
-jest.mock("@/components/system-blur", () => ({ SystemBlur: () => null }));
-jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/scanner-transaction-status", () => ({
   ScannerQueueStatus: (props: { triggerless?: boolean; open?: boolean }) => {
     const { Text } = require("react-native");
     return <Text>{`queue-sheet:triggerless=${props.triggerless}:open=${props.open}`}</Text>;
   },
 }));
-jest.mock("@/lib/api", () => ({ apiFetch: async () => ({ byRole: [] }) }));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
-jest.mock("@/lib/i18n", () => {
-  const t = (key: string) => key;
-  return { useLocale: () => ({ t }) };
-});
-jest.mock("@/lib/me-context", () => ({ useMeContext: () => ({ me: { id: 1 } }) }));
 jest.mock("@/lib/scanner-db", () => ({ listScannerPeople: async () => [] }));
-jest.mock("expo-secure-store", () => ({
-  getItemAsync: async () => null,
-  setItemAsync: async () => undefined,
-}));
-jest.mock("@/lib/server-events", () => ({
-  startLogisticsEventStream: () => () => {},
-  subscribeToServerEvent: () => () => {},
-}));
 jest.mock("@/lib/use-scanner", () => ({
   useScannerSync: () => ({ lastSync: null, serverSnapshot: { people: [] }, queue: [] }),
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
 }));
 
 import { GeneralScannerScreen } from "@/components/general-scanner-screen";
 import { renderMobile } from "./render";
+import { setWindow } from "./scanner-pane-mocks";
 
-const initialWindow = Dimensions.get("window");
-const initialScreen = Dimensions.get("screen");
-
-async function setWindow(width: number, height: number) {
-  await act(async () => {
-    Dimensions.set({
-      window: { ...initialWindow, width, height },
-      screen: { ...initialScreen, width, height },
-    });
-  });
-}
-
-afterEach(async () => {
+afterEach(() => {
   mockScreenOptions.mockClear();
-  await act(async () => {
-    Dimensions.set({ window: initialWindow, screen: initialScreen });
-  });
 });
 
 describe("scanner native pane stack (H22, H55)", () => {

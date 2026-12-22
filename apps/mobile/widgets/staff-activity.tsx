@@ -1,6 +1,5 @@
 import { Gauge, HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
-  fixedSize,
   font,
   foregroundStyle,
   frame,
@@ -193,17 +192,7 @@ export const StaffActivityLayout = withLiveActivityKit(
     const scanButton = (color: string | null) =>
       live ? kit.scanButton(props.scanUrl, labels.scan, color) : null;
 
-    const liveBadge = (size: number, color: string) =>
-      liveLabel ? (
-        <HStack spacing={Math.round(size / 3)} modifiers={[fixedSize({ horizontal: true })]}>
-          <Image systemName="circle.fill" color={color} size={Math.round(size * 0.5)} />
-          <Text
-            modifiers={[font({ size, weight: "semibold" }), lineLimit(1), foregroundStyle(color)]}
-          >
-            {liveLabel}
-          </Text>
-        </HStack>
-      ) : null;
+    const liveBadge = (size: number, color: string) => kit.liveBadge(liveLabel, size, color);
 
     // Live shows `scanned/accredited`; until the counts arrive (an older server, or the start
     // before its update), "Live".

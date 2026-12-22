@@ -1,14 +1,13 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import {
   asUser,
-  buildTestApp,
   createUser,
   createUserWithCapabilities,
   seedAttendeeRoles,
-  truncateAll,
+  useTestApp,
 } from "../helpers.js";
 import {
   assignBadge,
@@ -19,26 +18,33 @@ import {
   setIntolerances,
 } from "./fixtures.js";
 
+const getApp = useTestApp();
 let app: App;
 let staff: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
-  app ??= await buildTestApp();
 });
 
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
+async function ticketOfRemovedAccount(token: string, badgeId: string): Promise<string> {
   const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
+  const formerOwner = await createUser();
+  const staleToken = await issueTicket(formerOwner, token);
+  await assignBadge(formerOwner, badgeId);
+  await pool.query(`INSERT INTO check_in_logs (user_id, badge_id) VALUES ($1, $2)`, [
+    formerOwner,
+    badgeId,
+  ]);
+  const admin = await createUserWithCapabilities(["*"]);
+  const removed = await app.inject({
+    method: "POST",
+    url: `/api/users/${formerOwner}/anonymize`,
+    headers: asUser(admin),
+  });
+  expect(removed.statusCode).toBe(200);
+  return staleToken;
+}
 
 describe("H22 accreditation lookup + check-in", () => {
   it("looks up a person card by ticket token (intolerances resolved, not accredited)", async () => {
@@ -260,20 +266,7 @@ describe("H22 accreditation lookup + check-in", () => {
 
   it("rejects a revoked ticket even if its token is later assigned to another user (H54)", async () => {
     const { pool } = await import("../../src/db/pool.js");
-    const formerOwner = await createUser();
-    const staleToken = await issueTicket(formerOwner, "ticket-retired");
-    await assignBadge(formerOwner, "BADGE-TICKET-RETIRED");
-    await pool.query(
-      `INSERT INTO check_in_logs (user_id, badge_id) VALUES ($1, 'BADGE-TICKET-RETIRED')`,
-      [formerOwner],
-    );
-    const admin = await createUserWithCapabilities(["*"]);
-    const removed = await app.inject({
-      method: "POST",
-      url: `/api/users/${formerOwner}/anonymize`,
-      headers: asUser(admin),
-    });
-    expect(removed.statusCode).toBe(200);
+    const staleToken = await ticketOfRemovedAccount("ticket-retired", "BADGE-TICKET-RETIRED");
 
     const replacement = await createUser();
     await issueTicket(replacement, staleToken);
@@ -302,20 +295,7 @@ describe("H22 accreditation lookup + check-in", () => {
 
   it("rejects a retired ticket token when it is presented as a new badge", async () => {
     const { pool } = await import("../../src/db/pool.js");
-    const formerOwner = await createUser();
-    const staleToken = await issueTicket(formerOwner, "ticket-retired-badge");
-    await assignBadge(formerOwner, "BADGE-FORMER-TICKET");
-    await pool.query(
-      `INSERT INTO check_in_logs (user_id, badge_id) VALUES ($1, 'BADGE-FORMER-TICKET')`,
-      [formerOwner],
-    );
-    const admin = await createUserWithCapabilities(["*"]);
-    const removed = await app.inject({
-      method: "POST",
-      url: `/api/users/${formerOwner}/anonymize`,
-      headers: asUser(admin),
-    });
-    expect(removed.statusCode).toBe(200);
+    const staleToken = await ticketOfRemovedAccount("ticket-retired-badge", "BADGE-FORMER-TICKET");
 
     const replacement = await createUser();
     await issueTicket(replacement, "ticket-replacement");

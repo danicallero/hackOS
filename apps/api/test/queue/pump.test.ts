@@ -1,7 +1,7 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createUser, createUserWithCapabilities, truncateAll } from "../helpers.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   assignQueueGroupToRoom,
@@ -16,10 +16,9 @@ import {
 
 /** plan/07 §5.1, H30, H38 */
 
+useTestApp();
+
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings
@@ -27,15 +26,6 @@ beforeEach(async () => {
             pre_call_notification_eta_minutes = 10
       WHERE id = 1`,
   );
-});
-
-afterAll(async () => {
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function pump() {

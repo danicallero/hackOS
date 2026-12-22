@@ -37,19 +37,16 @@ const announcement = {
   translations: {},
 } as never;
 
-describe("ConnectionsView announcement popup", () => {
-  it("floats the embedded announcement over the graph, bottom right", async () => {
+describe("ConnectionsView announcement", () => {
+  it("shows the notice under the top bar, off the graph", async () => {
     const container = document.createElement("div");
     document.body.append(container);
     const root = createRoot(container);
     await act(async () =>
       root.render(<ConnectionsView event={{ name: "E" } as never} announcement={announcement} />),
     );
-    const popup = container.querySelector("[data-testid=connections-announcement]");
-    expect(popup?.textContent).toContain("Lunch is served");
-    expect(popup?.className).toContain("absolute");
-    expect(popup?.className).toContain("bottom-");
-    expect(popup?.className).toContain("right-");
+    const notice = container.querySelector("header + [role=status]");
+    expect(notice?.textContent).toContain("Lunch is served");
     expect(container.querySelector("[data-testid=graph]")).not.toBeNull();
     act(() => root.unmount());
     container.remove();
@@ -60,7 +57,7 @@ describe("ConnectionsView announcement popup", () => {
     document.body.append(container);
     const root = createRoot(container);
     await act(async () => root.render(<ConnectionsView event={{ name: "E" } as never} />));
-    expect(container.querySelector("[data-testid=connections-announcement]")).toBeNull();
+    expect(container.querySelector("[role=status]")).toBeNull();
     act(() => root.unmount());
     container.remove();
   });

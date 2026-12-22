@@ -1,35 +1,23 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
-import { assignBadge, createActivity, createMeal, issueTicket } from "./fixtures.js";
+  assignBadge,
+  createActivity,
+  createMeal,
+  issueTicket,
+  replaceLostBadge,
+} from "./fixtures.js";
 
+const getApp = useTestApp();
 let app: App;
 let scanner: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   scanner = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 describe("offline accreditation replay (H22, H25, H54)", () => {
@@ -209,17 +197,8 @@ describe("H25 meals", () => {
     const meal = await createMeal();
     const uid = await createUser();
     await assignBadge(uid, "MB-REPLACED-OLD");
-    const { rotateBadge } = await import("../../src/modules/logistics/accreditation.js");
-    await rotateBadge(scanner, { userId: uid, newBadgeId: "MB-REPLACED-NEW", reason: "lost" });
-
+    const assignment = await replaceLostBadge(scanner, uid, "MB-REPLACED-NEW");
     const { pool } = await import("../../src/db/pool.js");
-    const { rows } = await pool.query<{ badge_assigned_at: Date }>(
-      `SELECT badge_assigned_at FROM users WHERE id = $1`,
-      [uid],
-    );
-    const assignment = rows[0]?.badge_assigned_at;
-    expect(assignment).toBeInstanceOf(Date);
-    if (!assignment) throw new Error("Expected a badge assignment timestamp");
 
     const stale = await app.inject({
       method: "POST",

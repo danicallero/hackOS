@@ -1,8 +1,9 @@
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
+import { stubRadixPointerMethods } from "@/test/radix-pointer-stubs";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { Sheet, SheetContent } from "./sheet";
@@ -11,8 +12,6 @@ vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({ t: (key: string) => key }),
 }));
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
 
 function NestedSelect() {
   const [dialogOpen, setDialogOpen] = useState(true);
@@ -55,25 +54,15 @@ function NestedSidePanelSelect() {
 }
 
 describe("Select nested in an overlay", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+  const dom = setupReactRoot();
 
   beforeEach(() => {
-    HTMLElement.prototype.hasPointerCapture ??= () => false;
-    HTMLElement.prototype.releasePointerCapture ??= () => undefined;
-    HTMLElement.prototype.scrollIntoView ??= () => undefined;
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
+    stubRadixPointerMethods();
   });
 
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
 
   it("keeps the parent dialog focused and clickable while open", async () => {
-    act(() => root.render(<NestedSelect />));
+    act(() => dom.root.render(<NestedSelect />));
 
     const user = userEvent.setup();
     const trigger = document.querySelector('[data-slot="select-trigger"]') as HTMLButtonElement;
@@ -99,7 +88,7 @@ describe("Select nested in an overlay", () => {
   });
 
   it("renders a side-panel select in its dedicated overlay layer", async () => {
-    act(() => root.render(<NestedSidePanelSelect />));
+    act(() => dom.root.render(<NestedSidePanelSelect />));
 
     const user = userEvent.setup();
     const trigger = document.querySelector('[data-slot="select-trigger"]') as HTMLButtonElement;

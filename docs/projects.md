@@ -201,10 +201,9 @@ Sponsor representatives record winners and may read the schedule, but only staff
 (`sponsors:manage`, `queue:admin` or `challenges:manage`) schedule or publish.
 The scheduled reveal runs in the existing 15 s visibility tick
 (`challenges/visibility-publisher.ts` calling `winner-publication.ts`) using the
-SQL clock. Before reveal, public challenge feed/detail, the native gallery and
-`GET /api/tv/winners` omit winners; after reveal TV returns
-`{winners:[{challengeId,challengeTitle,rank,repoId,repoName}]}` and gallery
-badges omit repo fields. Reveal emits one public `DATA_CHANGED` after commit;
+SQL clock. Before reveal, public challenge feed/detail, and the native gallery
+omit winners; after reveal gallery badges omit repo fields. The TV screens
+never show winners. Reveal emits one public `DATA_CHANGED` after commit;
 private winner edits never trigger public invalidation (`lib/sse-routing.ts`).
 A winner may be a project entered in any challenge of the same queue group.
 Regression coverage: `test/challenges/winner-publication.test.ts`.
