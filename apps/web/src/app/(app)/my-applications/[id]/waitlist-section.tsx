@@ -68,7 +68,7 @@ export function WithdrawWaitlistModal({
     <AlertModal
       open={open}
       onOpenChange={onOpenChange}
-      title={t("withdrawFromWaitlist")}
+      title={t("withdrawFromWaitlistQuestion")}
       description={t("withdrawFromWaitlistDesc")}
       cancelLabel={t("stayOnWaitlist")}
       confirmLabel={t("yesWithdrawFromWaitlist")}

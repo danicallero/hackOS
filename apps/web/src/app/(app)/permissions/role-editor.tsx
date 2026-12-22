@@ -41,7 +41,7 @@ import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { GrantRulesPanel } from "./grant-rules-panel";
-import { userDisplayName } from "./helpers";
+import { deletingRoleIsReversible, userDisplayName } from "./helpers";
 import type { RoleDetailsPatch } from "./use-roles";
 
 type CapabilityStateMap = Record<string, PermissionState>;
@@ -294,7 +294,7 @@ export function RoleEditor({
       open={deleteOpen}
       onOpenChange={setDeleteOpen}
       title={t("deleteRoleQuestionInline", { name: role.name })}
-      description={t("permanentlyRemovesRoleDesc")}
+      description={t("deleteRoleAccessDesc")}
       cancelLabel={t("cancel")}
       confirmLabel={t("deleteRole")}
       destructive
@@ -363,7 +363,13 @@ export function RoleEditor({
                   </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={deleting}
+                    onSelect={() =>
+                      deletingRoleIsReversible(role) ? void confirmDelete() : setDeleteOpen(true)
+                    }
+                  >
                     <TrashIcon aria-hidden="true" />
                     {t("deleteRole")}
                   </DropdownMenuItem>

@@ -9,19 +9,17 @@ import {
 } from "@hackos/shared/activity-kinds";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { channelEnabled, emailLocked } from "@hackos/shared/notification-channels";
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
-import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { LoadFailure } from "@/components/common/load-failure";
-import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
@@ -104,6 +102,14 @@ const HIDDEN_PAYLOAD_KEYS = new Set([
   "recipient",
   "language",
 ]);
+
+function messageSubject(item: InboxItem, t: Translate): string {
+  return (
+    payloadField(item.payload, "subject") ??
+    payloadField(item.payload, "title") ??
+    categoryLabel(item.category, [], t)
+  );
+}
 
 function humanizeKey(key: string): string {
   const spaced = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
@@ -231,10 +237,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
         <ul className="-mx-3 divide-y divide-border/60">
           {items.map((item) => {
             const unread = !item.read_at;
-            const subject =
-              payloadField(item.payload, "subject") ??
-              payloadField(item.payload, "title") ??
-              categoryLabel(item.category, [], t);
+            const subject = messageSubject(item, t);
             const body = payloadField(item.payload, "body");
             const helpRequestId =
               item.category === "helpdesk" && item.payload && typeof item.payload === "object"
@@ -372,7 +375,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
               setDeleting(null);
             }
           }}
-          title={t("deleteThisNotification")}
+          title={t("deleteThisNotification", { subject: messageSubject(deleted, t) })}
           description={t("deleteNotificationDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
@@ -394,6 +397,7 @@ export function PreferencesTab() {
   const [scheduleItems, setScheduleItems] = useState<PublicScheduleItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [reminderPickerOpen, setReminderPickerOpen] = useState(false);
+  const reminderPickerId = useId();
   const [busy, setBusy] = useState(false);
   const [removalStates, setRemovalStates] = useState<
     Record<string, "queued" | "removing" | "failed">
@@ -452,7 +456,6 @@ export function PreferencesTab() {
       }));
       const next = await notificationsApi.setPreferences(items);
       setPrefs(next);
-      setReminderPickerOpen(false);
       toast.success(t("reminderAdded"), { compactTitle: t("addReminder") });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotAddReminder")), t("addReminder"));
@@ -471,7 +474,6 @@ export function PreferencesTab() {
       }));
       const next = await notificationsApi.setPreferences(items);
       setPrefs(next);
-      setReminderPickerOpen(false);
       toast.success(t("reminderAdded"), { compactTitle: t("addReminder") });
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotAddReminder")), t("addReminder"));
@@ -651,26 +653,19 @@ export function PreferencesTab() {
         prominent
         title={t("activeReminders")}
         action={
-          <Modal
-            trigger={
-              <Button
-                variant="outline"
-                className="max-w-full whitespace-normal"
-                disabled={busy || pendingRemovalCount > 0}
-              >
-                <PlusIcon className="size-4" aria-hidden="true" />
-                {t("addReminder")}
-              </Button>
-            }
+          <DisclosureButton
             open={reminderPickerOpen}
-            onOpenChange={(open) => {
-              if (!busy) setReminderPickerOpen(open);
-            }}
-            title={t("addReminder")}
-            icon={CalendarDotsIcon}
+            controls={reminderPickerId}
+            onOpenChange={setReminderPickerOpen}
           >
-            <div className="space-y-(--page-section-gap)">
-              <div className="space-y-2">
+            {t("addReminder")}
+          </DisclosureButton>
+        }
+      >
+        <div className="space-y-4">
+          {reminderPickerOpen && (
+            <div id={reminderPickerId} className="grid gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
                   <EmptyLine>{t("noUpcomingActivities")}</EmptyLine>
@@ -689,7 +684,7 @@ export function PreferencesTab() {
                   />
                 )}
               </div>
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label id="reminder-kind-label">{t("activityKindLabel")}</Label>
                 {addableKinds.length === 0 ? (
                   <EmptyLine>{t("noUpcomingActivityKinds")}</EmptyLine>
@@ -706,20 +701,8 @@ export function PreferencesTab() {
                   />
                 )}
               </div>
-              {busy && (
-                <div
-                  role="status"
-                  className="flex items-center gap-2 text-sm text-muted-foreground"
-                >
-                  <Spinner className="size-4" />
-                  {t("loading")}
-                </div>
-              )}
             </div>
-          </Modal>
-        }
-      >
-        <div className="space-y-4">
+          )}
           {pendingRemovalCount > 0 && (
             <div
               className="bg-muted flex items-center gap-2 rounded-control border px-3 py-2 text-sm"

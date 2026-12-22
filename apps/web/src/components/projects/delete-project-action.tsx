@@ -63,7 +63,7 @@ export function DeleteProjectAction({
       <AlertModal
         open={open}
         onOpenChange={setOpen}
-        title={t("deleteWorkGroupTitle")}
+        title={t("deleteWorkGroupTitle", { name })}
         description={t("deleteWorkGroupDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteWorkGroupCta")}
@@ -71,7 +71,6 @@ export function DeleteProjectAction({
         pending={busy}
         onConfirm={() => void remove()}
       >
-        <p className="wrap-anywhere type-label">{name}</p>
         {error && <ContextualError message={error} />}
       </AlertModal>
     </div>

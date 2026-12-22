@@ -3,14 +3,13 @@
 // H43, H46: the UI removes outside links but never creates them.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useCallback, useId, useMemo, useState } from "react";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
 import { PageSection, RowList } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
@@ -21,7 +20,6 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { UserList } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { mutateMembership } from "./membership-mutation";
 import { RepresentativeInvites } from "./representative-invites";
 
@@ -53,6 +51,7 @@ export function MembersCard({
   const [adding, setAdding] = useState(false);
   const [invitesOpen, setInvitesOpen] = useState(false);
   const invitesId = useId();
+  const addingId = useId();
   const base = `/api/enterprises/${enterpriseId}`;
   const addLabel = t("addMemberLabel");
 
@@ -82,7 +81,6 @@ export function MembersCard({
       refresh: refetch,
       afterRequest: () => {
         setSelectedUserId("");
-        setAdding(false);
       },
       setBusy,
       t,
@@ -118,29 +116,42 @@ export function MembersCard({
                 <EnvelopeSimpleIcon aria-hidden="true" />
               </Link>
             </IconButton>
-            <Button type="button" variant="link" onClick={() => setAdding(true)}>
+            <DisclosureButton open={adding} controls={addingId} onOpenChange={setAdding}>
               {addLabel}
-            </Button>
+            </DisclosureButton>
           </>
         ) : (
-          <Button
-            type="button"
-            variant="link"
-            aria-expanded={invitesOpen}
-            aria-controls={invitesOpen ? invitesId : undefined}
-            onClick={() => setInvitesOpen((open) => !open)}
-          >
+          <DisclosureButton open={invitesOpen} controls={invitesId} onOpenChange={setInvitesOpen}>
             {t("inviteLink")}
-            <CaretDownIcon
-              aria-hidden="true"
-              className={cn("size-4 transition-transform", invitesOpen && "rotate-180")}
-            />
-          </Button>
+          </DisclosureButton>
         )
       }
     >
       {!canManage && invitesOpen && (
         <RepresentativeInvites id={invitesId} enterpriseId={enterpriseId} atLimit={atLimit} />
+      )}
+      {canManage && adding && (
+        <form
+          id={addingId}
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (selectedUserId && !busy) void add(Number(selectedUserId));
+          }}
+        >
+          <div className="min-w-0 flex-1">
+            <UserPicker
+              id={`enterprise-member-${enterpriseId}`}
+              value={selectedUserId}
+              onChange={setSelectedUserId}
+              search={searchCandidates}
+              disabled={busy}
+            />
+          </div>
+          <Button type="submit" variant="outline" disabled={busy || !selectedUserId} loading={busy}>
+            {t("addAction")}
+          </Button>
+        </form>
       )}
       {representativeLimit !== null && (
         <p className="type-meta text-muted-foreground min-h-4 tabular-nums">
@@ -185,28 +196,6 @@ export function MembersCard({
           </RowList>
         )}
       </SectionRecords>
-      <Modal
-        open={adding}
-        onOpenChange={(open) => !open && !busy && setAdding(false)}
-        title={addLabel}
-        size="sm"
-        footer={
-          <Button
-            disabled={busy || !selectedUserId}
-            onClick={() => add(Number(selectedUserId))}
-            loading={busy}
-          >
-            {t("addAction")}
-          </Button>
-        }
-      >
-        <UserPicker
-          id={`enterprise-member-${enterpriseId}`}
-          value={selectedUserId}
-          onChange={setSelectedUserId}
-          search={searchCandidates}
-        />
-      </Modal>
     </PageSection>
   );
 }

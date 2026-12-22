@@ -1,7 +1,5 @@
 "use client";
 
-import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import {
   Children,
   createContext,
@@ -14,11 +12,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { InlineTextForm } from "@/components/common/inline-text-form";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -27,7 +24,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { attachedTrigger } from "@/components/ui/surface";
-import { Textarea } from "@/components/ui/textarea";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -45,8 +41,6 @@ const VALUE_CONTROL = cn(
   "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm leading-5 hover:bg-muted/60",
   VALUE_BLEED,
 );
-/** 5px plus the border equals the value's 6px, so opening the editor does not move the text. */
-const VALUE_FIELD = "min-h-8 p-[5px] leading-5 shadow-none focus-visible:ring-1";
 
 /** Opening an editor closes the other instead of stacking forms. */
 const OpenEditor = createContext<{
@@ -266,7 +260,6 @@ export function TextProperty({
   maxLength?: number;
   multiline?: boolean;
 }) {
-  const { t } = useLocale();
   const id = useId();
   const group = useContext(OpenEditor);
   const [soloEditing, setSoloEditing] = useState(false);
@@ -275,78 +268,28 @@ export function TextProperty({
     if (group) group.setOpen((current) => (next ? id : current === id ? null : current));
     else setSoloEditing(next);
   };
-  const [draft, setDraft] = useState(value ?? "");
   const returnFocus = useRef(false);
-  const form = useRef<HTMLFormElement>(null);
-  const close = () => {
-    // A save can finish after the person has moved on to another control.
-    const focused = document.activeElement;
-    returnFocus.current = focused === document.body || Boolean(form.current?.contains(focused));
-    setEditing(false);
-  };
   const { pending, save } = useImmediateSave(label, value, onSave);
   if (disabled) return <Property label={label}>{value}</Property>;
-  const control = {
-    id,
-    value: draft,
-    maxLength,
-    autoFocus: true,
-    disabled: pending,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft(event.target.value),
-    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        close();
-      }
-    },
-    onFocus: (event: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      const end = event.currentTarget.value.length;
-      event.currentTarget.setSelectionRange(end, end);
-    },
-  };
   return (
     <>
       <Label htmlFor={editing ? id : undefined}>{label}</Label>
       <dd className="min-w-0">
         {editing ? (
-          <form
-            ref={form}
-            className={cn("relative flex items-start gap-1", VALUE_BLEED)}
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (await save(draft.trim() || null)) close();
+          <InlineTextForm
+            id={id}
+            value={value}
+            multiline={multiline}
+            maxLength={maxLength}
+            className={VALUE_BLEED}
+            // Beside the panel when the record leaves room there, inside the row otherwise.
+            actionsClassName="@min-[76rem]/record:absolute @min-[76rem]/record:top-0 @min-[76rem]/record:left-full @min-[76rem]/record:pl-1"
+            onSave={save}
+            onClose={(focusWithin) => {
+              returnFocus.current = focusWithin;
+              setEditing(false);
             }}
-          >
-            {multiline ? (
-              <Textarea {...control} rows={1} className={cn(VALUE_FIELD, "resize-none")} />
-            ) : (
-              <Input {...control} className={cn(VALUE_FIELD, "data-[size=default]:h-auto")} />
-            )}
-            {/* Beside the panel when the record leaves room there, inside the row otherwise. */}
-            <div className="flex h-8 shrink-0 items-center gap-1 @min-[76rem]/record:absolute @min-[76rem]/record:top-0 @min-[76rem]/record:left-full @min-[76rem]/record:pl-1">
-              <IconButton
-                type="submit"
-                size="icon-xs"
-                className="size-control-xs"
-                variant="ghost"
-                label={t("save")}
-                loading={pending}
-              >
-                <FloppyDiskIcon aria-hidden="true" className="size-5" />
-              </IconButton>
-              <IconButton
-                size="icon-xs"
-                className="size-control-xs"
-                variant="ghost"
-                label={t("cancel")}
-                disabled={pending}
-                onClick={close}
-              >
-                <XIcon aria-hidden="true" className="size-5" />
-              </IconButton>
-            </div>
-          </form>
+          />
         ) : (
           <ValueTrigger
             ref={(node) => {
@@ -356,10 +299,7 @@ export function TextProperty({
             }}
             pending={pending}
             aria-label={`${label}: ${value ?? ""}`}
-            onClick={() => {
-              setDraft(value ?? "");
-              setEditing(true);
-            }}
+            onClick={() => setEditing(true)}
           >
             {multiline && value ? <span className="whitespace-pre-wrap">{value}</span> : value}
           </ValueTrigger>

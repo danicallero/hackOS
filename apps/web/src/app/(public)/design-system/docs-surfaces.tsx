@@ -1,7 +1,9 @@
 "use client";
 
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
+import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -27,6 +29,7 @@ import {
   SkeletonToolbar,
 } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Surface } from "@/components/ui/surface";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -436,13 +439,19 @@ export const TOAST_DOC: ComponentDoc = {
 
 function PageSectionDemo() {
   const { t } = useLocale();
+  const [adding, setAdding] = useState(false);
   return (
     <div className="w-full max-w-xl">
       <PageSection
         prominent
         title={t("projects")}
-        action={<Button variant="link">{t("clearFilters")}</Button>}
+        action={
+          <DisclosureButton open={adding} controls="ds-section-add" onOpenChange={setAdding}>
+            {t("addAction")}
+          </DisclosureButton>
+        }
       >
+        {adding && <Input id="ds-section-add" aria-label={t("name")} />}
         <RowList>
           <PageRow href={null} title="Open Campus" />
           <PageRow href={null} title="Hack the Planet" />

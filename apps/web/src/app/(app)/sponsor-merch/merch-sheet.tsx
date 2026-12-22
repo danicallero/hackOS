@@ -228,8 +228,8 @@ export function MerchSheet({
         onOpenChange={(open) => {
           if (!open) setDeleting(null);
         }}
-        title={t("merchDeleteConfirm")}
-        description={t("merchDeleteDescription", { item: deleting?.item ?? "" })}
+        title={t("merchDeleteConfirm", { item: deleting?.item ?? "" })}
+        description={t("merchDeleteDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("merchDelete")}
         destructive

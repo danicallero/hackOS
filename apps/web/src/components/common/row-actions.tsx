@@ -1,7 +1,9 @@
 "use client";
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { useRef } from "react";
 import { IconButton } from "@/components/common/icon-button";
+import { inlineEditorTriggerId } from "@/components/common/inline-text-form";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,6 +26,8 @@ export interface RowAction {
   disabled?: boolean;
   loading?: boolean;
   inline?: boolean;
+  /** Id of the `InlineTextForm` this action opens in the row; focus moves there and back. */
+  editorId?: string;
 }
 
 /** docs/ui-standard.md §3: one inline action at most, then "⋯". */
@@ -56,6 +60,7 @@ export function RowActions({
   slots?: number;
 }) {
   const { t } = useLocale();
+  const chosenEditor = useRef<string | null>(null);
   // A destructive action never sits one click away in a row.
   const safe = menuOnly
     ? []
@@ -63,6 +68,7 @@ export function RowActions({
   const overflows = safe.length > slots || safe.length < actions.length;
   const inline = revealOnRowHover ? safe.slice(0, 1) : overflows ? safe.slice(0, slots - 1) : safe;
   const menu = actions.filter((action) => !inline.includes(action));
+  const menuEditor = menu.find((action) => action.editorId)?.editorId;
   const menuBusy = menu.some((action) => action.loading);
 
   return (
@@ -87,6 +93,7 @@ export function RowActions({
           variant: "ghost" as const,
           size: "icon-xs" as const,
           label: action.label,
+          id: action.editorId && inlineEditorTriggerId(action.editorId),
           className: cn(action.destructive && "text-destructive"),
           disabled: action.disabled,
           loading: action.loading,
@@ -109,6 +116,7 @@ export function RowActions({
             <IconButton
               variant="ghost"
               size="icon-xs"
+              id={menuEditor && inlineEditorTriggerId(menuEditor)}
               label={menuLabel ?? t("moreActions")}
               loading={menuBusy}
               className={cn(
@@ -120,13 +128,25 @@ export function RowActions({
               {menuBusy ? null : <DotsThreeIcon aria-hidden="true" />}
             </IconButton>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            onCloseAutoFocus={(event) => {
+              const field = chosenEditor.current && document.getElementById(chosenEditor.current);
+              chosenEditor.current = null;
+              if (!field) return;
+              event.preventDefault();
+              field.focus();
+            }}
+          >
             {menu.map((action) => (
               <DropdownMenuItem
                 key={action.id}
                 variant={action.destructive ? "destructive" : "default"}
                 disabled={action.disabled}
-                onSelect={action.onSelect}
+                onSelect={() => {
+                  chosenEditor.current = action.editorId ?? null;
+                  action.onSelect?.();
+                }}
                 asChild={Boolean(action.href)}
               >
                 {action.href ? (

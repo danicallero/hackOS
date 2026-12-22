@@ -33,7 +33,13 @@ import { apiAssetUrl, type DirectoryEntry, personCompanies } from "@/lib/directo
 import { useLocale } from "@/lib/i18n";
 import { AvailabilityTimeline } from "../../help-desk/availability-timeline";
 import type { HelperDetail } from "../../help-desk/model";
-import { type DiaryEntry, PersonActions, useDiaryMutations } from "../diary-actions";
+import {
+  ContactNote,
+  type DiaryEntry,
+  hasContactNote,
+  PersonActions,
+  useDiaryMutations,
+} from "../diary-actions";
 
 const TOPICS_SHOWN = 4;
 
@@ -156,6 +162,13 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
             <PersonActions name={profile.displayName} mark={mark} handlers={handlers} />
           ) : undefined
         }
+        note={
+          mark && hasContactNote(mark, handlers) ? (
+            <PageSection title={t("diaryNote")}>
+              <ContactNote mark={mark} handlers={handlers} />
+            </PageSection>
+          ) : undefined
+        }
       >
         {helperRead.error ? (
           <ContextualError
@@ -252,8 +265,11 @@ export function PersonProfile({
   visibleRole,
   present,
   actions,
+  note,
 }: {
   actions?: React.ReactNode;
+  /** #935: the reader's own note on a saved contact. */
+  note?: React.ReactNode;
   visibleRole?: string | null;
   present?: boolean;
   entry: DirectoryEntry;
@@ -309,6 +325,7 @@ export function PersonProfile({
       }
     >
       <div className="mx-auto grid w-full max-w-xl min-w-0 gap-(--page-section-gap)">
+        {note}
         {companies.length > 0 && (
           <PageSection title={t(companies.length === 1 ? "helpDeskCompany" : "profileCompanies")}>
             <RowList>
