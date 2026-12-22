@@ -74,7 +74,7 @@ describe("Active devices (H28)", () => {
     expect(byText("retry")).toBeUndefined();
   });
 
-  it("localizes frequent causes and quotes the server for the rest", () => {
+  it("names the cause in the reader's language, never the server's message", () => {
     const t = (key: string) => key;
     expect(failureReason(new ApiError(401, "UNAUTHORIZED", "Unauthorized"), t)).toBe(
       "apiErrorSessionExpired",
@@ -84,7 +84,7 @@ describe("Active devices (H28)", () => {
     );
     expect(failureReason(new TypeError("Failed to fetch"), t)).toBe("apiErrorNetwork");
     expect(failureReason(new ApiError(403, "SOMETHING_RARE", "Something rare happened"), t)).toBe(
-      "Something rare happened",
+      "apiErrorForbidden",
     );
   });
 

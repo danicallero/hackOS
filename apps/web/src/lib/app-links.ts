@@ -1,9 +1,8 @@
-// Android App Links statements for /.well-known/assetlinks.json (#935).
+// #935.
 
-/** Release and debug packages, as in apps/mobile/app.json and app.config.ts. */
+/** Must match apps/mobile/app.json and app.config.ts. */
 const PACKAGES = ["com.hackudc.os", "com.hackudc.os.debug"];
 
-/** Comma-separated SHA-256 certificate fingerprints; malformed entries are dropped. */
 export function certFingerprints(value: string | undefined): string[] {
   return (value ?? "")
     .split(",")
@@ -11,7 +10,7 @@ export function certFingerprints(value: string | undefined): string[] {
     .filter((item) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(item));
 }
 
-/** Without fingerprints no app is listed, and company-tag links open the web page. */
+/** Without fingerprints, company-tag links open the web page. */
 export function assetLinks(fingerprintsEnv: string | undefined) {
   const certs = certFingerprints(fingerprintsEnv);
   if (certs.length === 0) return [];

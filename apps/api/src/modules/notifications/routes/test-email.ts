@@ -5,9 +5,9 @@ import { z } from "zod";
 import { pool } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { requireCapability } from "../../../lib/capabilities.js";
-import { ServiceUnavailableError } from "../../../lib/errors.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { ServiceUnavailableError } from "../../../runtime/errors.js";
 import { sendNoticeEmail } from "../channels/email.js";
 
 const testEmailBody = z.object({
@@ -17,7 +17,7 @@ const testEmailBody = z.object({
   language: z.enum(["es", "gl", "en"]).default("es"),
 });
 
-/** H52: individual email notice from the no-reply sender, for delivery and rendering checks. */
+/** H52 */
 export function registerTestEmailRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
 

@@ -1,3 +1,4 @@
+import { plainText } from "@hackos/shared/markdown-edit";
 import { requireOptionalNativeModule } from "expo";
 
 export interface CalendarActivity {
@@ -9,8 +10,7 @@ export interface CalendarActivity {
 }
 
 /**
- * H45: opens the system's new-event editor, filled in; nothing is saved without the user.
- * False when this installed build has no calendar module.
+ * H45: nothing is saved without the user. False when this installed build has no calendar module.
  */
 export async function addActivityToCalendar(item: CalendarActivity): Promise<boolean> {
   // Checked first: Metro reports a module that fails to load as fatal, past any catch.
@@ -22,7 +22,7 @@ export async function addActivityToCalendar(item: CalendarActivity): Promise<boo
     startDate: new Date(item.startsAt),
     endDate: new Date(item.endsAt),
     location: item.location ?? undefined,
-    notes: item.description ?? undefined,
+    notes: item.description ? plainText(item.description) : undefined,
   });
   return true;
 }

@@ -15,10 +15,7 @@ export interface PresenceTimelineRow {
   window: PresenceCertaintyWindow | null;
 }
 
-/**
- * Newest first, each signal with the certainty window it opened. Matching by
- * instant and kind because exits and help checkpoints (H66) may open none.
- */
+/** Signals match windows by instant and kind because exits and help checkpoints (H66) may open none. */
 export function timelineRows(
   signals: PresenceTimelineSignal[],
   windows: PresenceCertaintyWindow[],

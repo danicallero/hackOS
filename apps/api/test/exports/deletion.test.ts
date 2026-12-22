@@ -1,36 +1,17 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { processDataSubjectRequest } from "../../src/modules/exports/worker.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H54 deletion requests: creation is ADMIN_ALL-gated and uses the same
- * server-side delete/anonymize boundary as the in-app account action. */
+/** H54 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 describe("deletion requests (H54)", () => {
@@ -92,9 +73,7 @@ describe("deletion requests (H54)", () => {
       `SELECT action FROM audit_log WHERE entity_type = 'data_subject_request' AND entity_id = $1 ORDER BY id`,
       [String(requestId)],
     );
-    // The original request audit payload contains subjectUserId and is
-    // removed with the departing identity. Only the identity-free completion
-    // marker survives.
+    // The original audit payload contains subjectUserId, so it is removed with the identity.
     expect(requestAuditRows.map((r: { action: string }) => r.action)).toEqual([
       "deletion_completed",
     ]);

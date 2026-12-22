@@ -4,13 +4,11 @@
  * neck of two cubic curves joins it to the cutout, and the photo darkens and blurs on its way in.
  */
 
-/** Shortest scroll over which the avatar is drawn into the island. */
 const SUCTION_MIN_DISTANCE = 135;
 /**
  * The avatar's travel per point of scroll at the shortest scroll. A lower avatar gets a longer scroll at the same pace, so it never outruns the text.
  */
 const SUCTION_PACE = 0.77;
-/** The circle's radius falls as (1 − p)^0.85. */
 const SUCTION_RADIUS_EXPONENT = 0.85;
 /** The soft copy: the avatar blurred this much, with 45% black over it. */
 export const PROFILE_SUCTION_SOFT_BLUR = 12;
@@ -46,7 +44,6 @@ export type ProfileCameraCutoutFrame = {
 
 type ProfileAvatarFrame = ProfileCameraCutoutFrame;
 
-/** Scroll from the true top over which the avatar at `rest` is drawn into `island`. */
 export function profileSuctionDistance(rest: ProfileAvatarFrame, island: ProfileAvatarFrame) {
   const travel = rest.top + rest.height / 2 - (island.top + island.height / 2);
   return Math.max(SUCTION_MIN_DISTANCE, travel / SUCTION_PACE);

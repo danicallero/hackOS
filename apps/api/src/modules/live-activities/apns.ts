@@ -7,13 +7,7 @@ import {
 } from "@hackos/shared/live-activities";
 import { config } from "../../config.js";
 
-/**
- * APNs Live Activity sender (#966; H38, H25, H26). Token-based auth (an ES256
- * JWT signed with the team's `.p8` key) over HTTP/2, as ActivityKit remote
- * start/update/end pushes require — unlike Wallet's certificate auth in
- * logistics/apple-push.ts, whose request handling (request-level error
- * listener, timeout) this mirrors.
- */
+/** #966: ActivityKit remote pushes require token auth, unlike Wallet's certificate auth. */
 
 const APNS_HOSTS = {
   production: "https://api.push.apple.com",
@@ -21,20 +15,18 @@ const APNS_HOSTS = {
 } as const;
 
 /**
- * Name of the `ActivityAttributes` struct expo-widgets compiles into the
- * widget extension (packages/expo-widgets/ios/Widgets/WidgetLiveActivity.swift).
- * A push-to-start with any other `attributes-type` is silently dropped.
+ * Must match the struct expo-widgets compiles (WidgetLiveActivity.swift); a push-to-start with
+ * another `attributes-type` is silently dropped.
  */
 const EXPO_WIDGETS_ATTRIBUTES_TYPE = "LiveActivityAttributes";
 
 /**
- * An `end` without a `dismissal-date` keeps the final state on the Lock Screen
- * for up to 4 h, and a date 15 min out kept finished activities up long after
- * their end (#966). The activity is over: remove it as soon as the end lands.
+ * #966: without a `dismissal-date` iOS keeps an ended activity on the Lock Screen for up to 4
+ * h.
  */
 const END_DISMISSAL_SECONDS = 0;
 
-/** Apple accepts a provider token for up to an hour; refresh well before that. */
+/** Apple accepts a provider token for up to an hour. */
 const JWT_TTL_MS = 50 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -50,23 +42,20 @@ export interface LiveActivityPushInput {
   kind: LiveActivityKind;
   props: LiveActivityProps;
   now: Date;
-  /** Required on start (or the start is dropped); on update only for essential changes. */
+  /** Required on start, or the start is dropped. */
   alert?: ApnsAlert;
-  /** Static attributes, start only. expo-widgets keeps the tap URL here. */
+  /** Start only. expo-widgets keeps the tap URL here. */
   attributes?: { url: string };
   staleDate?: Date;
   relevanceScore?: number;
-  /** End only: when iOS removes it from the Lock Screen (default: removed immediately, see END_DISMISSAL_SECONDS). */
   dismissalDate?: Date;
 }
 
 const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
 
 /**
- * The `aps` payload. `content-state` must match expo-widgets'
- * `LiveActivityAttributes.ContentState { name, props: String? }` exactly:
- * `name` selects the registered layout and `props` is the JSON string the
- * layout receives.
+ * `content-state` must match expo-widgets' ContentState: `name` selects the layout, `props` is
+ * a JSON string.
  */
 export function liveActivityApnsPayload(input: LiveActivityPushInput): Record<string, unknown> {
   const aps: Record<string, unknown> = {
@@ -94,7 +83,7 @@ export function liveActivityApnsPayload(input: LiveActivityPushInput): Record<st
 
 export interface ApnsRequest {
   token: string;
-  /** 10 = immediate (start, call, end); 5 = budget-friendly routine update. */
+  /** 5 = budget-friendly routine update. */
   priority: 5 | 10;
   payload: Record<string, unknown>;
 }
@@ -110,7 +99,6 @@ export interface ApnsTransport {
   close(): void;
 }
 
-/** APNs says the token will never work again: forget it. */
 export function isDeadApnsToken(response: ApnsResponse): boolean {
   return (
     response.status === 410 ||
@@ -124,7 +112,6 @@ function base64url(input: Buffer | string): string {
   return Buffer.from(input).toString("base64url");
 }
 
-/** ES256 provider token (header `kid`, claims `iss` + `iat`), JOSE-encoded signature. */
 export function signApnsJwt(params: {
   keyId: string;
   teamId: string;
@@ -158,15 +145,11 @@ function providerToken(now = Date.now()): string {
   return token;
 }
 
-/** Drop the cached provider token, e.g. after APNs rejects it as expired. */
 function resetProviderToken(): void {
   cachedJwt = undefined;
 }
 
-/**
- * One HTTP/2 session per worker tick, reused for every push in it. Returns
- * null when APNs isn't configured (the worker then skips iOS delivery).
- */
+/** Null when APNs is not configured. */
 export function createApnsTransport(): ApnsTransport | null {
   if (!config.liveActivityApnsConfigured) return null;
   const host = APNS_HOSTS[config.APPLE_APNS_ENVIRONMENT];
@@ -176,8 +159,8 @@ export function createApnsTransport(): ApnsTransport | null {
   const getSession = () => {
     if (session && !session.closed && !session.destroyed) return session;
     const next = connect(host);
-    // A session-level failure must not become an uncaught 'error' event;
-    // each pending request also rejects through its own stream listener.
+    // Unhandled session errors would crash; pending requests reject through their own stream
+    // listener.
     next.on("error", () => {
       if (session === next) session = undefined;
     });
@@ -205,8 +188,7 @@ export function createApnsTransport(): ApnsTransport | null {
           reject(err);
           return;
         }
-        // Network/DNS failures surface on the stream; without this listener
-        // they would crash the worker process instead of failing the push.
+        // Without this listener network and DNS failures would crash the worker.
         req.once("error", reject);
         req.setTimeout(REQUEST_TIMEOUT_MS, () => {
           req.destroy(new Error("APNs request timed out"));

@@ -40,7 +40,7 @@ it("isolates relay namespaces across logical databases while preserving same-nam
     ]) {
       await publisher.publish(channel, frame("foreign"));
     }
-    // Same namespace still fans out across databases: SELECT cannot isolate Pub/Sub (#897).
+    // #897: SELECT cannot isolate Pub/Sub.
     await publisher.publish(`sse:${config.SSE_NAMESPACE}:${topic}`, frame("same-namespace"));
     for (const chunks of received) {
       await expect.poll(() => chunks.join("")).toContain('"id":"same-namespace"');

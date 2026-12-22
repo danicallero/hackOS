@@ -23,7 +23,7 @@ import {
   typeInputSchema,
 } from "./types.js";
 
-/** #1083: definitions and the durable register for account and guest documents. */
+/** #1083 */
 export function registerCertificateTypeRoutes(app: FastifyInstance) {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const staff = requireCapability(CAPABILITIES.PRESENCE_MANAGE);
@@ -144,7 +144,7 @@ export function registerCertificateTypeRoutes(app: FastifyInstance) {
   r.post(
     "/api/me/certificates/issue",
     {
-      // A participant may obtain their certificate after the edition closed.
+      // Closed editions still let participants obtain their certificate.
       config: { routeAccessPolicy: { kind: "authenticated", edition: "self-service" } },
       preHandler: [requireAuth, idempotencyGuard],
       schema: {

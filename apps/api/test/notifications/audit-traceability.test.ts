@@ -3,11 +3,11 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { expect, it } from "vitest";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import { audit, auditMany } from "../../src/lib/audit.js";
-import { runWithRequestContext } from "../../src/lib/request-context.js";
 import {
   type Announcement,
   announcementAuditSnapshot,
 } from "../../src/modules/notifications/announcements-service.js";
+import { runWithRequestContext } from "../../src/runtime/request-context.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
 const getApp = useTestApp();

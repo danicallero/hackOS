@@ -1,14 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface UrlTabOptions<T extends string> {
   values: readonly T[];
   defaultValue: T;
-  /** Legacy values remain valid deep links while the UI uses the new grouping. */
+  /** Old values stay valid deep links. */
   aliases?: Partial<Record<string, T>>;
-  /** Query parameter that holds the selection. */
   param?: string;
 }
 
@@ -21,11 +20,21 @@ export function resolveUrlTab<T extends string>(
   return options.defaultValue;
 }
 
+const inPlaceListeners = new Set<() => void>();
+
 /**
- * Keeps peer views shareable without making the tab control own navigation.
- * Invalid values render the safe default and are left in the URL so an old
- * bookmark remains inspectable; the next explicit selection writes the
- * canonical value (UX-03, H8/H55).
+ * Next mirrors the History API into `useSearchParams` inside a transition, which pending work can
+ * hold back. Announcing the change lets `useUrlTab` commit the selection at once (H55).
+ */
+export function replaceUrlInPlace(target: URL): void {
+  if (target.href === window.location.href) return;
+  window.history.replaceState(null, "", target);
+  for (const listener of inPlaceListeners) listener();
+}
+
+/**
+ * An invalid value renders the default but stays in the URL, so an old bookmark remains
+ * inspectable until the next selection (UX-03, H8/H55).
  */
 export function useUrlTab<T extends string>({
   values,
@@ -38,17 +47,27 @@ export function useUrlTab<T extends string>({
   const valuesKey = values.join("\u0000");
   const resolved = resolveUrlTab(requested, { values, defaultValue, aliases });
 
-  // Commit the selection immediately while Next synchronizes useSearchParams.
+  // Local state commits the selection before Next synchronizes useSearchParams.
   const [tab, setTabState] = useState<T>(resolved);
-  // Adjust state during render (React's documented alternative to an effect
-  // for "reset state when a prop changes"): catches external URL changes —
-  // back/forward, a pasted link — without the extra render tick a useEffect
-  // reset would add, which would reopen a window for the same race.
+  // Adjusted during render: an effect would add a tick that reopens the race.
   const [trackedResolved, setTrackedResolved] = useState(resolved);
   if (resolved !== trackedResolved) {
     setTrackedResolved(resolved);
     setTabState(resolved);
   }
+
+  useEffect(() => {
+    const follow = () => {
+      const next = new URLSearchParams(window.location.search).get(param);
+      setTabState(
+        resolveUrlTab(next, { values: valuesKey.split("\u0000") as T[], defaultValue, aliases }),
+      );
+    };
+    inPlaceListeners.add(follow);
+    return () => {
+      inPlaceListeners.delete(follow);
+    };
+  }, [valuesKey, defaultValue, aliases, param]);
 
   const setTab = useCallback(
     (next: string) => {
@@ -57,14 +76,13 @@ export function useUrlTab<T extends string>({
       const url = new URL(window.location.href);
       if (url.searchParams.get(param) === next) return;
       url.searchParams.set(param, next);
-      // Peer panels already live on this route (H55). A router navigation would
-      // request a new server payload just to synchronize the query string.
+      // router navigation would request a new server payload just to sync the query (H55).
       window.history.replaceState(null, "", url);
     },
     [valuesKey, param],
   );
 
-  // Header view nav links to each view; the other query parameters stay (H55).
+  // H55
   const hrefFor = useCallback(
     (next: T) => {
       const params = new URLSearchParams(searchParams.toString());
@@ -74,5 +92,11 @@ export function useUrlTab<T extends string>({
     [searchParams, param],
   );
 
-  return { tab, setTab, requested, hrefFor };
+  const navItem = (value: T, label: string) => ({
+    href: hrefFor(value),
+    label,
+    current: tab === value,
+  });
+
+  return { tab, setTab, requested, hrefFor, navItem };
 }

@@ -23,11 +23,8 @@ export async function createChallenge(title: string): Promise<number> {
 }
 
 /**
- * H19/H20 self-service eligibility: an admitted participant has both the
- * historical accepted application response and the event-bearing Participant
- * role that now drives app/ticket entitlement. Inserts a throwaway
- * `applications` row to hang it off, mirroring a real accepted participant
- * application and its resulting role assignment.
+ * H19/H20: an admitted participant has both the accepted application response and the Participant
+ * role.
  */
 export async function admitParticipant(userId: number): Promise<void> {
   const application = await pool.query(
@@ -45,11 +42,8 @@ export async function admitParticipant(userId: number): Promise<void> {
 }
 
 /**
- * H19/H20 hacking-window gate: writes `event_config.hacking_starts_at` /
- * `hacking_ends_at` directly. `open=true` sets a window comfortably
- * spanning "now"; `open=false` clears both bounds (unset reads as closed,
- * not unrestricted — see `src/lib/hacking-window.ts`). Direct SQL bypasses
- * the API, so no realtime event is emitted for the seed itself.
+ * H19/H20: unset bounds read as closed (src/lib/hacking-window.ts). Direct SQL emits no realtime
+ * event.
  */
 export async function setHackingWindow(open: boolean): Promise<void> {
   const [startsAt, endsAt] = open

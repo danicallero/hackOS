@@ -4,18 +4,14 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 /**
- * #540: a slow SSE client (write() never drains) gets disconnected instead
- * of buffering unboundedly, and connection budgets reject subscribe() before
- * the response is hijacked. Small limits are set via env *before* importing
- * config/sse (vitest isolates modules per test file), so this stays fast and
- * doesn't touch the generous defaults other suites rely on.
+ * #540: limits are set via env before importing config, so other suites keep the generous defaults.
  */
 process.env.SSE_WRITE_TIMEOUT_MS = "50";
 process.env.SSE_MAX_CONNECTIONS_PER_CLIENT = "2";
 process.env.SSE_MAX_CONNECTIONS_PER_TOPIC = "2";
 
 const { subscribe, subscribeMany, broadcast } = await import("../src/lib/sse.js");
-const { TooManyRequestsError } = await import("../src/lib/errors.js");
+const { TooManyRequestsError } = await import("../src/runtime/errors.js");
 const { closeValkey, valkeySub } = await import("../src/lib/valkey.js");
 
 afterAll(async () => {

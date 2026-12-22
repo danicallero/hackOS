@@ -9,7 +9,7 @@ import {
   sampleTemplate,
 } from "./fixtures.js";
 
-/** H12: draft, submit, verified-email gate, sensitive-data-to-user, privacy notice. */
+/** H12 */
 
 const getApp = useTestApp();
 
@@ -141,7 +141,7 @@ describe("application responses (H12)", () => {
     const a = await getApp();
     const appId = await createApplication();
     const user = await createUser({ emailVerified: true });
-    await saveDraft(a, appId, user, {}); // motivation missing
+    await saveDraft(a, appId, user, {});
 
     const res = await a.inject({
       method: "POST",
@@ -153,9 +153,16 @@ describe("application responses (H12)", () => {
     expect(res.json().error.details.fields.motivation).toBe("required");
   });
 
-  it("requires shirt size when the form asks for it (ask_shirt_size)", async () => {
+  it.each([
+    // The participant fixture asks for a shirt size.
+    ["requires shirt size when the form asks for it (ask_shirt_size)", { type: "participant" }],
+    [
+      "volunteer forms can opt in to asking for shirt size",
+      { type: "volunteer", ask_shirt_size: true },
+    ],
+  ])("%s", async (_behavior, form) => {
     const a = await getApp();
-    const appId = await createApplication({ type: "participant" }); // fixture defaults ask_shirt_size true for participant
+    const appId = await createApplication(form);
     const user = await createUser({ emailVerified: true });
     await saveDraft(a, appId, user, { motivation: "x" });
 
@@ -188,22 +195,6 @@ describe("application responses (H12)", () => {
     expect(res.statusCode).toBe(200);
   });
 
-  it("volunteer forms can opt in to asking for shirt size", async () => {
-    const a = await getApp();
-    const appId = await createApplication({ type: "volunteer", ask_shirt_size: true });
-    const user = await createUser({ emailVerified: true });
-    await saveDraft(a, appId, user, { motivation: "x" });
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/applications/${appId}/response/submit`,
-      headers: asUser(user),
-      payload: { food_intolerances: [] },
-    });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error.details.code).toBe("shirt_size_required");
-  });
-
   it("submits: keeps dietary data only on the user and returns the privacy notice", async () => {
     const a = await getApp();
     const appId = await createApplication({ type: "participant" });
@@ -225,7 +216,7 @@ describe("application responses (H12)", () => {
     expect(res.json().response.status).toBe("review");
     expect(typeof res.json().privacy_notice).toBe("string");
     expect(res.json().privacy_notice.length).toBeGreaterThan(10);
-    // The decision comes from the transactional sender; the applicant is told which (H12, H14).
+    // H12, H14: the applicant is told the transactional sender.
     const { config } = await import("../../src/config.js");
     expect(res.json().decision_sender).toBe(
       config.MAIL_AUTH_FROM_ADDRESS || config.MAIL_FROM_ADDRESS,
@@ -495,7 +486,7 @@ describe("application responses (H12)", () => {
       })),
     });
     const user = await createUser({ emailVerified: true });
-    // Inputs that took seconds against the earlier backtracking patterns.
+    // Long enough that a backtracking pattern would take seconds.
     const dots = ".".repeat(100_000);
     await saveDraft(a, appId, user, { contact: `a@${dots} `, site: `a${dots} ` });
 
@@ -518,12 +509,7 @@ describe("application responses (H12)", () => {
     const a = await getApp();
     const appId = await createApplication({
       template: [
-        {
-          key: "motivation",
-          label: { en: "Why", es: "Por qué", gl: "Por que" },
-          kind: "text",
-          required: true,
-        },
+        ...sampleTemplate(),
         {
           key: "skills",
           label: { en: "Skills", es: "Habilidades", gl: "Habilidades" },

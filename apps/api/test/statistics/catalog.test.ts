@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isCompatibleStatisticsPanel } from "../../src/modules/statistics/catalog.js";
+import { isCompatibleStatisticsPanel } from "../../src/lib/statistics-catalog.js";
 import {
   parseStatisticsScopeKey,
   publicStatisticsScope,

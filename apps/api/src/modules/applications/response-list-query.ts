@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 
-// H13/H14: the review tables filter, sort and count in SQL so the web can page.
-// Every parameter is optional and additive: a request without them behaves
-// exactly as before (published mobile builds).
+// H13/H14: every parameter is optional because published mobile builds send none.
 
 const csv = (values: readonly [string, ...string[]]) =>
   z
@@ -94,18 +92,15 @@ export type ResponseFilters = z.output<typeof filterSchema>;
 export type ResponseSort = { sort?: (typeof SORT_FIELDS)[number] | undefined; dir: "asc" | "desc" };
 
 export interface FilterContext {
-  /** Placeholder for the first parameter: the application id. */
   applicationId: number;
-  /** The caller; owns `my_review` and, unless `canViewAllReviews`, the notes search scope. */
+  /** Owns `my_review` and, without `canViewAllReviews`, scopes the notes search. */
   userId: number;
   canViewAllReviews: boolean;
 }
 
 /**
- * H13: a response's answer values as the review table facets them: array
- * members flatten, a location object becomes "city, province, country", blanks
- * drop, booleans and numbers become text. Returns SQL for a `text[]`-valued
- * set-returning subquery over `raw` (a jsonb expression).
+ * H13: returns SQL for a set of text values over the jsonb expression `raw`, flattened the way the
+ * review table facets them.
  */
 export function answerValuesSql(raw: string): string {
   return `(SELECT v FROM (
@@ -122,7 +117,6 @@ export function answerValuesSql(raw: string): string {
     ) x WHERE v IS NOT NULL AND v <> '')`;
 }
 
-/** Facet source for one field key: a subquery of its answer values (`v`) over aliases `r`/`u`. */
 export function facetValuesSql(key: string, bind: (value: unknown) => string): string {
   if (key === "food_intolerances") {
     return `(SELECT x::text AS v FROM unnest(u.food_intolerances) x)`;
@@ -149,10 +143,7 @@ const SORT_SQL: Record<(typeof SORT_FIELDS)[number], string> = {
   confirmation_expires_at: `(SELECT t.expires_at FROM email_verification_tokens t WHERE t.id = r.confirmation_token_id)`,
 };
 
-/**
- * Ordering with a unique tiebreaker. Missing values sort first ascending and
- * last descending, as the previous client-side sort did (unscored = lowest).
- */
+/** Missing values sort first ascending and last descending (unscored is lowest). */
 export function orderBySql(sort: ResponseSort): string {
   if (!sort.sort || sort.sort === "id") return `r.id ${sort.dir === "desc" ? "DESC" : "ASC"}`;
   const direction = sort.dir === "desc" ? "DESC NULLS LAST" : "ASC NULLS FIRST";
@@ -162,7 +153,6 @@ export function orderBySql(sort: ResponseSort): string {
 const BASE_FILTERS = `u.account_state = 'active' AND u.anonymized_at IS NULL
            AND u.is_test_account = false`;
 
-/** WHERE clause (and parameters) shared by the response list, counts and ids routes. */
 export function buildResponseWhere(
   filters: ResponseFilters,
   context: FilterContext,

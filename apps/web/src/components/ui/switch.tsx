@@ -8,8 +8,8 @@ import { cn } from "@/lib/utils"
 import { focusRing } from "./field-styles"
 
 /**
- * Off is an outlined track with a smaller filled knob, on is a filled track: a
- * filled track in both states read as on (docs/ui-standard.md §3, Switch).
+ * Off is outlined because a filled track in both states read as on
+ * (docs/ui-standard.md §3, Switch).
  */
 function Switch({
   className,

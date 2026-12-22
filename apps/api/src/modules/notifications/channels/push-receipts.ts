@@ -2,11 +2,7 @@ import { config } from "../../../config.js";
 import { pool } from "../../../db/pool.js";
 import { getQueue, registerWorker } from "../../../lib/queues.js";
 
-/**
- * Expo delivery receipts (H51, H55). Expo reports most uninstalls here rather
- * than in the send tickets, and publishes receipts minutes after the send, so
- * each batch is checked by a delayed job.
- */
+/** H51, H55: Expo reports most uninstalls in receipts, published minutes after the send. */
 
 export const PUSH_RECEIPTS_QUEUE = "push-receipts";
 export const PUSH_RECEIPTS_DELAY_MS = 15 * 60_000;
@@ -19,7 +15,7 @@ export interface PushReceiptJob {
   category?: string;
   tickets: {
     ticketId: string;
-    /** `push_tokens` row and its `updated_at` at send time: no token in the job data. */
+    /** The row's `updated_at` at send time; no token goes into the job data. */
     tokenId: number;
     tokenUpdatedAt: string;
     platform: string;
@@ -32,7 +28,7 @@ interface ExpoReceipt {
   details?: { error?: string; [key: string]: unknown };
 }
 
-// The notification is already sent: a failed scheduling only delays pruning dead tokens, so it is logged, not thrown.
+// Not thrown: the push is already sent, and throwing would make the outbox send it again.
 export async function schedulePushReceiptCheck(job: PushReceiptJob): Promise<void> {
   try {
     await getQueue(PUSH_RECEIPTS_QUEUE).add(PUSH_RECEIPTS_QUEUE, job, {
@@ -72,7 +68,6 @@ async function fetchReceipts(
   throw new Error(`Expo push receipt lookup failed: HTTP ${res.status}`);
 }
 
-/** The ticket whose token the provider reports as unregistered, if any. */
 function settleReceipt(
   ticket: PushReceiptJob["tickets"][number],
   receipt: ExpoReceipt,

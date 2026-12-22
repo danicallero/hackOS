@@ -18,8 +18,8 @@ export async function saveAccountRemovalProgress(progress: AccountRemovalProgres
     await SecureStore.setItemAsync(ACCOUNT_REMOVAL_PROGRESS_KEY, JSON.stringify(progress), {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
-  } catch {
-    // Secure-store failure must not block server-side account closure.
+  } catch (error) {
+    console.warn("Could not save account removal progress", error);
   }
 }
 
@@ -37,7 +37,7 @@ export async function clearAccountRemovalProgress(): Promise<void> {
     await SecureStore.deleteItemAsync(ACCOUNT_REMOVAL_PROGRESS_KEY, {
       keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
     });
-  } catch {
-    // The marker is non-sensitive and best-effort cleanup is sufficient.
+  } catch (error) {
+    console.warn("Could not clear account removal progress", error);
   }
 }

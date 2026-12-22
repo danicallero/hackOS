@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  invalidateServerState,
+  expireServerState,
   peekServerState,
   readServerState,
   type ServerStateKey,
@@ -15,12 +15,8 @@ import {
 type Result<T> = { stamp: string; data: T | null; error: unknown };
 
 /**
- * One GET through the identity-scoped `server-state` primitive (#720, #1003):
- * concurrent readers of a key share one request, and an identity switch drops
- * the data and re-reads. Failures surface as `error`; nothing is substituted.
- * A remount paints the previous settled value immediately (no loading state)
- * and revalidates in the background.
- * Use `useLiveQuery` instead when SSE events should refresh the resource.
+ * #720, #1003: identity-scoped shared reads; failures surface as `error`. Use
+ * `useLiveQuery` when SSE events should refresh the resource.
  */
 export function useServerResource<T>(
   key: ServerStateKey,
@@ -30,16 +26,21 @@ export function useServerResource<T>(
   data: T | null;
   error: unknown;
   loading: boolean;
-  /** Force a fresh read. */
+  /** For a person's Retry or a local mutation: a failure returns to the loading state. */
   reload: () => void;
-  /** Store data a mutation already returned, for every reader of the key. */
+  /**
+   * For realtime signals: whatever is on screen, a failure included, stays until the new result,
+   * because steady events would otherwise keep the view on its skeleton (H55).
+   */
+  refresh: () => void;
+  /** Stores a mutation's returned data for every reader of the key. */
   mutate: (data: T) => void;
 } {
   const epoch = useSyncExternalStore(subscribeServerStateEpoch, serverStateEpoch, () => 0);
   const keyValue = JSON.stringify(key);
   const stamp = `${epoch}:${keyValue}`;
   const [result, setResult] = useState<Result<T> | null>(null);
-  const [nonce, setNonce] = useState(0);
+  const readRef = useRef<() => void>(() => undefined);
   const fetcherRef = useRef(fetcher);
   const keyRef = useRef(key);
   useEffect(() => {
@@ -47,30 +48,35 @@ export function useServerResource<T>(
     keyRef.current = key;
   }, [fetcher, key]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: keyValue stands for the key's value; nonce is the reload trigger.
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    readServerState(keyRef.current, (signal) => fetcherRef.current(signal)).then(
-      (data) => {
-        if (!cancelled) setResult({ stamp, data, error: null });
-      },
-      (error) => {
-        if (cancelled) return;
-        // Settled data already on screen survives a failed revalidation.
-        setResult((prev) => {
-          const kept =
-            prev?.stamp === stamp ? prev.data : (peekServerState<T>(keyRef.current) ?? null);
-          return { stamp, data: kept, error: kept === null ? error : null };
-        });
-      },
-    );
+    // A reload adds a read and never cancels the one in flight: with steady events none would
+    // ever finish (H55).
+    const read = () => {
+      readServerState(keyRef.current, (signal) => fetcherRef.current(signal)).then(
+        (data) => {
+          if (!cancelled) setResult({ stamp, data, error: null });
+        },
+        (error) => {
+          if (cancelled) return;
+          // Data already on screen survives a failed revalidation.
+          setResult((prev) => {
+            const kept =
+              prev?.stamp === stamp ? prev.data : (peekServerState<T>(keyRef.current) ?? null);
+            return { stamp, data: kept, error: kept === null ? error : null };
+          });
+        },
+      );
+    };
+    readRef.current = read;
+    read();
     return () => {
       cancelled = true;
+      readRef.current = () => undefined;
     };
-  }, [stamp, enabled, nonce]);
+  }, [stamp, enabled]);
 
-  // Another reader's mutation result is this key's newest data.
   useEffect(
     () =>
       subscribeServerStateWrites((written, data) => {
@@ -79,15 +85,18 @@ export function useServerResource<T>(
     [keyValue, stamp],
   );
 
+  const refresh = useCallback(() => {
+    expireServerState(keyRef.current);
+    readRef.current();
+  }, []);
+
   const reload = useCallback(() => {
-    const key = keyRef.current;
-    invalidateServerState(key);
-    const currentStamp = `${serverStateEpoch()}:${JSON.stringify(key)}`;
+    const currentStamp = `${serverStateEpoch()}:${JSON.stringify(keyRef.current)}`;
     setResult((current) =>
       current?.stamp === currentStamp && current.data !== null ? current : null,
     );
-    setNonce((n) => n + 1);
-  }, []);
+    refresh();
+  }, [refresh]);
 
   const mutate = useCallback((data: T) => {
     writeServerState(keyRef.current, data);
@@ -99,14 +108,13 @@ export function useServerResource<T>(
   }, []);
 
   const current = result?.stamp === stamp ? result : null;
-  // Stale-while-revalidate: settled data from an earlier mount paints at once
-  // and the effect above refreshes it in the background.
   const cached = current === null && enabled ? (peekServerState<T>(key) ?? null) : null;
   return {
     data: current?.data ?? cached,
     error: current?.error ?? null,
     loading: enabled && current === null && cached === null,
     reload,
+    refresh,
     mutate,
   };
 }

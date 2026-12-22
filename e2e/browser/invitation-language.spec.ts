@@ -8,8 +8,7 @@ for (const initial of ["es", "gl", "en"] as const) {
   }, testInfo) => {
     await page.addInitScript((language) => {
       localStorage.setItem("hackos-language", language);
-      // H7/H10: seed unrelated notice state before hydration, so a delayed
-      // cookie banner cannot cover the form after an early visibility check.
+      // H7/H10: set before hydration, so a late cookie banner cannot cover the form.
       localStorage.setItem("hackos.cookie-notice.dismissed", "true");
     }, initial);
     await page.route("**/api/me", (route) => route.fulfill({ status: 401, json: {} }));

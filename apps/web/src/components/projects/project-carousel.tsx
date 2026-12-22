@@ -9,11 +9,7 @@ import { cn } from "@/lib/utils";
 
 type ProjectFile = NonNullable<NativeProject["files"]>[number];
 
-/**
- * The project's cover images: the images of the first form field that has any
- * (the organizer decides which question that is, and how many photos it takes).
- * Null when the project has none, so the page can leave the cover out.
- */
+/** The organizer decides which form field holds the cover photos and how many. */
 export function projectGallery(
   files: NativeProject["files"],
 ): { fieldKey: string; images: ProjectFile[] } | null {
@@ -23,7 +19,6 @@ export function projectGallery(
   return { fieldKey: first.fieldKey, images: images.filter((f) => f.fieldKey === first.fieldKey) };
 }
 
-/** One image, or a swipeable strip with dots when there are several; tap to enlarge. */
 export function ProjectCarousel({
   images,
   className,
@@ -31,7 +26,6 @@ export function ProjectCarousel({
 }: {
   images: ProjectFile[];
   className?: string;
-  /** `contain` shows whole screenshots on a muted ground; `cover` fills the frame. */
   fit?: "cover" | "contain";
 }) {
   const [index, setIndex] = useState(0);
@@ -97,7 +91,7 @@ export function ProjectCarousel({
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center"
         >
-          <span className="flex gap-1.5 rounded-full bg-scrim px-2 py-1 backdrop-blur-sm">
+          <span className="flex gap-(--space-related) rounded-full bg-scrim px-2 py-1 backdrop-blur-sm">
             {images.map((file, i) => (
               <span
                 key={file.objectKey}

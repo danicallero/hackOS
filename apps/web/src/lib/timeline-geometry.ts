@@ -1,8 +1,6 @@
 export const DAY_MINUTES = 24 * 60;
 
-/** Dragging snaps to this many minutes. */
 export const SNAP_MINUTES = 30;
-/** The snapped minute of the day under a pointer, clamped to the track. */
 export function minuteAt(clientX: number, left: number, width: number): number {
   if (width <= 0) return 0;
   const ratio = Math.min(1, Math.max(0, (clientX - left) / width));
@@ -14,7 +12,7 @@ export interface Span {
   start: number;
   end: number;
 }
-/** The stretch after a drag, in minutes from the first day's midnight, kept between `lo` and `hi`. */
+/** In minutes from the first day's midnight. */
 export function dragged(
   mode: Exclude<DragMode, "create">,
   span: Span,
@@ -39,7 +37,6 @@ export function dragged(
   };
 }
 
-/** A stretch split into the day lines it crosses. */
 export function piecesOf(span: Span, rows: number) {
   const pieces: { row: number; start: number; end: number; fromPrev: boolean; toNext: boolean }[] =
     [];

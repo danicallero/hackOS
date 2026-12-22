@@ -11,7 +11,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-// H46, H55: the projects table carries the same review scope as the reviews API.
+// H46, H55
 const getApp = useTestApp();
 
 const SCALE = [
@@ -146,7 +146,6 @@ describe("GET /api/repos evaluation (H46, H55)", () => {
       project,
       mine,
     ]);
-    // Full project access isolates the review scope: only evaluation is limited.
     await assignRole(ownerA, await createRole([CAPABILITIES.PROJECTS_READ]));
 
     const [row] = await list(ownerA);

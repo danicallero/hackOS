@@ -107,7 +107,7 @@ a company. The schema keeps the original `stand` naming.
 | Column | Meaning |
 | --- | --- |
 | `enterprise_id` | The company the tag belongs to. |
-| `kind` | `nfc`: an NFC tag or wristband, by its serial number (the 7-byte NTAG UID, uppercase hex — the badge encoding in [`mobile.md`](./mobile.md)); or `qr`. |
+| `kind` | `nfc`: an NFC tag or wristband, by its serial number (the 7-byte NTAG UID, uppercase hex — the badge encoding in [`mobile/nfc.md`](./mobile/nfc.md)); or `qr`. |
 | `code` | Globally unique. QR codes are generated as `STAND-` plus 16 characters. |
 | `label` | Optional staff label (≤40 characters, no control characters) to tell a company's tags apart, such as "Lanyard Ana" or "Table 3". |
 
@@ -224,7 +224,7 @@ the enterprise list:
   `/s/*`), Android through a verified App Link (`/.well-known/assetlinks.json`
   from `ANDROID_APP_CERT_SHA256`, [`deploy/README.md`](../deploy/README.md))
   (NFC tags carry no link: they are collected by serial number,
-  [`mobile.md`](./mobile.md#company-tags-935)). The app route
+  [`mobile.md`](./mobile/diary.md#company-tags-935)). The app route
   `app/s/[code].tsx` hands the code to the Diary, which collects it like a
   scan and celebrates on the Companies album; signed out, it waits for
   sign-in and resumes;
@@ -285,7 +285,7 @@ edits what was saved. Both empty tabs say so: who or what will appear there and
 that it is scanned with the app.
 
 Mobile explains the tab with a tutorial on the first visit; the (?) left of the
-wallet button reopens it (`mobile.md`).
+wallet button reopens it (`mobile/diary.md`).
 
 ### Collection
 
@@ -339,10 +339,10 @@ exposed by CORS).
 
 The Diary destination (People with search, favorites and
 full profiles; Companies as a collectible stand album) and its scan flow are
-described in [`mobile.md`](./mobile.md#event-diary-935). Staff with
+described in [`mobile.md`](./mobile/diary.md#event-diary-935). Staff with
 `sponsors:manage` link NFC tags and wristbands to companies by tapping them
 from Account → Staff → Company tags, the same tap that accredits a badge
-([`mobile.md`](./mobile.md#company-tags-935)).
+([`mobile.md`](./mobile/diary.md#company-tags-935)).
 
 ## Account removal (H54)
 

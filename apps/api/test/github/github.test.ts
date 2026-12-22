@@ -5,8 +5,6 @@ import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** GitHub App repo linking and the activity ranking. */
-
 const getApp = useTestApp();
 
 async function project(name: string, memberId?: number): Promise<number> {
@@ -294,12 +292,81 @@ describe("GitHub webhook and ranking", () => {
     const res = await server.inject({ method: "GET", url: "/api/tv/github" });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.commits.people).toEqual([
-      { name: "ada", count: 2 },
-      { name: "bob", count: 1 },
+    expect(body.challenges).toEqual([]);
+    expect(body.people).toEqual([
+      { id: expect.any(String), name: "ada", commits: 2, pullRequests: 0, merged: 0 },
+      { id: expect.any(String), name: "bob", commits: 1, pullRequests: 1, merged: 1 },
     ]);
-    expect(body.commits.teams[0]).toEqual({ name: "Team A", count: 2 });
-    expect(body.pullRequests.teams).toEqual([{ name: "Team B", count: 1, merged: 1 }]);
+    expect(body.projects).toEqual([
+      {
+        id: expect.any(Number),
+        name: "Team A",
+        commits: 2,
+        pullRequests: 0,
+        merged: 0,
+        series: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+        delta: 2,
+      },
+      {
+        id: expect.any(Number),
+        name: "Team B",
+        commits: 1,
+        pullRequests: 1,
+        merged: 1,
+        series: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+        delta: 1,
+      },
+    ]);
+  });
+});
+
+describe("challenge ranking on the TV board", () => {
+  it("counts a multi-challenge project in each challenge and skips mandatory ones (H18)", async () => {
+    const server = await getApp();
+    await pool.query(
+      `INSERT INTO event_config (id, hacking_starts_at, hacking_ends_at)
+       VALUES (1, now() - interval '1 day', now() + interval '1 day')
+       ON CONFLICT (id) DO UPDATE SET hacking_starts_at = EXCLUDED.hacking_starts_at,
+         hacking_ends_at = EXCLUDED.hacking_ends_at`,
+    );
+    const ownerId = await createUser();
+    const { rows: enterprises } = await pool.query(
+      `INSERT INTO enterprises (name) VALUES ($1) RETURNING id`,
+      [`tv-enterprise-${crypto.randomUUID()}`],
+    );
+    const { rows: sponsors } = await pool.query(
+      `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
+      [enterprises[0].id, ownerId],
+    );
+    const challenge = async (title: string, mandatory: boolean) =>
+      (
+        await pool.query(
+          `INSERT INTO challenges (author, title, mandatory) VALUES ($1, $2, $3) RETURNING id`,
+          [sponsors[0].id, title, mandatory],
+        )
+      ).rows[0].id as number;
+    const sponsorA = await challenge("Sponsor A", false);
+    const sponsorB = await challenge("Sponsor B", false);
+    const everyone = await challenge("Everyone", true);
+    const repo = await project("Multi");
+    await link(repo, 300);
+    for (const id of [sponsorA, sponsorB, everyone])
+      await pool.query(`INSERT INTO project_challenges (repo_id, challenge_id) VALUES ($1, $2)`, [
+        repo,
+        id,
+      ]);
+    await webhook(server, "push", {
+      repository: { id: 300 },
+      commits: [{ id: "m1", author: { username: "ada" }, timestamp: new Date().toISOString() }],
+    });
+    const body = (await server.inject({ method: "GET", url: "/api/tv/github" })).json();
+    expect(body.challenges.map((row: { title: string }) => row.title).sort()).toEqual([
+      "Sponsor A",
+      "Sponsor B",
+    ]);
+    for (const row of body.challenges) {
+      expect(row).toMatchObject({ projects: 1, commits: 1, pullRequests: 0 });
+    }
   });
 });
 
@@ -391,7 +458,7 @@ describe("account link", () => {
       ],
     });
     const body = (await server.inject({ method: "GET", url: "/api/tv/github" })).json();
-    expect(body.commits.people.map((row: { name: string }) => row.name).sort()).toEqual([
+    expect(body.people.map((row: { name: string }) => row.name).sort()).toEqual([
       "Ada Lovelace",
       "grace",
     ]);

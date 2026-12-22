@@ -15,24 +15,58 @@ import {
 } from "../helpers.js";
 import { databaseUrl, dropDatabase, ensureDatabase } from "../test-database.js";
 
-/**
- * H8: the hierarchical, position-ordered multi-role model — tri-state (ALLOW/DENY/
- * INHERIT) resolution over a user's own assigned roles, admin-hierarchy
- * mutation authority, and the roles CRUD/assignment API that replaced
- * capability-group management.
- */
-
 const getApp = useTestApp();
 
 async function manager(): Promise<number> {
   return createUserWithCapabilities([CAPABILITIES.PERMISSIONS_MANAGE]);
 }
 
+async function raiseToTop(userId: number): Promise<void> {
+  const { pool } = await import("../../src/db/pool.js");
+  await pool.query(
+    `UPDATE roles SET position = 1000000 WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)`,
+    [userId],
+  );
+}
+
+async function highPositionManager(extraCapabilities: string[] = []): Promise<number> {
+  const actor = await createUserWithCapabilities([
+    CAPABILITIES.PERMISSIONS_MANAGE,
+    ...extraCapabilities,
+  ]);
+  await raiseToTop(actor);
+  return actor;
+}
+
+async function createRoleAt(
+  position: number,
+  name: string,
+  capabilities: string[] = [],
+): Promise<number> {
+  const roleId = await createRole(capabilities, { name });
+  const { pool } = await import("../../src/db/pool.js");
+  await pool.query(`UPDATE roles SET position = $1 WHERE id = $2`, [position, roleId]);
+  return roleId;
+}
+
+async function setCapability(
+  actor: number,
+  roleId: number,
+  capability: string,
+  state: "allow" | "deny" | "inherit",
+) {
+  const a = await getApp();
+  return a.inject({
+    method: "PUT",
+    url: `/api/roles/${roleId}/capabilities`,
+    headers: asUser(actor),
+    payload: { capabilities: [{ capability, state }] },
+  });
+}
+
 /**
- * The sole wildcard holder plus a distinct, even-higher actor — the sole
- * wildcard holder can never manage their own role (self-management is blocked
- * at the ceiling), so the active-wildcard-holder invariant is only reachable
- * from strictly above.
+ * Self-management is blocked at one's own ceiling, so the last-holder invariant is only
+ * reachable from above.
  */
 async function soleWildcardHolderBelowTopActor() {
   const wildcardHolder = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
@@ -137,8 +171,6 @@ describe("H8 role resolution semantics", () => {
     const { userHasCapability } = await import("../../src/lib/capabilities.js");
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
-    // A global role between `top` and `bottom` that the user does NOT hold,
-    // carrying a DENY — it must be invisible to this user's chain.
     const top = await createRole([]);
     const globalMiddleNotHeld = await createRole([]);
     const bottom = await createRole([CAPABILITIES.USERS_READ]);
@@ -151,8 +183,6 @@ describe("H8 role resolution semantics", () => {
     );
     await assignRole(userId, top);
     await assignRole(userId, bottom);
-    // top is INHERIT (no row) -> skip straight to bottom (ALLOW), never
-    // touching globalMiddleNotHeld's DENY since the user doesn't hold it.
     expect(
       await userHasCapability(await authorizationContextFor(userId), CAPABILITIES.USERS_READ),
     ).toBe(true);
@@ -188,7 +218,7 @@ describe("H8 role resolution semantics", () => {
 
   it("a user holding a non-visible role alongside a visible one resolves to the visible role everywhere (mirrors Event Director + Organizer): getEffectiveRole, getHighestVisibleRoleName, and the bulk user_effective_role_name view all agree", async () => {
     const { getEffectiveRole, getHighestVisibleRoleName } = await import(
-      "../../src/modules/identity/role.js"
+      "../../src/modules/access/role.js"
     );
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
@@ -333,7 +363,7 @@ describe("H8 admin-hierarchy mutation authority", () => {
 
 describe("H8 canonical event-access projection", () => {
   it("uses OR semantics across assigned non-deleted roles, independent of visibility", async () => {
-    const { hasEventAccess } = await import("../../src/modules/identity/role.js");
+    const { hasEventAccess } = await import("../../src/modules/access/role.js");
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
     const first = await createRole([], { eventAccess: true, isVisible: false });
@@ -351,7 +381,7 @@ describe("H8 canonical event-access projection", () => {
   });
 
   it("requires an active, non-anonymized account and ignores non-event roles", async () => {
-    const { hasEventAccess } = await import("../../src/modules/identity/role.js");
+    const { hasEventAccess } = await import("../../src/modules/access/role.js");
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
     const roleId = await createRole([], { eventAccess: false });
@@ -502,7 +532,7 @@ describe("H8 roles CRUD and assignment API", () => {
     const app = await getApp();
     const actor = await manager();
     const { REVIEW_FIXTURE_ROLES } = await import(
-      "../../src/modules/identity/review-fixture-roles.js"
+      "../../src/modules/access/review-fixture-roles.js"
     );
     const hiddenIds = await Promise.all(
       Object.values(REVIEW_FIXTURE_ROLES).map((role) => createRole([], { name: role.name })),
@@ -556,19 +586,13 @@ describe("H8 roles CRUD and assignment API", () => {
 
   it("creates, edits capabilities, reorders, and deletes a role with audit rows", async () => {
     const a = await getApp();
-    // Also holds ACCREDIT_SCAN itself: the H8 capability-possession guard
-    // requires an actor to already possess a capability before granting it
-    // to (or assigning a role that grants it to) someone else.
     const actor = await createUserWithCapabilities([
       CAPABILITIES.PERMISSIONS_MANAGE,
       CAPABILITIES.ACCREDIT_SCAN,
     ]);
     const { pool } = await import("../../src/db/pool.js");
     // Give this manager a very high position so it can manage the roles it creates.
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
+    await raiseToTop(actor);
 
     const created = await a.inject({
       method: "POST",
@@ -646,16 +670,9 @@ describe("H8 roles CRUD and assignment API", () => {
 
   it("a position collision on reorder 409s", async () => {
     const a = await getApp();
-    const actor = await manager();
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    const roleA = await createRole([], { name: "collide-a" });
-    const roleB = await createRole([], { name: "collide-b" });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleA]);
-    await pool.query(`UPDATE roles SET position = 20 WHERE id = $1`, [roleB]);
+    const actor = await highPositionManager();
+    await createRoleAt(10, "collide-a");
+    const roleB = await createRoleAt(20, "collide-b");
 
     const res = await a.inject({
       method: "PATCH",
@@ -668,16 +685,10 @@ describe("H8 roles CRUD and assignment API", () => {
 
   it("serializes two concurrent reorders onto the same position: exactly one wins", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    const roleA = await createRole([], { name: "race-a" });
-    const roleB = await createRole([], { name: "race-b" });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleA]);
-    await pool.query(`UPDATE roles SET position = 20 WHERE id = $1`, [roleB]);
+    const roleA = await createRoleAt(10, "race-a");
+    const roleB = await createRoleAt(20, "race-b");
 
     const [first, second] = await Promise.all([
       a.inject({
@@ -702,7 +713,7 @@ describe("H8 roles CRUD and assignment API", () => {
 describe("H8 sponsor auto-grant rule and application-confirmation role grant", () => {
   it("grants and revokes the Sponsor role through role_grant_rules on enterprise link/unlink", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const sponsorRole = await createRole([], { name: "Sponsor" });
     await pool.query(
       `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, 'sponsor.enterprise_linked', 'grant')`,
@@ -735,7 +746,7 @@ describe("H8 sponsor auto-grant rule and application-confirmation role grant", (
 
   it("a global rule (enterprise_id NULL) fires for any enterprise passed as context", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const role = await createRole([], { name: "global-trigger-role" });
     await pool.query(
       `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, 'sponsor.enterprise_linked', 'grant')`,
@@ -759,7 +770,7 @@ describe("H8 sponsor auto-grant rule and application-confirmation role grant", (
 
   it("an enterprise-scoped rule only fires for that specific enterprise", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const role = await createRole([], { name: "scoped-trigger-role" });
     const { rows: entRows } = await pool.query(
       `INSERT INTO enterprises (name) VALUES ('ScopedCo'), ('OtherCo') RETURNING id`,
@@ -799,7 +810,7 @@ describe("H8 sponsor auto-grant rule and application-confirmation role grant", (
 
   it("a global and an enterprise-specific rule for the same trigger both apply", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const globalRole = await createRole([], { name: "coexist-global-role" });
     const scopedRole = await createRole([], { name: "coexist-scoped-role" });
     const { rows: entRows } = await pool.query(
@@ -885,8 +896,6 @@ describe("H8 system:superadmin is CLI-only", () => {
     await pool.query(`UPDATE roles SET position = 999999999 WHERE id = $1`, [roleId]);
     const holder = await createUser();
     await assignRole(holder, roleId);
-    // A distinct '*' holder to act as the API caller — even wielding '*'
-    // itself, it must never be able to touch system:superadmin over HTTP.
     const wildcardActor = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
     return { roleId, holder, wildcardActor };
   }
@@ -956,12 +965,7 @@ describe("H8 system:superadmin is CLI-only", () => {
 
   it("cannot be minted under this name via role creation", async () => {
     const a = await getApp();
-    const actor = await manager();
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
+    const actor = await highPositionManager();
     const res = await a.inject({
       method: "POST",
       url: "/api/roles",
@@ -973,11 +977,6 @@ describe("H8 system:superadmin is CLI-only", () => {
 });
 
 describe("H8 is_protected is the real, enforced lockout (not just system:superadmin)", () => {
-  // A role that carries is_protected=true under an ordinary name, never
-  // "system:superadmin" — created via direct SQL (createRole), the same way
-  // scripts/grant-superadmin.mjs/create-superadmin.ts are the only things
-  // that ever flip this column, since the API itself must never be able to
-  // produce a protected role (see the POST/PATCH tests below).
   async function protectedRoleSetup() {
     const { pool } = await import("../../src/db/pool.js");
     const roleId = await createRole([CAPABILITIES.USERS_READ], {
@@ -1057,18 +1056,12 @@ describe("H8 is_protected is the real, enforced lockout (not just system:superad
 
   it("is never settable via POST /api/roles, even when the actor tries to pass isProtected in the body", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
     const res = await a.inject({
       method: "POST",
       url: "/api/roles",
       headers: asUser(actor),
-      // isProtected isn't in the create schema at all — an extra field a
-      // caller tries to smuggle in must have zero effect.
       payload: { name: "a-new-role", position: 10, isProtected: true },
     });
     expect(res.statusCode).toBe(201);
@@ -1081,12 +1074,8 @@ describe("H8 is_protected is the real, enforced lockout (not just system:superad
 
   it("is never settable via PATCH /api/roles/:roleId either", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
     const roleId = await createRole([], { isProtected: false });
     await pool.query(`UPDATE roles SET position = 1 WHERE id = $1`, [roleId]);
     const res = await a.inject({
@@ -1105,23 +1094,14 @@ describe("H8 is_protected is the real, enforced lockout (not just system:superad
 describe("H8 platform-administrator roles are mutable", () => {
   it("a seeded role named 'Platform administrator' is fully mutable via the API", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    // Matches the seeded shape: is_visible=true, is_protected=false.
     const roleId = await createRole([CAPABILITIES.ADMIN_ALL], {
       name: "Platform administrator",
       isVisible: true,
       isProtected: false,
     });
     await pool.query(`UPDATE roles SET position = 1 WHERE id = $1`, [roleId]);
-    // Deleting a role that grants the wildcard must still leave one active
-    // wildcard holder somewhere (assertActiveWildcardHolder) — unrelated to
-    // is_protected, this just backstops that invariant so the delete below
-    // exercises the protection question in isolation.
     await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
 
     const rename = await a.inject({
@@ -1167,17 +1147,9 @@ describe("H8 role soft-delete and restore", () => {
 
   it("a soft-deleted role stops granting access immediately, and restore brings it back", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    // is_seeded: true — the trash/restore (includeDeleted=true) listing this
-    // test exercises below is scoped to seeded roles only (H8); this test is
-    // about soft-delete/restore mechanics, not that scoping, so it mints a
-    // seeded role to stay visible there (see the dedicated scoping suite for
-    // the custom-role-excluded case).
+    // The includeDeleted listing shows only seeded roles (H8).
     const roleId = await createRole([CAPABILITIES.USERS_READ], {
       name: "soft-delete-target",
       isSeeded: true,
@@ -1201,8 +1173,6 @@ describe("H8 role soft-delete and restore", () => {
       await userHasCapability(await authorizationContextFor(member), CAPABILITIES.USERS_READ),
     ).toBe(false);
 
-    // Hidden from the default listing, but still loadable by id and via
-    // includeDeleted for a trash/restore panel.
     const list = await a.inject({ method: "GET", url: "/api/roles", headers: asUser(actor) });
     expect(list.json().map((r: { id: number }) => r.id)).not.toContain(roleId);
     const listWithDeleted = await a.inject({
@@ -1226,12 +1196,8 @@ describe("H8 role soft-delete and restore", () => {
 
   it("restore 409s if another role has since taken the deleted role's exact position", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
     const roleId = await createRole([], { name: "position-conflict-target" });
     await pool.query(`UPDATE roles SET position = 42 WHERE id = $1`, [roleId]);
 
@@ -1309,87 +1275,31 @@ describe("H8 role soft-delete and restore", () => {
 });
 
 describe("H8 capability-possession authority (independent of the position guard)", () => {
-  // A high-position PERMISSIONS_MANAGE holder, optionally with extra
-  // capabilities — isolates the capability-possession guard from the
-  // separate admin-hierarchy position check (both must pass independently).
-  async function highPositionManager(extraCapabilities: string[] = []): Promise<number> {
-    const actor = await createUserWithCapabilities([
-      CAPABILITIES.PERMISSIONS_MANAGE,
-      ...extraCapabilities,
-    ]);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    return actor;
-  }
-
-  it("cannot set a role's capability to ALLOW unless the actor possesses it themselves", async () => {
-    const a = await getApp();
-    const { pool } = await import("../../src/db/pool.js");
+  it.each([
+    ["ALLOW", "allow"],
+    ["DENY", "deny"],
+  ] as const)("cannot set a role's capability to %s unless the actor possesses it themselves", async (_label, state) => {
     const actor = await highPositionManager();
-    const role = await createRole([], { name: "possession-allow-target" });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [role]);
+    const role = await createRoleAt(10, `possession-${state}-target`);
 
-    const res = await a.inject({
-      method: "PUT",
-      url: `/api/roles/${role}/capabilities`,
-      headers: asUser(actor),
-      payload: { capabilities: [{ capability: CAPABILITIES.ACCREDIT_SCAN, state: "allow" }] },
-    });
-    expect(res.statusCode).toBe(403);
-    expect(res.json().error.message).toMatch(/possess/i);
-  });
-
-  it("cannot set a role's capability to DENY unless the actor possesses it themselves", async () => {
-    const a = await getApp();
-    const { pool } = await import("../../src/db/pool.js");
-    const actor = await highPositionManager();
-    const role = await createRole([], { name: "possession-deny-target" });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [role]);
-
-    const res = await a.inject({
-      method: "PUT",
-      url: `/api/roles/${role}/capabilities`,
-      headers: asUser(actor),
-      payload: { capabilities: [{ capability: CAPABILITIES.ACCREDIT_SCAN, state: "deny" }] },
-    });
+    const res = await setCapability(actor, role, CAPABILITIES.ACCREDIT_SCAN, state);
     expect(res.statusCode).toBe(403);
     expect(res.json().error.message).toMatch(/possess/i);
   });
 
   it("can set a role's capability to INHERIT regardless of possession", async () => {
-    const a = await getApp();
-    const { pool } = await import("../../src/db/pool.js");
     const actor = await highPositionManager();
-    const role = await createRole([CAPABILITIES.ACCREDIT_SCAN], {
-      name: "possession-inherit-target",
-    });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [role]);
+    const role = await createRoleAt(10, "possession-inherit-target", [CAPABILITIES.ACCREDIT_SCAN]);
 
-    const res = await a.inject({
-      method: "PUT",
-      url: `/api/roles/${role}/capabilities`,
-      headers: asUser(actor),
-      payload: { capabilities: [{ capability: CAPABILITIES.ACCREDIT_SCAN, state: "inherit" }] },
-    });
+    const res = await setCapability(actor, role, CAPABILITIES.ACCREDIT_SCAN, "inherit");
     expect(res.statusCode).toBe(200);
   });
 
   it("can set ALLOW/DENY once the actor already possesses that capability", async () => {
-    const a = await getApp();
-    const { pool } = await import("../../src/db/pool.js");
     const actor = await highPositionManager([CAPABILITIES.ACCREDIT_SCAN]);
-    const role = await createRole([], { name: "possession-allow-ok-target" });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [role]);
+    const role = await createRoleAt(10, "possession-allow-ok-target");
 
-    const res = await a.inject({
-      method: "PUT",
-      url: `/api/roles/${role}/capabilities`,
-      headers: asUser(actor),
-      payload: { capabilities: [{ capability: CAPABILITIES.ACCREDIT_SCAN, state: "allow" }] },
-    });
+    const res = await setCapability(actor, role, CAPABILITIES.ACCREDIT_SCAN, "allow");
     expect(res.statusCode).toBe(200);
   });
 
@@ -1435,10 +1345,7 @@ describe("H8 capability-possession authority (independent of the position guard)
     const a = await getApp();
     const { pool } = await import("../../src/db/pool.js");
     const actor = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
+    await raiseToTop(actor);
 
     const capRole = await createRole([], { name: "possession-wildcard-caps-target" });
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [capRole]);
@@ -1465,11 +1372,7 @@ describe("H8 capability-possession authority (independent of the position guard)
 });
 
 describe("H8 default seeded role set", () => {
-  // roles.test.ts's beforeEach truncates every table (test/helpers.ts's
-  // truncateAll), which wipes migration-seeded rows along with everything
-  // else — so this suite can't just query the shared test database the way
-  // the rest of this file does. Instead it migrates a throwaway database of
-  // its own and inspects that, mirroring test/migrations.test.ts's pattern.
+  // truncateAll wipes migration-seeded rows, so this suite migrates its own database.
   let seedPool: import("pg").Pool | undefined;
 
   let seedDatabase: string | undefined;
@@ -1507,7 +1410,6 @@ describe("H8 default seeded role set", () => {
         CAPABILITIES.PRESENCE_SCAN,
         CAPABILITIES.ACTIVITY_SCAN,
         CAPABILITIES.LOGISTICS_STATS,
-        // H61, H67: organizers offer help and see help desk coverage.
         CAPABILITIES.HELPDESK_OFFER,
         CAPABILITIES.HELPDESK_COVERAGE,
       ],
@@ -1560,11 +1462,9 @@ describe("H8 default seeded role set", () => {
         CAPABILITIES.USERS_WRITE,
         CAPABILITIES.AUDIT_READ,
       ],
-      // H61, H64: mentors offer help; participants request it.
       Mentor: [CAPABILITIES.HELPDESK_OFFER],
       Participant: [CAPABILITIES.QUEUE_STATUS, CAPABILITIES.HELPDESK_REQUEST],
     };
-    // #935: the retired directory:read grant is absent from seeded roles.
     for (const [name, caps] of Object.entries(expected)) {
       const { rows: roleRows } = await pool.query(
         `SELECT id, is_protected, deleted_at FROM roles WHERE name = $1`,
@@ -1633,10 +1533,7 @@ describe("H8 default seeded role set", () => {
     for (const row of rows as { name: string; capability: string }[]) {
       byRole.set(row.name, [...(byRole.get(row.name) ?? []), row.capability]);
     }
-    // applications:confirm-override and notifications:send are Event
-    // Director exclusives; announcements:manage is also legitimately held by
-    // Media / Comms, and applications:decide by Applications Lead — both by
-    // deliberate composable-role design, not a risk-tiering leak.
+    // The shared holders are deliberate composable-role design.
     expect([...byRole.keys()].sort()).toEqual(
       ["Applications Lead", "Event Director", "Media / Comms"].sort(),
     );
@@ -1651,8 +1548,6 @@ describe("H8 default seeded role set", () => {
     expect(byRole.get("Applications Lead")).toEqual([CAPABILITIES.APPLICATIONS_DECIDE]);
     expect(byRole.get("Media / Comms")).toEqual([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
 
-    // applications:confirm-override and notifications:send never leak below
-    // Event Director.
     const { rows: overrideHolders } = await pool.query(
       `SELECT r.name FROM role_capabilities rc
          JOIN roles r ON r.id = rc.role_id
@@ -1694,16 +1589,12 @@ describe("H8 default seeded role set", () => {
     ]);
     expect(rows).toHaveLength(0);
 
-    // Also confirm the OLD (superseded) six-role draft catalog is gone.
     const { rows: oldDraftRows } = await pool.query(
       `SELECT name FROM roles WHERE name = ANY($1::text[])`,
       [["Event director", "Judge coordinator", "Operations lead", "Volunteer staff"]],
     );
     expect(oldDraftRows).toHaveLength(0);
 
-    // Total default set on a fresh install: fifteen roles plus Sponsor.
-    // system:superadmin is CLI-only, never
-    // created by migrations.
     const { rows: allRoles } = await pool.query(`SELECT name FROM roles ORDER BY name`);
     expect(allRoles.map((r: { name: string }) => r.name).sort()).toEqual(
       [
@@ -1785,7 +1676,6 @@ describe("H8 default seeded role set", () => {
       Object.keys(eventDirector[0].capabilities).map(() => "allow"),
     );
 
-    // Mentor has no seeded directory:read grant (#935); it offers help (H61).
     const { rows: mentor } = await pool.query(
       `SELECT rsd.capabilities
          FROM roles r
@@ -1842,8 +1732,6 @@ describe("H8 default seeded role set", () => {
       expect(row.enabled).toBe(true);
     }
 
-    // End-to-end: assigning "Event Director" to a fresh user, through the
-    // exact runtime helper the roles route calls, also grants Organizer.
     const { randomUUID } = await import("node:crypto");
     const { rows: userRows } = await pool.query(
       `INSERT INTO users (email, name, email_verified) VALUES ($1, $2, true) RETURNING id`,
@@ -1863,7 +1751,7 @@ describe("H8 default seeded role set", () => {
         [userId, eventDirectorId],
       );
       const { applyRoleAssignmentGrantRules } = await import(
-        "../../src/modules/identity/role-grants.js"
+        "../../src/modules/access/role-grants.js"
       );
       await applyRoleAssignmentGrantRules(client, userId, eventDirectorId, null);
       await client.query("COMMIT");
@@ -1888,7 +1776,7 @@ describe("H8 default seeded role set", () => {
 describe("H8 revoke-superadmin's last-active-superadmin guard", () => {
   it("refuses to leave zero active wildcard holders (the guard scripts/revoke-superadmin.mjs mirrors)", async () => {
     const { assertActiveWildcardHolder } = await import(
-      "../../src/modules/identity/role-authority.js"
+      "../../src/modules/access/role-authority.js"
     );
     const { withTransaction } = await import("../../src/db/pool.js");
     const soleSuperadmin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
@@ -1899,7 +1787,6 @@ describe("H8 revoke-superadmin's last-active-superadmin guard", () => {
       );
     });
 
-    // With a second holder present, excluding the first no longer trips it.
     await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
     await withTransaction(async (client) => {
       await expect(assertActiveWildcardHolder(client, soleSuperadmin)).resolves.toBeUndefined();
@@ -1910,12 +1797,8 @@ describe("H8 revoke-superadmin's last-active-superadmin guard", () => {
 describe("H8 trash/restore panel scoped to seeded roles", () => {
   it("includeDeleted=true excludes a soft-deleted custom role but includes a soft-deleted seeded role", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
     const customRole = await createRole([], { name: "custom-trash-target" });
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [customRole]);
     const seededRole = await createRole([], { name: "seeded-trash-target", isSeeded: true });
@@ -1939,7 +1822,6 @@ describe("H8 trash/restore panel scoped to seeded roles", () => {
     expect(ids).toContain(seededRole);
     expect(ids).not.toContain(customRole);
 
-    // Non-deleted listing behavior is unaffected: neither shows up there.
     const liveList = await a.inject({ method: "GET", url: "/api/roles", headers: asUser(actor) });
     const liveIds = liveList.json().map((r: { id: number }) => r.id);
     expect(liveIds).not.toContain(customRole);
@@ -1964,6 +1846,15 @@ describe("H8 seed-diff and reset-to-default", () => {
   async function seededRoleWithSnapshot(caps: string[], name = `seed-diff-${crypto.randomUUID()}`) {
     const roleId = await createRole(caps, { name, isSeeded: true });
     await seedRoleDefaults(roleId, Object.fromEntries(caps.map((c) => [c, "allow" as const])));
+    return roleId;
+  }
+
+  async function driftedSeededRole(actor: number): Promise<number> {
+    const { pool } = await import("../../src/db/pool.js");
+    const roleId = await seededRoleWithSnapshot([CAPABILITIES.USERS_READ]);
+    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
+    const put = await setCapability(actor, roleId, CAPABILITIES.USERS_READ, "inherit");
+    expect(put.statusCode).toBe(200);
     return roleId;
   }
 
@@ -2005,22 +1896,8 @@ describe("H8 seed-diff and reset-to-default", () => {
 
   it("reports the correct diff after the role's capabilities are edited", async () => {
     const a = await getApp();
-    const actor = await manager();
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    const roleId = await seededRoleWithSnapshot([CAPABILITIES.USERS_READ]);
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
-
-    const put = await a.inject({
-      method: "PUT",
-      url: `/api/roles/${roleId}/capabilities`,
-      headers: asUser(actor),
-      payload: { capabilities: [{ capability: CAPABILITIES.USERS_READ, state: "inherit" }] },
-    });
-    expect(put.statusCode).toBe(200);
+    const actor = await highPositionManager();
+    const roleId = await driftedSeededRole(actor);
 
     const res = await a.inject({
       method: "GET",
@@ -2045,17 +1922,13 @@ describe("H8 seed-diff and reset-to-default", () => {
       CAPABILITIES.AUDIT_READ,
     ]);
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
+    await raiseToTop(actor);
     const roleId = await seededRoleWithSnapshot([
       CAPABILITIES.USERS_READ,
       CAPABILITIES.PROJECTS_READ,
     ]);
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
 
-    // Drift: drop USERS_READ, keep PROJECTS_READ, add an out-of-snapshot capability.
     const put = await a.inject({
       method: "PUT",
       url: `/api/roles/${roleId}/capabilities`,
@@ -2096,12 +1969,8 @@ describe("H8 seed-diff and reset-to-default", () => {
 
   it("rejects reset-to-default for a non-seeded role", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
     const roleId = await createRole([CAPABILITIES.USERS_READ], { name: "not-seeded-reset" });
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
     const res = await a.inject({
@@ -2114,12 +1983,8 @@ describe("H8 seed-diff and reset-to-default", () => {
 
   it("rejects reset-to-default for a seeded role with no snapshot row", async () => {
     const a = await getApp();
-    const actor = await manager();
+    const actor = await highPositionManager();
     const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
     const roleId = await createRole([], { name: "seeded-no-snapshot", isSeeded: true });
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
     const res = await a.inject({
@@ -2132,25 +1997,8 @@ describe("H8 seed-diff and reset-to-default", () => {
 
   it("the capability-possession guard blocks reset-to-default from newly re-granting a capability the actor doesn't possess", async () => {
     const a = await getApp();
-    // PERMISSIONS_MANAGE only — deliberately not USERS_READ.
-    const actor = await createUserWithCapabilities([CAPABILITIES.PERMISSIONS_MANAGE]);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id = (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    const roleId = await seededRoleWithSnapshot([CAPABILITIES.USERS_READ]);
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleId]);
-
-    // Drift the role away from USERS_READ first, so resetting it would newly
-    // re-grant a capability the actor themselves doesn't hold.
-    const put = await a.inject({
-      method: "PUT",
-      url: `/api/roles/${roleId}/capabilities`,
-      headers: asUser(actor),
-      payload: { capabilities: [{ capability: CAPABILITIES.USERS_READ, state: "inherit" }] },
-    });
-    expect(put.statusCode).toBe(200);
+    const actor = await highPositionManager();
+    const roleId = await driftedSeededRole(actor);
 
     const res = await a.inject({
       method: "POST",
@@ -2163,19 +2011,6 @@ describe("H8 seed-diff and reset-to-default", () => {
 });
 
 describe("H8 role-grant-rules CRUD API", () => {
-  async function highPositionManager(extraCapabilities: string[] = []): Promise<number> {
-    const actor = await createUserWithCapabilities([
-      CAPABILITIES.PERMISSIONS_MANAGE,
-      ...extraCapabilities,
-    ]);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    return actor;
-  }
-
   it("creates, lists, updates and deletes a rule, auditing every mutation", async () => {
     const a = await getApp();
     const actor = await highPositionManager([CAPABILITIES.ACCREDIT_SCAN]);
@@ -2282,7 +2117,7 @@ describe("H8 role-grant-rules CRUD API", () => {
     const roleA = await createRole([CAPABILITIES.ACCREDIT_SCAN], { name: "grant-rule-filter-a" });
     const roleB = await createRole([CAPABILITIES.ACCREDIT_SCAN], { name: "grant-rule-filter-b" });
     const { pool } = await import("../../src/db/pool.js");
-    // Distinct positions — `roles.position` has a unique index.
+    // `roles.position` is unique.
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleA]);
     await pool.query(`UPDATE roles SET position = 11 WHERE id = $1`, [roleB]);
 
@@ -2331,7 +2166,6 @@ describe("H8 role-grant-rules CRUD API", () => {
     const a = await getApp();
     const actor = await createUserWithCapabilities([CAPABILITIES.PERMISSIONS_MANAGE]);
     const { pool } = await import("../../src/db/pool.js");
-    // Actor sits at a low position; the target role sits above it.
     await pool.query(
       `UPDATE roles SET position = 5 WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)`,
       [actor],
@@ -2390,19 +2224,6 @@ describe("H8 role-grant-rules CRUD API", () => {
 });
 
 describe("H8 role-assignment-triggered grant rules", () => {
-  async function highPositionManager(extraCapabilities: string[] = []): Promise<number> {
-    const actor = await createUserWithCapabilities([
-      CAPABILITIES.PERMISSIONS_MANAGE,
-      ...extraCapabilities,
-    ]);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE roles SET position = 1000000 WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)`,
-      [actor],
-    );
-    return actor;
-  }
-
   it("fires on assignment: assigning the source role also grants the implied role, audited", async () => {
     const a = await getApp();
     const actor = await highPositionManager();
@@ -2519,8 +2340,6 @@ describe("H8 role-assignment-triggered grant rules", () => {
     await pool.query(`UPDATE roles SET position = 20 WHERE id = $1`, [sourceB]);
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [targetRole]);
 
-    // A implies target and revokes it on removal; B ALSO implies target
-    // (grant-only, no revoke rule of its own).
     await a.inject({
       method: "POST",
       url: "/api/role-grant-rules",
@@ -2561,7 +2380,6 @@ describe("H8 role-assignment-triggered grant rules", () => {
     const { rows } = await pool.query(`SELECT role_id FROM user_roles WHERE user_id = $1`, [
       userId,
     ]);
-    // sourceA is gone, but targetRole survives (sourceB still implies it) and sourceB is held.
     expect(rows.map((r: { role_id: number }) => r.role_id).sort()).toEqual(
       [sourceB, targetRole].sort(),
     );
@@ -2584,8 +2402,6 @@ describe("H8 role-assignment-triggered grant rules", () => {
     });
 
     const userId = await createUser();
-    // Manually assign the target role FIRST (source = 'manual'), independent
-    // of any rule.
     await a.inject({
       method: "POST",
       url: `/api/roles/${targetRole}/users/${userId}`,
@@ -2732,34 +2548,19 @@ describe("H8 role-assignment-triggered grant rules", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("rejects a rule with neither triggerEvent nor sourceRoleId set", async () => {
+  it.each([
+    ["a rule with neither triggerEvent nor sourceRoleId set", () => ({})],
+    ["sourceRoleId equal to roleId (self-implication)", (role: number) => ({ sourceRoleId: role })],
+  ])("rejects %s", async (_reason, ruleFields) => {
     const a = await getApp();
     const actor = await highPositionManager();
-    const { pool } = await import("../../src/db/pool.js");
-    const role = await createRole([], { name: "no-trigger-fields" });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [role]);
+    const role = await createRoleAt(10, "invalid-rule-target");
 
     const res = await a.inject({
       method: "POST",
       url: "/api/role-grant-rules",
       headers: asUser(actor),
-      payload: { roleId: role, action: "grant" },
-    });
-    expect(res.statusCode).toBe(400);
-  });
-
-  it("rejects sourceRoleId equal to roleId (self-implication)", async () => {
-    const a = await getApp();
-    const actor = await highPositionManager();
-    const { pool } = await import("../../src/db/pool.js");
-    const role = await createRole([], { name: "self-implication" });
-    await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [role]);
-
-    const res = await a.inject({
-      method: "POST",
-      url: "/api/role-grant-rules",
-      headers: asUser(actor),
-      payload: { roleId: role, sourceRoleId: role, action: "grant" },
+      payload: { roleId: role, ...ruleFields(role), action: "grant" },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -2775,7 +2576,6 @@ describe("H8 role-assignment-triggered grant rules", () => {
     await pool.query(`UPDATE roles SET position = 20 WHERE id = $1`, [roleB]);
     await pool.query(`UPDATE roles SET position = 10 WHERE id = $1`, [roleC]);
 
-    // A implies B implies C already.
     const ab = await a.inject({
       method: "POST",
       url: "/api/role-grant-rules",
@@ -2791,7 +2591,6 @@ describe("H8 role-assignment-triggered grant rules", () => {
     });
     expect(bc.statusCode).toBe(201);
 
-    // C implies A would close the loop (A -> B -> C -> A).
     const ca = await a.inject({
       method: "POST",
       url: "/api/role-grant-rules",

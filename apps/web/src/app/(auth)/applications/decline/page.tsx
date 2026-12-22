@@ -1,17 +1,17 @@
 "use client";
 
-// Public spot-decline landing page (H15). The acceptance email links here with
-// #token=… so a link scanner's GET cannot release a place. The visitor must
-// press the button; the bearer token is sent in the POST body.
+// H15: a link scanner's GET must not release a place, so declining needs a button press.
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Button } from "@/components/ui/button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
 import { useLocale } from "@/lib/i18n";
 import { isDeclineExpiredError, useTokenAction } from "../lib";
+import { ExpiredLinkCard, FailedLinkCard } from "../link-problem-cards";
 
 interface DeclineResult {
   status: string;
@@ -26,6 +26,7 @@ function DeclineInner() {
     result,
     errorMsg,
     linkInvalid,
+    retryable,
     retry: submit,
   } = useTokenAction<DeclineResult>({
     token,
@@ -57,7 +58,14 @@ function DeclineInner() {
             </Button>
           </div>
         )}
-        {!token && <p role="alert">{t("confirmationLinkInvalidDesc")}</p>}
+        {!token && (
+          <>
+            <ContextualError message={t("confirmationLinkInvalidDesc")} />
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/my-applications">{t("goToApplications")}</Link>
+            </Button>
+          </>
+        )}
       </AuthCard>
     );
   }
@@ -66,36 +74,16 @@ function DeclineInner() {
     return <DeclineLoadingCard />;
   }
 
-  if (state === "expired") {
-    return (
-      <AuthCard
-        title={t("confirmationExpiredTitle")}
-        description={<span role="alert">{t("confirmationExpiredDesc")}</span>}
-        contentClassName="flex flex-col gap-2"
-      >
-        <Button asChild className="w-full">
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
-      </AuthCard>
-    );
-  }
+  if (state === "expired") return <ExpiredLinkCard />;
 
   if (state === "error") {
     return (
-      <AuthCard
+      <FailedLinkCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("declineFailed")}
-        description={<span role="alert">{errorMsg}</span>}
-        contentClassName="flex flex-col gap-2"
-      >
-        {!linkInvalid && (
-          <Button type="button" variant="outline" className="w-full" onClick={() => void submit()}>
-            {t("retry")}
-          </Button>
-        )}
-        <Button asChild variant="outline" className="w-full">
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
-      </AuthCard>
+        message={errorMsg}
+        onRetry={retryable ? () => void submit() : undefined}
+        actionVariant="outline"
+      />
     );
   }
 

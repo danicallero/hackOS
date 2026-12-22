@@ -53,13 +53,13 @@ describe("representative invitations (H43)", () => {
       .mockResolvedValueOnce([]);
     vi.mocked(api.post).mockResolvedValue({});
     await render();
-    await click("inviteLink");
     await click("createLink");
     await click("copyInviteLink");
     expect(copy).toHaveBeenCalledWith(`${window.location.origin}/claim-account?token=token`);
     await click("withdrawLink");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/7/invite-links/12/withdraw");
     expect(api.post).toHaveBeenCalledWith("/api/enterprises/7/invite-links");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
   });
   it.each([
     [403, false],
@@ -67,13 +67,11 @@ describe("representative invitations (H43)", () => {
   ])("offers retry for status %s only when transient", async (status, retry) => {
     vi.mocked(api.get).mockRejectedValue(new ApiError(status as number, "error", "error"));
     await render();
-    await click("inviteLink");
     expect(Boolean(button("retry"))).toBe(retry);
   });
   it("explains why a link cannot be created at the representative limit", async () => {
     vi.mocked(api.get).mockResolvedValue([link]);
     await render(true);
-    await click("inviteLink");
     expect(button("createLink")?.disabled).toBe(true);
     expect(document.body.textContent).toContain("representativeLimitReached");
     expect(button("withdrawLink")?.disabled).toBe(false);

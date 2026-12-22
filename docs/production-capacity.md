@@ -298,7 +298,7 @@ max by (lane) (hackos_http_request_admission_queue_size)
 ```
 
 `hackos_http_request_admission_queue_size` is a gauge by `lane` (defined in
-`apps/api/src/lib/metrics.ts`). `hackos_http_requests_in_flight` is the
+`apps/api/src/runtime/metrics.ts`). `hackos_http_requests_in_flight` is the
 unlabeled in-flight gauge.
 
 ### Histogram buckets and cardinality
@@ -321,7 +321,7 @@ Start the window after the rollout has completed on all instances.
 
 ### Upload phase histogram
 
-`hackos_upload_phase_duration_seconds` (`apps/api/src/lib/metrics.ts`) is the
+`hackos_upload_phase_duration_seconds` (`apps/api/src/runtime/metrics.ts`) is the
 single definition for upload phase timing. Labels are closed sets, with no file
 names, IDs or personal data:
 

@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #966: expanded custom card (non-promoted path), laid out like the iOS
-     Lock Screen Live Activity: header, large metrics, stats, the stage track
-     or a bar, and the Scan button. Unused rows are hidden from Kotlin. -->
+<!-- #966: non-promoted path. Unused rows are hidden from Kotlin. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"
@@ -262,14 +260,28 @@
     </LinearLayout>
   </LinearLayout>
 
-  <ImageView
+  <FrameLayout
     android:id="@+id/lu_track"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginTop="12dp"
-    android:adjustViewBounds="true"
-    android:importantForAccessibility="no"
-    android:scaleType="fitCenter" />
+    android:layout_marginTop="12dp">
+    <ImageView
+      android:id="@+id/lu_track_day"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:adjustViewBounds="true"
+      android:importantForAccessibility="no"
+      android:scaleType="fitCenter"
+      android:visibility="@integer/hackos_lu_day_visibility" />
+    <ImageView
+      android:id="@+id/lu_track_night"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:adjustViewBounds="true"
+      android:importantForAccessibility="no"
+      android:scaleType="fitCenter"
+      android:visibility="@integer/hackos_lu_night_visibility" />
+  </FrameLayout>
 
   <LinearLayout
     android:id="@+id/lu_bottom"
@@ -279,14 +291,28 @@
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
-    <ImageView
+    <FrameLayout
       android:id="@+id/lu_bar"
       android:layout_width="0dp"
       android:layout_height="wrap_content"
-      android:layout_weight="1"
-      android:adjustViewBounds="true"
-      android:importantForAccessibility="no"
-      android:scaleType="fitCenter" />
+      android:layout_weight="1">
+      <ImageView
+        android:id="@+id/lu_bar_day"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="@integer/hackos_lu_day_visibility" />
+      <ImageView
+        android:id="@+id/lu_bar_night"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:visibility="@integer/hackos_lu_night_visibility" />
+    </FrameLayout>
 
     <TextView
       android:id="@+id/lu_action"

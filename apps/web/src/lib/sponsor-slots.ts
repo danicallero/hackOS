@@ -1,4 +1,5 @@
 import type { Language } from "@hackos/shared/locale";
+import type { I18nText } from "@hackos/shared/questions";
 import { api } from "./api";
 
 interface Speaker {
@@ -19,17 +20,19 @@ export interface SponsorSlot {
   startsAt: string;
   endsAt: string;
   location: string | null;
+  locationI18n?: I18nText | null;
   claimedBy: { id: number; name: string } | null;
   /** Null when another company holds the slot (H68). */
   content: (SlotText & { activityId: number | null; type: string | null }) | null;
 }
 
-/** An item staff chose to show companies as context, such as a meal. */
+/** Shown to companies as context, such as a meal. */
 export interface SponsorReference extends SlotText {
   id: number;
   startsAt: string;
   endsAt: string;
   location: string | null;
+  locationI18n?: I18nText | null;
   type: string | null;
 }
 
@@ -47,7 +50,7 @@ export interface SponsorActivityInput {
   type: string;
   guestSpeakers: string[];
   speakerUserIds: number[];
-  /** The hour it takes: booked with it, or swapped for the one it had (H68). */
+  /** Booked with it, or swapped for the hour it had (H68). */
   scheduleId?: number;
 }
 
@@ -60,19 +63,18 @@ export interface SponsorWorkspace {
   activities: SponsorActivity[];
 }
 
-/** Every company's hours and talks, as the organisation sees them (H68, H69). */
+// H68, H69
 export interface SponsorProgrammeData extends Pick<SponsorWorkspace, "references" | "slots"> {
   activities: (SponsorActivity & { enterprise: { id: number; name: string } })[];
 }
 
-/** H68: a company staff can give a slot to, with the activities it could place there. */
+// H68
 export interface AssignmentCompany {
   id: number;
   name: string;
   activities: { id: number; title: string; scheduleId: number | null; content: SlotContent }[];
 }
 
-/** What an activity, or an empty slot, says in the programme. */
 export interface SlotContent {
   title: string;
   description: string | null;
@@ -81,7 +83,7 @@ export interface SlotContent {
   titleI18n: Partial<Record<Language, string>>;
   descriptionI18n: Partial<Record<Language, string | null>>;
   guestSpeakers: string[];
-  speakers: { userId: number; name: string }[];
+  speakers: { userId: number; name: string; photoUrl: string | null }[];
 }
 
 async function workspaceOf(id: number): Promise<SponsorWorkspace> {
@@ -101,7 +103,7 @@ export const sponsorSlotsApi = {
   workspaceOf,
   programme: (signal?: AbortSignal) =>
     api.get<SponsorProgrammeData>("/api/schedule/sponsor-slots", { signal }),
-  /** Every company's but `enterpriseId`'s, the one being planned for (H71). */
+  /** H71 */
   others: (enterpriseId: number, signal?: AbortSignal) =>
     api.get<Pick<SponsorProgrammeData, "activities">>(
       `/api/sponsor-activities?enterpriseId=${enterpriseId}`,

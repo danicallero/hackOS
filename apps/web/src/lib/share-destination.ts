@@ -1,17 +1,15 @@
+import { DESIGN_SYSTEM_ENTRIES, type DesignSystemEntry } from "@/lib/design-system-registry";
 import type { MessageKey } from "@/lib/i18n";
 import { safeReturnPath } from "@/lib/return-path";
 
-/**
- * Where a shared link leads, as far as its preview may say. Private records
- * resolve to their section only, and no token, code or person ever survives
- * into a destination, so none can reach a preview.
- */
+/** Private records resolve to their section only; no token, code or person can reach a preview. */
 export type Destination =
   | { kind: "home" }
   | { kind: "page"; page: MessageKey }
+  | { kind: "designSystem"; entry: DesignSystemEntry | null }
   | { kind: RecordKind; id: number };
 
-/** Records whose name an anonymous visitor may already read. */
+/** Names an anonymous visitor may already read. */
 type RecordKind = "form" | "challenge" | "project";
 
 const RECORDS: [RegExp, RecordKind][] = [
@@ -74,6 +72,7 @@ const PAGES: [string, MessageKey][] = [
   ["/sponsor-merch", "sponsorMerch"],
   ["/terms", "shareTerms"],
   ["/timetable", "schedule"],
+  ["/translations", "translationsTitle"],
   ["/tv/control", "tvControl"],
   ["/users", "users"],
   ["/verify-email", "verifyEmail"],
@@ -90,8 +89,22 @@ function destinationOfPath(path: string): Destination {
   return page ? { kind: "page", page } : { kind: "home" };
 }
 
-/** A sign-in or sign-up link is about the `?next=` page behind it (#188). */
-export function destinationOf(pathname: string, next: string | null): Destination {
+const DESIGN_SYSTEM = "design-system";
+
+function designSystemView(view: string | null | undefined): Destination {
+  return {
+    kind: "designSystem",
+    entry: DESIGN_SYSTEM_ENTRIES.find((entry) => entry.id === view) ?? null,
+  };
+}
+
+/** A sign-in or sign-up link previews the `?next=` page behind it (#188). */
+export function destinationOf(
+  pathname: string,
+  next: string | null,
+  view?: string | null,
+): Destination {
+  if (pathname === `/${DESIGN_SYSTEM}`) return designSystemView(view);
   if ((pathname === "/login" || pathname === "/signup") && next) {
     const behind = destinationOfPath(safeReturnPath(next, "").split(/[?#]/)[0] ?? "");
     if (behind.kind !== "home") return behind;
@@ -99,17 +112,20 @@ export function destinationOf(pathname: string, next: string | null): Destinatio
   return destinationOfPath(pathname);
 }
 
-/** The `to` parameter of the share image. */
 export function encodeDestination(destination: Destination): string {
   if (destination.kind === "home") return "home";
   if (destination.kind === "page") return destination.page;
+  if (destination.kind === "designSystem")
+    return destination.entry ? `${DESIGN_SYSTEM}-${destination.entry.id}` : DESIGN_SYSTEM;
   return `${destination.kind}-${destination.id}`;
 }
 
-/** Only destinations this module can produce are drawn, never text from the URL. */
+/** Never draws text taken from the URL. */
 export function decodeDestination(value: string | null): Destination {
   const record = /^(form|challenge|project)-(\d{1,9})$/.exec(value ?? "");
   if (record) return { kind: record[1] as RecordKind, id: Number(record[2]) };
+  if (value === DESIGN_SYSTEM || value?.startsWith(`${DESIGN_SYSTEM}-`))
+    return designSystemView(value.slice(DESIGN_SYSTEM.length + 1));
   const page = PAGES.find(([, key]) => key === value)?.[1];
   return page ? { kind: "page", page } : { kind: "home" };
 }

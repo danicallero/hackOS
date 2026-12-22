@@ -1,4 +1,3 @@
-/** Scratch PostgreSQL databases for tests, addressed on the test server. */
 import pg from "pg";
 import { TEST_DATABASE_URL } from "./test-env.js";
 

@@ -4,12 +4,12 @@ import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { SponsorCollection } from "@/app/(app)/people/company-collection";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { HeroBackdrop } from "@/components/common/hero-backdrop";
-import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
+import { BackRow } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
@@ -24,6 +24,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { ChallengeRow } from "@/components/projects/challenge-row";
 import { ActivitySection } from "@/components/public/activity-rows";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -39,16 +40,12 @@ import { useLocale } from "@/lib/i18n";
 import { getPublicEvent } from "@/lib/public-content";
 import { invalidateServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
+import type { SponsorCollection } from "@/lib/sponsor-collection";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { CompanyRecordHeader } from "./company-record-header";
 
-/**
- * A company's page (H44, H45, H59), as `GET /api/enterprises/:id/profile`
- * shows it to the caller: logo-tinted hero, description, website,
- * representatives, revealed challenges and the activities it takes part in.
- * Empty sections are omitted; a hidden or missing company reads as not found.
- */
+/** H44, H45, H59: a hidden or missing company reads as not found. */
 export function CompanyProfile({ id }: { id: number }) {
   const { t } = useLocale();
   const valid = Number.isSafeInteger(id) && id > 0;
@@ -61,7 +58,7 @@ export function CompanyProfile({ id }: { id: number }) {
   const missing = !valid || isNotFoundError(error);
   const { me } = useSessionContext();
   const router = useRouter();
-  // Owner decision 2: a company's own representatives work on its record, not on the attendee page.
+  // A company's own representatives work on its record, not on the attendee page.
   const ownCompany = Boolean(me && data?.representatives.some((person) => person.userId === me.id));
   useEffect(() => {
     if (ownCompany) router.replace(`/enterprises/${id}`);
@@ -70,6 +67,7 @@ export function CompanyProfile({ id }: { id: number }) {
   if (missing)
     return (
       <PageState
+        art="lost"
         title={t("companyNotFound")}
         description={t("companyNotFoundDesc")}
         back={{ href: "/event", label: t("eventInformation") }}
@@ -78,12 +76,9 @@ export function CompanyProfile({ id }: { id: number }) {
   if (!data || ownCompany) {
     return (
       <PageLayout width="reading">
-        {back}
+        <BackRow>{back}</BackRow>
         {error ? (
-          <ContextualError
-            message={apiErrorText(error, t, t("couldNotLoadCompany"))}
-            onRetry={reload}
-          />
+          <LoadFailure title={t("couldNotLoadCompany")} error={error} onRetry={reload} />
         ) : (
           <SkeletonRegion>
             <SkeletonPageHeader />
@@ -108,8 +103,31 @@ export function CompanyView({ company, context }: { company: Company; context: R
   const long = (description?.length ?? 0) > 280;
   const hasChallenges = company.challenges.length > 0;
   const hasRepresentatives = company.representatives.length > 0;
-  const hasMainContent = Boolean(description || hasChallenges || company.activities.length > 0);
+  const hasMainContent = hasChallenges || company.activities.length > 0;
   const showTwoColumns = hasMainContent && hasRepresentatives;
+  const about = description && (
+    <div className="space-y-1">
+      <p
+        className={
+          expanded || !long
+            ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
+            : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
+        }
+      >
+        {description}
+      </p>
+      {long && (
+        <Button
+          type="button"
+          variant="link"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? t("showLess") : t("more")}
+        </Button>
+      )}
+    </div>
+  );
 
   const representativesSection = hasRepresentatives ? (
     <PageSection prominent title={t("companyRepresentatives")}>
@@ -140,6 +158,7 @@ export function CompanyView({ company, context }: { company: Company; context: R
         <CompanyRecordHeader
           company={company}
           context={context}
+          about={about}
           state={
             album.entry ? (
               <StatusBadge tone="success">
@@ -186,16 +205,16 @@ export function CompanyView({ company, context }: { company: Company; context: R
         className={cn(
           "relative z-raised min-w-0",
           showTwoColumns
-            ? "grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12"
-            : "space-y-10",
+            ? "grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+            : "space-y-(--page-section-gap)",
         )}
       >
-        <div className="min-w-0 space-y-10">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           <AlertModal
             open={removing}
             onOpenChange={setRemoving}
-            title={t("diaryRemoveTitle")}
-            description={company.name}
+            title={t("diaryRemoveQuestion", { name: company.name })}
+            description={t("companyRemoveBody")}
             cancelLabel={t("cancel")}
             confirmLabel={t("remove")}
             destructive
@@ -210,29 +229,6 @@ export function CompanyView({ company, context }: { company: Company; context: R
               onRetry={album.reload}
             />
           ) : null}
-          {description && (
-            <div className="space-y-1">
-              <p
-                className={
-                  expanded || !long
-                    ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
-                    : "line-clamp-4 max-w-prose wrap-anywhere text-pretty"
-                }
-              >
-                {description}
-              </p>
-              {long && (
-                <Button
-                  type="button"
-                  variant="link"
-                  aria-expanded={expanded}
-                  onClick={() => setExpanded((v) => !v)}
-                >
-                  {expanded ? t("showLess") : t("more")}
-                </Button>
-              )}
-            </div>
-          )}
           {hasChallenges && (
             <PageSection
               prominent
@@ -257,13 +253,15 @@ export function CompanyView({ company, context }: { company: Company; context: R
           />
           {!showTwoColumns && representativesSection}
         </div>
-        {showTwoColumns && <div className="min-w-0 space-y-10">{representativesSection}</div>}
+        {showTwoColumns && (
+          <div className="min-w-0 space-y-(--page-section-gap)">{representativesSection}</div>
+        )}
       </div>
     </PageLayout>
   );
 }
 
-/** The reader's collected stand for this company, if it is in their album (#935). */
+/** #935. */
 function useCompanyAlbum(companyId: number) {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
@@ -271,7 +269,7 @@ function useCompanyAlbum(companyId: number) {
     [...DIARY_SPONSORS_KEY, "company", companyId],
     (signal) =>
       api.get<SponsorCollection>("/api/me/diary/sponsors", { signal }).catch((cause) => {
-        // Readers without an album simply have no booth status.
+        // 401/403: this reader has no album, so there is no stand status to show.
         if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403))
           return null;
         throw cause;

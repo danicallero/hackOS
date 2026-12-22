@@ -13,6 +13,7 @@ export interface Person {
   userId: number;
   name: string | null;
   surname: string | null;
+  photoUrl: string | null;
   kind: RsvpKind;
   /** Publicly visible roles; `kind` stands in for whoever holds none (judges, internal teams). */
   roles: PersonGroup[];
@@ -68,7 +69,6 @@ export function applyFacets<T>(people: readonly T[], facets: readonly Facet<T>[]
   );
 }
 
-/** How many people each of the facet's values matches under the other facets. */
 export function facetCounts<T>(
   people: readonly T[],
   facets: readonly Facet<T>[],

@@ -3,13 +3,13 @@ import Stack from "expo-router/stack";
 import { Platform } from "react-native";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { HeaderBackButton, hasScreenBelow } from "@/components/header-back-button";
-import { useLocale } from "@/lib/i18n";
 import {
   glassSheetOptions,
   safeBack,
   sheetPresentation,
   useTabStackScreenOptions,
-} from "@/lib/navigation";
+} from "@/components/navigation";
+import { useLocale } from "@/lib/i18n";
 import { colors } from "@/theme/colors";
 export default function ProjectsLayout() {
   const router = useRouter();

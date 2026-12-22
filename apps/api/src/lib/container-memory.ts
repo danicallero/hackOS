@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import client from "@prometheus-io/client";
-import { register } from "./metrics.js";
+import { register } from "../runtime/metrics.js";
 
 const services = ["api", "worker", "postgres", "valkey", "minio", "web"] as const;
 type Service = (typeof services)[number];

@@ -3,11 +3,10 @@ import Svg, { Path } from "react-native-svg";
 import { appCommit, appVersion } from "@/lib/app-version";
 import { space } from "@/theme";
 
-/** Phosphor's GitCommit, the mark the web uses for a commit. */
+/** Phosphor's GitCommit, the mark the web uses. */
 const COMMIT =
   "M248,120H183.42a56,56,0,0,0-110.84,0H8a8,8,0,0,0,0,16H72.58a56,56,0,0,0,110.84,0H248a8,8,0,0,0,0-16ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z";
 
-/** Equal fixed sides, so the mark is centred however narrow or wide the parent lays this out. */
 const SIDE = 120;
 
 export function VersionText({ color, fontSize }: { color: ColorValue; fontSize: number }) {

@@ -22,7 +22,7 @@ jest.mock("@/modules/fold-region", () => ({
   },
 }));
 
-import { usePose } from "@/lib/fold-region";
+import { usePose } from "@/theme/fold-region";
 
 function Consumer() {
   const pose = usePose();

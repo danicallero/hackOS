@@ -5,13 +5,13 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import { myLiveActivities } from "./candidates.js";
 import { markDeviceForeground } from "./foreground.js";
-import { requestLiveActivitySync } from "./kick.js";
 import { readLiveActivityPreferences, saveLiveActivityPreferences } from "./preferences.js";
 import {
   deviceResponseSchema,
@@ -31,11 +31,8 @@ import {
 import { readLiveActivitySettings, saveLiveActivitySettings } from "./settings.js";
 
 /**
- * Live Activity device/session registry and read model (#966; H38, H25,
- * H26). Same access posture as `POST /api/me/push-tokens`: any signed-in,
- * active account manages its own devices, with no capability and no audit
- * row — this is delivery plumbing, not a domain decision. Every write is an
- * idempotent upsert, so client retries are safe without an idempotency key.
+ * #966: same posture as `POST /api/me/push-tokens`: no capability and no audit row (delivery
+ * plumbing); idempotent upserts make retries safe.
  */
 
 async function lockActiveUser(client: PoolClient, userId: number): Promise<void> {
@@ -97,18 +94,14 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
           [body.deviceId],
         );
         if (existing[0] && existing[0].user_id !== userId) {
-          // The previous account's dismissals and finished runs must not
-          // gate the new account. Open sessions stay: they are activities
-          // still on this phone, and the worker either updates them with the
-          // new account's state or ends them; dropping them would orphan them.
+          // The previous account's dismissals and finished runs must not gate the new one. Open
+          // sessions are still on this phone, so the worker must update or end them.
           await client.query(
             `DELETE FROM live_activity_sessions WHERE device_id = $1 AND ended_at IS NOT NULL`,
             [existing[0].id],
           );
         }
-        // A token addresses one physical install: if another device row
-        // (a reinstall with a new deviceId, possibly another account) still
-        // holds it, that row would push its own account's activities here.
+        // A token addresses one install: a stale row would push its account's activities here.
         if (body.pushToStartToken) {
           await client.query(
             `UPDATE live_activity_devices SET push_to_start_token = NULL
@@ -234,8 +227,6 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
       const userId = req.userId as number;
       const { deviceId, kind, subject, phase } = req.body;
       await withOwnDevice(userId, deviceId, async (client, id) => {
-        // Without a phase from the client and no state sent yet, the worker
-        // records the phase it next computes (worker.ts).
         await client.query(
           `INSERT INTO live_activity_sessions
              (device_id, kind, subject, ended_at, end_reason, dismissed_phase)
@@ -275,8 +266,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
     async (req) => {
       const userId = req.userId as number;
       const reopened = await withOwnDevice(userId, req.body.deviceId, async (client, id) => {
-        // `finished` is the state the worker and the per-device cut treat as
-        // startable, exactly like a run the server ended itself.
+        // `finished` is startable, like a run the server ended.
         const { rowCount } = await client.query(
           `UPDATE live_activity_sessions
               SET end_reason = 'finished', dismissed_phase = NULL
@@ -339,8 +329,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
     },
   );
 
-  // The caller's own per-kind choice and kind order: a self-preference with the same posture
-  // as the device switch (no capability, no audit row, idempotent writes).
+  // Self-preference: no capability or audit row.
   api.get(
     "/api/me/live-activities/preferences",
     {
@@ -390,8 +379,7 @@ export function registerLiveActivityRoutes(app: FastifyInstance): void {
     async (req) => saveLiveActivityPreferences(req.userId as number, req.body),
   );
 
-  // Organizer configuration (#966; H8, H53): the event-settings capability
-  // that owns event identity and timing also owns these event-wide surfaces.
+  // H8, H53
   const settingsAccess = {
     ...routeAccess({
       kind: "capability",

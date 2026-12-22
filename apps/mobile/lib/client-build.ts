@@ -12,7 +12,7 @@ export const CLIENT_PLATFORM_HEADER = "X-HackOS-Platform";
 const DEBUG_BUILD = "9999999";
 const reportedBuild = applicationId?.endsWith(".debug") ? DEBUG_BUILD : nativeBuildVersion;
 
-/** Empty when the build number is unknown (web preview, dev client without a native build). */
+/** Empty when the build number is unknown (dev client without a native build). */
 export function clientBuildHeaders(
   build: string | null = reportedBuild,
   platform: string = Platform.OS,
@@ -20,7 +20,7 @@ export function clientBuildHeaders(
   if (!build || !/^\d+$/.test(build)) return {};
   return {
     [CLIENT_BUILD_HEADER]: build,
-    ...(platform === "ios" || platform === "android" ? { [CLIENT_PLATFORM_HEADER]: platform } : {}),
+    [CLIENT_PLATFORM_HEADER]: platform,
   };
 }
 
@@ -35,10 +35,8 @@ interface DeviceInfo {
 const headerSafe = (value: string) => value.replace(/[^\x20-\x7e]|[;()]/g, "").trim();
 
 /**
- * `hackOS/42 (iPhone 15 Pro; iOS 18.1)`: Better Auth stores the sign-in
- * request's user-agent on the session, and the web's Active devices list
- * (H4) names the phone from it. Empty when the model is unknown, which leaves
- * the platform's default user-agent in place.
+ * Better Auth stores the sign-in user-agent on the session, and the web's Active devices list (H4)
+ * names the phone from it.
  */
 export function deviceUserAgentHeaders(
   device: DeviceInfo = Device,
@@ -57,12 +55,11 @@ export function deviceUserAgentHeaders(
   return { "User-Agent": `${product} (${[named, system].filter(Boolean).join("; ")})` };
 }
 
-/** Every header that identifies this install to the API. */
 export function clientHeaders(): Record<string, string> {
   return {
     ...clientBuildHeaders(),
     ...deviceUserAgentHeaders(),
-    // Only the installed apps are answered the old way, and a browser preview would need CORS for it.
-    ...(Platform.OS === "web" ? {} : { [ROLE_AUDIENCES_HEADER]: "1" }),
+    // Without this header the API answers an installed build the old way.
+    [ROLE_AUDIENCES_HEADER]: "1",
   };
 }

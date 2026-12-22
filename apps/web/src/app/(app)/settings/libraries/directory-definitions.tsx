@@ -32,14 +32,12 @@ type CopyKey =
   | "couldNotMerge";
 
 export interface DirectoryDefinition {
-  /** Both the public list's response field and the cache key segment. */
   collection: "universities" | "degrees";
   path: string;
   pickerId: string;
   Picker: React.ComponentType<{ id: string; value: string; onChange: (value: string) => void }>;
   copy: Record<CopyKey, MessageKey>;
   namePlaceholder?: MessageKey;
-  /** The server's refusal to delete an entry people still use. */
   inUse?: { reason: string; message: MessageKey };
 }
 

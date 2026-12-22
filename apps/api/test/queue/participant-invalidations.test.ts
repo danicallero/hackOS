@@ -1,6 +1,6 @@
 import "./env.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createUser, truncateAll } from "../helpers.js";
+import { describe, expect, it, vi } from "vitest";
+import { createUser, useTestApp } from "../helpers.js";
 import {
   createChallenge,
   createEnterpriseChallenges,
@@ -10,20 +10,17 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-});
+useTestApp();
 
-afterAll(async () => {
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
+async function queueOneMemberPerSibling(challengeIds: number[]): Promise<[number, number]> {
+  const firstMember = await createUser();
+  const secondMember = await createUser();
+  const firstRepo = await createRepoWithTeam([firstMember]);
+  const secondRepo = await createRepoWithTeam([secondMember]);
+  await enqueueRepo(challengeIds[0]!, firstRepo.repoId, 1);
+  await enqueueRepo(challengeIds[1]!, secondRepo.repoId, 2);
+  return [firstMember, secondMember];
+}
 
 describe("participant queue invalidations (H38, #544)", () => {
   it("coalesces a burst into one delayed challenge fan-out job", async () => {
@@ -47,11 +44,26 @@ describe("participant queue invalidations (H38, #544)", () => {
       "active",
     ]);
     expect(jobs).toHaveLength(1);
-    expect(jobs[0]?.data).toEqual({ challengeId, queueGroupId });
+    expect(jobs[0]?.data).toMatchObject({ challengeId, queueGroupId });
 
-    const { register } = await import("../../src/lib/metrics.js");
+    const { register } = await import("../../src/runtime/metrics.js");
     const metrics = await register.metrics();
     expect(metrics).toContain('hackos_queue_participant_invalidations_total{outcome="coalesced"}');
+  });
+
+  it("counts one queued job when two API processes publish at once", async () => {
+    const challengeId = await createChallenge();
+    const { pool } = await import("../../src/db/pool.js");
+    const first = await import("../../src/modules/queue/notify.js");
+    vi.resetModules();
+    const second = await import("../../src/modules/queue/notify.js");
+
+    const outcomes = await Promise.all([
+      first.notifyChallengeQueueChanged(pool, challengeId),
+      second.notifyChallengeQueueChanged(pool, challengeId),
+    ]);
+
+    expect(outcomes.sort()).toEqual(["coalesced", "queued"]);
   });
 
   it("merges topology challenge ids into an already-coalesced durable job", async () => {
@@ -121,12 +133,7 @@ describe("participant queue invalidations (H38, #544)", () => {
   it("fans out one merged-group invalidation to members queued on sibling challenges", async () => {
     const { challengeIds } = await createEnterpriseChallenges(2);
     const groupId = await mergeChallengesIntoOneGroup(challengeIds);
-    const firstMember = await createUser();
-    const secondMember = await createUser();
-    const firstRepo = await createRepoWithTeam([firstMember]);
-    const secondRepo = await createRepoWithTeam([secondMember]);
-    await enqueueRepo(challengeIds[0]!, firstRepo.repoId, 1);
-    await enqueueRepo(challengeIds[1]!, secondRepo.repoId, 2);
+    const [firstMember, secondMember] = await queueOneMemberPerSibling(challengeIds);
     const { publishChallengeQueueInvalidation } = await import("../../src/modules/queue/notify.js");
     const { valkey } = await import("../../src/lib/valkey.js");
 
@@ -140,12 +147,7 @@ describe("participant queue invalidations (H38, #544)", () => {
     const { challengeIds } = await createEnterpriseChallenges(2);
     const staleGroupId = await queueGroupOf(challengeIds[1]!);
     const currentGroupId = await mergeChallengesIntoOneGroup(challengeIds);
-    const firstMember = await createUser();
-    const secondMember = await createUser();
-    const firstRepo = await createRepoWithTeam([firstMember]);
-    const secondRepo = await createRepoWithTeam([secondMember]);
-    await enqueueRepo(challengeIds[0]!, firstRepo.repoId, 1);
-    await enqueueRepo(challengeIds[1]!, secondRepo.repoId, 2);
+    const [firstMember, secondMember] = await queueOneMemberPerSibling(challengeIds);
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(`DELETE FROM queue_groups WHERE id = $1`, [staleGroupId]);
     const { publishChallengeQueueInvalidation } = await import("../../src/modules/queue/notify.js");
@@ -161,12 +163,7 @@ describe("participant queue invalidations (H38, #544)", () => {
   it("retains source-group participants when a topology change leaves an orphaned challenge", async () => {
     const { challengeIds } = await createEnterpriseChallenges(2);
     const groupId = await mergeChallengesIntoOneGroup(challengeIds);
-    const firstMember = await createUser();
-    const secondMember = await createUser();
-    const firstRepo = await createRepoWithTeam([firstMember]);
-    const secondRepo = await createRepoWithTeam([secondMember]);
-    await enqueueRepo(challengeIds[0]!, firstRepo.repoId, 1);
-    await enqueueRepo(challengeIds[1]!, secondRepo.repoId, 2);
+    const [firstMember, secondMember] = await queueOneMemberPerSibling(challengeIds);
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(`DELETE FROM queue_group_challenges WHERE challenge_id = $1`, [
       challengeIds[1],

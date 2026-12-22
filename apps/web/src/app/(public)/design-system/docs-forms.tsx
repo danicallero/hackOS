@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { INPUT_SIZES, union } from "./doc-props";
 
 type FieldState = "default" | "invalid" | "disabled";
@@ -47,7 +47,7 @@ function InputStates() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("name")} · ${state}`}>
+        <Field key={state} label={`${t("name")}, ${state}`}>
           {(id) => <Input id={id} defaultValue="Ada Lovelace" {...stateProps(state)} />}
         </Field>
       ))}
@@ -117,7 +117,7 @@ function TextareaStates() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("notesLabel")} · ${state}`}>
+        <Field key={state} label={`${t("notesLabel")}, ${state}`}>
           {(id) => <Textarea id={id} {...stateProps(state)} />}
         </Field>
       ))}
@@ -135,10 +135,18 @@ function LocalizedDemo() {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <Field label={t("name")}>
-        {(id) => <LocalizedField id={id} value={value} onChange={setValue} />}
+        {(id) => <LocalizedField id={id} label={t("name")} value={value} onChange={setValue} />}
       </Field>
       <Field label={t("notesLabel")}>
-        {(id) => <LocalizedField id={id} value={value} onChange={setValue} multiline />}
+        {(id) => (
+          <LocalizedField
+            id={id}
+            label={t("notesLabel")}
+            value={value}
+            onChange={setValue}
+            multiline
+          />
+        )}
       </Field>
     </div>
   );
@@ -155,11 +163,12 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "value / onChange",
-      type: "Record<es | gl | en, string>",
-      description: "dsPropLocalizedFieldValueOnchange",
-    },
+    requiredProp("label", "string", "dsPropLocalizedFieldLabel"),
+    requiredProp(
+      "value / onChange",
+      "Record<es | gl | en, string>",
+      "dsPropLocalizedFieldValueOnchange",
+    ),
     {
       name: "multiline",
       type: "boolean",
@@ -178,7 +187,7 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
       description: "dsPropLocalizedFieldInvalidDisabled",
     },
   ],
-  guidelines: [{ do: { text: "dsDocLocalizedDo1" }, dont: { text: "dsDocLocalizedDont1" } }],
+  guidelines: [textGuideline("dsDocLocalizedDo1", "dsDocLocalizedDont1")],
 };
 
 export const TEXTAREA_DOC: ComponentDoc = {
@@ -204,7 +213,7 @@ function SelectStates() {
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {FIELD_STATES.map((state) => (
-        <Field key={state} label={`${t("colRole")} · ${state}`}>
+        <Field key={state} label={`${t("colRole")}, ${state}`}>
           {(id) => (
             <Select defaultValue="participant" disabled={state === "disabled"}>
               <SelectTrigger
@@ -245,7 +254,7 @@ function SelectVariants() {
           </Select>
         </MatrixRow>
       ))}
-      <MatrixRow label="SelectGroup · SelectLabel">
+      <MatrixRow label="SelectGroup, SelectLabel">
         <Select defaultValue="mentor">
           <SelectTrigger aria-label="Grouped" className="w-48">
             <SelectValue />
@@ -297,7 +306,7 @@ export const SELECT_DOC: ComponentDoc = {
       description: "dsPropSelectSelecttriggerSize",
     },
   ],
-  guidelines: [{ do: { text: "dsDocSelectDo1" }, dont: { text: "dsDocSelectDont1" } }],
+  guidelines: [textGuideline("dsDocSelectDo1", "dsDocSelectDont1")],
 };
 
 function CheckboxStates() {
@@ -309,14 +318,14 @@ function CheckboxStates() {
         <div key={state} className="flex items-center gap-2">
           <Checkbox id={`${id}-${state}`} defaultChecked {...stateProps(state)} />
           <Label htmlFor={`${id}-${state}`} className="font-normal">
-            {t("designSystemSampleCheckbox")} · {state}
+            {t("designSystemSampleCheckbox")}, {state}
           </Label>
         </div>
       ))}
       <div className="flex items-center gap-2">
         <Checkbox id={`${id}-indeterminate`} checked="indeterminate" />
         <Label htmlFor={`${id}-indeterminate`} className="font-normal">
-          {t("designSystemSampleCheckbox")} · indeterminate
+          {t("designSystemSampleCheckbox")}, indeterminate
         </Label>
       </div>
     </div>
@@ -359,7 +368,7 @@ function SwitchStates() {
         <div key={state} className="flex items-center gap-2">
           <Switch id={`${id}-${state}`} defaultChecked {...stateProps(state)} />
           <Label htmlFor={`${id}-${state}`} className="font-normal">
-            {t("designSystemSampleSwitch")} · {state}
+            {t("designSystemSampleSwitch")}, {state}
           </Label>
         </div>
       ))}
@@ -391,7 +400,7 @@ export const SWITCH_DOC: ComponentDoc = {
     },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
-  guidelines: [{ do: { text: "dsDocSwitchDo1" }, dont: { text: "dsDocSwitchDont1" } }],
+  guidelines: [textGuideline("dsDocSwitchDo1", "dsDocSwitchDont1")],
 };
 
 function UnderlineNavDemo() {
@@ -430,7 +439,7 @@ function UnderlineNavLinks() {
   );
   return (
     <div className="w-full space-y-3">
-      <MatrixRow label="href · count · badge">
+      <MatrixRow label="href, count, badge">
         <div className="w-full min-w-0">
           <UnderlineNav label="Event" items={items} />
         </div>
@@ -460,17 +469,8 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "label",
-      type: "string (required)",
-      description: "dsPropUnderlineNavLabel",
-      required: true,
-    },
-    {
-      name: "items",
-      type: "UnderlineNavLink[] | UnderlineNavTab[]",
-      description: "dsPropUnderlineNavItems",
-    },
+    requiredProp("label", "string (required)", "dsPropUnderlineNavLabel"),
+    requiredProp("items", "UnderlineNavLink[] | UnderlineNavTab[]", "dsPropUnderlineNavItems"),
     {
       name: "value / onValueChange",
       type: "in-page tabs only",
@@ -488,7 +488,7 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     },
     { name: "item.unsaved", type: "boolean", description: "dsPropUnderlineNavItemUnsaved" },
   ],
-  guidelines: [{ do: { text: "dsDocUnderlineNavDo1" }, dont: { text: "dsDocUnderlineNavDont1" } }],
+  guidelines: [textGuideline("dsDocUnderlineNavDo1", "dsDocUnderlineNavDont1")],
 };
 
 function SegmentedDemo() {
@@ -518,21 +518,9 @@ export const SEGMENTED_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "label",
-      type: "string (required)",
-      description: "dsPropSegmentedLabel",
-      required: true,
-    },
-    {
-      name: "value / onValueChange",
-      type: "string (required)",
-      description: "dsPropSegmentedValueOnvaluechange",
-      required: true,
-    },
-    { name: "items", type: "{ value, label }[] (2–4)", description: "dsPropSegmentedItems" },
+    requiredProp("label", "string (required)", "dsPropSegmentedLabel"),
+    requiredProp("value / onValueChange", "string (required)", "dsPropSegmentedValueOnvaluechange"),
+    requiredProp("items", "{ value, label, icon? }[] (2–4)", "dsPropSegmentedItems"),
   ],
-  guidelines: [
-    { do: { text: "dsDocSegmentedControlDo1" }, dont: { text: "dsDocSegmentedControlDont1" } },
-  ],
+  guidelines: [textGuideline("dsDocSegmentedControlDo1", "dsDocSegmentedControlDont1")],
 };

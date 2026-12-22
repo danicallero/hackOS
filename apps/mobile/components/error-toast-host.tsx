@@ -10,7 +10,6 @@ import {
 } from "@/lib/error-toast";
 import { space } from "@/theme";
 
-/** Draws what `showError` reports; with several mounted, only the most recent one draws. */
 export function ErrorToastHost({ top }: { top?: number }) {
   const insets = useSafeAreaInsets();
   const [id] = useState(() => Symbol("error-toast-host"));

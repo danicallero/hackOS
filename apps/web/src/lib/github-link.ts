@@ -7,7 +7,7 @@ import { toast } from "@/lib/toast";
 
 export type GithubReturnTo = "account" | "public-profile" | "onboarding";
 
-/** Leaves for GitHub; the API callback comes back to `returnTo` (H18). */
+/** H18. */
 export async function openGithubLink(returnTo: GithubReturnTo, selectAccount = false) {
   const { url } = await api.post<{ url: string }>("/api/me/github/authorize", {
     returnTo,
@@ -22,7 +22,7 @@ const RESULTS = {
   failed: "githubLinkFailed",
 } as const;
 
-/** Reports the callback's `?github=` result once and drops it from the URL (R003). */
+/** Drops `?github=` so it is reported once (R003). */
 export function useGithubReturn() {
   const { t } = useLocale();
   useEffect(() => {

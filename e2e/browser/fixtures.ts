@@ -1,7 +1,7 @@
 import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { UI_TEST_IDS } from "../../packages/shared/src/ui-test-ids";
 
-/** Page object for the shared H1-H5/H4 sign-in entry point. */
+/** H1-H5 */
 export class SignInPage {
   readonly email: Locator;
   readonly password: Locator;
@@ -16,9 +16,7 @@ export class SignInPage {
   }
 
   async open() {
-    // Keep the smoke flow deterministic: the real app treats an API network
-    // failure as unauthenticated, so return the same boundary without needing
-    // Postgres or a seeded session (H4).
+    // The app treats an API failure as unauthenticated, so no Postgres or seeded session is needed (H4).
     await this.page.route("**/api/me", (route) =>
       route.fulfill({
         body: JSON.stringify({ error: { code: "unauthenticated", message: "Not signed in" } }),
@@ -33,7 +31,6 @@ export class SignInPage {
   }
 }
 
-/** Minimal authenticated profile for browser checks of the shared app shell. */
 export const shellUser = {
   id: 1,
   email: "operator@example.com",
@@ -62,9 +59,7 @@ type UiFixtures = {
 
 export const test = base.extend<UiFixtures>({
   page: async ({ page }, use) => {
-    // Existing shell scenarios represent an attendee who already finished onboarding.
-    // Catch-all API mocks delegate this route with route.fallback(); onboarding
-    // scenarios override it explicitly with their own response.
+    // An attendee who finished onboarding; scenarios override this route, catch-alls call route.fallback().
     await page.route("**/api/me/public-profile", (route) =>
       route.fulfill({
         json: { onboardingCompletedAt: "2026-10-01T00:00:00.000Z", consentedAt: null },
@@ -76,5 +71,17 @@ export const test = base.extend<UiFixtures>({
     await use(new SignInPage(page));
   },
 });
+
+/**
+ * dnd-kit announces a keyboard drag before it listens for arrows: it attaches that listener in a
+ * timer. A timer set after the announcement runs after it.
+ */
+export async function keyboardDragReady(
+  page: Page,
+  announced = page.locator('[id^="DndLiveRegion"]').filter({ hasText: "over droppable area" }),
+) {
+  await expect(announced).toBeAttached();
+  await page.evaluate(() => new Promise<void>((resolve) => setTimeout(resolve)));
+}
 
 export { expect };

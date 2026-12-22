@@ -24,14 +24,14 @@ export interface AccreditationLookup extends PersonCard {
 }
 
 export interface AccreditationRoleCount {
-  /** The role's actual name, or null when the person has no visible role (H8). */
+  /** H8: null without a visible role. */
   role: string | null;
   count: number;
 }
 
-/** Full roster row for the logistics people finder — mirrors the mobile scanner directory. */
 export interface PersonDirectoryEntry {
   userId: number;
+  photoUrl: string | null;
   name: string | null;
   surname: string | null;
   email: string | null;
@@ -53,12 +53,10 @@ export interface PresenceLookup extends Omit<PersonCard, "userId"> {
   /** Omitted for a removal-pending account to avoid retaining its identity after exit. */
   userId?: number;
   badgeId: string;
-  /** Removal-pending accounts are exit-only and carry no user id. */
+  /** Removal-pending accounts are exit-only. */
   pendingExit?: true;
-  /** Whether the presence estimate currently has this person inside. */
   present: boolean;
-  /** Ground truth: when their currently-open door session started, or null
-   * if it's closed. An 'in' scan is rejected while this is set. */
+  /** An 'in' scan is rejected while this is set. */
   openSince: string | null;
 }
 
@@ -74,8 +72,7 @@ interface PresenceScanResult {
 interface PresenceInterval {
   start: string;
   end: string;
-  /** True when `end` is a real door 'out' scan; false when it's an estimate
-   * (inferred from a gap, or the session is still open). */
+  /** False when `end` is inferred from a gap or the session is open. */
   confirmed: boolean;
 }
 
@@ -92,7 +89,7 @@ export interface TimeLogEntry {
   kind: "in" | "out";
   scannedAt: string;
   notes: string | null;
-  // null = system-generated log (event-end automatic exit, H24)
+  // null: system-generated event-end exit (H24).
   scannedBy: { userId: number; name: string | null; surname: string | null } | null;
 }
 
@@ -105,7 +102,7 @@ export interface PresenceTimelineSignal {
   activityName: string | null;
   category: string | null;
   notes: string | null;
-  // null = system-generated log (event-end automatic exit, H24)
+  // null: system-generated event-end exit (H24).
   recordedBy: { userId: number; name: string | null; surname: string | null } | null;
 }
 
@@ -116,11 +113,11 @@ export interface PresenceCertaintyWindow {
   status: "secured" | "provisional" | "invalid";
   openedBy: "in" | "activity";
   closedBy: "in" | "out" | "activity" | null;
-  /** Invalidated by an illegal in→in sequence (H24). */
+  /** H24: illegal in→in sequence. */
   conflict: boolean;
 }
 
-/** Illegal in→in pair (H24): insert the missing exit/activity inside (from, to). */
+/** H24: the repair goes inside (from, to). */
 export interface PresenceConflict {
   firstLogId: number;
   secondLogId: number;
@@ -128,14 +125,14 @@ export interface PresenceConflict {
   to: string;
 }
 
-/** A conflict plus the person to open to repair it (H24). */
+/** H24. */
 export interface PresenceRepair extends PresenceConflict {
   userId: number;
   name: string | null;
   surname: string | null;
 }
 
-/** H22-H24: badge and presence live on the one person record. */
+/** H22-H24. */
 export function personAttendanceHref(userId: number): string {
   return `/users/${userId}?tab=attendance`;
 }
@@ -158,19 +155,17 @@ interface TimeLogUpdateResult {
 }
 
 export interface OpenPresenceSession {
-  /** Latest open-door time-log id; identity-free and unique per session row. */
+  /** Identity-free, unique per session row. */
   sessionId: number;
-  /** Omitted for a removal-pending account; its row is exit-only. */
+  /** Omitted for a removal-pending account. */
   userId?: number;
   name: string | null;
   surname: string | null;
   since: string;
   lastSignal: string;
-  /** Removal-pending accounts are exit-only and carry no user id. */
+  /** Removal-pending accounts are exit-only. */
   pendingExit?: true;
-  /** No supporting signal (door or activity) for longer than the
-   * suspicious-gap window — flagged for staff to double-check, not
-   * auto-closed. */
+  /** No signal for longer than the suspicious-gap window: flagged, not auto-closed. */
   stale: boolean;
 }
 
@@ -184,13 +179,12 @@ export interface StaffScanRankingRow {
   total: number;
 }
 
-/** UTC-hour instant (ISO) and its count. */
 export interface HourlyBucket {
   bucket: string;
   n: number;
 }
 
-/** #933: planned sponsor headcount for one meal (GET /api/logistics/meal-plans). */
+/** #933. */
 export interface MealPlanSummary {
   activityId: number;
   name: string;
@@ -210,7 +204,7 @@ export interface LogisticsStats {
     role: string | null;
     count: number;
   }>;
-  /** H27: expected (event access), accredited and estimated inside; a role can appear twice. */
+  /** H27: a role can appear twice. */
   attendanceByRole: Array<{
     role: string;
     eligible: number;
@@ -254,19 +248,14 @@ export interface ScannableActivity {
   activityId: number;
   name: string;
   category: string;
-  /** Total scans / servings logged. */
   count: number;
-  /** Distinct people who passed through. */
   distinctPeople: number;
-  /** count - distinctPeople (repeat servings / re-scans). */
+  /** Repeat servings or re-scans. */
   repeats: number;
 }
 
 export type { ScheduleAudience };
-/**
- * Either a real hackOS account (userId set, name/surname/email from `users`)
- * or a free-text name with no login (freeTextName set) — never both.
- */
+/** Either `userId` or `freeTextName`, never both. */
 export interface ScheduleOwner {
   id: number;
   userId: number | null;
@@ -281,19 +270,11 @@ export interface ScheduleSpeaker {
   userId: number;
   name: string;
   avatarUrl: string | null;
-  /** A person may belong to several sponsors. */
   enterprises?: { id: number; name: string }[];
-  /** Legacy single-company shape, tolerated until every API build sends `enterprises`. */
-  enterpriseId?: number | null;
-  enterpriseName?: string | null;
 }
 
-/** The companies a speaker represents, from either API shape. */
 export function speakerCompanies(speaker: ScheduleSpeaker): { id: number; name: string }[] {
-  if (speaker.enterprises) return speaker.enterprises;
-  return speaker.enterpriseId != null && speaker.enterpriseName
-    ? [{ id: speaker.enterpriseId, name: speaker.enterpriseName }]
-    : [];
+  return speaker.enterprises ?? [];
 }
 
 export interface ScheduleEnterprise {
@@ -307,6 +288,7 @@ export interface PublicScheduleItem {
   title: string;
   description: string | null;
   location: string | null;
+  locationI18n?: I18nText | null;
   type: string | null;
   requiresScan?: boolean;
   startsAt: string;
@@ -314,28 +296,28 @@ export interface PublicScheduleItem {
   visibility?: "shown" | "hidden";
   publishAt: string | null;
   remindedAt?: string | null;
-  /** Audience tags projected for this caller; non-staff feeds omit inaccessible tags. */
+  /** Non-staff feeds omit inaccessible tags. */
   audiences?: ScheduleAudience[];
-  /** #966: whether this activity shows a countdown Live Activity to its audience. */
+  /** #966. */
   liveActivityAudience?: boolean;
   contactNote?: string | null;
-  /** Staff-only free-form notes — the run-of-show's "observations" column. */
+  /** Staff only. */
   notes?: string | null;
-  /** Only present on the audience-aware feed, when the caller shares a non-public audience. */
+  /** Audience-aware feed only. */
   owners?: ScheduleOwner[];
-  /** Users speaking at the activity, in display order. */
+  /** In display order. */
   speakers?: ScheduleSpeaker[];
-  /** Speakers without an account, by name (H69). */
+  /** Without an account (H69). */
   guestSpeakers?: string[];
-  /** Staff-only (H68): whether a company can claim the item, and which did. */
+  /** Staff only (H68). */
   sponsorSlot?: boolean;
   sponsorReference?: boolean;
   claimedBy?: { id: number; name: string } | null;
-  /** H68: the company activity placed here; absent when the feed does not say. */
+  /** H68. */
   sponsorActivityId?: number | null;
-  /** Companies linked to the activity (only visible ones for non-staff). */
+  /** Only visible ones for non-staff. */
   enterprises?: ScheduleEnterprise[];
-  /** Language `title`/`description` are authored in — every viewer resolves their own display text: preferred language, else English, else this. */
+  /** Authoring language, the last fallback for display. */
   primaryLanguage: Language;
   titleI18n: Partial<Record<Language, string>>;
   descriptionI18n: Partial<Record<Language, string | null>>;
@@ -352,7 +334,7 @@ export interface TicketQrPayload {
 export interface ScheduleInput {
   title: string;
   description?: string | null;
-  location?: string | null;
+  locationI18n: I18nText;
   type?: string | null;
   requiresScan?: boolean;
   startsAt: string;
@@ -360,22 +342,21 @@ export interface ScheduleInput {
   visibility: "shown" | "hidden";
   publishAt?: string | null;
   audiences?: ScheduleAudience[];
-  /** #966: whether this activity shows a countdown Live Activity to its audience. */
+  /** #966. */
   liveActivityAudience?: boolean;
   contactNote?: string | null;
   notes?: string | null;
-  /** Replace-all speakers (order = display order) and linked companies. */
+  /** Replace-all; order is display order. */
   speakerUserIds?: number[];
   enterpriseIds?: number[];
-  /** Language `title`/`description` are written in, when it isn't the editor's own (single-language entry). */
+  /** For a single-language entry not in the editor's own language. */
   titleLanguage?: Language;
-  /** Create the item already asking attendance to these kinds. */
   rsvp?: { enabled: boolean; kinds: RsvpKind[]; roleIds?: number[] };
-  /** Speakers without an account, by name (H69). */
+  /** H69. */
   guestSpeakers?: string[];
-  /** H68: a company can claim the item. */
+  /** H68. */
   sponsorSlot?: boolean;
-  /** H68: shown to companies in the slot agenda as context. */
+  /** H68. */
   sponsorReference?: boolean;
 }
 
@@ -383,12 +364,7 @@ export type { ScheduleTranslations } from "@hackos/shared/schedule-form";
 
 import type { ScheduleAudience, ScheduleTranslations } from "@hackos/shared/schedule-form";
 
-/**
- * Resolves what a viewer sees for a schedule item's title/description (H50
- * extension): their preferred language if translated, else English, else the
- * item's primary (authored) language — never blank, since primaryLanguage's
- * canonical `title`/`description` is always filled.
- */
+/** H50. */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
 
 interface CheckInResult {
@@ -459,24 +435,17 @@ export const logisticsApi = {
     api.get<{ items: ScannableActivity[] }>("/api/activities/scannable", {
       query: category ? { category } : undefined,
     }),
-  /** Public schedule reads always omit session cookies, matching its `*` CORS contract. */
+  /** Omits cookies to match the endpoint's `*` CORS contract. */
   publicSchedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/public/activities"),
-  // H59: program views use the viewer's audience permissions; TV stays on the public projection.
+  // H59: viewer's audience permissions; TV stays on the public projection.
   viewerSchedule: () =>
     api.get<{ items: PublicScheduleItem[] }>("/api/public/activities", { credentials: "include" }),
   schedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/schedule"),
   createSchedule: (body: ScheduleInput) =>
     api.post<PublicScheduleItem>("/api/schedule", { ...body }),
-  updateSchedule: (id: number, body: Partial<ScheduleInput>) =>
+  updateSchedule: (id: number, body: Partial<ScheduleInput> & { location?: string | null }) =>
     api.patch<PublicScheduleItem>(`/api/schedule/${id}`, { ...body }),
   deleteSchedule: (id: number) => api.delete<{ deleted: true }>(`/api/schedule/${id}`),
-  scheduleTranslateAvailability: () =>
-    api.get<{ available: boolean }>("/api/schedule/translate-availability"),
-  translateScheduleContent: (body: {
-    title: string;
-    description?: string | null;
-    targetLanguages: Language[];
-  }) => api.post<ScheduleTranslations>("/api/schedule/translate", body),
   saveScheduleTranslations: (id: number, translations: ScheduleTranslations) =>
     api.put<PublicScheduleItem>(`/api/schedule/${id}/translations`, { translations }),
   setScheduleVisibility: (ids: number[], visibility: "shown" | "hidden") =>
@@ -497,7 +466,13 @@ export const logisticsApi = {
     api.delete<void>(`/api/schedule/${id}/owners/${ownerId}`),
   scheduleOwnerCandidates: (q: string, limit = 8) =>
     api.get<{
-      users: { id: number; email: string; name: string | null; surname: string | null }[];
+      users: {
+        id: number;
+        email: string;
+        name: string | null;
+        surname: string | null;
+        photoUrl: string | null;
+      }[];
     }>("/api/schedule/owner-candidates", { query: { q, limit } }),
   myTicket: () => api.get<TicketQrPayload>("/api/me/ticket"),
   googleWalletSaveUrl: (purpose: "ticket" | "badge") =>
@@ -506,7 +481,7 @@ export const logisticsApi = {
     api.get<TicketQrPayload>(`/api/users/${userId}/ticket`, { signal }),
 };
 
-/** Per-account UI preferences (H59) — cross-device sync for things like the schedule table's column config. */
+/** H59. */
 export const uiPrefsApi = {
   get: () => api.get<Record<string, unknown>>("/api/me/ui-prefs"),
   set: (key: string, value: unknown) =>

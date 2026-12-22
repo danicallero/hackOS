@@ -1,8 +1,6 @@
 "use client";
 
-// Project settings behind the Projects gear (H19, owner decision 3): the
-// participation rules and the submission form, each with its own capability
-// and save (H8, R011). The submission windows stay in Event settings › Dates.
+// H19: each section has its own capability and save (H8, R011).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useSearchParams } from "next/navigation";

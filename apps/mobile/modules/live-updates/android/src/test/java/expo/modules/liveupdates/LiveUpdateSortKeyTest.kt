@@ -5,7 +5,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** #966: the device rank orders the posts; sort keys compare as strings. */
+/** #966 */
 class LiveUpdateSortKeyTest {
   @Test
   fun ranksSortNumerically() {

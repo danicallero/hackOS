@@ -11,10 +11,8 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * #935, H16: renders a downloaded private PDF (a CV, a project file) to page
- * images with the platform's own PdfRenderer, so the app shows it in place
- * without bundling a PDF engine. Pages go to a fresh cache directory the
- * caller deletes when the viewer closes.
+ * #935, H16: the platform PdfRenderer avoids bundling a PDF engine. The caller
+ * deletes the returned cache directory.
  */
 class FilePreviewModule : Module() {
   override fun definition() = ModuleDefinition {

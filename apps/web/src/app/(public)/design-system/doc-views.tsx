@@ -39,6 +39,7 @@ import {
   EDITABLE_ROW_ACTIONS_DOC,
   INLINE_SELECT_CELL_DOC,
   INLINE_TEXT_CELL_DOC,
+  PROPERTY_LIST_DOC,
   SORTABLE_ITEM_DOC,
 } from "./docs-editing";
 import {
@@ -71,6 +72,7 @@ import {
   MULTI_SELECT_DOC,
   PASSWORD_INPUT_DOC,
   PHONE_INPUT_DOC,
+  RADIO_GROUP_DOC,
   SEARCH_FIELD_DOC,
   TIMEZONE_PICKER_DOC,
 } from "./docs-inputs";
@@ -90,8 +92,10 @@ import {
 } from "./docs-overlays";
 import {
   ALERT_MODAL_DOC,
+  CELEBRATION_DOC,
   EMPTY_STATE_DOC,
   MODAL_DOC,
+  OUTCOME_PANEL_DOC,
   PAGE_SECTION_DOC,
   SIDE_PANEL_DOC,
   SKELETON_DOC,
@@ -101,8 +105,8 @@ import {
 } from "./docs-surfaces";
 import {
   ColourPage,
-  EmptyArtPage,
   FOUNDATION_SECTIONS,
+  IllustrationsPage,
   MotionPage,
   OpacityPage,
   RadiusPage,
@@ -115,7 +119,7 @@ import { InboxSpecimen, IndexSpecimen } from "./list-specimens";
 import { ConsoleSpecimen, DashboardSpecimen } from "./live-specimens";
 import { RecordSpecimen, SettingsSpecimen } from "./record-specimens";
 
-const COMPONENT_DOCS: Record<string, ComponentDoc> = {
+export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   button: BUTTON_DOC,
   "icon-button": ICON_BUTTON_DOC,
   "status-badge": STATUS_BADGE_DOC,
@@ -133,6 +137,8 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "alert-modal": ALERT_MODAL_DOC,
   "side-panel-editor": SIDE_PANEL_DOC,
   "empty-state": EMPTY_STATE_DOC,
+  "outcome-panel": OUTCOME_PANEL_DOC,
+  celebration: CELEBRATION_DOC,
   skeleton: SKELETON_DOC,
   tooltip: TOOLTIP_DOC,
   toast: TOAST_DOC,
@@ -172,6 +178,7 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "language-select": LANGUAGE_SELECT_DOC,
   "timezone-picker": TIMEZONE_PICKER_DOC,
   "choice-card": CHOICE_CARD_DOC,
+  "radio-group": RADIO_GROUP_DOC,
   "markdown-field": MARKDOWN_FIELD_DOC,
   "form-rows": FORM_ROWS_DOC,
   form: FORM_DOC,
@@ -184,6 +191,7 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   progress: PROGRESS_DOC,
   "connection-indicator": CONNECTION_DOC,
   "chart-panel": CHART_PANEL_DOC,
+  "property-list": PROPERTY_LIST_DOC,
   "inline-text-cell": INLINE_TEXT_CELL_DOC,
   "inline-select-cell": INLINE_SELECT_CELL_DOC,
   "editable-row-actions": EDITABLE_ROW_ACTIONS_DOC,
@@ -196,6 +204,7 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "version-history": VERSION_HISTORY_DOC,
   collapsible: COLLAPSIBLE_DOC,
   "contextual-error": CONTEXTUAL_ERROR_DOC,
+  "load-failure": LOAD_FAILURE_DOC,
   label: LABEL_DOC,
   "list-toolbar": LIST_TOOLBAR_DOC,
   "page-header": PAGE_HEADER_DOC,
@@ -212,6 +221,7 @@ import {
   ENTITY_COMBOBOX_DOC,
   LABEL_DOC,
   LIST_TOOLBAR_DOC,
+  LOAD_FAILURE_DOC,
   MOBILE_ROW_DOC,
   MULTILINGUAL_INPUT_DOC,
   PAGE_HEADER_DOC,
@@ -234,7 +244,7 @@ const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
   typography: "dsFoundationTypographyPurpose",
   opacity: "dsFoundationOpacityPurpose",
   motion: "dsFoundationMotionPurpose",
-  "empty-art": "dsFoundationArtPurpose",
+  illustrations: "dsFoundationArtPurpose",
 };
 
 const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
@@ -247,7 +257,7 @@ const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
   typography: TypographyPage,
   opacity: OpacityPage,
   motion: MotionPage,
-  "empty-art": EmptyArtPage,
+  illustrations: IllustrationsPage,
 };
 
 export const PATTERN_SPECIMENS: Record<string, () => React.ReactNode> = {
@@ -259,7 +269,6 @@ export const PATTERN_SPECIMENS: Record<string, () => React.ReactNode> = {
   console: ConsoleSpecimen,
 };
 
-/** What an entry renders, and the anchors of its "On this page" list. */
 export function viewOf(id: string): {
   body: React.ReactNode;
   purpose: MessageKey | null;

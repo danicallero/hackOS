@@ -2,83 +2,93 @@
 
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { FileLink } from "@/components/common/file-link";
+import { PageSection } from "@/components/common/page-section";
 import { SkeletonInline } from "@/components/common/skeletons";
-import { TemplateFieldControl } from "@/components/common/template-field-control";
 import { api } from "@/lib/api";
-import { groupApplicationFields } from "@/lib/application-field-groups";
-import { applicantTimelineState } from "@/lib/application-workflow";
+import { applicantTimeline } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { externalUrlHref } from "@/lib/external-url";
 import { pickText, useLocale } from "@/lib/i18n";
+import type { MyResponseDetail } from "@/lib/my-applications";
+import { hasAnswer } from "@/lib/required-answers";
 import { readServerState } from "@/lib/server-state";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { FieldValue, MyResponseDetail } from "../lib";
+import { ApplicationSectionList } from "./application-section-list";
 
-/**
- * The applicant's five steps (H12, H15): done steps are ticked, the step the
- * application is at is filled, and later steps stay outlined, so a confirmed
- * place reads as finished rather than five identical dots.
- */
-export function ApplicationTimeline({ response }: { response: MyResponseDetail | null }) {
+/** H12, H14, H15 */
+export function ApplicationTimeline({
+  response,
+  loading = false,
+}: {
+  response: MyResponseDetail | null;
+  /** Holds the row's place without claiming a step. */
+  loading?: boolean;
+}) {
   const { t } = useLocale();
-  const status = response?.status ?? "draft";
-  const timeline = applicantTimelineState(status, response?.submitted_at ?? null);
-  const steps = [
-    { label: t("timelineApplication"), reached: timeline.application },
-    { label: t("dataStatusSubmitted"), reached: timeline.submitted },
-    { label: t("review"), reached: timeline.review },
-    { label: t("timelineDecision"), reached: timeline.decision },
-    { label: t("timelinePlace"), reached: timeline.place },
-  ];
-  const firstOpen = steps.findIndex((step) => !step.reached);
-  const currentStep = firstOpen === -1 ? steps.length - 1 : Math.max(0, firstOpen - 1);
+  const timeline = applicantTimeline(response?.status ?? "draft");
+  const steps = (
+    [
+      [t("timelineApplication"), timeline.application],
+      [t("review"), timeline.review],
+      [t("timelinePlace"), timeline.place],
+    ] as const
+  ).map(([label, state]) => ({ label, state: loading ? "upcoming" : state }));
 
   return (
     <ol
       aria-label={t("applicantTimeline")}
-      className="grid w-full max-w-3xl grid-cols-5"
+      className="grid w-full max-w-(--page-width-form) grid-cols-3"
       data-enter=""
     >
-      {steps.map((step, index) => {
-        const current = index === currentStep;
-        const done = index < currentStep;
+      {steps.map(({ label, state }, index) => {
+        const last = index === steps.length - 1;
+        const line = (reached: boolean) => (
+          <span className={cn("h-px flex-1", reached ? "bg-primary" : "bg-border")} />
+        );
         return (
           <li
-            key={step.label}
-            aria-current={current ? "step" : undefined}
+            key={label}
+            aria-current={state === "current" ? "step" : undefined}
+            // The row starts and ends where the column does, level with the panels below.
             className={cn(
-              "relative flex min-w-0 flex-col items-center gap-1.5 text-center text-xs sm:text-sm",
-              index > 0 &&
-                "before:absolute before:top-3 before:right-1/2 before:h-px before:w-full before:bg-border",
-              index > 0 && index <= currentStep && "before:bg-primary",
+              "flex min-w-0 flex-col gap-(--space-related) text-sm",
+              index > 0 && (last ? "text-right" : "text-center"),
             )}
           >
-            <span
-              aria-hidden="true"
-              className={cn(
-                "relative z-raised inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
-                current && "border-primary bg-primary text-primary-foreground",
-                done && "border-primary bg-background text-primary",
-                !current && !done && "bg-background text-muted-foreground",
-              )}
-            >
-              {done || (current && firstOpen === -1) ? (
-                <CheckIcon className="size-3.5" weight="bold" />
-              ) : (
-                index + 1
-              )}
+            <span aria-hidden="true" className="flex items-center gap-(--space-related)">
+              {index > 0 && line(state !== "upcoming")}
+              <span
+                className={cn(
+                  "inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                  state === "current" && "border-primary bg-primary text-primary-foreground",
+                  state === "done" && "border-primary bg-background text-primary",
+                  state === "ended" && "border-foreground bg-background text-foreground",
+                  state === "upcoming" && "bg-background text-muted-foreground",
+                )}
+              >
+                {state === "done" ? (
+                  <CheckIcon className="size-3.5" weight="bold" />
+                ) : state === "ended" ? (
+                  <XIcon className="size-3.5" weight="bold" />
+                ) : (
+                  index + 1
+                )}
+              </span>
+              {!last && line(steps[index + 1]?.state !== "upcoming")}
             </span>
             <span
               className={cn(
-                "max-w-full wrap-anywhere",
-                current ? "font-medium" : done ? "text-foreground" : "text-muted-foreground",
+                state === "current" || state === "ended"
+                  ? "font-medium"
+                  : state === "upcoming" && "text-muted-foreground",
               )}
             >
-              {step.label}
+              {label}
             </span>
           </li>
         );
@@ -87,12 +97,11 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
   );
 }
 
-/** Fallback for older responses without an available immutable form snapshot. */
 export function ReadOnlyAnswers({ responses }: { responses: Record<string, unknown> }) {
   const { t } = useLocale();
   const entries = Object.entries(responses);
   if (entries.length === 0) {
-    return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
+    return <EmptyState art="document" inline title={t("noAnswersSaved")} />;
   }
   return (
     <dl className="divide-y divide-border/60">
@@ -110,64 +119,55 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
   );
 }
 
-/**
- * A submitted application read back as question and answer pairs (H12): the
- * answers can no longer change, so they read as text, not disabled inputs.
- * Unanswered optional questions are left out.
- */
+/** H12: submitted answers cannot change, so they read as text rather than disabled inputs. */
 export function ApplicationAnswers({
   template,
   sections,
   values,
+  title,
 }: {
   template: TemplateField[];
   sections: FormSection[];
   values: Record<string, unknown>;
+  title: string;
 }) {
   const { t, language } = useLocale();
-  const groups = groupApplicationFields(template, sections)
-    .map((group) => ({
-      ...group,
-      fields: group.fields.filter((field) => hasAnswer(values[field.key])),
-    }))
-    .filter((group) => group.fields.length > 0);
-  if (groups.length === 0) return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
+  const answered = template.filter((field) => hasAnswer(values[field.key]));
+  if (answered.length === 0) {
+    return (
+      <PageSection prominent title={title}>
+        <EmptyState art="document" inline title={t("noAnswersSaved")} />
+      </PageSection>
+    );
+  }
   return (
-    <div className="space-y-6">
-      {groups.map((group, i) => (
-        <div key={group.section?.key ?? `ungrouped-${i}`} className="min-w-0 space-y-1">
-          {group.section && (
-            <h3 className="font-semibold text-sm text-balance">
-              {pickText(group.section.title, language)}
-            </h3>
-          )}
-          <dl className="grid gap-x-10 lg:grid-cols-2">
-            {group.fields.map((field) => (
-              <div key={field.key} className="border-border/60 min-w-0 space-y-0.5 border-b py-2.5">
-                <dt className="text-meta leading-5 text-muted-foreground text-pretty">
-                  {pickText(field.label, language)}
-                </dt>
-                <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
-                  <AnswerValue
-                    field={field}
-                    value={values[field.key]}
-                    shared={values[sponsorShareKey(field.key)] === true}
-                  />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
-    </div>
+    <ApplicationSectionList template={answered} sections={sections} untitled={title}>
+      {(fields) => (
+        <dl className="divide-y divide-border/60">
+          {fields.map((field) => (
+            <div
+              key={field.key}
+              className={cn(
+                "grid min-w-0 gap-x-4 gap-y-0.5 py-3 text-sm",
+                field.kind !== "textarea" && "sm:grid-cols-[13rem_minmax(0,1fr)]",
+              )}
+            >
+              <dt className="text-muted-foreground text-pretty wrap-anywhere">
+                {pickText(field.label, language)}
+              </dt>
+              <dd className="min-w-0 whitespace-pre-wrap wrap-anywhere">
+                <AnswerValue
+                  field={field}
+                  value={values[field.key]}
+                  shared={values[sponsorShareKey(field.key)] === true}
+                />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </ApplicationSectionList>
   );
-}
-
-function hasAnswer(value: unknown): boolean {
-  if (value === undefined || value === null || value === "") return false;
-  if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === "object") return Object.values(value).some((part) => part);
-  return true;
 }
 
 function AnswerValue({
@@ -239,7 +239,6 @@ function formatAnswerDate(value: string, language: Language) {
   return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(day);
 }
 
-/** Degree and university answers store an id; the public catalogue names it. */
 function CatalogueName({ catalogue, id }: { catalogue: "degrees" | "universities"; id: string }) {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
@@ -260,63 +259,4 @@ function CatalogueName({ catalogue, id }: { catalogue: "degrees" | "universities
     };
   }, [catalogue, id]);
   return name ?? <SkeletonInline />;
-}
-
-/** The form's questions, grouped under their sections (H12). */
-export function ApplicationFields({
-  applicationId,
-  template,
-  sections,
-  values,
-  fieldErrors,
-  disabled,
-  onChange,
-  onBlur,
-}: {
-  applicationId: number;
-  template: TemplateField[];
-  sections: FormSection[];
-  values: Record<string, unknown>;
-  fieldErrors: Record<string, string | undefined>;
-  disabled: boolean;
-  onChange: (key: string, value: FieldValue) => void;
-  onBlur: (field: TemplateField, value: unknown) => void;
-}) {
-  const { language } = useLocale();
-  return groupApplicationFields(template, sections).map((group, i) => (
-    <div
-      key={group.section?.key ?? `ungrouped-${i}`}
-      className={cn("space-y-4", group.section && i > 0 && "border-t border-border/60 pt-5")}
-    >
-      {group.section && (
-        <div className="space-y-0.5">
-          <h3 className="font-semibold text-sm text-balance">
-            {pickText(group.section.title, language)}
-          </h3>
-          {group.section.description && pickText(group.section.description, language) && (
-            <p className="text-muted-foreground text-pretty text-sm">
-              {pickText(group.section.description, language)}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="space-y-4">
-        {group.fields.map((field) => (
-          <TemplateFieldControl
-            key={field.key}
-            field={field}
-            applicationId={applicationId}
-            value={values[field.key] as FieldValue}
-            onChange={(v) => onChange(field.key, v)}
-            onBlur={(value) => onBlur(field, value)}
-            disabled={disabled}
-            lang={language}
-            error={fieldErrors[field.key]}
-            sharedWithSponsors={values[sponsorShareKey(field.key)] === true}
-            onSharedWithSponsorsChange={(v) => onChange(sponsorShareKey(field.key), v)}
-          />
-        ))}
-      </div>
-    </div>
-  ));
 }

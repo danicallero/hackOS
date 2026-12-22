@@ -2,11 +2,11 @@ import "./env.js";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import { runScheduleRemindersOnce } from "../../src/modules/notifications/schedule-reminders.js";
+import { runScheduleRemindersOnce } from "../../src/modules/reminders/schedule-reminders.js";
 import { asUser, buildTestApp, createUser } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/** Phones schedule activity reminders themselves; the server push is only the fallback (H51, H59). */
+/** H51, H59 */
 
 let app: App;
 beforeAll(async () => {

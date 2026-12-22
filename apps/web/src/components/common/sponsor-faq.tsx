@@ -22,14 +22,14 @@ export interface SponsorFaqResponse {
   items: FaqItem[];
 }
 
-/** H58: the organisation's answers for sponsors, questions collapsed. */
+/** H58 */
 export function FaqItemsDisplay({ items }: { items: FaqItem[] }) {
   const { t, language } = useLocale();
   if (items.length === 0) {
-    return <EmptyState art="list" inline title={t("noSponsorFaqYet")} />;
+    return <EmptyState art="document" inline title={t("noSponsorFaqYet")} />;
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {items.map((item, index) =>
         item.kind === "text" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: static content has no stable id.

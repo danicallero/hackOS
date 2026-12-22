@@ -1,10 +1,9 @@
 "use client";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
-import { FieldError } from "@/components/common/form-rows";
+import { HelpdeskError, TopicsPicker } from "@/components/help-desk/shared";
 import { SwitchRow } from "@/components/profile/public-profile-form";
-import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,21 +20,24 @@ import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import type { HelpChallengeOption, HelpRequest, HelpTopic } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import type { HelpChallengeOption, HelpRequest, HelpTopic } from "../model";
-import { HelpdeskError, TopicsPicker } from "../shared";
 import { HelpdeskClosedNotice } from "./closed-notice";
-/** Creates a request, or with `request` edits an open one (it moves to the end of the queue). */
+/** Editing moves the request to the end of the queue. The editor's footer submits by `id`. */
 export function RequestForm({
+  id: formId,
   onSaved,
   request,
   onDirtyChange,
   onPendingChange,
+  onBlockedChange,
 }: {
+  id?: string;
   onSaved: () => void;
   request?: HelpRequest;
   onDirtyChange?: (dirty: boolean) => void;
   onPendingChange?: (pending: boolean) => void;
+  onBlockedChange?: (blocked: boolean) => void;
 }) {
   const { t } = useLocale();
   const id = useId();
@@ -47,10 +49,9 @@ export function RequestForm({
   const [preferSponsor, setPreferSponsor] = useState(request?.preferSponsor ?? false);
   const [description, setDescription] = useState(request?.description ?? "");
   const [location, setLocation] = useState(request?.location ?? "");
-  const [confirming, setConfirming] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  // Only creating is closed outside the opening hours; editing an open request keeps working.
+  // Opening hours only close creation, not editing.
   const hours = useHelpdeskSchedule(!request);
   const closed = !request && hours.closed;
   const challenges = useServerResource(["helpdesk", "challenges"], (signal) =>
@@ -58,7 +59,7 @@ export function RequestForm({
       signal,
     }),
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], challenges.reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], challenges.refresh);
   const dirty = request
     ? description !== request.description ||
       location !== request.location ||
@@ -73,12 +74,17 @@ export function RequestForm({
   useEffect(() => {
     onPendingChange?.(pending);
   }, [pending, onPendingChange]);
+  const blocked = closed || topics.length > 5;
+  useEffect(() => {
+    onBlockedChange?.(blocked);
+  }, [blocked, onBlockedChange]);
   useEffect(
     () => () => {
       onDirtyChange?.(false);
       onPendingChange?.(false);
+      onBlockedChange?.(false);
     },
-    [onDirtyChange, onPendingChange],
+    [onDirtyChange, onPendingChange, onBlockedChange],
   );
   const mine = challenges.data?.challenges.filter((item) => item.mine) ?? [];
   const rest = challenges.data?.challenges.filter((item) => !item.mine) ?? [];
@@ -99,10 +105,8 @@ export function RequestForm({
         await api.post("/api/helpdesk/requests", {
           ...body,
         });
-      setConfirming(false);
       onSaved();
     } catch (err) {
-      setConfirming(false);
       setError(err);
     } finally {
       setPending(false);
@@ -110,15 +114,15 @@ export function RequestForm({
   }
   return (
     <form
-      className="space-y-5"
+      id={formId}
+      className="space-y-(--page-section-gap)"
       onSubmit={(event) => {
         event.preventDefault();
-        if (pending || closed || (request && !dirty)) return;
-        if (request) setConfirming(true);
-        else void save();
+        if (pending || blocked || (request && !dirty)) return;
+        void save();
       }}
     >
-      <fieldset className="space-y-5" disabled={pending}>
+      <fieldset className="space-y-(--page-section-gap)" disabled={pending}>
         <div className="space-y-2">
           <Label htmlFor={`${id}-topics`}>{t("helpDeskCategories")}</Label>
           <TopicsPicker
@@ -209,25 +213,6 @@ export function RequestForm({
           <HelpdeskClosedNotice schedule={hours.data} />
         </div>
       )}
-      <div className="flex justify-end">
-        <Button
-          type="submit"
-          loading={pending}
-          disabled={(!!request && !dirty) || topics.length > 5 || closed}
-        >
-          {t(request ? "saveChanges" : "helpDeskSend")}
-        </Button>
-      </div>
-      <AlertModal
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t("helpDeskEdit")}
-        description={t("helpDeskEditConfirm")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("helpDeskEditAndMove")}
-        pending={pending}
-        onConfirm={() => void save()}
-      />
     </form>
   );
 }

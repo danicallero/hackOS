@@ -881,7 +881,6 @@ it("persists a chosen challenge through the API and keeps the catalog order (H20
   await fireEvent.press(screen.getByRole("button", { name: "Challenge 09" }));
   await fireEvent.press(screen.getByRole("button", { name: "Challenge 05" }));
   await waitFor(() => expect([...server].sort()).toEqual([3, 5, 9]));
-  // Rows did not move: the same order, only the checkmarks changed.
   expect(titles()).toEqual(before);
   expect(
     screen.getByRole("button", { name: "Challenge 05" }).props.accessibilityState.selected,
@@ -889,7 +888,6 @@ it("persists a chosen challenge through the API and keeps the catalog order (H20
   expect(
     screen.getByRole("button", { name: "Challenge 02" }).props.accessibilityState.selected,
   ).toBe(false);
-  // Deselecting also keeps the position.
   await fireEvent.press(screen.getByRole("button", { name: "Challenge 05" }));
   await waitFor(() => expect([...server].sort()).toEqual([3, 9]));
   expect(titles()).toEqual(before);
@@ -1113,8 +1111,6 @@ it("washes the challenge hero in the company logo, blue without one (H45, H44)",
   );
 });
 
-// Last on purpose: the upload it leaves running after the editor closes
-// outlives the test and would starve later renders of this file.
 it("uploads picked photos one by one and saves them after the editor closes (H16/H20)", async () => {
   (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
     canceled: false,
@@ -1279,7 +1275,6 @@ it("shows retry instead of endless loading when challenge selection cannot load"
 });
 
 it("distinguishes challenge fetch failure from a missing challenge", async () => {
-  // The same quiet loader serves stream updates and retry; an initial failure remains recoverable.
   mockParams = { challengeId: "2" };
   mockApi.mockRejectedValue(new Error("offline"));
   await renderMobile(<ChallengeDetailScreen />);

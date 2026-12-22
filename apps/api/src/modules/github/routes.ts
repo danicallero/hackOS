@@ -5,11 +5,11 @@ import { z } from "zod";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
-import { AppError, BadRequestError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessOption } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
+import { AppError, BadRequestError, UnauthorizedError } from "../../runtime/errors.js";
 import { enqueueBackfill } from "./backfill-queue.js";
 import {
   APP_CALLBACK_URL,
@@ -40,6 +40,7 @@ import {
   saveUserAuthorization,
   selectableRepos,
   teamActivity,
+  tvPulse,
   unlinkAccount,
   unlinkRepo,
 } from "./service.js";
@@ -49,7 +50,7 @@ const member = {
   ...routeAccessOption({ kind: "authenticated" }),
   preHandler: [requireAuth, idempotencyGuard],
 };
-/** The GitHub account link (/api/me/github*) is global data, writable in any edition. */
+/** The GitHub account link is global data, writable in any edition. */
 const memberGlobal = {
   ...routeAccessOption({ kind: "authenticated", edition: "global" }),
   preHandler: [requireAuth, idempotencyGuard],
@@ -118,7 +119,6 @@ export function registerGithubRoutes(app: FastifyInstance) {
     },
   );
 
-  /** Finishes a link from the OAuth result, for the browser callback and the mobile app alike. */
   async function completeLink(
     userId: number,
     query: { code: string; state: string; installation_id?: number },
@@ -138,7 +138,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
     }
     await assertActiveMember(userId, state.repoId);
     if (query.installation_id == null) {
-      // Authorization-only return: reuse installations the App already has, else install it.
+      // Reuse installations the App already has, else install it.
       if (account.installationIds.length === 0)
         return { kind: "install", url: installUrl(signState(userId, state.repoId, state.app)) };
       await saveAccount(userId, account);
@@ -153,11 +153,11 @@ export function registerGithubRoutes(app: FastifyInstance) {
     "/api/github/callback",
     {
       ...routeAccessOption({ kind: "authenticated" }),
-      // Expired session: bounce through login and resume this exact callback (H18).
+      // H18: an expired session logs in again and resumes this exact callback.
       preHandler: [
         async (req, reply) => {
-          // A flow started in the mobile app has no browser session: hand the result back
-          // to the app, which finishes it under its own session (POST /api/me/github/complete).
+          // A flow started in the mobile app has no browser session: the app finishes it under its
+          // own.
           try {
             const { state } = req.query as { state?: string };
             if (state && verifyState(state).app) {
@@ -165,7 +165,7 @@ export function registerGithubRoutes(app: FastifyInstance) {
               return reply.redirect(`${APP_CALLBACK_URL}?${search}`);
             }
           } catch {
-            // Invalid or expired state: the regular flow below reports it.
+            // The signed-in flow below reports an invalid or expired state.
           }
           if (req.userId == null) {
             return reply.redirect(
@@ -393,14 +393,27 @@ export function registerGithubRoutes(app: FastifyInstance) {
       schema: {
         summary: "Read the GitHub activity ranking",
         description:
-          "Top committers and pull-request authors, per person and per project team, counted inside the hacking window. Shared cache, 15 s.",
+          "Projects and people ranked by commits inside the hacking window; every row carries an `id` (names are not unique) and also its pull requests and how many were merged. Each project also carries its commits per hour for the last 12 hours and the change against the hour before. Challenges carry their projects, commits and the same trend. Shared cache, 15 s.",
       },
     },
     () => sharedCache("tv", "github", 15, leaderboard),
   );
+
+  r.get(
+    "/api/tv/pulse",
+    {
+      ...routeAccessOption({ kind: "public", anonymousCategory: "public-tv" }),
+      schema: {
+        summary: "Read the GitHub activity pulse",
+        description:
+          "Commit, pull-request, merged and active-team totals of the activity window, plus 24 buckets across it (the last 24 hours in hourly buckets when the window is open) and `current`, the index of the bucket containing now (null outside the window), for the TV. Commits without a GitHub author count. Counts only: no names, emails, SHAs or repository URLs. Shared cache, 15 s.",
+      },
+    },
+    () => sharedCache("tv", "pulse", 15, tvPulse),
+  );
 }
 
-/** Null when an account-only link failed with a business error; the caller reports it on the page. */
+/** Null when an account-only link failed with a business error. */
 async function businessFailureAsNull<T>(
   log: { warn: (obj: unknown, msg: string) => void },
   state: { repoId?: number | null },
@@ -415,7 +428,7 @@ async function businessFailureAsNull<T>(
   }
 }
 
-/** Webhook lives in a scope that keeps the raw body for signature verification. */
+/** This scope keeps the raw body for signature verification. */
 export async function registerGithubWebhook(app: FastifyInstance) {
   await app.register(async (scoped) => {
     scoped.addContentTypeParser("application/json", { parseAs: "buffer" }, (_req, body, done) =>

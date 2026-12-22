@@ -1,7 +1,7 @@
 import "./env.js";
 import { describe, expect, it } from "vitest";
 
-/** #935: printable stand QR sheet layout. */
+/** #935 */
 
 const textLines = (svg: string) => svg.match(/<tspan /g)?.length ?? 0;
 

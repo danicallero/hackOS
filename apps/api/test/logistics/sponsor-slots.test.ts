@@ -1,7 +1,6 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { config } from "../../src/config.js";
+import { describe, expect, it } from "vitest";
 import { pool, withTransaction } from "../../src/db/pool.js";
 import {
   asUser,
@@ -11,7 +10,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** H68/H69: claimable slots and the company activities that go into them. */
+/** H68, H69 */
 
 const getApp = useTestApp();
 
@@ -42,6 +41,8 @@ async function company(name: string) {
   await pool.query(`INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2)`, [id, rep]);
   return { id, rep, base: `/api/enterprises/${id}` };
 }
+
+const PHOTO = "a".repeat(32);
 
 const staff = () => createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
 
@@ -85,60 +86,7 @@ async function stored(activityId: number) {
 const claim = (c: { rep: number; base: string }, slotId: number, activityId?: number) =>
   call(c.rep, "POST", `${c.base}/slots/${slotId}/claim`, activityId ? { activityId } : undefined);
 
-/** A provider that does `meanwhile` before answering its first request. */
-function slowTranslator(meanwhile: () => Promise<unknown>) {
-  config.GOOGLE_TRANSLATE_API_KEY = "test-key";
-  let pending: Promise<unknown> | undefined;
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (_url: string, init: { body: string }) => {
-      pending ??= meanwhile();
-      await pending;
-      const { q, target } = JSON.parse(init.body) as { q: string[]; target: string };
-      return Response.json({
-        data: { translations: q.map((text) => ({ translatedText: `${text} [${target}]` })) },
-      });
-    }),
-  );
-}
-
 describe("sponsor slots and activities", () => {
-  afterEach(() => {
-    config.GOOGLE_TRANSLATE_API_KEY = undefined;
-    vi.unstubAllGlobals();
-  });
-
-  it("keeps a late translation with the activity when its slot is released meanwhile", async () => {
-    const manager = await staff();
-    const acme = await company("Acme");
-    const slotId = await slot(manager);
-    const talk = await activity(acme);
-    await claim(acme, slotId, talk);
-    slowTranslator(() => call(acme.rep, "POST", `${acme.base}/slots/${slotId}/release`));
-
-    await call(acme.rep, "PATCH", `${acme.base}/activities/${talk}`, { title: "Rust, revisited" });
-
-    expect(await item(slotId)).toMatchObject({ title: "Sponsor talk", title_i18n: {} });
-    expect(Object.values((await stored(talk)).title_i18n)).toContain("Rust, revisited [gl]");
-  });
-
-  it("does not write a late translation over the activity swapped into the slot", async () => {
-    const manager = await staff();
-    const acme = await company("Acme");
-    const slotId = await slot(manager);
-    const talk = await activity(acme);
-    const other = await activity(acme, { title: "Another talk" });
-    await claim(acme, slotId, talk);
-    slowTranslator(() =>
-      call(acme.rep, "PUT", `${acme.base}/slots/${slotId}/activity`, { activityId: other }),
-    );
-
-    await call(acme.rep, "PATCH", `${acme.base}/activities/${talk}`, { title: "Rust, revisited" });
-
-    expect(await item(slotId)).toMatchObject({ title: "Another talk", title_i18n: {} });
-    expect(Object.values((await stored(talk)).title_i18n)).toContain("Rust, revisited [gl]");
-  });
-
   it("claims a slot with an activity and publishes it with name-only speakers", async () => {
     const manager = await staff();
     const acme = await company("Acme");
@@ -205,6 +153,7 @@ describe("sponsor slots and activities", () => {
       id: taken,
       ...window,
       location: "Aula 1",
+      locationI18n: null,
       claimedBy: { id: acme.id, name: "Acme" },
       content: null,
     });
@@ -446,7 +395,7 @@ describe("sponsor slots and activities", () => {
     const talk = await activity(acme, { speakerUserIds: [leaver] });
     await claim(acme, slotId, talk);
 
-    const { scrubRelationships } = await import("../../src/modules/identity/scrub.js");
+    const { scrubRelationships } = await import("../../src/modules/account-removal/scrub.js");
     await withTransaction((client) => scrubRelationships(client, { id: leaver } as never));
 
     expect((await stored(talk)).speaker_user_ids).toEqual([]);
@@ -801,7 +750,11 @@ describe("staff slot assignment", () => {
     const a = await company("Acme");
     const b = await company("Globex");
     const id = await slot(manager);
-    const talk = await activity(a);
+    const talk = await activity(a, { speakerUserIds: [a.rep] });
+    await pool.query(`UPDATE users SET photo_key = $2, photo_updated_at = now() WHERE id = $1`, [
+      a.rep,
+      `profiles/${a.rep}/photo/${PHOTO}.png`,
+    ]);
     const options = await call(manager, "GET", `/api/schedule/${id}/assignment-options`);
     expect(options.json().companies).toContainEqual({
       id: a.id,
@@ -811,7 +764,15 @@ describe("staff slot assignment", () => {
           id: talk,
           title: "Rust at scale",
           scheduleId: null,
-          content: expect.objectContaining({ title: "Rust at scale", speakers: [] }),
+          content: expect.objectContaining({
+            title: "Rust at scale",
+            speakers: [
+              expect.objectContaining({
+                userId: a.rep,
+                photoUrl: `/api/users/${a.rep}/photo?v=${PHOTO.slice(0, 12)}`,
+              }),
+            ],
+          }),
         },
       ],
     });

@@ -15,9 +15,8 @@ import { eventDateFormat } from "@/lib/datetime";
 import { getEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, resolveScheduleText } from "@/lib/logistics";
-import { cn } from "@/lib/utils";
 
-/** H47: the viewer's own program feed, kept live for Home. */
+/** H47 */
 export function useViewerSchedule() {
   return useLiveQuery(
     logisticsApi.viewerSchedule,
@@ -51,7 +50,7 @@ function ScheduleRows({ items, live = false }: { items: PublicScheduleItem[]; li
   );
 }
 
-/** H47: what is happening now and what comes next, with the program's own rows. */
+/** H47 */
 export function ScheduleNowSection({
   schedule,
 }: {
@@ -75,12 +74,7 @@ export function ScheduleNowSection({
       ? eventDateFormat(language, "weekdayDayMonthLong").format(new Date(next[0].startsAt))
       : null;
   return (
-    <div
-      className={cn(
-        "grid items-start gap-8",
-        live.length > 0 && next.length > 0 && "lg:grid-cols-2",
-      )}
-    >
+    <div className="grid items-start gap-(--page-section-gap) lg:grid-cols-2">
       {live.length > 0 && (
         <PageSection prominent title={t("scheduleNow")}>
           <ScheduleRows items={live} live />

@@ -31,17 +31,11 @@ export function syncPublicHeaderHeight() {
   );
 }
 
-/**
- * The one top bar of every public surface (landing, schedule, gallery, legal,
- * certificate verification, auth). Sticky, hackOS wordmark at the leading edge
- * linking home, language + theme and the session entry point at the trailing
- * edge. Pages never title themselves here: the event name belongs in content.
- */
+/** Pages never title themselves here: the event name belongs in content. */
 export function PublicTopBar({
   access = true,
   className,
 }: {
-  /** Hide the log-in / go-to-app button, e.g. on the sign-in screens themselves. */
   access?: boolean;
   className?: string;
 }) {
@@ -80,7 +74,12 @@ export function PublicTopBar({
         </Link>
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 sm:gap-3">
           {access && status !== "loading" && (
-            <Button className="max-sm:px-2.5" asChild>
+            <Button
+              // The landing has its own primary action.
+              variant={pathname === "/" && status !== "authenticated" ? "outline" : "default"}
+              className="max-sm:px-2.5"
+              asChild
+            >
               {status === "authenticated" ? (
                 <Link href="/event">
                   <span className="max-sm:sr-only">{t("goToApp")}</span>

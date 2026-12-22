@@ -1,41 +1,24 @@
 import { lastGoogleObject, stubGoogleProvider } from "./google-provider-fixtures.js";
 import "./env.js";
 import "./wallet-fixtures.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
+import { asUser, createUser, useTestApp } from "../helpers.js";
 import { assignBadge, issueTicket } from "./fixtures.js";
 
-/**
- * Scoped wallet tokens (issue #369). The credential handed out by the
- * acceptance-email confirm can fetch exactly one thing — the pass it was
- * minted for, for the user it names — and is not a session: it reads nothing
- * else, and a signed-in browser gets the TOKEN's pass, never its own.
- */
+/** #369 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
+  app = await getApp();
   stubGoogleProvider();
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function mintToken(userId: number, purpose: "ticket" | "badge" = "ticket"): Promise<string> {
   const { pool } = await import("../../src/db/pool.js");
-  const { issueWalletAccessToken } = await import("../../src/modules/logistics/wallet-access.js");
+  const { issueWalletAccessToken } = await import("../../src/modules/wallet/wallet-access.js");
   const client = await pool.connect();
   try {
     const grant = await issueWalletAccessToken(client, userId, purpose);
@@ -109,7 +92,6 @@ describe("scoped wallet access (issue #369)", () => {
     });
     expect(unknown.statusCode).toBe(401);
 
-    // A ticket-scoped token cannot reach into the badge pass.
     const wrongPurpose = await app.inject({
       method: "GET",
       url: `/api/wallet/scoped/google/badge?token=${ticketToken}`,
@@ -136,7 +118,6 @@ describe("scoped wallet access (issue #369)", () => {
     const ticket = await app.inject({ method: "GET", url: `/api/me/ticket?token=${token}` });
     expect(ticket.statusCode).toBe(401);
 
-    // …and it cannot stand in for a session on the authenticated wallet route.
     const authed = await app.inject({
       method: "GET",
       url: `/api/me/wallet/google/ticket?token=${token}`,
@@ -150,7 +131,7 @@ describe("scoped wallet access (issue #369)", () => {
     const fresh = await mintToken(uid);
     const { pool } = await import("../../src/db/pool.js");
     const { purgeExpiredWalletAccessTokens } = await import(
-      "../../src/modules/logistics/wallet-access.js"
+      "../../src/modules/wallet/wallet-access.js"
     );
     await mintToken(uid);
     await pool.query(

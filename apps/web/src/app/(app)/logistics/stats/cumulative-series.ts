@@ -1,6 +1,6 @@
 import type { StatsChartDatum } from "./stats-chart";
 
-// H27: daily API buckets stay unchanged; only the time-series presentation accumulates.
+// H27
 export function cumulativeDailyRows(
   rows: Array<{ bucket: string; n: number }>,
   label: (bucket: string) => string,

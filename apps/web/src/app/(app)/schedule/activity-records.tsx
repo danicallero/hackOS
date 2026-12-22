@@ -5,7 +5,6 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import Link from "next/link";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
-import { errorMessage } from "@/components/logistics/ui";
 import { buttonVariants } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
@@ -14,7 +13,7 @@ import { useCan } from "@/lib/session";
 
 const SCAN_EVENTS = [EVENTS.LOGISTICS_ACTIVITY_SCAN, EVENTS.LOGISTICS_MEAL_SCAN_BATCH];
 
-/** H25/H26: live totals of what the scanners have registered. */
+/** H25, H26 */
 export function ActivityRecords() {
   const { t } = useLocale();
   const canManageSchedule = useCan(CAPABILITIES.SCHEDULE_MANAGE);
@@ -51,7 +50,6 @@ export function ActivityRecords() {
       id,
       header,
       align: "right" as const,
-      // Figures sit together at the end instead of spreading across the width.
       width: "w-28",
       className: "tabular-nums",
       sortValue: (row: ScannableActivity) => row[id],
@@ -79,7 +77,8 @@ export function ActivityRecords() {
       error={
         activities.error
           ? {
-              message: errorMessage(activities.error, t, t("couldNotLoadStatistics")),
+              title: t("couldNotLoadStatistics"),
+              cause: activities.error,
               onRetry: activities.refetch,
             }
           : undefined

@@ -5,7 +5,6 @@ import { apiFetch } from "./api";
 import { writeCachedValue } from "./offline-cache";
 import {
   refreshScheduleCache,
-  resolveScheduleText,
   type ScheduleItem,
   scheduleLiveStatus,
   upsertScheduleItem,
@@ -27,26 +26,6 @@ function item(overrides: Partial<ScheduleItem> = {}): ScheduleItem {
     ...overrides,
   };
 }
-
-describe("resolveScheduleText", () => {
-  it("keeps a translated description when only the title translation is missing", () => {
-    expect(
-      resolveScheduleText(item({ descriptionI18n: { gl: "Descrición en galego" } }), "gl"),
-    ).toEqual({ title: "Título base", description: "Descrición en galego" });
-  });
-
-  it("falls back per field instead of hiding the canonical description", () => {
-    expect(
-      resolveScheduleText(
-        item({
-          titleI18n: { gl: "Título galego" },
-          descriptionI18n: { en: "English description" },
-        }),
-        "gl",
-      ),
-    ).toEqual({ title: "Título galego", description: "English description" });
-  });
-});
 
 describe("upsertScheduleItem", () => {
   it("replaces the saved item in the schedule snapshot", () => {

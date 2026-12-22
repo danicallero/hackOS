@@ -5,8 +5,8 @@ import { pool } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
 import { recordsToCsv, sendCsv, toCsv } from "../../lib/csv.js";
-import { BadRequestError } from "../../lib/errors.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
+import { BadRequestError } from "../../runtime/errors.js";
 import { scannableActivitySql, scannableCategoriesParam } from "../logistics/scannable.js";
 import { activitiesExportBody, activitiesExportCatalogQuery } from "./schemas.js";
 
@@ -269,7 +269,7 @@ async function exportPresenceLogCsv(): Promise<string> {
   return toCsv(header, recordsToCsv(header, rows as Record<string, unknown>[]));
 }
 
-/** H54: configurable activity attendance and raw presence-register exports. */
+/** H54 */
 export function registerLogisticsExportRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 

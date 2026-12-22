@@ -4,12 +4,8 @@ import { useEffect, useRef } from "react";
 import type { SaveState } from "@/lib/save-state";
 
 /**
- * Realtime bridge between the review modal and its optional popup/PiP window
- * (see `openReviewWindow` in review-modal.tsx): same-origin `BroadcastChannel`,
- * scoped per application so unrelated applications never cross-talk. Every
- * evergreen browser hackOS targets supports `BroadcastChannel`; where it's
- * missing (very old WebViews) `openReviewSyncChannel` returns null and each
- * side just keeps its own independent state/autosave — no hard failure.
+ * Realtime bridge between the review modal and its popup/PiP window, scoped per application.
+ * Without `BroadcastChannel` each side keeps its own state and autosave.
  */
 export interface ReviewSyncMessage {
   /** Per-tab id so a tab ignores its own broadcasts (no feedback loop). */
@@ -34,12 +30,7 @@ function openReviewSyncChannel(applicationId: number): BroadcastChannel | null {
   }
 }
 
-/**
- * Subscribes to the application's review channel and re-posts `state`
- * whenever it changes locally. A null state waits for the active response to
- * finish seeding; received state is never echoed. `onRemoteMessage` receives messages posted
- * by *other* tabs/windows (own broadcasts are filtered out by `source`).
- */
+/** A null state means the active response is still seeding; received state is never echoed back. */
 export function useReviewSync(
   applicationId: number | null,
   state: Omit<ReviewSyncMessage, "source"> | null,

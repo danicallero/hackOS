@@ -213,10 +213,10 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
     const result = spec(waiting());
     expect(result).toMatchObject({
       id: "queue:judging",
-      title: "~12 min · #4",
+      title: "~12 min, #4",
       emphasis: "~12 min",
       subText: "Open data",
-      shortCriticalText: "#4·12m",
+      shortCriticalText: "#4 12m",
       icon: "people",
       tone: "accent",
       phase: "waiting",
@@ -235,7 +235,7 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
 
   it("shows the estimating placeholder, never an empty ETA, and keeps #N in the chip", () => {
     const result = spec(queueProps({ etaMinutes: null }));
-    expect(result.title).toBe("Estimating… · #4");
+    expect(result.title).toBe("Estimating…, #4");
     expect(result.shortCriticalText).toBe("#4");
     expect(result.card?.lead).toMatchObject({ value: "Estimating…", quiet: true });
   });
@@ -363,7 +363,7 @@ describe("toLiveUpdateSpec (Android, #966)", () => {
     });
     const result = spec(inRoom, "called");
     expect(result).toMatchObject({
-      title: "In room · Auditorium",
+      title: "In room, Auditorium",
       shortCriticalText: "Audito…",
       tone: "neutral",
       alert: false,

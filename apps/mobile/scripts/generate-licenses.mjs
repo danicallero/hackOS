@@ -17,7 +17,6 @@ const repoRoot = resolve(appDir, "../..");
 const output = join(appDir, "assets/licenses.json");
 const NOTICE_FILE = /^(licen[cs]e|copying|notice)(\.(md|txt|markdown))?$/i;
 
-/** `<dir>/node_modules/<name>` for every bundled source file, keyed by that directory. */
 function bundledPackageDirs(platform) {
   const outDir = mkdtempSync(join(tmpdir(), `hackos-licenses-${platform}-`));
   try {
@@ -52,7 +51,6 @@ function licenseOf(manifest) {
   return "UNKNOWN";
 }
 
-/** A browsable https URL for the package's source, from `repository` (or `homepage`). */
 export function sourceUrl(manifest) {
   const repository =
     typeof manifest.repository === "string" ? { url: manifest.repository } : manifest.repository;
@@ -72,7 +70,7 @@ export function sourceUrl(manifest) {
       .replace(/#.*$/, "");
     if (url.startsWith("https://")) {
       // Monorepo packages point at their own folder.
-      const directory = repository.directory?.replace(/^\/+|\/+$/g, "");
+      const directory = repository.directory?.replace(/^\/+|(?<!\/)\/+$/g, "");
       return directory && /^https:\/\/(github|gitlab)\.com\//.test(url)
         ? `${url}/tree/HEAD/${directory}`
         : url;
@@ -121,5 +119,4 @@ function main() {
   if (sourceless.length > 0) console.log(`No source URL: ${sourceless.join(", ")}`);
 }
 
-// Run as a script; importing it (to try `sourceUrl`) does nothing.
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();

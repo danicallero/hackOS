@@ -7,25 +7,16 @@ export interface ActivityAggregate {
   activityId: number;
   name: string;
   category: string;
-  /** Total scans / servings logged. */
   count: number;
-  /** Distinct people who passed through. */
   distinctPeople: number;
-  /** count - distinctPeople (repeat servings / re-scans). */
   repeats: number;
-  /** Mirrored from the linked schedule item (H50 extension) — resolve on the client with a fallback of English, then this. */
+  /** Clients fall back to English, then this (H50). */
   primaryLanguage: string;
   nameI18n: Record<string, string>;
   descriptionI18n: Record<string, string | null>;
 }
 
-/**
- * Per-activity scan aggregation shared by the H27 stats panel and the
- * scannable-activities list (H25/H26). `where` scopes which activities are
- * counted; the LEFT JOIN keeps activities with zero logs visible. Ordered by
- * the linked schedule's start time (nulls last, for activities with no
- * schedule_id) so operators see activities in chronological order.
- */
+/** H25-H27: LEFT JOIN keeps activities with no logs. */
 async function aggregateActivities(
   where: string,
   params: unknown[] = [],
@@ -68,16 +59,11 @@ async function aggregateActivities(
   );
 }
 
-/**
- * Activities a scan operator can register against (H25 meals + H26
- * requires_scan activities), with live counts so each station can show its own
- * numbers without the LOGISTICS_STATS capability. `category` narrows the list.
- */
+/** H25, H26 */
 export async function scannableActivities(
   category?: "meal" | "activity",
 ): Promise<ActivityAggregate[]> {
-  // Which categories count as meals comes from the shared kind registry, so
-  // adding a meal-like category needs no SQL change (H25, H26).
+  // H25, H26: meal categories come from the shared registry.
   const where =
     category === "meal"
       ? "a.category = ANY($1::text[])"
@@ -87,11 +73,7 @@ export async function scannableActivities(
   return aggregateActivities(where, [scannableCategoriesParam()]);
 }
 
-/**
- * Accreditation totals by role name (H8 full-replacement: a user's role for
- * this breakdown is simply their highest-visible role name, `Unassigned` for
- * anyone with none — no separate admin/judge/sponsor/staff bucket).
- */
+/** H8 */
 export async function accreditationCountsByRole() {
   const { rows } = await pool.query(
     `SELECT COALESCE(uern.role_name, 'Unassigned') AS role, count(*)::int AS count
@@ -105,12 +87,7 @@ export async function accreditationCountsByRole() {
   return rows.map((row) => ({ role: String(row.role), count: Number(row.count) }));
 }
 
-/**
- * H27: hourly flow of accreditations, meal servings and activity scans, so
- * organizers can see peaks (door staffing, kitchen load) while the event runs
- * and justify the attendance curve afterwards. Buckets are UTC hour instants;
- * the client localizes them. Same account filters as the totals above.
- */
+/** H27: buckets are UTC hours; clients localize. */
 export async function hourlyFlow() {
   const accreditations = await pool.query<{ bucket: Date; n: number }>(
     `SELECT date_trunc('hour', first_check_in) AS bucket, count(*)::int AS n
@@ -148,10 +125,7 @@ export async function hourlyFlow() {
   };
 }
 
-/**
- * H27: submitted projects, and how they spread over the challenges a team
- * chooses. Mandatory challenges take every project, so they are left out.
- */
+/** H27: mandatory challenges take every project, so they are left out. */
 export async function projectStats() {
   const projects = `FROM repos r
       WHERE r.event_key = current_edition() AND r.is_test_account = false
@@ -177,12 +151,7 @@ export async function projectStats() {
   return { total: total.rows[0]?.n ?? 0, challenges: challenges.rows };
 }
 
-/**
- * H27 operational logistics panel (LOGISTICS_STATS): accredited count,
- * currently-present estimate, per-meal served/repeats, per-activity
- * attendance. The pre-event applications funnel belongs to the applications
- * workstream and is intentionally not here.
- */
+/** H27 */
 export async function logisticsStats() {
   const accredited = await pool.query(
     `SELECT count(*)::int AS n FROM users
@@ -197,7 +166,7 @@ export async function logisticsStats() {
   const hourly = await hourlyFlow();
   const roles = await scannerRoleStats();
   const projects = await projectStats();
-  // H24/H27: intersect attendees with the same presence estimate as the denominator.
+  // H24/H27: intersects the same presence estimate as the denominator.
   const presentAttendance = await pool.query<{ activity_id: number; people: number }>(
     `SELECT al.activity_id, count(DISTINCT al.user_id)::int AS people
        FROM activity_logs al
@@ -243,16 +212,8 @@ export async function logisticsStats() {
 }
 
 /**
- * Per-role scanner stats tile (mobile scanner home screen): eligible
- * (accreditable), accredited, and currently-inside counts, broken down by
- * role name and capability-holder status (H8: `Unassigned` covers anyone
- * with no visible role), so the client
- * can sum whatever combination of role groups the operator has filtered to.
- * "Eligible" is the same role-derived `hasEventAccess` fact used by
- * session/app entry: any assigned, non-deleted role with `event_access = true` is eligible,
- * regardless of visibility, capability, sponsor relationship, or application
- * status. Answered as a direct read from Postgres; freshness comes from the
- * existing logistics SSE events rather than a global cache version.
+ * H8, H27: "eligible" is the role-derived event access used by app entry, regardless of
+ * application status.
  */
 export type ScannerRole = string;
 
@@ -262,8 +223,7 @@ export async function scannerRoleStats(actorId?: number): Promise<
     eligible: number;
     accredited: number;
     inside: number;
-    /** H8: uniform capability-holder status within this bucket, retained
-     * for installed clients that still offer the operational staff filter. */
+    /** H8: kept for installed clients with the staff filter. */
     hasCapabilities: boolean;
   }>
 > {

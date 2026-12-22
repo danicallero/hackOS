@@ -1,3 +1,5 @@
+import type { I18nText } from "@hackos/shared/questions";
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { Image } from "expo-image";
 import { getCurrentSessionCookie } from "./api";
 import type { DiaryEntry } from "./diary";
@@ -30,6 +32,7 @@ export interface DirectoryEntry {
     startsAt: string;
     endsAt: string;
     location: string | null;
+    locationI18n?: I18nText | null;
   }[];
   /** Every company the person represents (a person can belong to several), oldest membership first. */
   enterprises?: {
@@ -40,9 +43,8 @@ export interface DirectoryEntry {
   }[];
 }
 
-/** Absolute URL of an authenticated, root-relative API asset route. */
 export function apiAssetUrl(path: string): string {
-  return `${API_URL.replace(/\/+$/, "")}${path}`;
+  return `${withoutTrailingSlashes(API_URL)}${path}`;
 }
 
 /** A short, stable tag for a session, so cache keys never carry the cookie itself. */
@@ -54,22 +56,18 @@ function sessionTag(cookie: string): string {
   return (hash >>> 0).toString(36);
 }
 
-/**
- * An `expo-image` source for an API photo (#934). The route is private, so the
- * request carries the session cookie (expo-image sends it on Android too,
- * unlike React Native's `Image`). The cache key includes the session: another
- * account on this device re-checks access. Callers keep `cachePolicy="memory"`
- * so a photo is never written to disk and one hidden later is gone after the
- * next launch, except the signed-in person's own photo (`persist`), which is
- * cleared with `clearPersistedPhotos`; the `?v=` in the route changes with every upload. Sponsor logos
- * are absolute public URLs and load directly.
- */
-/** Forget the signed-in person's cached photo (sign-out, session loss). */
 export function clearPersistedPhotos(): void {
   void Image.clearDiskCache().catch(() => undefined);
   void Image.clearMemoryCache().catch(() => undefined);
 }
 
+/**
+ * #934. The route is private, so the request carries the session cookie (expo-image sends it on
+ * Android too, unlike React Native's `Image`), and the cache key includes the session so another
+ * account re-checks access. Callers keep `cachePolicy="memory"` so a photo hidden later is gone
+ * after the next launch; only the person's own photo (`persist`) reaches disk, cleared by
+ * `clearPersistedPhotos`.
+ */
 export function apiImageSource(path: string): {
   uri: string;
   headers?: Record<string, string>;
@@ -95,10 +93,7 @@ export function foldSearchText(text: string): string {
     .trim();
 }
 
-/**
- * Every visible text of a diary card plus the owner's own note. Cards never
- * carry an email address (#934), so contact details cannot be searched.
- */
+/** #934: cards never carry an email address, so contact details cannot be searched. */
 function diarySearchText(entry: DiaryEntry): string {
   const person = entry.person;
   const sponsor = entry.sponsor;
@@ -153,7 +148,6 @@ export function displayUrl(url: string): string {
   return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
-/** A file-system-safe name for the downloaded CV. */
 export function cvFileName(displayName: string): string {
   const base = foldSearchText(displayName)
     .replace(/[^a-z0-9]+/g, "-")

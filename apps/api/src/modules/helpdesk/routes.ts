@@ -11,11 +11,11 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { pageSlice } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
+import { ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { coverageReport } from "./coverage.js";
 import {
   getHelper,
@@ -78,13 +78,13 @@ const cap = (
 });
 const browse = { routeAccessPolicy: { kind: "capability" as const, anyOf: BROWSE } };
 const authenticated = { routeAccessPolicy: { kind: "authenticated" as const } };
-/** Eligible helpers: `helpdesk:offer` or an accepted helper application (H61). */
+/** H61 */
 const helper = { routeAccessPolicy: { kind: "contextual" as const, policy: "helpdesk-helper" } };
-/** Browsers plus eligible helpers who do not hold the capability yet (accepted mentors). */
+/** H61: accepted mentors do not hold the capability yet. */
 const catalogue = {
   routeAccessPolicy: { kind: "contextual" as const, policy: "helpdesk-catalogue" },
 };
-/** The topic catalog is global: proposing a topic is allowed in any edition. */
+/** The topic catalog is global, so any edition may propose. */
 const catalogueGlobal = {
   routeAccessPolicy: {
     kind: "contextual" as const,
@@ -92,7 +92,7 @@ const catalogueGlobal = {
     edition: "global" as const,
   },
 };
-/** Requesting side, eligible helpers or coverage readers; resolved per request. */
+/** Access is resolved per request. */
 const requestParty = {
   routeAccessPolicy: {
     kind: "contextual" as const,
@@ -110,7 +110,7 @@ async function requireCatalogueAccess(req: FastifyRequest): Promise<void> {
   });
 }
 
-/** Only people who can hold a helper profile add categories (H61). */
+/** H61 */
 async function requireTopicProposer(req: FastifyRequest): Promise<void> {
   await assertActiveAuthenticatedUser(req);
   if (await isEligibleHelper(pool, req.userId as number)) return;
@@ -128,7 +128,7 @@ const topicProposalLimit = rateLimitGuard(
 export function registerHelpdeskRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
-  // ── H61 category catalog ────────────────────────────────────────────
+  // H61
   r.get(
     "/api/helpdesk/topics",
     {
@@ -142,8 +142,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
       },
     },
     async (req) => {
-      // Requesters (and any request form) see only what someone in the venue can help with;
-      // helpers preparing a profile and managers see the whole catalog.
+      // Request forms only offer what someone in the venue can help with.
       const wholeCatalogue =
         !req.query.available &&
         ((await isEligibleHelper(pool, req.userId as number)) ||
@@ -239,7 +238,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     async (req) => mergeTopic(req.userId as number, req.params.id, req.body.targetId),
   );
 
-  // ── H61/H62 my helper profile ──────────────────────────────────────────
+  // H61/H62
   r.get(
     "/api/me/helper-profile",
     {
@@ -290,7 +289,6 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── User management: edit a person's helper profile ───────────────────
   const staffSubject = async (req: FastifyRequest<{ Params: { id: number } }>) => {
     await assertFixtureSubjectScope(pool, req.userId as number, req.params.id);
     return req.params.id;
@@ -356,7 +354,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H64 opening hours ──────────────────────────────────────────────────
+  // H64
   r.get(
     "/api/helpdesk/schedule",
     {
@@ -389,7 +387,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H63 browse helpers ─────────────────────────────────────────────────
+  // H63
   r.get(
     "/api/helpdesk/helpers",
     {
@@ -429,7 +427,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H64 requests (participant side) ────────────────────────────────────
+  // H64
   r.get(
     "/api/helpdesk/challenges",
     {
@@ -538,7 +536,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     async (req) => cancelRequest(req.userId as number, req.params.id),
   );
 
-  // ── H65/H66 helper side ────────────────────────────────────────────────
+  // H65/H66
   r.get(
     "/api/helpdesk/inbox",
     {
@@ -600,7 +598,7 @@ export function registerHelpdeskRoutes(app: FastifyInstance): void {
     async (req) => resolveRequest(req.userId as number, req.params.id),
   );
 
-  // ── H67 coverage ───────────────────────────────────────────────────────
+  // H67
   r.get(
     "/api/helpdesk/coverage",
     {

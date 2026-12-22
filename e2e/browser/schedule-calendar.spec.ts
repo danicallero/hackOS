@@ -17,6 +17,8 @@ const sample = (id: number, title: string, start: string, end: string, visibilit
   descriptionI18n: {},
 });
 
+const centre = (box: { y: number; height: number }) => box.y + box.height / 2;
+
 async function setup(page: import("@playwright/test").Page, canManage: boolean) {
   const items = [
     sample(1, "Opening workshop", "2026-10-13T10:00:00.000Z", "2026-10-13T12:00:00.000Z", "shown"),
@@ -79,7 +81,7 @@ async function setup(page: import("@playwright/test").Page, canManage: boolean) 
   return { items, updates };
 }
 
-test("calendar retains view and supports drag, keyboard and confirmation", async ({ page }) => {
+test("calendar retains view and supports drag, keyboard and undo", async ({ page }) => {
   const { updates } = await setup(page, true);
   const first = page.getByRole("button", { name: /^Opening workshop,/ });
   const second = page.getByRole("button", { name: /^Parallel session,/ });
@@ -92,29 +94,38 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
   });
   await page.reload();
   await expect(first).toBeVisible();
+  // H59
   await first.focus();
   await page.keyboard.press("ArrowDown");
-  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await expect.poll(() => updates.length).toBe(1);
+  expect(updates[0]).toMatchObject({
+    startsAt: "2026-10-13T10:30:00.000Z",
+    endsAt: "2026-10-13T12:30:00.000Z",
+  });
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await page.screenshot({
-    path: "artifacts/schedule-calendar-confirm.png",
+    path: "artifacts/schedule-calendar-undo.png",
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
-  expect(updates).toHaveLength(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => updates.length).toBe(2);
+  expect(updates[1]).toMatchObject({
+    startsAt: "2026-10-13T10:00:00.000Z",
+    endsAt: "2026-10-13T12:00:00.000Z",
+  });
   await first.focus();
   await page.keyboard.press("Shift+ArrowDown");
-  await page.getByRole("button", { name: "Change time" }).click();
-  await expect.poll(() => updates.length).toBe(1);
-  expect(updates[0]).toMatchObject({ endsAt: "2026-10-13T12:30:00.000Z" });
+  await expect.poll(() => updates.length).toBe(3);
+  expect(updates[2]).toMatchObject({ endsAt: "2026-10-13T12:30:00.000Z" });
   const box = await second.boundingBox();
   if (!box) throw new Error("Missing calendar item");
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 40, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(() => updates.length).toBe(2);
-  // The planner scrolls inside its own viewport; bring the moved block's bottom edge into it.
+  await expect.poll(() => updates.length).toBe(4);
+  // The planner scrolls inside its own viewport.
   await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
   const resized = await second.boundingBox();
   if (!resized) throw new Error("Missing moved item");
@@ -124,7 +135,11 @@ test("calendar retains view and supports drag, keyboard and confirmation", async
     steps: 4,
   });
   await page.mouse.up();
-  await expect.poll(() => updates.length).toBe(3);
+  await expect.poll(() => updates.length).toBe(5);
+  // H59: the Undo toast covers the bottom centre until it expires.
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0, {
+    timeout: 10_000,
+  });
   await page.getByRole("radio", { name: "List", exact: true }).check({ force: true });
   await expect(page.getByRole("table")).toBeVisible();
   await page.screenshot({
@@ -164,9 +179,9 @@ test("dragging a free range prefills the creation form and clicking opens an act
   await expect(page.locator("#schedule-title")).toHaveValue("Opening workshop");
   await page.getByRole("dialog").locator('input[type="time"]').first().fill("09:30");
   await page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByRole("alertdialog")).toBeVisible();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeVisible();
 });
 
 test("an activity can be dragged onto another day", async ({ page }) => {
@@ -178,7 +193,7 @@ test("an activity can be dragged onto another day", async ({ page }) => {
   if (!item || !next) throw new Error("Missing calendar columns");
   await page.mouse.move(item.x + item.width / 2, item.y + item.height / 2);
   await page.mouse.down();
-  // Sideways only, to the next day's column: the hour is kept.
+  // Sideways only, so the hour is kept.
   await page.mouse.move(next.x + next.width / 2, item.y + item.height / 2, { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => updates.length).toBe(1);
@@ -200,5 +215,125 @@ test("read-only calendar does not expose retiming controls", async ({ page }) =>
     path: "artifacts/schedule-calendar-readonly.png",
     fullPage: true,
     animations: "disabled",
+  });
+});
+
+test("a dragged activity shows its new time and stays there while it saves", async ({ page }) => {
+  await setup(page, true);
+  let finish = () => {};
+  const saving = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  let fail = false;
+  await page.route("**/api/schedule/*", async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    await saving;
+    if (fail) return route.fulfill({ status: 500, json: { error: "internal_error" } });
+    return route.fallback();
+  });
+  fail = true;
+  const second = page.getByRole("button", { name: /^Parallel session,/ });
+  await second.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const box = (await second.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 48, { steps: 4 });
+  await expect(page.locator("[data-calendar-preview]")).toContainText("11:30–13:30");
+  await page.screenshot({ path: "artifacts/schedule-calendar-drag.png", animations: "disabled" });
+  await page.mouse.up();
+  await expect(second).toHaveAccessibleName(/11:30–.*13:30/);
+  finish();
+  await expect(second).toHaveAccessibleName(/11:00–.*13:00/);
+});
+
+test("the calendar scrolls while something is held at its edge", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await setup(page, true);
+  const grid = page.locator("[data-time-grid]");
+  await grid.evaluate((element) => element.scrollTo(0, 0));
+  const first = page.getByRole("button", { name: /^Opening workshop,/ });
+  const item = (await first.boundingBox())!;
+  const box = (await grid.boundingBox())!;
+  await page.mouse.move(item.x + item.width / 2, item.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(item.x + item.width / 2, box.y + box.height - 6, { steps: 4 });
+  await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(60);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(page.locator("[data-calendar-preview]")).toHaveCount(0);
+});
+
+test.describe("touch", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 700 } });
+
+  test("the calendar controls take one row and the legend one line", async ({ page }) => {
+    const { items } = await setup(page, true);
+    for (const [index, type] of ["meal", "talk", "ceremony", "games", "deadline"].entries())
+      items.push({
+        ...sample(10 + index, type, "2026-10-13T14:00:00.000Z", "2026-10-13T15:00:00.000Z"),
+        type,
+      });
+    await page.reload();
+    const view = (await page.getByRole("radio", { name: "Calendar" }).locator("..").boundingBox())!;
+    const day = (await page.getByText("Add day", { exact: true }).boundingBox())!;
+    expect(Math.abs(centre(view) - centre(day))).toBeLessThan(2);
+    const legend = page.getByRole("list").filter({ hasText: "Ceremony" });
+    expect((await legend.boundingBox())!.height).toBeLessThan(28);
+    expect(await legend.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await page.screenshot({ path: "artifacts/schedule-calendar-mobile.png" });
+    await page.getByLabel("Add day").fill("2026-10-15");
+    await expect(page.locator("[data-calendar-track]")).toHaveCount(2);
+  });
+
+  test("a swipe scrolls, a tap opens and a hold moves the activity", async ({ page }, info) => {
+    test.skip(info.project.name !== "chromium", "Touch input goes through the DevTools protocol");
+    const { updates } = await setup(page, true);
+    const grid = page.locator("[data-time-grid]");
+    const first = page.getByRole("button", { name: /^Opening workshop,/ });
+    await grid.evaluate((element) => element.scrollTo(0, 0));
+    const client = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: y === undefined ? [] : [{ x, y }],
+      });
+    let box = (await first.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const slide = async (from: number, to: number) => {
+      for (let step = 1; step <= 10; step += 1)
+        await send("touchMove", from + ((to - from) * step) / 10);
+    };
+    await grid.evaluate((element) =>
+      element.addEventListener("scrollend", () => element.setAttribute("data-settled", ""), {
+        once: true,
+      }),
+    );
+    // Waiting for the touch to be answered can take a busy machine as long as a hold.
+    await Promise.all([send("touchStart", box.y + 60), slide(box.y + 60, box.y - 40)]);
+    await send("touchEnd");
+    await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(40);
+    expect(updates).toHaveLength(0);
+    // At the end of the calendar the position holds while the momentum still runs.
+    await expect(grid).toHaveAttribute("data-settled", "");
+
+    await grid.evaluate((element) => element.scrollTo(0, 0));
+    box = (await first.boundingBox())!;
+    await send("touchStart", box.y + 60);
+    await expect(page.locator("[data-calendar-preview]")).toBeVisible();
+    const held = await grid.evaluate((element) => element.scrollTop);
+    await slide(box.y + 60, box.y + 108);
+    await page.screenshot({ path: "artifacts/schedule-calendar-touch.png" });
+    await send("touchEnd");
+    await expect.poll(() => updates.length).toBe(1);
+    expect(updates[0]).toMatchObject({ startsAt: "2026-10-13T10:30:00.000Z" });
+    expect(await grid.evaluate((element) => element.scrollTop)).toBe(held);
+
+    await first.tap();
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 });

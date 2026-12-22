@@ -1,6 +1,6 @@
 import type { I18nText } from "./i18n";
 
-/** Sponsor meal plan (#933), as returned by GET/PUT /api/me/meal-plan. */
+// #933
 export interface MealPlanMeal {
   activityId: number;
   name: string;

@@ -3,13 +3,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyIcon } from "@phosphor-icons/react/dist/csr/Key";
 import { useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
-import { FieldError } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { PasswordInput } from "@/components/common/password-input";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import {
   Form,
   FormControl,
@@ -39,6 +39,36 @@ function passwordSchema(t: Translate) {
 
 type Values = z.infer<ReturnType<typeof passwordSchema>>;
 
+function PasswordField({
+  control,
+  name,
+  label,
+  autoComplete,
+  className,
+}: {
+  control: Control<Values>;
+  name: keyof Values;
+  label: string;
+  autoComplete: "current-password" | "new-password";
+  className?: string;
+}) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem className={className}>
+          <FormLabel>{label}</FormLabel>
+          <FormControl>
+            <PasswordInput autoComplete={autoComplete} {...field} />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
 export function PasswordRow() {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);
@@ -54,8 +84,7 @@ export function PasswordRow() {
     const { error } = await authClient.changePassword({
       currentPassword: values.currentPassword,
       newPassword: values.newPassword,
-      // Keep this browser signed in with Better Auth's replacement session,
-      // while closing every other session that could still hold the old secret.
+      // Keeps this browser signed in while closing sessions that could still hold the old secret.
       revokeOtherSessions: true,
     });
     if (error) {
@@ -92,46 +121,26 @@ export function PasswordRow() {
         icon={KeyIcon}
       >
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-(--page-section-gap)">
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField
+              <PasswordField
                 control={form.control}
                 name="currentPassword"
-                render={({ field }) => (
-                  <FormItem className="sm:col-span-2">
-                    <FormLabel>{t("currentPassword")}</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="current-password" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("currentPassword")}
+                autoComplete="current-password"
+                className="sm:col-span-2"
               />
-              <FormField
+              <PasswordField
                 control={form.control}
                 name="newPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("newPassword")}</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("newPassword")}
+                autoComplete="new-password"
               />
-              <FormField
+              <PasswordField
                 control={form.control}
                 name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("confirmPassword")}</FormLabel>
-                    <FormControl>
-                      <PasswordInput autoComplete="new-password" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
+                label={t("confirmPassword")}
+                autoComplete="new-password"
               />
             </div>
             {form.formState.errors.root && (

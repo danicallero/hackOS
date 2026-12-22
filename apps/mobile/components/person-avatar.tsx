@@ -12,34 +12,19 @@ import { mascotAvatar } from "@/lib/mascot-avatar";
 import { colors } from "@/theme/colors";
 import { motion } from "@/theme/tokens";
 
-/**
- * How long a photo dissolves over its initials (H55, #935): the same for every
- * avatar, so a list row and the profile it opens change alike.
- */
+/** H55, #935: shared so a list row and the profile it opens change alike. */
 export const IMAGE_FADE_MS = motion.duration.fast;
 
 export interface ApiImage {
-  /** True once the photo has drawn; callers show their fallback until then. */
   loaded: boolean;
-  /** Props for an `expo-image` `Image`, or null without a photo or after it failed. */
   props: Pick<ImageProps, "source" | "cachePolicy" | "onLoad" | "onError" | "transition"> | null;
 }
 
-/**
- * Keeps a photo that is still loading laid out but invisible, so its fallback
- * stays in place until `loaded` (#934).
- */
 export const loadingImageStyle = { position: "absolute", opacity: 0 } as const;
 
 /**
- * An authenticated API image (`/api/users/:id/photo`, #934) for `expo-image`:
- * render `<Image {...props} />` while `props` is set, hidden with
- * `loadingImageStyle` until `loaded`, and the fallback until then. A missing
- * or hidden photo (an error) drops `props` and keeps the fallback. `persist`
- * keeps the bytes on disk, for the signed-in person's own photo so it still
- * shows offline; other people's photos stay in memory so a hidden one is gone
- * after the next launch. Every caller passes the same `apiImageSource` (same
- * cache key), so a photo a list drew is reused by the profile and its hero.
+ * #934: `persist` keeps the bytes on disk, only for the signed-in person's own photo; others stay in
+ * memory so a hidden photo is gone after the next launch. All callers share one cache key.
  */
 export function useApiImage(uri: string | null | undefined, persist = false): ApiImage {
   const [status, setStatus] = useState<{ uri: string; loaded: boolean } | null>(null);
@@ -61,10 +46,7 @@ export function useApiImage(uri: string | null | undefined, persist = false): Ap
   };
 }
 
-/**
- * The fallback under a photo fades out while the photo dissolves in, so the
- * initials cross into the picture instead of jumping (H55).
- */
+/** H55 */
 export function useFallbackFade(loaded: boolean) {
   const reduceMotion = useReducedMotion();
   return useAnimatedStyle(
@@ -79,12 +61,7 @@ export function useFallbackFade(loaded: boolean) {
   );
 }
 
-/**
- * A directory photo, assigned mascot or a placeholder symbol (#934). Mascots show
- * until the authenticated photo arrives, then cross-fade into it. Person
- * photos are round and cropped; sponsor logos keep their shape inside a
- * rounded tile.
- */
+/** #934: person photos are round and cropped; sponsor logos keep their shape in a rounded tile. */
 export function PersonAvatar({
   size,
   name,
@@ -109,7 +86,6 @@ export function PersonAvatar({
   const fallbackFade = useFallbackFade(photo.loaded);
   const bleed = useImageBleed(kind === "sponsor" ? shown : null);
   const imageSize = kind === "sponsor" && bleed ? size * 0.84 : size;
-  // The page this avatar opens tints its hero with the image; get it ready first.
   useEffect(() => prefetchImageTint(shown), [shown]);
   const frame = {
     alignItems: "center" as const,
@@ -126,8 +102,6 @@ export function PersonAvatar({
     width: size,
   };
   // One tree for every state, so the image is not remounted when it loads.
-  // The fallback sits under the photo, which draws nothing until it has
-  // loaded and then dissolves in (`transition`) as the fallback fades out.
   return (
     <View testID={testID} style={frame}>
       <Animated.View

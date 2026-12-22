@@ -10,14 +10,13 @@ const GIVE_UP_MS = 4000;
 
 function isVisible(element: HTMLElement): boolean {
   if (getComputedStyle(element).visibility === "hidden") return false;
-  // Without a layout engine (unit tests) there are no rects: fall back to the hidden attribute.
+  // jsdom has no layout engine and so no rects.
   if (document.documentElement.getClientRects().length === 0) {
     return !element.closest("[hidden]");
   }
   return element.getClientRects().length > 0;
 }
 
-/** The deepest visible element whose own text is exactly `text`. */
 export function findQuickTarget(root: ParentNode, text: string): HTMLElement | null {
   const wanted = normalizeSearchText(text);
   if (!wanted) return null;
@@ -35,7 +34,6 @@ export function findQuickTarget(root: ParentNode, text: string): HTMLElement | n
   return null;
 }
 
-/** Brings the match into view, focuses its control, and optionally activates it. */
 export function arriveAt(element: HTMLElement, click: boolean) {
   element.scrollIntoView({ block: "center" });
   const control =
@@ -59,10 +57,8 @@ export function arriveAt(element: HTMLElement, click: boolean) {
 }
 
 /**
- * Lands quick-search results on the section, field or action inside a page:
- * `?go=<message key>` names what to find by its visible label and `do=click`
- * activates it (#1182). The params are consumed once handled or after a short
- * wait, so reloads and shared links never repeat the jump (R003).
+ * #1182: params are consumed once handled or after a short wait, so reloads and shared links never
+ * repeat the jump (R003).
  */
 export function QuickArrival() {
   const { t } = useLocale();

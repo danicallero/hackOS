@@ -1,3 +1,4 @@
+import { type LocalizedPlace, resolveLocation } from "@hackos/shared/localized-text";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Text } from "react-native";
@@ -9,19 +10,18 @@ import { useLocale } from "@/lib/i18n";
 import { MIN_TARGET, type } from "@/theme";
 import { colors } from "@/theme/colors";
 
-export interface ActivityLink {
+export interface ActivityLink extends LocalizedPlace {
   id: number;
   title: string;
   /** `apiFetch` hands dates over as `Date` objects. */
   startsAt: string | Date;
   /** Absent from older servers. */
   endsAt?: string | Date;
-  location: string | null;
 }
 
 const SHOWN = 3;
 
-/** Schedule items on a profile or company page: what is on or coming first, then what is over. */
+/** H59. */
 export function ActivityLinkSection({ title, items }: { title: string; items: ActivityLink[] }) {
   const router = useRouter();
   const { t, language } = useLocale();
@@ -45,7 +45,7 @@ export function ActivityLinkSection({ title, items }: { title: string; items: Ac
       <PageRow
         key={item.id}
         title={item.title}
-        subtitle={[live ? t("scheduleLiveLabel") : null, when, item.location]
+        subtitle={[live ? t("scheduleLiveLabel") : null, when, resolveLocation(item, language)]
           .filter(Boolean)
           .join(", ")}
         subtitleColor={live ? colors.destructive : undefined}

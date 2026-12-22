@@ -3,10 +3,7 @@ import { pool } from "../../src/db/pool.js";
 import { closeOld, scoped, setup } from "../edition-fixtures.js";
 import { assignRole, asUser, createRole, createUser, useTestApp } from "../helpers.js";
 
-/**
- * Enterprises, challenges, stand tags and the diary per edition (H43, H44, H45;
- * docs/multi-edition-plan.md §2, §9).
- */
+/** H43, H44, H45; docs/multi-edition-plan.md §2, §9. */
 const getApp = useTestApp();
 
 function idem(userId: number, edition?: string): Record<string, string> {

@@ -29,14 +29,6 @@ vi.mock("@/lib/i18n", () => ({
 }));
 vi.mock("@/lib/session", () => ({ useCan: () => mocks.canManage }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/components/common/contextual-error", () => ({
-  ContextualError: ({ message, onRetry }: { message: string; onRetry?: () => void }) => (
-    <div role="alert">
-      {message}
-      <button type="button" data-retry onClick={onRetry} />
-    </div>
-  ),
-}));
 
 const PLAN: MealPlan = {
   confirmedAt: null,
@@ -127,12 +119,17 @@ describe("MealPlanSection (#933)", () => {
   });
 
   it("shows other load failures with a retry", async () => {
-    mocks.get.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(PLAN);
+    const { ApiError } = await import("@/lib/api");
+    mocks.get
+      .mockRejectedValueOnce(new ApiError(503, "unavailable", "down"))
+      .mockResolvedValueOnce(PLAN);
     await render();
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "couldNotLoadUserMealPlan",
     );
-    await act(async () => container.querySelector<HTMLButtonElement>("[data-retry]")?.click());
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('[role="alert"] button')?.click(),
+    );
     expect(mocks.get).toHaveBeenCalledTimes(2);
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(boxes()).toHaveLength(2);
@@ -160,7 +157,6 @@ describe("MealPlanSection (#933)", () => {
     mocks.put.mockResolvedValue({ ...PLAN, meals: [PLAN.meals[0], unanswered] });
     await render();
     expect(container.textContent).toContain("columnUnanswered");
-    // Nothing edited: an unanswered meal alone does not make the form dirty.
     expect(save()?.disabled).toBe(true);
 
     await act(async () => boxes()[1]?.click());

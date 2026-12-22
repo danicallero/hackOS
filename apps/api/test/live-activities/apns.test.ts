@@ -2,7 +2,7 @@ import "./env.js";
 import { createPublicKey, generateKeyPairSync, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-/** #966 APNs Live Activity payloads and ES256 provider tokens (no network). */
+/** #966 */
 
 const queueProps = {
   v: 1 as const,
@@ -101,7 +101,7 @@ describe("signApnsJwt", () => {
       iat: 1_791_712_800,
     });
     const raw = Buffer.from(signature!, "base64url");
-    expect(raw).toHaveLength(64); // JOSE r||s, not DER
+    expect(raw).toHaveLength(64);
     expect(
       verify(
         "sha256",

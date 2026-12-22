@@ -1,6 +1,6 @@
 "use client";
 
-// H58: where the organisation writes the FAQ that each company reads on its overview.
+// H58
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
@@ -8,22 +8,24 @@ import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { IconButton } from "@/components/common/icon-button";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
-import { MultilingualInput } from "@/components/common/questionnaire-builder";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import {
   type FaqItem,
   FaqItemsDisplay,
   type SponsorFaqResponse,
 } from "@/components/common/sponsor-faq";
-import { SubmitButton } from "@/components/common/submit-button";
+import { TranslateButton } from "@/components/common/translation-review";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,
@@ -31,13 +33,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Surface } from "@/components/ui/surface";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import { useCan, useMe } from "@/lib/session";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 
 export default function SponsorFaqPage() {
   const { t } = useLocale();
@@ -51,6 +54,10 @@ export default function SponsorFaqPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
+  // Remounts the editor on discard, so row state never outlives its row.
+  const [revision, setRevision] = useState(0);
+  const dirty = items !== null && JSON.stringify(draft) !== JSON.stringify(items);
+  useUnsavedChangesGuard(dirty, { guardBrowserBack: true });
 
   const load = useCallback(() => {
     setError(null);
@@ -75,13 +82,13 @@ export default function SponsorFaqPage() {
   }, [canManage, isSponsorRep, router]);
 
   if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorFaq")} />;
-  if (error) return <ContextualError message={error} onRetry={load} />;
+  if (error) return <PageState title={t("sponsorFaq")} description={error} onRetry={load} />;
   if (items === null)
     return (
       <PageLayout>
         <PageHeader
           context={<BackLink href="/enterprises" label={t("enterprises")} />}
-          title={t("sponsorPortalSettings")}
+          title={t("companyFaqTitle")}
         />
         <SkeletonRegion>
           <SkeletonRows rows={4} meta />
@@ -104,23 +111,48 @@ export default function SponsorFaqPage() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="reading">
       <PageHeader
         context={<BackLink href="/enterprises" label={t("enterprises")} />}
-        title={t("sponsorPortalSettings")}
+        title={t("companyFaqTitle")}
         secondaryActions={
-          <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
-            {preview ? t("editFaq") : t("viewAsSponsor")}
-          </Button>
+          draft.length > 0 ? (
+            <>
+              {!preview && (
+                <TranslateButton
+                  texts={reviewTextsOf(draft, t)}
+                  onApply={(approved) =>
+                    setDraft((current) => applyReviewedTexts(current, approved))
+                  }
+                />
+              )}
+              <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
+                {preview ? t("editFaq") : t("viewAsSponsor")}
+              </Button>
+            </>
+          ) : undefined
         }
       />
-      <Surface padding="default">
-        {!preview ? (
-          <FaqItemBuilder items={draft} onChange={setDraft} onSave={save} saving={saving} />
-        ) : (
-          <FaqItemsDisplay items={draft} />
-        )}
-      </Surface>
+      {preview ? (
+        <FaqItemsDisplay items={draft} />
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <FaqItemBuilder key={revision} items={draft} onChange={setDraft} />
+          <ContextualSaveBar
+            dirty={dirty}
+            pending={saving}
+            onDiscard={() => {
+              setDraft(items);
+              setRevision(revision + 1);
+            }}
+          />
+        </form>
+      )}
     </PageLayout>
   );
 }
@@ -132,25 +164,50 @@ function emptyItem(): FaqItem {
 function FaqItemBuilder({
   items,
   onChange,
-  onSave,
-  saving,
 }: {
   items: FaqItem[];
   onChange: (items: FaqItem[]) => void;
-  onSave: () => void;
-  saving: boolean;
 }) {
   const { t } = useLocale();
+  // Each row's writing language is component state, so its key must move with the row.
+  const nextKey = useRef(items.length);
+  const [keys, setKeys] = useState(() => items.map((_, index) => index));
+
+  function swap(a: number, b: number) {
+    const move = <T,>(list: T[]) => {
+      const next = [...list];
+      [next[a], next[b]] = [next[b], next[a]];
+      return next;
+    };
+    setKeys(move);
+    onChange(move(items));
+  }
 
   function update(index: number, patch: Partial<FaqItem>) {
     onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
 
+  const add = (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => {
+        setKeys([...keys, nextKey.current++]);
+        onChange([...items, emptyItem()]);
+      }}
+    >
+      <PlusIcon aria-hidden="true" className="size-4" />
+      {t("addFaqItem")}
+    </Button>
+  );
+
+  if (items.length === 0)
+    return <EmptyState art="document" title={t("noFaqItemsTitle")} action={add} />;
+
   return (
     <div className="divide-y">
       {items.map((item, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id, edited/reordered in place.
-        <div key={index} className="space-y-3 py-6 first:pt-0">
+        <div key={keys[index]} className="space-y-3 py-6 first:pt-0">
           <div className="flex items-center justify-between gap-2">
             <Select
               value={item.kind}
@@ -170,11 +227,7 @@ function FaqItemBuilder({
                 variant="ghost"
                 label={t("moveUp")}
                 disabled={index === 0}
-                onClick={() => {
-                  const next = [...items];
-                  [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                  onChange(next);
-                }}
+                onClick={() => swap(index, index - 1)}
               >
                 <ArrowUpIcon aria-hidden="true" className="size-4" />
               </IconButton>
@@ -183,11 +236,7 @@ function FaqItemBuilder({
                 variant="ghost"
                 label={t("moveDown")}
                 disabled={index === items.length - 1}
-                onClick={() => {
-                  const next = [...items];
-                  [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                  onChange(next);
-                }}
+                onClick={() => swap(index, index + 1)}
               >
                 <ArrowDownIcon aria-hidden="true" className="size-4" />
               </IconButton>
@@ -195,7 +244,10 @@ function FaqItemBuilder({
                 type="button"
                 variant="ghost"
                 label={t("remove")}
-                onClick={() => onChange(items.filter((_, i) => i !== index))}
+                onClick={() => {
+                  setKeys(keys.filter((_, i) => i !== index));
+                  onChange(items.filter((_, i) => i !== index));
+                }}
               >
                 <XIcon aria-hidden="true" className="size-4" />
               </IconButton>
@@ -214,15 +266,7 @@ function FaqItemBuilder({
           />
         </div>
       ))}
-      <div className="flex items-center justify-between gap-2 pt-6">
-        <Button type="button" variant="outline" onClick={() => onChange([...items, emptyItem()])}>
-          <PlusIcon aria-hidden="true" className="size-4" />
-          {t("addFaqItem")}
-        </Button>
-        <SubmitButton pending={saving} onClick={onSave}>
-          {t("save")}
-        </SubmitButton>
-      </div>
+      <div className="pt-6">{add}</div>
     </div>
   );
 }

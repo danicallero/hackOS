@@ -5,7 +5,7 @@ import { audit } from "../../lib/audit.js";
 import { toCsv } from "../../lib/csv.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 
-/** H16/H54: export the configured form, with submitted answers tied to their immutable version. */
+/** H16/H54: submitted answers stay tied to their immutable form version. */
 export async function exportProjectsCsv(actorId: number): Promise<string> {
   return withTransaction(async (db) => {
     const current = await db.query(
@@ -40,7 +40,10 @@ export async function exportProjectsCsv(actorId: number): Promise<string> {
       "GitHub URL",
       "Demo URL",
       "Challenges",
-      ...Array.from(questions.values(), (field) => field.label.en || field.label.es || field.key),
+      ...Array.from(
+        questions.values(),
+        (field) => field.label.en || field.label.es || field.label.gl || field.key,
+      ),
       "Submitter First Name",
       "Submitter Last Name",
       "Submitter Email",
@@ -67,8 +70,10 @@ export async function exportProjectsCsv(actorId: number): Promise<string> {
         const field = template.find((candidate) => candidate.key === key);
         if (!field) return "";
         const value = responses[key];
-        const choice = (item: unknown) =>
-          field.options?.find((option) => option.value === item)?.label.en ?? item;
+        const choice = (item: unknown) => {
+          const label = field.options?.find((option) => option.value === item)?.label;
+          return label?.en || label?.es || label?.gl || item;
+        };
         return Array.isArray(value) ? value.map(choice).join("; ") : choice(value);
       });
       const cells = [

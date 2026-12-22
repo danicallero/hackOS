@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
@@ -10,20 +10,13 @@ import { logisticsApi } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-/**
- * Apple only ships this badge for "es" and "en_US/en_GB" locales; "gl" falls
- * back to the Spanish artwork since there's no Galician variant and the two
- * languages share readers.
- */
+/** Apple ships no Galician badge, so "gl" falls back to the Spanish artwork. */
 const APPLE_WALLET_BADGE_BY_LOCALE: Record<string, string> = {
   es: "/wallet-badges/apple-wallet-badge-es.svg",
   gl: "/wallet-badges/apple-wallet-badge-es.svg",
   en: "/wallet-badges/apple-wallet-badge-en.svg",
 };
 
-/**
- * Same fallback logic as the Apple badge above.
- */
 const GOOGLE_WALLET_BUTTON_BY_LOCALE: Record<string, string> = {
   es: "/wallet-badges/google-wallet-button-es.svg",
   gl: "/wallet-badges/google-wallet-button-es.svg",
@@ -35,18 +28,13 @@ export type WalletPurpose = "ticket" | "badge";
 interface WalletButtonsProps {
   purpose: WalletPurpose;
   /**
-   * Scoped wallet token from the acceptance-email confirm (issue #369). When
-   * present the buttons hit the session-less /api/wallet/scoped/* routes and
-   * send no cookies, so the pass is the token holder's, not whoever happens
-   * to be signed in on this browser. Omit it for the signed-in wallet page.
+   * Scoped wallet token from the acceptance-email confirm (issue #369). The scoped routes send no
+   * cookies, so the pass is the token holder's, not whoever is signed in on this browser.
    */
   accessToken?: string;
   className?: string;
 }
 
-/**
- * The pair of official "Add to Wallet" buttons.
- */
 export function WalletButtons({ purpose, accessToken, className }: WalletButtonsProps) {
   const { t, language } = useLocale();
   const appleBadgeSrc = APPLE_WALLET_BADGE_BY_LOCALE[language] ?? APPLE_WALLET_BADGE_BY_LOCALE.en;
@@ -121,7 +109,7 @@ export function WalletButtons({ purpose, accessToken, className }: WalletButtons
   );
 }
 
-/** `credentials: "omit"`: no session cookie should go out with a scoped token (issue #369). */
+/** No session cookie may go out with a scoped token (issue #369). */
 function scopedGoogleSaveUrl(purpose: WalletPurpose, token: string): Promise<{ saveUrl: string }> {
   return api.get<{ saveUrl: string }>(`/api/wallet/scoped/google/${purpose}`, {
     query: { token },

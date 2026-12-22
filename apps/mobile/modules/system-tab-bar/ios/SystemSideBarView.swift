@@ -38,9 +38,8 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     attachController()
   }
 
-  /// The view can reach a window before its screen's view controller is in the responder chain
-  /// (a screen presented again after a dismissal, a reload), so the attempt repeats at layout:
-  /// a single failed attempt left the bar missing until the app restarted.
+  /// The view can reach a window before its view controller is in the responder chain
+  /// (a re-presented screen, a reload), so attaching repeats at layout.
   private func attachController() {
     guard window != nil, let parent = owningViewController() else { return }
     if controller.parent === parent {
@@ -90,8 +89,8 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     placeAnchor()
   }
 
-  /// A menu opens from where its button stood before the touch, so the anchor follows the
-  /// overflow tab at every layout instead of jumping there when it is pressed.
+  /// A menu opens from where its button stood before the touch, so the anchor cannot
+  /// wait for the press to move.
   private func placeAnchor() {
     guard #available(iOS 18.0, *), let frame = overflowFrame(), anchor.frame != frame else { return }
     anchor.frame = frame
@@ -103,7 +102,6 @@ final class SystemSideBarView: ExpoView, UITabBarControllerDelegate {
     controller.tab(forIdentifier: Self.overflowId)?.frame(in: self)
   }
 
-  /// Only the bar takes touches; everything else reaches the app underneath.
   override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
     guard #available(iOS 18.0, *) else { return nil }
     placeAnchor()

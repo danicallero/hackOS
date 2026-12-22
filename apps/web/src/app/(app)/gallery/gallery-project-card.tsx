@@ -5,31 +5,29 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useId } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Surface } from "@/components/ui/surface";
+import { textForDisplay } from "@/lib/challenges";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 
-/** The catalog grid, shared with its loading placeholder. */
-export const GALLERY_GRID = "grid items-start gap-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
+export const GALLERY_GRID =
+  "grid items-start gap-(--page-section-gap) sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4";
 
-/** H18/H60: catalog cards keep real content compact and disclosures out of the grid flow. */
+/** H18, H60 */
 export function GalleryProjectCard({ project }: { project: NativeProject }) {
   const { language, t } = useLocale();
   const titleId = useId();
   const cover = project.files?.find((file) => file.mimeType.startsWith("image/"));
   const challenges = project.challenges.map((challenge) => ({
     id: challenge.id,
-    title:
-      typeof challenge.title === "string"
-        ? challenge.title
-        : (challenge.title[language] ?? challenge.title.en),
+    title: textForDisplay(challenge.title, language),
   }));
   const members = project.members.filter((member) => member.status === "active");
   return (

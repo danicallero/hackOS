@@ -18,25 +18,12 @@ import {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-/**
- * How a control answers a touch. One vocabulary on iOS and Android — Android
- * deliberately gets no Material ripple.
- * - `row`: the cell turns the grouped-list highlight color (UIKit table cells).
- * - `opacity`: text and icon buttons fade.
- * - `scale`: filled buttons and cards shrink slightly and spring back.
- * - `none`: the control draws its own feedback (glass, native controls).
- */
+/** One vocabulary on iOS and Android; Android deliberately gets no Material ripple. */
 export type PressFeedback = "row" | "opacity" | "scale" | "none";
 
 type PointerHandlers = Pick<PressableProps, "onHoverIn" | "onHoverOut" | "onFocus" | "onBlur">;
 
-/**
- * Pointer hover and keyboard-focus state for a custom control (iPad trackpad,
- * Mac, Android mouse, hardware keyboard). Hover never fires for touch; both are
- * ignored when `disabled`. Spread `handlers` on a Pressable; call `clearFocus`
- * from its press-in so a click or tap does not leave the keyboard ring behind.
- * `focusRingStyle(radius)` is the outline to merge into the control's style.
- */
+/** Hover never fires for touch. Call `clearFocus` on press-in so a click leaves no focus ring. */
 export function usePointerState({ disabled }: { disabled?: boolean | null } = {}) {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -67,9 +54,7 @@ export function focusRingStyle(focusRadius: number = radius.control): ViewStyle 
 
 export type PressableFeedbackProps = Omit<PressableProps, "style" | "children"> & {
   feedback?: PressFeedback;
-  /** Haptic fired on press; omit for none. */
   haptic?: HapticIntent;
-  /** Corner radius of the keyboard focus ring; match the control. */
   focusRadius?: number;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
@@ -166,8 +151,8 @@ export function PressableFeedback({
           ring,
           disabled ? { opacity: pressedTokens.disabledOpacity } : null,
           style,
-          // Highlight wins over a caller background so surface rows still react.
-          // Translucent, so a row over a wash keeps the wash instead of a opaque bar.
+          // Highlight wins over a caller background so surface rows still react; translucent, to keep a wash
+          // visible.
           feedback === "row" && (pressed || (pointerState.hovered && !pressed))
             ? {
                 backgroundColor: colors.hover,

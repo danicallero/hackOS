@@ -10,9 +10,8 @@ export interface AudienceRole {
 }
 
 /**
- * The publicly visible roles a schedule item can be addressed to (H59), for the
- * audience picker and to name `role:<id>` audiences. People without schedule
- * access get no list, so those audiences read as a generic "Roles".
+ * H59. Without schedule access there is no list, so `role:<id>` audiences read as
+ * a generic "Roles".
  */
 export function useAudienceRoles({ enabled = true }: { enabled?: boolean } = {}) {
   const resource = useServerResource(

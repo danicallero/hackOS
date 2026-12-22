@@ -55,8 +55,8 @@ function SheetContent({
   showCloseButton?: boolean
 }) {
   const focusRestore = useFocusRestore({ onOpenAutoFocus, onCloseAutoFocus })
-  // The unsaved-changes alert (#1180) is portaled outside this sheet; clicking
-  // it must not read as an outside dismissal that asks again.
+  // The unsaved-changes alert (#1180) is portaled outside this sheet; clicking it
+  // must not ask to dismiss again.
   const outsideGuard = useOutsideGuard({
     guardTarget: (target) =>
       closestMatches(
@@ -73,7 +73,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          "fixed z-overlay flex flex-col gap-4 border-border/60 bg-popover/90 shadow-overlay data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:transition-none! motion-reduce:animate-none!",
+          "fixed z-overlay flex flex-col gap-4 border-border/60 bg-popover shadow-overlay data-[state=closed]:animate-out data-[state=open]:animate-in motion-reduce:transition-none! motion-reduce:animate-none!",
           side === "right" &&
             "inset-y-0 right-0 h-dvh w-full sm:w-[min(var(--editor-width),calc(100vw-1.5rem))] border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:inset-y-3 sm:right-3 sm:h-[calc(100dvh-1.5rem)] sm:rounded-overlay sm:border",
           side === "left" &&
@@ -99,7 +99,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-1.5 p-4", className)}
+      className={cn("flex flex-col gap-2 p-4", className)}
       {...props}
     />
   )

@@ -1,14 +1,14 @@
 "use client";
 
-// H12: leave the waitlist. Idempotency key is stable per response+status so a
-// retry after a lost reply cannot withdraw twice.
+// H12: the idempotency key is stable per response and status, so a retry after a lost reply cannot
+// withdraw twice.
 
 import { useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { Translate } from "@/lib/i18n";
+import type { ActionError, MutationKey, MyResponseDetail } from "@/lib/my-applications";
 import { toast } from "@/lib/toast";
-import type { ActionError, MutationKey, MyResponseDetail } from "../lib";
 
 export function useWaitlistWithdraw({
   applicationId,

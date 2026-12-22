@@ -13,10 +13,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
-import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
+import { JourneyDock } from "@/components/journey/journey-dock";
+import { JourneyPoints, usePartHeading } from "@/components/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
@@ -75,10 +76,7 @@ function sameSettings(a: Settings, b: Settings, helperPublished = false): boolea
   });
 }
 
-/**
- * Mirrors the API's display name: given name plus the surname or its first
- * code point (`left(btrim(surname), 1)`), so astral letters stay whole.
- */
+/** Mirrors the API's `left(btrim(surname), 1)`, which keeps astral letters whole. */
 export function displayName(me: Pick<Me, "name" | "surname">, showSurname: boolean): string {
   const name = (me.name ?? "").trim();
   const surname = (me.surname ?? "").trim();
@@ -87,14 +85,9 @@ export function displayName(me: Pick<Me, "name" | "surname">, showSurname: boole
 }
 
 /**
- * Public profile opt-in and card (#934, #935), managed from My profile: what
- * the people who scan the owner's badge see.
- * Without event access the API answers 403 and the section stays hidden.
- *
- * Refreshes ride the personal stream the shell already holds (event access
- * changes), a change to the session's name or photo, and refocusing. The global `directory` topic would wake every open profile for any
- * attendee's write (docs/directory.md). The CV file saves on its own; the
- * switch that shares it is part of the form.
+ * #934, #935. Without event access the API answers 403 and the section stays hidden. The global
+ * `directory` topic would wake every open profile on any attendee's write (docs/directory.md), so
+ * refreshes ride the personal stream.
  */
 export function PublicProfileCard({
   onboarding,
@@ -111,7 +104,6 @@ export function PublicProfileCard({
   };
   /** Lets the profile's section list mark a section that holds unsaved edits. */
   onDirtyChange?: (dirty: boolean) => void;
-  /** Called after a successful save, so another mounted copy of the editor can reload. */
   onSaved?: () => void;
 } = {}) {
   const { me } = useSessionContext();
@@ -137,7 +129,6 @@ export function PublicProfileCard({
     },
   );
   const [saved, setSaved] = useState<Snapshot | null>(null);
-  // Unsaved edits; null means the form shows the stored settings.
   const [edits, setEdits] = useState<Settings | null>(null);
   // Journey only: the first screen explains and asks; the fields open once the person wants a profile.
   const [phase, setPhase] = useState<"why" | "shows" | "about">(
@@ -213,8 +204,9 @@ export function PublicProfileCard({
       );
     if (!error || (error instanceof ApiError && error.status === 403)) return null;
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadPublicProfile"))}
+      <LoadFailure
+        title={t("couldNotLoadPublicProfile")}
+        error={error}
         onRetry={() => refetch("retry")}
       />
     );
@@ -306,7 +298,7 @@ export function PublicProfileCard({
     }
   }
 
-  /** Journey only: store the edited fields as they are, hidden and unanswered. Consent stays the explicit Create. */
+  /** Consent stays the explicit Create. */
   async function saveDraft(): Promise<boolean> {
     if (!settings || !stored) return true;
     try {
@@ -373,8 +365,7 @@ export function PublicProfileCard({
           )}
           {onboarding ? (
             !editing && (
-              // The question leads the column, as on every question step; why follows the answers.
-              <div className="space-y-6">
+              <div className="space-y-(--page-section-gap)">
                 <section aria-labelledby="networking-question" className="space-y-3">
                   <h2
                     ref={partHeading}
@@ -456,7 +447,8 @@ export function PublicProfileCard({
               disabled={!fieldsOpen}
               className={cn(
                 "min-w-0 space-y-(--space-within-section) transition-opacity",
-                !onboarding && "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-10 @4xl:space-y-0",
+                !onboarding &&
+                  "@4xl:grid @4xl:grid-cols-2 @4xl:gap-x-(--page-section-gap) @4xl:space-y-0",
                 !fieldsOpen && "opacity-55",
               )}
             >

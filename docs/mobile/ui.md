@@ -1,0 +1,170 @@
+# Mobile UI building blocks
+
+Shared primitives and behaviors. Design rules: [`design-mobile.md`](../design-mobile.md).
+
+## Design system and errors
+
+Tokens (`theme/`: `colors`, `space`, `radius`, `type`, `motion`, `pressed`) and
+the primitives `AppText` and `PressableFeedback` are specified in
+[`design-mobile.md`](../design-mobile.md). Remaining screens move over to them as they are touched, guarded by `pnpm check:mobile-tokens` (H55, H59).
+All screen text sizes now use `type.*` tokens, including conditional sizes;
+bold text stops at 700 (#1165). The token guard has a zero font-size budget
+and rejects 800/900 weights. Proportional avatar initials remain geometry-derived.
+Auth headings and the shared `SCREEN_TITLE` style use the platform typeface.
+Primary row labels, names, and choices release their single-line limit at
+accessibility text sizes (#1166); secondary metadata may stay truncated.
+Readable supporting text uses `colors.secondaryLabel`; `colors.tertiaryLabel`
+is reserved for placeholders, disabled content and non-text decoration. Text
+on tinted surfaces uses the corresponding `on…Surface` foreground token.
+Fixed navigation titles and live-camera overlays retain the shared chrome cap
+and navigation labels shrink to fit.
+
+### Action and load failures
+
+Failed actions (save, send, cancel, delete, join) report through
+`showError(message | { message, onRetry? })` from `lib/error-toast.ts`; the
+`ErrorToastHost` mounted in `app/_layout.tsx`, in `SheetModal` and in
+`FormModalShell` draws it (the most recently mounted host wins, since a native
+modal covers the root one). The pill is Liquid Glass tinted `colors.destructiveGlassTint` (opaque red without glass), leaves after 5 s, or 8 s with an action,
+pauses while touched, and a tap or a swipe up (a gesture-handler pan) dismisses it. `showFailure(cause,
+message, retry)` adds Retry only for transient failures (network, timeout, 429,
+5xx; R038). A screen that fails to load keeps its inline `RequestFeedback` with
+retry; a toast is never the only record of a load failure.
+
+### Layout modules
+
+Responsive layout: `theme/layout.ts` (size-class gutters, readable widths),
+`theme/layout-screens.ts` (scanner/operator column, stat block and action
+layouts), `theme/layout-participant.ts` (`useParticipantLayout`: centered
+form/list/grid columns) and `theme/pane-width.ts` (list pane share, column
+counts, badge-beside-title rule). Pure functions, so every layout decision is
+unit-tested; screens never branch on a device model.
+Single-column lists and details stay in the readable column (960 dp expanded) and only
+a grid spans an expanded window. A form starts under a leading native title; pages with a
+centered title or none (sheets, onboarding) pass `centered` so the column centers.
+
+## Load failures, empty and filtered states
+
+Load failures render through one component (`components/status-notice.tsx`): a full-width
+capsule with a short message and a trailing action. No connection is `OfflineNotice` (gray,
+"Offline mode", Reconnect), shown once per visible screen however many requests failed and
+also used by the scanners; a real server error is `ErrorNotice` (red, Retry). The action
+swaps in place between its label, a spinner (at least 500 ms) and a red cross, and survives
+the notice remounting on a repeated failure. `RequestFeedback` and `StaleDataBanner` are
+thin wrappers over it.
+Failure states follow one rule across Help desk, Schedule and Activities: a failed
+fetch never reads as an empty list (`useCachedApi` marks rendered data stale even
+without a persisted copy; `useHelpResource` keeps the last response and shows the
+error with Retry; Activities shows offline instead of "no activities" when nothing
+is cached), and search/filter results that hide every record use `NoResultsState`
+(`components/no-results-state.tsx`, with Clear filters) instead of the empty-dataset state.
+
+## Loading
+
+Uncached reads use section skeletons, with profile-shaped
+placeholders for people. Inline operations keep their compact progress cues.
+The scanner and diary people lists accept one tap per visit and play selection
+feedback. Activity details draw their large title in the content (a native large title moved the header and back circle while the card was dragged back), with a compact title in the bar once it scrolls under. A scanner person route renders only `PersonProfileShell` (hero, avatar, name and email from the list, skeleton sections) on its first frame, so the push starts on the tap; the full screen mounts on the next frame. The scanner directory uses an iOS native underlay while a row is held. The highlight clears on release or cancellation. Profile fields
+appear as soon as the profile read resolves. Diary actions populate separately.
+
+## Long lists (H50, H63, H65, H66)
+
+Announcement management, the helpers directory and the helper inbox load 50 rows at a time as the list nears its end (`lib/use-infinite-list.ts`); refreshing re-reads every loaded row, and an API that sends no `total` is taken as the whole list. Directory search is answered by the server. The API has no role, multi-category, status, challenge or order parameters, so choosing one of those (or grouping by challenge) loads every page before filtering. Directory filter options are the roles and categories of the rows seen so far.
+
+## Filters
+
+Mobile filter triggers draw one background: standalone `FilterMenu` owns its circular glass surface; native `Stack.Toolbar.View` callers hide the shared toolbar background, while Queue Operations uses `embedded` to let its native header item own the background.
+
+Mobile list filters share `components/filter-menu` across Schedule, Activities,
+People Finder, Queue operations, scanner roles and the offline sync queue. The
+48-point circular trigger keeps the same horizontal-lines symbol, tinted blue
+when active. iOS uses SwiftUI Menu/Toggle with action dismissal disabled; Android
+uses an anchored scrollable panel that stays open between choices. Schedule kind
+and audience groups retain their AND semantics and permission gates. Within each
+role, kind or status group, selected values match by OR; All clears the group.
+
+## Switches
+
+Every on/off control uses `AppSwitch` (`components/native-ui.tsx`, also behind
+`ToggleRow`) rather than react-native's `Switch`. iOS keeps the native control;
+Android draws UIKit's switch (`components/ios-switch.tsx`): 51 x 31 capsule, white
+thumb, `success` (green) on track, `separator` off track, in both themes.
+
+## Sheets
+
+Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`components/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
+
+## Detail bar titles
+
+Detail screens with a large in-page title (challenge, company, person, activity, help request, project) share one scroll-revealed bar title: `useNameReveal`/`nameReveal` (`components/floating-title.tsx`) time it by the large NAME alone (progress 0 until the name's centre reaches the bar title's centre, 1 one name-height later), `useLargeTitleFade` fades the name out as it takes over, and `ScrollBarTitle` draws the bar title. On iOS 26 `ScrollEdge` (`components/scroll-edge.tsx`) enables the system's soft top edge only once scrolled (`active`), so nothing is blurred at rest; Android and older iOS draw `TopEdgeBlur strong` with its strength following the progress. Creator sheets keep `TopEdgeBlur firm` unchanged.
+
+The Contacts and queue help buttons share one circled question mark at the system bar's size.
+
+## First-visit tutorials (H38, #934, #935)
+
+`PagedTutorial` (`components/paged-tutorial.tsx`) is the one shell: paged steps in the onboarding's format, each with the real component as its example, `StepNavigationRow`, Skip until the last step and opacity-only motion with Reduce Motion. A step whose example has Liquid Glass sets `glass`: it slides in without fading (and does not animate with Reduce Motion), because glass never renders under a parent that fades in. My queues (`queue-tutorial.tsx`, from its help circle), the profile's eyes (`profile-visibility-tutorial.tsx`) and Contacts (`contacts-tutorial.tsx`) only supply steps. The last two open by themselves through `useFirstVisitTutorial`: once per install with the coach marks' SecureStore flags (sign-out clears them), only on the focused screen, after the onboarding journey is read and the notification question is settled. Another overlay closes the tutorial without marking it seen, so it returns on a later visit; only Skip or Done counts.
+
+## Android parity with iOS chrome
+
+Android has no `Stack.Toolbar` or glass sheets, so each iOS toolbar action has an in-page equivalent: `AndroidHeaderButton` (a labelled action that opens its choices or its confirmation in a `MenuPopover`), `CircleButton` and the `HelpPage` `trailing` slot. `MenuPopover` draws the filter menu with section headings, side-by-side `choice` rows and drill-in `submenu` rows that show the current choice beneath their label. `SheetModal` on Android rises as a whole-screen card (`fullScreen`, status bar included) or, with `resizable`, opens at about half height and snaps between that and full height from its handle strip (`SheetScrollView` expands it when its list scrolls); a card dragged down closes without springing back first. A full-screen card hands its wash to the title band through `HeaderBackdropContext`. `ActivityHero`'s mark sways like the signed-out mark.
+
+Android draws its own headers instead of the native bar on Gallery, My Projects, the People finder and project detail (H8, H18, H22-H26). The activity page draws the same floating back button, title and top band as person and company pages. Lists use `LegacyScreenHeader` (28 pt title, circular `LegacyBackButton`, filter and the same magnifier search as People); detail screens use `AndroidDetailHeader` and pad their body with `useAndroidDetailHeaderInset()`. The People finder never opens its search on arrival, from the scanner, an activity or the tab: the magnifier opens it. The read-only project view keeps its floating title outside the iOS `ScrollViewMarker`, so the marker owns exactly one scroll view, and skips `ScrollViewMarker` on Android, where it threw "[RNScreens] Failed to insert view" and showed "problem loading the project" until Reload. iOS keeps its native headers.
+
+`SheetModal` (`components/app-sheet.tsx`) draws the card below the
+status bar even when opened from another sheet, moves above the keyboard and closes when its
+header is pulled down. Every SF Symbol needs a Material alias in `components/symbol.tsx`, or the
+icon is blank on Android (`test/android-symbol-coverage.test.ts`).
+
+## Symbols
+
+`components/symbol.tsx` — drop-in `SymbolView` mapping SF Symbols to Material
+Symbols on Android. For `bell.badge` and `bell.badge.fill`, where Material Symbols
+has no badge-dot equivalent (only `notifications_active` depicting ringing waves),
+it maps to `notifications_none`/`notifications` with an overlaid accent badge dot.
+This gives Android a visible unread indicator on the Schedule header bell
+that matches iOS SF Symbol badge behavior without altering geometry. 
+
+## Dynamic Type and hit areas (#1168)
+
+Dynamic Type. `patches/react-native@0.86.3.patch` makes every root `Text`
+remount once when the system text size changes. Without it Fabric keeps frames measured at the old size and clips labels. Fixed chrome
+(tab labels, scanner counters, the Activities/Diary toolbar titles) uses
+`CHROME_MAX_FONT_SIZE_MULTIPLIER` from `theme/dynamic-type.ts` and shrinks to
+fit; all other text is uncapped. `test/dynamic-type.test.tsx` fails if the
+patch is lost in a React Native upgrade. To check a screen, change the size
+while the app runs (`xcrun simctl ui booted content_size
+accessibility-extra-extra-extra-large`), then switch tabs: a cold start at
+the large size does not exercise the re-measure path.
+
+A control whose visible shape is smaller than 44 pt
+(inline search/clear glyphs, 28–40 pt text fields and rows, compact retry
+buttons) keeps its look and reaches 44×44 through `hitSlop` — extended away
+from neighboring controls, never into them — or `minHeight`/`minWidth` when
+the layout has room. Decorative badges and the sheet grabber are exempt.
+
+## Haptics
+
+`lib/haptics.ts` — best-effort Expo Haptics feedback for custom controls and
+meaningful outcomes. Selection/light feedback is used for custom toggles,
+segmented choices, scanner capture and retry actions; success/warning/error
+feedback is reserved for confirmed mutations and scanner outcomes (H22-H26,
+H51). Native `Switch`, segmented `Picker`, Wallet controls and system menus
+keep their platform-provided feedback, and passive navigation/QR frame
+detection stays silent.
+The OS decides whether a haptic plays: iOS drops it when System Haptics is
+off and Android when touch feedback is off, so no screen reads or overrides
+the setting (#1170).
+
+**Scanner and queue mapping** (`lib/scan-haptics.ts`, routed through
+`haptic()`; mapped by `lib/scan-haptics.test.ts`):
+
+| Outcome | Haptic | Where |
+|---|---|---|
+| Code recognized and accepted | success | general scanner, activity scanner (server-confirmed), person screen (acknowledged) |
+| Stored offline, not yet confirmed | medium (light was too faint to feel) | activity scanner, person screen |
+| Already registered (repeat needs a decision) | warning | activity scanner |
+| Server rejected the scan | error | activity scanner, person screen |
+| Unknown or revoked code | error | general and activity scanner |
+| Queue entry confirmed / rejected by a sync | success / error | `useQueueTransitionHaptics` on the sync queue screen; one haptic per refresh, error wins over success, first snapshot and newly queued entries are silent |
+| Queue retry / discard | light / warning | the button itself |
+| Queue "notify team" fails | error | queue operations screen |

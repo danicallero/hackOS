@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  DragOverlay,
-  type DragStartEvent,
-} from "@dnd-kit/core";
+import { closestCenter, DndContext, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import {
   arrayMove,
   rectSortingStrategy,
@@ -24,15 +18,11 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelTone as StatTone } from "@/components/common/chart-panel";
-import { ContextualError } from "@/components/common/contextual-error";
-import {
-  DragHandle,
-  dragOverlayDropAnimation,
-  useReducedDragMotion,
-} from "@/components/common/drag-handle";
+import { DragHandle, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { KpiStrip } from "@/components/common/kpi-strip";
+import { LoadFailure } from "@/components/common/load-failure";
+import { CountFacts, KeyFacts } from "@/components/common/record-layout";
 import {
   SkeletonChartPanel,
   SkeletonKpiStrip,
@@ -40,6 +30,7 @@ import {
 } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,
@@ -50,6 +41,7 @@ import {
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
+import { showErrorToast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { ChartCard, chartEmptyReason, NoDataYet } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
@@ -70,13 +62,12 @@ interface DistributionDefinition {
   title: string;
   rows: StatsChartDatum[];
   defaultChart: StatsChartType;
-  /** City answers can be drawn on the globe. */
   allowGlobe?: boolean;
 }
 
 const STAT_TONES: StatTone[] = ["neutral", "success", "danger", "warning", "info"];
 
-// H27: sorting changes each panel's position, never its saved dimensions.
+// H27: sorting never changes a panel's saved dimensions.
 const sizePreservingRectSortingStrategy: SortingStrategy = (args) => {
   const transform = rectSortingStrategy(args);
   return transform ? { ...transform, scaleX: 1, scaleY: 1 } : null;
@@ -128,8 +119,13 @@ function writeLocalLayout(layoutKey: string, layout: StatsLayoutConfig): void {
   try {
     localStorage.setItem(`${STORAGE_KEY}:${layoutKey}`, JSON.stringify(layout));
   } catch {
-    // localStorage is an acceleration only; the account preference remains authoritative.
+    // localStorage can be blocked or full; the account preference is authoritative.
   }
+}
+
+function storedLayouts(prefs: Record<string, unknown>): Record<string, unknown> {
+  const store = prefs.applicationStatsLayouts;
+  return store && typeof store === "object" ? (store as Record<string, unknown>) : {};
 }
 
 export function BeforePanels({
@@ -149,7 +145,6 @@ export function BeforePanels({
   onRetry: () => void;
   editMode?: boolean;
 }) {
-  const reducedDragMotion = useReducedDragMotion();
   const [activePanel, setActivePanel] = useState<string | null>(null);
   const [activePanelSize, setActivePanelSize] = useState<{ width: number; height: number } | null>(
     null,
@@ -164,7 +159,7 @@ export function BeforePanels({
   const availablePanelKeysRef = useRef(availablePanelKeys);
   availablePanelKeysRef.current = availablePanelKeys;
   const rawLayouts = useRef<Record<string, unknown>>({});
-  const storedLayouts = useRef<Record<string, unknown>>({});
+  const layoutSaves = useRef(Promise.resolve());
 
   useEffect(() => {
     if (!resolvedLayoutKey || loadedLayout.current === resolvedLayoutKey) return;
@@ -177,12 +172,7 @@ export function BeforePanels({
       .get()
       .then((prefs) => {
         if (!active) return;
-        const remoteStore =
-          prefs.applicationStatsLayouts && typeof prefs.applicationStatsLayouts === "object"
-            ? (prefs.applicationStatsLayouts as Record<string, unknown>)
-            : {};
-        storedLayouts.current = remoteStore;
-        const remote = remoteStore[resolvedLayoutKey] ?? prefs.applicationStatsPanels;
+        const remote = storedLayouts(prefs)[resolvedLayoutKey] ?? prefs.applicationStatsPanels;
         if (remote) {
           rawLayouts.current[resolvedLayoutKey] = remote;
           const next = sanitizeStatsLayout(remote, availablePanelKeysRef.current);
@@ -191,7 +181,7 @@ export function BeforePanels({
         }
       })
       .catch(() => {
-        // The local copy keeps the dashboard usable while offline.
+        // Offline: the local layout already applied stays.
       });
     return () => {
       active = false;
@@ -225,12 +215,20 @@ export function BeforePanels({
       if (!resolvedLayoutKey) return;
       rawLayouts.current[resolvedLayoutKey] = next;
       writeLocalLayout(resolvedLayoutKey, next);
-      const nextStore = { ...storedLayouts.current, [resolvedLayoutKey]: next };
-      storedLayouts.current = nextStore;
-      // Layout is also kept locally above; the account sync is best-effort.
-      void uiPrefsApi.set("applicationStatsLayouts", nextStore).catch(() => {});
+      // The preference holds every form's layout, so merge into a fresh read.
+      layoutSaves.current = layoutSaves.current
+        .then(async () => {
+          const prefs = await uiPrefsApi.get();
+          await uiPrefsApi.set("applicationStatsLayouts", {
+            ...storedLayouts(prefs),
+            [resolvedLayoutKey]: next,
+          });
+        })
+        .catch((err) => {
+          showErrorToast(err, t("couldNotSavePreference"));
+        });
     },
-    [resolvedLayoutKey],
+    [resolvedLayoutKey, t],
   );
 
   const togglePanel = (panelKey: string) => {
@@ -248,7 +246,6 @@ export function BeforePanels({
     () => new Map(definitions.map((definition) => [definition.key, definition])),
     [definitions],
   );
-  // The overview is the KPI band above the grid, never a panel in it.
   const gridKeys = effectiveLayout.order.filter(
     (key) => key !== "overview" && availablePanelKeys.includes(key),
   );
@@ -261,11 +258,8 @@ export function BeforePanels({
         null
     );
   };
-  // Outside edit mode a panel without data has no box; NoDataYet names it after the grid.
   const renderedKeys = editMode ? gridKeys : visibleKeys.filter((key) => !isEmptyPanel(key));
-  const emptyTitles = editMode
-    ? []
-    : visibleKeys.filter(isEmptyPanel).map((key) => panelTitle(key, labels, t));
+  const hasEmptyPanels = !editMode && visibleKeys.some(isEmptyPanel);
 
   const sensors = useSortableSensors();
 
@@ -328,7 +322,7 @@ export function BeforePanels({
   };
 
   return (
-    <div className="@container space-y-5">
+    <div className="@container space-y-(--page-section-gap)">
       <FunnelKpis stats={stats} loading={loading} error={error} onRetry={onRetry} />
       {editMode && (
         <div className="bg-muted/30 flex flex-wrap items-center justify-between gap-3 rounded-surface border p-3">
@@ -378,7 +372,7 @@ export function BeforePanels({
             ))}
           </div>
         </SortableContext>
-        <DragOverlay dropAnimation={reducedDragMotion ? null : dragOverlayDropAnimation}>
+        <SortableOverlay>
           {activePanel && (
             <div
               inert
@@ -389,9 +383,9 @@ export function BeforePanels({
               {renderPanel(activePanel)}
             </div>
           )}
-        </DragOverlay>
+        </SortableOverlay>
       </DndContext>
-      <NoDataYet titles={emptyTitles} />
+      {hasEmptyPanels && <NoDataYet />}
     </div>
   );
 }
@@ -430,7 +424,7 @@ function SortablePanel({
     <div
       ref={setNodeRef}
       data-drop-placeholder={isDragging || undefined}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         "relative flex min-w-0 flex-col motion-reduce:transition-none!",
         width === 2 && "@3xl:col-span-2",
@@ -667,10 +661,7 @@ function statisticsBucketLabel(
   return value;
 }
 
-/**
- * H27: the funnel as the one KPI band, with the rarer outcomes and the
- * confirmation pace in a quiet line under it. Nothing here repeats elsewhere.
- */
+/** H27 */
 function FunnelKpis({
   stats,
   loading,
@@ -691,10 +682,10 @@ function FunnelKpis({
     );
   if (!stats)
     return error ? (
-      <ContextualError message={error} onRetry={onRetry} />
+      <LoadFailure title={t("couldNotLoadStatistics")} error={error} onRetry={onRetry} />
     ) : (
       <EmptyState
-        art="list"
+        art="chart"
         title={t("noApplicationStatistics")}
         action={
           <Button variant="outline" onClick={onRetry}>
@@ -708,10 +699,7 @@ function FunnelKpis({
   const rate = overview?.confirmation_rate;
   const averageHours =
     overview?.average_confirmation_time_hours ?? stats.time_to_confirm_hours?.avg ?? null;
-  const secondary = [
-    `${t("funnelRejected")} ${f.rejectedTotal}`,
-    `${t("funnelDroppedOut")} ${f.declined + f.leftWaitlist + f.expired}`,
-    `${t("waitlist")} ${f.waitlist}`,
+  const details = [
     rate != null ? `${t("confirmationRate")} ${Math.round(rate * 100)}%` : null,
     averageHours != null
       ? `${t("averageConfirmationTime")} ${t("hoursShort", { value: Math.round(averageHours) })}`
@@ -747,7 +735,20 @@ function FunnelKpis({
           },
         ]}
       />
-      <p className="text-muted-foreground text-sm">{secondary.join(", ")}</p>
+      <CountFacts
+        items={[
+          { label: t("funnelRejected"), count: f.rejectedTotal },
+          { label: t("funnelDroppedOut"), count: f.declined + f.leftWaitlist + f.expired },
+          { label: t("waitlist"), count: f.waitlist },
+        ]}
+      />
+      {details.length > 0 && (
+        <KeyFacts>
+          {details.map((detail) => (
+            <span key={detail}>{detail}</span>
+          ))}
+        </KeyFacts>
+      )}
     </div>
   );
 }

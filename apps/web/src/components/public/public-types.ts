@@ -1,6 +1,6 @@
 export type { PublicEvent } from "@/lib/types";
 
-/** GET /api/public/sponsors item. Keyed by `enterpriseId` — the feed has no `id`. */
+/** Keyed by `enterpriseId`: the feed has no `id`. */
 export interface PublicSponsor {
   enterpriseId: number;
   name: string;
@@ -41,8 +41,7 @@ export interface PublicAnnouncement {
 export interface PublicApplicationForm {
   id: number;
   name: string;
-  /** H8: name of the form's highest-position granted role, or null
-   *  if it grants none — replaces the retired static `type` field. */
+  /** H8: from the form's highest-position granted role; null if it grants none. */
   granted_role_name: string | null;
   description: string | null;
   close_at: string | null;
