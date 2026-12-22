@@ -139,7 +139,14 @@ export function PageHeader({
           >
             {/* docs/ui-standard.md §3: no page spends a row on the way back. */}
             {/* One group, so a long title wraps beside the arrow instead of dropping under it. */}
-            <div className="flex min-w-0 items-start gap-(--space-related)">
+            <div
+              className={cn(
+                "flex min-w-0 gap-(--space-related)",
+                context && !leading
+                  ? "items-start *:min-h-control *:content-center"
+                  : "items-center",
+              )}
+            >
               {!leading && context}
               {count !== undefined ? (
                 <div className="heading-pair">
