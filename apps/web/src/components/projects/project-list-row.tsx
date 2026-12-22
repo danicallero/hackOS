@@ -62,7 +62,7 @@ export function ProjectListRow({
         <div className="flex min-w-0 items-center justify-between gap-3">
           <span className="truncate type-row-title">{project.name}</span>
           <StatusBadge className="shrink-0" tone={submitted ? "success" : "neutral"}>
-            {t(submitted ? "dataStatusSubmitted" : "dataStatusDraft")}
+            {t(submitted ? "projectShipped" : "dataStatusDraft")}
           </StatusBadge>
         </div>
         {summary && (

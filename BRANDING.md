@@ -14,7 +14,7 @@ event's deployment must replace them with its own before going live.
 | What | Where |
 |---|---|
 | Palette, typefaces | `apps/web/src/styles/theme.css`, `apps/web/public/fonts` |
-| Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, mobile splash/icon assets |
+| Hexagon mark and wordmark | `apps/web/public/icons/brand-mark.svg`, `apps/web/src/components/common/brand.tsx`, the flag of the `ship` drawing in `packages/shared/src/mascot-art.ts`, mobile splash/icon assets |
 | Auth and error illustration | `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand`, `apps/web/public/errors` |
 | Mascot drawings of empty states and the auth footer (web only) | `packages/shared/src/mascot-art.ts` (`EMILIA_ART`, `EMILIA_STANDING`), chosen in `apps/web/src/lib/brand-artwork.ts` |
 | Event lockup in the onboarding header | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts`, `apps/web/public/brand/hackudc-lockup.svg` |

@@ -10,17 +10,17 @@ import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
-import { type MessageKey, useLocale } from "@/lib/i18n";
-import { matchesSearch } from "@/lib/search-text";
-import { cn } from "@/lib/utils";
-import { entryName } from "./doc-kit";
-import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
 import {
   DEFAULT_ENTRY,
   DESIGN_SYSTEM_ENTRIES,
   DESIGN_SYSTEM_GROUPS,
   type DesignSystemEntry,
-} from "./registry";
+} from "@/lib/design-system-registry";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { matchesSearch } from "@/lib/search-text";
+import { cn } from "@/lib/utils";
+import { entryName } from "./doc-kit";
+import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
 import { designSystemHref } from "./samples";
 
 /** Specimens use synthetic data; nothing here reads or changes application data. */

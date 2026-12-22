@@ -5,6 +5,7 @@ import { Command as CommandPrimitive, defaultFilter } from "cmdk"
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 
 import { useLocale } from "@/lib/i18n"
+import { optionRow } from "@/components/ui/option-row"
 import { cn } from "@/lib/utils"
 import { normalizeSearchText } from "@/lib/search-text"
 import {
@@ -151,7 +152,8 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "relative flex min-h-control cursor-default items-center gap-2 rounded-control px-2 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        optionRow,
+        "data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-foreground [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}

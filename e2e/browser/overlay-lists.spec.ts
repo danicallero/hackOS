@@ -52,3 +52,25 @@ for (const size of [
     await expect(dialog.getByRole("combobox").first()).toContainText("Company 8");
   });
 }
+
+test("a long value in a select ends in an ellipsis and a short one starts at the left edge", async ({
+  page,
+}) => {
+  await page.goto("/design-system?view=select");
+  const value = (text: string) =>
+    page.getByRole("combobox").filter({ hasText: text }).locator("[data-slot=select-value]");
+  const long = value("A value long enough").first();
+  await expect(long).toBeVisible();
+  expect(
+    await long.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return {
+        cut: node.scrollWidth > node.clientWidth,
+        overflow: style.textOverflow,
+        // A flex container clips its text without the ellipsis.
+        flex: style.display.includes("flex"),
+      };
+    }),
+  ).toEqual({ cut: true, overflow: "ellipsis", flex: false });
+  await expect(value("Mentor").first()).toHaveCSS("text-align", "left");
+});

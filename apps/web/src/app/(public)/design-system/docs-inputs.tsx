@@ -1129,7 +1129,16 @@ export const FORM_ROWS_DOC: ComponentDoc = {
       },
     },
   ],
-  related: ["input", "switch", "form", "label", "checkbox", "radio-group", "field-error"],
+  related: [
+    "input",
+    "switch",
+    "form",
+    "label",
+    "checkbox",
+    "radio-group",
+    "field-error",
+    "form-columns",
+  ],
 };
 
 function FormDemo() {

@@ -47,12 +47,10 @@ instead — a flat `<Select>` over dozens/hundreds of rows is unusable.
 
 ## Selects inside overlays
 
-Select menus in dialogs, confirmations and side panels use item alignment, as on
-pages, so a long list may cover its trigger to fit the window. Those panels are
-centered or docked with insets, never a resting `transform`, because item
-alignment positions in window coordinates. Inside a popover or menu, whose
-content is translated, a Select stays trigger-anchored (popper). Explicit
-positioning choices remain supported.
+Select menus open below their field, or above when there is no room, on pages and
+inside dialogs, confirmations, side panels and popovers alike. Those panels are
+centered or docked with insets, never a resting `transform`, so the list is
+positioned against the window.
 
 Directory pickers for degrees and universities keep long selected names within the
 field width; option names wrap inside a scrollable list. Confirmation dialogs,

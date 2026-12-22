@@ -253,6 +253,13 @@ test("submitted participants are frozen until they withdraw, then edit and submi
   await expect.poll(() => responses.name).toBe("Changes after withdrawing.");
   await page.getByRole("button", { name: "Submit project", exact: true }).click();
   await expect.poll(() => submissions).toBe(2);
+  const celebration = page.getByRole("status").filter({ hasText: "Project shipped" });
+  await expect(celebration).toBeVisible();
+  await expect(celebration).toHaveCSS("opacity", "1");
+  await page.screenshot({
+    path: `artifacts/project-workspace/just-submitted-${info.project.name}.png`,
+  });
+  await expect(celebration).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Withdraw submission to edit", exact: true }),
   ).toBeVisible();
@@ -336,4 +343,80 @@ test("a review reader chooses the challenge from the project record", async ({ p
   );
   await expect(page.getByRole("menuitem", { name: "Another project" })).toHaveCount(0);
   await page.screenshot({ path: ".screenshots/project-reviews.png" });
+});
+
+for (const [status, label, part] of [
+  ["draft", "Draft", ".blocks-roof"],
+  ["submitted", "Shipped", ".ship"],
+] as const)
+  test(`the ${status} drawing plays once, then only under the mouse (H20)`, async ({ page }) => {
+    await openMyProject(
+      page,
+      () => ({ submissionStatus: status, canEdit: false }),
+      () => undefined,
+    );
+    const state = page.locator("[data-slot=project-status]");
+    const running = () =>
+      state.evaluate(
+        (node, selector) =>
+          node
+            .querySelector(selector)
+            ?.getAnimations()
+            .filter((a) => a.playState === "running").length,
+        part,
+      );
+    await expect(state).toContainText(label);
+    await page.mouse.move(0, 0);
+    await expect.poll(running, { timeout: 8000 }).toBe(0);
+    await state.hover();
+    await expect.poll(running).toBeGreaterThan(0);
+    await page.waitForTimeout(4500);
+    expect(await running()).toBeGreaterThan(0);
+    await page.mouse.move(0, 0);
+    await expect.poll(running).toBe(0);
+  });
+
+test("the team reads its place, wait and room, and a call leads the page (H29, H38)", async ({
+  page,
+}) => {
+  const room = { id: 1, name: "Lab 2.1", location: "First floor" };
+  const entry = { repoId: 10, repoName: "Neural Beans", rooms: [room] };
+  let turns = [
+    {
+      ...entry,
+      entryId: 1,
+      challengeTitle: "Best hack",
+      status: "waiting",
+      position: 3,
+      etaMinutes: 25,
+      room: null as typeof room | null,
+    },
+  ];
+  await openMyProject(
+    page,
+    () => ({ submissionStatus: "submitted", canEdit: false, isMember: true }),
+    () => undefined,
+  );
+  await page.route("**/api/queue/me", (route) => route.fulfill({ json: turns }));
+  await page.reload();
+  const queue = page.getByRole("region", { name: "My queue" });
+  await expect(queue).toContainText("3 Position");
+  await expect(queue).toContainText("Est. wait ~25 min");
+  await expect(queue).toContainText("Presents in Lab 2.1");
+  const lead = page.locator("[data-slot=queue-lead]");
+  await expect(lead).toContainText("No need to wait by the door.");
+  await expect(lead).not.toHaveRole("alert");
+  await expect(page.locator("[data-slot=project-status]")).toHaveCount(0);
+
+  turns = [{ ...turns[0], status: "called", position: 0, etaMinutes: 0, room }];
+  await page.reload();
+  const call = page.getByRole("alert").filter({ hasText: "Go to the door" });
+  await expect(call).toContainText("Lab 2.1");
+  await expect(call).toContainText("Wait outside. Do not enter yet.");
+  await expect(queue).toHaveCount(0);
+
+  turns = [{ ...turns[0], status: "completed", position: 0, room: null }];
+  await page.reload();
+  await expect(lead).toContainText("Presented");
+  await expect(queue).toContainText("Best hack");
 });

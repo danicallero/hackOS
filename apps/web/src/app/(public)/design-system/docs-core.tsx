@@ -951,7 +951,7 @@ export const CONTEXTUAL_SAVE_BAR_DOC: ComponentDoc = {
     requiredProp("onDiscard", "() => void", "dsPropSaveBarDiscard"),
   ],
   guidelines: [{ do: { text: "dsDocSaveBarDo1" }, dont: { text: "dsDocSaveBarDont1" } }],
-  related: ["form-actions", "save-status", "annotated-section"],
+  related: ["form-actions", "draft-submit-bar", "save-status", "annotated-section"],
 };
 
 const SETTINGS = ["eventTitle", "venueSectionTitle"] as const;

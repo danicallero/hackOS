@@ -58,7 +58,7 @@ product palette. Don't regenerate the library to change an edition.
 | Red `#bf2100` | `--brand-red` | Errors and destructive actions; lighter derived destructive color on ink |
 | Yellow `#f5dc8f` | `--brand-yellow` | Warning marker/wash, paired with normal foreground text |
 | Inter | `--brand-sans` | Body, labels, navigation and dense data; loaded by `next/font` in the root layout |
-| Arvo | `--brand-display` | The `h1` (`type-page-title`), full-page state titles, the onboarding stage title, the landing's headings, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
+| Arvo | `--brand-display` | The `h1` (`type-page-title`), full-page state titles, the onboarding stage title, the landing's headings, the state under a project's drawing, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
 
 The edition follows the **system appearance** for new visitors; `next-themes`
 keeps an existing preference. Dark mode uses a near-black canvas and charcoal
@@ -628,8 +628,9 @@ scroll because the dialog is short.
   list by hand (`absolute` + `z-50`).
 - Every trigger that opens a list of options (`Select`, `MultiSelect`,
   `EntityCombobox`, `UserPicker` and the other pickers) draws the same field: input
-  border and shadow, `h-control`, 12 px inset and one down caret
-  (`selectChevron`/`pickerTrigger` in `components/ui/field-styles.ts`). A field
+  border and shadow, `h-control`, 12 px inset and one down caret. It is a
+  `SelectTrigger` or a `FieldTrigger` (`components/ui/field-trigger.tsx`), never
+  a `Button`: a field has no hover fill and does not shrink when pressed. A field
   wrapping a `Select` uses `grid content-start gap-2` (as `FormItem` does), not
   `space-y-*`, which adds a gap after the trigger for Radix's hidden native select.
 - The overlay only provides the focus and scroll-lock scope (the portal
@@ -638,9 +639,13 @@ scroll because the dialog is short.
   does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
   `left`/`right`), never a resting `transform`: a transform makes the panel the
   containing block of its lists.
-- A `Select` in a dialog, confirmation or side panel uses item alignment, so a
-  list that fits neither above nor below its trigger covers the trigger and
-  still fits the window. In a popover or menu it is trigger-anchored.
+- Every floating list opens 4 px below its field, at least as wide as it, or
+  above when there is no room below. It never covers the field.
+- Lists, menus and popovers share one surface and motion (`floatingLayer` in
+  `components/ui/surface.tsx`): a fade with a 4 px slide, no zoom.
+- Options share one row (`components/ui/option-row.tsx`). A single choice marks
+  the current option with a check at the end; a multiple choice puts a box
+  before every option.
 - A list is capped by the window (Radix's `available-height` and
   `available-width`), and long option names wrap.
 - A value that reads as plain text until it is opened (`PropertyList`) has no
@@ -770,9 +775,9 @@ The `EmptyState` and `PageState` contract is in
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
   column or panel that holds it, smaller inside sections and overlays. Every
-  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy` and `challenges` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
+  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy`, `party`, `gift`, `sad`, `goodbye`, `ship`, `blocks`, `queue`, the six `queueWaiting` to `queueDone` steps of a judging turn (H38) and `challenges` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
-  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Empty-state art foundation. Pick the
+  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Illustrations foundation. Pick the
   closest existing kind before drawing a new one; `search` is for a list emptied
   by a search or filters, `done` for having nothing left to do, `clock` for something that has not
   started or is waiting, `scanQr`/`scanNfc` for missing scans or tags, `shield` for roles and permissions, `challenges` for no challenges yet (`trophy` is for winners), and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
@@ -781,6 +786,14 @@ The `EmptyState` and `PageState` contract is in
   dashed outline. A section that is empty under its own heading (Home:
   challenges, sponsors) uses the small size, centred like the rest: never
   a drawing or a line of text at the left edge.
+- `OutcomePanel` (`components/common/outcome-panel.tsx`) tells applicants how their place turned
+  out, with one drawing each: `gift` for a place offered, `party` for one confirmed (H15), `queue`
+  for the waitlist, `sad` for a rejection (H14), `goodbye` for a place they gave up, `inbox` for a
+  draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The party
+  blower unrolls twice and rests; with reduced motion it is still.
+- `Celebration` (`components/common/celebration.tsx`) covers the screen for under four seconds
+  right after a milestone, then fades out: `ship` for an application (H12) or a project (H20) just submitted, `party` (the default) for a place just confirmed (H15), before the onboarding opens. A click or key skips it,
+  and reloading never brings it back. With reduced motion it only fades.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle
   above it. Circles are for avatars, initials, presence dots and timeline markers.
@@ -1037,7 +1050,8 @@ open-licensed: see `BRANDING.md` for what a fork must replace.
 A shared link previews where it goes (`/og`, 1200×630): the event lockup at the
 top left, the destination as one large headline, and at most one fact (a form's
 deadline, a challenge's sponsor, otherwise the event dates; the event's own card
-leads with the dates and adds the venue). A light oversized mark enters from the
+leads with the dates and adds the venue; a design-system link names the section it
+opens, and `/design-system` alone lists them). A light oversized mark enters from the
 right at the card's full height, so its top and bottom strokes run along the
 edges and are never cut, until half of its lighthouse shows. The card stays
 readable at 500 px wide, with no description paragraph, feature list or domain.

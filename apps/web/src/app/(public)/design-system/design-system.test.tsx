@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { DESIGN_SYSTEM_ENTRIES } from "./registry";
+import { DESIGN_SYSTEM_ENTRIES } from "@/lib/design-system-registry";
 
 vi.mock("@/components/common/stats-chart", () => ({ StatsChart: () => null }));
 

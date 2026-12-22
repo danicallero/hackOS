@@ -12,8 +12,9 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
-import { attachedList } from "@/components/ui/surface";
+import { selectChevron } from "@/components/ui/field-styles";
+import { FieldTrigger } from "@/components/ui/field-trigger";
+import { attachedList, floatingLayer } from "@/components/ui/surface";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,7 @@ const OverlayContext = createContext(false);
 export function ComboboxItem({
   selected,
   children,
+  className,
   onPointerDown,
   ...props
 }: React.ComponentProps<typeof CommandItem> & { selected: boolean }) {
@@ -50,6 +52,7 @@ export function ComboboxItem({
   return (
     <CommandItem
       {...props}
+      className={cn("pr-8", className)}
       // Inside a modal, a pointer selection must not move focus out of the combobox: Safari reads
       // that as an outside interaction and dismisses the list before cmdk emits the selection.
       onPointerDown={(event) => {
@@ -57,11 +60,8 @@ export function ComboboxItem({
         if (inOverlay) event.preventDefault();
       }}
     >
-      <CheckIcon
-        aria-hidden="true"
-        className={cn("size-4", selected ? "opacity-100" : "opacity-0")}
-      />
       {children}
+      {selected && <CheckIcon aria-hidden="true" className="absolute right-2 size-4" />}
     </CommandItem>
   );
 }
@@ -174,12 +174,7 @@ export function ComboboxShell({
         renderTrigger(triggerProps)
       ) : (
         <PopoverPrimitive.Trigger asChild>
-          <Button
-            {...triggerProps}
-            type="button"
-            variant="outline"
-            className={cn(pickerTrigger, className)}
-          >
+          <FieldTrigger {...triggerProps} className={className}>
             <span
               className={cn("flex-1 truncate text-left", label == null && "text-muted-foreground")}
             >
@@ -193,7 +188,7 @@ export function ComboboxShell({
             ) : (
               caret
             )}
-          </Button>
+          </FieldTrigger>
         </PopoverPrimitive.Trigger>
       )}
       <PopoverPrimitive.Portal {...portalProps}>
@@ -202,8 +197,10 @@ export function ComboboxShell({
           sideOffset={attached ? 0 : 4}
           collisionPadding={8}
           id={listboxId}
+          data-slot="combobox-content"
           className={cn(
-            "pointer-events-auto bg-popover text-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden",
+            floatingLayer,
+            "flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col",
             attached && [attachedList, "[--attached-head:var(--radix-popover-trigger-height)]"],
           )}
         >

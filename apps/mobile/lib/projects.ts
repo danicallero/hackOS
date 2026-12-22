@@ -1,5 +1,6 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
 import type { LocalizedRoom } from "@hackos/shared/localized-text";
+import { formatEtaMinutes } from "@hackos/shared/queue-ladder";
 import { apiFetch } from "./api";
 import type { Lang, MessageKey } from "./i18n";
 
@@ -208,28 +209,6 @@ export function projectStateOf(project: Pick<NativeProject, "submissionStatus" |
   return project.submissionStatus === "submitted"
     ? { key: "projectSubmitted", shortKey: "projectShortSent", tone: "success" }
     : { key: "projectDraft", shortKey: "projectShortDraft", tone: "warning" };
-}
-
-/** Past this the estimate is not worth its precision: "~+3 h". */
-export const MAX_ETA_MINUTES = 180;
-
-/** The one wait-time format of every queue surface: ~10 min, ~1 h 20 min, ~+3 h. */
-export function formatEtaMinutes(
-  minutes: number | null,
-  t: (
-    key: "queueAnyMoment" | "queueEtaMinutes" | "queueEtaHours" | "queueEtaHoursMinutes",
-    vars?: Record<string, string>,
-  ) => string,
-) {
-  if (minutes == null) return null;
-  if (minutes <= 0) return t("queueAnyMoment");
-  if (minutes < 60) return t("queueEtaMinutes", { minutes: String(minutes) });
-  if (minutes > MAX_ETA_MINUTES) return t("queueEtaHours", { hours: "+3" });
-  const hours = Math.floor(minutes / 60);
-  const remainder = minutes % 60;
-  return remainder
-    ? t("queueEtaHoursMinutes", { hours: String(hours), minutes: String(remainder) })
-    : t("queueEtaHours", { hours: String(hours) });
 }
 
 export interface GalleryPage {

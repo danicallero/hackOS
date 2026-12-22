@@ -242,7 +242,7 @@ its answer appears beside the repository and demo links as an action in the judg
 ## One participant project workspace
 
 Participants open one record in reading mode and use **Edit project** to edit the
-same questions in the same two-column workspace. Empty new drafts start in editing
+same questions. Empty new drafts start in editing
 mode. **View project** saves pending answers before returning to the shared reading
 presentation. Team and challenge actions are available while editing. The gallery
 uses the same `ProjectAnswers` renderer, and an active member's edit action opens
@@ -267,7 +267,7 @@ independently of the ability to create projects.
 ## Unified inspection and administration (H18–H21)
 
 Gallery, a participant's own record and staff inspection use `ProjectOverview`
-for authored answers, team, challenges and queue state. Its header shows the first image as a mark (or an event-colored fallback) and uses the same ambient backdrop as company records. Rich property labels stack above values so queue details remain legible. A record title is the page
+for authored answers, team, challenges and queue state. Its header shows the first image as a mark (or an event-colored fallback) and uses the same ambient backdrop as company records. A record title is the page
 heading; the shared navigation links My projects, Gallery and Manage projects
 according to access. Staff records open in reading mode, including drafts; editing
 is an explicit action. A new empty participant draft still starts in the editor.
@@ -319,15 +319,29 @@ to the submitted projection.
 
 ## Project surfaces
 
-Creation, editing and reading share a bounded desktop layout: the organizer's
-configured fields occupy the left column, while team and challenge blocks stay
-stacked in the right column. On narrow screens the same reading order stacks
-vertically. Authored sections retain their configured order and descriptions;
-unanswered optional fields produce no invented content or empty cards. Team and
-challenge controls use open sections, and the editor's persistent save/submit
-row follows both columns.
+Editing is one column (`FormColumns`, shared with the application form): name, the
+organizer's sections, team, then challenges. On desktop an index beside it marks
+what each section still needs; `DraftSubmitBar` keeps save and submit in view.
 
-Staff creation uses the same two-column grouping in an expanded side panel.
+Reading opens with the photos, then the answers by section: a list answer reads
+as chips and a video as its player. The side column (first on a phone) holds the
+project's state, team, challenges and links; an answer that
+is only a link appears there and not among the answers. Authored sections keep their
+configured order and descriptions; unanswered optional fields show nothing.
+
+`ProjectStatus` shows the state to the team and staff: the mascot building for a
+draft, with the required answers done, or sailing for a shipped project, with the
+date. The drawing plays once on load and for as long as a mouse stays on it.
+
+`MyQueue` (H38) shows the team its turns from `GET /api/queue/me`, live, with the same
+steps and words as the app (`@hackos/shared/queue-ladder`). The most urgent turn takes
+the place of the project's state, with a drawing per step (`queueWaiting` to `queueDone`
+in `EmptyArt`, animated like the project's own) and what to do; once the team is called, the room is the headline.
+Below it, "My queue" lists each queue with its position, estimated wait and possible
+rooms. Home lists the same waiting queues under "For you". Staff and judges read the
+queue place next to each challenge instead (`PresentationStatus`), without an estimate.
+
+Staff creation groups fields and team in two columns in an expanded side panel.
 Both creation panels have an explicit cancel action and keep closing disabled
 during creation. The management table keeps the content canvas and
 shows the same draft/submitted states as project records. Gallery cards link
@@ -335,8 +349,8 @@ the project name, show actual cover images and team names, and disclose the
 complete challenge list only when it exceeds the visible preview.
 
 The project record's top is the T2 record header (`ProjectRecordHeader` in
-`components/projects/project-overview.tsx`, H18): the way back, the name and one
-state on the title row, over `HeroBackdrop`: the first gallery image blurred,
+`components/projects/project-overview.tsx`, H18): the way back and the name
+on the title row, over `HeroBackdrop`: the first gallery image blurred,
 else the blue wash. Person and company pages use the same anatomy with the
 photo or logo (`components/common/hero-backdrop.tsx`).
 

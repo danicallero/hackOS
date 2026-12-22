@@ -22,7 +22,7 @@ source of truth for database state.
   policy and never share the BullMQ connections (#535).
 
 **Where workers run** (`config.ts:workersInline`):
-- **dev / test** (`NODE_ENV !== production`, or `WORKERS_INLINE=1`): inline in
+- **dev / test** (`NODE_ENV !== production`, or `WORKERS_INLINE=true`): inline in
   the API process.
 - **production**: a dedicated entrypoint `apps/api/src/worker.ts`
   (`node dist/src/worker.js`) in its own container — no HTTP listener — so heavy
@@ -73,7 +73,7 @@ best-effort and rely on that source record or a later domain sync.
 | `logistics.wallet-sync` | `wallet/wallet-sync.ts` | sends Apple push updates, refreshes Google event classes, or expires Google objects; completes fan-out before surfacing failures, with five attempts and exponential backoff starting at 5 s |
 | `queue-participant-invalidations` | `queue/notify.ts` | debounced H38 read-model refresh fan-out by current queue group; topology changes carry old/new memberships and called/pre-call notifications remain immediate |
 
-Each tick function is **exported** (e.g. `dispatchOutboxOnce`, `pumpTick`,
+Each tick function is **exported** (e.g. `drainOutboxOnce`, `pumpTick`,
 `expireDueConfirmations`) so tests invoke it directly instead of waiting on
 BullMQ timing.
 
@@ -85,14 +85,13 @@ delivered.
 ```
 API request (sync)                          worker tick (async, every 5s)
 ────────────────                            ──────────────────────────────
-enqueueAuthEmail()/notify()                 dispatchOutboxOnce():
-  INSERT notification_outbox                  SELECT ... WHERE status='queued'
-    (status='queued',                           AND next_attempt_at<=now()
-     next_attempt_at=now(),                      FOR UPDATE SKIP LOCKED
-     payload={template,vars,                   for each row:
-             recipient?,language?})             render + send via channel adapter
-  COMMIT  ── returns to caller                   success -> status='sent'
-                                                  failure -> retry/park (below)
+enqueueAuthEmail()/notify()                 drainOutboxOnce(), for each row:
+  INSERT notification_outbox                  tx 1: claim a due row FOR UPDATE
+    (status='queued',                           SKIP LOCKED, render it, lease it
+     next_attempt_at=now(),                     (next_attempt_at = now() + 5 min)
+     payload={template,vars,                  no tx: send via channel adapter
+             recipient?,language?})           tx 2: success -> status='sent'
+  COMMIT  ── returns to caller                      failure -> retry/park (below)
 ```
 
 `payload.recipient` overrides `users.email` in the email adapter
@@ -142,10 +141,19 @@ the dead-letter queue.
 - The claim query uses **`FOR UPDATE SKIP LOCKED`**, so even if multiple API/
   worker instances tick at once, a row locked by one drain is invisible to the
   others — no double-send, safe horizontal scaling.
+- **The provider is contacted with no transaction open** (#1817). A slow relay
+  would otherwise outlast `DB_IDLE_IN_TRANSACTION_TIMEOUT_MS` and Postgres would
+  end the connection. While a send runs, the row is protected by its lease:
+  `next_attempt_at` is five minutes ahead, so no other drain claims it. If the
+  worker dies mid-send, the row is sent again when the lease ends. A failure
+  reported after the lease ended is ignored.
+- Rows of an account being removed are not claimed; the removal deletes them (H54).
+- A Postgres connection lost mid-job fails that job and is discarded from the
+  pool; the process stays up (`src/db/pool.ts`).
 - Each tick claims up to `NOTIFICATION_OUTBOX_BATCH_SIZE` rows (default `100`,
-  see `docs/env-vars.md`), but claims, dispatches, and commits **one row per
-  transaction** (`claimAndDispatchOne` in `dispatcher.ts`) rather than
-  batching the whole tick into one transaction. That bounds the
+  see `docs/env-vars.md`), but claims, dispatches, and commits **one row at a
+  time** (`claimAndDispatchOne` in `dispatcher.ts`) rather than
+  batching the whole tick. That bounds the
   duplicate-send window on a mid-tick crash to at most the single row that
   was in flight, independent of batch size — see
   `docs/big-event-readiness.md` for why that makes 100 safe as a permanent

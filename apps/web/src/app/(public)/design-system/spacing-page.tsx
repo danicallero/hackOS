@@ -63,6 +63,7 @@ const PAGE_WIDTHS: readonly TokenUse[] = [
     use: "dsUsePageReading",
   },
   { token: "--page-width-record", utility: "RecordLayout", use: "dsUsePageRecord" },
+  { token: "--page-width-form", utility: "FormColumns", use: "dsUsePageForm" },
 ];
 const EDITOR_WIDTHS: readonly TokenUse[] = [
   { token: "--editor-width", utility: 'size="default"', use: "dsUseEditorDefault" },

@@ -125,8 +125,9 @@ Two background workers do the actual work:
 - `notifications-outbox` (`dispatcher.ts`, every 5s) drains queued/due
   outbox rows with `FOR UPDATE SKIP LOCKED`, dispatches per channel
   (`channels/{email,in-app,push}.ts`), and retries with exponential backoff.
-  The recipient row is share-locked during the send, so new notices for them can
-  still be enqueued. A `queue` push or email whose turn has moved on is marked
+  The row is leased for five minutes and sent with no transaction open
+  ([background workers](background-workers.md#queue-structure-retries-concurrency--the-dead-letter-model)),
+  so a slow provider blocks neither new notices for that person nor the database. A `queue` push or email whose turn has moved on is marked
   `superseded`; an email or push with an unknown template and no subject/body,
   or an address the relay rejects with 5xx, is parked as `failed` at once.
 - `announcements-publisher` (`announcements-publisher.ts`, every 15s) polls

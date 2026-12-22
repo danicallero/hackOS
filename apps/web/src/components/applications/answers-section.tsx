@@ -1,6 +1,6 @@
 "use client";
 
-import { sponsorShareKey } from "@hackos/shared/applications";
+import { LOGISTICS_SECTION_KEY, sponsorShareKey } from "@hackos/shared/applications";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import Link from "next/link";
@@ -13,7 +13,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { groupApplicationFields } from "@/lib/application-field-groups";
-import { LOGISTICS_SECTION_KEY } from "@/lib/application-form";
 import {
   type FormSection,
   fmtScore,

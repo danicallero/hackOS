@@ -24,9 +24,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { DESIGN_SYSTEM_ENTRIES, type DesignSystemEntry } from "@/lib/design-system-registry";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { DESIGN_SYSTEM_ENTRIES, type DesignSystemEntry } from "./registry";
 import { designSystemHref } from "./samples";
 
 export function entryName(entry: DesignSystemEntry, t: (key: MessageKey) => string) {

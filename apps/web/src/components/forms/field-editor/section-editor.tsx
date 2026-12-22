@@ -62,7 +62,7 @@ export function SectionEditor({
           placeholder={t("sectionTitleLabel")}
           value={section.title[primaryLocale]}
           onChange={(e) => setTitle(primaryLocale, e.target.value)}
-          className={cn(QUIET_INPUT, "font-semibold")}
+          className={cn(QUIET_INPUT, "type-section-title")}
         />
         <Input
           aria-label={t("sectionDescriptionLabel")}

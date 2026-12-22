@@ -412,7 +412,7 @@ export const SAVE_STATUS_DOC: ComponentDoc = {
       dont: { text: "dsDocSaveStatusDont1", demo: <SaveFooter twice /> },
     },
   ],
-  related: ["submit-button", "form", "toast", "spinner"],
+  related: ["submit-button", "draft-submit-bar", "form", "toast", "spinner"],
 };
 
 function UndoableNotice() {
@@ -511,7 +511,7 @@ const TOAST_METHOD = "(message, options?) => string";
 export const TOAST_DOC: ComponentDoc = {
   purpose: "dsDocToastPurpose",
   usage: "dsDocToastUsage",
-  related: ["alert", "contextual-error", "alert-modal"],
+  related: ["alert", "contextual-error", "alert-modal", "celebration"],
   accessibility: "dsDocToastA11y",
   preview: <UndoableNotice />,
   variants: <ToastMethods />,

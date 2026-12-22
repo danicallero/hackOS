@@ -13,7 +13,8 @@ import {
   useOverlayPortalState,
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
-import { attachedList } from "@/components/ui/surface"
+import { optionRow, optionRowFocus } from "@/components/ui/option-row"
+import { attachedList, floatingLayer } from "@/components/ui/surface"
 
 import { useFieldControlProps } from "./field-context"
 import { fieldControl, selectChevron } from "./field-styles"
@@ -69,7 +70,7 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
       data-size={size}
       className={cn(
         fieldControl,
-        "flex w-fit max-w-full min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-sm whitespace-nowrap data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 data-[size=content]:text-left *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "flex w-fit max-w-full min-w-0 items-center justify-between gap-2 px-3 py-1.5 text-left text-sm whitespace-nowrap data-placeholder:text-muted-foreground data-[size=default]:h-control data-[size=lg]:h-control-lg data-[size=content]:h-auto data-[size=content]:min-h-control data-[size=content]:whitespace-normal data-[size=content]:py-2 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate *:data-[slot=select-value]:whitespace-nowrap *:data-[slot=select-value]:has-[>*]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 data-[size=content]:*:data-[slot=select-value]:whitespace-normal data-[size=content]:*:data-[slot=select-value]:text-pretty [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}
@@ -87,60 +88,40 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
   )
 })
 
-const PANEL_LAYER_SLOTS = new Set([
-  "dialog-portal-container",
-  "alert-dialog-portal-container",
-  "sheet-portal-container",
-])
-
-function isPanelLayer(container: HTMLElement) {
-  return PANEL_LAYER_SLOTS.has(container.dataset.slot ?? "")
-}
-
 function SelectContent({
   className,
   children,
-  position,
-  align = "center",
+  align = "start",
+  sideOffset = 4,
   attached = false,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+}: Omit<React.ComponentProps<typeof SelectPrimitive.Content>, "position"> & {
   /** Joins the list to a frameless trigger; the trigger adds `attachedTrigger`. */
   attached?: boolean
 }) {
   const { container } = useOverlayPortalContext() ?? {}
-  // H8, H68: item-aligned lets a long list cover its trigger to fit the window, but
-  // it positions in viewport coordinates, so it needs a layer fixed to the window: a
-  // panel's layer is one, a popover's or menu's translated content is not.
-  const resolvedPosition =
-    position ?? (attached ? "popper" : null) ?? (container && !isPanelLayer(container) ? "popper" : "item-aligned")
-
   return (
     <SelectPrimitive.Portal container={container ?? undefined}>
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "pointer-events-auto relative z-overlay max-h-(--radix-select-content-available-height) max-w-(--radix-select-content-available-width) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-control border bg-popover text-foreground shadow-floating data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none! motion-reduce:transition-none!",
-          resolvedPosition === "popper" &&
-            !attached &&
-            "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+          floatingLayer,
+          "relative max-h-(--radix-select-content-available-height) max-w-(--radix-select-content-available-width) min-w-(--radix-select-trigger-width) overflow-x-hidden overflow-y-auto",
           attached && [
             attachedList,
-            "w-(--radix-select-trigger-width) overflow-visible! [--attached-head:var(--radix-select-trigger-height)] data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[side=bottom]:slide-in-from-top-0 data-[side=top]:slide-in-from-bottom-0",
+            "w-(--radix-select-trigger-width) overflow-visible! [--attached-head:var(--radix-select-trigger-height)]",
           ],
           className
         )}
-        position={resolvedPosition}
+        position="popper"
         align={align}
+        sideOffset={attached ? 0 : sideOffset}
+        collisionPadding={8}
         {...props}
       >
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
-          className={cn(
-            "p-1",
-            resolvedPosition === "popper" &&
-              "h-(--radix-select-trigger-height) w-full min-w-(--radix-select-trigger-width) scroll-my-1"
-          )}
+          className="h-(--radix-select-trigger-height) w-full scroll-my-1 p-1"
         >
           {children}
         </SelectPrimitive.Viewport>
@@ -172,7 +153,9 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-control w-full cursor-default items-center gap-2 rounded-control py-1.5 pr-8 pl-2 text-sm wrap-anywhere outline-hidden select-none focus:bg-accent focus:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        optionRow,
+        optionRowFocus,
+        "w-full pr-8 wrap-anywhere [&_svg:not([class*='text-'])]:text-muted-foreground *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className
       )}
       {...props}

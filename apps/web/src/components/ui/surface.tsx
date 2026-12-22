@@ -33,6 +33,18 @@ const overlayVariants = cva(
 );
 
 /**
+ * docs/design-web.md § Lists that open: the surface and motion of every list, menu and popover. No
+ * zoom: on a list as wide as its field it reads as the whole form moving.
+ */
+const floatingLayer = cn(
+  overlayVariants({ elevation: "floating" }),
+  "pointer-events-auto z-overlay",
+  "data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1",
+  "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+  "motion-reduce:animate-none! motion-reduce:transition-none!",
+);
+
+/**
  * docs/design-web.md § Lists that open: a list joined to its trigger as one box, with the surface,
  * border, row height and text edge of the value it edits. The frame is drawn
  * from the list, which is the side that knows whether it opened above or below; the 6px strip
@@ -40,7 +52,7 @@ const overlayVariants = cva(
  * height, and the list must not clip its overflow.
  */
 const attachedList = cn(
-  "relative border-input bg-background text-foreground data-[side=bottom]:rounded-t-none data-[side=top]:rounded-b-none",
+  "relative rounded-control border-input bg-background text-foreground data-[side=bottom]:slide-in-from-top-0 data-[side=top]:slide-in-from-bottom-0 data-[side=bottom]:rounded-t-none data-[side=top]:rounded-b-none",
   "before:pointer-events-none before:absolute before:-inset-x-px before:h-[calc(var(--attached-head)+1px)] before:border before:border-input",
   "data-[side=bottom]:before:bottom-full data-[side=bottom]:before:rounded-t-control data-[side=bottom]:before:border-b-0",
   "data-[side=top]:before:top-full data-[side=top]:before:rounded-b-control data-[side=top]:before:border-t-0",
@@ -73,4 +85,4 @@ function Surface({ className, padding, as: Tag = "div", ...props }: SurfaceProps
   );
 }
 
-export { attachedList, attachedTrigger, Surface, overlayVariants };
+export { attachedList, attachedTrigger, floatingLayer, Surface, overlayVariants };

@@ -20,13 +20,13 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { Confetti } from "@/components/common/confetti";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
 import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { JourneyDock } from "@/components/journey/journey-dock";
 import { JourneyCard, usePartHeading } from "@/components/journey/journey-stage";
-import { Confetti } from "@/components/onboarding/confetti";
 import {
   emailChoiceItems,
   initialEmailChoices,

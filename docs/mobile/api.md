@@ -32,7 +32,7 @@ row for queue calls (email only) and challenges.
 header on the app's auth requests to `MOBILE_APP_SCHEME://` (config env var,
 default `hackos`), which must be in `trustedOrigins` for mobile sign-in to
 pass Better Auth's origin check.
-- `dispatchPush` (`apps/api/src/modules/notifications/channels/push.ts`) includes `category` and `template` alongside the template `vars` in every
+- `preparePush` (`apps/api/src/modules/notifications/channels/push.ts`) includes `category` and `template` alongside the template `vars` in every
 push message's `data` field, so a client can route a tap or decide whether
 to refetch without guessing from the vars shape. The queue pre-alert uses the `queue.precall` template through the shared `notify()` helper.
 - The app also calls:

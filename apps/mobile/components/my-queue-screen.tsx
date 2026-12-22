@@ -1,5 +1,12 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
 import { resolveRoom } from "@hackos/shared/localized-text";
+import {
+  compareQueueEntries,
+  QUEUE_CARD_STEPS,
+  type QueueEntry,
+  type QueueStep,
+  queueStepOf,
+} from "@hackos/shared/queue-ladder";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -17,13 +24,6 @@ import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { subscribeToCategory } from "@/lib/notification-events";
 import { isTransientError } from "@/lib/offline-error";
-import {
-  compareQueueEntries,
-  QUEUE_CARD_STEPS,
-  type QueueEntry,
-  type QueueStep,
-  queueStepOf,
-} from "@/lib/queue-ladder";
 import { isServerEventConnected, subscribeToServerEvent } from "@/lib/server-events";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";

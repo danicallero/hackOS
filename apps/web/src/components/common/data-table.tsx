@@ -78,7 +78,7 @@ function SortMenu<T>({
           <ArrowsDownUpIcon aria-hidden="true" className="text-foreground" />
         </SelectTrigger>
         {/* Radix aligns the list with the shown value, and an icon has none. */}
-        <SelectContent position="popper" align="end">
+        <SelectContent align="end">
           <SelectItem value={DEFAULT_SORT}>{t("defaultOrder")}</SelectItem>
           {sortable.map((col) => (
             <SelectItem key={col.id} value={col.id}>

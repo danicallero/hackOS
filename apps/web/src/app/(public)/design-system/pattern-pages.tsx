@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import { PageLayout } from "@/components/common/page-layout";
+import { DESIGN_SYSTEM_ENTRIES } from "@/lib/design-system-registry";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { AuthSpecimen } from "./auth-specimen";
 import { entryName } from "./doc-kit";
@@ -10,7 +11,6 @@ import { InboxSpecimen, IndexSpecimen } from "./list-specimens";
 import { ConsoleSpecimen, DashboardSpecimen } from "./live-specimens";
 import { PlannerSpecimen } from "./planner-specimen";
 import { RecordSpecimen, SettingsSpecimen } from "./record-specimens";
-import { DESIGN_SYSTEM_ENTRIES } from "./registry";
 import { designSystemHref } from "./samples";
 import { ShortIndexSpecimen } from "./short-index-specimen";
 

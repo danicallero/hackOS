@@ -690,7 +690,7 @@ export const BUILDER_ROW_DOC: ComponentDoc = {
     requiredProp("BuilderRowMenu name", "string", "dsPropBuilderMenuName"),
     requiredProp("BuilderRowMenu index / count", "number", "dsPropBuilderMenuIndex"),
     requiredProp("BuilderRowMenu onMove", "(dir: -1 | 1) => void", "dsPropBuilderMenuMove"),
-    requiredProp("BuilderRowMenu onRemove", "() => void", "dsPropBuilderMenuRemove"),
+    prop("BuilderRowMenu onRemove", "() => void", "dsPropBuilderMenuRemove"),
     prop("BuilderRowMenu removeLabel", "string", "dsPropBuilderMenuRemoveLabel"),
     prop("BuilderRowMenu onDuplicate", "() => void", "dsPropBuilderMenuDuplicate"),
     { ...booleanProp("BuilderRowMenu disabled", "dsPropDisabled"), fixed: true },

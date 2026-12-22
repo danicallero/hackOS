@@ -1,16 +1,16 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
 import { ComboboxAnchor, ComboboxShell, ComboboxTrigger } from "@/components/common/combobox-shell";
 import { CountChip } from "@/components/common/count-chip";
 import { PlainButton } from "@/components/common/plain-button";
-import { buttonVariants } from "@/components/ui/button";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { focusRing, selectChevron } from "@/components/ui/field-styles";
+import { FieldTrigger } from "@/components/ui/field-trigger";
 import { IconButton } from "@/components/ui/icon-button";
+import { OptionBox } from "@/components/ui/option-row";
 import { attachedTrigger } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -130,22 +130,23 @@ export function MultiSelect({
             </PlainButton>
           </ComboboxTrigger>
         ) : (
-          // Anchored on the whole control: anchoring on the inset trigger would leave the popover
-          // narrower than and offset from the field.
+          // Anchored on the whole control: badges sit above the trigger and keep their own buttons.
           <ComboboxAnchor asChild>
             <div
               ref={ref}
               className={cn(
-                "relative flex min-h-control w-full min-w-0 items-center gap-2 rounded-control border bg-background",
-                value.length > 0 && "px-2 py-1",
-                disabled && "opacity-50",
+                "relative flex min-h-control w-full min-w-0 items-center",
+                value.length > 0 && "py-1 pr-9 pl-2",
                 className,
               )}
             >
-              {/* An empty flex-1 span would take half the control and push the placeholder to the
-                middle. */}
               {value.length > 0 && (
-                <span className="pointer-events-none relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain mr-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <span
+                  className={cn(
+                    "pointer-events-none relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                    disabled && "opacity-50",
+                  )}
+                >
                   {visibleValues.map((v) => (
                     <span
                       key={v}
@@ -172,27 +173,16 @@ export function MultiSelect({
                 </span>
               )}
               <ComboboxTrigger asChild>
-                <PlainButton
-                  {...triggerProps}
-                  name={name}
-                  type="button"
-                  className={cn(
-                    buttonVariants({ variant: "ghost", size: "default" }),
-                    // The button variant never shrinks; a long placeholder must truncate.
-                    "min-w-0 flex-1 shrink rounded-control px-1 text-left font-normal",
-                    // With badges the label is sr-only, so the chevron is pinned to the far edge.
-                    value.length > 0
-                      ? "absolute inset-0 h-full w-full justify-end rounded-control px-3"
-                      : "justify-between px-3",
-                  )}
-                >
-                  <span className={cn(value.length > 0 && "sr-only", "truncate")}>
+                <FieldTrigger {...triggerProps} name={name} className="absolute inset-0 h-full">
+                  <span
+                    className={cn("truncate text-muted-foreground", value.length > 0 && "sr-only")}
+                  >
                     {value.length > 0
                       ? t("selectedCount", { count: value.length })
                       : (placeholder ?? t("selectPlaceholder"))}
                   </span>
-                  <CaretDownIcon aria-hidden="true" className={selectChevron} />
-                </PlainButton>
+                  <CaretDownIcon aria-hidden="true" className={cn(selectChevron, "ml-auto")} />
+                </FieldTrigger>
               </ComboboxTrigger>
             </div>
           </ComboboxAnchor>
@@ -217,16 +207,7 @@ export function MultiSelect({
       <CommandGroup>
         {options.map((opt) => (
           <CommandItem key={opt.value} value={opt.label} onSelect={() => toggle(opt.value)}>
-            <div
-              className={cn(
-                "border-primary flex size-4 items-center justify-center rounded-control border",
-                selected.has(opt.value) ? "bg-primary text-primary-foreground" : "opacity-60",
-              )}
-            >
-              {selected.has(opt.value) && (
-                <CheckIcon aria-hidden="true" className="size-3 text-primary-foreground" />
-              )}
-            </div>
+            <OptionBox checked={selected.has(opt.value)} />
             <div className="flex flex-col">
               <span>{opt.label}</span>
               {opt.description && <span className="type-meta">{opt.description}</span>}

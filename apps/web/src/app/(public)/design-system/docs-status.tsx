@@ -323,7 +323,7 @@ export const ALERT_DOC: ComponentDoc = {
     { label: "warning", text: "dsVariantAlertWarning" },
     { label: "success", text: "dsVariantAlertSuccess" },
   ],
-  related: ["contextual-error", "toast", "alert-modal", "shell-banner"],
+  related: ["contextual-error", "outcome-panel", "toast", "alert-modal", "shell-banner"],
   accessibility: "dsDocAlertA11y",
   playground: (values) => <AlertPlayground values={values} />,
   preview: (
@@ -417,7 +417,7 @@ function EmptyVariants() {
 export const EMPTY_STATE_DOC: ComponentDoc = {
   purpose: "dsDocEmptyStatePurpose",
   usage: "dsDocEmptyStateUsage",
-  related: ["load-failure", "skeleton", "empty-art"],
+  related: ["load-failure", "skeleton", "outcome-panel", "illustrations"],
   accessibility: "dsDocEmptyStateA11y",
   playground: (values) => (
     <EmptyState

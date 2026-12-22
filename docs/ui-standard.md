@@ -56,7 +56,8 @@ Common to all:
   actions never get a row of their own there.
 - A person profile is one centred column: photo, name, one line, facts, bio,
   links with their network's symbol (`SocialLinks`), then its sections.
-- `h1` uses the display face; in the app nothing below it does: section 16/24
+- `h1` uses the display face; in the app nothing below it does,
+  except the state under a project's drawing (`ProjectStatus`): section 16/24
   semibold, group 14/20 semibold, record name and field label 14/20 medium, meta
   13/18 muted, table head and view tab 13/18 medium muted, status text regular.
   Roles, sizes and exceptions:
@@ -338,8 +339,8 @@ on the confirming button.
 Animate:
 - Side panels slide in from their edge over `--motion-slow` with `--ease-out`
   (fast start, soft landing) and leave over `--motion-fast` with `--ease-in`.
-  Dialogs do the same with a fade and a small zoom; menus, popovers and selects
-  use `--motion-base`. The timing lives in one place (`globals.css`, by
+  Dialogs do the same with a fade and a small zoom; menus, popovers and lists
+  fade with a 4 px slide, without zoom, over `--motion-base`. The timing lives in one place (`globals.css`, by
   `data-slot`), never in a component's classes.
 - An overlay stays mounted while it leaves: never `{item && <Modal open />}`;
   use `useOverlayPresence(item)` and pass its `open`, `value` and `key`.

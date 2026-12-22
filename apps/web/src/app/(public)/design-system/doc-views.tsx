@@ -98,6 +98,7 @@ import {
   SURFACE_DOC,
 } from "./docs-layout";
 import { PROGRESS_DOC, SKELETON_DOC, SPINNER_DOC } from "./docs-loading";
+import { DRAFT_SUBMIT_BAR_DOC, FORM_COLUMNS_DOC } from "./docs-long-form";
 import {
   FILTER_MENU_DOC,
   LIST_TOOLBAR_DOC,
@@ -106,6 +107,7 @@ import {
   TABS_DOC,
   UNDERLINE_NAV_DOC,
 } from "./docs-navigation";
+import { CELEBRATION_DOC, OUTCOME_PANEL_DOC } from "./docs-outcomes";
 import {
   COMMAND_DOC,
   DISCLOSURE_DOC,
@@ -131,8 +133,8 @@ import {
 import { ALERT_DOC, COUNT_CHIP_DOC, EMPTY_STATE_DOC, STATUS_BADGE_DOC } from "./docs-status";
 import { ALERT_MODAL_DOC, MODAL_DOC, SIDE_PANEL_DOC, TOOLTIP_DOC } from "./docs-surfaces";
 import {
-  EmptyArtPage,
   FOUNDATION_SECTIONS,
+  IllustrationsPage,
   MotionPage,
   OpacityPage,
   RadiusPage,
@@ -160,6 +162,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "alert-modal": ALERT_MODAL_DOC,
   "side-panel-editor": SIDE_PANEL_DOC,
   "empty-state": EMPTY_STATE_DOC,
+  "outcome-panel": OUTCOME_PANEL_DOC,
+  celebration: CELEBRATION_DOC,
   skeleton: SKELETON_DOC,
   tooltip: TOOLTIP_DOC,
   toast: TOAST_DOC,
@@ -253,6 +257,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "split-view": SPLIT_VIEW_DOC,
   "live-bar": LIVE_BAR_DOC,
   "contextual-save-bar": CONTEXTUAL_SAVE_BAR_DOC,
+  "form-columns": FORM_COLUMNS_DOC,
+  "draft-submit-bar": DRAFT_SUBMIT_BAR_DOC,
   "annotated-section": ANNOTATED_SECTION_DOC,
   "action-group": ACTION_GROUP_DOC,
   "form-actions": FORM_ACTIONS_DOC,
@@ -282,7 +288,7 @@ const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
   typography: "dsFoundationTypographyPurpose",
   opacity: "dsFoundationOpacityPurpose",
   motion: "dsFoundationMotionPurpose",
-  "empty-art": "dsFoundationArtPurpose",
+  illustrations: "dsFoundationArtPurpose",
 };
 
 const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
@@ -295,7 +301,7 @@ const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
   typography: TypographyPage,
   opacity: OpacityPage,
   motion: MotionPage,
-  "empty-art": EmptyArtPage,
+  illustrations: IllustrationsPage,
 };
 
 export { PATTERN_SPECIMENS } from "./pattern-pages";
