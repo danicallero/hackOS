@@ -3,14 +3,18 @@ import {
   type ApproveTranslations,
   type ContentType,
   collectLocalizedTexts,
+  editedLanguages,
   filledLanguages,
   type LocalizedValues,
   type ReviewedPair,
+  recordEdit,
+  type TextEdit,
   type TextTranslation,
   type TranslatableContent,
   type TranslatableText,
   withLocalizedText,
 } from "@hackos/shared/translation";
+import { useState } from "react";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import type { MessageKey, Translate } from "@/lib/i18n";
@@ -43,6 +47,25 @@ export interface ReviewText {
   label: string;
   values: LocalizedValues;
   detectSource?: boolean;
+  source?: Language;
+  retranslate?: Language[];
+}
+
+export interface TextEdits {
+  mark: (key: string, language: Language, from: string, to: string) => void;
+  of: (text: ReviewText) => Language[];
+  clear: (keys: string[]) => void;
+}
+
+/** What the writer changed in a form, so its translation starts from there. */
+export function useTextEdits(): TextEdits {
+  const [edits, setEdits] = useState<TextEdit[]>([]);
+  return {
+    mark: (key, language, from, to) =>
+      setEdits((current) => recordEdit(current, { key, language, from, to })),
+    of: (text) => editedLanguages(edits, text.key, text.values),
+    clear: (keys) => setEdits((current) => current.filter((edit) => !keys.includes(edit.key))),
+  };
 }
 
 export interface ReviewedText {

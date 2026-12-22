@@ -717,7 +717,7 @@ export function MultilingualInput({
         maxLength={maxLength}
         placeholder={placeholder}
         aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
-        onChange={(event) => onChange({ ...value, [writingLanguage]: event.target.value })}
+        onChange={(event) => translation.write(writingLanguage, event.target.value)}
       />
       {translation.panel}
     </div>

@@ -165,7 +165,13 @@
   "apiError_translation_changed": "This text changed since you opened it. Close it and open it again to review the current version.",
   "apiError_translation_language_incomplete": "An announcement needs a title and a message in each language. Complete both before approving.",
   "noPendingTranslations": "No pending translations",
-  "approveTranslationOf": "Approve {text}",
+  "toastTranslate": "Translate",
+  "approveTranslation": "Approve",
+  "translationApproved": "Approved",
   "approveAllTranslations": "Approve all ({count})",
+  "translationKeepCurrent": "Keep the current one",
+  "translateAgain": "Translate again",
+  "translationReplaces": "Replaces",
+  "translationOriginal": "{language}, original",
   "couldNotApproveTranslation": "Could not approve the translation."
 }

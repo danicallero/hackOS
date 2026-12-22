@@ -73,7 +73,7 @@ export function registerTranslationsModule(app: FastifyInstance): void {
         body: translateRequestSchema,
         summary: "Suggest translations for blank or outdated languages",
         description:
-          "Takes the es/gl/en values of each text and returns, per text, the language it was written in, which languages are `missing` or `outdated` (a known translation of an earlier original) and a suggestion for each of them, plus any language listed in `retranslate`. Text typed by a person is never replaced and nothing is saved in any record: a person approves each suggestion first. Markdown markers, code, URLs and placeholders are kept locally and only prose reaches the provider; repeated text comes from the translation memory. 503 when the provider is missing or fails (H50).",
+          "Takes the es/gl/en values of each text and returns, per text, the language it was written in, which languages are `missing` or `outdated` (a known translation of an earlier original) and a suggestion for each of them, plus any language listed in `retranslate`. `source` forces the language to translate from, when it has text. Text typed by a person is never replaced and nothing is saved in any record: a person approves each suggestion first. Markdown markers, code, URLs and placeholders are kept locally and only prose reaches the provider; repeated text comes from the translation memory. 503 when the provider is missing or fails (H50).",
       },
     },
     async (req) => ({ texts: await suggestTranslations(req.body.texts) }),

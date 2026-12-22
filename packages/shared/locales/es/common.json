@@ -165,7 +165,13 @@
   "apiError_translation_changed": "Este texto ha cambiado desde que lo abriste. Ciérralo y vuelve a abrirlo para revisar la versión actual.",
   "apiError_translation_language_incomplete": "Un aviso necesita título y mensaje en cada idioma. Completa los dos antes de aprobar.",
   "noPendingTranslations": "No hay traducciones pendientes",
-  "approveTranslationOf": "Aprobar {text}",
+  "toastTranslate": "Traducir",
+  "approveTranslation": "Aprobar",
+  "translationApproved": "Aprobada",
   "approveAllTranslations": "Aprobar todas ({count})",
+  "translationKeepCurrent": "Mantener la actual",
+  "translateAgain": "Volver a traducir",
+  "translationReplaces": "Sustituye a",
+  "translationOriginal": "{language}, original",
   "couldNotApproveTranslation": "No se ha podido aprobar la traducción."
 }

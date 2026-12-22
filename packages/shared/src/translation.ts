@@ -63,8 +63,10 @@ export const translateRequestSchema = z
             values: z.object({ es: text, gl: text, en: text }),
             /** The provider detects the language when the form only assumes it. */
             detectSource: z.boolean().optional(),
+            /** The language to translate from, when the writer has just changed it. */
+            source: language.optional(),
             /** Languages to translate again although they already have text. */
-            retranslate: z.array(language).max(2).optional(),
+            retranslate: z.array(language).max(3).optional(),
           })
           .strict(),
       )
@@ -148,6 +150,50 @@ export function filledLanguages(values: Partial<Record<Language, string | null>>
   return TRANSLATION_SOURCE_ORDER.filter((item) => Boolean(values[item]?.trim()));
 }
 
+/** Text typed since a form opened or since its last approved translation. */
+export interface TextEdit {
+  key: string;
+  language: Language;
+  from: string;
+  to: string;
+}
+
+/** The latest edit goes last; typing the first text back is no edit at all. */
+export function recordEdit(edits: readonly TextEdit[], edit: TextEdit): TextEdit[] {
+  const isSame = (item: TextEdit) => item.key === edit.key && item.language === edit.language;
+  const known = edits.find((item) => isSame(item) && item.to === edit.from);
+  const from = known?.from ?? edit.from;
+  const others = edits.filter((item) => !isSame(item));
+  return from === edit.to ? others : [...others, { ...edit, from }];
+}
+
+/** Oldest first. An edit whose text is no longer in the form belongs to another record. */
+export const editedLanguages = (
+  edits: readonly TextEdit[],
+  key: string,
+  values: LocalizedValues,
+): Language[] =>
+  edits
+    .filter((edit) => edit.key === key && edit.to === values[edit.language] && edit.to.trim())
+    .map((edit) => edit.language);
+
+/**
+ * What to ask for when someone translates one text: blank languages always, and written ones when
+ * the edited text left them behind or when nothing is blank. Two languages typed by hand are kept.
+ */
+export function translationPlan(
+  values: LocalizedValues,
+  edited: readonly Language[],
+): Pick<TranslatableText, "source" | "retranslate"> {
+  const source = edited.at(-1);
+  const written = filledLanguages(values);
+  const behind = source ? written.filter((item) => !edited.includes(item)) : [];
+  const isComplete = written.length === TRANSLATION_SOURCE_ORDER.length;
+  const retranslate =
+    behind.length > 0 || !isComplete ? behind : written.filter((item) => item !== source);
+  return { source, retranslate };
+}
+
 function isLocalizedNode(node: object): boolean {
   const entries = Object.entries(node);
   return (
@@ -197,4 +243,73 @@ export function withLocalizedText<T>(root: T, field: string, target: Language, v
     return { ...node, [key]: child };
   };
   return replace(root, head as string, rest) as T;
+}
+
+type RequestedText = Pick<TranslatableText, "key" | "values" | "source">;
+
+const isSameRequest = (kept: RequestedText, text: RequestedText) =>
+  kept.source === text.source &&
+  TRANSLATION_SOURCE_ORDER.every((language) => kept.values[language] === text.values[language]);
+
+/**
+ * What a form was offered, with the writer's corrections, so reopening a review closed by mistake
+ * neither asks the provider again nor loses them. A text that changed is asked for again.
+ */
+export class TranslationDrafts {
+  private readonly kept = new Map<string, { text: RequestedText; translation: TextTranslation }>();
+
+  async load<T extends RequestedText>(
+    texts: readonly T[],
+    suggest: (texts: T[]) => Promise<TextTranslation[]>,
+  ): Promise<TextTranslation[]> {
+    const changed = texts.filter((text) => {
+      const kept = this.kept.get(text.key);
+      return !kept || !isSameRequest(kept.text, text);
+    });
+    if (changed.length > 0) {
+      const translations = await suggest(changed);
+      for (const text of changed) {
+        const translation = translations.find((item) => item.key === text.key);
+        if (translation) this.kept.set(text.key, { text, translation });
+      }
+    }
+    return texts.flatMap((text) => this.kept.get(text.key)?.translation ?? []);
+  }
+
+  write(key: string, language: Language, draft: string): void {
+    const kept = this.kept.get(key);
+    if (!kept) return;
+    const { translation } = kept;
+    const suggestions = { ...translation.suggestions, [language]: draft };
+    this.kept.set(key, { ...kept, translation: { ...translation, suggestions } });
+  }
+
+  /** Returns the texts with nothing left to approve. */
+  approve(approved: readonly { key: string; target: Language; text: string }[]): string[] {
+    for (const { key, target, text } of approved) {
+      this.write(key, target, text);
+      const kept = this.kept.get(key);
+      if (!kept) continue;
+      this.kept.set(key, {
+        text: { ...kept.text, values: { ...kept.text.values, [target]: text } },
+        translation: {
+          ...kept.translation,
+          outdated: kept.translation.outdated.filter((language) => language !== target),
+        },
+      });
+    }
+    return [...new Set(approved.map((item) => item.key))].filter((key) => !this.isPending(key));
+  }
+
+  private isPending(key: string): boolean {
+    const kept = this.kept.get(key);
+    if (!kept) return false;
+    const { suggestions, outdated } = kept.translation;
+    return TRANSLATION_SOURCE_ORDER.some((language) => {
+      const draft = (suggestions[language] ?? "").trim();
+      return (
+        draft !== "" && (draft !== kept.text.values[language].trim() || outdated.includes(language))
+      );
+    });
+  }
 }

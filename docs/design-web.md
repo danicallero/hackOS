@@ -532,7 +532,8 @@ and Escape cancelling it first. In a side panel it takes the footer's cell
 (`variant="bar"`, `active`); in the review dialog it floats over the top of the
 body and disables Decide. It is a neutral box, and a failed action keeps it
 open. `components/common/modal-nesting.test.ts` enforces this; its baseline only
-shrinks.
+shrinks. The one exception is the translation review (H50), a `Modal` that opens
+over the form being written because its result goes back into that form.
 
 **Reversible actions undo, they do not confirm** ([`ui-standard.md`
 §4](./ui-standard.md#4-action-intention)). Undo uses
@@ -549,8 +550,8 @@ Never offer an Undo the API can't honour.
   viewport below `sm`, respecting the bottom safe area. Header controls wrap
   rather than cover the title. A short editor sets `fitContent`, so the panel
   ends with its footer.
-- Modal `lg` and `xl` are only for the specialized review tools under Maintained
-  exceptions: wanting more than `md` means a `SidePanelEditor` or a route.
+- Modal `lg` and `xl` are only for the translation review and the specialized
+  review tools under Maintained exceptions: wanting more than `md` means a `SidePanelEditor` or a route.
 - The CV viewer is a read-only document view, up to 1152 px wide, full screen
   below `sm`.
 - Footer actions read Cancel, then the confirming action, at every width
@@ -910,7 +911,8 @@ General conventions: [`apps/web/README.md`](../apps/web/README.md) (including it
   fallback, and offer Retry only when `canRetry` (R038).
 - Multilingual text fields show one writing locale at a time with the shared
   `WritingLanguageMenu`; filled locales carry a marker and the active locale a
-  check. No expandable translation grids per form. Machine translations enter a
+  check. After an edit, a sparkle button beside the menu opens the translation
+  review. No expandable translation grids per form. Machine translations enter a
   form only through `TranslationReview` ([Translations](./translations.md)).
 - Domain models and pure logic live in `lib/<domain>.ts` with colocated tests;
   visual behavior that encodes a state machine (workflow tabs, judging access,

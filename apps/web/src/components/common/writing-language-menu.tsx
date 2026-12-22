@@ -1,7 +1,9 @@
 "use client";
 
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
+import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,6 +26,7 @@ export function WritingLanguageMenu({
   onWriting,
   filled,
   onTranslate,
+  modified = false,
   disabled = false,
   size,
 }: {
@@ -31,11 +34,13 @@ export function WritingLanguageMenu({
   onWriting: (language: Language) => void;
   filled: ReadonlySet<Language>;
   onTranslate?: () => void;
+  /** The text changed since it was last translated: the action comes out of the menu. */
+  modified?: boolean;
   disabled?: boolean;
   size?: "xs";
 }) {
   const { t } = useLocale();
-  return (
+  const menu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -68,11 +73,28 @@ export function WritingLanguageMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={onTranslate}>
-              {t("translateAutomatically")}
+              <SparkleIcon aria-hidden="true" className="size-4" />
+              {t("toastTranslate")}
             </DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+  return (
+    <div className="flex shrink-0 items-center">
+      {onTranslate && modified ? (
+        <IconButton
+          variant="ghost"
+          size={size === "xs" ? "icon-xs" : "icon"}
+          label={t("toastTranslate")}
+          disabled={disabled}
+          onClick={onTranslate}
+        >
+          <SparkleIcon aria-hidden="true" className="size-4" />
+        </IconButton>
+      ) : null}
+      {menu}
+    </div>
   );
 }

@@ -48,6 +48,7 @@ import {
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SortableScrollLock } from "@/components/sortable-list";
 import { SymbolView } from "@/components/symbol";
+import type { SheetConfirm } from "@/components/titled-glass-sheet";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
@@ -317,13 +318,15 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
 const CONFIRM_HEIGHT = 52;
 const GLYPH_SIZE = 56;
 
-/** Choices apply as they are made, so Confirm and close only dismiss. */
+/** Choices apply as they are made, so Confirm and close only dismiss unless `confirm` says more. */
 export function OptionSheet({
   tint,
   icon,
   title,
   explanation,
   onClose,
+  confirm,
+  fullHeight = false,
   children,
 }: {
   tint: string;
@@ -331,6 +334,9 @@ export function OptionSheet({
   title: string;
   explanation?: string;
   onClose: () => void;
+  confirm?: SheetConfirm;
+  /** Opens to the top, with no half-height stop. */
+  fullHeight?: boolean;
   children: ReactNode;
 }) {
   const body = (
@@ -341,6 +347,7 @@ export function OptionSheet({
         title={title}
         explanation={explanation}
         onClose={onClose}
+        confirm={confirm}
         tint={tint}
       >
         {children}
@@ -348,10 +355,17 @@ export function OptionSheet({
     </InkContext.Provider>
   );
   if (process.env.EXPO_OS === "ios") {
-    return <NativeFormSheet route="/glass-sheet" content={body} onClose={onClose} />;
+    return (
+      <NativeFormSheet
+        route="/glass-sheet"
+        fullHeight={fullHeight}
+        content={body}
+        onClose={onClose}
+      />
+    );
   }
   return (
-    <SheetModal animationType="slide" onRequestClose={onClose} resizable visible>
+    <SheetModal animationType="slide" onRequestClose={onClose} resizable={!fullHeight} visible>
       <GestureHandlerRootView style={{ backgroundColor: colors.background, flex: 1 }}>
         {body}
       </GestureHandlerRootView>
@@ -463,6 +477,7 @@ function OptionSheetBody({
   title,
   explanation,
   onClose,
+  confirm,
   children,
   tint,
 }: {
@@ -470,11 +485,13 @@ function OptionSheetBody({
   title: string;
   explanation?: string;
   onClose: () => void;
+  confirm?: SheetConfirm;
   children: ReactNode;
   tint: string;
 }) {
   const ink = useInk();
   const { t } = useLocale();
+  const { label, busy = false, onPress } = confirm ?? { label: t("confirm"), onPress: onClose };
   const insets = useSafeAreaInsets();
   const confirmBottom = Math.max(space.lg, insets.bottom);
   const [dragging, setDragging] = useState(false);
@@ -485,6 +502,8 @@ function OptionSheetBody({
     <>
       <ScrollView
         {...sheetScroll}
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         scrollEnabled={!dragging}
         style={{ backgroundColor: tint, flex: 1 }}
@@ -519,10 +538,12 @@ function OptionSheetBody({
       </ScrollView>
       <View collapsable={false} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
         <PressableFeedback
-          accessibilityLabel={t("confirm")}
+          accessibilityLabel={label}
           accessibilityRole="button"
+          accessibilityState={{ busy, disabled: busy }}
+          disabled={busy}
           feedback="opacity"
-          onPress={onClose}
+          onPress={onPress}
           style={{
             alignItems: "center",
             backgroundColor: colors.onBackdrop,
@@ -542,7 +563,7 @@ function OptionSheetBody({
               fontWeight: type.headline.fontWeight,
             }}
           >
-            {t("confirm")}
+            {label}
           </Text>
         </PressableFeedback>
         <FloatingGlassButton
@@ -564,6 +585,7 @@ export function LanguageMenu({
   current,
   onSelect,
   onTranslate,
+  modified,
   translateLabel,
   translateEnabled,
   tag,
@@ -571,6 +593,8 @@ export function LanguageMenu({
   current: Language;
   onSelect: (language: Language) => void;
   onTranslate?: () => void;
+  /** The text changed since it was last translated: the action comes out of the menu. */
+  modified: boolean;
   translateLabel: string;
   translateEnabled: boolean;
   tag: (language: Language) => string;
@@ -578,40 +602,58 @@ export function LanguageMenu({
   const ink = useInk();
   const { t } = useLocale();
   return (
-    <MenuView
-      actions={[
-        ...FORM_LANGUAGES.map((language) => ({
-          id: language,
-          title: tag(language),
-          state: current === language ? ("on" as const) : ("off" as const),
-        })),
-        ...(onTranslate
-          ? [
-              {
-                id: "translate",
-                title: translateLabel,
-                image: "sparkles" as const,
-                attributes: { disabled: !translateEnabled },
-              },
-            ]
-          : []),
-      ]}
-      onPressAction={({ nativeEvent }) => {
-        if (nativeEvent.event === "translate") onTranslate?.();
-        else onSelect(nativeEvent.event as Language);
-      }}
-    >
-      <View
-        accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
-        accessibilityRole="button"
-        style={{ alignItems: "center", flexDirection: "row", gap: space.xs, minHeight: 44 }}
+    <View style={{ alignItems: "center", flexDirection: "row" }}>
+      {onTranslate && modified ? (
+        <PressableFeedback
+          feedback="opacity"
+          accessibilityLabel={translateLabel}
+          accessibilityRole="button"
+          onPress={onTranslate}
+          style={{ alignItems: "center", height: 44, justifyContent: "center", width: 44 }}
+        >
+          <SymbolView accessible={false} name="sparkles" size={20} tintColor={ink.secondaryLabel} />
+        </PressableFeedback>
+      ) : null}
+      <MenuView
+        actions={[
+          ...FORM_LANGUAGES.map((language) => ({
+            id: language,
+            title: tag(language),
+            state: current === language ? ("on" as const) : ("off" as const),
+          })),
+          ...(onTranslate
+            ? [
+                {
+                  id: "translate",
+                  title: translateLabel,
+                  image: "sparkles" as const,
+                  attributes: { disabled: !translateEnabled },
+                },
+              ]
+            : []),
+        ]}
+        onPressAction={({ nativeEvent }) => {
+          if (nativeEvent.event === "translate") onTranslate?.();
+          else onSelect(nativeEvent.event as Language);
+        }}
       >
-        <SymbolView accessible={false} name="translate" size={20} tintColor={ink.secondaryLabel} />
-        <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
-          {languageCode(current)}
-        </Text>
-      </View>
-    </MenuView>
+        <View
+          accessibilityLabel={`${t("scheduleWritingLanguage")}, ${tag(current)}`}
+          accessibilityRole="button"
+          style={{ alignItems: "center", flexDirection: "row", gap: space.xs, minHeight: 44 }}
+        >
+          <SymbolView
+            accessible={false}
+            name="translate"
+            size={20}
+            tintColor={ink.secondaryLabel}
+          />
+          <Text style={{ color: ink.secondaryLabel, fontSize: type.footnote.fontSize }}>
+            {languageCode(current)}
+          </Text>
+        </View>
+      </MenuView>
+    </View>
   );
 }
 

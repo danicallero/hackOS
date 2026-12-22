@@ -92,6 +92,22 @@ describe("POST /api/translations/suggest", () => {
     expect(requests).toHaveLength(1);
   });
 
+  it("translates from the language the form names, while it has text", async () => {
+    const staff = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
+    stubProvider();
+    const edited = await suggest(
+      staff,
+      { es: "Uno", gl: "Un", en: "One" },
+      { source: "en", retranslate: ["es", "gl", "en"] },
+    );
+    expect(edited.json().texts[0]).toMatchObject({
+      source: "en",
+      suggestions: { es: "es:One", gl: "gl:One" },
+    });
+    const blank = await suggest(staff, { es: "Dos", gl: "", en: "" }, { source: "en" });
+    expect(blank.json().texts[0]).toMatchObject({ source: "es" });
+  });
+
   it("pays once per text, and only for the changed paragraph of an edited one", async () => {
     const staff = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
     const requests = stubProvider();

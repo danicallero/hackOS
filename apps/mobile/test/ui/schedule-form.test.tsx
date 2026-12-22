@@ -39,8 +39,20 @@ jest.mock("@/components/glass-view", () => ({
 }));
 jest.mock("@/components/symbol", () => ({ SymbolView: () => null }));
 jest.mock("@/components/pressable-feedback", () => ({
-  PressableFeedback: ({ children, onPress }: { children: ReactNode; onPress: () => void }) => (
-    <MockPressable accessibilityRole="button" onPress={onPress}>
+  PressableFeedback: ({
+    accessibilityLabel,
+    children,
+    onPress,
+  }: {
+    accessibilityLabel?: string;
+    children: ReactNode;
+    onPress: () => void;
+  }) => (
+    <MockPressable
+      accessibilityLabel={accessibilityLabel}
+      accessibilityRole="button"
+      onPress={onPress}
+    >
       {children}
     </MockPressable>
   ),
@@ -80,6 +92,7 @@ jest.mock("@/lib/i18n", () => ({
 }));
 jest.mock("@/components/translation-review-sheet", () => ({ TranslationReviewSheet: () => null }));
 jest.mock("@/lib/translations", () => ({
+  ...jest.requireActual("@/lib/translations"),
   fetchTranslationAvailability: jest.fn().mockResolvedValue(false),
 }));
 jest.mock("@/lib/schedule", () => ({
@@ -91,6 +104,7 @@ jest.mock("@/lib/schedule", () => ({
 
 import { ScheduleFormModal } from "@/components/schedule-form-modal";
 import { currentError } from "@/lib/error-toast";
+import { fetchTranslationAvailability } from "@/lib/translations";
 import { renderMobile } from "./render";
 
 const saved = { id: 42, title: "Opening" } as unknown as AdminScheduleItem;
@@ -172,6 +186,18 @@ describe("schedule form: writing language", () => {
     await waitFor(() => expect(mockSaveTranslations).toHaveBeenCalled());
     expect(onSubmit.mock.calls[0][0].title).toBe("Opening");
     expect(mockSaveTranslations.mock.calls[0][1]).toEqual({ gl: { title: "Apertura" } });
+  });
+});
+
+describe("schedule form: automatic translation (H50)", () => {
+  it("offers it beside the language menu only after the text changes", async () => {
+    jest.mocked(fetchTranslationAvailability).mockResolvedValueOnce(true);
+    await renderForm({ onSubmit: jest.fn() });
+    expect(screen.queryByLabelText("toastTranslate")).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Opening night");
+    expect(await screen.findByLabelText("toastTranslate")).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText("Title"), "Opening");
+    expect(screen.queryByLabelText("toastTranslate")).toBeNull();
   });
 });
 
