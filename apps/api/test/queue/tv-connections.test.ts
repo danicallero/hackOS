@@ -144,7 +144,7 @@ describe("GET /api/tv/connections eligibility", () => {
     await meetAll(core);
     for (let i = 0; i < 3; i++) {
       const quiet = await person({ name: `Quiet${i}` });
-      for (const user of core.slice(0, 4)) await meet(quiet, { user });
+      for (const user of core) await meet(quiet, { user });
     }
     const { body, raw } = await graphRaw();
     expect(body.totals.people).toBe(12);
