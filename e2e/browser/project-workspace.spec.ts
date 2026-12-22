@@ -375,3 +375,48 @@ for (const [status, label, part] of [
     await page.mouse.move(0, 0);
     await expect.poll(running).toBe(0);
   });
+
+test("the team reads its place, wait and room, and a call leads the page (H29, H38)", async ({
+  page,
+}) => {
+  const room = { id: 1, name: "Lab 2.1", location: "First floor" };
+  const entry = { repoId: 10, repoName: "Neural Beans", rooms: [room] };
+  let turns = [
+    {
+      ...entry,
+      entryId: 1,
+      challengeTitle: "Best hack",
+      status: "waiting",
+      position: 3,
+      etaMinutes: 25,
+      room: null as typeof room | null,
+    },
+  ];
+  await openMyProject(
+    page,
+    () => ({ submissionStatus: "submitted", canEdit: false, isMember: true }),
+    () => undefined,
+  );
+  await page.route("**/api/queue/me", (route) => route.fulfill({ json: turns }));
+  await page.reload();
+  const queue = page.getByRole("region", { name: "My queue" });
+  await expect(queue).toContainText("3 Position");
+  await expect(queue).toContainText("Est. wait ~25 min");
+  await expect(queue).toContainText("Presents in Lab 2.1");
+  const lead = page.locator("[data-slot=queue-lead]");
+  await expect(lead).toContainText("No need to wait by the door.");
+  await expect(lead).not.toHaveRole("alert");
+  await expect(page.locator("[data-slot=project-status]")).toHaveCount(0);
+
+  turns = [{ ...turns[0], status: "called", position: 0, etaMinutes: 0, room }];
+  await page.reload();
+  const call = page.getByRole("alert").filter({ hasText: "Go to the door" });
+  await expect(call).toContainText("Lab 2.1");
+  await expect(call).toContainText("Wait outside. Do not enter yet.");
+  await expect(queue).toHaveCount(0);
+
+  turns = [{ ...turns[0], status: "completed", position: 0, room: null }];
+  await page.reload();
+  await expect(lead).toContainText("Presented");
+  await expect(queue).toContainText("Best hack");
+});

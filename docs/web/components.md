@@ -27,11 +27,11 @@ For the next edition, update the theme and font assets/loaders rather than
 restyling pages. The source landing, token mapping and step-by-step edition
 workflow are in [`docs/design-web.md`](../design-web.md#edition-standard-hackudc-2027).
 `/design-system` is the reference site: Foundations (principles, colour, spacing, radius,
-shadow, layers, type, opacity, motion, empty-state art) read live from the
+shadow, layers, type, opacity, motion, illustrations) read live from the
 stylesheet, one page per component with a fixed anatomy, and Patterns that
 build each v2 template (index, record, inbox, settings, dashboard, live
 console) from the shared primitives with synthetic data, without requiring a
-signed-in account. Entries are registered in `registry.ts` (components grouped by purpose) and
+signed-in account. Entries are registered in `src/lib/design-system-registry.ts` (components grouped by purpose) and
 deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
 allowlist reason in `design-system/coverage.test.ts`; docs render the real
 components and follow the Primer-style page anatomy in `docs/DESIGN.md`.

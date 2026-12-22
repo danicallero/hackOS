@@ -170,6 +170,54 @@ ${WING}
 ${FEET}</g>
 <path d="M-8 43q8 16 26 20M18 63q12 22 40 23" stroke-width="2.400"/>
 <g transform="translate(-8 57) scale(0.55)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(18 82) scale(0.8)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(58 111) scale(1.05)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g></g>`;
+/** H38: what a team does in each step of a judging queue. */
+/** An outlined shape that hides what is behind it. */
+const solid = (d: string) =>
+  `<path d="${d}" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="${d}" fill="var(--secondary)" stroke="none"/></g><path d="${d}"/>`;
+const BODY_MASK = BODY.slice(BODY.lastIndexOf("<path")).replace(
+  "/>",
+  ` fill="var(--background)" stroke="none"/>`,
+);
+const HAPPY_EYES = `<g class="eyes"><path d="M44.500 11c.8-3.600 4.400-3.600 5.400-.6M60.500 15.500c1.300-3.400 4.700-3 5.200.6" stroke-width="2.400"/></g>`;
+const QUEUE_WAITING = `<g transform="translate(-8 2)">${BODY}
+${HAPPY_EYES}${BEAK}
+${FEET}
+<g class="turn-snack"><g transform="translate(-2 5)">${solid("M74 21L106 7C112 15 113 27 109 37z")}<path d="M101 10C106 17 107 26 104 34" stroke-width="2.200"/><g fill="currentColor" stroke="none"><circle cx="89" cy="20" r="2.800"/><circle cx="97" cy="28" r="2.800"/><circle cx="98" cy="17" r="2.200"/></g></g>
+${HELD_WING}</g><path d="M32 9l-6-3M31 18l-7 1"/></g>`;
+/** A creature that hides whatever stands behind it. */
+const opaque = (creature: string) =>
+  `<path d="${/<path d="([^"]+)" fill="var\(--secondary\)" stroke="none"/.exec(creature)?.[1]}" fill="var(--background)" stroke="none"/>${creature}`;
+const QUEUE_GET_READY = `<g transform="translate(-6 23) scale(.74)" stroke-width="3.500">${BODY}
+${HAPPY_EYES}${BEAK}
+${FEET}
+<g transform="rotate(-24 59 58)"><g class="turn-wave">${HELD_WING}</g></g>
+<path class="turn-blink" d="M32 9l-6-3M31 18l-7 1"/></g>
+<g class="turn-hop"><g transform="translate(7 87) scale(1.06)" stroke-width="2.600">${opaque(SCALLOP)}</g></g>
+<g class="turn-hop turn-hop-second"><g transform="translate(84 87) scale(1.02)">${opaque(SHRIMP)}</g></g>
+<g class="turn-hop turn-hop-third"><g transform="translate(113 87) scale(.88)">${opaque(CRAB)}</g></g>`;
+const QUEUE_DOOR = `${solid("M86 84V0q0-4 4-4H116q4 0 4 4V84z")}<path d="M93 5H113V34H93zM93 44H113V75H93z" stroke-width="2.200"/><path d="M91.500 39.500v.5" stroke-width="5.500"/><path d="M78 85H128"/>
+<g transform="translate(106 0) scale(-1 1)">${BODY}
+<g class="turn-lids" fill="currentColor" stroke="none"><ellipse cx="49.500" cy="9.500" rx="2.300" ry="3.400" transform="rotate(14 49.500 9.500)"/><ellipse cx="61.500" cy="12.500" rx="2.300" ry="3.400" transform="rotate(14 61.500 12.500)"/></g>${BEAK}
+${FEET}
+<g transform="translate(1 5) rotate(-61 59 58)"><g class="turn-hush">${HELD_WING}</g></g></g>
+<path class="turn-blink" d="M30 6l-6-3M29 15l-7 1"/>`;
+const QUEUE_ENTER = `<g transform="translate(-5 0)"><path d="M84 85V0q0-4 4-4H108q4 0 4 4V85z" fill="var(--secondary)"/><g class="turn-door">${solid("M112-4L131-12V95L112 85z")}<path d="M117 42v.5" stroke-width="5.500"/></g><path d="M76 85H112"/>
+<g transform="translate(143 0) scale(-1 1)"><g class="turn-walk">${BODY_MASK}${BODY}
+${HAPPY_EYES}${BEAK}
+${WING}
+${FEET}</g></g>
+<path class="turn-blink" d="M22 40H8M26 52H14M20 64H4" stroke-width="2.400"/></g>`;
+const QUEUE_PRESENTING = `<g transform="translate(-14 2)">${solid("M84-12H134q3 0 3 3V31q0 3-3 3H84q-3 0-3-3V-9q0-3 3-3z")}<path d="M109 34V50M109 50L97 85M109 50L121 85M109-12V-17"/><g stroke-width="4.500"><path class="turn-bar" d="M112 26V15"/><path class="turn-bar" d="M120 26V6"/><path class="turn-bar" d="M128 26V-3"/></g><path d="M89-3H103M89 5H99" stroke-width="2.400"/>
+${BODY}
+<g class="eyes">${OPEN_EYES}</g>${BEAK}
+${FEET}
+<g class="turn-point"><path d="M92 42L107 14" stroke-width="2.600"/>${HELD_WING}</g><path d="M32 9l-6-3M31 18l-7 1"/></g>`;
+const QUEUE_DONE = `<g transform="translate(-6 2)">${BODY}
+${OPEN_EYES}
+<g class="turn-shades"><g transform="rotate(14 55 11)"><path d="M40.500 8H69.500" stroke-width="2.400"/><path d="M42.500 8H53C53 16.500 43.500 16.500 42.500 8zM57 8H67.500C66.500 16.500 57 16.500 57 8z" fill="currentColor" stroke-width="1.600"/></g></g><g transform="translate(-.5 4)">${BEAK}</g>
+${FEET}
+<g class="turn-cheers"><path d="M98 18L104 2L111 0" stroke-width="2.400"/>${solid("M82 16H108L104 42q0 3-3 3H89q-3 0-3-3z")}<path d="M84 25H107" stroke-width="2.200"/>
+${HELD_WING}</g><path class="turn-blink" d="M114 14l5-4M116 23l7-1M32 9l-6-3M31 18l-7 1"/></g>`;
 
 export const EMILIA_ART = {
   lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
@@ -189,6 +237,12 @@ export const EMILIA_ART = {
   ship: [SHIP],
   blocks: [BLOCKS],
   queue: [QUEUE],
+  queueWaiting: [QUEUE_WAITING],
+  queueGetReady: [QUEUE_GET_READY],
+  queueGoToDoor: [QUEUE_DOOR],
+  queueEnterNow: [QUEUE_ENTER],
+  queuePresenting: [QUEUE_PRESENTING],
+  queueDone: [QUEUE_DONE],
   challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
 };
 

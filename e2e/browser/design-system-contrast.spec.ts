@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { DESIGN_SYSTEM_ENTRIES } from "../../apps/web/src/app/(public)/design-system/registry";
+import { DESIGN_SYSTEM_ENTRIES } from "../../apps/web/src/lib/design-system-registry";
 import { expect, shellUser, test } from "./fixtures";
 
 // H72, H55

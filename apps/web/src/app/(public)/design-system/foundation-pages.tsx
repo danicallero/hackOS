@@ -2,10 +2,16 @@
 
 import { type ReactNode, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
-import { EMPTY_ART_KINDS, EmptyArt, emptyArtVariants } from "@/components/common/empty-art";
+import {
+  EMPTY_ART_KINDS,
+  EmptyArt,
+  type EmptyArtKind,
+  emptyArtVariants,
+} from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
+import { useDrawingMotion } from "@/hooks/use-drawing-motion";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { Code, DocSection, NameCells, Sample, TokenTable } from "./doc-kit";
 
@@ -97,7 +103,7 @@ export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: M
     { id: "easing", title: "designSystemMotionEasing" },
     { id: "venue-screens", title: "designSystemMotionVenue" },
   ],
-  "empty-art": [{ id: "empty-art", title: "designSystemArtTitle" }],
+  illustrations: [{ id: "illustrations", title: "designSystemArtTitle" }],
 };
 
 function ColorTable({ rows }: { rows: readonly ColorRow[] }) {
@@ -517,18 +523,25 @@ export function MotionPage() {
   );
 }
 
-export function EmptyArtPage() {
+function ArtSample({ kind, variant }: { kind: EmptyArtKind; variant: number }) {
+  const drawing = useDrawingMotion<HTMLLIElement>();
+  return (
+    <li {...drawing} className="flex flex-col items-center gap-1 text-xs">
+      <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
+      <Code>{kind}</Code>
+    </li>
+  );
+}
+
+export function IllustrationsPage() {
   const { t } = useLocale();
   return (
-    <DocSection id="empty-art" title="designSystemArtTitle">
+    <DocSection id="illustrations" title="designSystemArtTitle">
       <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 lg:grid-cols-5" aria-hidden="true">
         {EMPTY_ART_KINDS.flatMap((kind) =>
           Array.from({ length: emptyArtVariants(kind) }, (_, variant) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: a variant is its position.
-            <li key={`${kind}-${variant}`} className="flex flex-col items-center gap-1 text-xs">
-              <EmptyArt kind={kind} variant={variant} className="h-20 w-28" />
-              <Code>{kind}</Code>
-            </li>
+            <ArtSample key={`${kind}-${variant}`} kind={kind} variant={variant} />
           )),
         )}
       </ul>

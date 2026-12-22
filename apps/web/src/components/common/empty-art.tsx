@@ -44,6 +44,12 @@ export type EmptyArtKind =
   | "ship"
   | "blocks"
   | "queue"
+  | "queueWaiting"
+  | "queueGetReady"
+  | "queueGoToDoor"
+  | "queueEnterNow"
+  | "queuePresenting"
+  | "queueDone"
   | "lost";
 
 /**
@@ -217,6 +223,12 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   ship: drawing(EMPTY_ICONS.ship),
   blocks: drawing(EMPTY_ICONS.blocks),
   queue: drawing(EMPTY_ICONS.people),
+  queueWaiting: drawing(EMPTY_ICONS.history),
+  queueGetReady: drawing(EMPTY_ICONS.bell),
+  queueGoToDoor: drawing(EMPTY_ICONS.people),
+  queueEnterNow: drawing(EMPTY_ICONS.hand),
+  queuePresenting: drawing(EMPTY_ICONS.chart),
+  queueDone: drawing(EMPTY_ICONS.done),
   folder: (
     <>
       <path
