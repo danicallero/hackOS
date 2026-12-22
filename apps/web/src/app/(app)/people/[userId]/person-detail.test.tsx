@@ -297,8 +297,8 @@ describe("shared helper identity (H63)", () => {
         />,
       );
     await act(async () => renderProfile(true));
-    expect(container.querySelector("header")?.textContent).not.toContain("Mentor");
-    expect(container.querySelector("aside dl")?.textContent).toContain("colRoleMentor");
+    expect(container.querySelector("header")?.textContent).toContain("Mentor");
+    expect(container.querySelector("aside")).toBeNull();
     expect(container.querySelector('img[src$="/api/enterprises/7/logo"]')).not.toBeNull();
     expect(container.querySelector('a[href="/companies/7"]')?.textContent).toContain("QA Corp");
     expect([...container.querySelectorAll("section > h2")].map((el) => el.textContent)).toEqual([

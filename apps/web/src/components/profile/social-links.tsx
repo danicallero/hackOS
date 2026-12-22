@@ -34,7 +34,7 @@ export function SocialLinks({ links, className }: { links: SocialLink[]; classNa
               href={link.url}
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
-              className="inline-flex max-w-full items-center gap-2 text-sm underline-offset-4 hover:underline"
+              className="inline-flex min-h-(--target-min) max-w-full items-center gap-2 text-sm underline-offset-4 hover:underline"
             >
               <Icon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
               <span className="sr-only">{t(SOCIAL_LABEL[link.kind])}: </span>

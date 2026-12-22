@@ -51,10 +51,15 @@ test("account includes preferences and keeps the legacy link", async ({ page }) 
   });
   await page.goto("/settings/profile?tab=preferences");
   await expect(page.getByText("Language", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Account", exact: true })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  if ((page.viewportSize()?.width ?? 0) >= 1024)
+    await expect(page.getByRole("link", { name: "Account", exact: true })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  else
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Account", exact: true }),
+    ).toBeVisible();
   await page.screenshot({ path: ".screenshots/account.png", fullPage: true });
   await page.goto("/settings/profile?tab=wallet");
   await expect(page.getByRole("heading", { name: "Ticket", exact: false }).first()).toBeVisible();

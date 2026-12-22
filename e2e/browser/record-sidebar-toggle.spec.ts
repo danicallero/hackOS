@@ -66,4 +66,40 @@ test("record title row clears the floating sidebar button", async ({ page }) => 
     a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
   expect(overlaps(button, back)).toBe(false);
   expect(overlaps(button, heading)).toBe(false);
+  // Beside an avatar or logo the way back has its own row.
+  expect(heading.y).toBeGreaterThanOrEqual(back.y + back.height);
 });
+
+const person = {
+  userId: 42,
+  displayName: "Ana Perez",
+  photoUrl: null,
+  headline: null,
+  bio: null,
+  socials: [],
+  projects: [],
+  challenges: [],
+  enterprises: [],
+};
+
+for (const [name, url] of [
+  ["a person profile", "/people/42"],
+  ["a company still loading", "/companies/7"],
+]) {
+  test(`the way back on ${name} clears the floating sidebar button`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
+    await page.route("**/api/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/me/public-profile") return route.fallback();
+      if (path === "/api/me") return route.fulfill({ json: shellUser });
+      if (path === "/api/directory/42") return route.fulfill({ json: person });
+      if (path === "/api/enterprises/7/profile") return new Promise<void>(() => {});
+      return route.fulfill({ json: { items: [], total: 0 } });
+    });
+    await page.goto(url);
+    const back = page.locator("[data-back-link]");
+    await expect(back).toBeVisible();
+    // A trial click fails while another control sits on top of the link.
+    await back.click({ trial: true, timeout: 5_000 });
+  });
+}

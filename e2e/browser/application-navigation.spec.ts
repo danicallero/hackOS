@@ -345,6 +345,8 @@ test("staff profile shows event access without a confirmed-spot row", async ({ p
     "Staff notes",
   ]);
   await expect(details.getByText("Confirmed spot", { exact: true })).toHaveCount(0);
+  const showAll = details.getByRole("button", { name: "Show all", exact: true });
+  if (await showAll.isVisible()) await showAll.click();
   await expect(details.getByText("Yes", { exact: true }).first()).toBeVisible();
 });
 

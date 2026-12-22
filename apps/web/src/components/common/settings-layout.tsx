@@ -177,7 +177,7 @@ export function SettingsLayout({
           )}
         >
           <FormRowsVariant value="settings">
-            {section && withNav && <h2 className="sr-only">{section.label}</h2>}
+            {section && withNav && <h2 className="sr-only max-lg:hidden">{section.label}</h2>}
             {children}
           </FormRowsVariant>
         </div>
