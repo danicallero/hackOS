@@ -29,7 +29,7 @@ function formatted(ms: number | null, withDays = false) {
   if (ms === null) return "--:--:--";
   const { days, hours, minutes, seconds } = clockParts(ms, withDays);
   const clock = [hours, minutes, seconds].map(padded).join(":");
-  return days ? `${days} d ${clock}` : clock;
+  return days ? `${days}\u202fd ${clock}` : clock;
 }
 
 export function EventTimer({
@@ -159,10 +159,7 @@ export function EventCountdown({ phase }: { phase: Exclude<EventPhase, { kind: "
   return (
     <time className="flex divide-x py-4">
       {units.map(({ label, value }) => (
-        <span
-          key={label}
-          className="flex min-w-0 flex-1 flex-col gap-2 pl-3 first:pl-0 sm:gap-4 sm:pl-8"
-        >
+        <span key={label} className="flex min-w-0 flex-1 flex-col pl-3 first:pl-0 sm:pl-8">
           <FixedDigits
             text={padded(value)}
             className="font-display text-5xl leading-none sm:text-7xl xl:text-8xl"
