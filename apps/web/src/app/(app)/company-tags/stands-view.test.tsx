@@ -12,6 +12,7 @@ const env = vi.hoisted(() => ({
   canManage: true,
 }));
 
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("@/lib/api", () => {
   class ApiError extends Error {
     constructor(
@@ -30,6 +31,7 @@ vi.mock("@/lib/api", () => {
   };
 });
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
 }));
 vi.mock("@/hooks/use-live-reload", () => ({ useLiveReload: () => undefined }));

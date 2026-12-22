@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -54,6 +55,8 @@ export function CategoryManager() {
     const query = normalizeSearchText(search.trim());
     return query ? all.filter((area) => normalizeSearchText(area.name).includes(query)) : all;
   }, [all, search]);
+  // H55: renaming a category out of the search keeps its row.
+  const held = useHeldList(entries, (area) => area.id, { scope: search, source: all });
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<Area | null>(null);
   const [merging, setMerging] = useState<Area | null>(null);
@@ -130,11 +133,11 @@ export function CategoryManager() {
         search={search}
         onSearchChange={setSearch}
         searchLabel={t("searchCategoriesPlaceholder")}
-        count={entries.length}
+        count={held.items.length}
       />
       <LibraryTable
         columns={columns}
-        entries={entries}
+        entries={held.items}
         getName={(row) => row.name}
         loading={loading}
         search={search}

@@ -11,7 +11,6 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
-import { EmptyState } from "@/components/native-ui";
 import {
   PageRow,
   PageSection,
@@ -25,6 +24,7 @@ import { BareAction, QuietAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill, rolePillWidth } from "@/components/role-pill";
+import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
@@ -346,7 +346,7 @@ export function PersonProfileScreen({
         />
       ) : null}
       {state.status === "missing" ? (
-        <EmptyState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
+        <ScreenState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
       ) : !shown ? (
         state.status === "error" ? (
           <RequestFeedback

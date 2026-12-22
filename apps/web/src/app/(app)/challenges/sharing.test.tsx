@@ -18,6 +18,7 @@ window.matchMedia = vi.fn().mockReturnValue({
 });
 const session = vi.hoisted(() => ({ rep: true, manager: false }));
 const push = vi.hoisted(() => vi.fn());
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, back: vi.fn() }),
   usePathname: () => "/challenges",

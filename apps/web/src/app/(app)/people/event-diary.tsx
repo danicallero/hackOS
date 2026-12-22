@@ -10,6 +10,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -124,22 +125,27 @@ function DiaryPage() {
 
   const columns = useMemo(() => personColumns<PeopleRow>(t, nameOf), [t, nameOf]);
   const needle = normalizeSearchText(search);
+  // H55: unstarring under "favourites" keeps the person until the filter changes.
+  const held = useHeldList(
+    people
+      .filter((entry) => !favouritesOnly || entry.starred)
+      .filter((entry) => !needle || searchText(entry).includes(needle)),
+    (entry) => entry.id,
+    { scope: JSON.stringify([needle, favouritesOnly]), source: people },
+  );
   const rows = useMemo<PeopleRow[]>(
     () =>
-      people
-        .filter((entry) => !favouritesOnly || entry.starred)
-        .filter((entry) => !needle || searchText(entry).includes(needle))
-        .map((entry) => {
-          const name = entry.person?.displayName ?? t("diaryPersonUnavailable");
-          return {
-            key: String(entry.id),
-            entry,
-            person: entry.person,
-            note: entry.note,
-            actions: <PersonActions name={name} mark={entry} handlers={handlers} />,
-          };
-        }),
-    [people, favouritesOnly, needle, handlers, t],
+      held.items.map((entry) => {
+        const name = entry.person?.displayName ?? t("diaryPersonUnavailable");
+        return {
+          key: String(entry.id),
+          entry,
+          person: entry.person,
+          note: entry.note,
+          actions: <PersonActions name={name} mark={entry} handlers={handlers} />,
+        };
+      }),
+    [held.items, handlers, t],
   );
   const filtering = needle.length > 0 || favouritesOnly;
 
@@ -185,7 +191,7 @@ function DiaryPage() {
 
   return (
     <Tabs value={tab} onValueChange={setTab}>
-      <PageLayout>
+      <PageLayout width="workspace">
         <PageHeader
           title={t("diary")}
           nav={

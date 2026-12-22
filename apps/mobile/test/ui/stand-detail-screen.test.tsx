@@ -42,7 +42,7 @@ jest.mock("expo-router", () => ({
   useScrollToTop: () => {},
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useNavigation: () => ({ setOptions: mockSetOptions }),
-  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
   useLocalSearchParams: () => ({ id: "1", name: "Acme" }),
 }));
 let mockGlass = false;

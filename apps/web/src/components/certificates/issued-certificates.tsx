@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useHeldList } from "@/hooks/use-held-list";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
@@ -62,6 +63,10 @@ export function IssuedCertificates({
         signal,
       ),
   );
+  // H55: a revoked certificate stays in a "valid" list until the filters change.
+  const held = useHeldList(issued.data?.items ?? [], (c) => c.id, {
+    scope: JSON.stringify([filterKey, offset]),
+  });
   const [pending, setPending] = useState(false);
   const [revoking, setRevoking] = useState<Certificate | null>(null);
   const [reason, setReason] = useState("");
@@ -197,7 +202,7 @@ export function IssuedCertificates({
       <DataTable
         grid="issued-certificate"
         columns={columns}
-        data={issued.data?.items ?? []}
+        data={held.items}
         getRowId={(c) => String(c.id)}
         loading={issued.initialLoading}
         empty={{ title: t("certificatesNone"), art: "diploma" }}
@@ -257,7 +262,9 @@ export function IssuedCertificates({
                 const target = revoking;
                 if (!target) return;
                 void run(async () => {
+                  held.hold(target);
                   await certificatesApi.revoke(target.id, reason.trim());
+                  held.hold({ ...target, revokedAt: new Date().toISOString() });
                   setRevoking(null);
                 });
               }}

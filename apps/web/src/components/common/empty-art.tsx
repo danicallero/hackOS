@@ -1,3 +1,10 @@
+"use client";
+
+import { createArtRotation } from "@hackos/shared/art-rotation";
+import { GENERIC_LOST_ART } from "@hackos/shared/mascot-art";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { boil } from "@/components/common/boiling-line";
+import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
 export type EmptyArtKind =
@@ -27,32 +34,11 @@ export type EmptyArtKind =
   | "warning"
   | "star"
   | "history"
-  | "filters";
+  | "lost";
 
 /**
  * docs/design-web.md § Empty, error and status. Decorative, so hidden from assistive technology.
  */
-const GRIT = (
-  <filter
-    id="empty-art-grit"
-    filterUnits="userSpaceOnUse"
-    x="-10"
-    y="-10"
-    width="140"
-    height="110"
-    colorInterpolationFilters="sRGB"
-  >
-    <feTurbulence type="fractalNoise" baseFrequency="0.25" numOctaves="2" seed="3" result="grain" />
-    <feDisplacementMap
-      in="SourceGraphic"
-      in2="grain"
-      scale="1.2"
-      xChannelSelector="R"
-      yChannelSelector="G"
-    />
-  </filter>
-);
-
 const HAND_ON_PHONE = (
   <>
     <g transform="translate(8 0) rotate(-6 66 30)">
@@ -76,7 +62,37 @@ const HAND_ON_PHONE = (
   </>
 );
 
-const ART: Record<EmptyArtKind, React.ReactNode> = {
+const rotation = createArtRotation(
+  (key) => window.localStorage.getItem(`hackos:art:${key}`),
+  (key, value) => window.localStorage.setItem(`hackos:art:${key}`, value),
+);
+
+/** Markup shared with mobile; it is constant, never user input. */
+function drawing(markup: string) {
+  // biome-ignore lint/security/noDangerouslySetInnerHtml: constants from mascot-art.
+  return <g dangerouslySetInnerHTML={{ __html: markup }} />;
+}
+
+/** The kinds the mascot draws when the deployment has one; their variants take turns. */
+const MASCOT: Partial<Record<EmptyArtKind, readonly string[]>> = BRAND_ARTWORK?.emptyArt ?? {
+  lost: [GENERIC_LOST_ART],
+};
+
+/**
+ * The variant for this appearance. It is chosen after mount, so the server's
+ * markup matches and no other variant is painted first.
+ */
+function useVariant(kind: EmptyArtKind, count: number, fixed?: number) {
+  const [variant, setVariant] = useState<number | null>(fixed ?? (count < 2 ? 0 : null));
+  useLayoutEffect(() => {
+    if (fixed !== undefined || count < 2) return setVariant(fixed ?? 0);
+    setVariant(rotation.acquire(kind, count));
+    return () => rotation.release(kind);
+  }, [kind, count, fixed]);
+  return variant;
+}
+
+const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   inbox: (
     <>
       <path
@@ -353,24 +369,6 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
       <path d="M96 14l4-5M102 22l7-2" />
     </>
   ),
-  filters: (
-    <>
-      <path
-        d="M14 48c0-16 15-28 38-28s42 10 41 28-17 30-40 30-39-12-39-30z"
-        fill="var(--secondary)"
-        stroke="none"
-      />
-      <path d="M28 14h30l16 16v50c0 3-2 5-5 5H28c-3 0-5-2-5-5V19c0-3 2-5 5-5z" />
-      <path d="M58 14v16h16" />
-      <path d="M33 46h22M33 58h14" />
-      <path
-        d="M80 48c11-1 20 7 20 18s-8 20-19 20-20-8-20-19 8-18 19-19z"
-        fill="var(--background)"
-      />
-      <path d="M74 60l12 12M86 60l-12 12" />
-      <path d="M94 80l14 14" />
-    </>
-  ),
   folder: (
     <>
       <path
@@ -385,11 +383,29 @@ const ART: Record<EmptyArtKind, React.ReactNode> = {
   ),
 };
 
-export const EMPTY_ART_KINDS = Object.keys(ART) as EmptyArtKind[];
+export const EMPTY_ART_KINDS = [...Object.keys(ART), "lost"] as EmptyArtKind[];
 
-export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: string }) {
+/** How many drawings a kind takes turns with. */
+export const emptyArtVariants = (kind: EmptyArtKind) => MASCOT[kind]?.length ?? 1;
+
+export function EmptyArt({
+  kind,
+  className,
+  variant: fixed,
+}: {
+  kind: EmptyArtKind;
+  className?: string;
+  /** Pins one drawing, for the design system; screens take turns. */
+  variant?: number;
+}) {
+  const mascot = MASCOT[kind];
+  const variant = useVariant(kind, mascot?.length ?? 1, fixed);
+  const id = `empty-art${useId().replace(/\W/g, "-")}`;
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => (svg.current ? boil(svg.current) : undefined), []);
   return (
     <svg
+      ref={svg}
       viewBox="0 0 120 90"
       overflow="visible"
       aria-hidden="true"
@@ -399,11 +415,11 @@ export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: 
       strokeWidth="2.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn("h-32 w-44 shrink-0 text-foreground", className)}
+      className={cn("h-32 w-44 max-w-full shrink-0 text-foreground", className)}
     >
       {/* Displacement roughens strokes like pen on paper. */}
       <filter
-        id="empty-art-rough"
+        id={`${id}-rough`}
         filterUnits="userSpaceOnUse"
         x="-10"
         y="-10"
@@ -419,6 +435,7 @@ export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: 
           result="noise"
         />
         <feDisplacementMap
+          data-boil=""
           in="SourceGraphic"
           in2="noise"
           scale="2.4"
@@ -426,9 +443,37 @@ export function EmptyArt({ kind, className }: { kind: EmptyArtKind; className?: 
           yChannelSelector="G"
         />
       </filter>
-      {GRIT}
-      <g filter="url(#empty-art-rough)">
-        <g filter="url(#empty-art-grit)">{ART[kind]}</g>
+      <filter
+        id={`${id}-grit`}
+        filterUnits="userSpaceOnUse"
+        x="-10"
+        y="-10"
+        width="140"
+        height="110"
+        colorInterpolationFilters="sRGB"
+      >
+        <feTurbulence
+          data-boil=""
+          type="fractalNoise"
+          baseFrequency="0.25"
+          numOctaves="2"
+          seed="3"
+          result="grain"
+        />
+        <feDisplacementMap
+          in="SourceGraphic"
+          in2="grain"
+          scale="1.2"
+          xChannelSelector="R"
+          yChannelSelector="G"
+        />
+      </filter>
+      <g filter={`url(#${id}-rough)`}>
+        <g filter={`url(#${id}-grit)`}>
+          {mascot
+            ? variant !== null && drawing(mascot[variant] ?? "")
+            : ART[kind as Exclude<EmptyArtKind, "lost">]}
+        </g>
       </g>
     </svg>
   );

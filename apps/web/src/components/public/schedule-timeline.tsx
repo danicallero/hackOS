@@ -300,7 +300,10 @@ export function ScheduleTimeline({
     return (
       <div className="space-y-3">
         {renderToolbar?.(null)}
-        <EmptyState art="calendar" title={emptyTitle ?? t("schedulePending")} />
+        <EmptyState
+          art={emptyTitle ? "search" : "calendar"}
+          title={emptyTitle ?? t("schedulePending")}
+        />
       </div>
     );
   // In day view the grid's own header switches day: one control instead of a row of chips above it.
@@ -401,7 +404,7 @@ export function ScheduleTimeline({
                     ))
                 ) : (
                   <EmptyState
-                    art="calendar"
+                    art={emptyTitle ? "search" : "calendar"}
                     title={emptyTitle ?? t("schedulePending")}
                     className="py-10"
                   />

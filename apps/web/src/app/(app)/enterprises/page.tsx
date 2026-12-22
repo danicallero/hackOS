@@ -21,6 +21,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -64,7 +65,7 @@ export default function EnterprisesPage() {
   if (view?.id === "stands") return <StandsView nav={nav} />;
   if (view?.id === "merch") {
     return (
-      <PageLayout>
+      <PageLayout width="workspace">
         <MerchSheet
           scope="all"
           companyId={linkedCompany}
@@ -163,6 +164,11 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
           priorityFilter.includes(e.priority == null ? NONE : String(e.priority))),
     );
   }, [enterprises, query, kindFilter, priorityFilter]);
+  // H55: moving or hiding a company keeps its row until the filters change.
+  const held = useHeldList(visible, (e) => e.id, {
+    scope: JSON.stringify([query, kindFilter, priorityFilter]),
+    source: enterprises,
+  });
   const hasFilters = Boolean(query.trim()) || kindFilter !== ALL || priorityFilter.length > 0;
   const clearFilters = () => {
     setQuery("");
@@ -329,17 +335,17 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             ]}
             feedback={
               <p role="status" className="sr-only">
-                {!loading && !loadError && t("tableResultCount", { count: visible.length })}
+                {!loading && !loadError && t("tableResultCount", { count: held.items.length })}
               </p>
             }
           />
         )}
 
         <div>
-          {view === "priority" && visible.length > 0 ? (
+          {view === "priority" && held.items.length > 0 ? (
             <GroupedEnterprises
               enterprises={enterprises}
-              visible={visible}
+              visible={held.items}
               columns={columns}
               busy={reordering}
               onMove={reorder}
@@ -349,7 +355,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             <DataTable
               tableClassName={ENTERPRISE_TABLE_CLASS}
               columns={columns}
-              data={visible}
+              data={held.items}
               getRowId={(e) => String(e.id)}
               getRowHref={enterpriseHref}
               hideConstantColumns

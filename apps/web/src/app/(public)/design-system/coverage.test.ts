@@ -29,6 +29,7 @@ const INTERNAL: Record<string, string> = {
   EditionNotice: "edition-bound shell banner; the Banner page shows ShellBanner",
   PageState: "reads the session for its way back; the empty-state page shows its body",
   AccessDenied: "PageState with the shared title",
+  StateColumn: "layout behind PageState and FullPageError",
   PageInstructions: "reads the signed-in account to remember its open state",
   ObjectViewsNav: "session-bound view switcher; documented as UnderlineNav",
   HomeSectionHeader: "session-bound section header; documented as UnderlineNav",

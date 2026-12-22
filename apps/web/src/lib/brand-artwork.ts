@@ -1,3 +1,5 @@
+import { EMILIA_ART, type MascotArtKind } from "@hackos/shared/mascot-art";
+
 /**
  * A deployment rebrands by pointing these at its own files under `public/`, or sets
  * `BRAND_ARTWORK` to `null` (docs/design-web.md § Branding a deployment).
@@ -9,17 +11,15 @@ interface Art {
 }
 
 export interface BrandArtwork {
-  cloud: Art;
-  /**
-   * Needs a transparent background and feet on the bottom edge: it stands on the
-   * auth footer's line.
-   */
+  /** Transparent, feet on the bottom edge: it stands on the auth footer's line. */
   mascot: Art;
+  /** The mascot on the empty-state kinds it draws, as SVG markup of that set. */
+  emptyArt: Record<MascotArtKind, readonly string[]>;
 }
 
 export const BRAND_ARTWORK: BrandArtwork | null = {
-  cloud: { src: "/errors/nube.png", width: 900, height: 457 },
   mascot: { src: "/errors/emilia-404.png", width: 310, height: 720 },
+  emptyArt: EMILIA_ART,
 };
 
 /** Drawn as a mask in the text colour, so it needs a single-colour file. */

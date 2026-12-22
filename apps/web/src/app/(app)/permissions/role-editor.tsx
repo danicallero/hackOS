@@ -233,7 +233,7 @@ export function RoleEditor({
         </div>
         {groups.length === 0 ? (
           <EmptyState
-            art="filters"
+            art="search"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={() => setCapQuery("")}>

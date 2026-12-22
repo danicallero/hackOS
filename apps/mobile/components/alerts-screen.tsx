@@ -63,6 +63,7 @@ import {
 } from "@/lib/notification-events";
 import { subscribeToServerEvent } from "@/lib/server-events";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useHeldList } from "@/lib/use-held-list";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
@@ -286,6 +287,34 @@ const MessagesView = memo(function MessagesView({
     }
   }
 
+  // H50: what the person reads or marks stays in "unread only" until the filter changes.
+  const held = useHeldList(data?.items ?? [], (row) => row.id, {
+    scope: unreadOnly ? "unread" : "all",
+  });
+
+  /** The unread cache mirrors the server, so a read row leaves it; `held` keeps it on screen. */
+  function markReadInCaches(item: InboxItem, readAt: string) {
+    held.hold({ ...item, read_at: readAt });
+    all.setData((current) =>
+      current
+        ? {
+            ...current,
+            items: current.items.map((row) =>
+              row.id === item.id ? { ...row, read_at: readAt } : row,
+            ),
+          }
+        : current,
+    );
+    unread.setData((current) =>
+      current?.items.some((row) => row.id === item.id)
+        ? {
+            total: Math.max(0, current.total - 1),
+            items: current.items.filter((row) => row.id !== item.id),
+          }
+        : current,
+    );
+  }
+
   function removeFromBothCaches(itemId: number) {
     for (const cache of [all, unread]) {
       cache.setData((current) =>
@@ -304,6 +333,7 @@ const MessagesView = memo(function MessagesView({
     actionRetry.current = () => markRead(item);
     setReadingId(item.id);
     setActionError(null);
+    held.hold(item);
     try {
       const result = await apiFetch<{ id: number; read_at: string }>(
         `/api/me/notifications/${item.id}/read`,
@@ -311,10 +341,7 @@ const MessagesView = memo(function MessagesView({
           method: "POST",
         },
       );
-      // Stays in the "unread only" list — just no longer styled as unread —
-      // until the user collapses it again (#489): removing it immediately
-      // would filter out the very item they just opened to read.
-      updateBothCaches(item.id, (row) => ({ ...row, read_at: result.read_at }));
+      markReadInCaches(item, result.read_at);
       emitNotificationChange();
     } catch (cause) {
       setActionError(
@@ -334,6 +361,7 @@ const MessagesView = memo(function MessagesView({
       await apiFetch<{ id: number; read_at: null }>(`/api/me/notifications/${item.id}/unread`, {
         method: "POST",
       });
+      held.hold({ ...item, read_at: null });
       updateBothCaches(item.id, (row) => ({ ...row, read_at: null }));
       // The unread list is its own server page; refetch so the item reappears there.
       void unread.load();
@@ -363,27 +391,13 @@ const MessagesView = memo(function MessagesView({
 
   function toggleExpanded(item: InboxItem) {
     if (item.category === "helpdesk" && openHelpRequest(item)) return;
-    const wasExpanded = expanded.has(item.id);
     setExpanded((current) => {
       const next = new Set(current);
       if (next.has(item.id)) next.delete(item.id);
       else next.add(item.id);
       return next;
     });
-    if (!item.read_at) {
-      void markRead(item);
-    } else if (wasExpanded && unreadOnly) {
-      // Collapsing an already-read item while filtering unread-only: its
-      // grace period is over, so it can now drop out of the list (#489).
-      unread.setData((current) =>
-        current
-          ? {
-              total: Math.max(0, current.total - 1),
-              items: current.items.filter((row) => row.id !== item.id),
-            }
-          : current,
-      );
-    }
+    if (!item.read_at) void markRead(item);
   }
 
   function confirmDelete(item: InboxItem) {
@@ -406,6 +420,7 @@ const MessagesView = memo(function MessagesView({
         method: "DELETE",
       });
       removeFromBothCaches(item.id);
+      held.release(item.id);
       setExpanded((current) => {
         const next = new Set(current);
         next.delete(item.id);
@@ -461,8 +476,9 @@ const MessagesView = memo(function MessagesView({
     }
   }
 
-  const items = data?.items ?? [];
-  const canLoadMore = Boolean(data) && items.length < (data?.total ?? 0) && !loadingMore;
+  const items = held.items;
+  const canLoadMore =
+    Boolean(data) && (data?.items.length ?? 0) < (data?.total ?? 0) && !loadingMore;
   const canLoadMoreSV = useSharedValue(canLoadMore);
   useEffect(() => {
     canLoadMoreSV.value = canLoadMore;

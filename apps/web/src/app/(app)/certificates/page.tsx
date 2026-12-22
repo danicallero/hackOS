@@ -19,7 +19,7 @@ export default function IssuedCertificatesPage() {
   const allowed = useCan(CAPABILITIES.PRESENCE_MANAGE);
   if (!allowed) return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <IssuedCertificates
         header={(create) => (
           <PageHeader

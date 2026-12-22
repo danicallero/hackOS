@@ -497,3 +497,38 @@ Promoted-To: `docs/design-web.md` § Side-by-side columns share one baseline (ha
 Status: promoted
 Date: 2026-12-20
 Promoted-To: `docs/design-web.md` § Stable page height and single frames (hard rule)
+
+## [R062] An item being read or acted on never leaves a filtered list
+
+Status: active
+Scope: repository
+Source: user-correction
+Date: 2026-12-21
+
+### Trigger
+A list or split view filtered or searched on something that viewing or acting on
+a row can change (read, status, star, assignment), in web or mobile.
+
+### Mistake
+Opening an unread notification marked it read and it vanished while being read;
+an earlier fix covered one screen and only until the next refetch.
+
+### Lesson
+The person decides when the list changes. Rows stay until the view, search,
+filter or page changes; only explicit delete or archive removes them.
+
+### Action
+Use `useHeldList` over the filtered rows, `hold` the new version before the
+request that changes it, `release` on delete.
+
+### Validation
+Act on a row under the filter that excludes the result, then refetch.
+
+### Exceptions
+Queues and waves where moving the item out is the confirmed action itself.
+
+## [R064] A screen with nothing to show always has a way out
+
+Status: promoted
+Date: 2026-12-21
+Promoted-To: `docs/ui-standard.md` §3 States

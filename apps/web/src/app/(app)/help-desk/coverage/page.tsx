@@ -56,7 +56,7 @@ export default function CoveragePage() {
   if (!allowed) return <AccessDenied ask={t("helpDeskDeniedDesc")} />;
   const report = resource.data;
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <HelpDeskSectionHeader
         meta={
           <div className="min-h-5">

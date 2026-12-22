@@ -64,24 +64,26 @@ export function HomeOverview({
           </div>
         </PageSection>
       )}
-      <PageSection prominent title={t("challengesAndPrizes")}>
-        {challenges.length ? (
-          <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {challenges.map((challenge) => (
-              <ChallengeCard key={challenge.id} challenge={challenge} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState art="trophy" inline title={t("challengesPending")} />
-        )}
-      </PageSection>
-      <PageSection prominent title={t("sponsors")}>
-        {sponsors.length ? (
-          <SponsorGrid sponsors={sponsors} />
-        ) : (
-          <EmptyState art="shop" inline title={t("sponsorsPending")} />
-        )}
-      </PageSection>
+      <div className="grid items-start gap-(--page-section-gap) 2xl:grid-cols-2">
+        <PageSection prominent title={t("challengesAndPrizes")}>
+          {challenges.length ? (
+            <div className="grid auto-rows-fr gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-2">
+              {challenges.map((challenge) => (
+                <ChallengeCard key={challenge.id} challenge={challenge} />
+              ))}
+            </div>
+          ) : (
+            <EmptyState art="trophy" inline title={t("challengesPending")} />
+          )}
+        </PageSection>
+        <PageSection prominent title={t("sponsors")}>
+          {sponsors.length ? (
+            <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-3" />
+          ) : (
+            <EmptyState art="shop" inline title={t("sponsorsPending")} />
+          )}
+        </PageSection>
+      </div>
       {collaborators.length > 0 && (
         <PageSection prominent title={t("collaborators")}>
           <SponsorGrid sponsors={collaborators} />

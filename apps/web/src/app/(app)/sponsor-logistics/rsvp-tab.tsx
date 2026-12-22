@@ -117,7 +117,7 @@ export function FilteredMatrix({
       />
       {shown.length === 0 && filtered ? (
         <EmptyState
-          art="filters"
+          art="search"
           title={t("noFilteredResults")}
           action={
             <Button

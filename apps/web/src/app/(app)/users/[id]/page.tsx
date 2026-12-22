@@ -9,11 +9,8 @@ import { useCallback, useEffect } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import {
@@ -202,25 +199,14 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   if (validId && loading && !error) return <SkeletonRecord />;
 
   if (!validId || !user || (error && isNotFoundError(error))) {
-    if (validId && error && !isNotFoundError(error)) {
-      return (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadUserProfile"))}
-          onRetry={() => refetch()}
-        />
-      );
-    }
+    const failed = Boolean(validId && error && !isNotFoundError(error));
     return (
-      <PageLayout>
-        <BackLink href="/users" label={t("users")} />
-        <EmptyState
-          art="warning"
-          title={t("userNotFoundTitle")}
-          description={
-            error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")
-          }
-        />
-      </PageLayout>
+      <PageState
+        art={failed ? "warning" : "lost"}
+        title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
+        description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
+        onRetry={failed ? () => void refetch() : undefined}
+      />
     );
   }
 
@@ -420,6 +406,7 @@ function DeskRecord({
   if (desk.error && isNotFoundError(desk.error))
     return (
       <PageState
+        art="lost"
         title={t("userNotFoundTitle")}
         description={t("profileNotLoaded")}
         back={{ href: "/users", label: t("peopleTab") }}

@@ -41,8 +41,10 @@ Common to all:
   darker or shadowed in light; fields sit on the canvas rung, chips and hover
   washes on `--surface-inset`. A `CountChip` is a neutral inset pill with a
   hairline.
-- Tables, lists and workspaces take the whole width (`PageLayout
-  width="workspace"`); forms and prose keep their maximum.
+- Tables, lists, inboxes and workspaces take the whole width (`PageLayout
+  width="workspace"`); forms and prose keep their maximum. `check:patterns`
+  rejects a `DataTable`, `ListToolbar` or `SplitView` under a `PageLayout`
+  without a `width`.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
@@ -84,10 +86,12 @@ actions at the trailing edge: one primary (the page's create action lives
 here, never in the toolbar), at most two secondary, the rest in `⋯`. No
 subtitle unless it states a policy or consequence.
 
-**Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never more. Saved
-subsets of one list ("All / Open / Mine") are `UnderlineNav` views of that
-list, not filters and not separate pages. An object's `?view=` set is
-`ObjectViewsNav`.
+**Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never two view
+switcher rows, layouts included (`check:patterns`). Saved subsets of one list
+("All / Open / Mine") are `UnderlineNav` views only when the screen has no view
+row yet; under a tabbed section, a layout or a record's views, a subset is a
+toolbar filter or toggle (the URL may still say `?view=`). Never separate pages.
+An object's `?view=` set is `ObjectViewsNav`.
 
 **Views.** `UnderlineNav` only, passed as `PageHeader nav` (or above the
 section it switches): 40 px row, hairline across the canvas, 2 px indicator
@@ -171,6 +175,13 @@ One record per object across audiences: `ProjectRecord` (gallery, team,
 staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 `ChallengeRecordHeader`.
 
+**Filtered lists (H55).** Reading or acting on an item never makes it vanish:
+it stays in place until the person leaves the view or changes the search,
+filter or page. Only an explicit delete or archive removes it. Every list whose
+filter can depend on what a row action changes goes through `useHeldList`
+(`@hackos/shared/held-list`, web `hooks/`, mobile `lib/`); `check:patterns`
+requires it beside every `SplitView`.
+
 **Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and position when filters produce an empty result; the empty state can fill the remaining page.
 
 **Sections.**
@@ -220,8 +231,17 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
   - A first-time empty replaces the table and toolbar.
   - A filtered empty keeps them and offers "Clear filters".
   - Centred only on a page that is entirely empty.
-- A route with nothing to show inside the shell (not found, no access, failed
-  to load) is a `PageState`: title row with its way back, one line, one action.
+- A route with nothing to show (not found, no access, failed to load, deleted
+  record) is one column centred both ways in the content area: `EmptyArt`, the
+  title in the display face, one muted line, the way out. No header row, nothing
+  else. Inside the shell it is `PageState`, which derives "Back to <place>" from
+  the closest destination the person can open (else home); pass `back` only when
+  the record was opened from somewhere else, `onRetry` only when retrying can
+  help. Outside the shell it is `FullPageError`, under the public top bar. A missing page or
+  record draws `art="lost"`; `search` belongs to
+  a search with no results, `warning` to failures.
+  `check:patterns` rejects other whole-page error states. A failed region inside
+  a page that has content stays a `ContextualError`.
   The illustrated full-page error is only for unknown URLs outside the shell.
 - Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
   title left, anchored at one height).
@@ -272,6 +292,11 @@ input. Exits are shorter than entrances. `prefers-reduced-motion`: opacity
 only, at most 100 ms. Components consume the tokens; no `duration-*` or
 `ease-*` utilities in screens.
 
+`EmptyArt` outlines "boil": a continuous loop of three redraws at 5 fps, with no
+movement or change of pose, only while on screen in a visible tab, and still
+under `prefers-reduced-motion`. It lives in `boiling-line.ts`; drawings do not
+animate on their own.
+
 ## 6. Enforced bans (`pnpm check:patterns`)
 
 In `apps/web/src/app` and domain components:
@@ -298,3 +323,5 @@ In `apps/web/src/app` and domain components:
 - Any view switcher but `UnderlineNav`: `SectionNavigation`,
   `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
   more than four options, or one passed as `PageHeader nav`.
+- Two view switcher rows on one route.
+- A list or table capped at the content width.

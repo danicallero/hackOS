@@ -71,6 +71,7 @@ import { showFailure } from "@/lib/show-failure";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useFirstVisitTutorial } from "@/lib/use-first-visit-tutorial";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useHeldList } from "@/lib/use-held-list";
 import { useNavigationOnce } from "@/lib/use-navigation-once";
 import { useRetryOnReconnect } from "@/lib/use-retry-on-reconnect";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
@@ -471,11 +472,16 @@ export function DiaryScreen() {
   const activeQuery = searchable ? query : "";
   const activeFavourites = searchable && favouritesOnly;
   const searching = activeQuery.trim() !== "" || activeFavourites;
-  const visible = useMemo(
+  const matching = useMemo(
     () =>
       filterDiaryEntries(entries ?? [], { query: activeQuery, favouritesOnly: activeFavourites }),
     [entries, activeQuery, activeFavourites],
   );
+  // H55: unstarring under "favourites" keeps the person until the filter changes.
+  const { items: visible } = useHeldList(matching, (entry) => entry.id, {
+    scope: JSON.stringify([activeQuery, activeFavourites]),
+    source: entries ?? [],
+  });
   // A saved person's page opens on what the card shows (#935), from memory only.
   useEffect(() => {
     seedPeople(

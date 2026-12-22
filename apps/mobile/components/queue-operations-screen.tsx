@@ -26,6 +26,7 @@ import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-even
 import { canOperateQueues, isPadIdiom } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useHeldList } from "@/lib/use-held-list";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -131,13 +132,15 @@ export function QueueOperationsScreen() {
     });
   }, [headerNavigation, roomFilters, selectRoomFilter, t, usesListTitle, barTitle]);
 
-  const visibleRooms = useMemo(
-    () =>
-      rooms.filter((room) => {
-        if (roomFilters.length === 0) return true;
-        return roomFilters.includes(room.state?.is_paused === true ? "paused" : "live");
-      }),
-    [roomFilters, rooms],
+  // H31: pausing or resuming a room keeps its card until the filter changes.
+  const { items: visibleRooms } = useHeldList(
+    rooms.filter(
+      (room) =>
+        roomFilters.length === 0 ||
+        roomFilters.includes(room.state?.is_paused === true ? "paused" : "live"),
+    ),
+    (room) => room.room.id,
+    { scope: roomFilters.join(), source: rooms },
   );
   const searchActive = query.trim().length > 0;
   const searchResults = useMemo(

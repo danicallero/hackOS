@@ -28,6 +28,7 @@ import {
 } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScreenState } from "@/components/screen-state";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -510,7 +511,7 @@ export function TeamOperationsScreen() {
           justifyContent: "center",
         }}
       >
-        <EmptyState
+        <ScreenState
           icon="person.2"
           title={t("screenNotFoundTitle")}
           description={t("requestUnavailable")}

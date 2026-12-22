@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api, apiDownload, isNotFoundError, parseExportFailures } from "@/lib/api";
@@ -269,6 +270,12 @@ export function ResponsesTab({
     [EVENTS.DOMAIN_CHANGED],
     { enabled: selectedId !== null, resourceKey: ["applications", id, "response-row", selectedId] },
   );
+  // H12, H55: a reviewed response keeps its row after the decision moves it elsewhere.
+  const held = useHeldList(rows, (row) => row.id, {
+    scope: `${filterKey}:${pageOffset}`,
+    reading: selectedId === null ? null : String(selectedId),
+    source: rowResult?.row ? [rowResult.row] : undefined,
+  });
   const refetch = useCallback(() => {
     refetchPage();
     refetchCounts();
@@ -1174,7 +1181,7 @@ export function ResponsesTab({
           </div>
         )}
         columns={columns}
-        data={rows}
+        data={held.items}
         getRowId={(r) => String(r.id)}
         loading={loading && !hasLoaded}
         error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}

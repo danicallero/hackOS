@@ -20,6 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -139,6 +140,11 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
         a.enterpriseId - b.enterpriseId ||
         a.id - b.id,
     );
+  // H55: an edit that stops matching the filters keeps its row.
+  const held = useHeldList(rows, (row) => row.id, {
+    scope: JSON.stringify([needle, activeCompanies, filters.map((filter) => filter.value)]),
+    source: allRows,
+  });
   const hasFilters =
     Boolean(needle) || activeCompanies.length > 0 || filters.some((f) => f.value.length > 0);
   const opened = allRows.find((row) => row.id === openId);
@@ -254,7 +260,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
                   >
                     {hasFilters &&
-                      t("sheetFilteredCount", { shown: rows.length, total: allRows.length })}
+                      t("sheetFilteredCount", { shown: held.items.length, total: allRows.length })}
                   </span>
                   {!header && actions}
                   {!header && addButton}
@@ -313,13 +319,13 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                     label={add.label}
                     colSpan={tableColumns.length + 1}
                     disabled={!add.companies.length}
-                    empty={rows.length === 0}
+                    empty={held.items.length === 0}
                     onClick={() => insert()}
                   />
                 )
               ) : undefined
             }
-            data={rows}
+            data={held.items}
             hideConstantColumns={!inlineEditing}
             getRowId={(row) => String(row.id)}
             getRowHref={recordHref ? hrefOf : undefined}

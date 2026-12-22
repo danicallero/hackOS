@@ -29,6 +29,7 @@ import {
 } from "@/components/public/schedule-kind-filter";
 import { ScheduleTimeline } from "@/components/public/schedule-timeline";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useRsvps } from "@/hooks/use-rsvps";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -117,6 +118,18 @@ export function PublicScheduleView() {
       ) ?? null,
     [items, segmentFilter, kindFilter, companyFilter, attendanceFilter, answers, locations, search],
   );
+  // H47, H55: answering under "going" keeps the activity until the filters change.
+  const held = useHeldList(displayedItems ?? [], (item) => item.id, {
+    scope: JSON.stringify([
+      [...segmentFilter],
+      [...kindFilter],
+      [...companyFilter],
+      [...attendanceFilter],
+      locations,
+      search,
+    ]),
+    source: items ?? [],
+  });
   const answered = [...answers.values()].some((answer) => answer === "yes" || answer === "unsure");
   const filters: FilterDefinition[] = [
     ...(answered
@@ -233,12 +246,12 @@ export function PublicScheduleView() {
               />
             )}
             rangeItems={items ?? undefined}
-            items={displayedItems}
+            items={held.items}
             timezone={event.timezone}
             eventStartsAt={event.eventStartsAt ?? event.hackingStartsAt}
             showResponsible
             emptyTitle={
-              items && items.length > 0 && displayedItems.length === 0
+              items && items.length > 0 && held.items.length === 0
                 ? t("scheduleFilterNoMatches")
                 : undefined
             }

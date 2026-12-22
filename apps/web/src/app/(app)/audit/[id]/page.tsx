@@ -12,8 +12,10 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { auditChangedFields, auditLastEditedAt, diffAuditSnapshot } from "@/lib/audit-diff";
 import {
@@ -55,13 +57,11 @@ export default function AuditEntryPage() {
 
   if (!row) {
     return (
-      <div className="space-y-(--page-section-gap)">
-        <EmptyState
-          art="warning"
-          title={t("auditEntryNotFound")}
-          description={error ? apiErrorText(error, t, t("couldNotLoadAuditLog")) : undefined}
-        />
-      </div>
+      <PageState
+        art={error && !isNotFoundError(error) ? "warning" : "lost"}
+        title={t(error && !isNotFoundError(error) ? "couldNotLoadAuditLog" : "auditEntryNotFound")}
+        description={error ? apiErrorText(error, t, t("couldNotLoadAuditLog")) : undefined}
+      />
     );
   }
 

@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
+import { useHeldList } from "@/hooks/use-held-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -220,13 +221,18 @@ export function RequestTable({
     setHandledBy("all");
   };
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const held = useHeldList(rows, (request) => request.id, {
+    scope: JSON.stringify([needle, statuses, challenges, handledBy]),
+    source: requests,
+    reading: selectedKey,
+  });
   // H65: queue order, oldest first.
   return (
     <SplitView
       ruled={false}
       label={t("helpDeskAllRequests")}
       storageKey={`help-desk-${audience}`}
-      items={rows}
+      items={held.items}
       getKey={(request) => String(request.id)}
       selectedKey={selectedKey}
       onSelectedKeyChange={setSelectedKey}
@@ -244,7 +250,7 @@ export function RequestTable({
       empty={
         filtered ? (
           <EmptyState
-            art="filters"
+            art="search"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={clear}>

@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { PageState } from "@/components/common/page-state";
-import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
 export default function AppError({
@@ -21,11 +20,7 @@ export default function AppError({
     <PageState
       title={t("pageCouldNotLoad")}
       description={t("pageCouldNotLoadDescription")}
-      action={
-        <Button type="button" variant="outline" onClick={reset}>
-          {t("retry")}
-        </Button>
-      }
+      onRetry={reset}
     />
   );
 }

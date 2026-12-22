@@ -41,7 +41,7 @@ jest.mock("expo-router", () => ({
   useScrollToTop: () => {},
   useFocusEffect: (effect: () => void) => require("react").useEffect(effect, [effect]),
   useNavigation: () => ({ setOptions: mockSetOptions }),
-  useRouter: () => ({ push: mockPush, back: jest.fn() }),
+  useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }),
 }));
 let mockGlass = false;
 jest.mock("@/components/glass-view", () => ({

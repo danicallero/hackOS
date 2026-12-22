@@ -14,6 +14,7 @@ import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { QuestionField } from "@/components/common/question-field";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -140,14 +141,12 @@ export default function ReviewDetailPage() {
 
   if (!detail) {
     return (
-      <PageLayout width="reading">
-        <PageHeader context={reviewsBack} title={t("reviewDetailTitle")} />
-        <EmptyState
-          art="warning"
-          title={loadError ?? t("couldNotLoadReviews")}
-          description={t("reviewDetailAccessDesc")}
-        />
-      </PageLayout>
+      <PageState
+        title={loadError ?? t("couldNotLoadReviews")}
+        description={t("reviewDetailAccessDesc")}
+        back={{ href: "/projects", label: t("projects") }}
+        onRetry={() => void load()}
+      />
     );
   }
 

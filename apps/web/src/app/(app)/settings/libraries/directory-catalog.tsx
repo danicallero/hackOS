@@ -12,6 +12,7 @@ import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -54,6 +55,8 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     "couldNotLoadDirectory",
   );
   const entries = data ?? [];
+  // H55: the search runs on the server, so a renamed row is held by hand.
+  const held = useHeldList(entries, (entry) => entry.id, { scope: query });
   const [creating, setCreating] = useState(false);
   const form = useForm<Values>({
     mode: "onBlur",
@@ -88,6 +91,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       resourceKey,
       entries.map((entry) => (entry.id === row.id ? { ...entry, name } : entry)),
     );
+    held.hold({ ...row, name });
   }
 
   async function create(values: Values) {
@@ -117,14 +121,14 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
         search={search}
         onSearchChange={setSearch}
         searchLabel={t(copy.search)}
-        count={entries.length}
+        count={held.items.length}
         add={{ label: t(copy.add), onClick: openCreate }}
       />
 
       <Form {...form}>
         <LibraryTable
           columns={columns}
-          entries={entries}
+          entries={held.items}
           getName={(row) => row.name}
           loading={loading}
           search={search}
@@ -164,7 +168,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
               <TableAddRow
                 label={t(copy.add)}
                 colSpan={2}
-                empty={entries.length === 0}
+                empty={held.items.length === 0}
                 onClick={openCreate}
               />
             )

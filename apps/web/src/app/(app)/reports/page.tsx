@@ -19,6 +19,7 @@ import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/comm
 import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -120,12 +121,17 @@ export default function ReportsPage() {
       ).includes(search),
     );
   }, [items, query, t]);
+  const held = useHeldList(visible, (r) => r.id, {
+    scope: `${status}:${query.trim()}`,
+    reading: selectedKey,
+  });
   if (!allowed) return <AccessDenied ask={t("reportsAccessDeniedDesc")} />;
 
   async function close(report: Report, next: "actioned" | "dismissed") {
     setBusy(report.id);
     try {
       await api.patch(`/api/content-reports/${report.id}`, { status: next });
+      held.hold({ ...report, status: next });
       reports.reload();
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotCloseReport")), t("toastReports"));
@@ -137,7 +143,7 @@ export default function ReportsPage() {
   const loadError = reports.error ? apiErrorText(reports.error, t, t("couldNotLoadReports")) : null;
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader title={t("contentReports")} />
       {loadError ? (
         <ContextualError message={loadError} onRetry={reports.reload} />
@@ -150,7 +156,7 @@ export default function ReportsPage() {
         <SplitView
           label={t("contentReports")}
           storageKey="content-reports"
-          items={visible}
+          items={held.items}
           getKey={(r) => String(r.id)}
           selectedKey={selectedKey}
           onSelectedKeyChange={setSelectedKey}
@@ -182,7 +188,7 @@ export default function ReportsPage() {
           empty={
             query.trim() || status !== "all" ? (
               <EmptyState
-                art="filters"
+                art="search"
                 title={t("noResultsLabel")}
                 action={
                   <Button

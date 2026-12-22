@@ -80,7 +80,7 @@ export default async function GalleryPage({
     if (!(error instanceof ApiError)) throw error;
     const closed = galleryClosedNotice(error, copy, language);
     return (
-      <PageLayout>
+      <PageLayout width="workspace">
         <GalleryRefresh />
         <ProjectsSectionHeader />
         {closed ? (
@@ -91,6 +91,8 @@ export default async function GalleryPage({
       </PageLayout>
     );
   }
+  const filtered = Boolean(query.search || query.challengeId || query.winnersOnly === "true");
+
   return (
     <PageLayout width="workspace">
       <GalleryRefresh />
@@ -131,12 +133,8 @@ export default async function GalleryPage({
       )}
       {result.items.length === 0 && (
         <EmptyState
-          art="shop"
-          title={
-            query.search || query.challengeId || query.winnersOnly === "true"
-              ? copy.noMatchesTitle
-              : copy.noProjectsYet
-          }
+          art={filtered ? "search" : "shop"}
+          title={filtered ? copy.noMatchesTitle : copy.noProjectsYet}
         />
       )}
     </PageLayout>

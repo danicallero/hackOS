@@ -39,7 +39,6 @@ import {
 } from "@/components/floating-title";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MarkdownText } from "@/components/markdown-text";
-import { EmptyState } from "@/components/native-ui";
 import { SectionTitle } from "@/components/page-section";
 import { PANE_BLEED_OVERSHOOT, PaneNativeStack } from "@/components/pane-native-stack";
 import { PersonAvatar } from "@/components/person-avatar";
@@ -50,6 +49,7 @@ import {
   scheduleItemToForm,
   scheduleItemToTranslations,
 } from "@/components/schedule-form-modal";
+import { ScreenState } from "@/components/screen-state";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import { StaleDataBanner } from "@/components/stale-data-banner";
@@ -626,7 +626,7 @@ export function ScheduleDetailScreen({
               ) : error && !data ? (
                 <RequestFeedback error={error} onRetry={() => void load()} />
               ) : (
-                <EmptyState
+                <ScreenState
                   icon="calendar.badge.exclamationmark"
                   title={t("scheduleDetails")}
                   description={t("scheduleItemUnavailable")}

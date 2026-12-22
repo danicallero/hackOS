@@ -6,8 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -62,8 +61,9 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
   if (!canUse) return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
   if (form.error)
     return (
-      <ContextualError
-        message={apiErrorText(form.error, t, t("couldNotLoadProject"))}
+      <PageState
+        title={t("couldNotLoadProject")}
+        description={apiErrorText(form.error, t, t("couldNotLoadProject"))}
         onRetry={canRetry(form.error) ? form.reload : undefined}
       />
     );
@@ -75,8 +75,8 @@ export function JudgingDemo({ children }: { children?: React.ReactNode }) {
     );
   if (judgingForm === null)
     return (
-      <EmptyState
-        art="warning"
+      <PageState
+        art="lost"
         title={t("judgingDemoFormGone")}
         description={t("judgingDemoFormGoneDesc")}
         action={

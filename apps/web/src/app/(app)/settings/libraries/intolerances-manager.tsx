@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
@@ -195,7 +196,11 @@ export function IntolerancesManager() {
 
   const menuActions = (row: Intolerance) =>
     libraryRowActions(t, { onDelete: () => removal.request(row) });
-  const filteredEntries = filterIntolerancesBySearch(entries, search);
+  const held = useHeldList(filterIntolerancesBySearch(entries, search), (row) => row.id, {
+    scope: search,
+    source: entries,
+  });
+  const filteredEntries = held.items;
 
   return (
     <div className="space-y-4">

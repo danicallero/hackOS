@@ -17,7 +17,8 @@ opaque so a swipe's actions never show through them. Rows are `SwipeActionRow`
 (`components/swipe-action-row.tsx`, shared with the entity picker's chosen rows): the action's colour grows
 with the drag so nothing is drawn at rest, one row stays open at a time, and both actions are VoiceOver
 custom actions. A row swipes left to delete (after native confirmation) and right to
-mark read/unread (`POST /api/me/notifications/:id/unread`). The sheet header
+mark read/unread (`POST /api/me/notifications/:id/unread`). Under "unread only",
+a row that was opened or marked stays until the filter changes (H50). The sheet header
 has an inline centered title ("Notifications") on a transparent bar (`helpSheetOptions`,
 soft scroll edge), with close (X) alone on the left and the unread-only envelope-badge filter next
 to the gear on the right (`Stack.Toolbar` on Liquid Glass,

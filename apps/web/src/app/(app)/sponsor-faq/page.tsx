@@ -11,12 +11,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import {
@@ -80,7 +80,7 @@ export default function SponsorFaqPage() {
   }, [canManage, isSponsorRep, router]);
 
   if (!canManage) return isSponsorRep ? null : <AccessDenied ask={t("sponsorFaq")} />;
-  if (error) return <ContextualError message={error} onRetry={load} />;
+  if (error) return <PageState title={t("sponsorFaq")} description={error} onRetry={load} />;
   if (items === null)
     return (
       <PageLayout>

@@ -8,9 +8,9 @@ import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { PageTitle } from "@/components/common/page-title";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { RecordLayout } from "@/components/common/record-layout";
@@ -123,26 +123,26 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
     <BackLink href="/people" label={t("diary")} />
   );
 
-  if (!profile || missing) {
+  if (missing || (!profile && error && !hidden)) {
+    const origin = fromCompany
+      ? { href: `/companies/${companyId}`, label: company?.name ?? t("helpDeskCompany") }
+      : { href: "/people", label: t("diary") };
+    return (
+      <PageState
+        art={missing ? "lost" : "warning"}
+        title={missing ? t("personNotFound") : t("couldNotLoadPerson")}
+        description={missing ? undefined : apiErrorText(error, t, t("couldNotLoadPerson"))}
+        back={origin}
+        onRetry={missing ? undefined : () => void refetch()}
+      />
+    );
+  }
+  if (!profile) {
     return (
       <PageLayout width="reading">
-        {!missing && (!error || hidden) ? (
-          <SkeletonRegion>
-            <SkeletonIdentity />
-          </SkeletonRegion>
-        ) : (
-          <>
-            <PageHeader context={back} title={missing ? t("personNotFound") : t("columnPeople")} />
-            {missing ? (
-              <EmptyState art="warning" title={t("personNotFound")} />
-            ) : (
-              <ContextualError
-                message={apiErrorText(error, t, t("couldNotLoadPerson"))}
-                onRetry={() => refetch()}
-              />
-            )}
-          </>
-        )}
+        <SkeletonRegion>
+          <SkeletonIdentity />
+        </SkeletonRegion>
       </PageLayout>
     );
   }
