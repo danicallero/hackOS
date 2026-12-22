@@ -243,17 +243,28 @@ function closePair(node: Extract<Inline, { kind: "pair" }>, content: string): st
   return lead + node.open + inner + node.close + trail;
 }
 
+const SPACED_PUNCTUATION = /\s[,.;:!?)\]»”…]|[([¿¡«“]\s/u;
+
+/** The provider pads tags with spaces, which splits a mark from the punctuation it touched. */
+function joinAtTag(before: string, after: string): string {
+  const touches = /^\s*[,.;:!?)\]»”…]/u.test(after) || /[([¿¡«“]\s*$/u.test(before);
+  return touches ? before.trimEnd() + after.trimStart() : before + after;
+}
+
 /** Null when a tag is missing, repeated or crossed: the formatting would not survive. */
 export function decodeSegment(segment: Segment, translated: string): string | null {
   if (segment.format === "text") return translated.trim() === "" ? null : translated.trim();
   const marks = marksOf(segment.nodes);
+  const join = SPACED_PUNCTUATION.test(segment.nodes.map(rawOf).join(""))
+    ? (before: string, after: string) => before + after
+    : joinAtTag;
   const seen = new Set<number>();
   const stack: OpenTag[] = [{ tag: null, index: -1, output: "" }];
   for (const piece of translated.split(/(<[^>]*>)/)) {
     const top = stack.at(-1) as OpenTag;
     const tag = /^<\s*(\/?)\s*([a-z]+)[^>]*>$/i.exec(piece);
     if (!tag) {
-      top.output += unescapeHtml(piece);
+      top.output = join(top.output, unescapeHtml(piece));
       continue;
     }
     const name = (tag[2] as string).toLowerCase();
@@ -269,7 +280,8 @@ export function decodeSegment(segment: Segment, translated: string): string | nu
     const node = marks[top.index] as (typeof marks)[number];
     const closed = node.kind === "opaque" ? node.raw : closePair(node, top.output);
     if (closed === null) return null;
-    (stack.at(-1) as OpenTag).output += closed;
+    const parent = stack.at(-1) as OpenTag;
+    parent.output = join(parent.output, closed);
   }
   const result = stack[0]?.output.trim() ?? "";
   return stack.length === 1 && seen.size === marks.length && result !== "" ? result : null;

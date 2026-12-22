@@ -73,6 +73,34 @@ describe("Markdown segments", () => {
   });
 
   it.each([
+    [
+      "Hola {name}, tu sala es {room}.",
+      "Hello <a>0</a> , your room is <b>1</b> .",
+      "Hello {name}, your room is {room}.",
+    ],
+    [
+      "Trae la **entrada**, por favor",
+      "Bring the <a>ticket </a>, please",
+      "Bring the **ticket**, please",
+    ],
+    [
+      "Tu sala ({room}) está lista",
+      "Your room ( <a>0</a> ) is ready",
+      "Your room ({room}) is ready",
+    ],
+  ])("drops the spaces the provider adds around a tag in %s", (source, translated, expected) => {
+    const [segment] = segmentMarkdown(source).filter(isSegment);
+    expect(decodeSegment(segment as Segment, translated)).toBe(expected);
+  });
+
+  it("keeps spaces before punctuation that the original has", () => {
+    const [segment] = segmentMarkdown("Hola {name} :) ya empieza").filter(isSegment);
+    expect(decodeSegment(segment as Segment, "Hello <a>0</a> :) it starts")).toBe(
+      "Hello {name} :) it starts",
+    );
+  });
+
+  it.each([
     ["lost", "Bring the ticket today"],
     ["repeated", "<a>Bring</a> the <a>ticket</a>"],
     ["crossed", "<a>Bring <b>the</a> ticket</b>"],
