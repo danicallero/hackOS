@@ -219,7 +219,8 @@ export function IssuedCertificates({
         error={
           issued.error
             ? {
-                message: apiErrorText(issued.error, t, t("couldNotLoadCertificates")),
+                title: t("couldNotLoadCertificates"),
+                cause: issued.error,
                 onRetry: issued.reload,
               }
             : undefined

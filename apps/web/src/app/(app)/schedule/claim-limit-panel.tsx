@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
@@ -98,7 +98,7 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
     }
   }
 
-  const transient =
+  const _transient =
     !(loadError instanceof ApiError) || loadError.status >= 500 || loadError.status === 429;
 
   return (
@@ -121,9 +121,10 @@ export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () 
       }
     >
       {loadError && !saved ? (
-        <ContextualError
-          message={apiErrorText(loadError, t, t("couldNotLoadClaimLimit"))}
-          onRetry={transient ? () => void load() : undefined}
+        <LoadFailure
+          title={t("couldNotLoadClaimLimit")}
+          error={loadError}
+          onRetry={() => void load()}
         />
       ) : !saved ? (
         <SkeletonRegion>

@@ -40,6 +40,7 @@ const INTERNAL: Record<string, string> = {
   ComboboxTrigger: "trigger slot of ComboboxShell; shown through TimezonePicker",
   ComboboxAnchor: "anchor slot of ComboboxShell; shown through MultiSelect",
   ComboboxItem: "option row of ComboboxShell; shown through TimezonePicker",
+  InlineEmptyScope: "context provider that sizes EmptyState; renders nothing",
   Dot: "bare tone marker inside StatusDot; shown on the StatusDot page",
   DegreePicker: "loads the degree list for the session's university",
   UniversityPicker: "loads the university list from the API",

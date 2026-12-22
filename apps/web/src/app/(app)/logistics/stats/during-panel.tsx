@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ChartPanel } from "@/components/common/chart-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { useLocale } from "@/lib/i18n";
@@ -11,7 +12,7 @@ import { attendanceByRole, percent, type RoleAttendance } from "./attendance";
 import { ChartCard, hasData, NoDataYet } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { Freshness } from "./freshness";
-import { errorMessage, FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
+import { FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
 import { StatsChart, type StatsChartType } from "./stats-chart";
 import { TopicSections } from "./topic-sections";
 
@@ -150,7 +151,7 @@ export function DuringPanel({
   ];
 
   const error = stats.error
-    ? { message: errorMessage(stats.error, t, t("couldNotLoadStatistics")) }
+    ? { title: t("couldNotLoadStatistics"), cause: stats.error }
     : undefined;
   const challengeRows = data?.projects?.challenges ?? [];
   const challengeIds = challengeRows.map((row) => row.challengeId).sort((a, b) => a - b);
@@ -247,7 +248,7 @@ export function DuringPanel({
               getRowHref={(row) => `/logistics/stats/meals/${row.activityId}`}
               loading={stats.loading}
               error={error}
-              empty={{ title: t("noMealScansYet"), art: "chart" }}
+              empty={{ title: t("noMealScansYet"), art: "scanQr" }}
               renderMobileRow={(row) => (
                 <MobileLinkRow title={row.name} href={`/logistics/stats/meals/${row.activityId}`}>
                   <span>
@@ -262,11 +263,11 @@ export function DuringPanel({
           ),
           activities:
             !stats.loading && !error && (data?.activities.length ?? 0) === 0 ? (
-              <p className="text-muted-foreground text-sm">{t("noActivityScansYet")}</p>
+              <EmptyState inline art="scanQr" title={t("noActivityScansYet")} />
             ) : (
               <DataTable
                 columns={activityColumns}
-                empty={{ title: t("noActivityScansYet"), art: "chart" }}
+                empty={{ title: t("noActivityScansYet"), art: "scanQr" }}
                 data={data?.activities ?? []}
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}

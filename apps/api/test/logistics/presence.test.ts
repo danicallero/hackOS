@@ -1,18 +1,13 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { hashPassword } from "better-auth/crypto";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { assignBadge, createMeal } from "./fixtures.js";
 
+const getApp = useTestApp();
 let app: App;
 let doorStaff: number;
 let accreditStaff: number;
@@ -28,28 +23,32 @@ async function addUnverifiedCredential(userId: number): Promise<void> {
 }
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   doorStaff = await createUserWithCapabilities([CAPABILITIES.PRESENCE_SCAN]);
   accreditStaff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
   statsStaff = await createUserWithCapabilities([CAPABILITIES.LOGISTICS_STATS]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+async function recordDoorIn(badgeId: string): Promise<{ uid: number; logId: number }> {
+  const uid = await createUser();
+  await assignBadge(uid, badgeId);
+  await app.inject({
+    method: "POST",
+    url: "/api/presence/scan",
+    headers: asUser(doorStaff),
+    payload: { badgeId, kind: "in" },
+  });
+  const list = await app.inject({
+    method: "GET",
+    url: `/api/presence/logs/${uid}`,
+    headers: asUser(doorStaff),
+  });
+  return { uid, logId: list.json().items[0].id };
+}
 
 describe("H24 presence scan + estimation", () => {
   it("records a door in for a current badge", async () => {
@@ -403,20 +402,7 @@ describe("H24 raw scan admin (view/edit/delete)", () => {
   });
 
   it("rejects editing a scan into the future", async () => {
-    const uid = await createUser();
-    await assignBadge(uid, "P-11");
-    await app.inject({
-      method: "POST",
-      url: "/api/presence/scan",
-      headers: asUser(doorStaff),
-      payload: { badgeId: "P-11", kind: "in" },
-    });
-    const list = await app.inject({
-      method: "GET",
-      url: `/api/presence/logs/${uid}`,
-      headers: asUser(doorStaff),
-    });
-    const logId = list.json().items[0].id;
+    const { logId } = await recordDoorIn("P-11");
 
     const future = new Date(Date.now() + 3_600_000).toISOString();
     const res = await app.inject({
@@ -446,20 +432,7 @@ describe("H24 raw scan admin (view/edit/delete)", () => {
   });
 
   it("deletes a bad scan and audits it", async () => {
-    const uid = await createUser();
-    await assignBadge(uid, "P-12");
-    await app.inject({
-      method: "POST",
-      url: "/api/presence/scan",
-      headers: asUser(doorStaff),
-      payload: { badgeId: "P-12", kind: "in" },
-    });
-    const list = await app.inject({
-      method: "GET",
-      url: `/api/presence/logs/${uid}`,
-      headers: asUser(doorStaff),
-    });
-    const logId = list.json().items[0].id;
+    const { uid, logId } = await recordDoorIn("P-12");
 
     const del = await app.inject({
       method: "DELETE",

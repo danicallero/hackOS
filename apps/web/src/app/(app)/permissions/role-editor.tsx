@@ -481,10 +481,9 @@ function CapabilityGroup({
                   {source && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users reach the full list the same way as hover. */}
-                        <p tabIndex={0} className="text-muted-foreground w-fit text-xs">
+                        <PlainButton className="text-muted-foreground block w-fit cursor-default text-left text-xs">
                           {source.summary}
-                        </p>
+                        </PlainButton>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-80 text-pretty">
                         {source.detail}

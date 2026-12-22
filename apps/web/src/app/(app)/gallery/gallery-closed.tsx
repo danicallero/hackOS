@@ -13,7 +13,7 @@ export function GalleryClosed({ title }: { title: string }) {
   const needsPlace = mayNeedPlace(useSessionContext().me);
   return (
     <EmptyState
-      art="shop"
+      art="folder"
       title={title}
       description={needsPlace ? t("galleryNeedsPlace") : undefined}
       action={

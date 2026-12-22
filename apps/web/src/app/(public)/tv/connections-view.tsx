@@ -9,7 +9,6 @@ import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 import { useLocale } from "@/lib/i18n";
 import { DEFAULT_LIVE_CONFIG, getTvConnections } from "@/lib/tv";
 import { ConnectionsGraph, STEP_MS } from "./connections-graph";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { CountdownHeader } from "./live-screen";
 import { RotationProgress } from "./rotation-progress";
 import { compactNumber, TvBlock } from "./tv-blocks";
@@ -150,7 +149,7 @@ export function ConnectionsView({
   const empty = data !== null && data.nodes.length === 0;
 
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       <TvHeader title={t("modeConnections")} icon={UsersThreeIcon} eventName={event.name}>
         <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
       </TvHeader>
@@ -190,15 +189,6 @@ export function ConnectionsView({
               <p className="absolute top-[1em] right-[1.5em] text-[1.1em] text-(--brand-cream)">
                 {t("tvReconnecting")}
               </p>
-            )}
-            {announcement && (
-              <div
-                data-testid="connections-announcement"
-                role="status"
-                className="z-raised absolute right-[1.5em] bottom-[1.5em] w-[26em] max-w-[45%] border-[0.14em] border-(--brand-ink) bg-(--brand-cream) text-(--brand-ink)"
-              >
-                <EmbeddedAnnouncement announcement={announcement} compact />
-              </div>
             )}
           </div>
           {focus.rotates && (

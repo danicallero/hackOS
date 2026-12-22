@@ -112,7 +112,6 @@ export function LogsTab({ userId }: { userId: number }) {
         empty={{
           title: t("noAuditEntriesYet"),
           art: "history",
-          description: filtered ? t("noEntriesMatchFilters") : undefined,
         }}
         filteredEmpty={{
           active: filtered,

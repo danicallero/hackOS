@@ -79,6 +79,23 @@ async function duplicatePair(appId: number) {
   return { first, second };
 }
 
+/** A pair ready to merge whose losing account the database refuses to remove. */
+async function pairWithBlockedRemoval() {
+  const appId = await createApplication({ template: templateWithDni() });
+  const { first, second } = await duplicatePair(appId);
+  await propose(appId, [first.responseId, second.responseId], first.responseId);
+  const token = (await mergeTokens()).get(first.userId) as string;
+  await pool.query(`
+    CREATE FUNCTION refuse_removal() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'removal refused'; END $$;
+    CREATE TRIGGER refuse_removal BEFORE UPDATE OF account_state ON users
+      FOR EACH ROW EXECUTE FUNCTION refuse_removal();
+  `);
+  const unblockRemoval = () => pool.query(`DROP FUNCTION IF EXISTS refuse_removal() CASCADE`);
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  return { second, token, log, unblockRemoval };
+}
+
 async function overview(appId: number, userId = reviewer) {
   const a = await getApp();
   const res = await a.inject({
@@ -315,23 +332,13 @@ describe("duplicate applications (H13, H54)", () => {
   });
 
   it("removes the other account later when its removal could not start", async () => {
-    const appId = await createApplication({ template: templateWithDni() });
-    const { first, second } = await duplicatePair(appId);
-    await propose(appId, [first.responseId, second.responseId], first.responseId);
-    const token = (await mergeTokens()).get(first.userId) as string;
-    await pool.query(`
-      CREATE FUNCTION refuse_removal() RETURNS trigger LANGUAGE plpgsql
-        AS $$ BEGIN RAISE EXCEPTION 'removal refused'; END $$;
-      CREATE TRIGGER refuse_removal BEFORE UPDATE OF account_state ON users
-        FOR EACH ROW EXECUTE FUNCTION refuse_removal();
-    `);
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { second, token, log, unblockRemoval } = await pairWithBlockedRemoval();
     try {
       expect((await decide(token, { decision: "merge", keep: "first" })).statusCode).toBe(200);
       expect(log).toHaveBeenCalled();
     } finally {
       log.mockRestore();
-      await pool.query(`DROP FUNCTION refuse_removal() CASCADE`);
+      await unblockRemoval();
     }
     const accounts = async () =>
       (await pool.query(`SELECT id FROM users WHERE id = $1`, [second.userId])).rowCount;
@@ -343,20 +350,10 @@ describe("duplicate applications (H13, H54)", () => {
   });
 
   it("stops resuming a removal the account rules refuse and audits it (H54)", async () => {
-    const appId = await createApplication({ template: templateWithDni() });
-    const { first, second } = await duplicatePair(appId);
-    await propose(appId, [first.responseId, second.responseId], first.responseId);
-    const token = (await mergeTokens()).get(first.userId) as string;
-    await pool.query(`
-      CREATE FUNCTION fail_removal() RETURNS trigger LANGUAGE plpgsql
-        AS $$ BEGIN RAISE EXCEPTION 'removal failed'; END $$;
-      CREATE TRIGGER fail_removal BEFORE UPDATE OF account_state ON users
-        FOR EACH ROW EXECUTE FUNCTION fail_removal();
-    `);
-    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { second, token, log, unblockRemoval } = await pairWithBlockedRemoval();
     try {
       await decide(token, { decision: "merge", keep: "first" });
-      await pool.query(`DROP FUNCTION fail_removal() CASCADE`);
+      await unblockRemoval();
       // Attendance history turns the requested deletion into a refused one (anonymize only).
       await pool.query(`INSERT INTO check_in_logs (user_id, badge_id) VALUES ($1, 'B-DUP')`, [
         second.userId,
@@ -366,7 +363,7 @@ describe("duplicate applications (H13, H54)", () => {
       expect(log).toHaveBeenCalledTimes(2);
     } finally {
       log.mockRestore();
-      await pool.query(`DROP FUNCTION IF EXISTS fail_removal() CASCADE`);
+      await unblockRemoval();
     }
     const { rows } = await pool.query(
       `SELECT count(*)::int AS n FROM audit_log WHERE action = 'removal_refused'`,

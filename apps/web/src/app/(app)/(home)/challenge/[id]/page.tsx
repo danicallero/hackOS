@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
@@ -86,8 +87,9 @@ export default function PublicChallengePage() {
           context={context}
         />
         {challengeError ? (
-          <ContextualError
-            message={apiErrorText(challengeError, t, t("couldNotLoadChallenge"))}
+          <LoadFailure
+            title={t("couldNotLoadChallenge")}
+            error={challengeError}
             onRetry={reloadChallenge}
           />
         ) : (

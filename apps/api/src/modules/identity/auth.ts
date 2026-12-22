@@ -1,4 +1,5 @@
 import { expo } from "@better-auth/expo";
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { betterAuth } from "better-auth";
 import { createEmailVerificationToken } from "better-auth/api";
 import { getSessionCookie } from "better-auth/cookies";
@@ -68,10 +69,9 @@ function capSessionExpiry(expiresAt: Date | undefined, deadline: Date | null): D
  */
 // Better Auth compares entries to `new URL(callbackURL).origin`, so a trailing slash never
 // matches.
-const stripSlash = (s: string) => s.replace(/\/+$/, "");
-const WEB_URL = stripSlash(config.WEB_URL);
+const WEB_URL = withoutTrailingSlashes(config.WEB_URL);
 const webOrigins = config.CORS_ORIGINS.split(",")
-  .map((o) => stripSlash(o.trim()))
+  .map((o) => withoutTrailingSlashes(o.trim()))
   .filter(Boolean);
 const trustedOrigins = [
   config.BETTER_AUTH_URL,

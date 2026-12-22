@@ -1,9 +1,7 @@
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
 globalThis.ResizeObserver ??= class {
   observe() {}
   unobserve() {}
@@ -43,19 +41,7 @@ vi.mock("@/hooks/use-event-source", () => ({
   },
 }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/api", () => ({
-  ApiError: class ApiError extends Error {
-    constructor(
-      public status: number,
-      public code: string,
-      message: string,
-    ) {
-      super(message);
-    }
-  },
-  isNotFoundError: (err: unknown) => (err as { status?: number })?.status === 404,
-  api: { get: vi.fn(), post: vi.fn() },
-}));
+vi.mock("@/lib/api", () => import("@/test/api-mock"));
 
 import { ApiError, api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
@@ -75,12 +61,11 @@ const challenge = (id: number) => ({
 const list = vi.fn();
 
 describe("challenges sheet background refresh (#1012)", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+  const dom = setupReactRoot();
 
   async function render() {
     await act(async () => {
-      root.render(<ChallengesSheet scope="all" />);
+      dom.root.render(<ChallengesSheet scope="all" />);
     });
   }
   async function refresh() {
@@ -93,9 +78,6 @@ describe("challenges sheet background refresh (#1012)", () => {
 
   beforeEach(() => {
     resetServerStateForTests();
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
     list.mockReset();
     vi.mocked(api.get).mockImplementation((path: string) =>
       path === "/api/enterprises" ? Promise.resolve({ enterprises: [] }) : list(),
@@ -103,23 +85,21 @@ describe("challenges sheet background refresh (#1012)", () => {
   });
 
   afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
     vi.mocked(api.get).mockReset();
   });
 
   it("keeps the list and marks it stale when a refresh gets a 429", async () => {
     list.mockResolvedValueOnce({ challenges: [challenge(1), challenge(2)] });
     await render();
-    expect(container.textContent).toContain("Challenge 1");
+    expect(dom.container.textContent).toContain("Challenge 1");
 
     list.mockRejectedValueOnce(new ApiError(429, "rate_limited", "Slow down"));
     await refresh();
 
-    expect(container.textContent).toContain("Challenge 1");
-    expect(container.textContent).toContain("Challenge 2");
-    expect(container.textContent).toContain("staleDataNotice");
-    expect(container.textContent).not.toContain("Slow down");
+    expect(dom.container.textContent).toContain("Challenge 1");
+    expect(dom.container.textContent).toContain("Challenge 2");
+    expect(dom.container.textContent).toContain("staleDataNotice");
+    expect(dom.container.textContent).not.toContain("Slow down");
   });
 
   it("drops deleted rows on a successful refresh", async () => {
@@ -129,13 +109,13 @@ describe("challenges sheet background refresh (#1012)", () => {
     list.mockResolvedValueOnce({ challenges: [challenge(1)] });
     await refresh();
 
-    expect(container.textContent).not.toContain("Challenge 2");
+    expect(dom.container.textContent).not.toContain("Challenge 2");
   });
 
   it("shows the error only when the first load fails", async () => {
     list.mockRejectedValueOnce(new ApiError(429, "rate_limited", "Slow down"));
     await render();
-    expect(container.textContent).toContain("apiErrorRateLimited");
-    expect(container.textContent).not.toContain("staleDataNotice");
+    expect(dom.container.textContent).toContain("apiErrorRateLimited");
+    expect(dom.container.textContent).not.toContain("staleDataNotice");
   });
 });

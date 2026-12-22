@@ -4,11 +4,10 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import {
   asUser,
-  buildTestApp,
   createUser,
   createUserWithCapabilities,
   seedAttendeeRoles,
-  truncateAll,
+  useTestApp,
 } from "../helpers.js";
 import {
   allowLiveActivities,
@@ -21,25 +20,16 @@ import {
 
 /** #966, H38, H25, H26 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
+  app = await getApp();
   await resetJudgingWindow();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
 });
 
 afterAll(async () => {
   await resetJudgingWindow();
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function deviceRow(deviceId: string) {

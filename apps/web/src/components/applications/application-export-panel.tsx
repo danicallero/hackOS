@@ -4,6 +4,7 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -623,9 +624,7 @@ export function ApplicationExportPanel({
               </div>
               <div className="divide-y divide-border" data-export-fields>
                 {filteredGroups.every((group) => group.options.length === 0) ? (
-                  <p className="text-muted-foreground py-3 text-sm">
-                    {t("applicationExportNoMatchingFields")}
-                  </p>
+                  <EmptyLine>{t("applicationExportNoMatchingFields")}</EmptyLine>
                 ) : (
                   filteredGroups.map((group) => {
                     if (group.options.length === 0) return null;
@@ -769,9 +768,7 @@ export function ApplicationExportPanel({
             </RadioGroup>
 
             {catalog.applications.length === 0 && (
-              <p className="text-muted-foreground text-sm">
-                {t("applicationExportNoApplications")}
-              </p>
+              <EmptyState inline art="document" title={t("applicationExportNoApplications")} />
             )}
           </>
         )}

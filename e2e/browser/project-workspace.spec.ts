@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import type { Page, Route } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
@@ -36,6 +37,27 @@ const base = {
   members: [{ userId: 22, name: "Alex Rivera", status: "active", photoUrl: null }],
   challenges: [challenge],
 };
+
+async function openMyProject(
+  page: Page,
+  project: () => Record<string, unknown>,
+  respond: (path: string, route: Route) => Promise<void> | undefined,
+) {
+  await page.addInitScript(() => {
+    localStorage.setItem("hackos-language", "en");
+    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+  });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me/public-profile") return route.fallback();
+    if (path === "/api/me")
+      return route.fulfill({ json: { ...shellUser, capabilities: [], hasProject: true } });
+    if (path === "/api/me/projects/10")
+      return route.fulfill({ json: { ...base, isMember: true, ...project() } });
+    return respond(path, route) ?? route.fulfill({ json: { items: [], unreadCount: 0 } });
+  });
+  await page.goto("/my-project/10");
+}
 
 for (const editable of [true, false]) {
   test(`staff inspect in reading mode and edit explicitly (edit permission: ${editable})`, async ({
@@ -181,44 +203,32 @@ test("submitted participants are frozen until they withdraw, then edit and submi
   let revision = 0;
   let status = "submitted";
   let submissions = 0;
-  await page.addInitScript(() => {
-    localStorage.setItem("hackos-language", "en");
-    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
-  });
-  await page.route("**/api/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/me/public-profile") return route.fallback();
-    if (path === "/api/me")
-      return route.fulfill({ json: { ...shellUser, capabilities: [], hasProject: true } });
-    if (path === "/api/me/projects/10")
-      return route.fulfill({
-        json: {
-          ...base,
-          isMember: true,
-          submissionStatus: status,
-          canEdit: status === "draft",
-          canSubmit: status === "draft",
-          canWithdraw: status === "submitted",
-          responses,
-          revision,
-        },
-      });
-    if (path.endsWith("/draft")) {
-      responses = route.request().postDataJSON().responses;
-      return route.fulfill({ json: { responses, revision: ++revision } });
-    }
-    if (path.endsWith("/withdraw-submission")) {
-      status = "draft";
-      return route.fulfill({ json: { submissionStatus: "draft" } });
-    }
-    if (path.endsWith("/submit")) {
-      submissions++;
-      status = "submitted";
-      return route.fulfill({ json: { submissionStatus: "submitted" } });
-    }
-    return route.fulfill({ json: { items: [], unreadCount: 0 } });
-  });
-  await page.goto("/my-project/10");
+  await openMyProject(
+    page,
+    () => ({
+      submissionStatus: status,
+      canEdit: status === "draft",
+      canSubmit: status === "draft",
+      canWithdraw: status === "submitted",
+      responses,
+      revision,
+    }),
+    (path, route) => {
+      if (path.endsWith("/draft")) {
+        responses = route.request().postDataJSON().responses;
+        return route.fulfill({ json: { responses, revision: ++revision } });
+      }
+      if (path.endsWith("/withdraw-submission")) {
+        status = "draft";
+        return route.fulfill({ json: { submissionStatus: "draft" } });
+      }
+      if (path.endsWith("/submit")) {
+        submissions++;
+        status = "submitted";
+        return route.fulfill({ json: { submissionStatus: "submitted" } });
+      }
+    },
+  );
   await expect(page.getByRole("textbox", { name: "What did you build?" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Edit project", exact: true })).toHaveCount(0);
   await mkdir("artifacts/project-workspace", { recursive: true });
@@ -252,34 +262,22 @@ test("a complete draft offers Submit project beside Edit project in reading mode
   page,
 }, info) => {
   let submissions = 0;
-  await page.addInitScript(() => {
-    localStorage.setItem("hackos-language", "en");
-    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
-  });
-  await page.route("**/api/**", (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/me/public-profile") return route.fallback();
-    if (path === "/api/me")
-      return route.fulfill({ json: { ...shellUser, capabilities: [], hasProject: true } });
-    if (path === "/api/me/projects/10")
-      return route.fulfill({
-        json: {
-          ...base,
-          isMember: true,
-          submissionStatus: submissions ? "submitted" : "draft",
-          canEdit: !submissions,
-          canSubmit: !submissions,
-        },
-      });
-    if (path.endsWith("/draft"))
-      return route.fulfill({ json: { responses: base.responses, revision: 1 } });
-    if (path.endsWith("/submit")) {
-      submissions++;
-      return route.fulfill({ json: { submissionStatus: "submitted" } });
-    }
-    return route.fulfill({ json: { items: [], unreadCount: 0 } });
-  });
-  await page.goto("/my-project/10");
+  await openMyProject(
+    page,
+    () => ({
+      submissionStatus: submissions ? "submitted" : "draft",
+      canEdit: !submissions,
+      canSubmit: !submissions,
+    }),
+    (path, route) => {
+      if (path.endsWith("/draft"))
+        return route.fulfill({ json: { responses: base.responses, revision: 1 } });
+      if (path.endsWith("/submit")) {
+        submissions++;
+        return route.fulfill({ json: { submissionStatus: "submitted" } });
+      }
+    },
+  );
   const submit = page.getByRole("button", { name: "Submit project", exact: true });
   const edit = page.getByRole("button", { name: "Edit project", exact: true });
   await expect(submit).toBeVisible();

@@ -20,25 +20,27 @@ export function IdleStage({
   if (isFinished)
     return (
       <LaneSection title={t("judgingInRoom")}>
-        <div data-enter className="space-y-3 py-3">
-          <p className="text-sm">{t("noTeamsLeftToEvaluate")}</p>
-          {canViewResults && (
-            <Button asChild variant="outline">
-              <Link href="/projects">{t("reviewsOverview")}</Link>
-            </Button>
-          )}
-        </div>
+        <EmptyState
+          inline
+          art="done"
+          title={t("noTeamsLeftToEvaluate")}
+          action={
+            canViewResults ? (
+              <Button asChild variant="outline">
+                <Link href="/projects">{t("reviewsOverview")}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
       </LaneSection>
     );
   return (
     <LaneSection title={t("judgingInRoom")}>
-      <div data-enter>
-        <EmptyState
-          inline
-          art={isPaused ? "clock" : "people"}
-          title={t(isPaused ? "roomIsPaused" : "judgingNobodyInRoom")}
-        />
-      </div>
+      <EmptyState
+        inline
+        art={isPaused ? "clock" : "people"}
+        title={t(isPaused ? "roomIsPaused" : "judgingNobodyInRoom")}
+      />
     </LaneSection>
   );
 }

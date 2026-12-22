@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
@@ -88,12 +89,9 @@ export function SponsorScheduleTab({
           </SkeletonSection>
         </SkeletonRegion>
       );
-    const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
-        onRetry={transient ? () => refetch() : undefined}
-      />
+      <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => refetch()} />
     );
   }
 

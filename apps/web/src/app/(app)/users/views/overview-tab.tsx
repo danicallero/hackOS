@@ -5,6 +5,7 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Kpi, KpiStrip } from "@/components/common/kpi-strip";
 import { useLiveQuery } from "@/hooks/use-live-query";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import {
   type AccreditationRoleCount,
@@ -58,7 +59,7 @@ export function OverviewTab() {
   const loadError = (
     query: { error: unknown; refetch: () => void },
     fallback = t("attendanceDataUnavailable"),
-  ) => queryLoadError(query.error, t, fallback, query.refetch);
+  ) => queryLoadError(query.error, fallback, query.refetch);
   const sessionsError = loadError(sessions);
   const repairsError = loadError(repairs);
   const openSessions = sessions.data ?? [];
@@ -97,8 +98,18 @@ export function OverviewTab() {
   return (
     <>
       <KpiStrip label={t("logisticsOverview")} items={figures} />
-      {canAccredit && accreditationError && <ContextualError {...accreditationError} />}
-      {canReadPresence && estimateError && <ContextualError {...estimateError} />}
+      {canAccredit && accreditationError && (
+        <ContextualError
+          message={apiErrorText(accreditationError.cause, t, accreditationError.title)}
+          onRetry={accreditationError.onRetry}
+        />
+      )}
+      {canReadPresence && estimateError && (
+        <ContextualError
+          message={apiErrorText(estimateError.cause, t, estimateError.title)}
+          onRetry={estimateError.onRetry}
+        />
+      )}
       {canReadPresence && (
         <>
           <ReviewList

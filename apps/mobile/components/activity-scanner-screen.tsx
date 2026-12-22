@@ -7,7 +7,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AdaptiveBackButton } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
@@ -25,6 +24,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
@@ -691,54 +691,7 @@ export function ActivityScannerScreen({
                 offline={Boolean(insideError || statsError)}
                 layout={layout.stats}
               />
-              {error ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  style={{
-                    borderRadius: radius.container,
-                    marginTop: 12,
-                    minHeight: 60,
-                    overflow: "hidden",
-                  }}
-                >
-                  <Pressable
-                    accessibilityLabel={error}
-                    accessibilityHint={t("close")}
-                    accessibilityRole="button"
-                    accessibilityLiveRegion="assertive"
-                    onPress={() => setError(null)}
-                    style={{
-                      minHeight: 60,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexDirection: "row",
-                      gap: 9,
-                      padding: 14,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name="xmark.circle.fill"
-                      tintColor={colors.destructive}
-                      size={20}
-                    />
-                    <Text
-                      selectable
-                      style={{
-                        ...type.compact,
-                        color: colors.label,
-                        flexShrink: 1,
-
-                        fontWeight: "600",
-                        textAlign: "center",
-                      }}
-                    >
-                      {error}
-                    </Text>
-                  </Pressable>
-                </GlassView>
-              ) : null}
+              {error ? <ScannerErrorCard message={error} onDismiss={() => setError(null)} /> : null}
             </>
           )}
           onOpenPeople={() =>

@@ -3,6 +3,7 @@
 import type { I18nText } from "@hackos/shared/questions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
+import { EmptyLine } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +33,7 @@ export function OptionsEditor({
   return (
     <div className="space-y-1">
       {options.length === 0 && (
-        <p className="text-muted-foreground text-xs">{t("addAtLeastOneOptionDesc")}</p>
+        <EmptyLine className="py-3">{t("addAtLeastOneOptionDesc")}</EmptyLine>
       )}
       {options.map((opt, i) => {
         const updateLabel = (locale: Language, value: string) => {

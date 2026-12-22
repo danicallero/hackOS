@@ -231,13 +231,16 @@ requires it beside every `SplitView`.
   `ui/dialog`.
 
 **States.**
-- Empty: `EmptyState` only. With a drawing it is centred, in a page, panel
-  or section; bare text keeps the left edge (max 464 px). The title states the fact ("No rooms yet"); one line only if it says
-  what unlocks it; one action if the reader can fix it.
+- Empty: `EmptyState` only, always centred in what holds it: the page, the
+  section, the column or the panel. `art` is required and names what is missing.
+  The title states the fact ("No rooms yet") with no full stop; one line only if
+  it says what unlocks it; one action if the reader can fix it.
   - A first-time empty replaces the table and toolbar.
   - A filtered empty keeps them and offers "Clear filters".
-  - A list that fails to load shows the warning drawing, the reason and Retry
-    in the table's place (`DataTable error`).
+  - Inside a `PageSection`, a lane, a dialog or a side panel it takes the small
+    size by itself; `inline` asks for it anywhere else.
+  - `EmptyLine` (centred muted text) only where a drawing does not fit: repeated
+    lanes, pickers, search results in a popover, a chart's plot area.
 - A route with nothing to show (not found, no access, failed to load, deleted
   record) is one column centred both ways in the content area: `EmptyArt`, the
   title in the display face, one muted line, the way out. No header row, nothing
@@ -248,7 +251,9 @@ requires it beside every `SplitView`.
   record draws `art="lost"`; `search` belongs to
   a search with no results, `warning` to failures.
   `check:patterns` rejects other whole-page error states. A failed region inside
-  a page that has content stays a `ContextualError`.
+  a page that has content is a `LoadFailure` in the place of its content (the
+  same centred layout, the reason, Retry only when it can help). A failure beside
+  content that stays on screen, or a failed action, is a `ContextualError`.
   The illustrated full-page error is only for unknown URLs outside the shell.
 - Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
   title left, anchored at one height).

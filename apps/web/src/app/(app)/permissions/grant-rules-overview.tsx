@@ -3,15 +3,14 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { grantRulesKey } from "@/lib/permissions-resources";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -45,8 +44,9 @@ export function GrantRulesOverview() {
 
   if (error)
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadGrantRules"))}
+      <LoadFailure
+        title={t("couldNotLoadGrantRules")}
+        error={error}
         onRetry={() => void reload()}
       />
     );

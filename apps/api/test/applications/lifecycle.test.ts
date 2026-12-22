@@ -58,14 +58,17 @@ async function submittedApplicant(appId: number): Promise<{ userId: number; resp
   return { userId, responseId: rows[0].id };
 }
 
-async function toAcceptedSent(appId: number): Promise<{ userId: number; responseId: number }> {
+async function toDecidedSent(
+  appId: number,
+  decision: "accepted" | "rejected",
+): Promise<{ userId: number; responseId: number }> {
   const a = await getApp();
   const { userId, responseId } = await submittedApplicant(appId);
   await a.inject({
     method: "POST",
     url: `/api/responses/${responseId}/decide`,
     headers: asUser(decider),
-    payload: { decision: "accepted" },
+    payload: { decision },
   });
   await a.inject({
     method: "POST",
@@ -73,6 +76,14 @@ async function toAcceptedSent(appId: number): Promise<{ userId: number; response
     headers: asUser(decider),
   });
   return { userId, responseId };
+}
+
+const toAcceptedSent = (appId: number) => toDecidedSent(appId, "accepted");
+
+async function toRejectedSent(appId: number) {
+  const applicant = await toDecidedSent(appId, "rejected");
+  expect((await getResponse(applicant.responseId)).status).toBe("rejected");
+  return applicant;
 }
 
 describe("read-only decision access (H57)", () => {
@@ -1546,20 +1557,7 @@ describe("re-accept (admin)", () => {
   it("re-accepts a rejected response (sent)", async () => {
     const a = await getApp();
     const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId);
-
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/decide`,
-      headers: asUser(decider),
-      payload: { decision: "rejected" },
-    });
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/send-decision`,
-      headers: asUser(decider),
-    });
-    expect((await getResponse(responseId)).status).toBe("rejected");
+    const { responseId } = await toRejectedSent(appId);
 
     const res = await a.inject({
       method: "POST",
@@ -1647,19 +1645,7 @@ describe("batch send only sends never-sent decisions (no double-send)", () => {
   it("batch send skips an already-rejected response instead of resending it", async () => {
     const a = await getApp();
     const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId);
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/decide`,
-      headers: asUser(decider),
-      payload: { decision: "rejected" },
-    });
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/send-decision`,
-      headers: asUser(decider),
-    });
-    expect((await getResponse(responseId)).status).toBe("rejected");
+    const { responseId } = await toRejectedSent(appId);
 
     const res = await a.inject({
       method: "POST",

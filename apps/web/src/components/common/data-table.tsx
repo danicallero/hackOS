@@ -14,6 +14,7 @@ import {
 import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
 import { SkeletonCell, SkeletonInline, SkeletonRows } from "@/components/common/skeletons";
@@ -246,14 +247,15 @@ export interface DataTableProps<T> {
     title: string;
     description?: string;
     action?: React.ReactNode;
-    art?: EmptyArtKind;
+    art: EmptyArtKind;
   };
   filteredEmpty?: {
     active: boolean;
     onClear: () => void;
     title?: string;
   };
-  error?: { message: string; onRetry?: () => void };
+  /** `title` names what could not load; `cause` is the caught error or its localized reason. */
+  error?: { title: string; cause?: unknown; onRetry?: () => void };
   /** Keeps the current rows available. */
   mutationError?: { message: string; onRetry?: () => void };
   className?: string;
@@ -632,22 +634,6 @@ export function DataTable<T>({
   const isEmpty = !error && !loading && rows.length === 0;
 
   function renderEmptyState() {
-    if (error)
-      return (
-        <div role="alert">
-          <EmptyState
-            art="warning"
-            title={error.message}
-            action={
-              error.onRetry && (
-                <Button type="button" variant="outline" onClick={error.onRetry}>
-                  {t("retry")}
-                </Button>
-              )
-            }
-          />
-        </div>
-      );
     return filteredEmpty?.active ? (
       <EmptyState
         art="search"
@@ -660,7 +646,7 @@ export function DataTable<T>({
       />
     ) : (
       <EmptyState
-        art={empty.art ?? "list"}
+        art={empty.art}
         title={empty.title}
         description={empty.description}
         action={empty.action}
@@ -681,7 +667,9 @@ export function DataTable<T>({
         )}
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
-            {error || (isEmpty && !appendRow) ? (
+            {error ? (
+              <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
+            ) : isEmpty && !appendRow ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <Table
@@ -958,7 +946,7 @@ export function DataTable<T>({
         {renderMobileRow && showMobile && (
           <div className="@3xl:hidden">
             {error ? (
-              renderEmptyState()
+              <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
             ) : loading ? (
               <>
                 {sortableColumns.length > 0 && (

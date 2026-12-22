@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
@@ -203,8 +204,9 @@ export function PublicProfileCard({
       );
     if (!error || (error instanceof ApiError && error.status === 403)) return null;
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadPublicProfile"))}
+      <LoadFailure
+        title={t("couldNotLoadPublicProfile")}
+        error={error}
         onRetry={() => refetch("retry")}
       />
     );

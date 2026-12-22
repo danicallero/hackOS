@@ -1,6 +1,7 @@
 "use client";
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { InlineEmptyScope } from "@/components/common/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -113,7 +114,7 @@ export function Modal({
           )}
         </DialogHeader>
         <div className="-mx-6 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6">
-          {children}
+          <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}
       </DialogContent>

@@ -1,14 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   assignQueueGroupToRoom,
@@ -23,27 +17,15 @@ import {
 
 /** H38-H42 */
 
+const getApp = useTestApp();
 let app: App;
 let operatorId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(`UPDATE queue_settings SET schedule_end_at = NULL WHERE id = 1`);
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 describe("challenge progress (H40)", () => {

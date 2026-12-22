@@ -166,6 +166,23 @@ export function resolveTimer(config: LiveScreenConfig, event: PublicEvent | null
 
 export const DEFAULT_ROTATION_SECONDS = 30;
 
+/** Below the floor rows crowd; above the ceiling a portrait screen spreads them into islands. */
+export const SCHEDULE_ROW_MIN_EM = 3.6;
+export const SCHEDULE_ROW_MAX_EM = 5.5;
+
+/** Only whole rows, so the last one is never cut by the block's edge. */
+export function scheduleRows(
+  heightEm: number,
+  wanted: number,
+  fill: boolean,
+): { rows: number; rowEm: number } {
+  if (heightEm <= 0) return { rows: wanted, rowEm: 0 };
+  const fit = Math.max(1, Math.floor(heightEm / SCHEDULE_ROW_MIN_EM));
+  const filled = fill ? Math.ceil(heightEm / SCHEDULE_ROW_MAX_EM) : 0;
+  const rows = Math.min(fit, Math.max(1, wanted, filled));
+  return { rows, rowEm: Math.min(SCHEDULE_ROW_MAX_EM, heightEm / rows) };
+}
+
 interface ScheduleWindowItem {
   id: number;
   startsAt: string;
@@ -197,6 +214,36 @@ export function upcomingWindow<T extends ScheduleWindowItem>(
   const startIndex =
     firstUpcoming === -1 ? lastUsefulStart : Math.min(firstUpcoming, lastUsefulStart);
   return { ordered, startIndex, firstUpcomingIndex: firstUpcoming };
+}
+
+/** More at once would be too small to read; the rest leads the list. */
+const MAX_FOCUS = 3;
+
+/**
+ * H42: what to put in front: everything running, latest start first so a talk is not buried under
+ * an all-day activity; with nothing running, whatever starts next.
+ */
+export function agendaAt<T extends ScheduleWindowItem>(
+  items: T[],
+  now: number,
+): { focus: T[]; running: boolean; later: T[] } {
+  const start = (item: T) => Date.parse(item.startsAt);
+  const pending = items
+    .filter((item) => Date.parse(item.endsAt) > now)
+    .sort((a, b) => start(a) - start(b));
+  const upcoming = pending.filter((item) => start(item) > now);
+  const current = pending.filter((item) => start(item) <= now).reverse();
+  if (current.length > 0)
+    return {
+      focus: current.slice(0, MAX_FOCUS),
+      running: true,
+      later: [...current.slice(MAX_FOCUS), ...upcoming],
+    };
+  const first = upcoming[0];
+  const focus = first
+    ? upcoming.filter((item) => start(item) === start(first)).slice(0, MAX_FOCUS)
+    : [];
+  return { focus, running: false, later: upcoming.slice(focus.length) };
 }
 
 const SPONSOR_TILE_ASPECT = 3 / 2;

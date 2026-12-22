@@ -1,5 +1,6 @@
 import { EDITION_CLOSED_CODE } from "@hackos/shared/editions";
 import {
+  apiErrorCopyKey,
   errorDetailsReason,
   errorDetailsValues,
   errorReasonCopyKey,
@@ -24,15 +25,8 @@ export function apiErrorCopy(err: unknown, t: Translate): string | null {
   if (!(err instanceof ApiError)) return null;
   const reason = apiErrorReason(err);
   if (reason === EDITION_CLOSED_CODE) return t("editionClosedError");
-  if (reason) {
-    const key = errorReasonCopyKey(reason);
-    if (key in commonEn) return t(key as MessageKey, errorDetailsValues(err.details));
-  }
-  if (err.status === 401) return t("apiErrorSessionExpired");
-  if (err.status === 403) return t("apiErrorForbidden");
-  if (err.status === 429) return t("apiErrorRateLimited");
-  if (err.status >= 500) return t("apiErrorServer");
-  return null;
+  const key = apiErrorCopyKey(err.status, reason, commonEn);
+  return key && t(key, errorDetailsValues(err.details));
 }
 
 export function apiErrorText(err: unknown, t: Translate, fallback: string): string {

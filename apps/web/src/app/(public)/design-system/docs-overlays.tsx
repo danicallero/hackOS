@@ -40,7 +40,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { type ComponentDoc, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 function SheetDemo() {
@@ -78,7 +78,7 @@ export const SHEET_DOC: ComponentDoc = {
       default: '"right"',
       description: "dsPropSheetSide",
     },
-    { name: "SheetTitle", type: "component", description: "dsPropDialogTitle", required: true },
+    requiredProp("SheetTitle", "component", "dsPropDialogTitle"),
   ],
   related: ["side-panel-editor", "modal"],
 };
@@ -118,7 +118,7 @@ export const POPOVER_DOC: ComponentDoc = {
       description: "dsPropPopoverOffset",
     },
   ],
-  guidelines: [{ do: { text: "dsDocPopoverDo1" }, dont: { text: "dsDocPopoverDont1" } }],
+  guidelines: [textGuideline("dsDocPopoverDo1", "dsDocPopoverDont1")],
   related: ["dropdown-menu", "info-hint", "tooltip"],
 };
 
@@ -197,7 +197,7 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
       description: "dsPropDropdownMenuChoices",
     },
   ],
-  guidelines: [{ do: { text: "dsDocDropdownMenuDo1" }, dont: { text: "dsDocDropdownMenuDont1" } }],
+  guidelines: [textGuideline("dsDocDropdownMenuDo1", "dsDocDropdownMenuDont1")],
   related: ["popover", "icon-button", "select"],
 };
 
@@ -269,12 +269,7 @@ export const DISCLOSURE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "Accordion type",
-      type: '"single" | "multiple"',
-      description: "dsPropAccordionType",
-      required: true,
-    },
+    requiredProp("Accordion type", '"single" | "multiple"', "dsPropAccordionType"),
     {
       name: "collapsible",
       type: "boolean",

@@ -6,6 +6,7 @@ import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { EmptyLine } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { Button } from "@/components/ui/button";
@@ -287,7 +288,7 @@ function LaneRows({
 }) {
   const { t } = useLocale();
   if (entries.length === 0) {
-    return <p className="text-muted-foreground py-3 text-sm">{t("judgingNoTeams")}</p>;
+    return <EmptyLine>{t("judgingNoTeams")}</EmptyLine>;
   }
   return (
     <ul className="divide-y divide-border/60">

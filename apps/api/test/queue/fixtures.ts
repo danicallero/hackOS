@@ -7,12 +7,15 @@ export async function createChallenge(
   overrides: Partial<{
     title: string;
     judgingPanelCriteria: unknown;
+    eventKey: string;
   }> = {},
 ): Promise<number> {
   const ownerId = await createUser();
-  const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
-    `ent-${crypto.randomUUID()}`,
-  ]);
+  const enterprise = await pool.query(
+    `INSERT INTO enterprises (name, event_key) VALUES ($1, COALESCE($2, current_edition()))
+     RETURNING id`,
+    [`ent-${crypto.randomUUID()}`, overrides.eventKey ?? null],
+  );
   const sponsor = await pool.query(
     `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
     [enterprise.rows[0].id, ownerId],

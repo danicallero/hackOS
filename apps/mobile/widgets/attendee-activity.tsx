@@ -1,6 +1,5 @@
 import { HStack, Image, ProgressView, Spacer, Text, VStack } from "@expo/ui/swift-ui";
 import {
-  fixedSize,
   font,
   foregroundStyle,
   frame,
@@ -134,17 +133,7 @@ export const AttendeeActivityLayout = withLiveActivityKit(
       </HStack>
     );
 
-    const liveBadge = (size: number, color: string) =>
-      liveLabel ? (
-        <HStack spacing={Math.round(size / 3)} modifiers={[fixedSize({ horizontal: true })]}>
-          <Image systemName="circle.fill" color={color} size={Math.round(size * 0.5)} />
-          <Text
-            modifiers={[font({ size, weight: "semibold" }), lineLimit(1), foregroundStyle(color)]}
-          >
-            {liveLabel}
-          </Text>
-        </HStack>
-      ) : null;
+    const liveBadge = (size: number, color: string) => kit.liveBadge(liveLabel, size, color);
 
     const context = (
       <HStack modifiers={[font({ size: 13, weight: "medium" }), secondary, lineLimit(1)]}>

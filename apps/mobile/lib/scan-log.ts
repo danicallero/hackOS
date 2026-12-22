@@ -1,27 +1,7 @@
+import type { ScanLogPage } from "@hackos/shared/scan-log";
 import { apiFetch } from "./api";
 
-export interface ScanLogEntry {
-  id: number;
-  source: "accreditation" | "door" | "activity";
-  occurredAt: string;
-  detail: string | null;
-  subjectUserId: number;
-  subjectName: string;
-  subjectSurname: string;
-  badgeId: string | null;
-  method: "manual" | "qr" | "nfc" | null;
-  activityId: number | null;
-  activityName: string | null;
-  activityCategory: string | null;
-  doorKind: "in" | "out" | null;
-  doorLocation: string | null;
-  notes: string | null;
-}
-
-export interface ScanLogPage {
-  items: ScanLogEntry[];
-  total: number;
-}
+export type { ScanLogEntry } from "@hackos/shared/scan-log";
 
 export function fetchScanLog(limit: number, offset: number): Promise<ScanLogPage> {
   return apiFetch<ScanLogPage>(`/api/logistics/scan-log?limit=${limit}&offset=${offset}`);

@@ -260,13 +260,14 @@ export function AttendanceCertificatesTab() {
           </MobileLinkRow>
         )}
         loading={roster.initialLoading}
-        empty={{ title: t("noPeopleYet"), art: "diploma" }}
+        empty={{ title: t("noPeopleYet"), art: "people" }}
         sort={sort}
         onSortChange={setSort}
         error={
           roster.error
             ? {
-                message: apiErrorText(roster.error, t, t("couldNotLoadCertificates")),
+                title: t("couldNotLoadCertificates"),
+                cause: roster.error,
                 onRetry: roster.reload,
               }
             : undefined

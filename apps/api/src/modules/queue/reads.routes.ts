@@ -15,7 +15,6 @@ import { getRequestContext } from "../../lib/request-context.js";
 import { positiveInt } from "../../lib/schemas.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
-import { sharedVisibleWinnerRows } from "../challenges/winner-publication.js";
 import { logisticsTopicForFixture } from "../logistics/active-broadcast.js";
 import { requireScopedRefreshAccess, scopedRefreshTopic } from "../realtime/access.js";
 import { queueTopicForFixture } from "./broadcast.js";
@@ -212,21 +211,6 @@ export function registerReadsRoutes(app: FastifyInstance): void {
     async (req) => myQueueStatus(req.userId!),
   );
 
-  typed.get(
-    "/api/tv/winners",
-    {
-      config: { routeAccessPolicy: { kind: "public", anonymousCategory: "public-tv" } },
-      schema: {
-        summary: "Read published ceremony winners",
-        description:
-          "Public TV uses the centralized gallery audience and published timestamp policy; no winner property is returned before reveal (H60).",
-      },
-    },
-    async (q) => {
-      const winners = await sharedVisibleWinnerRows(pool, q.userId);
-      return winners.length ? { winners } : {};
-    },
-  );
   typed.get(
     "/api/tv/rooms",
     {

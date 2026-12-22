@@ -1,7 +1,6 @@
 "use client";
 
-import { EmptyState } from "@/components/common/empty-state";
-
+import { EmptyLine } from "@/components/common/empty-state";
 import { MultiSelect } from "@/components/common/multi-select";
 
 // H11
@@ -136,7 +135,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
     return (
       <div className="flex flex-wrap gap-(--space-related)">
         {opts.length === 0 ? (
-          <EmptyState art="list" inline title={t("noOptionsDefined")} />
+          <EmptyLine className="w-full py-3">{t("noOptionsDefined")}</EmptyLine>
         ) : (
           opts.map((o, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: options are positional and their value can be transiently blank/duplicate while being edited

@@ -1,30 +1,17 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   createUser,
   createUserWithCapabilities,
   ensureApplicationFormVersion,
-  truncateAll,
+  useTestApp,
 } from "../helpers.js";
 import { broadcastCount } from "./fixtures.js";
 
 /** H54 */
 
-beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-});
-
-afterAll(async () => {
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
+useTestApp();
 
 describe("processDataSubjectRequest (H54)", () => {
   it("is a no-op when the request has already been completed (BullMQ redelivery safety)", async () => {

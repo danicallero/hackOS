@@ -5,8 +5,8 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
@@ -83,15 +83,12 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   );
 
   if (!data || !instructions.settled) {
-    const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <>
         {header}
         {error && !data ? (
-          <ContextualError
-            message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
-            onRetry={transient ? () => refetch() : undefined}
-          />
+          <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => refetch()} />
         ) : (
           <SkeletonRegion className="max-w-3xl">
             <SkeletonSection>

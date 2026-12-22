@@ -619,7 +619,15 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
           pageSize={50}
           pageSizeOptions={[25, 50, 100, 200]}
           loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => reloadUsers() } : undefined}
+          error={
+            loadError
+              ? {
+                  title: t("couldNotLoadUsers"),
+                  cause: directoryError,
+                  onRetry: () => reloadUsers(),
+                }
+              : undefined
+          }
           empty={{
             title: t("noUsersYet"),
             art: "people",

@@ -479,7 +479,7 @@ export function ReviewForm({
             <SkeletonForm fields={3} />
           </SkeletonRegion>
         ) : panel.length === 0 ? (
-          <EmptyState inline className="flex-1" title={t("noJudgingCriteria")} />
+          <EmptyState inline art="list" title={t("noJudgingCriteria")} />
         ) : (
           <div className="space-y-(--page-section-gap)">
             <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">

@@ -138,6 +138,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
           search={search}
           onClearSearch={() => setSearch("")}
           error={loadError}
+          errorTitle={t("couldNotLoadDirectory")}
           onRetry={() => load()}
           emptyTitle={t(copy.empty)}
           appendRow={

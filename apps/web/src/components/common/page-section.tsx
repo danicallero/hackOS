@@ -4,6 +4,7 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { Children, isValidElement, type ReactNode, useId, useState } from "react";
 import { flushSync } from "react-dom";
+import { InlineEmptyScope } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,7 @@ export function PageSection({
       ) : (
         heading
       )}
-      {children}
+      <InlineEmptyScope>{children}</InlineEmptyScope>
     </section>
   );
 }

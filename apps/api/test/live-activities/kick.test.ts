@@ -2,11 +2,12 @@ import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
+import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { allowLiveActivities, participantInQueue, resetJudgingWindow } from "./fixtures.js";
 
 /** #966 */
 
+const getApp = useTestApp();
 let app: App;
 
 async function kickJobs() {
@@ -19,25 +20,15 @@ async function kickJobs() {
 }
 
 beforeEach(async () => {
-  await truncateAll();
+  app = await getApp();
   await resetJudgingWindow();
   const { getQueue } = await import("../../src/lib/queues.js");
   const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/modules/live-activities/kick.js");
   await getQueue(LIVE_ACTIVITIES_QUEUE).obliterate({ force: true });
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
 });
 
 afterAll(async () => {
   await resetJudgingWindow();
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 describe("early Live Activity tick", () => {

@@ -314,7 +314,6 @@ export default function AuditPage() {
         empty={{
           title: t("noAuditEntriesTitle"),
           art: "history",
-          description: hasFilters ? t("noEntriesMatchFilters") : t("sensitiveActionsAppearDesc"),
         }}
         filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
       />

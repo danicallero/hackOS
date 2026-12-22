@@ -1,3 +1,5 @@
+import { withoutTrailingSlashes } from "@hackos/shared/url";
+
 /**
  * Production is the default for installed builds. The developer switch replaces it at runtime: read
  * it live, never capture it in a module constant.
@@ -10,7 +12,7 @@ export const PRODUCTION_API_URL = "https://api.hackudc.com";
  * onto production and leave the switch unable to reach staging (#935).
  */
 export function localApiUrlOverride(value: string | undefined): string | null {
-  const url = value?.trim().replace(/\/+$/, "");
+  const url = withoutTrailingSlashes(value?.trim() ?? "");
   return url && url !== PRODUCTION_API_URL ? url : null;
 }
 export const LOCAL_API_URL_OVERRIDE = localApiUrlOverride(process.env.EXPO_PUBLIC_API_URL);

@@ -7,7 +7,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { SearchField } from "@/components/common/search-field";
@@ -249,9 +249,7 @@ export function TeamQueueSearch({
               </PlainButton>
             ))
           ) : (
-            <p className="text-muted-foreground px-3 py-2 text-sm">
-              {t("queueTeamSearchNoMatches")}
-            </p>
+            <EmptyLine>{t("queueTeamSearchNoMatches")}</EmptyLine>
           )}
         </div>
       )}

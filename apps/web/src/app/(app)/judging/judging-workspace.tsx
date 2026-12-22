@@ -7,9 +7,10 @@ import { EVENTS } from "@hackos/shared/events";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { CountChip } from "@/components/common/count-chip";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
@@ -511,12 +512,13 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           <SkeletonRows rows={5} meta />
         </SkeletonRegion>
       ) : roomsError ? (
-        <ContextualError
-          message={roomsError.message}
+        <LoadFailure
+          title={t("couldNotLoadQueueSetup")}
+          error={roomsError.message}
           onRetry={roomsError.retryable ? () => void loadRooms() : undefined}
         />
       ) : !view ? (
-        <p className="text-muted-foreground text-sm">{t("noRoomSelected")}</p>
+        <EmptyState inline art="hand" title={t("noRoomSelected")} />
       ) : (
         <>
           <div

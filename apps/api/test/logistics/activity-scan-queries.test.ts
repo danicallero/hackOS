@@ -1,35 +1,11 @@
 import "./env.js";
-import pg from "pg";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createUser, truncateAll } from "../helpers.js";
+import { describe, expect, it } from "vitest";
+import { countQueries, createUser, useTestApp } from "../helpers.js";
 import { assignBadge, createIntolerance, createMeal, setIntolerances } from "./fixtures.js";
 
 /** H25, H26: query budget of one scan. */
 
-beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-});
-
-afterAll(async () => {
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
-
-async function countQueries(work: () => Promise<unknown>): Promise<number> {
-  const spy = vi.spyOn(pg.Client.prototype, "query");
-  try {
-    await work();
-    return spy.mock.calls.length;
-  } finally {
-    spy.mockRestore();
-  }
-}
+useTestApp();
 
 describe("activityScan query budget", () => {
   it("scans an offline replayable badge in fewer queries and stays idempotent", async () => {

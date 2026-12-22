@@ -21,8 +21,8 @@ import type { ComposeOption, EChartsType } from "echarts/core";
 import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { type CityPlace, loadCityIndex, type PlacedCities, placeCities } from "@/lib/city-geocode";
 import { useLocale } from "@/lib/i18n";
 import { resolveThemeColor, type StatsChartDatum } from "./stats-chart";
@@ -284,10 +284,7 @@ export function CityGlobe({
   return (
     <div className="@container min-w-0">
       {loadFailed && (
-        <ContextualError
-          message={t("couldNotLoadStatistics")}
-          onRetry={() => setAttempt((n) => n + 1)}
-        />
+        <LoadFailure title={t("couldNotLoadStatistics")} onRetry={() => setAttempt((n) => n + 1)} />
       )}
       <div className={loadFailed ? "hidden" : "relative min-w-0"}>
         <div

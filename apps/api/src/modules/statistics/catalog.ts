@@ -22,56 +22,28 @@ export const STATISTICS_BASE_PANEL_KEYS = [
   "food-intolerances",
 ] as const;
 
+function panel(
+  key: (typeof STATISTICS_BASE_PANEL_KEYS)[number],
+  dataKind: StatisticsPanelDataKind,
+  supportedScopeKinds: readonly StatisticsScopeKind[] = ["application"],
+): StatisticsPanelDefinition {
+  return {
+    key,
+    dataKind,
+    supportedScopeKinds,
+    supportsMultipleScopes: true,
+    supportsAggregation: true,
+  };
+}
+
 export const STATISTICS_PANEL_CATALOG: readonly StatisticsPanelDefinition[] = [
-  {
-    key: "overview",
-    dataKind: "metrics",
-    supportedScopeKinds: ["application"],
-    supportsMultipleScopes: true,
-    supportsAggregation: true,
-  },
-  {
-    key: "applications-over-time",
-    dataKind: "series",
-    supportedScopeKinds: ["application"],
-    supportsMultipleScopes: true,
-    supportsAggregation: true,
-  },
-  {
-    key: "confirmations-over-time",
-    dataKind: "series",
-    supportedScopeKinds: ["application"],
-    supportsMultipleScopes: true,
-    supportsAggregation: true,
-  },
-  {
-    key: "applications-by-hour",
-    dataKind: "series",
-    supportedScopeKinds: ["application"],
-    supportsMultipleScopes: true,
-    supportsAggregation: true,
-  },
-  {
-    key: "applications-by-day-of-week",
-    dataKind: "series",
-    supportedScopeKinds: ["application"],
-    supportsMultipleScopes: true,
-    supportsAggregation: true,
-  },
-  {
-    key: "shirt-sizes",
-    dataKind: "distribution",
-    supportedScopeKinds: ["application", "role"],
-    supportsMultipleScopes: true,
-    supportsAggregation: true,
-  },
-  {
-    key: "food-intolerances",
-    dataKind: "distribution",
-    supportedScopeKinds: ["application", "role"],
-    supportsMultipleScopes: true,
-    supportsAggregation: true,
-  },
+  panel("overview", "metrics"),
+  panel("applications-over-time", "series"),
+  panel("confirmations-over-time", "series"),
+  panel("applications-by-hour", "series"),
+  panel("applications-by-day-of-week", "series"),
+  panel("shirt-sizes", "distribution", ["application", "role"]),
+  panel("food-intolerances", "distribution", ["application", "role"]),
 ];
 
 /**

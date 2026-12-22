@@ -366,7 +366,11 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
                 <EnterpriseMobileRow enterprise={e} onVisibility={rowVisibility} />
               )}
               loading={loading}
-              error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+              error={
+                loadError
+                  ? { title: t("couldNotLoadEnterprises"), cause: error, onRetry: () => load() }
+                  : undefined
+              }
               filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
               selectable
               selectedIds={selectedIds}

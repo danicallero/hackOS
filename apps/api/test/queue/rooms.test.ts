@@ -1,8 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
+import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   createChallenge,
@@ -15,14 +15,13 @@ import {
 
 /** H29 */
 
+const getApp = useTestApp();
 let app: App;
 let adminId: number;
 let operatorId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   // truncateAll keeps the queue_settings singleton row.
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
@@ -32,17 +31,6 @@ beforeEach(async () => {
   );
   adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 describe("rooms CRUD + assignments (QUEUE_ADMIN)", () => {

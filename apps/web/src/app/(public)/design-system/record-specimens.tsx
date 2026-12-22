@@ -121,7 +121,7 @@ export function RecordSpecimen() {
           </PageSection>
         </TabsContent>
         <TabsContent value="activity">
-          <EmptyState title={t("designSystemSampleNoActivity")} />
+          <EmptyState art="history" title={t("designSystemSampleNoActivity")} />
         </TabsContent>
       </RecordLayout>
     </Tabs>

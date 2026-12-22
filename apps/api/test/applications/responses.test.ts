@@ -153,9 +153,16 @@ describe("application responses (H12)", () => {
     expect(res.json().error.details.fields.motivation).toBe("required");
   });
 
-  it("requires shirt size when the form asks for it (ask_shirt_size)", async () => {
+  it.each([
+    // The participant fixture asks for a shirt size.
+    ["requires shirt size when the form asks for it (ask_shirt_size)", { type: "participant" }],
+    [
+      "volunteer forms can opt in to asking for shirt size",
+      { type: "volunteer", ask_shirt_size: true },
+    ],
+  ])("%s", async (_behavior, form) => {
     const a = await getApp();
-    const appId = await createApplication({ type: "participant" }); // The participant fixture asks for a shirt size.
+    const appId = await createApplication(form);
     const user = await createUser({ emailVerified: true });
     await saveDraft(a, appId, user, { motivation: "x" });
 
@@ -186,22 +193,6 @@ describe("application responses (H12)", () => {
       payload: { food_intolerances: [] },
     });
     expect(res.statusCode).toBe(200);
-  });
-
-  it("volunteer forms can opt in to asking for shirt size", async () => {
-    const a = await getApp();
-    const appId = await createApplication({ type: "volunteer", ask_shirt_size: true });
-    const user = await createUser({ emailVerified: true });
-    await saveDraft(a, appId, user, { motivation: "x" });
-
-    const res = await a.inject({
-      method: "POST",
-      url: `/api/applications/${appId}/response/submit`,
-      headers: asUser(user),
-      payload: { food_intolerances: [] },
-    });
-    expect(res.statusCode).toBe(400);
-    expect(res.json().error.details.code).toBe("shirt_size_required");
   });
 
   it("submits: keeps dietary data only on the user and returns the privacy notice", async () => {
@@ -518,12 +509,7 @@ describe("application responses (H12)", () => {
     const a = await getApp();
     const appId = await createApplication({
       template: [
-        {
-          key: "motivation",
-          label: { en: "Why", es: "Por qué", gl: "Por que" },
-          kind: "text",
-          required: true,
-        },
+        ...sampleTemplate(),
         {
           key: "skills",
           label: { en: "Skills", es: "Habilidades", gl: "Habilidades" },
