@@ -29,7 +29,8 @@ When the challenges page is shared, `GET /api/sponsor-challenges` lets sponsor r
 
 Also owns **who judges** (`/api/enterprises/:id/judges`,
 `/api/enterprises/:id/judge-candidates`). `GET /judges` returns every member plus
-the outside judges (`external: true`); `POST` and `DELETE` act on outside judges
+the outside judges (`external: true`), each with a `photoUrl` that is null unless
+the caller may read that photo ([Directory](../directory.md)); `POST` and `DELETE` act on outside judges
 (`enterprise_judges`) only, managed by a `queue:admin`/`sponsors:manage`
 administrator or the company's own representatives (the
 `enterprise-judge-manage` contextual policy). The candidate pool is every account

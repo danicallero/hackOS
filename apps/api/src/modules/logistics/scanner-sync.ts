@@ -1,21 +1,8 @@
-import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { Language } from "@hackos/shared/locale";
 import { pool } from "../../db/pool.js";
 import { isSyntheticOperator, scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
-
-/**
- * The photo route admits the same holders as the roster. Staff identify the person in front of
- * them, so the public-profile photo switch does not apply (#934).
- */
-export const SCANNER_ROSTER_CAPABILITIES = [
-  CAPABILITIES.ACCREDIT_SCAN,
-  CAPABILITIES.PRESENCE_SCAN,
-  CAPABILITIES.ACTIVITY_SCAN,
-  CAPABILITIES.LOGISTICS_STATS,
-  CAPABILITIES.SCHEDULE_MANAGE,
-] as const;
 
 const orNull = <T>(value: T | null | undefined): T | null => value ?? null;
 const isoOrNull = (value: unknown): string | null =>

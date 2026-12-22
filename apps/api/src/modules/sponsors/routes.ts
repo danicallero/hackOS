@@ -19,6 +19,7 @@ import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { putObject } from "../../lib/storage.js";
 import { BadRequestError, ForbiddenError, UnauthorizedError } from "../../runtime/errors.js";
+import { withPhotoUrls } from "../directory/photo-links.js";
 import { serveLegacyAudiences } from "../logistics/legacy-audiences.js";
 import { callerScheduleAudiences } from "../logistics/schedule.js";
 import {
@@ -352,10 +353,15 @@ export function registerSponsorRoutes(app: FastifyInstance): void {
         params: enterpriseIdParam,
         summary: "List enterprise judges",
         description:
-          "Everyone who judges the enterprise (H46): all its members plus the outside judges added with POST, flagged `external`. They judge every room currently serving one of the enterprise's challenges. Readable by a queue:admin or the enterprise's own representatives.",
+          "Everyone who judges the enterprise (H46): all its members plus the outside judges added with POST, flagged `external`. They judge every room currently serving one of the enterprise's challenges. Readable by a queue:admin or the enterprise's own representatives. `photoUrl` is null unless the caller may read that photo (GET /api/users/:id/photo).",
       },
     },
-    async (req) => ({ judges: await listEnterpriseJudges(req.params.id, actor(req.userId)) }),
+    async (req) => ({
+      judges: await withPhotoUrls(
+        getRequestAuthorizationContext(req),
+        await listEnterpriseJudges(req.params.id, actor(req.userId)),
+      ),
+    }),
   );
 
   r.get(

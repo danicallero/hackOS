@@ -13,6 +13,7 @@ export interface Person {
   userId: number;
   name: string | null;
   surname: string | null;
+  photoUrl: string | null;
   kind: RsvpKind;
   /** Publicly visible roles; `kind` stands in for whoever holds none (judges, internal teams). */
   roles: PersonGroup[];

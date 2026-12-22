@@ -353,6 +353,7 @@ In `apps/web/src/app` and domain components:
 - `truncate` on a link or anchor without a block or flex display.
 - Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
 - `Button` without text used as an icon button (use `IconButton`).
+- `UserAvatar` with a `userId` and `image={null}`: the account photo is lost.
 - Native elements that have a shared component, outside `components/ui`, the shared
   components themselves and the design-system docs: `<input>` other than radio,
   checkbox, file or hidden (`Input`, `SearchField`, `PasswordInput`, `DateTimeInput`),

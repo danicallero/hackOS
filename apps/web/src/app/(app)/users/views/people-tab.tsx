@@ -61,7 +61,7 @@ export function PeopleTab() {
       header: t("columnUser"),
       cell: (row) => (
         <span className="flex min-w-0 items-center gap-3">
-          <UserAvatar name={fullName(row)} userId={row.userId} image={null} decorative />
+          <UserAvatar name={fullName(row)} userId={row.userId} image={row.photoUrl} decorative />
           <span className="min-w-0">
             <span className="block truncate font-medium">{fullName(row)}</span>
             {row.email && <span {...ROW_META}>{row.email}</span>}

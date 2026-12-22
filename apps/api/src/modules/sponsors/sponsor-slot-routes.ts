@@ -171,10 +171,10 @@ export function registerSponsorSlotRoutes(app: FastifyInstance): void {
         params: enterpriseParams,
         summary: "List assignment options",
         description:
-          "Visible companies and their unplaced activities or activity in this slot, each with what it says, plus what the slot says when empty (H68, H69).",
+          "Visible companies and their unplaced activities or activity in this slot, each with what it says, plus what the slot says when empty; each speaker has a `photoUrl`, null without a readable photo (H68, H69).",
       },
     },
-    async (req) => assignmentOptions(req.params.id),
+    async (req) => assignmentOptions(req.params.id, getRequestAuthorizationContext(req)),
   );
 
   typed.put(
