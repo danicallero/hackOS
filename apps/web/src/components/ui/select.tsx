@@ -13,6 +13,7 @@ import {
   useOverlayPortalState,
 } from "@/hooks/use-dialog-portal"
 import { cn } from "@/lib/utils"
+import { attachedList } from "@/components/ui/surface"
 
 import { useFieldControlProps } from "./field-context"
 import { fieldControl, selectChevron } from "./field-styles"
@@ -101,14 +102,18 @@ function SelectContent({
   children,
   position,
   align = "center",
+  attached = false,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+  /** Joins the list to a frameless trigger; the trigger adds `attachedTrigger`. */
+  attached?: boolean
+}) {
   const { container } = useOverlayPortalContext() ?? {}
   // H8, H68: item-aligned lets a long list cover its trigger to fit the window, but
   // it positions in viewport coordinates, so it needs a layer fixed to the window: a
   // panel's layer is one, a popover's or menu's translated content is not.
   const resolvedPosition =
-    position ?? (container && !isPanelLayer(container) ? "popper" : "item-aligned")
+    position ?? (attached ? "popper" : null) ?? (container && !isPanelLayer(container) ? "popper" : "item-aligned")
 
   return (
     <SelectPrimitive.Portal container={container ?? undefined}>
@@ -117,7 +122,12 @@ function SelectContent({
         className={cn(
           "pointer-events-auto relative z-overlay max-h-(--radix-select-content-available-height) max-w-(--radix-select-content-available-width) min-w-32 origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-control border bg-popover text-popover-foreground shadow-floating data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 motion-reduce:animate-none! motion-reduce:transition-none!",
           resolvedPosition === "popper" &&
+            !attached &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+          attached && [
+            attachedList,
+            "w-(--radix-select-trigger-width) overflow-visible! [--attached-head:var(--radix-select-trigger-height)] data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[side=bottom]:slide-in-from-top-0 data-[side=top]:slide-in-from-bottom-0",
+          ],
           className
         )}
         position={resolvedPosition}

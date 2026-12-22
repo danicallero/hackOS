@@ -106,6 +106,46 @@ test("a property edits in its own box, grows, and keeps its actions beside the p
 });
 
 /** H55 */
+for (const height of [1000, 330]) {
+  test(`a property list joins its value as one box at height ${height}`, async ({ page }, info) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height });
+    await openPerson(page);
+    for (const [name, slot] of [
+      ["Language", "listbox"],
+      ["Intolerances", "dialog"],
+    ] as const) {
+      // By attribute: an open Select hides the rest of the page from the accessibility tree.
+      const trigger = page.locator(`[role="combobox"][aria-label^="${name}"]`);
+      await trigger.evaluate((node, block) => node.scrollIntoView({ block }), "end" as const);
+      await trigger.click();
+      const list = page.getByRole(slot);
+      await expect(list).toBeVisible();
+      const [head, body] = [await box(trigger), await box(list)];
+      expect(body.x).toBeCloseTo(head.x, 0);
+      expect(body.width).toBeCloseTo(head.width, 0);
+      const above = body.y < head.y;
+      expect(above ? body.y + body.height : body.y).toBeCloseTo(
+        above ? head.y : head.y + head.height,
+        0,
+      );
+      const surface = (node: Element) => getComputedStyle(node).backgroundColor;
+      expect(await trigger.evaluate(surface)).toBe(await list.evaluate(surface));
+      expect(await list.evaluate(surface)).toBe(await page.locator("body").evaluate(surface));
+      const frame = await list.evaluate((node) => getComputedStyle(node, "::before").width);
+      expect(Number.parseFloat(frame)).toBeCloseTo(body.width, 0);
+      const option = await box(page.getByRole("option").first());
+      expect(option.x + option.width).toBeLessThanOrEqual(body.x + body.width);
+      await expect(page.getByRole("option").first()).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("option").nth(1)).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: info.outputPath(`attached-${slot}-${height}.png`) });
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
+    }
+  });
+}
+
+/** H55 */
 test("a list opened while the previous property saves stays open", async ({ page }) => {
   await page.setViewportSize({ width: 1800, height: 1000 });
   const details = await openPerson(page);

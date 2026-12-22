@@ -13,6 +13,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { pickerTrigger, selectChevron } from "@/components/ui/field-styles";
+import { attachedList } from "@/components/ui/surface";
 import { useDialogPortal } from "@/hooks/use-dialog-portal";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -85,6 +86,10 @@ export interface ComboboxShellProps {
   empty?: React.ReactNode;
   /** A custom trigger must spread the props it receives. */
   renderTrigger?: (props: ComboboxTriggerProps) => React.ReactNode;
+  /** Joins the list to a frameless trigger; the trigger adds `attachedTrigger`. */
+  attached?: boolean;
+  /** Off keeps the arrow keys but shows no search field. */
+  searchable?: boolean;
   className?: string;
   id?: string;
   disabled?: boolean;
@@ -115,6 +120,8 @@ export function ComboboxShell({
   onRetry,
   empty,
   renderTrigger,
+  attached = false,
+  searchable = true,
   className,
   id,
   disabled,
@@ -192,18 +199,25 @@ export function ComboboxShell({
       <PopoverPrimitive.Portal {...portalProps}>
         <PopoverPrimitive.Content
           align="start"
-          sideOffset={4}
+          sideOffset={attached ? 0 : 4}
           collisionPadding={8}
           id={listboxId}
-          className="pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden"
+          className={cn(
+            "pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden",
+            attached && [attachedList, "[--attached-head:var(--radix-popover-trigger-height)]"],
+          )}
         >
           <OverlayContext.Provider value={Boolean(portalProps.container)}>
             <Command
               shouldFilter={clientFilter}
-              className="min-h-0 [&_[data-slot=command-input-wrapper]]:shrink-0"
+              className={cn(
+                "min-h-0 [&_[data-slot=command-input-wrapper]]:shrink-0",
+                !searchable && "[&_[data-slot=command-input-wrapper]]:sr-only",
+              )}
             >
               <CommandInput
                 placeholder={searchPlaceholder}
+                readOnly={!searchable}
                 value={query}
                 onValueChange={onQueryChange}
               />

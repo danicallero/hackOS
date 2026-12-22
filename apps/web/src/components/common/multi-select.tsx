@@ -11,6 +11,7 @@ import { PlainButton } from "@/components/common/plain-button";
 import { buttonVariants } from "@/components/ui/button";
 import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { focusRing, selectChevron } from "@/components/ui/field-styles";
+import { attachedTrigger } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,9 @@ interface MultiSelectOption {
   label: string;
   description?: string;
 }
+
+/** A `plain` list with fewer options than this is read at a glance. */
+const SEARCH_FROM = 7;
 
 export function MultiSelect({
   options,
@@ -68,7 +72,7 @@ export function MultiSelect({
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
   /** The trigger still announces the full count. */
   maxVisibleBadges?: number;
-  /** Reads as wrapping text without a frame; `className` styles the trigger. */
+  /** Reads as wrapping text without a frame and joins its list; `className` styles the trigger. */
   plain?: boolean;
 }) {
   const { t } = useLocale();
@@ -82,6 +86,8 @@ export function MultiSelect({
 
   return (
     <ComboboxShell
+      attached={plain}
+      searchable={!plain || options.length > SEARCH_FROM}
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -112,6 +118,7 @@ export function MultiSelect({
               className={cn(
                 "flex items-center justify-between gap-2",
                 focusRing,
+                attachedTrigger,
                 value.length === 0 && "text-muted-foreground",
                 className,
               )}
@@ -216,7 +223,9 @@ export function MultiSelect({
                 selected.has(opt.value) ? "bg-primary text-primary-foreground" : "opacity-60",
               )}
             >
-              {selected.has(opt.value) && <CheckIcon aria-hidden="true" className="size-3" />}
+              {selected.has(opt.value) && (
+                <CheckIcon aria-hidden="true" className="size-3 text-primary-foreground" />
+              )}
             </div>
             <div className="flex flex-col">
               <span>{opt.label}</span>

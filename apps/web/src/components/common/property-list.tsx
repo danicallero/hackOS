@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { attachedTrigger } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -226,12 +227,13 @@ export function SelectProperty({
             aria-busy={pending || undefined}
             className={cn(
               VALUE_CONTROL,
+              attachedTrigger,
               "max-w-none border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control",
             )}
           >
             <SelectValue placeholder={t("notSet")}>{current}</SelectValue>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent attached>
             {clearable && value !== null && (
               <SelectItem value={CLEAR_VALUE} className="text-muted-foreground">
                 {t("notSet")}
