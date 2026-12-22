@@ -42,7 +42,7 @@ export function HomeOverview({
             <EventPhaseDisplay
               phase={phase}
               labelClassName="type-section-title"
-              className="mt-4 block font-mono text-4xl font-semibold tabular-nums sm:text-6xl"
+              className="mt-4 block font-mono text-4xl font-semibold tabular-nums [word-spacing:-0.3em] sm:text-6xl"
             />
           </div>
         </section>
