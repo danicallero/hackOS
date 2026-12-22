@@ -1,3 +1,4 @@
+import type { I18nText } from "@hackos/shared/questions";
 import { api } from "@/lib/api";
 import type { SortKey } from "@/lib/data-table";
 import { API_URL } from "@/lib/env";
@@ -11,6 +12,7 @@ export interface ReviewRow {
   repoName: string;
   roomId: number | null;
   roomName: string | null;
+  roomNameI18n?: I18nText | null;
   status: "draft" | "submitted" | null;
   nota: number | null;
   judges: string[];

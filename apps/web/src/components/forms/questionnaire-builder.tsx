@@ -668,9 +668,14 @@ export function MultilingualInput({
   required,
   maxLength,
   placeholder,
+  autoFocus,
+  errorId,
 }: {
   label: string;
   id?: string;
+  autoFocus?: boolean;
+  /** The element that explains why the text is invalid. */
+  errorId?: string;
   disabled?: boolean;
   required?: boolean;
   maxLength?: number;
@@ -716,6 +721,9 @@ export function MultilingualInput({
         required={required}
         maxLength={maxLength}
         placeholder={placeholder}
+        autoFocus={autoFocus}
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
         aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
         onChange={(event) => translation.write(writingLanguage, event.target.value)}
       />

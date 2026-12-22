@@ -10,6 +10,8 @@ import {
   queueLiveLabels,
 } from "@hackos/shared/live-activities";
 import type { Language } from "@hackos/shared/locale";
+import { resolveLocation, resolveRoom } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { config } from "../../config.js";
 import { pool, type Queryable } from "../../db/pool.js";
 import type { myQueueStatus } from "../queue/reads.js";
@@ -118,7 +120,7 @@ export function selectQueueLiveProps(
     phase: nearest.status as QueueLiveProps["phase"],
     entryId: nearest.entryId,
     challengeTitle: nearest.challengeTitle,
-    ...(isCalled ? calledFields(nearest, calledMs) : waitingFields(nearest)),
+    ...(isCalled ? calledFields(nearest, calledMs, language) : waitingFields(nearest)),
     calledAhead: nearest.status === "called" ? nearest.calledAhead : null,
     otherQueues,
     url: queueDeepLink(),
@@ -127,12 +129,13 @@ export function selectQueueLiveProps(
   };
 }
 
-function calledFields(nearest: QueueStatus, calledMs: number) {
+function calledFields(nearest: QueueStatus, calledMs: number, language: Language) {
+  const room = nearest.room && resolveRoom(nearest.room, language);
   return {
     position: null,
     etaMinutes: null,
-    roomName: nearest.room?.name ?? null,
-    roomLocation: nearest.room?.location ?? null,
+    roomName: room?.name ?? null,
+    roomLocation: room?.location ?? null,
     calledAt: Number.isFinite(calledMs) ? new Date(calledMs).toISOString() : null,
     queueTotal: null,
   };
@@ -155,6 +158,7 @@ export interface LiveScannableActivity {
   nameI18n: Record<string, string>;
   category: string;
   location: string | null;
+  locationI18n: I18nText | null;
   startsAt: Date;
   endsAt: Date;
 }
@@ -171,10 +175,11 @@ export async function loadLiveScannableActivities(
     name_i18n: Record<string, string> | null;
     category: string;
     location: string | null;
+    location_i18n: I18nText | null;
     starts_at: Date;
     ends_at: Date;
   }>(
-    `SELECT a.id, a.name, a.name_i18n, a.category, s.location, s.starts_at, s.ends_at
+    `SELECT a.id, a.name, a.name_i18n, a.category, s.location, s.location_i18n, s.starts_at, s.ends_at
        FROM activities a
        JOIN schedule s ON s.id = a.schedule_id
       WHERE (a.category = ANY($1::text[]) OR a.requires_scan = true)
@@ -190,6 +195,7 @@ export async function loadLiveScannableActivities(
     nameI18n: r.name_i18n ?? {},
     category: r.category,
     location: r.location,
+    locationI18n: r.location_i18n,
     startsAt: r.starts_at,
     endsAt: r.ends_at,
   }));
@@ -237,7 +243,7 @@ export function buildActivityLiveProps(
     // Same fallback chain as the scanner list.
     name: activity.nameI18n[language] || activity.nameI18n.en || activity.name,
     category: activity.category,
-    location: activity.location,
+    location: resolveLocation(activity, language),
     startsAt: activity.startsAt.toISOString(),
     endsAt: activity.endsAt.toISOString(),
     scanned,

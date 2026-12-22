@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
@@ -88,7 +89,7 @@ export function TeamQueueSearch({
   onChanged: () => void;
   onClose: () => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const [query, setQuery] = useState("");
   const [selectedRepoId, setSelectedRepoId] = useState<number | null>(null);
   const [memberships, setMemberships] = useState<RepoChallenge[]>([]);
@@ -306,7 +307,11 @@ export function TeamQueueSearch({
                             className="text-xs"
                           >
                             {t(evaluating ? "queueBusyEvaluatingIn" : "queueBusyWaitingAt", {
-                              room: entry.busy_room_name,
+                              room: resolveMirroredText(
+                                entry.busy_room_name,
+                                entry.busy_room_name_i18n,
+                                language,
+                              ),
                             })}
                           </StatusBadge>
                         )}
@@ -352,6 +357,7 @@ function TeamQueueActions({
   ) => void;
   t: Translate;
 }) {
+  const { language } = useLocale();
   const showMove =
     canOperate && entry.position != null && ["waiting", "called"].includes(entry.status);
   const canMove = showMove && !beingEvaluatedInAnotherRoom;
@@ -376,21 +382,23 @@ function TeamQueueActions({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {entry.judging_rooms.map((room) => (
-              <DropdownMenuItem
-                key={room.id}
-                disabled={!callableRoomIds?.has(room.id)}
-                title={
-                  callableRoomIds?.has(room.id)
-                    ? t("queueManualAddToRoom", { room: room.name })
-                    : busyReason
-                }
-                onSelect={() => onAction("manual-call", room.id)}
-              >
-                <DoorOpenIcon aria-hidden="true" className="size-4" />
-                {room.name}
-              </DropdownMenuItem>
-            ))}
+            {entry.judging_rooms
+              .map((room) => resolveRoom(room, language))
+              .map((room) => (
+                <DropdownMenuItem
+                  key={room.id}
+                  disabled={!callableRoomIds?.has(room.id)}
+                  title={
+                    callableRoomIds?.has(room.id)
+                      ? t("queueManualAddToRoom", { room: room.name })
+                      : busyReason
+                  }
+                  onSelect={() => onAction("manual-call", room.id)}
+                >
+                  <DoorOpenIcon aria-hidden="true" className="size-4" />
+                  {room.name}
+                </DropdownMenuItem>
+              ))}
           </DropdownMenuContent>
         </DropdownMenu>
       )}

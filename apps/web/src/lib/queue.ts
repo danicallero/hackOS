@@ -1,5 +1,6 @@
 // H29-H40: shapes mirror apps/api/src/modules/queue/{reads,types}.ts.
-import type { Question } from "@hackos/shared/questions";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
+import type { I18nText, Question } from "@hackos/shared/questions";
 import type { ReviewDetail as SharedReviewDetail } from "@hackos/shared/review-detail";
 import type { TranslatedText } from "@/lib/challenges";
 import { api } from "./api";
@@ -49,9 +50,8 @@ export interface QueueEntry {
   }>;
 }
 
-export interface Room {
+export interface Room extends LocalizedRoom {
   id: number;
-  name: string;
   location: string | null;
   status: string;
   /** Omitted by room-scoped reads. */
@@ -108,6 +108,7 @@ type CrossRoomSkip =
       reason: "busy_member";
       blockingRoomId: number;
       blockingRoomName: string;
+      blockingRoomNameI18n?: I18nText | null;
       blockingTeamName: string;
       blockingStatus: string;
       positionPreserved: true;
@@ -226,7 +227,7 @@ export interface QueueGroup {
   displayName: string;
   maxInWaitingArea: number | null;
   challenges: Array<{ id: number; title: string }>;
-  rooms: Array<{ id: number; name: string }>;
+  rooms: Array<LocalizedRoom & { id: number }>;
   criteria: Question[] | null;
   /** A team in two of its challenges counts once. */
   teams: number;
@@ -235,9 +236,8 @@ export interface QueueGroup {
   evaluationStarted: boolean;
 }
 
-interface AssignableRoom {
+export interface AssignableRoom extends LocalizedRoom {
   id: number;
-  name: string;
   queueGroupId: number | null;
 }
 
@@ -262,6 +262,7 @@ export interface QueueGroupQueue {
     called_at: string | null;
     assigned_room_id: number | null;
     room_name: string | null;
+    room_name_i18n?: I18nText | null;
     queued_challenge_ids: number[];
     has_review: boolean;
     review_status: "draft" | "submitted" | null;
@@ -335,10 +336,12 @@ export interface RepoChallenge {
   eta_minutes: number | null;
   room_id: number | null;
   room_name: string | null;
-  judging_rooms: Array<{ id: number; name: string }>;
+  room_name_i18n?: I18nText | null;
+  judging_rooms: Array<LocalizedRoom & { id: number }>;
   /** #931, H30 */
   busy_room_id: number | null;
   busy_room_name: string | null;
+  busy_room_name_i18n?: I18nText | null;
   busy_status: "called" | "in_room" | "presenting" | null;
   /** H38 */
   eligible: boolean;
@@ -426,14 +429,15 @@ export const pauseRoom = (roomId: number, idempotencyKey?: string) =>
   api.post(`/api/queue/rooms/${roomId}/pause`, {}, idem(idempotencyKey));
 export const resumeRoom = (roomId: number, idempotencyKey?: string) =>
   api.post(`/api/queue/rooms/${roomId}/resume`, {}, idem(idempotencyKey));
-export const createRoom = (
-  body: { name: string; location?: string | null },
-  idempotencyKey?: string,
-) => api.post<Room>("/api/queue/rooms", body, idem(idempotencyKey));
-export const updateRoom = (
-  roomId: number,
-  body: Partial<Pick<Room, "name" | "location" | "status">>,
-) => api.patch<Room>(`/api/queue/rooms/${roomId}`, body);
+export interface RoomTexts {
+  nameI18n: I18nText;
+  locationI18n: I18nText;
+}
+
+export const createRoom = (body: RoomTexts, idempotencyKey?: string) =>
+  api.post<Room>("/api/queue/rooms", { ...body }, idem(idempotencyKey));
+export const updateRoom = (roomId: number, body: Partial<RoomTexts & Pick<Room, "status">>) =>
+  api.patch<Room>(`/api/queue/rooms/${roomId}`, body);
 export const deleteRoom = (roomId: number) => api.delete(`/api/queue/rooms/${roomId}`);
 export const updateQueueSettings = (body: {
   handoffBufferMinutes?: number;
@@ -566,6 +570,7 @@ export interface QueueSearchResult extends QueueEntry {
   review_status: string | null;
   blocked_by_room_id: number | null;
   blocked_by_room_name: string | null;
+  blocked_by_room_name_i18n?: I18nText | null;
   blocked_by_team_name: string | null;
   blocked_by_status: string | null;
 }

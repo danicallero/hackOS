@@ -1,4 +1,5 @@
 import { EVENTS } from "@hackos/shared/events";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { Question } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -53,7 +54,7 @@ const GROUP_SUMMARY_SQL = `
                      FROM queue_group_challenges qgc
                      JOIN challenges c ON c.id = qgc.challenge_id
                     WHERE qgc.queue_group_id = qg.id), '[]'::jsonb) AS challenges,
-         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name) ORDER BY rm.name)
+         COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name, 'name_i18n', rm.name_i18n) ORDER BY rm.name)
                      FROM room_queue_groups rqg
                      JOIN rooms rm ON rm.id = rqg.room_id
                     WHERE rqg.queue_group_id = qg.id), '[]'::jsonb) AS rooms,
@@ -780,18 +781,21 @@ export async function setQueueGroupRooms(input: {
 /** Only the enterprise's room pool (room_enterprises), not every unassigned room. */
 export async function assignableRooms(
   enterpriseId: number,
-): Promise<Array<{ id: number; name: string; queueGroupId: number | null }>> {
+): Promise<
+  Array<Pick<LocalizedRoom, "name" | "name_i18n"> & { id: number; queueGroupId: number | null }>
+> {
   const { rows } = await pool.query(
-    `SELECT r.id, r.name, rqg.queue_group_id
+    `SELECT r.id, r.name, r.name_i18n, rqg.queue_group_id
        FROM rooms r
        JOIN room_enterprises re ON re.room_id = r.id AND re.enterprise_id = $1
        LEFT JOIN room_queue_groups rqg ON rqg.room_id = r.id
       ORDER BY r.name ASC`,
     [enterpriseId],
   );
-  return rows.map((row: { id: number; name: string; queue_group_id: number | null }) => ({
+  return rows.map((row: LocalizedRoom & { id: number; queue_group_id: number | null }) => ({
     id: Number(row.id),
     name: row.name,
+    name_i18n: row.name_i18n,
     queueGroupId: row.queue_group_id === null ? null : Number(row.queue_group_id),
   }));
 }

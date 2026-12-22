@@ -1,9 +1,12 @@
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { pool, type Queryable } from "../../db/pool.js";
 import { NotFoundError } from "../../runtime/errors.js";
 import { queueRoomFixtureMarkers } from "./broadcast.js";
 import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
+import { roomTextsOf } from "./room-texts.js";
 import type { QueueEntryRow } from "./types.js";
 
 const QUEUE_ENTRY_SELECT = `qe.*, r.name AS repo_name, r.description AS repo_description,
@@ -179,7 +182,7 @@ export async function queueGroupQueue(queueGroupId: number, fixtureMarker = fals
               qe.id, qe.repo_id, qe.challenge_id, qe.status, qe.position,
               qe.called_at, qe.assigned_room_id,
               r.name AS repo_name,
-              rm.name AS room_name,
+              rm.name AS room_name, rm.name_i18n AS room_name_i18n,
               qg.display_name AS queue_name,
               (SELECT COALESCE(jsonb_agg(DISTINCT o.challenge_id), '[]'::jsonb)
                  FROM queue_entries o
@@ -436,11 +439,7 @@ export async function roomViews(roomIds: number[], opts: { includeCrossRoomSkips
     : new Map<number, CrossRoomSkip[]>();
 
   return present.map((roomId) => ({
-    room: roomById.get(roomId) as Record<string, unknown> & {
-      id: number;
-      name: string;
-      location?: string | null;
-    },
+    room: roomById.get(roomId) as Record<string, unknown> & LocalizedRoom & { id: number },
     state: (stateByRoom.get(roomId) ?? undefined) as { is_paused?: boolean } | undefined,
     challenge: labelByRoom.get(roomId) ?? null,
     active: activeByRoom.get(roomId) ?? null,
@@ -459,6 +458,7 @@ export type CrossRoomSkip =
       reason: "busy_member";
       blockingRoomId: number;
       blockingRoomName: string;
+      blockingRoomNameI18n: I18nText | null;
       blockingTeamName: string;
       blockingStatus: string;
       positionPreserved: true;
@@ -495,6 +495,7 @@ async function crossRoomSkipReasons(
             p.room_id,
             qe.id AS entry_id,
             br.id AS blocking_room_id, br.name AS blocking_room_name,
+            br.name_i18n AS blocking_room_name_i18n,
             bqe.status AS blocking_status, brepo.name AS blocking_team_name
        FROM pairs p
        JOIN queue_entries qe ON qe.id = p.entry_id
@@ -516,6 +517,7 @@ async function crossRoomSkipReasons(
         entry_id: number;
         blocking_room_id: number;
         blocking_room_name: string;
+        blocking_room_name_i18n: I18nText | null;
         blocking_status: string;
         blocking_team_name: string;
       }[]
@@ -540,6 +542,7 @@ async function crossRoomSkipReasons(
             reason: "busy_member",
             blockingRoomId: r.blocking_room_id,
             blockingRoomName: r.blocking_room_name,
+            blockingRoomNameI18n: r.blocking_room_name_i18n,
             blockingTeamName: r.blocking_team_name,
             blockingStatus: r.blocking_status,
             positionPreserved: true,
@@ -669,8 +672,7 @@ export async function publicRoomViews() {
   return views.map((view) => ({
     room: {
       id: view.room.id,
-      name: view.room.name,
-      location: view.room.location ?? null,
+      ...roomTextsOf(view.room),
     },
     state: { is_paused: view.state?.is_paused ?? true },
     challenge: view.challenge
@@ -926,6 +928,7 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
      )
      SELECT qe.*, ${QUEUE_GROUP_LABEL_SQL} AS challenge_title, r.name AS repo_name,
             ar.id AS called_room_id, ar.name AS called_room_name, ar.location AS called_room_location,
+            ar.name_i18n AS called_room_name_i18n, ar.location_i18n AS called_room_location_i18n,
             wr.queue_rank,
             -- #966 Live Activity progress: every team in this queue (group),
             -- judged or still to go, counted like queue_rank (one per repo).
@@ -956,7 +959,8 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
             qp.minutes_per_slot,
             COALESCE(
               (SELECT jsonb_agg(
-                        jsonb_build_object('id', rm.id, 'name', rm.name, 'location', rm.location)
+                        jsonb_build_object('id', rm.id, 'name', rm.name, 'name_i18n', rm.name_i18n,
+                                           'location', rm.location, 'location_i18n', rm.location_i18n)
                         ORDER BY rm.name ASC
                       )
                  FROM queue_group_challenges self
@@ -988,6 +992,8 @@ const queueStatusSql = (userRef: string) => `${participantQueueScopeSql(userRef)
         )
       ORDER BY r.name ASC, challenge_title ASC, qe.id ASC`;
 
+type QueueRoom = ReturnType<typeof roomTextsOf> & { id: number };
+
 type QueueStatusSqlRow = {
   id: number;
   challenge_id: number;
@@ -999,8 +1005,10 @@ type QueueStatusSqlRow = {
   called_at: string | null;
   called_room_id: number | null;
   called_room_name: string | null;
+  called_room_name_i18n: I18nText | null;
   called_room_location: string | null;
-  possible_rooms: { id: number; name: string; location: string | null }[];
+  called_room_location_i18n: I18nText | null;
+  possible_rooms: QueueRoom[];
   queue_rank: number | null;
   queue_total: number | null;
   called_ahead: number | null;
@@ -1030,7 +1038,13 @@ function queueStatusRow(e: QueueStatusSqlRow) {
     calledAhead: e.status === "called" ? e.called_ahead : null,
     calledAt: e.called_at,
     room: e.called_room_id
-      ? { id: e.called_room_id, name: e.called_room_name, location: e.called_room_location }
+      ? {
+          id: e.called_room_id,
+          name: e.called_room_name ?? "",
+          name_i18n: e.called_room_name_i18n,
+          location: e.called_room_location,
+          location_i18n: e.called_room_location_i18n,
+        }
       : null,
     rooms: e.possible_rooms,
   };
@@ -1349,16 +1363,16 @@ export async function repoChallenges(repoId: number) {
             ) ELSE NULL END AS position,
             qe.called_at, qe.call_count,
             qgc.queue_group_id, qg.display_name AS queue_name,
-            qe.assigned_room_id AS room_id, r.name AS room_name,
+            qe.assigned_room_id AS room_id, r.name AS room_name, r.name_i18n AS room_name_i18n,
             COALESCE(
-              (SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name) ORDER BY rm.name ASC)
+              (SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name, 'name_i18n', rm.name_i18n) ORDER BY rm.name ASC)
                  FROM queue_group_challenges self
                  JOIN room_queue_groups rqg ON rqg.queue_group_id = self.queue_group_id
                  JOIN rooms rm ON rm.id = rqg.room_id
                 WHERE self.challenge_id = qe.challenge_id),
               '[]'::jsonb
             ) AS judging_rooms,
-            busy.room_id AS busy_room_id, busy.room_name AS busy_room_name,
+            busy.room_id AS busy_room_id, busy.room_name AS busy_room_name, busy.room_name_i18n AS busy_room_name_i18n,
             busy.status AS busy_status,
             -- H30/H38: an ineligible project is never called (#931).
             COALESCE(prs.eligible, true) AS eligible,
@@ -1376,7 +1390,7 @@ export async function repoChallenges(repoId: number) {
        -- (in_room/presenting) blocks moves; a called team only blocks calls.
        -- Finished entries take no further action, so they carry no warning.
        LEFT JOIN LATERAL (
-         SELECT br.id AS room_id, br.name AS room_name, bqe.status
+         SELECT br.id AS room_id, br.name AS room_name, br.name_i18n AS room_name_i18n, bqe.status
            FROM queue_entries bqe
            JOIN member_repos mr ON mr.repo_id = bqe.repo_id
            JOIN rooms br ON br.id = bqe.assigned_room_id

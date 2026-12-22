@@ -1,5 +1,7 @@
 "use client";
 
+import { resolveMirroredText } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
@@ -12,19 +14,23 @@ export function PresentationStatus({
   position,
   etaMinutes,
   assignedRoomName,
+  assignedRoomNameI18n,
   rooms = [],
 }: {
   status: string | null;
   position: number | null;
   etaMinutes: number | null;
   assignedRoomName?: string | null;
+  assignedRoomNameI18n?: I18nText | null;
   rooms?: { name: string }[];
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   if (!status) return null;
   const inRoom = status === "presenting" || status === "in_room";
   const judged = status === "completed";
-  const roomNames = assignedRoomName || rooms.map((room) => room.name).join(", ");
+  const roomNames =
+    resolveMirroredText(assignedRoomName, assignedRoomNameI18n, language) ||
+    rooms.map((room) => room.name).join(", ");
   const minutes = Math.max(0, Math.ceil(etaMinutes ?? 0));
   const hours = Math.floor(minutes / 60);
   const remainder = minutes % 60;

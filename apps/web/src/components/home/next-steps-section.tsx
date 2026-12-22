@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMirroredText } from "@hackos/shared/localized-text";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -35,7 +36,9 @@ function calledRow(
   t: Translate,
   language: Language,
 ): StepRow {
-  const room = challenge.assignedRoomName ?? t("yourRoom");
+  const room =
+    resolveMirroredText(challenge.assignedRoomName, challenge.assignedRoomNameI18n, language) ??
+    t("yourRoom");
   const challengeTitle = textForDisplay(challenge.title, language);
   return {
     key: `called-${project.id}-${challenge.id}`,

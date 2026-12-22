@@ -24,7 +24,11 @@ from which queue it serves.
 > enterprise may hold more rooms than it currently needs.
 
 The Rooms admin page uses the room name and optional location as its human-facing
-fields. The numeric room id is only the stable internal identifier; rooms do not
+fields, both written per language (`name_i18n`, `location_i18n`; H29, H50). Every
+read sends the plain text plus its translations and each surface shows its own
+language with `resolveRoom`; "you're up" notifications name the room in each
+recipient's language. The rules are in
+[translations.md § Places](./translations.md#places). The numeric room id is only the stable internal identifier; rooms do not
 carry a separate public slug. The enterprise column is a searchable dropdown:
 selecting an enterprise immediately saves the pool assignment, and selecting
 "No enterprise assigned" removes it without opening the room editor.

@@ -193,7 +193,14 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
       await user.type(title as HTMLTextAreaElement, "Local title");
     });
 
-    await render({ ...base, title: "Server title", location: "Main hall" }, 1);
+    await render(
+      {
+        ...base,
+        title: "Server title",
+        locationI18n: { en: "Main hall", es: "Main hall", gl: "" },
+      },
+      1,
+    );
 
     expect(title?.value).toBe("Local title");
     expect(location?.value).toBe("Main hall");

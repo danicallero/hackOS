@@ -33,6 +33,7 @@ import {
 import { listManageableQueueGroups } from "./group-merge.js";
 import { notifyQueueTopologyChanged } from "./notify.js";
 import { scheduleTopUp } from "./pump.js";
+import { roomTextsOf, roomTextValues } from "./room-texts.js";
 import {
   assignRoomEnterpriseBody,
   challengeIdParam,
@@ -283,15 +284,15 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: createRoomBody,
         summary: "Create a judging room",
         description:
-          "Creates a named judging room in the paused state. Location is optional; the room's numeric id is its stable internal identifier.",
+          "Creates a named judging room in the paused state. The name and the optional location are one text or one per language (`nameI18n`, `locationI18n`); the room's numeric id is its stable internal identifier.",
       },
     },
     async (req, reply) => {
-      const { name, location } = req.body;
       const room = await withTransaction(async (client) => {
         const { rows } = await client.query(
-          `INSERT INTO rooms (name, location) VALUES ($1, $2) RETURNING *`,
-          [name, location ?? null],
+          `INSERT INTO rooms (name, name_i18n, location, location_i18n)
+           VALUES ($1, $2, $3, $4) RETURNING *`,
+          roomTextValues(req.body),
         );
         // A room auto-fills only after a judge or operator resumes it.
         await client.query(`INSERT INTO room_queue_state (room_id, is_paused) VALUES ($1, true)`, [
@@ -302,7 +303,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           entityType: "room",
           entityId: rows[0].id,
           action: "create",
-          after: { name: rows[0].name, location: rows[0].location },
+          after: roomTextsOf(rows[0]),
           ...auditRequest(req),
         });
         return rows[0];
@@ -409,7 +410,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         body: updateRoomBody,
         summary: "Update a judging room",
         description:
-          "Updates the room's name, optional location, or legacy status field. The numeric room id remains unchanged.",
+          "Updates the room's name and optional location (one text, or one per language in `nameI18n` and `locationI18n`), or the legacy status field. The numeric room id remains unchanged.",
       },
     },
     async (req) => {
@@ -425,10 +426,10 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
         if (!existing) throw new NotFoundError("Room not found");
         await assertFixtureQueueScope(client, userId, "room", req.params.roomId);
         const { rows } = await client.query(
-          `UPDATE rooms SET name = $1, location = $2, status = $3 WHERE id = $4 RETURNING *`,
+          `UPDATE rooms SET name = $1, name_i18n = $2, location = $3, location_i18n = $4, status = $5
+            WHERE id = $6 RETURNING *`,
           [
-            fields.name ?? existing.name,
-            fields.location === undefined ? existing.location : fields.location,
+            ...roomTextValues(fields, existing),
             fields.status ?? existing.status,
             req.params.roomId,
           ],
@@ -438,8 +439,8 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
           entityType: "room",
           entityId: req.params.roomId,
           action: "update",
-          before: { name: existing.name, location: existing.location, status: existing.status },
-          after: { name: rows[0].name, location: rows[0].location, status: rows[0].status },
+          before: { ...roomTextsOf(existing), status: existing.status },
+          after: { ...roomTextsOf(rows[0]), status: rows[0].status },
           ...auditRequest(req),
         });
         return rows[0];

@@ -1,3 +1,4 @@
+import type { I18nText } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -52,6 +53,7 @@ export interface DirectoryActivity {
   startsAt: string;
   endsAt: string;
   location: string | null;
+  locationI18n: I18nText | null;
 }
 
 export interface DirectoryProject {
@@ -214,7 +216,8 @@ function entrySql(profiles: string, mentorOnly = false): string {
          ), '[]'::jsonb) AS help_topics,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'startsAt', s.starts_at,
-                                               'endsAt', s.ends_at, 'location', s.location)
+                                               'endsAt', s.ends_at, 'location', s.location,
+                                               'locationI18n', s.location_i18n)
                             ORDER BY s.starts_at, s.id)
              FROM schedule_speakers ss
              JOIN schedule s ON s.id = ss.schedule_id
@@ -271,6 +274,7 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
       startsAt: new Date(a.startsAt).toISOString(),
       endsAt: new Date(a.endsAt).toISOString(),
       location: a.location ?? null,
+      locationI18n: a.locationI18n ?? null,
     })),
     enterprises: (row.enterprises ?? []).map((e) => ({
       id: Number(e.id),

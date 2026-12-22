@@ -4,12 +4,15 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { LANGS, type Language } from "@hackos/shared/locale";
 import type { AttendanceKind } from "@hackos/shared/onboarding";
+import type { I18nText } from "@hackos/shared/questions";
+import { placeToForm } from "@hackos/shared/schedule-form";
 import type { PoolClient } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
 import { currentEventKey } from "../../lib/event-context.js";
+import { mergeMirroredText } from "../../lib/i18n-text.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
@@ -24,7 +27,7 @@ import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 import { copySlotToActivity, unplaceActivity } from "./sponsor-activity-sync.js";
 
 const SCHEDULE_COLUMNS =
-  "id, title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, sponsor_slot, sponsor_reference, claimed_enterprise_id, guest_speakers, created_at, updated_at";
+  "id, title, description, location, location_i18n, type, requires_scan, starts_at, ends_at, visibility, publish_at, reminded_at, audiences, contact_note, notes, primary_language, title_i18n, description_i18n, live_activity_audience, sponsor_slot, sponsor_reference, claimed_enterprise_id, guest_speakers, created_at, updated_at";
 
 const CLAIM_HOLDER = `(SELECT jsonb_build_object('id', e.id, 'name', e.name) FROM enterprises e
               WHERE e.id = schedule.claimed_enterprise_id) AS claimed_by`;
@@ -78,6 +81,7 @@ export interface ScheduleInput {
   title: string;
   description?: string | null;
   location?: string | null;
+  locationI18n?: I18nText | null;
   type?: string | null;
   requiresScan?: boolean;
   startsAt: Date;
@@ -105,6 +109,7 @@ export interface SchedulePatch {
   title?: string;
   description?: string | null;
   location?: string | null;
+  locationI18n?: I18nText | null;
   type?: string | null;
   requiresScan?: boolean;
   startsAt?: Date;
@@ -154,6 +159,7 @@ function sharedFields(row: Record<string, unknown>) {
     title: String(row.title),
     description: orNull<string>(row.description),
     location: orNull<string>(row.location),
+    locationI18n: orNull<I18nText>(row.location_i18n),
     type: orNull<string>(row.type),
     startsAt: (row.starts_at as Date).toISOString(),
     endsAt: (row.ends_at as Date).toISOString(),
@@ -494,19 +500,24 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
     visibility: input.visibility,
     publishAt: input.publishAt ?? null,
   };
+  const location = mergeMirroredText(
+    { text: null, translations: null },
+    input.location,
+    input.locationI18n,
+  );
   // H50: the author's account language.
   const primaryLanguage =
     input.titleLanguage ?? (actorId == null ? "es" : await getUserLanguage(actorId));
   const created = await withTransaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO schedule
-         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience, sponsor_slot, guest_speakers, sponsor_reference)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         (title, description, location, type, requires_scan, starts_at, ends_at, visibility, publish_at, audiences, contact_note, notes, primary_language, live_activity_audience, sponsor_slot, guest_speakers, sponsor_reference, location_i18n)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
        RETURNING ${SCHEDULE_COLUMNS}`,
       [
         input.title,
         input.description ?? null,
-        input.location ?? null,
+        location.text,
         input.type ?? null,
         requiresScan,
         input.startsAt,
@@ -521,6 +532,7 @@ export async function createScheduleItem(actorId: number | null, input: Schedule
         input.sponsorSlot ?? false,
         input.guestSpeakers ?? [],
         input.sponsorReference ?? false,
+        location.translations,
       ],
     );
     const item = serialize(rows[0]);
@@ -617,10 +629,19 @@ function mergeSchedulePatch(
     visibility: patch.visibility ?? (current.visibility as "shown" | "hidden"),
     publishAt: keepUnlessSet(patch.publishAt, current.publish_at) as Date | null,
   });
+  const location = mergeMirroredText(
+    {
+      text: current.location as string | null,
+      translations: current.location_i18n as I18nText | null,
+    },
+    patch.location,
+    patch.locationI18n,
+  );
   return {
     title: patch.title ?? current.title,
     description: keepUnlessSet(patch.description, current.description),
-    location: keepUnlessSet(patch.location, current.location),
+    location: location.text,
+    locationI18n: location.translations,
     type,
     requiresScan,
     startsAt,
@@ -684,7 +705,8 @@ export async function applyScheduleUpdate(
               live_activity_audience = $17,
               guest_speakers = $18,
               sponsor_slot = $19,
-              sponsor_reference = $20
+              sponsor_reference = $20,
+              location_i18n = $21
         WHERE id = $1
         RETURNING ${SCHEDULE_COLUMNS}`,
     [
@@ -708,6 +730,7 @@ export async function applyScheduleUpdate(
       next.guestSpeakers,
       next.sponsorSlot,
       next.sponsorReference,
+      next.locationI18n,
     ],
   );
   await replaceScheduleLinks(client, id, patch);
@@ -839,6 +862,7 @@ export async function applyScheduleTranslations(
   actorId: number | null,
   id: number,
   translations: ScheduleTranslations,
+  locationI18n?: I18nText,
 ) {
   const current = await client.query(
     `SELECT ${SCHEDULE_COLUMNS} FROM schedule WHERE id = $1 FOR UPDATE`,
@@ -850,6 +874,11 @@ export async function applyScheduleTranslations(
       code: ERROR_REASONS.SCHEDULE_ITEM_NOT_FOUND,
     });
   const before = serialize(current.rows[0]);
+  const location = mergeMirroredText(
+    { text: before.location, translations: before.locationI18n },
+    undefined,
+    locationI18n,
+  );
   const nextTitleI18n = { ...before.titleI18n } as Record<string, string>;
   const nextDescriptionI18n = { ...before.descriptionI18n } as Record<string, string | null>;
   for (const [lang, translation] of Object.entries(translations) as [
@@ -860,10 +889,11 @@ export async function applyScheduleTranslations(
     if (translation.description !== undefined) nextDescriptionI18n[lang] = translation.description;
   }
   const { rows } = await client.query(
-    `UPDATE schedule SET title_i18n = $2, description_i18n = $3
+    `UPDATE schedule
+        SET title_i18n = $2, description_i18n = $3, location = $4, location_i18n = $5
         WHERE id = $1
         RETURNING ${SCHEDULE_COLUMNS}`,
-    [id, nextTitleI18n, nextDescriptionI18n],
+    [id, nextTitleI18n, nextDescriptionI18n, location.text, location.translations],
   );
   const after = serialize(rows[0]);
   await client.query(
@@ -876,8 +906,16 @@ export async function applyScheduleTranslations(
     entityType: "schedule",
     entityId: id,
     action: "update_translations",
-    before: { titleI18n: before.titleI18n, descriptionI18n: before.descriptionI18n },
-    after: { titleI18n: after.titleI18n, descriptionI18n: after.descriptionI18n },
+    before: {
+      titleI18n: before.titleI18n,
+      descriptionI18n: before.descriptionI18n,
+      locationI18n: before.locationI18n,
+    },
+    after: {
+      titleI18n: after.titleI18n,
+      descriptionI18n: after.descriptionI18n,
+      locationI18n: after.locationI18n,
+    },
   });
   return { plain: after, withLinks: await withLinks(client, after) };
 }
@@ -1199,6 +1237,7 @@ export interface AudienceScheduleItem {
   title: string;
   description: string | null;
   location: string | null;
+  locationI18n: I18nText | null;
   type: string | null;
   startsAt: string;
   endsAt: string;
@@ -1291,7 +1330,7 @@ export async function listScheduleForAudiences(
 ): Promise<AudienceScheduleItem[]> {
   // H59: staff also need drafts and scheduled items to prepare the run-of-show.
   const { rows } = await pool.query(
-    `SELECT id, title, description, location, type, starts_at, ends_at, publish_at, requires_scan,
+    `SELECT id, title, description, location, location_i18n, type, starts_at, ends_at, publish_at, requires_scan,
             (SELECT min(a.id) FROM activities a WHERE a.schedule_id = schedule.id AND a.requires_scan) AS activity_id,
             audiences, contact_note, notes, visibility, primary_language, title_i18n, description_i18n, guest_speakers,
             sponsor_slot, sponsor_reference, ${CLAIM_HOLDER}
@@ -1334,7 +1373,8 @@ export async function listScheduleForAudiences(
   );
 }
 
-const TEXT_COLUMNS = "id, title, description, primary_language, title_i18n, description_i18n";
+const TEXT_COLUMNS =
+  "id, title, description, location, location_i18n, primary_language, title_i18n, description_i18n";
 
 /** A description only counts once written in the item's own language, the column it lives in. */
 export function authoredContent(row: Record<string, unknown>): LocalizedContent {
@@ -1348,6 +1388,15 @@ export function authoredContent(row: Record<string, unknown>): LocalizedContent 
             ...((row.description_i18n as object | null) ?? {}),
             [primary]: row.description,
           },
+        }
+      : {}),
+    ...(row.location
+      ? {
+          location: placeToForm(
+            row.location as string,
+            row.location_i18n as I18nText | null,
+            primary,
+          ),
         }
       : {}),
   };
@@ -1399,6 +1448,7 @@ export const scheduleTexts: LocalizedContentSource = {
         actorId,
         Number(rows[0].id),
         translationsFrom(next, rows[0].primary_language),
+        next.location as I18nText | undefined,
       );
     });
     await emitScheduleChanged({ action: "update", item: saved.plain });

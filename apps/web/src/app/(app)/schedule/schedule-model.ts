@@ -347,7 +347,9 @@ export function filterScheduleItems(
   const q = normalizeSearchText(query);
   let list = q
     ? items.filter((item) =>
-        normalizeSearchText(`${item.title} ${item.location ?? ""} ${ownerNames(item)}`).includes(q),
+        normalizeSearchText(
+          `${item.title} ${item.location ?? ""} ${Object.values(item.locationI18n ?? {}).join(" ")} ${ownerNames(item)}`,
+        ).includes(q),
       )
     : items;
   if (audienceFilter.size > 0 || everyoneFilter) {

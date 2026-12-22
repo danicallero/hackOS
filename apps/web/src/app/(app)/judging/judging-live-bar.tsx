@@ -2,6 +2,8 @@
 
 // H29, H35, H39, H40
 
+import type { Language } from "@hackos/shared/locale";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
@@ -40,8 +42,8 @@ import { cn } from "@/lib/utils";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 
-const roomLabel = (room: Room) =>
-  room.queue_name ? `${room.name}, ${room.queue_name}` : room.name;
+const roomLabel = (room: Room, language: Language) =>
+  [resolveRoom(room, language).name, room.queue_name].filter(Boolean).join(", ");
 
 export function JudgingRoomSelect({
   rooms,
@@ -54,9 +56,9 @@ export function JudgingRoomSelect({
   roomsLoading: boolean;
   onSelectRoom: (roomId: number) => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const active = rooms.find((room) => room.id === activeRoomId);
-  const activeLabel = active && roomLabel(active);
+  const activeLabel = active && roomLabel(active, language);
   return (
     <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0 max-w-full">
       <Select
@@ -75,7 +77,7 @@ export function JudgingRoomSelect({
         <SelectContent>
           {rooms.map((room) => (
             <SelectItem key={room.id} value={String(room.id)}>
-              {roomLabel(room)}
+              {roomLabel(room, language)}
             </SelectItem>
           ))}
         </SelectContent>

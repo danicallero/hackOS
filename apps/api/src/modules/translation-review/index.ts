@@ -20,7 +20,7 @@ export function registerTranslationReviewModule(app: FastifyInstance): void {
       schema: {
         summary: "List multilingual content with its translation state",
         description:
-          "Every stored multilingual text the caller may edit in the viewed edition (announcements still to be read, schedule, RSVP questions, challenges and their judging panels, companies, sponsor activities, pages and FAQ, application and project forms, certificates, onboarding and food intolerances), grouped by record, with its missing and outdated languages. Generates nothing (H50).",
+          "Every stored multilingual text the caller may edit in the viewed edition (announcements still to be read, schedule, judging rooms, RSVP questions, challenges and their judging panels, companies, sponsor activities, pages and FAQ, application and project forms, certificates, onboarding and food intolerances), grouped by record, with its missing and outdated languages. Generates nothing (H50).",
       },
     },
     async (req) => ({ items: await listTranslatableContent(getRequestAuthorizationContext(req)) }),

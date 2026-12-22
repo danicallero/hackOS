@@ -1,3 +1,4 @@
+import type { LocalizedRoom } from "./localized-text.js";
 import type { Question } from "./questions.js";
 
 /** H46 */
@@ -13,7 +14,7 @@ export interface ReviewDetail<Title = string> {
     appliedChallenges: Array<{ id: number; title: string }>;
     criteria: Question[];
   };
-  room: { id: number; name: string; location: string | null } | null;
+  room: (LocalizedRoom & { id: number }) | null;
   project: {
     id: number;
     name: string;

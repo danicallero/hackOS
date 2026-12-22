@@ -1,6 +1,7 @@
 import { questionnaireSchema } from "@hackos/shared/questions";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { z } from "zod";
+import { placeSchema } from "../../lib/i18n-text.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { idParam, positiveInt } from "../../lib/schemas.js";
 
@@ -8,14 +9,38 @@ export const roomIdParam = idParam("roomId");
 export const repoIdParam = idParam("repoId");
 export const challengeIdParam = idParam("challengeId");
 export const entryIdParam = idParam("entryId");
-export const createRoomBody = z.object({
-  name: z.string().min(1),
-  location: z.string().nullish(),
-});
+const roomTexts = {
+  name: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("One text for every language. Changing it drops the translations of the old name."),
+  nameI18n: placeSchema(300)
+    .refine((name) => Object.values(name).some((text) => text.trim() !== ""), {
+      message: "A room needs a name in at least one language",
+    })
+    .optional()
+    .describe("Name per language, with precedence over `name` (H29, H50)."),
+  location: z
+    .string()
+    .nullish()
+    .describe("One text for every language. Changing it drops the translations of the old place."),
+  locationI18n: placeSchema(300)
+    .nullish()
+    .describe("Location per language, with precedence over `location` (H29, H50)."),
+};
+
+export const createRoomBody = z
+  .object({
+    ...roomTexts,
+  })
+  .refine((room) => room.name !== undefined || room.nameI18n !== undefined, {
+    message: "A room needs a name",
+    path: ["name"],
+  });
 
 export const updateRoomBody = z.object({
-  name: z.string().min(1).optional(),
-  location: z.string().nullish(),
+  ...roomTexts,
   status: z.enum(["active", "paused"]).optional(),
 });
 

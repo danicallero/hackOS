@@ -6,6 +6,7 @@ import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
 import type { Question } from "@hackos/shared/questions";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -36,6 +37,7 @@ import { isNotFoundError } from "@/lib/api";
 import { canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import {
+  type AssignableRoom,
   getAssignableRooms,
   getQueueGroupQueue,
   listQueueGroups,
@@ -74,9 +76,7 @@ export default function QueueDetailPage() {
 
   const [queue, setQueue] = useState<QueueGroupQueue | null>(null);
   const [meta, setMeta] = useState<QueueGroup | null>(null);
-  const [assignableRooms, setAssignableRooms] = useState<
-    Array<{ id: number; name: string; queueGroupId: number | null }>
-  >([]);
+  const [assignableRooms, setAssignableRooms] = useState<AssignableRoom[]>([]);
   const [roomIds, setRoomIds] = useState<number[]>([]);
   const [criteria, setCriteria] = useState<Question[]>([]);
   const [search, setSearch] = useState("");
@@ -408,7 +408,11 @@ export default function QueueDetailPage() {
                               </div>
                               {entry.room_name && (
                                 <span className="text-muted-foreground shrink-0 text-xs">
-                                  {entry.room_name}
+                                  {resolveMirroredText(
+                                    entry.room_name,
+                                    entry.room_name_i18n,
+                                    language,
+                                  )}
                                 </span>
                               )}
                               <QueueStatusBadge status={entry.status} />
@@ -477,7 +481,7 @@ export default function QueueDetailPage() {
                 value={roomIds.map(String)}
                 options={assignableRooms.map((room) => ({
                   value: String(room.id),
-                  label: room.name,
+                  label: resolveRoom(room, language).name,
                 }))}
                 onChange={(next) => void saveRooms(next)}
                 placeholder={t("selectRoomsPlaceholder")}

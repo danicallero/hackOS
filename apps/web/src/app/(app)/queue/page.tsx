@@ -2,6 +2,9 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import type { Language } from "@hackos/shared/locale";
+import { resolveMirroredText } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
@@ -31,8 +34,14 @@ import { queueOperationsAccess } from "./queue-access";
 import { QueuesPanel } from "./queues-panel";
 import { TeamQueueSearch } from "./team-queue-search";
 
+/** H29: events from an older server carry only the plain name. */
+const eventRoomName = (name: unknown, translations: unknown, language: Language) =>
+  typeof name === "string"
+    ? resolveMirroredText(name, translations as I18nText | null | undefined, language)
+    : null;
+
 export default function QueueOperationsPage() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { can, me } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
   const canExport = can(CAPABILITIES.JUDGING_EXPORT);
@@ -74,7 +83,7 @@ export default function QueueOperationsPage() {
         if (!event.data || typeof event.data !== "object") return;
         const data = event.data as Record<string, unknown>;
         const team = typeof data.teamName === "string" ? data.teamName : t("challengeFallback");
-        const room = typeof data.roomName === "string" ? data.roomName : t("noLocation");
+        const room = eventRoomName(data.roomName, data.roomNameI18n, language) ?? t("noLocation");
         toast.info(team, {
           compactTitle: t("toastTeamCalled"),
           description: t("teamShouldArriveDescription", { room }),
@@ -86,14 +95,14 @@ export default function QueueOperationsPage() {
         return;
       const data = event.data as Record<string, unknown>;
       const team = typeof data.team_name === "string" ? data.team_name : t("challengeFallback");
-      const room = typeof data.room_name === "string" ? data.room_name : null;
+      const room = eventRoomName(data.room_name, data.room_name_i18n, language);
       toast.info(room ? `${team}, ${room}` : team, {
         compactTitle: t("toastNotifyEntry"),
         description: t("teamAskedToEnter"),
         duration: 5_000,
       });
     },
-    [t],
+    [t, language],
   );
 
   const roomViews = useLiveQuery<RoomView[]>(

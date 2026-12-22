@@ -1,4 +1,5 @@
 import { projectCreationHold } from "@hackos/shared/event-dates";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -79,7 +80,7 @@ function useCreationHoldText(held: boolean): string | null {
 
 /** H19-H21 */
 export function MyProjectsScreen() {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const readable = useParticipantLayout("list");
   const router = useRouter();
   const navigation = useNavigation();
@@ -237,7 +238,10 @@ export function MyProjectsScreen() {
             ? "door.left.hand.closed"
             : "door.left.hand.open"
           : "list.number") as SymbolViewProps["name"],
-        text: queueListEntryOf(entry, t),
+        text: queueListEntryOf(
+          { ...entry, room: entry.room && resolveRoom(entry.room, language) },
+          t,
+        ),
       };
     });
     return { subtitle, leading, status };

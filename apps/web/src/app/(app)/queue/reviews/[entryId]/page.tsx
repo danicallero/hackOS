@@ -3,6 +3,7 @@
 // H46, H29: visibility is scoped server-side like the overview list.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
@@ -150,7 +151,8 @@ export default function ReviewDetailPage() {
     );
   }
 
-  const { project, review, room, challenge } = detail;
+  const { project, review, challenge } = detail;
+  const room = detail.room && resolveRoom(detail.room, language);
   return (
     <PageLayout width="reading">
       <PageHeader

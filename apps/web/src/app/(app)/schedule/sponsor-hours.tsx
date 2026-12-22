@@ -1,7 +1,7 @@
 "use client";
 
 import type { Language } from "@hackos/shared/locale";
-import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { PlainButton } from "@/components/common/plain-button";
 import { TimeGrid, timeAxis, timeWindows } from "@/components/common/time-grid";
@@ -148,7 +148,7 @@ function HourBlock({
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
   const time = hourRange(entry, language, zone);
-  const place = entry.location ?? (look ? t("sponsorRoomPending") : null);
+  const place = resolveLocation(entry, language) ?? (look ? t("sponsorRoomPending") : null);
   const name = look ? look.name : resolveScheduleText(entry as SponsorReference, language).title;
   const detail = look?.detail;
   const label = [time, look?.action, look?.note, name, detail, place].filter(Boolean).join(", ");

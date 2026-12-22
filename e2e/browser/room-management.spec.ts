@@ -114,7 +114,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
     if (test.info().project.name !== "mobile-chromium") {
       await opener.click();
       const panel = page.getByRole("dialog", { name: "North room" });
-      await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue(
+      await expect(panel.getByRole("textbox", { name: "Name — English" })).toHaveValue(
         "North room",
       );
       await page.keyboard.press("Escape");
@@ -138,8 +138,8 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
   await page.route("**/api/queue/rooms/7", async (route) => {
     if (route.request().method() === "PATCH") {
       expect(route.request().postDataJSON()).toEqual({
-        name: "North room",
-        location: "Second floor",
+        nameI18n: { en: "North room", es: "", gl: "" },
+        locationI18n: { en: "Second floor", es: "", gl: "" },
       });
       return route.fulfill({ json: { location: "Second floor" } });
     }
@@ -152,9 +152,9 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
   const actions = page.getByRole("button", { name: "Actions for North room" });
   await opener.press("Enter");
   const panel = page.getByRole("dialog", { name: "North room" });
-  await expect(panel.getByRole("textbox", { name: "Name", exact: true })).toHaveValue("North room");
+  await expect(panel.getByRole("textbox", { name: "Name — English" })).toHaveValue("North room");
   await expect(panel.getByText("Paused", { exact: true })).toBeVisible();
-  const location = panel.getByRole("textbox", { name: "Location", exact: true });
+  const location = panel.getByRole("textbox", { name: "Location — English" });
   await location.fill("Second floor");
   await panel.getByRole("button", { name: "Save room", exact: true }).click();
   await expect(

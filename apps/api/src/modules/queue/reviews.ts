@@ -1,5 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import type { Question } from "@hackos/shared/questions";
+import type { I18nText, Question } from "@hackos/shared/questions";
 import type { ReviewDetail } from "@hackos/shared/review-detail";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -144,6 +144,7 @@ export interface ReviewRow {
   repoName: string;
   roomId: number | null;
   roomName: string | null;
+  roomNameI18n: I18nText | null;
   status: "draft" | "submitted" | null;
   nota: number | null;
   judges: string[];
@@ -259,6 +260,7 @@ function reviewListedCte(
               ${RESOLVED_PANEL_SQL} AS judging_panel_criteria,
               qe.repo_id, r.name AS repo_name,
               qe.assigned_room_id, room.name AS room_name,
+              room.name_i18n AS room_name_i18n,
               ar.status, ar.scores, ar.updated_at,
               COALESCE(judges.names, '{}') AS judges,
               COALESCE(judges.ids, '{}') AS judge_ids
@@ -414,6 +416,7 @@ export async function listReviewsPage(
     scopedConditions.push(
       matchesAllTokens(
         `concat_ws(' ', listed.challenge_title, listed.repo_name, listed.room_name,
+           (SELECT string_agg(name.value, ' ') FROM jsonb_each_text(listed.room_name_i18n) name),
            (SELECT string_agg(applied ->> 'title', ' ')
               FROM jsonb_array_elements(listed.applied_challenges) applied),
            array_to_string(listed.judges, ' '))`,
@@ -468,6 +471,7 @@ export async function listReviewsPage(
       repo_name: string;
       assigned_room_id: number | null;
       room_name: string | null;
+      room_name_i18n: I18nText | null;
       status: "draft" | "submitted" | null;
       nota_value: string | null;
       updated_at: Date | null;
@@ -481,6 +485,7 @@ export async function listReviewsPage(
       repoName: row.repo_name,
       roomId: row.assigned_room_id,
       roomName: row.room_name,
+      roomNameI18n: row.room_name_i18n,
       status: row.status ?? null,
       nota: row.nota_value === null ? null : Number(row.nota_value),
       judges: row.judges ?? [],
@@ -493,7 +498,7 @@ export async function listReviewsPage(
 export interface ReviewFacets {
   queues: Array<{ id: number; title: string }>;
   challenges: Array<{ id: number; title: string }>;
-  rooms: Array<{ id: number; name: string }>;
+  rooms: Array<{ id: number; name: string; name_i18n: I18nText | null }>;
   judges: Array<{ id: number; name: string }>;
 }
 
@@ -514,9 +519,11 @@ export async function listReviewFacets(scope: ReviewScope): Promise<ReviewFacets
                    FROM (SELECT DISTINCT (applied ->> 'id')::int AS id, applied ->> 'title' AS title
                            FROM listed, jsonb_array_elements(listed.applied_challenges) applied) ch),
                 '[]'::jsonb) AS challenges,
-       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name)
+       COALESCE((SELECT jsonb_agg(jsonb_build_object('id', rm.id, 'name', rm.name,
+                                                     'name_i18n', rm.name_i18n)
                                   ORDER BY rm.name, rm.id)
-                   FROM (SELECT DISTINCT assigned_room_id AS id, room_name AS name
+                   FROM (SELECT DISTINCT assigned_room_id AS id, room_name AS name,
+                                room_name_i18n AS name_i18n
                            FROM listed WHERE assigned_room_id IS NOT NULL) rm), '[]'::jsonb) AS rooms,
        COALESCE((SELECT jsonb_agg(jsonb_build_object('id', j.id, 'name', j.name)
                                   ORDER BY j.name, j.id)
@@ -584,6 +591,7 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
             ${RESOLVED_PANEL_SQL} AS judging_panel_criteria,
             r.id AS repo_id, r.name AS repo_name, r.description, r.github_url, r.demo_url,
             room.id AS room_id, room.name AS room_name, room.location AS room_location,
+            room.name_i18n AS room_name_i18n, room.location_i18n AS room_location_i18n,
             ar.status AS review_status, ar.scores, ar.notes, ar.updated_at
        FROM queue_entries qe
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $2
@@ -635,7 +643,13 @@ export async function getReviewDetail(scope: ReviewScope, entryId: number): Prom
       criteria,
     },
     room: row.room_id
-      ? { id: row.room_id, name: row.room_name, location: row.room_location ?? null }
+      ? {
+          id: row.room_id,
+          name: row.room_name,
+          name_i18n: row.room_name_i18n,
+          location: row.room_location ?? null,
+          location_i18n: row.room_location_i18n,
+        }
       : null,
     project: {
       id: row.repo_id,
