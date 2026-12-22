@@ -1,12 +1,13 @@
-import type { Dispatch, SetStateAction } from "react";
+import { type Dispatch, type SetStateAction, useState } from "react";
 import { Text, View } from "react-native";
 import { useInk } from "@/components/form-ink";
+import { MarkdownText } from "@/components/markdown-text";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView } from "@/components/symbol";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpAnswer, RsvpItem } from "@/lib/rsvps";
-import { colors, radius, space, type } from "@/theme";
+import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
 const ANSWERS: RsvpAnswer[] = ["yes", "no", "unsure"];
 const GLYPH = 40;
@@ -116,16 +117,7 @@ export function RsvpFields({
                         .join(", ")}
                     </Text>
                     {item.description ? (
-                      <Text
-                        selectable
-                        style={{
-                          ...type.footnote,
-                          color: ink.secondaryLabel,
-                          marginTop: space.xxs,
-                        }}
-                      >
-                        {item.description}
-                      </Text>
+                      <RsvpDescription name={item.name}>{item.description}</RsvpDescription>
                     ) : null}
                   </View>
                 </View>
@@ -168,6 +160,41 @@ export function RsvpFields({
           })}
         </View>
       ))}
+    </View>
+  );
+}
+
+function RsvpDescription({ name, children }: { name: string; children: string }) {
+  const { t } = useLocale();
+  const ink = useInk();
+  const [open, setOpen] = useState(false);
+  return (
+    <View>
+      <PressableFeedback
+        feedback="opacity"
+        accessibilityRole="button"
+        accessibilityLabel={`${t("scheduleDescription")}: ${name}`}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((current) => !current)}
+        style={{
+          alignItems: "center",
+          alignSelf: "flex-start",
+          flexDirection: "row",
+          gap: space.xs,
+          minHeight: MIN_TARGET,
+        }}
+      >
+        <Text style={{ ...type.subhead, color: ink.label, fontWeight: "600" }}>
+          {t("scheduleDescription")}
+        </Text>
+        <SymbolView
+          accessible={false}
+          name={open ? "chevron.up" : "chevron.down"}
+          size={12}
+          tintColor={ink.label}
+        />
+      </PressableFeedback>
+      {open ? <MarkdownText compact>{children}</MarkdownText> : null}
     </View>
   );
 }

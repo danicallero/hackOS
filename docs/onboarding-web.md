@@ -40,7 +40,7 @@ between two cards (no restrictions, or some), and an untouched question is never
 taken for an answer.
 
 Meals and activities (the RSVP step) lists the offers by day, each with its time,
-place and when answers close. Continue stays unavailable until every open activity
+place and when answers close; its description stays closed behind a control. Continue stays unavailable until every open activity
 has an answer ("not sure" is one); there is no bulk "not sure" and no Skip. Leaving through a progress marker with gaps
 marks each empty activity and moves focus to the first.
 

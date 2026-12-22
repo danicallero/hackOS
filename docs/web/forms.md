@@ -105,6 +105,11 @@ a Write/Preview toggle rendering through `Markdown`, and the editing rules the
 mobile app uses (`@hackos/shared/markdown-edit`). One-line summaries of such text
 use `plainPreview` from the same module, never the raw Markdown.
 
+An activity, project or help request description is Markdown wherever it is read:
+`Markdown` on its own page or panel, `Markdown` behind a `DisclosureButton` in a
+form whose rows ask for something else such as the RSVP list, and `plainText` for a reader that
+cannot render it, such as a calendar file. Never print the field directly.
+
 `SidePanelEditor` is the focused-record counterpart to `Modal`: it opens a
 right-side editor over the current workspace, with a fixed title/actions area
 and independently scrollable form body. Use it for a single record's details;

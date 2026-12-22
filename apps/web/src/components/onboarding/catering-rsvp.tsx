@@ -3,8 +3,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
+import { Markdown } from "@/components/common/markdown";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { JourneyDock } from "@/components/journey/journey-dock";
 import { JourneyCard } from "@/components/journey/journey-stage";
@@ -235,6 +237,8 @@ function RsvpRow({
   onAnswer: (answer: RsvpAnswer) => void;
 }) {
   const { t, language } = useLocale();
+  const [described, setDescribed] = useState(false);
+  const descriptionId = useId();
   const answers: RsvpAnswer[] = ["yes", "no", "unsure"];
   const labels: Record<RsvpAnswer, string> = {
     yes: t("rsvpYes"),
@@ -253,7 +257,19 @@ function RsvpRow({
         <p className="text-muted-foreground -mt-1.5 text-sm wrap-anywhere">{item.location}</p>
       )}
       {item.description && (
-        <p className="text-muted-foreground text-sm wrap-anywhere">{item.description}</p>
+        <>
+          <DisclosureButton open={described} controls={descriptionId} onOpenChange={setDescribed}>
+            {t("rsvpDescription")}
+            <span className="sr-only">{item.name}</span>
+          </DisclosureButton>
+          {described && (
+            <div id={descriptionId}>
+              <Markdown className="text-muted-foreground max-w-prose text-sm">
+                {item.description}
+              </Markdown>
+            </div>
+          )}
+        </>
       )}
       <div
         role="radiogroup"

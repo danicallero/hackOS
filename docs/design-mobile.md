@@ -378,7 +378,9 @@ value does not fit beside it.
   exception to "a toast is never the only channel": the form keeps what was
   typed and Save is still there. Reduce Motion skips the entrance.
 - **Markdown** keeps space above a heading that follows text, in the editor too,
-  and links over a dark backdrop are underlined in the label color.
+  and links over a dark backdrop are underlined in the label color. An activity's
+  description is always Markdown: `MarkdownText` on its detail, its `compact` form
+  inside a card, `plainText` for the system calendar.
 
 ## Activity fields (H48, H59)
 
