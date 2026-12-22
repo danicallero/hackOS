@@ -365,7 +365,8 @@ describe("schedule reminder audience and language (H51, H59)", () => {
     const startsAt = new Date(Date.now() + 10 * 60_000);
     const scheduleId = await createScheduleItem(startsAt);
     await pool.query(
-      `UPDATE schedule SET location = 'Aula 1', title_i18n = '{"es":"Cena","gl":"Cea"}'
+      `UPDATE schedule SET location = 'Room 1', location_i18n = '{"en":"Room 1","es":"Aula 1","gl":"Aula 1"}',
+              title_i18n = '{"es":"Cena","gl":"Cea"}'
         WHERE id = $1`,
       [scheduleId],
     );

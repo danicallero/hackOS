@@ -118,7 +118,8 @@ nothing to say:
 1. **For you**: what this person has pending, most urgent first. The team was
    called and which room to go to (live, over the personal stream), a place to
    confirm, an application unsent, in review or on the waitlist (or an open
-   form, for an account that has none), and a project not submitted with its
+   form, for an account that has none), the RSVPs still open without an answer
+   (one row, with the first to close, H59), and a project not submitted with its
    deadline. Application items show only without event access, and the
    invitation to apply never reaches judges, sponsor representatives or staff.
 2. **Now** and **Later**: the program's current activities and the ones sharing

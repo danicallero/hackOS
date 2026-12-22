@@ -9,39 +9,56 @@ import { noTextShadow } from "@/theme/android-header";
 const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
 const OPENABLE_LINK = /^(https?:|mailto:)/i;
 const BODY = [noTextShadow, type.body, { lineHeight: 25 }];
+const COMPACT_HEADING = { ...type.subhead, fontWeight: "600" } as const;
 
 /** H45: line breaks are kept as typed. */
-export function MarkdownText({ children }: { children: string }) {
-  return <Blocks tokens={lexer(children, { breaks: true })} />;
+export function MarkdownText({
+  children,
+  compact = false,
+}: {
+  children: string;
+  /** Inside a card or row, where headings must not outrank its title. */
+  compact?: boolean;
+}) {
+  return <Blocks tokens={lexer(children, { breaks: true })} compact={compact} />;
 }
 
-function Blocks({ tokens }: { tokens: Token[] }) {
+function Blocks({ tokens, compact }: { tokens: Token[]; compact: boolean }) {
   return (
-    <View style={{ gap: space.md }}>
+    <View style={{ gap: compact ? space.sm : space.md }}>
       {tokens.map((token, index) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: parsed tokens have no identity and never reorder
-        <Block key={index} token={token} first={index === 0} />
+        <Block key={index} token={token} first={index === 0} compact={compact} />
       ))}
     </View>
   );
 }
 
-function Block({ token, first }: { token: Token; first: boolean }) {
+function Block({ token, first, compact }: { token: Token; first: boolean; compact: boolean }) {
   const ink = useInk();
+  const body = compact
+    ? [noTextShadow, type.subhead, { color: ink.secondaryLabel }]
+    : [BODY, { color: ink.label }];
   switch (token.type) {
     case "space":
       return null;
     case "heading": {
       const heading = token as Tokens.Heading;
-      const size = heading.depth === 1 ? type.title2 : heading.depth === 2 ? type.title3 : null;
+      const size = compact
+        ? COMPACT_HEADING
+        : heading.depth === 1
+          ? type.title2
+          : heading.depth === 2
+            ? type.title3
+            : type.headline;
       return (
         <Text
           selectable
           accessibilityRole="header"
           style={[
             noTextShadow,
-            size ?? type.headline,
-            { color: ink.label, marginTop: first ? 0 : space.md },
+            size,
+            { color: ink.label, marginTop: first || compact ? 0 : space.md },
           ]}
         >
           {inline(heading.tokens)}
@@ -55,11 +72,11 @@ function Block({ token, first }: { token: Token; first: boolean }) {
           {list.items.map((item, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: parsed items have no identity and never reorder
             <View key={index} style={{ flexDirection: "row", gap: space.sm }}>
-              <Text style={[BODY, { color: ink.secondaryLabel, minWidth: space.lg }]}>
+              <Text style={[body, { color: ink.secondaryLabel, minWidth: space.lg }]}>
                 {list.ordered ? `${Number(list.start || 1) + index}.` : "•"}
               </Text>
               <View style={{ flex: 1 }}>
-                <Blocks tokens={item.tokens} />
+                <Blocks tokens={item.tokens} compact={compact} />
               </View>
             </View>
           ))}
@@ -75,7 +92,7 @@ function Block({ token, first }: { token: Token; first: boolean }) {
             paddingLeft: space.md,
           }}
         >
-          <Blocks tokens={(token as Tokens.Blockquote).tokens} />
+          <Blocks tokens={(token as Tokens.Blockquote).tokens} compact={compact} />
         </View>
       );
     case "code":
@@ -100,7 +117,7 @@ function Block({ token, first }: { token: Token; first: boolean }) {
     default: {
       const content = "tokens" in token && token.tokens ? inline(token.tokens) : token.raw.trim();
       return (
-        <Text selectable style={[BODY, { color: ink.label }]}>
+        <Text selectable style={body}>
           {content}
         </Text>
       );

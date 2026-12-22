@@ -18,7 +18,6 @@ type Challenge = NativeProject["challenges"][number] & {
   status?: string | null;
   position?: number | null;
   etaMinutes?: number | null;
-  assignedRoomName?: string | null;
 };
 export function ProjectChallenges({
   project,
@@ -104,6 +103,7 @@ export function ProjectChallenges({
               position={challenge.position ?? null}
               etaMinutes={challenge.etaMinutes ?? null}
               assignedRoomName={challenge.assignedRoomName}
+              assignedRoomNameI18n={challenge.assignedRoomNameI18n}
             />
           </li>
         ))}

@@ -3,7 +3,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
-import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -190,7 +190,7 @@ function AssignSlotModal({
       open={open}
       onOpenChange={(open) => !open && !saving && onClose()}
       title={t("toastAssignSlot")}
-      description={[when, slot.location].filter(Boolean).join(", ")}
+      description={[when, resolveLocation(slot, language)].filter(Boolean).join(", ")}
       size="sm"
       footer={
         <>

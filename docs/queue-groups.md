@@ -24,7 +24,11 @@ from which queue it serves.
 > enterprise may hold more rooms than it currently needs.
 
 The Rooms admin page uses the room name and optional location as its human-facing
-fields. The numeric room id is only the stable internal identifier; rooms do not
+fields, both written per language (`name_i18n`, `location_i18n`; H29, H50). Every
+read sends the plain text plus its translations and each surface shows its own
+language with `resolveRoom`; "you're up" notifications name the room in each
+recipient's language. The rules are in
+[translations.md § Places](./translations.md#places). The numeric room id is only the stable internal identifier; rooms do not
 carry a separate public slug. The enterprise column is a searchable dropdown:
 selecting an enterprise immediately saves the pool assignment, and selecting
 "No enterprise assigned" removes it without opening the room editor.
@@ -73,7 +77,9 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
   invariant: a challenge belongs to at most one group, ever — either its own
   1:1 group or a shared one, never both. `ON DELETE CASCADE` on both FKs, so
   deleting a group releases its challenges and deleting a challenge leaves no
-  orphan membership.
+  orphan membership. `queue_group_challenges_drop_empty_group` then deletes
+  the group once its last membership is gone, so deleting a challenge also
+  removes the queue only it fed.
 - **`room_enterprises`** — `room_id` (PK), `enterprise_id`,
   `assigned_at`, `assigned_by`. A room belongs to at most one enterprise at a
   time. This is the room-pool/ownership fact, set from the Rooms admin page

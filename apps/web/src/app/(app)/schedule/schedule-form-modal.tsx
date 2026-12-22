@@ -65,6 +65,7 @@ import {
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { EMPTY_I18N } from "@/lib/i18n-text";
 import {
   logisticsApi,
   type PublicScheduleItem,
@@ -91,7 +92,7 @@ export { pendingOwnerToInput } from "./schedule-coordinator-field";
 export const EMPTY_SCHEDULE_FORM: ScheduleInput = {
   title: "",
   description: "",
-  location: "",
+  locationI18n: EMPTY_I18N,
   type: "activity",
   requiresScan: false,
   startsAt: "",
@@ -119,7 +120,6 @@ export function scheduleItemToForm(
     speakerUserIds: (item.speakers ?? []).map((s) => s.userId),
     enterpriseIds: (item.enterprises ?? []).map((e) => e.id),
     description: form.description ?? "",
-    location: form.location ?? "",
     contactNote: form.contactNote ?? "",
     notes: form.notes ?? "",
     startsAt: toDatetimeLocal(form.startsAt),
@@ -148,7 +148,7 @@ export function cleanScheduleForm(form: ScheduleInput): ScheduleInput {
     title: form.title.trim(),
     ...(form.titleLanguage ? { titleLanguage: form.titleLanguage } : {}),
     description: form.description?.trim() || null,
-    location: form.location?.trim() || null,
+    locationI18n: form.locationI18n,
     type: form.type?.trim() || null,
     requiresScan: isMealActivityKind(form.type) || form.requiresScan === true,
     startsAt: fromDatetimeLocal(form.startsAt) ?? form.startsAt,
@@ -182,6 +182,11 @@ function mergeScheduleRefresh(
     if (!sameValue(current[key], previous[key])) {
       Object.assign(merged, { [key]: current[key] });
     }
+  }
+  merged.locationI18n = { ...next.locationI18n };
+  for (const language of LANGUAGES) {
+    if (current.locationI18n[language] !== previous.locationI18n[language])
+      merged.locationI18n[language] = current.locationI18n[language];
   }
   return merged;
 }
@@ -469,7 +474,7 @@ export function ScheduleFormModal({
       ...Object.fromEntries(
         content.speakers.map((speaker) => [
           speaker.userId,
-          picked[speaker.userId] ?? { name: speaker.name, avatarUrl: null },
+          picked[speaker.userId] ?? { name: speaker.name, avatarUrl: speaker.photoUrl },
         ]),
       ),
     }));
@@ -756,8 +761,10 @@ export function ScheduleFormModal({
               <Input
                 id="schedule-location"
                 aria-label={t("locationLabel")}
-                value={values.location ?? ""}
-                onChange={(e) => setValues((v) => ({ ...v, location: e.target.value }))}
+                lang={writingLanguage}
+                maxLength={300}
+                value={content.location}
+                onChange={(e) => content.write("location", e.target.value)}
                 placeholder={t("locationLabel")}
                 className={BARE_FIELD}
               />

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { type LocalizedRoom, resolveRoom } from "@hackos/shared/localized-text";
 import type { Job } from "bullmq";
 import type { Queryable } from "../../db/pool.js";
 import { pool } from "../../db/pool.js";
@@ -8,6 +9,7 @@ import { getQueue, registerWorker } from "../../lib/queues.js";
 import { broadcast } from "../../lib/sse.js";
 import { observeParticipantInvalidation } from "../../runtime/metrics.js";
 import { notifyMany, QUEUE_STAFF_CATEGORY } from "../notifications/service.js";
+import { normalizeLanguage } from "../notifications/templates.js";
 import { broadcastQueueEventWithMarker, queueFixtureMarker } from "./broadcast.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 
@@ -27,10 +29,19 @@ export async function repoMemberIds(
   return rows.map((r: { user_id: number }) => r.user_id);
 }
 
+export interface NotifiedPerson {
+  name: string | null;
+  language: string | null;
+}
+
+/** H50: a notification names the room in its reader's language. */
+export const roomFor = (room: LocalizedRoom, person: { language: string | null } | undefined) =>
+  resolveRoom(room, normalizeLanguage(person?.language));
+
 async function loadNotifyContext(
   client: Queryable,
   params: { challengeId: number; repoId: number; memberIds: number[] },
-): Promise<{ challengeName: string; teamName: string; nameById: Map<number, string | null> }> {
+): Promise<{ challengeName: string; teamName: string; people: Map<number, NotifiedPerson> }> {
   const { rows: ctxRows } = await client.query(
     `SELECT c.title AS challenge_name, r.name AS team_name FROM challenges c, repos r
       WHERE c.id = $1 AND r.id = $2`,
@@ -40,16 +51,16 @@ async function loadNotifyContext(
   const teamName: string = ctxRows[0]?.team_name ?? "";
 
   const { rows: userRows } = await client.query(
-    `SELECT id, name FROM users
+    `SELECT id, name, language FROM users
       WHERE id = ANY($1)
         AND account_state = 'active' AND anonymized_at IS NULL`,
     [params.memberIds],
   );
-  const nameById = new Map<number, string | null>(
-    userRows.map((u: { id: number; name: string | null }) => [u.id, u.name]),
+  const people = new Map<number, NotifiedPerson>(
+    userRows.map((u: NotifiedPerson & { id: number }) => [u.id, u]),
   );
 
-  return { challengeName, teamName, nameById };
+  return { challengeName, teamName, people };
 }
 
 type QueueNotificationEntry = {
@@ -161,8 +172,7 @@ type TeamCalledParams = {
   challengeId: number;
   repoId: number;
   roomId: number;
-  roomName: string;
-  roomLocation?: string | null;
+  room: LocalizedRoom;
   /** Marker already verified in the caller's transaction. */
   fixtureMarker?: boolean;
 };
@@ -186,14 +196,14 @@ export async function prepareTeamCalled(
   const memberIds = await repoMemberIds(client, params.repoId, fixtureMarker);
   if (memberIds.length === 0) return nothing;
 
-  const { challengeName, teamName, nameById } = await loadNotifyContext(client, {
+  const { challengeName, teamName, people } = await loadNotifyContext(client, {
     challengeId: params.challengeId,
     repoId: params.repoId,
     memberIds,
   });
   // H29: opt-in staff push (queue.staff) reaches operators with a backgrounded app.
   const { rows: staffRows } = await client.query(
-    `SELECT DISTINCT np.user_id
+    `SELECT DISTINCT np.user_id, u.language
        FROM notification_preferences np
        JOIN users u ON u.id = np.user_id
       WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
@@ -206,26 +216,25 @@ export async function prepareTeamCalled(
     entryId: params.entryId,
     challengeId: params.challengeId,
     roomId: params.roomId,
-    roomName: params.roomName,
-    roomLocation: params.roomLocation ?? null,
   };
   await notifyMany(client, [
-    ...memberIds.map((userId) => ({
-      userId,
-      category: "queue",
-      payload: {
-        ...payload,
-        template: "queue.called",
-        vars: {
-          name: nameById.get(userId) ?? "",
-          teamName,
-          challengeName,
-          roomName: params.roomName,
+    ...memberIds.map((userId) => {
+      const person = people.get(userId);
+      const room = roomFor(params.room, person);
+      return {
+        userId,
+        category: "queue",
+        payload: {
+          ...payload,
+          roomName: room.name,
+          roomLocation: room.location,
+          template: "queue.called",
+          vars: { name: person?.name ?? "", teamName, challengeName, roomName: room.name },
         },
-      },
-      fixtureMarker,
-    })),
-    ...(staffRows as { user_id: number }[]).map((row) => ({
+        fixtureMarker,
+      };
+    }),
+    ...(staffRows as { user_id: number; language: string | null }[]).map((row) => ({
       userId: row.user_id,
       category: QUEUE_STAFF_CATEGORY,
       channels: ["push" as const],
@@ -233,21 +242,27 @@ export async function prepareTeamCalled(
         entryId: params.entryId,
         roomId: params.roomId,
         template: "queue.staff.called",
-        vars: { teamName, challengeName, roomName: params.roomName },
+        vars: { teamName, challengeName, roomName: roomFor(params.room, row).name },
       },
       fixtureMarker,
     })),
   ]);
 
+  const eventPayload = {
+    ...payload,
+    roomName: params.room.name,
+    roomNameI18n: params.room.name_i18n ?? null,
+    roomLocation: params.room.location ?? null,
+  };
   return async () => {
     await Promise.all([
       ...memberIds.map((userId) =>
-        broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_QUEUE_CALLED, payload),
+        broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_QUEUE_CALLED, eventPayload),
       ),
       // #966
       requestLiveActivitySync(),
       broadcastQueueEventWithMarker(fixtureMarker, EVENTS.QUEUE_TEAM_CALLED, {
-        ...payload,
+        ...eventPayload,
         teamName,
       }),
     ]);
@@ -704,7 +719,7 @@ export async function notifyTeamMessage(
   const memberIds = await repoMemberIds(client, params.repoId, fixtureMarker);
   if (memberIds.length === 0) return 0;
 
-  const { challengeName, teamName, nameById } = await loadNotifyContext(client, {
+  const { challengeName, teamName, people } = await loadNotifyContext(client, {
     challengeId: params.challengeId,
     repoId: params.repoId,
     memberIds,
@@ -725,7 +740,7 @@ export async function notifyTeamMessage(
         ...payload,
         template: "queue.message",
         vars: {
-          name: nameById.get(userId) ?? "",
+          name: people.get(userId)?.name ?? "",
           teamName,
           challengeName,
           senderName: params.senderName,

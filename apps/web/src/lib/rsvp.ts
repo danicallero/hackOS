@@ -23,6 +23,13 @@ export function draftFromItems(items: readonly RsvpItem[]): RsvpDraft {
   return Object.fromEntries(items.map((item) => [item.activityId, { answer: item.answer }]));
 }
 
+/** What the person can still answer and has not, soonest to close first. */
+export function pendingRsvps(items: readonly RsvpItem[], now: number): RsvpItem[] {
+  return items
+    .filter((item) => !item.locked && item.answer === null && Date.parse(item.closesAt) > now)
+    .sort((a, b) => Date.parse(a.closesAt) - Date.parse(b.closesAt));
+}
+
 export function isItemChanged(item: RsvpItem, draft: RsvpDraft[number]): boolean {
   return draft.answer !== item.answer;
 }

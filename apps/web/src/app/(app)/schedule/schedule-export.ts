@@ -1,6 +1,7 @@
 // H48, H59: values are the ones the table shows, not raw ids.
 
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
+import { resolveLocation } from "@hackos/shared/localized-text";
 import { buildCsv } from "@/lib/csv";
 import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
@@ -77,7 +78,7 @@ export function scheduleExportValue(
     case "publishAt":
       return dateTime(item.publishAt ?? null, ctx);
     case "location":
-      return item.location ?? "";
+      return resolveLocation(item, language) ?? "";
     case "item":
       return scheduleExportTitle(item, language);
     case "owners":

@@ -1,5 +1,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { Language } from "@hackos/shared/locale";
+import { resolveMirroredText } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
@@ -31,6 +33,7 @@ interface DueScheduleRow {
   title_i18n: Record<string, string | null> | null;
   audiences: string[];
   location: string | null;
+  location_i18n: I18nText | null;
   starts_at: Date;
   type: string | null;
 }
@@ -91,7 +94,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
     // Workers ignore a closed edition (multi-edition plan).
     if (await isScopedEditionClosed(client)) return { reminded: 0, notified: 0 };
     const { rows } = await client.query(
-      `SELECT id, title, title_i18n, audiences, location, starts_at, type FROM schedule
+      `SELECT id, title, title_i18n, audiences, location, location_i18n, starts_at, type FROM schedule
         WHERE visibility = 'shown'
           AND (publish_at IS NULL OR publish_at <= now())
           AND event_key = current_edition()
@@ -175,6 +178,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
         const row = itemById.get(candidate.schedule_id) as DueScheduleRow;
         const person = peopleById.get(candidate.user_id) as (typeof people)[number];
         const language = normalizeLanguage(person.language);
+        const location = resolveMirroredText(row.location, row.location_i18n, language);
         const resolvedChannels = channelsByUser.get(candidate.user_id) ?? [];
         const channels = locallyCovered.has(`${row.id}:${candidate.user_id}`)
           ? resolvedChannels.filter((channel) => channel !== "push")
@@ -188,10 +192,10 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
             template: "schedule.reminder",
             vars: {
               title: row.title_i18n?.[language] || row.title_i18n?.en || row.title,
-              locationLine: row.location
-                ? `\n\n${translateEmail("mail.schedule.reminder.location", language, { location: row.location })}`
+              locationLine: location
+                ? `\n\n${translateEmail("mail.schedule.reminder.location", language, { location })}`
                 : "",
-              locationSuffix: row.location ? `, ${row.location}` : "",
+              locationSuffix: location ? `, ${location}` : "",
               startsAtLabel: formatStartsAt(row.starts_at, timezone, language),
             },
           },

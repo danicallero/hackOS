@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
 import Link from "next/link";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
@@ -14,7 +15,7 @@ import { queueReviewsApi, type ReviewRow } from "@/lib/queue-reviews";
 
 /** H40, H46 */
 export function ChallengeQueueSection({ challengeId }: { challengeId: number }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const groups = useServerResource(["challenge", challengeId, "queue-groups"], () =>
     listQueueGroups(),
   );
@@ -47,7 +48,7 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
           key={queue.id}
           href={`/queue/queues/${queue.id}`}
           title={queue.displayName}
-          subtitle={queue.rooms.map((room) => room.name).join(", ") || null}
+          subtitle={queue.rooms.map((room) => resolveRoom(room, language).name).join(", ") || null}
           trailing={t("queueTeamsInQueue", { count: queue.teams })}
         />
       ))}
@@ -58,7 +59,7 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
 const PREVIEW_SIZE = 25;
 
 export function ChallengeReviewsSection({ challengeId }: { challengeId: number }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const list = useServerResource(["challenge", challengeId, "reviews"], (signal) =>
     queueReviewsApi.list(
       { challengeId: String(challengeId) },
@@ -68,7 +69,11 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
   );
   const columns: Column<ReviewRow>[] = [
     { id: "project", header: t("colProject"), cell: (row) => row.repoName },
-    { id: "room", header: t("colRoom"), cell: (row) => row.roomName },
+    {
+      id: "room",
+      header: t("colRoom"),
+      cell: (row) => resolveMirroredText(row.roomName, row.roomNameI18n, language),
+    },
     {
       id: "status",
       header: t("statusColumn"),

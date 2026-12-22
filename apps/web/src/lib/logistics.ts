@@ -31,6 +31,7 @@ export interface AccreditationRoleCount {
 
 export interface PersonDirectoryEntry {
   userId: number;
+  photoUrl: string | null;
   name: string | null;
   surname: string | null;
   email: string | null;
@@ -287,6 +288,7 @@ export interface PublicScheduleItem {
   title: string;
   description: string | null;
   location: string | null;
+  locationI18n?: I18nText | null;
   type: string | null;
   requiresScan?: boolean;
   startsAt: string;
@@ -332,7 +334,7 @@ export interface TicketQrPayload {
 export interface ScheduleInput {
   title: string;
   description?: string | null;
-  location?: string | null;
+  locationI18n: I18nText;
   type?: string | null;
   requiresScan?: boolean;
   startsAt: string;
@@ -441,7 +443,7 @@ export const logisticsApi = {
   schedule: () => api.get<{ items: PublicScheduleItem[] }>("/api/schedule"),
   createSchedule: (body: ScheduleInput) =>
     api.post<PublicScheduleItem>("/api/schedule", { ...body }),
-  updateSchedule: (id: number, body: Partial<ScheduleInput>) =>
+  updateSchedule: (id: number, body: Partial<ScheduleInput> & { location?: string | null }) =>
     api.patch<PublicScheduleItem>(`/api/schedule/${id}`, { ...body }),
   deleteSchedule: (id: number) => api.delete<{ deleted: true }>(`/api/schedule/${id}`),
   saveScheduleTranslations: (id: number, translations: ScheduleTranslations) =>
@@ -464,7 +466,13 @@ export const logisticsApi = {
     api.delete<void>(`/api/schedule/${id}/owners/${ownerId}`),
   scheduleOwnerCandidates: (q: string, limit = 8) =>
     api.get<{
-      users: { id: number; email: string; name: string | null; surname: string | null }[];
+      users: {
+        id: number;
+        email: string;
+        name: string | null;
+        surname: string | null;
+        photoUrl: string | null;
+      }[];
     }>("/api/schedule/owner-candidates", { query: { q, limit } }),
   myTicket: () => api.get<TicketQrPayload>("/api/me/ticket"),
   googleWalletSaveUrl: (purpose: "ticket" | "badge") =>

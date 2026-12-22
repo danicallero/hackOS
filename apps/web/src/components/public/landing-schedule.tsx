@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveLocation } from "@hackos/shared/localized-text";
 import { RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { formatEventDate } from "@/lib/datetime";
@@ -29,7 +30,7 @@ export function LandingSchedule({
           detail={metaLine([
             formatEventDate(item.startsAt, language, "weekdayDayMonthText", timezone),
             formatEventDate(item.startsAt, language, "clock24", timezone),
-            item.location,
+            resolveLocation(item, language),
           ])}
           trailing={
             Date.parse(item.startsAt) <= now && (

@@ -1455,7 +1455,9 @@ Table rooms {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   location text
+  location_i18n jsonb [note: 'H29: {"en","es","gl"} location; location mirrors the first non-empty one.']
   name text [not null]
+  name_i18n jsonb [note: 'H29: {"en","es","gl"} name; name mirrors the first non-empty one.']
   status text [not null, default: `'paused'::text`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
@@ -1497,6 +1499,7 @@ Table schedule {
   id integer [pk, increment, not null]
   live_activity_audience boolean [not null, default: `false`]
   location text
+  location_i18n jsonb [note: 'H48: {"en","es","gl"} location; location mirrors the first non-empty one.']
   notes text
   primary_language text [not null, default: `'es'::text`]
   publish_at "timestamp with time zone"

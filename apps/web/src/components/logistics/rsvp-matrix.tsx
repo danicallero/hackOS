@@ -38,6 +38,7 @@ export interface Member {
   userId: number;
   name: string | null;
   surname: string | null;
+  photoUrl: string | null;
   items: MemberItem[];
 }
 
@@ -177,7 +178,7 @@ export function PersonCell({ member, description }: { member: Member; descriptio
         decorative
         name={memberName(member)}
         userId={member.userId}
-        image={null}
+        image={member.photoUrl}
         className="size-7 max-md:hidden"
       />
       <span className="min-w-0">

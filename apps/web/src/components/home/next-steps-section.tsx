@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMirroredText } from "@hackos/shared/localized-text";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -35,7 +36,9 @@ function calledRow(
   t: Translate,
   language: Language,
 ): StepRow {
-  const room = challenge.assignedRoomName ?? t("yourRoom");
+  const room =
+    resolveMirroredText(challenge.assignedRoomName, challenge.assignedRoomNameI18n, language) ??
+    t("yourRoom");
   const challengeTitle = textForDisplay(challenge.title, language);
   return {
     key: `called-${project.id}-${challenge.id}`,
@@ -80,6 +83,20 @@ function stepRow(
         action: step.forms.every((item) => item.waitlist_enabled) ? "joinWaitlist" : "applyNow",
       };
     }
+    case "rsvp": {
+      const [first, ...others] = step.items;
+      return {
+        key: "rsvp",
+        title: others.length
+          ? t("homeRsvpsPending", { count: step.items.length })
+          : t("homeRsvpPending", { name: first.name }),
+        detail: t("rsvpAnswerBy", {
+          when: formatEventDate(first.closesAt, language, "dayMonthTime"),
+        }),
+        href: "/settings/profile?tab=attendance",
+        action: "homeRsvpAnswer",
+      };
+    }
     case "submit":
       return {
         key: `submit-${step.project.id}`,
@@ -115,7 +132,7 @@ function stepRow(
   }
 }
 
-/** H12, H15, H20, H38 */
+/** H12, H15, H20, H38, H59 */
 export function NextStepsSection({
   next,
   company,

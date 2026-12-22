@@ -1,3 +1,4 @@
+import type { I18nText } from "@hackos/shared/questions";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { api } from "./api";
 import { invalidateServerState } from "./server-state";
@@ -49,6 +50,7 @@ export interface NativeProject {
     position?: number | null;
     etaMinutes?: number | null;
     assignedRoomName?: string | null;
+    assignedRoomNameI18n?: I18nText | null;
   }[];
 }
 export interface ProjectDefinition {

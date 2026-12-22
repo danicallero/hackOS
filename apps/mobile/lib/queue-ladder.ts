@@ -1,10 +1,10 @@
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
+
 import type { MessageKey } from "@/lib/i18n";
 
 /** GET /api/queue/me (H38): one row per project and queue, only the fields the screen reads. */
-export interface QueueRoom {
+export interface QueueRoom extends LocalizedRoom {
   id: number;
-  name: string;
-  location: string | null;
 }
 
 export interface QueueEntry {

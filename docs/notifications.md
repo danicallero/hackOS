@@ -242,7 +242,8 @@ title and body before saving.
 Schedule items (`logistics/schedule.ts`) get the same treatment, but with the
 challenges (H44) per-field `_i18n` jsonb-column convention instead of
 announcements' single blob: `schedule.title_i18n` / `schedule.description_i18n`,
-keyed by locale, so a title and description can be filled independently.
+keyed by locale, so a title and description can be filled independently. The
+location follows [translations.md § Places](./translations.md#places) instead.
 `schedule.primary_language` records which language `title`/`description` were
 authored in — the canonical columns are that language's mirror, not a fixed
 English lock. **There's no language picker in either client**: the main

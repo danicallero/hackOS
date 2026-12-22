@@ -4,6 +4,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -45,7 +46,7 @@ export function RoomManagement({
   actionHost?: HTMLDivElement | null;
 }) {
   const _isMobile = useIsMobile();
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -154,7 +155,7 @@ export function RoomManagement({
 
   const submitRoomPanel = async (values: RoomFormValues) => {
     if (panelMode === "create") {
-      const created = await createRoom({ name: values.name, location: values.location || null });
+      const created = await createRoom({ nameI18n: values.name, locationI18n: values.location });
       let assignmentError: string | null = null;
       if (values.enterpriseId) {
         try {
@@ -172,8 +173,8 @@ export function RoomManagement({
 
     if (!selectedRoom) return;
     const updated = await updateRoom(selectedRoom.id, {
-      name: values.name,
-      location: values.location || null,
+      nameI18n: values.name,
+      locationI18n: values.location,
     });
     setRooms((current) =>
       current.map((room) => (room.id === selectedRoom.id ? { ...room, ...updated } : room)),
@@ -265,7 +266,9 @@ export function RoomManagement({
         onOpenChange={(open) => {
           if (!open) setRoomToDelete(null);
         }}
-        title={t("deleteRoomQuestion", { room: roomToDelete?.name ?? "" })}
+        title={t("deleteRoomQuestion", {
+          room: roomToDelete ? resolveRoom(roomToDelete, language).name : "",
+        })}
         description={t("deleteRoomDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteRoom")}

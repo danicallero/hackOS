@@ -13,6 +13,7 @@ export interface UserOption {
   email: string;
   name: string | null;
   surname: string | null;
+  photoUrl?: string | null;
 }
 
 export function userOptionLabel(user: UserOption): string {

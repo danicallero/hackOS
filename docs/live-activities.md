@@ -80,7 +80,8 @@ activities without an alert.
   `etaMinutes` wins, then position. `presenting` and `completed` entries are
   skipped: they are over for the participant.
 - `otherQueues`: the other entries still waiting, called or in a room.
-- `roomName`/`roomLocation`/`calledAt` are set only once the team is called;
+- `roomName`/`roomLocation`/`calledAt` are set only once the team is called,
+  the room in the requested language;
   `position` and `etaMinutes` only while it is waiting. `calledAt` drives a
   count-up "Called 2:13" timer — the same elapsed time H34 shows operators,
   never presented as a deadline.
@@ -157,6 +158,7 @@ activities without an alert.
   /api/schedule`. **Decision:** the flag lives on `schedule`, beside
   `audiences`, not on the mirrored `activities` row.
 - `name`: `title_i18n[language]`, then `title_i18n.en`, then `title`.
+- `location`: `location_i18n[language]`, then `location`.
 - `url`: `hackos://schedule/<id>`.
 
 ### Submission deadline (H19, H20)

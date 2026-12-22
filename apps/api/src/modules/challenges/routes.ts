@@ -292,7 +292,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
         params: challengeIdParam,
         summary: "Delete a challenge",
         description:
-          "Permanently deletes a challenge. Blocked if it has queue entries, recorded winners, or an active room assignment — unpublish it instead (H44).",
+          "Permanently deletes a challenge, along with its judging queue when no other challenge shares it. Blocked if it has queue entries, recorded winners, or an active room assignment — unpublish it instead (H44).",
       },
     },
     async (req, reply) => {

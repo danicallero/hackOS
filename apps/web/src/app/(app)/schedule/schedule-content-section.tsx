@@ -10,6 +10,14 @@ import type { Language } from "@/lib/types";
 
 export const LANGUAGES = ["es", "gl", "en"] as const;
 
+const FIELD_LABELS = {
+  title: "titleLabel",
+  description: "descriptionLabel",
+  location: "locationLabel",
+} as const;
+type ContentField = keyof typeof FIELD_LABELS;
+const FIELDS = Object.keys(FIELD_LABELS) as ContentField[];
+
 /** H50 */
 export function useScheduleContent({
   values,
@@ -28,10 +36,16 @@ export function useScheduleContent({
 }) {
   const { t, language: accountLanguage } = useLocale();
 
-  const read = (language: Language, field: "title" | "description") =>
-    (language === accountLanguage ? values[field] : translations[language]?.[field]) ?? "";
-  function write(language: Language, field: "title" | "description", value: string) {
-    if (language === accountLanguage) setValues((v) => ({ ...v, [field]: value }));
+  const read = (language: Language, field: ContentField) =>
+    (field === "location"
+      ? values.locationI18n[language]
+      : language === accountLanguage
+        ? values[field]
+        : translations[language]?.[field]) ?? "";
+  function write(language: Language, field: ContentField, value: string) {
+    if (field === "location")
+      setValues((v) => ({ ...v, locationI18n: { ...v.locationI18n, [language]: value } }));
+    else if (language === accountLanguage) setValues((v) => ({ ...v, [field]: value }));
     else
       setTranslations((prev) => ({
         ...prev,
@@ -39,9 +53,9 @@ export function useScheduleContent({
       }));
   }
   const edits = useTextEdits();
-  const texts = (["title", "description"] as const).map((field) => ({
+  const texts = FIELDS.map((field) => ({
     key: field,
-    label: t(field === "title" ? "titleLabel" : "descriptionLabel"),
+    label: t(FIELD_LABELS[field]),
     values: { es: read("es", field), gl: read("gl", field), en: read("en", field) },
     // Entries carry the author's account language, whatever they were written in.
     detectSource: true,
@@ -49,15 +63,12 @@ export function useScheduleContent({
   const translation = useFormTranslation(
     () => texts,
     (approved) => {
-      for (const item of approved)
-        write(item.target, item.key as "title" | "description", item.text);
+      for (const item of approved) write(item.target, item.key as ContentField, item.text);
     },
     edits,
   );
   const filled = new Set<Language>(
-    LANGUAGES.filter((language) =>
-      Boolean(read(language, "title").trim() || read(language, "description").trim()),
-    ),
+    LANGUAGES.filter((language) => FIELDS.some((field) => read(language, field).trim())),
   );
   const languageMenu = (
     <WritingLanguageMenu
@@ -72,7 +83,8 @@ export function useScheduleContent({
   return {
     title: read(writingLanguage, "title"),
     description: read(writingLanguage, "description"),
-    write: (field: "title" | "description", value: string) => {
+    location: read(writingLanguage, "location"),
+    write: (field: ContentField, value: string) => {
       edits.mark(field, writingLanguage, read(writingLanguage, field), value);
       write(writingLanguage, field, value);
     },

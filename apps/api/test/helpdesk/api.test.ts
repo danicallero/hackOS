@@ -1790,9 +1790,10 @@ describe("H8, H63 support public roles", () => {
 /** H64 */
 describe("H64 opening hours", () => {
   const manageCaps = [CAPABILITIES.HELPDESK_MANAGE];
+  const base = Date.now();
   const win = (fromH: number, toH: number) => ({
-    startsAt: new Date(Date.now() + fromH * hour).toISOString(),
-    endsAt: new Date(Date.now() + toH * hour).toISOString(),
+    startsAt: new Date(base + fromH * hour).toISOString(),
+    endsAt: new Date(base + toH * hour).toISOString(),
   });
   const body = { description: "Stuck", location: "Table 4", topicIds: [], other: true };
 

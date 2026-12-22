@@ -28,9 +28,16 @@ const members: Member[] = [
     userId: 1,
     name: "Ada",
     surname: null,
+    photoUrl: null,
     items: [item(2, "yes", "2027-01-02T12:00:00Z"), item(1, "unsure", "2027-01-01T12:00:00Z")],
   },
-  { userId: 2, name: "Bea", surname: null, items: [item(2, null, "2027-01-02T12:00:00Z")] },
+  {
+    userId: 2,
+    name: "Bea",
+    surname: null,
+    photoUrl: null,
+    items: [item(2, null, "2027-01-02T12:00:00Z")],
+  },
 ];
 
 describe("company RSVP matrix (H43)", () => {
@@ -69,6 +76,7 @@ describe("every company's RSVPs (H43, H55)", () => {
     userId: 3,
     name: "Cleo",
     surname: null,
+    photoUrl: null,
     items: [item(2, "no", "2027-01-02T12:00:00Z")],
   };
   const companies = [

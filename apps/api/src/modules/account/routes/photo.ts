@@ -8,8 +8,6 @@ import {
   getRequestAuthorizationContext,
   requireAuth,
   requireCapability,
-  userHasAnyCapability,
-  userHasCapability,
 } from "../../../lib/capabilities.js";
 import { assertFixtureSubjectScope } from "../../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
@@ -35,6 +33,7 @@ import {
   UnauthorizedError,
 } from "../../../runtime/errors.js";
 import { hasEventAccess } from "../../access/role.js";
+import { isPhotoStaffReader } from "../../directory/photo-links.js";
 import {
   photoPublishedInDirectory,
   photoPublishedOnPublicSurface,
@@ -42,7 +41,6 @@ import {
   showPhotoOnMyProfile,
 } from "../../directory/service.js";
 import { helperPhotoShown, mayOpenHelper, mayOpenRequester } from "../../helpdesk/helpers.js";
-import { SCANNER_ROSTER_CAPABILITIES } from "../../logistics/scanner-sync.js";
 
 /** #934: never served from a public bucket URL; access is rechecked on every request. */
 
@@ -51,14 +49,6 @@ const ownPhotoQuery = z.object({ showOnProfile: z.enum(["true", "false"]).defaul
 const photoResponse = z.object({ image: z.string().nullable() });
 
 type PhotoGrant = (req: FastifyRequest, readerId: number, subjectId: number) => Promise<boolean>;
-
-async function isStaffReader(req: FastifyRequest): Promise<boolean> {
-  const context = getRequestAuthorizationContext(req);
-  return (
-    (await userHasCapability(context, CAPABILITIES.USERS_READ)) ||
-    (await userHasAnyCapability(context, SCANNER_ROSTER_CAPABILITIES))
-  );
-}
 
 async function staffMaySee(readerId: number, subjectId: number): Promise<boolean> {
   try {
@@ -90,7 +80,8 @@ const READER_PHOTO_GRANTS: PhotoGrant[] = [
 async function canSeePhoto(req: FastifyRequest, subjectId: number): Promise<boolean> {
   const readerId = req.userId as number;
   if (readerId === subjectId) return true;
-  if (await isStaffReader(req)) return staffMaySee(readerId, subjectId);
+  if (await isPhotoStaffReader(getRequestAuthorizationContext(req)))
+    return staffMaySee(readerId, subjectId);
   for (const grant of READER_PHOTO_GRANTS) {
     if (await grant(req, readerId, subjectId)) return true;
   }

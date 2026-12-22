@@ -3,8 +3,10 @@ import type { Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import type { AuthorizationContext } from "../../lib/capabilities.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
+import { readablePhotoUrls } from "../directory/photo-links.js";
 import {
   applyScheduleUpdate,
   authoredContent,
@@ -223,6 +225,7 @@ async function readSlots(reads: (holderId: number | null) => boolean) {
       startsAt: item.startsAt,
       endsAt: item.endsAt,
       location: item.location,
+      locationI18n: item.locationI18n,
       claimedBy:
         row.claimed_enterprise_id === null
           ? null
@@ -252,7 +255,7 @@ async function readSlots(reads: (holderId: number | null) => boolean) {
 async function readReferences() {
   // A company must never read a draft or audience-restricted entry.
   const { rows: referenceRows } = await pool.query(
-    `SELECT id, title, description, location, type, starts_at, ends_at, primary_language, title_i18n, description_i18n
+    `SELECT id, title, description, location, location_i18n, type, starts_at, ends_at, primary_language, title_i18n, description_i18n
        FROM schedule
       WHERE sponsor_reference AND event_key = current_edition()
         AND visibility = 'shown'
@@ -266,6 +269,7 @@ async function readReferences() {
     description: (row.description as string | null) ?? null,
     type: (row.type as string | null) ?? null,
     location: (row.location as string | null) ?? null,
+    locationI18n: row.location_i18n ?? null,
     startsAt: (row.starts_at as Date).toISOString(),
     endsAt: (row.ends_at as Date).toISOString(),
     primaryLanguage: row.primary_language,
@@ -575,7 +579,7 @@ export async function releaseSlot(
 
 type SlotContent = Parameters<typeof writeSlotContent>[2];
 
-export async function assignmentOptions(scheduleId: number) {
+export async function assignmentOptions(scheduleId: number, context: AuthorizationContext) {
   const { rows: slots } = await pool.query<{ slot_template: { content?: SlotContent } | null }>(
     `SELECT slot_template FROM schedule WHERE id = $1 AND sponsor_slot AND event_key = current_edition()`,
     [scheduleId],
@@ -599,12 +603,20 @@ export async function assignmentOptions(scheduleId: number) {
     ),
   ]);
   const empty = slots[0].slot_template?.content ?? null;
-  const names = await speakerNames([
+  const speakerIds = [
     ...activities.flatMap((row) => row.speaker_user_ids),
     ...(empty?.speakerUserIds ?? []),
+  ];
+  const [names, photoUrls] = await Promise.all([
+    speakerNames(speakerIds),
+    readablePhotoUrls(context, speakerIds),
   ]);
   const speakers = (ids: number[]) =>
-    ids.map((userId) => ({ userId, name: names.get(userId) ?? String(userId) }));
+    ids.map((userId) => ({
+      userId,
+      name: names.get(userId) ?? String(userId),
+      photoUrl: photoUrls.get(userId) ?? null,
+    }));
   return {
     companies: companies.map((company) => ({
       ...company,

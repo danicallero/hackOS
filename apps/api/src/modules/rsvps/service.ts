@@ -1,6 +1,8 @@
 import { MEAL_ACTIVITY_KINDS } from "@hackos/shared/activity-kinds";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { Language } from "@hackos/shared/locale";
+import { resolveMirroredText } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { currentEventKey } from "../../lib/event-context.js";
@@ -98,6 +100,7 @@ interface OfferedRow {
   starts_at: Date;
   ends_at: Date;
   location: string | null;
+  location_i18n: I18nText | null;
   st_name: Record<string, string> | null;
   st_description: Record<string, string> | null;
   rsvp_date: Date | null;
@@ -137,7 +140,7 @@ export async function offeredRsvpsByUser(
   );
   const { rows } = await db.query<OfferedRow>(
     `SELECT p.user_id, a.id AS activity_id, a.name, a.name_i18n, a.description, a.description_i18n,
-            a.primary_language, s.starts_at, s.ends_at, s.location,
+            a.primary_language, s.starts_at, s.ends_at, s.location, s.location_i18n,
             st.name_i18n AS st_name, st.description_i18n AS st_description,
             st.rsvp_date,
             COALESCE(st.closes_at, s.starts_at - make_interval(hours => ${CUTOFF_HOURS_SQL})) AS closes_at,
@@ -191,7 +194,7 @@ function toOfferedRsvp(row: OfferedRow, language: Language): OfferedRsvp {
         : row.description,
     date: (row.rsvp_date ?? row.starts_at).toISOString(),
     closesAt: row.closes_at.toISOString(),
-    location: row.location,
+    location: resolveMirroredText(row.location, row.location_i18n, language),
     answer: answerOf(row.attending, row.answered),
     locked: row.locked,
     isMeal: row.is_meal,

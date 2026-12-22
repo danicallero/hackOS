@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { StatusDot } from "@/components/common/status-dot";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -56,7 +56,9 @@ export function SponsorTalks({
                       {formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")},{" "}
                       {hourRange(slot, language)}
                     </Fact>
-                    <Fact label={t("roomLabel")}>{slot.location ?? t("sponsorRoomPending")}</Fact>
+                    <Fact label={t("roomLabel")}>
+                      {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
+                    </Fact>
                   </>
                 ) : (
                   <Fact label={t("sponsorHour")}>

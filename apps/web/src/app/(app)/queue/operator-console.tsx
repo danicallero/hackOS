@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
@@ -221,17 +222,18 @@ function RoomLane({
   t: Translate;
 }) {
   const { language } = useLocale();
+  const { name } = resolveRoom(room.room, language);
   const paused = Boolean(room.state?.is_paused);
   const called = room.called.filter((entry) => matchingEntryIds.has(entry.id));
   const queued = room.next.filter((entry) => matchingEntryIds.has(entry.id));
   const queueName = textForDisplay(room.challenge?.title ?? "", language) || t("challengeFallback");
 
   return (
-    <section data-room={room.room.id} aria-label={room.room.name} className="min-w-0">
+    <section data-room={room.room.id} aria-label={name} className="min-w-0">
       <div className="flex min-h-12 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-base leading-6 font-semibold" title={room.room.name}>
-            {room.room.name}
+          <h3 className="truncate text-base leading-6 font-semibold" title={name}>
+            {name}
           </h3>
           <p className="text-muted-foreground truncate text-meta leading-5" title={queueName}>
             {queueName}

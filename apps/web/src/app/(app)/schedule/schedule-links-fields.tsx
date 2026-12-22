@@ -119,7 +119,7 @@ export function ScheduleLinksFields({
             onChange={(_, user) => {
               if (!user || speakerUserIds.includes(user.id)) return;
               const name = [user.name, user.surname].filter(Boolean).join(" ").trim() || user.email;
-              setPicked((p) => ({ ...p, [user.id]: { name, avatarUrl: null } }));
+              setPicked((p) => ({ ...p, [user.id]: { name, avatarUrl: user.photoUrl ?? null } }));
               onChange({ speakerUserIds: [...speakerUserIds, user.id] });
             }}
           />

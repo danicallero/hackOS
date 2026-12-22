@@ -29,6 +29,7 @@ interface Person {
   surname: string | null;
   email: string;
   external: boolean;
+  photoUrl: string | null;
 }
 
 function fullName(person: Person): string {
@@ -171,7 +172,7 @@ export function MembersCard({
                   decorative
                   userId={person.userId}
                   name={fullName(person) || person.email}
-                  image={null}
+                  image={person.photoUrl}
                   className="size-9"
                 />
                 <div className="min-w-0 flex-1">

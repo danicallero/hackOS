@@ -1,3 +1,4 @@
+import type { I18nText } from "@hackos/shared/questions";
 import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { Image } from "expo-image";
 import { getCurrentSessionCookie } from "./api";
@@ -31,6 +32,7 @@ export interface DirectoryEntry {
     startsAt: string;
     endsAt: string;
     location: string | null;
+    locationI18n?: I18nText | null;
   }[];
   /** Every company the person represents (a person can belong to several), oldest membership first. */
   enterprises?: {

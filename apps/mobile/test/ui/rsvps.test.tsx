@@ -253,6 +253,17 @@ describe("Account RSVP subpage (H59)", () => {
     expect(screen.queryByLabelText("rsvpMarkRestUnsure")).toBeNull();
   });
 
+  it("keeps the description closed until asked, then formats it (H48)", async () => {
+    const described = { ...lunch, description: "# Refuel\n\n- Have your **badge** ready" };
+    routeApi({ "GET /api/me/rsvps": () => ({ items: [described] }) });
+    await renderMobile(<RsvpsScreen />);
+    const toggle = await screen.findByRole("button", { name: "scheduleDescription: Lunch" });
+    expect(screen.queryByText(/Refuel/)).toBeNull();
+    await act(async () => fireEvent.press(toggle));
+    expect(screen.getByRole("header", { name: "Refuel" })).toBeTruthy();
+    expect(screen.queryByText(/[#*]/)).toBeNull();
+  });
+
   it("shows errors and reloads offers after a rejected save", async () => {
     routeApi({
       "PUT /api/me/rsvps": () => {

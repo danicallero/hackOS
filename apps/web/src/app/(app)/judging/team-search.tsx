@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMirroredText } from "@hackos/shared/localized-text";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
 import { EmptyLine } from "@/components/common/empty-state";
@@ -42,7 +43,7 @@ export function TeamSearch({
   onBringIn: (entry: QueueSearchResult) => void;
   onOpenReview: (entry: QueueSearchResult) => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   return (
     <div className="space-y-2">
       <SearchField
@@ -74,7 +75,13 @@ export function TeamSearch({
                 </div>
                 {entry.blocked_by_room_name ? (
                   <p className="text-warning mt-2 text-pretty text-xs" role="status">
-                    {t("teamBusyInOtherRoom", { room: entry.blocked_by_room_name })}
+                    {t("teamBusyInOtherRoom", {
+                      room: resolveMirroredText(
+                        entry.blocked_by_room_name,
+                        entry.blocked_by_room_name_i18n,
+                        language,
+                      ),
+                    })}
                   </p>
                 ) : null}
                 {entry.has_review ? (

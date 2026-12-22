@@ -202,6 +202,11 @@ authenticated route `/api/users/<id>/photo?v=<op prefix>`; the web prefixes it
 with the API origin (`apiAssetUrl` in `apps/web/src/lib/directory.ts`) so the
 session cookie travels with the image request.
 
+Lists of people (company members, RSVPs, dietary entries, the logistics people
+finder, speaker pickers) attach it with `withPhotoUrls` / `readablePhotoUrls`
+(`directory/photo-links.ts`). They return `null` for a photo this reader could
+not open, so a list never reveals that a private photo exists.
+
 Besides the owner, staff and readers who saved the person, any signed-in user may read a
 shared photo (`show_photo` on a visible profile) while the person speaks at a shown,
 participant-visible schedule item or represents a visible company (H44, H48): that is
@@ -261,7 +266,7 @@ unsaved, and no field is added by this rule.
 | `projects[]` `{kind, id, name}` | every active `submissions` → `repos` (`kind: "project"`), then every active, unlinked `planned_work_groups` membership (`kind: "workGroup"`), each by id | `show_project` |
 | `project` | deprecated: the first of `projects` (or `null`), kept for app builds that predate the list | `show_project` |
 | `challenges[]` `{id, name}` | published, non-test challenges of any of those projects (`queue_entries`) or groups (`planned_work_group_challenges`) | `show_project` |
-| `activities[]` `{id, title, startsAt, endsAt, location}` | shown schedule items the person speaks at (`schedule_speakers`, H48), by start time; only items visible to the participant audience with a due `publishAt` | always (`[]` when none) |
+| `activities[]` `{id, title, startsAt, endsAt, location, locationI18n}` | shown schedule items the person speaks at (`schedule_speakers`, H48), by start time; only items visible to the participant audience with a due `publishAt` | always (`[]` when none) |
 | `enterprises[]` `{id, name, logoUrl, logoNegativeUrl}` | every visible, non-synthetic company the person is a sponsor member of (`sponsors`, H44; a person can have several rows), oldest membership first, once each | always (`[]` when none) |
 | `helpTopics[]` `{id, name}` | the person's help desk categories (`helper_topics`, H61; [`help-desk.md`](./help-desk.md)) | their helper profile is published (`[]` otherwise) |
 

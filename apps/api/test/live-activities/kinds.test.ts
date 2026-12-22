@@ -69,9 +69,9 @@ async function scheduleItem(
   const pool = await db();
   const startsIn = options.startsInMinutes ?? 10;
   const { rows } = await pool.query<{ id: number }>(
-    `INSERT INTO schedule (title, title_i18n, location, type, starts_at, ends_at, visibility, audiences,
+    `INSERT INTO schedule (title, title_i18n, location, location_i18n, type, starts_at, ends_at, visibility, audiences,
                            live_activity_audience)
-     VALUES ($1, '{"es":"Charla"}', 'Aula 1', 'talk',
+     VALUES ($1, '{"es":"Charla"}', 'Room 1', '{"en":"Room 1","es":"Aula 1","gl":""}', 'talk',
              now() + make_interval(mins => $2), now() + make_interval(mins => $3), $4, $5, $6)
      RETURNING id`,
     [

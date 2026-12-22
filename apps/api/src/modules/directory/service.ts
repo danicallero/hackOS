@@ -1,3 +1,4 @@
+import type { I18nText } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
@@ -52,6 +53,7 @@ export interface DirectoryActivity {
   startsAt: string;
   endsAt: string;
   location: string | null;
+  locationI18n: I18nText | null;
 }
 
 export interface DirectoryProject {
@@ -214,7 +216,8 @@ function entrySql(profiles: string, mentorOnly = false): string {
          ), '[]'::jsonb) AS help_topics,
          COALESCE((
            SELECT jsonb_agg(jsonb_build_object('id', s.id, 'title', s.title, 'startsAt', s.starts_at,
-                                               'endsAt', s.ends_at, 'location', s.location)
+                                               'endsAt', s.ends_at, 'location', s.location,
+                                               'locationI18n', s.location_i18n)
                             ORDER BY s.starts_at, s.id)
              FROM schedule_speakers ss
              JOIN schedule s ON s.id = ss.schedule_id
@@ -271,6 +274,7 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
       startsAt: new Date(a.startsAt).toISOString(),
       endsAt: new Date(a.endsAt).toISOString(),
       location: a.location ?? null,
+      locationI18n: a.locationI18n ?? null,
     })),
     enterprises: (row.enterprises ?? []).map((e) => ({
       id: Number(e.id),
@@ -304,12 +308,12 @@ export async function photoPublishedInDirectory(db: Queryable, userId: number): 
  */
 async function sharedOnPublicSurface(
   db: Queryable,
-  userId: number,
+  userIds: number[],
   requirePhoto: boolean,
-): Promise<boolean> {
-  const { rowCount } = await db.query(
-    `SELECT 1 FROM user_public_profiles p JOIN users u ON u.id = p.user_id
-      WHERE ${VISIBLE_WHERE} ${requirePhoto ? "AND p.show_photo" : ""} AND u.id = $1
+): Promise<number[]> {
+  const { rows } = await db.query<{ id: number }>(
+    `SELECT u.id FROM user_public_profiles p JOIN users u ON u.id = p.user_id
+      WHERE ${VISIBLE_WHERE} ${requirePhoto ? "AND p.show_photo" : ""} AND u.id = ANY($1::int[])
         AND (EXISTS (
          SELECT 1 FROM schedule_speakers ss JOIN schedule s ON s.id = ss.schedule_id
           WHERE ss.user_id = u.id AND s.visibility = 'shown'
@@ -320,17 +324,27 @@ async function sharedOnPublicSurface(
          SELECT 1 FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
           WHERE sp.user_id = u.id AND e.visibility = 'visible' AND e.event_key = current_edition()
             AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))`,
-    [userId],
+    [userIds],
   );
-  return (rowCount ?? 0) > 0;
+  return rows.map((row) => row.id);
 }
 
-export function photoPublishedOnPublicSurface(db: Queryable, userId: number): Promise<boolean> {
-  return sharedOnPublicSurface(db, userId, true);
+export function usersWithPhotoOnPublicSurface(db: Queryable, userIds: number[]): Promise<number[]> {
+  return sharedOnPublicSurface(db, userIds, true);
 }
 
-export function profilePublishedOnPublicSurface(db: Queryable, userId: number): Promise<boolean> {
-  return sharedOnPublicSurface(db, userId, false);
+export async function photoPublishedOnPublicSurface(
+  db: Queryable,
+  userId: number,
+): Promise<boolean> {
+  return (await sharedOnPublicSurface(db, [userId], true)).length > 0;
+}
+
+export async function profilePublishedOnPublicSurface(
+  db: Queryable,
+  userId: number,
+): Promise<boolean> {
+  return (await sharedOnPublicSurface(db, [userId], false)).length > 0;
 }
 
 async function assertReaderAdmitted(userId: number): Promise<void> {

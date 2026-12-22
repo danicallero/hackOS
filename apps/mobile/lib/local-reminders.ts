@@ -1,4 +1,5 @@
 import type { Language } from "@hackos/shared/locale";
+import { resolveLocation } from "@hackos/shared/localized-text";
 import * as Notifications from "expo-notifications";
 import { apiFetch } from "./api";
 import { formatEventTime } from "./event-time";
@@ -71,13 +72,14 @@ export function planLocalReminders({
 }
 
 export function reminderBody(
-  item: Pick<ScheduleItem, "location">,
+  item: Pick<ScheduleItem, "location" | "locationI18n">,
   startsAtMs: number,
   language: Language,
   t: (key: "localReminderBody", vars: Record<string, string>) => string,
 ): string {
   const time = formatEventTime(startsAtMs, language, { hour: "2-digit", minute: "2-digit" });
-  return t("localReminderBody", { time: item.location ? `${time}, ${item.location}` : time });
+  const location = resolveLocation(item, language);
+  return t("localReminderBody", { time: location ? `${time}, ${location}` : time });
 }
 
 async function cancelAllLocalReminders(): Promise<void> {
