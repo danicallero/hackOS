@@ -88,63 +88,7 @@ jest.mock("expo-router/stack", () => {
     Stack: { Screen: () => null },
   };
 });
-jest.mock("@/components/native-ui", () => {
-  const ReactLib = require("react");
-  const Native = require("react-native");
-  return {
-    ROW_ICON_INSET: 58,
-    RowIcon: () => null,
-    ActionButton: ({
-      busy,
-      disabled,
-      label,
-      onPress,
-    }: {
-      busy?: boolean;
-      disabled?: boolean;
-      label: string;
-      onPress: () => void;
-    }) =>
-      ReactLib.createElement(
-        Native.Pressable,
-        {
-          accessibilityLabel: label,
-          accessibilityRole: "button",
-          accessibilityState: { busy, disabled: busy || disabled },
-          disabled: busy || disabled,
-          onPress,
-        },
-        ReactLib.createElement(Native.Text, null, label),
-      ),
-    AndroidStatusBarScrim: () => null,
-    InfoRow: ({ label, value }: { label: string; value: string }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        ReactLib.createElement(Native.Text, null, label),
-        ReactLib.createElement(Native.Text, null, value),
-      ),
-    Section: ({
-      title,
-      footer,
-      children,
-    }: {
-      title?: string;
-      footer?: string;
-      children: unknown;
-    }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        title ? ReactLib.createElement(Native.Text, null, title) : null,
-        children,
-        footer ? ReactLib.createElement(Native.Text, null, footer) : null,
-      ),
-    Separator: () => ReactLib.createElement(Native.View),
-    StatusPill: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.Text, null, children),
-  };
-});
+jest.mock("@/components/native-ui", () => require("./native-ui-mocks").nativeUi);
 jest.mock("@/components/RequestFeedback", () => {
   const ReactLib = require("react");
   const Native = require("react-native");

@@ -56,6 +56,34 @@ import {
   SUPERADMIN_ROLE_NAME,
 } from "../role-authority.js";
 
+/** H54 */
+async function removeAccountAsAdmin(
+  actorId: number,
+  targetId: number,
+  {
+    action,
+    ownAccountMessage,
+    notApplicableMessage,
+  }: {
+    action: "delete" | "anonymize";
+    ownAccountMessage: string;
+    notApplicableMessage: string;
+  },
+) {
+  await assertProfileSubjectScope(actorId, targetId);
+  if (targetId === actorId) throw new BadRequestError(ownAccountMessage);
+  const result = await runAccountRemoval({
+    targetId,
+    actorId,
+    source: "admin",
+    requestedAction: action,
+  });
+  if (result.status !== "completed") return result;
+  const applied = action === "delete" ? result.deleted : result.anonymized;
+  if (!applied) throw new ConflictError(notApplicableMessage);
+  return result;
+}
+
 const DIETARY_DATA_STATES = ["not_provided", "present"] as const;
 
 const assignedRoleSchema = z.object({
@@ -506,6 +534,10 @@ export function registerProfileRoutes(app: FastifyInstance): void {
     await idempotencyGuard(req, reply);
   };
 
+  const adminRemovalContract = {
+    params: z.object({ id: z.coerce.number().int() }),
+    response: { 200: removalCompletedResponseSchema, 202: removalPendingResponseSchema },
+  };
   const adminRemovalAccess = {
     preHandler: [requireCapability(CAPABILITIES.ADMIN_ALL), adminRemovalIdempotency],
     config: routeAccess({
@@ -1197,29 +1229,16 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         summary: "Delete a user account",
         description:
           "Admin removal (ADMIN_ALL) of another account. Answers 202 while external cleanup is pending; refuses the caller's own account (H54).",
-        params: z.object({ id: z.coerce.number().int() }),
-        response: { 200: removalCompletedResponseSchema, 202: removalPendingResponseSchema },
+        ...adminRemovalContract,
       },
     },
     async (req, reply) => {
-      const targetId = req.params.id;
-      await assertProfileSubjectScope(req.userId as number, targetId);
-      if (targetId === req.userId) {
-        throw new BadRequestError("You can't delete your own account");
-      }
-      const result = await runAccountRemoval({
-        targetId,
-        actorId: req.userId as number,
-        source: "admin",
-        requestedAction: "delete",
+      const result = await removeAccountAsAdmin(req.userId as number, req.params.id, {
+        action: "delete",
+        ownAccountMessage: "You can't delete your own account",
+        notApplicableMessage: "This account has operational history; anonymize it instead.",
       });
-      if (result.status !== "completed") {
-        reply.code(202);
-        return result;
-      }
-      if (!result.deleted) {
-        throw new ConflictError("This account has operational history; anonymize it instead.");
-      }
+      if (result.status !== "completed") reply.code(202);
       return result;
     },
   );
@@ -1318,29 +1337,16 @@ export function registerProfileRoutes(app: FastifyInstance): void {
         summary: "Anonymize a user account",
         description:
           "Admin anonymization (ADMIN_ALL) of another account; refuses the caller's own account and accounts with no operational history to anonymize (H54).",
-        params: z.object({ id: z.coerce.number().int() }),
-        response: { 200: removalCompletedResponseSchema, 202: removalPendingResponseSchema },
+        ...adminRemovalContract,
       },
     },
     async (req, reply) => {
-      const targetId = req.params.id;
-      await assertProfileSubjectScope(req.userId as number, targetId);
-      if (targetId === req.userId) {
-        throw new BadRequestError("Use the self-service account action for your own account");
-      }
-      const result = await runAccountRemoval({
-        targetId,
-        actorId: req.userId as number,
-        source: "admin",
-        requestedAction: "anonymize",
+      const result = await removeAccountAsAdmin(req.userId as number, req.params.id, {
+        action: "anonymize",
+        ownAccountMessage: "Use the self-service account action for your own account",
+        notApplicableMessage: "This account has no operational history to anonymize.",
       });
-      if (result.status !== "completed") {
-        reply.code(202);
-        return result;
-      }
-      if (!result.anonymized) {
-        throw new ConflictError("This account has no operational history to anonymize.");
-      }
+      if (result.status !== "completed") reply.code(202);
       return result;
     },
   );

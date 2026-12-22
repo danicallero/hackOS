@@ -1,3 +1,4 @@
+import "./schedule-list-mocks";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 const mockPush = jest.fn();
@@ -10,7 +11,6 @@ jest.mock("@/components/glass-view", () => ({
   isRealLiquidGlassAvailable: () => mockMac(),
 }));
 
-jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("expo-router", () => ({
   useScrollToTop: () => {},
   Link: require("./mock-link").makeLink((href: unknown) => mockPush(href)),
@@ -51,14 +51,6 @@ jest.mock("expo-router/stack", () => {
   return { __esModule: true, default: { Screen: () => null, Toolbar } };
 });
 
-jest.mock("@/lib/api", () => ({
-  ApiError: class ApiError extends Error {},
-  apiFetch: jest.fn(),
-}));
-jest.mock("@/lib/me-context", () => ({
-  useMeContext: () => ({ me: { id: 1, capabilities: [] } }),
-}));
-jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     language: "en",
@@ -70,17 +62,6 @@ jest.mock("@/lib/i18n", () => ({
         typeOther: "Other",
       })[key] ?? key,
   }),
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: {
-    accent: "#007aff",
-    background: "#f5f5f7",
-    label: "#171717",
-    secondaryLabel: "#5f6368",
-    separator: "#d1d1d6",
-    surface: "#ffffff",
-    tertiaryLabel: "#7c7c80",
-  },
 }));
 
 import ScheduleScreen from "@/app/(tabs)/schedule";

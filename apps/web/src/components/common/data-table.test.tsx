@@ -107,7 +107,7 @@ describe("DataTable accessibility and interactions", () => {
   it("closes every page with the totals of its columns, aligned with them (H43)", () => {
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={[
           { id: "name", header: "Name", cell: (row: Row) => row.name, footer: "Total" },
           { id: "id", header: "Id", cell: (row: Row) => row.id, footer: rows.length },
@@ -134,7 +134,7 @@ describe("DataTable accessibility and interactions", () => {
     const user = userEvent.setup();
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         grid="demo"
         columns={[
           {
@@ -172,7 +172,7 @@ describe("DataTable accessibility and interactions", () => {
   it("spaces the column after a right-aligned one (H46)", () => {
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={[{ id: "score", header: "Score", align: "right", cell: () => 7 }, ...columns]}
         data={rows}
         getRowId={(row) => row.id}
@@ -192,7 +192,7 @@ describe("DataTable accessibility and interactions", () => {
         <>
           <output>{visible.map((row) => row.name).join(",")}</output>
           <DataTable
-            empty={{ title: "empty" }}
+            empty={{ art: "list", title: "empty" }}
             columns={[...columns]}
             data={data}
             getRowId={(row) => row.id}
@@ -221,7 +221,7 @@ describe("DataTable accessibility and interactions", () => {
   it("makes the first cell the row's real link, with no chevron column", async () => {
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -281,7 +281,7 @@ describe("DataTable accessibility and interactions", () => {
     });
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={presenceColumns}
         data={rows}
         getRowId={(row) => row.id}
@@ -300,7 +300,7 @@ describe("DataTable accessibility and interactions", () => {
     });
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={presenceColumns}
         data={rows}
         getRowId={(row) => row.id}
@@ -317,7 +317,7 @@ describe("DataTable accessibility and interactions", () => {
     });
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -347,7 +347,7 @@ describe("DataTable accessibility and interactions", () => {
     const onRowClick = vi.fn();
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -367,7 +367,7 @@ describe("DataTable accessibility and interactions", () => {
   it("renders an accessible mobile drill-down row when configured", () => {
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -412,7 +412,7 @@ describe("DataTable accessibility and interactions", () => {
     const mount = () =>
       render(
         <DataTable
-          empty={{ title: "empty" }}
+          empty={{ art: "list", title: "empty" }}
           columns={columns}
           data={rows}
           getRowId={(row) => row.id}
@@ -447,7 +447,7 @@ describe("DataTable accessibility and interactions", () => {
   it("lets narrow lists reverse the shared sort without column headers", async () => {
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -471,7 +471,7 @@ describe("DataTable accessibility and interactions", () => {
     const onRowClick = vi.fn();
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -493,7 +493,7 @@ describe("DataTable accessibility and interactions", () => {
     const select = vi.fn();
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -537,7 +537,7 @@ describe("DataTable accessibility and interactions", () => {
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
-        empty={{ title: "No people yet" }}
+        empty={{ art: "list", title: "No people yet" }}
         filteredEmpty={{ active: true, onClear: clear }}
       />,
     );
@@ -559,6 +559,7 @@ describe("DataTable accessibility and interactions", () => {
         data={[]}
         getRowId={(row) => row.id}
         empty={{
+          art: "list",
           title: "No people yet",
           action: (
             <button type="button" onClick={create}>
@@ -581,7 +582,7 @@ describe("DataTable accessibility and interactions", () => {
   it("updates sort direction and pagination announcements with the visible page", () => {
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -618,7 +619,7 @@ describe("DataTable accessibility and interactions", () => {
       const [selected, setSelected] = useState<Set<string>>(new Set());
       return (
         <DataTable
-          empty={{ title: "empty" }}
+          empty={{ art: "list", title: "empty" }}
           columns={columns}
           data={rows}
           getRowId={(row) => row.id}
@@ -640,11 +641,11 @@ describe("DataTable accessibility and interactions", () => {
     const retry = vi.fn();
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
-        error={{ message: "Could not load people", onRetry: retry }}
+        error={{ title: "Could not load people", onRetry: retry }}
       />,
     );
 
@@ -662,7 +663,7 @@ describe("DataTable accessibility and interactions", () => {
     const retry = vi.fn();
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -705,7 +706,7 @@ describe("DataTable accessibility and interactions", () => {
     ];
     render(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={gradedColumns}
         data={graded}
         getRowId={(r) => r.id}
@@ -806,7 +807,7 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
     act(() =>
       root.render(
         <DataTable
-          empty={{ title: "empty" }}
+          empty={{ art: "list", title: "empty" }}
           columns={personColumns}
           data={people}
           getRowId={(p) => p.name}
@@ -817,7 +818,7 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
     act(() =>
       root.render(
         <DataTable
-          empty={{ title: "empty" }}
+          empty={{ art: "list", title: "empty" }}
           columns={personColumns}
           data={people}
           getRowId={(p) => p.name}
@@ -879,7 +880,7 @@ describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
     act(() =>
       root.render(
         <DataTable
-          empty={{ title: "empty" }}
+          empty={{ art: "list", title: "empty" }}
           columns={repoColumns}
           data={repos}
           getRowId={(r) => r.name}
@@ -907,7 +908,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("shows eight skeleton rows while loading", () => {
     const { container, unmount } = mount(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
@@ -922,7 +923,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("holds the pagination footer while rows load so they do not push the page down", () => {
     const { container, unmount } = mount(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
@@ -939,7 +940,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("hides the row menu until the row is hovered or focused, except on touch", () => {
     const { container, unmount } = mount(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -961,7 +962,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("sizes rows at 40 px with a 13 px muted header", () => {
     const { container, unmount } = mount(
       <DataTable
-        empty={{ title: "empty" }}
+        empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}

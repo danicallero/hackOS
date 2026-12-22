@@ -2,8 +2,9 @@
 
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SkeletonQrCode } from "@/components/common/qr-code";
@@ -31,7 +32,14 @@ import { Surface } from "@/components/ui/surface";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { booleanProp, type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import {
+  booleanProp,
+  type ComponentDoc,
+  MatrixRow,
+  Preview,
+  requiredProp,
+  textGuideline,
+} from "./doc-kit";
 import { EDITOR_SIZES, MODAL_SIZES, SURFACE_PADDINGS, union } from "./doc-props";
 import {
   ConfirmationModal,
@@ -76,7 +84,7 @@ export const MODAL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    requiredProp("title", "string (required)", "dsPropTitle"),
     { name: "size", type: union(MODAL_SIZES), default: '"md"', description: "dsPropModalSize" },
     { name: "open / onOpenChange", type: "controlled", description: "dsPropModalOpenOnopenchange" },
     { name: "trigger", type: "ReactNode", description: "dsPropModalTrigger" },
@@ -94,7 +102,7 @@ export const MODAL_DOC: ComponentDoc = {
       description: "dsPropModalFloating",
     },
   ],
-  guidelines: [{ do: { text: "dsDocModalDo1" }, dont: { text: "dsDocModalDont1" } }],
+  guidelines: [textGuideline("dsDocModalDo1", "dsDocModalDont1")],
 };
 
 export const ALERT_MODAL_DOC: ComponentDoc = {
@@ -109,24 +117,13 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "title / description",
-      type: "string (required)",
-      description: "dsPropAlertModalTitleDescription",
-      required: true,
-    },
-    {
-      name: "cancelLabel / confirmLabel",
-      type: "string (required)",
-      description: "dsPropAlertModalCancellabelConfirmlabel",
-      required: true,
-    },
-    {
-      name: "onConfirm",
-      type: "() => void (required)",
-      description: "dsPropAlertModalOnconfirm",
-      required: true,
-    },
+    requiredProp("title / description", "string (required)", "dsPropAlertModalTitleDescription"),
+    requiredProp(
+      "cancelLabel / confirmLabel",
+      "string (required)",
+      "dsPropAlertModalCancellabelConfirmlabel",
+    ),
+    requiredProp("onConfirm", "() => void (required)", "dsPropAlertModalOnconfirm"),
     booleanProp("destructive", "dsPropAlertModalDestructive"),
     booleanProp("pending", "dsPropAlertModalPending"),
     booleanProp("confirmDisabled", "dsPropAlertModalConfirmDisabled"),
@@ -134,7 +131,7 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
     { name: "trigger / children", type: "ReactNode", description: "dsPropAlertModalTrigger" },
     booleanProp("reverseActions", "dsPropAlertModalReverseactions"),
   ],
-  guidelines: [{ do: { text: "dsDocAlertModalDo1" }, dont: { text: "dsDocAlertModalDont1" } }],
+  guidelines: [textGuideline("dsDocAlertModalDo1", "dsDocAlertModalDont1")],
 };
 
 export const SIDE_PANEL_DOC: ComponentDoc = {
@@ -148,7 +145,7 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    requiredProp("title", "string (required)", "dsPropTitle"),
     {
       name: "size",
       type: union(EDITOR_SIZES),
@@ -170,27 +167,33 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     },
     { name: "trigger / bodyRef", type: "ReactNode / Ref", description: "dsPropSidePanelTrigger" },
   ],
-  guidelines: [
-    { do: { text: "dsDocSidePanelEditorDo1" }, dont: { text: "dsDocSidePanelEditorDont1" } },
-  ],
+  guidelines: [textGuideline("dsDocSidePanelEditorDo1", "dsDocSidePanelEditorDont1")],
 };
 
-function EmptyStates({ withArt }: { withArt?: boolean }) {
+function SectionEmpties() {
   const { t } = useLocale();
   return (
     <div className="grid w-full gap-8 md:grid-cols-2">
       <EmptyState
         inline
-        art={withArt ? "list" : undefined}
+        art="people"
         title={t("designSystemSampleEmpty")}
         action={<Button>{t("designSystemSampleInvite")}</Button>}
       />
-      <EmptyState
-        art={withArt ? "search" : undefined}
-        title={t("noResultsLabel")}
-        action={<Button variant="outline">{t("clearFilters")}</Button>}
-      />
+      <LoadFailure title={t("couldNotLoadPeople")} onRetry={() => undefined} />
+      <EmptyLine className="md:col-span-2">{t("noMatches")}</EmptyLine>
     </div>
+  );
+}
+
+function PageEmpty() {
+  const { t } = useLocale();
+  return (
+    <EmptyState
+      art="search"
+      title={t("noResultsLabel")}
+      action={<Button variant="outline">{t("clearFilters")}</Button>}
+    />
   );
 }
 
@@ -201,22 +204,27 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
   accessibility: "dsDocEmptyStateA11y",
   preview: (
     <Preview>
-      <EmptyStates />
+      <PageEmpty />
     </Preview>
   ),
   variants: (
     <Preview>
-      <EmptyStates withArt />
+      <SectionEmpties />
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    requiredProp("title", "string (required)", "dsPropTitle"),
     { name: "description", type: "string", description: "dsPropEmptyStateDescription" },
     { name: "action", type: "ReactNode", description: "dsPropEmptyStateAction" },
     booleanProp("inline", "dsPropEmptyStateInline"),
-    { name: "art", type: "EmptyArtKind", description: "dsPropEmptyStateArt" },
+    {
+      name: "art",
+      type: "EmptyArtKind (required)",
+      description: "dsPropEmptyStateArt",
+      required: true,
+    },
   ],
-  guidelines: [{ do: { text: "dsDocEmptyStateDo1" }, dont: { text: "dsDocEmptyStateDont1" } }],
+  guidelines: [textGuideline("dsDocEmptyStateDo1", "dsDocEmptyStateDont1")],
 };
 
 function SkeletonPreview() {
@@ -339,19 +347,18 @@ export const SKELETON_DOC: ComponentDoc = {
       type: "layout width / boolean / boolean / number / boolean",
       description: "dsPropSkeletonPage",
     },
-    {
-      name: "SkeletonIdentity avatar / lines, SkeletonTile avatar",
-      type: "string (the real avatar's size classes) / 2 | 3",
-      description: "dsPropSkeletonIdentity",
-      required: true,
-    },
+    requiredProp(
+      "SkeletonIdentity avatar / lines, SkeletonTile avatar",
+      "string (the real avatar's size classes) / 2 | 3",
+      "dsPropSkeletonIdentity",
+    ),
     {
       name: "SkeletonRegion delayed",
       type: "boolean (default true)",
       description: "dsPropSkeletonDelayed",
     },
   ],
-  guidelines: [{ do: { text: "dsDocSkeletonDo1" }, dont: { text: "dsDocSkeletonDont1" } }],
+  guidelines: [textGuideline("dsDocSkeletonDo1", "dsDocSkeletonDont1")],
 };
 
 function TooltipDemo() {
@@ -397,7 +404,7 @@ export const TOOLTIP_DOC: ComponentDoc = {
       description: "dsPropTooltipDelayduration",
     },
   ],
-  guidelines: [{ do: { text: "dsDocTooltipDo1" }, dont: { text: "dsDocTooltipDont1" } }],
+  guidelines: [textGuideline("dsDocTooltipDo1", "dsDocTooltipDont1")],
 };
 
 export const TOAST_DOC: ComponentDoc = {
@@ -424,7 +431,7 @@ export const TOAST_DOC: ComponentDoc = {
     { name: "options.description", type: "string", description: "dsPropToastOptionsDescription" },
     { name: "options.action", type: "{ label, onClick }", description: "dsPropToastOptionsAction" },
   ],
-  guidelines: [{ do: { text: "dsDocToastDo1" }, dont: { text: "dsDocToastDont1" } }],
+  guidelines: [textGuideline("dsDocToastDo1", "dsDocToastDont1")],
 };
 
 function PageSectionDemo() {
@@ -483,23 +490,22 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
+    requiredProp("title", "string (required)", "dsPropTitle"),
     { name: "action", type: "ReactNode", description: "dsPropPageSectionAction" },
     { name: "anchor", type: "string", description: "dsPropPageSectionAnchor" },
     booleanProp("prominent", "dsPropPageSectionProminent"),
-    {
-      name: "PageRow href / leading / trailing",
-      type: "string | null / ReactNode",
-      description: "dsPropPageRowSlots",
-      required: true,
-    },
+    requiredProp(
+      "PageRow href / leading / trailing",
+      "string | null / ReactNode",
+      "dsPropPageRowSlots",
+    ),
     {
       name: "PageRow compact / live / prominent",
       type: "boolean",
       description: "dsPropPageRowStates",
     },
   ],
-  guidelines: [{ do: { text: "dsDocPageSectionDo1" }, dont: { text: "dsDocPageSectionDont1" } }],
+  guidelines: [textGuideline("dsDocPageSectionDo1", "dsDocPageSectionDont1")],
 };
 
 function SurfaceSamples() {
@@ -539,5 +545,5 @@ export const SURFACE_DOC: ComponentDoc = {
     },
     { name: "as", type: '"div" | "section"', default: '"div"', description: "dsPropSurfaceAs" },
   ],
-  guidelines: [{ do: { text: "dsDocSurfaceDo1" }, dont: { text: "dsDocSurfaceDont1" } }],
+  guidelines: [textGuideline("dsDocSurfaceDo1", "dsDocSurfaceDont1")],
 };

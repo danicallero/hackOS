@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 
 // H8, H43
 
@@ -254,8 +255,9 @@ function EnterpriseMemberships({
         />
       )}
       {membershipsFailed ? (
-        <ContextualError
-          message={apiErrorText(membershipsFailed, t, t("couldNotLoadEnterprises"))}
+        <LoadFailure
+          title={t("couldNotLoadEnterprises")}
+          error={membershipsFailed}
           onRetry={loadMemberships}
         />
       ) : enterprises === null ? (

@@ -176,7 +176,9 @@ function DiaryPage() {
         getRowHref={personHref}
         renderMobileRow={(row) => <PersonMobileRow row={row} t={t} nameOf={nameOf} />}
         loading={entries === null && !loadError}
-        error={loadError ? { message: loadError, onRetry: load } : undefined}
+        error={
+          loadError ? { title: t("diaryCouldNotLoad"), cause: error, onRetry: load } : undefined
+        }
         empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription"), art: "scanNfc" }}
         filteredEmpty={{
           active: filtering,

@@ -127,7 +127,7 @@ export function IndexSpecimen() {
         />
         <DataTable
           columns={columns}
-          empty={{ title: t("designSystemSampleEmpty") }}
+          empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
           data={rows}
           getRowId={(person) => person.id}
           getRowHref={() => designSystemHref("record")}
@@ -215,7 +215,7 @@ export function InboxSpecimen() {
         empty={
           query.trim() ? (
             <EmptyState
-              inline
+              art="search"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => setQuery("")}>
@@ -224,7 +224,7 @@ export function InboxSpecimen() {
               }
             />
           ) : (
-            <EmptyState title={t("designSystemSampleInboxEmpty")} />
+            <EmptyState art="inbox" title={t("designSystemSampleInboxEmpty")} />
           )
         }
         renderItem={(request) => (

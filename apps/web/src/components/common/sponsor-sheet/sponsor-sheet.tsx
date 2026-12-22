@@ -3,7 +3,7 @@
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
-import { type Column, DataTable } from "@/components/common/data-table";
+import { type Column, DataTable, type DataTableProps } from "@/components/common/data-table";
 import { InlineSelectCell } from "@/components/common/editable-cells";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
@@ -67,7 +67,7 @@ export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
   passes?: (value: R | D) => boolean;
   onClearFilters?: () => void;
   companyId?: number;
-  emptyTitle: string;
+  empty: DataTableProps<never>["empty"];
   inlineEditing?: boolean;
   /** Null keeps the detail. */
   recordHref?: (row: R, writable: boolean) => string | null;
@@ -90,7 +90,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
   passes,
   onClearFilters,
   companyId,
-  emptyTitle,
+  empty,
   recordHref,
   inlineEditing = false,
   children,
@@ -333,7 +333,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
             rowName={table.rowName}
             rowActions={table.rowActions}
             loading={table.loading}
-            empty={{ title: emptyTitle }}
+            empty={empty}
             filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
             renderMobileRow={(row) => (
               <MobileLinkRow

@@ -5,7 +5,7 @@
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { createContext, useContext, useEffect } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -80,7 +80,7 @@ export function EventConfigLoadState() {
   if (status === "ready") return null;
 
   return status === "error" ? (
-    <ContextualError message={error ?? t("couldNotLoadEventSettings")} onRetry={retry} />
+    <LoadFailure title={t("couldNotLoadEventSettings")} error={error} onRetry={retry} />
   ) : (
     <SkeletonRegion>
       <SkeletonForm fields={3} />

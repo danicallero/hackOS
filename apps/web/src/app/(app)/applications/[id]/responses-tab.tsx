@@ -1184,7 +1184,11 @@ export function ResponsesTab({
         data={held.items}
         getRowId={(r) => String(r.id)}
         loading={loading && !hasLoaded}
-        error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
+        error={
+          loadError
+            ? { title: t("couldNotLoadResponses"), cause: error, onRetry: () => refetch() }
+            : undefined
+        }
         onRowClick={(r) => setSelectedId(r.id)}
         selectable={canDecide}
         selectedIds={selectedIds}
@@ -1209,7 +1213,6 @@ export function ResponsesTab({
         empty={{
           title: t("noResponsesTitle"),
           art: "document",
-          description: filtersActive ? t("noResponsesMatchFilterDesc") : t("noResponsesInViewDesc"),
         }}
         filteredEmpty={{
           active: filtersActive,

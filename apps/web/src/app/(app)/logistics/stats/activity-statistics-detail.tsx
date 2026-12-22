@@ -2,6 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
+import { EmptyLine } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { API_URL } from "@/lib/env";
 import { pickText, useLocale } from "@/lib/i18n";
@@ -89,21 +90,16 @@ export function ActivityStatisticsDetail({
           <div className={HEADING_ROW}>
             <h2 className="type-section-title">{t("mealPlanDietary")}</h2>
           </div>
+          {mealPlan.intolerances.length === 0 && (
+            <EmptyLine>{t("mealPlanNoRestrictions")}</EmptyLine>
+          )}
           <dl className="divide-y divide-border/60">
-            {mealPlan.intolerances.length === 0 ? (
-              <div className="py-2 text-sm text-muted-foreground">
-                {t("mealPlanNoRestrictions")}
+            {mealPlan.intolerances.map((item) => (
+              <div key={item.id} className="flex items-baseline justify-between gap-4 py-2">
+                <dt className="text-sm text-muted-foreground">{pickText(item.label, language)}</dt>
+                <dd className="text-lg tabular-nums">{item.n}</dd>
               </div>
-            ) : (
-              mealPlan.intolerances.map((item) => (
-                <div key={item.id} className="flex items-baseline justify-between gap-4 py-2">
-                  <dt className="text-sm text-muted-foreground">
-                    {pickText(item.label, language)}
-                  </dt>
-                  <dd className="text-lg tabular-nums">{item.n}</dd>
-                </div>
-              ))
-            )}
+            ))}
             <div className="flex items-baseline justify-between gap-4 py-2">
               <dt className="text-sm text-muted-foreground">{t("mealPlanWithNotes")}</dt>
               <dd className="text-lg tabular-nums">{mealPlan.withNotes}</dd>

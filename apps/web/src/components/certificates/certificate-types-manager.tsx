@@ -141,7 +141,8 @@ export function CertificateTypesManager({
           error={
             catalog.error
               ? {
-                  message: apiErrorText(catalog.error, t, t("couldNotLoadCertificates")),
+                  title: t("couldNotLoadCertificates"),
+                  cause: catalog.error,
                   onRetry: catalog.reload,
                 }
               : undefined

@@ -1,6 +1,5 @@
 "use client";
 
-// H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,6 +7,8 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+// H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
@@ -445,7 +446,7 @@ export default function MyApplicationDetailPage() {
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
         />
-        <ContextualError message={loadError} onRetry={retry} />
+        <LoadFailure title={t("couldNotLoadApplication")} error={loadError} onRetry={retry} />
       </PageLayout>
     ) : (
       <PageState

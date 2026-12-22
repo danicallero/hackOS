@@ -4,8 +4,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { App } from "../../src/app.js";
 import { config } from "../../src/config.js";
 import { pool } from "../../src/db/pool.js";
-import { asUser, buildTestApp, createUser, createUserWithCapabilities } from "../helpers.js";
-import { resetNotificationsState } from "./notif-helpers.js";
+import { asUser, buildTestApp, createUserWithCapabilities } from "../helpers.js";
+import { expectDeniedWithoutCapability, resetNotificationsState } from "./notif-helpers.js";
 
 /** H50: the provider boundary is stubbed via `global.fetch`; no live calls. */
 
@@ -40,22 +40,12 @@ describe("automatic translation availability", () => {
   it("reports unavailable when no provider is configured, guarded by ANNOUNCEMENTS_MANAGE", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.ANNOUNCEMENTS_MANAGE]);
 
-    const anon = await app.inject({
-      method: "GET",
-      url: "/api/announcements/translate-availability",
-    });
-    expect(anon.statusCode).toBe(401);
-
-    const forbidden = await app.inject({
-      method: "GET",
-      url: "/api/announcements/translate-availability",
-      headers: asUser(await createUser()),
-    });
-    expect(forbidden.statusCode).toBe(403);
+    const url = "/api/announcements/translate-availability";
+    await expectDeniedWithoutCapability(app, url);
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/announcements/translate-availability",
+      url,
       headers: asUser(adminId),
     });
     expect(res.statusCode).toBe(200);

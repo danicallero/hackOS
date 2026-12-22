@@ -29,6 +29,23 @@ export async function assignBadge(userId: number, badgeId: string): Promise<void
   await pool.query(`UPDATE users SET badge_id = $1 WHERE id = $2`, [badgeId, userId]);
 }
 
+/** Returns when the replacement was assigned. */
+export async function replaceLostBadge(
+  staffId: number,
+  userId: number,
+  newBadgeId: string,
+): Promise<Date> {
+  const { rotateBadge } = await import("../../src/modules/logistics/accreditation.js");
+  await rotateBadge(staffId, { userId, newBadgeId, reason: "lost" });
+  const { rows } = await pool.query<{ badge_assigned_at: Date }>(
+    `SELECT badge_assigned_at FROM users WHERE id = $1`,
+    [userId],
+  );
+  const assignedAt = rows[0]?.badge_assigned_at;
+  if (!(assignedAt instanceof Date)) throw new Error("Expected a badge assignment timestamp");
+  return assignedAt;
+}
+
 const DEFAULT_INTOLERANCE_LABEL: Readonly<Record<string, string>> = Object.freeze({
   en: "Gluten",
   es: "Gluten",

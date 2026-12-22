@@ -4,10 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
 import { type Translate, useLocale } from "@/lib/i18n";
-import type { RoomView } from "@/lib/queue";
+import type { QueueEntry, RoomView } from "@/lib/queue";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { cn } from "@/lib/utils";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { CountdownHeader } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
@@ -16,11 +15,13 @@ import { TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 
 /** Past this, cards drop under a readable size. */
 export const ROOMS_PER_PAGE = 15;
+/** A notice takes the height of a row of rooms, and portrait fits fewer side by side. */
+const FEWER_ROOMS_PER_PAGE = 10;
+/** The width a room needs for its text, in em of the grid's own font size. */
+const ROOM_WIDTH_EM = 23;
 const PAGE_MS = 15_000;
 const SEAM = "gap-[0.3em]";
 const GROUP_SEAM = "gap-[1em]";
-/** Same column gap as between queues, so columns line up across rows. */
-const ROOM_SEAM = "gap-x-[0.8em] gap-y-[0.8em]";
 
 export interface RoomGroup {
   id: string;
@@ -71,18 +72,36 @@ const MAX_GROUP_COLUMNS = 5;
 
 /** Never fewer columns than the largest shared queue, so it stays on one row. */
 export function roomColumns(roomCount: number, portrait: boolean, largestGroup = 1): number {
-  const byCount = portrait
-    ? roomCount <= 6
-      ? 2
-      : 3
-    : roomCount <= 3
-      ? Math.max(1, roomCount)
-      : roomCount <= 6
-        ? 3
-        : roomCount <= 12
-          ? 4
-          : 5;
-  return portrait ? byCount : Math.max(byCount, Math.min(MAX_GROUP_COLUMNS, largestGroup));
+  if (portrait) return Math.min(roomCount, roomCount <= 8 ? 2 : 3);
+  const byCount = roomCount <= 3 ? roomCount : roomCount <= 6 ? 3 : roomCount <= 8 ? 4 : 5;
+  return Math.max(1, byCount, Math.min(MAX_GROUP_COLUMNS, largestGroup));
+}
+
+/** Lines of rooms a row takes: a queue wider than the page wraps inside its own block. */
+const linesOf = (row: RoomGroup[], columns: number) =>
+  Math.max(...row.map((group) => Math.ceil(group.rooms.length / columns)));
+
+/**
+ * Splits the page into rows, in feed order: the fewest that fit, as even as possible. Each row then
+ * fills the width, so no row ends in a hole.
+ */
+export function balancedRows(groups: RoomGroup[], columns: number): RoomGroup[][] {
+  const best: { cost: number; rows: RoomGroup[][] }[] = [{ cost: 0, rows: [] }];
+  for (let end = 1; end <= groups.length; end += 1) {
+    let choice = { cost: Number.POSITIVE_INFINITY, rows: [] as RoomGroup[][] };
+    let used = 0;
+    for (let start = end - 1; start >= 0; start -= 1) {
+      used += groups[start]?.rooms.length ?? 0;
+      if (used > columns && start < end - 1) break;
+      const before = best[start];
+      if (!before) break;
+      // An extra row always costs more than any unevenness inside the rows.
+      const cost = before.cost + 1000 + Math.max(0, columns - used) ** 2;
+      if (cost < choice.cost) choice = { cost, rows: [...before.rows, groups.slice(start, end)] };
+    }
+    best.push(choice);
+  }
+  return best[groups.length]?.rows ?? [];
 }
 
 /** Never true on first render. */
@@ -103,16 +122,19 @@ function Block({
   tone,
   changeKey,
   className,
+  style,
   children,
 }: {
   tone: TvTone;
   changeKey: string | number | null;
   className?: string;
+  style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
   const flash = useChangeFlash(changeKey);
   return (
     <div
+      style={style}
       className={cn(
         TV_TONE[tone],
         "relative min-w-0 transition-colors duration-(--tv-motion-update) ease-(--tv-ease-in-out)",
@@ -130,45 +152,41 @@ function Block({
   );
 }
 
-/** The rest show as "+n" so the block keeps its height. */
-const DOOR_NAMES = 5;
+const MIN_DOOR_NAMES = 2;
+const MAX_DOOR_NAMES = 4;
+/** Everything in a room but the names at its door, in em. */
+const ROOM_CHROME_EM = 17;
+const DOOR_NAME_EM = 3.25;
 
-function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: Translate }) {
+/** Everyone called to a door is named: a "+1" would leave a team that has to be there unaware. */
+function doorNamesOn(page: RoomGroup[]): number {
+  const called = page.flatMap((group) => group.rooms.map((room) => room.called.length));
+  return Math.min(MAX_DOOR_NAMES, Math.max(MIN_DOOR_NAMES, ...called));
+}
+
+/**
+ * H41: the wall tells teams when to come up, so the door leads. Who presents is already inside and
+ * stays a detail next to the room name.
+ */
+function RoomCell({ room, names, t }: { room: RoomView; names: number; t: Translate }) {
   const paused = Boolean(room.state?.is_paused);
   const inside = room.active;
   const door = room.called;
-  const names = door.slice(0, compact ? 2 : DOOR_NAMES);
+  const nameOf = (entry: QueueEntry) => entry.repo_name ?? t("teamFallback");
   return (
-    <div className="flex min-h-0 min-w-0 flex-col gap-[0.3em]">
+    <div className={cn("flex min-h-0 min-w-0 flex-1 basis-0 flex-col", SEAM)}>
       <Block
         tone={paused ? "ink" : "cream"}
         changeKey={`${paused}-${inside?.id ?? ""}`}
-        className={cn(
-          "flex shrink-0 gap-[0.8em] px-[1.1em]",
-          compact ? "items-baseline py-[0.6em]" : "items-baseline py-[0.9em]",
-        )}
+        className="flex h-[3em] shrink-0 items-center justify-between gap-[1em] px-[1.1em]"
       >
-        <h3
-          className={cn(
-            "font-display shrink-0 font-bold",
-            compact ? "text-[1.5em]" : "text-[2.6em]",
-          )}
-        >
-          {room.room.name}
-        </h3>
+        <h3 className="font-display shrink-0 text-[1.8em] font-bold">{room.room.name}</h3>
         {paused ? (
-          <p className="ml-auto text-[1.1em] font-bold tracking-[0.12em] uppercase">
-            {t("paused")}
-          </p>
+          <p className="text-[1.1em] font-bold tracking-[0.12em] uppercase">{t("paused")}</p>
         ) : (
           inside && (
-            <p
-              className={cn(
-                "font-display min-w-0 flex-1 text-right leading-[1.15] font-bold opacity-80",
-                compact ? "text-[1.25em]" : "text-[2em]",
-              )}
-            >
-              <MarqueeText text={inside.repo_name ?? t("teamFallback")} />
+            <p className="min-w-0 flex-1 text-right text-[1.1em] opacity-70">
+              <MarqueeText text={nameOf(inside)} />
             </p>
           )
         )}
@@ -176,28 +194,19 @@ function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: T
       <Block
         tone="cream"
         changeKey={door.map((entry) => entry.id).join(",")}
-        className={cn(
-          "flex min-h-0 flex-1 flex-col gap-[0.3em] overflow-hidden px-[1.1em] pt-[0.9em] pb-[0.8em]",
-          compact ? "justify-start" : "justify-center",
-        )}
+        className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden px-[1.1em] py-[0.5em]"
       >
         <p className="text-[1.1em] font-bold tracking-[0.12em] uppercase">{t("atTheDoor")}</p>
         {door.length > 0 ? (
-          <ol className={cn("font-display font-bold", compact ? "text-[2em]" : "text-[4.2em]")}>
-            {names.map((entry) => (
+          <ol className="font-display text-[2.7em] font-bold">
+            {door.slice(0, names).map((entry) => (
               <li key={entry.id} className="leading-[1.2]">
-                <MarqueeText text={entry.repo_name ?? t("teamFallback")} />
+                <MarqueeText text={nameOf(entry)} />
               </li>
             ))}
-            {door.length > names.length && <li>+{door.length - names.length}</li>}
           </ol>
         ) : (
-          <p
-            className={cn(
-              "font-display font-bold opacity-60",
-              compact ? "text-[1.6em]" : "text-[3.2em]",
-            )}
-          >
+          <p className="font-display text-[2.7em] leading-[1.2] font-bold opacity-50">
             {t("emptyLabel")}
           </p>
         )}
@@ -209,67 +218,51 @@ function RoomCell({ room, compact, t }: { room: RoomView; compact: boolean; t: T
 function GroupBlock({
   group,
   columns,
-  compact,
+  doorNames,
   t,
 }: {
   group: RoomGroup;
   columns: number;
-  compact: boolean;
+  doorNames: number;
   t: Translate;
 }) {
   const span = Math.min(group.rooms.length, columns);
-  const rows = Math.ceil(group.rooms.length / span);
-  const next = group.rooms[0]?.next ?? [];
+  const lines = Array.from({ length: Math.ceil(group.rooms.length / span) }, (_, index) =>
+    group.rooms.slice(index * span, (index + 1) * span),
+  );
+  const next = group.rooms[0]?.next[0];
   const challenge = group.challenge;
   return (
     <article
       className={cn("flex min-h-0 min-w-0 flex-col bg-(--brand-ink) p-[0.4em]", SEAM)}
-      style={{ gridColumn: `span ${span}`, gridRow: `span ${rows}` }}
+      style={{ gridColumn: `span ${span}` }}
     >
       {challenge && (
-        <div className={cn(TV_TONE.blue, "shrink-0 px-[1.1em] py-[0.6em]")}>
-          <h2
-            className={cn(
-              "font-display leading-[1.15] font-bold",
-              compact ? "text-[1.5em]" : "text-[2em]",
-            )}
-          >
-            <MarqueeText text={challenge.title} />
-          </h2>
-        </div>
+        <h2
+          className={cn(
+            TV_TONE.blue,
+            "font-display shrink-0 px-[0.7em] py-[0.3em] text-[1.6em] leading-[1.15] font-bold",
+          )}
+        >
+          <MarqueeText text={challenge.title} />
+        </h2>
       )}
-      <div
-        className={cn("grid min-h-0 flex-1", ROOM_SEAM)}
-        style={{
-          gridTemplateColumns: `repeat(${span}, minmax(0, 1fr))`,
-          gridAutoRows: "minmax(0, 1fr)",
-        }}
-      >
-        {group.rooms.map((room) => (
-          <RoomCell key={room.room.id} room={room} compact={compact} t={t} />
+      <div className="flex min-h-0 flex-1 flex-col gap-[0.8em]">
+        {lines.map((line) => (
+          <div key={line[0]?.room.id} className="flex min-h-0 flex-1 gap-[0.8em]">
+            {line.map((room) => (
+              <RoomCell key={room.room.id} room={room} names={doorNames} t={t} />
+            ))}
+          </div>
         ))}
       </div>
       {challenge && (
-        <Block
-          tone="ink"
-          changeKey={next[0]?.id ?? null}
-          className="flex shrink-0 px-[1.1em] pt-[0.5em] pb-[0.2em]"
-        >
-          <p
-            className={cn(
-              "flex min-w-0 flex-1 items-baseline gap-[0.5em]",
-              compact ? "text-[1.4em]" : "text-[1.75em]",
-            )}
-          >
-            <span className="shrink-0 font-semibold">{t("nextShort")}:</span>
-            <span className="font-display min-w-0 flex-1 font-bold">
-              <MarqueeText text={next[0]?.repo_name ?? t("emptyLabel")} />
+        <Block tone="ink" changeKey={next?.id ?? null} className="shrink-0 px-[1.1em] py-[0.3em]">
+          <p className="flex items-baseline gap-[0.7em]">
+            <span className="shrink-0 text-[1.4em] font-semibold">{t("nextShort")}</span>
+            <span className="font-display min-w-0 flex-1 text-[1.8em] leading-[1.2] font-bold">
+              <MarqueeText text={next ? (next.repo_name ?? t("teamFallback")) : t("emptyLabel")} />
             </span>
-            {next.length > 1 && (
-              <span className="shrink-0 text-[0.8em] tabular-nums opacity-80">
-                {compact ? `+${next.length - 1}` : t("waitingCountSuffix", { count: next.length })}
-              </span>
-            )}
           </p>
         </Block>
       )}
@@ -306,18 +299,26 @@ export function RoomsView({
 }) {
   const { t } = useLocale();
   const now = useNow(1000);
-  const pages = useMemo(() => paginateGroups(groupRoomsByQueue(rooms)), [rooms]);
-  const pageIndex = pages.length > 1 ? Math.floor(now / PAGE_MS) % pages.length : 0;
-  const page = pages[pageIndex] ?? [];
-  const roomCount = page.reduce((sum, group) => sum + group.rooms.length, 0);
+  const groups = useMemo(() => groupRoomsByQueue(rooms), [rooms]);
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       {({ portrait }) => {
+        const pages = paginateGroups(
+          groups,
+          portrait || announcement ? FEWER_ROOMS_PER_PAGE : ROOMS_PER_PAGE,
+        );
+        const pageIndex = pages.length > 1 ? Math.floor(now / PAGE_MS) % pages.length : 0;
+        const page = pages[pageIndex] ?? [];
+        const roomCount = page.reduce((sum, group) => sum + group.rooms.length, 0);
         const columns = roomColumns(
           roomCount,
           portrait,
           Math.max(...page.map((group) => group.rooms.length)),
         );
+        const rows = balancedRows(page, columns);
+        const lines = rows.reduce((sum, row) => sum + linesOf(row, columns), 0);
+        const doorNames = doorNamesOn(page);
+        const heightEm = ROOM_CHROME_EM + doorNames * DOOR_NAME_EM;
         return (
           <>
             <TvHeader eventName={event.name}>
@@ -325,28 +326,43 @@ export function RoomsView({
             </TvHeader>
             {page.length === 0 ? (
               <div className="flex min-h-0 flex-1 flex-col p-[1.5em]">
-                {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
                 <TvEmpty text={t("judgingRoomsEmptyDesc")} />
               </div>
             ) : (
               <>
-                <div
-                  className={cn("grid min-h-0 flex-1 bg-(--brand-cream) p-[1em]", GROUP_SEAM)}
-                  style={{
-                    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-                    gridAutoRows: "minmax(0, 1fr)",
-                    gridAutoFlow: "dense",
-                  }}
-                >
-                  {page.map((group) => (
-                    <GroupBlock
-                      key={group.id}
-                      group={group}
-                      columns={columns}
-                      compact={roomCount > 6}
-                      t={t}
-                    />
-                  ))}
+                <div className="min-h-0 flex-1 bg-(--brand-cream) [container-type:size]">
+                  {/* One size for the whole page, so blocks side by side stay level. */}
+                  <div
+                    className={cn("flex h-full flex-col p-[1em]", GROUP_SEAM)}
+                    style={{
+                      fontSize: `clamp(0.75em, min(${100 / columns / ROOM_WIDTH_EM}cqw, ${100 / lines / heightEm}cqh), 2.6em)`,
+                    }}
+                  >
+                    {rows.map((row) => {
+                      const rooms = row.reduce((sum, group) => sum + group.rooms.length, 0);
+                      const tracks = Math.min(columns, rooms);
+                      return (
+                        <div
+                          key={row[0]?.id}
+                          className={cn("grid min-h-0 grid-rows-[minmax(0,1fr)]", GROUP_SEAM)}
+                          style={{
+                            flex: `${linesOf(row, columns)} 1 0`,
+                            gridTemplateColumns: `repeat(${tracks}, minmax(0, 1fr))`,
+                          }}
+                        >
+                          {row.map((group) => (
+                            <GroupBlock
+                              key={group.id}
+                              group={group}
+                              columns={columns}
+                              doorNames={doorNames}
+                              t={t}
+                            />
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
                 {pages.length > 1 && (
                   <>
@@ -357,11 +373,6 @@ export function RoomsView({
                     />
                     <PageMarks count={pages.length} current={pageIndex} />
                   </>
-                )}
-                {announcement && (
-                  <div className="shrink-0">
-                    <EmbeddedAnnouncement announcement={announcement} compact />
-                  </div>
                 )}
               </>
             )}

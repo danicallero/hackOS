@@ -63,6 +63,7 @@ export function LibraryTable<T extends { id: number }>({
   search,
   onClearSearch,
   error,
+  errorTitle,
   onRetry,
   emptyTitle,
   onEdit,
@@ -77,6 +78,7 @@ export function LibraryTable<T extends { id: number }>({
   search: string;
   onClearSearch: () => void;
   error: string | null;
+  errorTitle: string;
   onRetry: () => void;
   emptyTitle: string;
   onEdit?: (row: T) => void;
@@ -94,8 +96,8 @@ export function LibraryTable<T extends { id: number }>({
       getRowId={(row) => String(row.id)}
       loading={loading}
       filteredEmpty={{ active: search.trim().length > 0, onClear: onClearSearch }}
-      error={error ? { message: error, onRetry } : undefined}
-      empty={{ title: emptyTitle }}
+      error={error ? { title: errorTitle, cause: error, onRetry } : undefined}
+      empty={{ title: emptyTitle, art: "folder" }}
       rowControl={{
         width: EDITABLE_ROW_ACTIONS_WIDTH,
         cell: (row) => (

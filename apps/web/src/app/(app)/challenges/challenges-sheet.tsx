@@ -5,6 +5,7 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageInstructions } from "@/components/common/page-instructions";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
@@ -165,9 +166,10 @@ export function ChallengesSheet({
       }
       failure={
         loadError ? (
-          <ContextualError
-            message={apiErrorText(loadError, t, t("couldNotLoadChallenges"))}
-            onRetry={transient(loadError) ? () => load() : undefined}
+          <LoadFailure
+            title={t("couldNotLoadChallenges")}
+            error={loadError}
+            onRetry={() => load()}
           />
         ) : undefined
       }
@@ -202,7 +204,7 @@ export function ChallengesSheet({
       companies={companies}
       rows={rows}
       loading={loading}
-      emptyTitle={t("noChallengesYetTitle")}
+      empty={{ title: t("noChallengesYetTitle"), art: "trophy" }}
       writable={writable}
       rowName={(row) => challengeTitle(row, language) || textForDisplay(row.title, language)}
       add={

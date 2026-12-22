@@ -8,10 +8,10 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
@@ -115,8 +115,9 @@ export function PresenceSection({ userId }: { userId: number }) {
   }
   if (error || !timeline) {
     return (
-      <ContextualError
-        message={errorMessage(error, t, t("couldNotLoadPresenceTitle"))}
+      <LoadFailure
+        title={t("couldNotLoadPresenceTitle")}
+        error={error}
         onRetry={() => void load()}
       />
     );

@@ -1,3 +1,4 @@
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { Image } from "expo-image";
 import { getCurrentSessionCookie } from "./api";
 import type { DiaryEntry } from "./diary";
@@ -41,7 +42,7 @@ export interface DirectoryEntry {
 }
 
 export function apiAssetUrl(path: string): string {
-  return `${API_URL.replace(/\/+$/, "")}${path}`;
+  return `${withoutTrailingSlashes(API_URL)}${path}`;
 }
 
 /** A short, stable tag for a session, so cache keys never carry the cookie itself. */

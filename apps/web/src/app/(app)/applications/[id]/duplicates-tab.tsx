@@ -21,7 +21,6 @@ import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { formatEventDate } from "@/lib/datetime";
@@ -228,12 +227,13 @@ export function DuplicatesTab({
           error={
             error && !data
               ? {
-                  message: apiErrorText(error, t, t("duplicateCouldNotLoad")),
+                  title: t("duplicateCouldNotLoad"),
+                  cause: error,
                   onRetry: () => void refetch(),
                 }
               : undefined
           }
-          empty={{ title: t("duplicateNoneTitle"), art: "list" }}
+          empty={{ title: t("duplicateNoneTitle"), art: "done" }}
           pageSize={25}
         />
       </section>
@@ -245,7 +245,7 @@ export function DuplicatesTab({
             columns={caseColumns}
             data={data?.cases ?? []}
             getRowId={(row) => String(row.id)}
-            empty={{ title: t("noResultsLabel") }}
+            empty={{ title: t("noResultsLabel"), art: "search" }}
             rowActions={(row) => {
               if (row.status !== "dismissed" && !(row.status === "pending" && canEdit)) return [];
               const dismissed = row.status === "dismissed";

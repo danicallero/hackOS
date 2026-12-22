@@ -1,3 +1,4 @@
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import QRCode from "qrcode";
 import { config } from "../../config.js";
 
@@ -11,7 +12,7 @@ import { config } from "../../config.js";
  * `STAND-` token), so the link resolves to exactly that tag.
  */
 export function companyTagUrl(code: string): string {
-  return `${config.WEB_URL.replace(/\/+$/, "")}/s/${encodeURIComponent(code)}`;
+  return `${withoutTrailingSlashes(config.WEB_URL)}/s/${encodeURIComponent(code)}`;
 }
 
 const WIDTH = 1000;

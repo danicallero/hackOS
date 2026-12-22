@@ -40,6 +40,10 @@ const assetLabels: Record<WalletArtworkSlot, MessageKey> = {
   googleHero: "walletGoogleHero",
   googleDetail: "walletGoogleDetail",
 };
+const artworkSections: { platform: "apple" | "google"; title: MessageKey; help: MessageKey }[] = [
+  { platform: "apple", title: "walletAppleArtworkTitle", help: "walletArtworkAppleHelp" },
+  { platform: "google", title: "walletGoogleArtworkTitle", help: "walletArtworkHelp" },
+];
 interface Operation {
   id: string;
   total: number;
@@ -183,6 +187,45 @@ function ArtworkSlotEditor({
     </div>
   );
 }
+
+type WalletTextSetting =
+  | "websiteUrl"
+  | "scheduleUrl"
+  | "foregroundColor"
+  | "labelColor"
+  | "androidPackageName"
+  | "androidStoreUrl";
+
+function WalletSettingInputs({
+  idPrefix,
+  fields,
+  settings,
+  onChange,
+  type,
+  required,
+}: {
+  idPrefix: string;
+  fields: readonly (readonly [WalletTextSetting, MessageKey])[];
+  settings: WalletSettings;
+  onChange: (settings: WalletSettings) => void;
+  type?: "color";
+  required?: boolean;
+}) {
+  const { t } = useLocale();
+  return fields.map(([key, label]) => (
+    <div key={key} className="space-y-2">
+      <Label htmlFor={`${idPrefix}-${key}`}>{t(label)}</Label>
+      <Input
+        id={`${idPrefix}-${key}`}
+        type={type}
+        value={settings[key]}
+        onChange={(event) => onChange({ ...settings, [key]: event.target.value })}
+        required={required}
+      />
+    </div>
+  ));
+}
+
 export function WalletRuntimeEditor({
   registerSave,
   onDirtyChange,
@@ -397,22 +440,16 @@ export function WalletRuntimeEditor({
                 />
               </div>
               <div className="grid items-start gap-4 sm:grid-cols-2">
-                {(
-                  [
+                <WalletSettingInputs
+                  idPrefix={id}
+                  fields={[
                     ["websiteUrl", "walletWebsiteUrl"],
                     ["scheduleUrl", "walletScheduleUrl"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key} className="space-y-2">
-                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                    <Input
-                      id={`${id}-${key}`}
-                      value={settings[key]}
-                      onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
-                      required
-                    />
-                  </div>
-                ))}
+                  ]}
+                  settings={settings}
+                  onChange={setSettings}
+                  required
+                />
               </div>
               {(
                 [
@@ -435,22 +472,16 @@ export function WalletRuntimeEditor({
           <PageSection prominent title={t("walletAppleDetailsTitle")}>
             <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
-                {(
-                  [
+                <WalletSettingInputs
+                  idPrefix={id}
+                  fields={[
                     ["foregroundColor", "walletForegroundColor"],
                     ["labelColor", "walletLabelColor"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key} className="space-y-2">
-                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                    <Input
-                      id={`${id}-${key}`}
-                      type="color"
-                      value={settings[key]}
-                      onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
-                    />
-                  </div>
-                ))}
+                  ]}
+                  settings={settings}
+                  onChange={setSettings}
+                  type="color"
+                />
                 <div className="space-y-2">
                   <Label htmlFor={`${id}-store`}>{t("walletAppleAppStore")}</Label>
                   <Input
@@ -490,22 +521,16 @@ export function WalletRuntimeEditor({
           <PageSection prominent title={t("walletGoogleDetailsTitle")}>
             <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
-                {(
-                  [
+                <WalletSettingInputs
+                  idPrefix={id}
+                  fields={[
                     ["androidPackageName", "walletAndroidPackage"],
                     ["androidStoreUrl", "walletAndroidStore"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key} className="space-y-2">
-                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                    <Input
-                      id={`${id}-${key}`}
-                      value={settings[key]}
-                      onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
-                      required
-                    />
-                  </div>
-                ))}
+                  ]}
+                  settings={settings}
+                  onChange={setSettings}
+                  required
+                />
               </div>
               <GooglePassOptions
                 options={options.googleClassOptions}
@@ -554,36 +579,23 @@ export function WalletRuntimeEditor({
         hidden={view !== "artwork"}
         className="space-y-(--page-section-gap)"
       >
-        <PageSection prominent title={t("walletAppleArtworkTitle")}>
-          <p className="pb-3 text-muted-foreground text-sm">{t("walletArtworkAppleHelp")}</p>
-          <div className="space-y-(--page-section-gap)">
-            {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith("apple")).map((slot) => (
-              <ArtworkSlotEditor
-                key={slot}
-                slot={slot}
-                settings={settings}
-                busy={busy}
-                onUpload={upload}
-                onReset={reset}
-              />
-            ))}
-          </div>
-        </PageSection>
-        <PageSection prominent title={t("walletGoogleArtworkTitle")}>
-          <p className="pb-3 text-muted-foreground text-sm">{t("walletArtworkHelp")}</p>
-          <div className="space-y-(--page-section-gap)">
-            {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith("google")).map((slot) => (
-              <ArtworkSlotEditor
-                key={slot}
-                slot={slot}
-                settings={settings}
-                busy={busy}
-                onUpload={upload}
-                onReset={reset}
-              />
-            ))}
-          </div>
-        </PageSection>
+        {artworkSections.map(({ platform, title, help }) => (
+          <PageSection key={platform} prominent title={t(title)}>
+            <p className="pb-3 text-muted-foreground text-sm">{t(help)}</p>
+            <div className="space-y-(--page-section-gap)">
+              {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith(platform)).map((slot) => (
+                <ArtworkSlotEditor
+                  key={slot}
+                  slot={slot}
+                  settings={settings}
+                  busy={busy}
+                  onUpload={upload}
+                  onReset={reset}
+                />
+              ))}
+            </div>
+          </PageSection>
+        ))}
       </TabsContent>
       <TabsContent value="delivery" forceMount hidden={view !== "delivery"}>
         <PageSection prominent title={t("walletDeliveryTitle")}>

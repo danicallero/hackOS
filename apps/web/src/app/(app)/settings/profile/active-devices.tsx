@@ -6,9 +6,9 @@ import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
 import { SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { ContextualError } from "@/components/common/contextual-error";
 import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageRow, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -128,8 +128,8 @@ export function ActiveDevices() {
 
   if (loadError)
     return (
-      <ContextualError
-        message={t("couldNotLoadDevicesBecause", { reason: failureReason(loadError, t) })}
+      <LoadFailure
+        title={t("couldNotLoadDevicesBecause", { reason: failureReason(loadError, t) })}
         onRetry={canRetry(loadError) ? reload : undefined}
       />
     );

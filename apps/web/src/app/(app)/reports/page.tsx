@@ -8,9 +8,9 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { Property, PropertyList } from "@/components/common/property-list";
@@ -140,13 +140,15 @@ export default function ReportsPage() {
     }
   }
 
-  const loadError = reports.error ? apiErrorText(reports.error, t, t("couldNotLoadReports")) : null;
-
   return (
     <PageLayout width="workspace">
       <PageHeader title={t("contentReports")} />
-      {loadError ? (
-        <ContextualError message={loadError} onRetry={reports.reload} />
+      {reports.error ? (
+        <LoadFailure
+          title={t("couldNotLoadReports")}
+          error={reports.error}
+          onRetry={reports.reload}
+        />
       ) : reports.loading && !reports.data ? (
         <SkeletonRegion>
           <SkeletonToolbar filters={0} />
@@ -203,7 +205,7 @@ export default function ReportsPage() {
                 }
               />
             ) : (
-              <EmptyState art="list" title={t("noReportsTitle")} />
+              <EmptyState art="done" title={t("noReportsTitle")} />
             )
           }
           renderItem={(r) => (

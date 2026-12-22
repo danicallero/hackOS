@@ -315,9 +315,7 @@ export default function QueueDetailPage() {
             />
           )}
           {queue.entries.length === 0 ? (
-            <div className="py-5">
-              <EmptyState art="list" title={t("queueEmpty")} />
-            </div>
+            <EmptyState art="people" title={t("queueEmpty")} />
           ) : filteredEntries.length === 0 ? (
             <EmptyState
               art="search"

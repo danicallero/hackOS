@@ -44,7 +44,7 @@ export default function QueueOperationsPage() {
     isSponsorRep: Boolean(me?.isSponsorRep),
   });
   // A queue no room serves is only reachable from the queues view.
-  const { tab: requestedTab, hrefFor } = useUrlTab({
+  const { tab: requestedTab, navItem } = useUrlTab({
     values: canAdmin
       ? (["rooms", "queues", "configuration"] as const)
       : (["rooms", "queues"] as const),
@@ -186,16 +186,10 @@ export default function QueueOperationsPage() {
             <UnderlineNav
               label={t("queueOperations")}
               items={[
-                { value: "rooms" as const, label: t("allRoomsOverview") },
-                { value: "queues" as const, label: t("judgingQueues") },
-                ...(canAdmin
-                  ? [{ value: "configuration" as const, label: t("roomConfigurationTitle") }]
-                  : []),
-              ].map(({ value, label }) => ({
-                href: hrefFor(value),
-                label,
-                current: tab === value,
-              }))}
+                navItem("rooms", t("allRoomsOverview")),
+                navItem("queues", t("judgingQueues")),
+                ...(canAdmin ? [navItem("configuration", t("roomConfigurationTitle"))] : []),
+              ]}
             />
           )
         }

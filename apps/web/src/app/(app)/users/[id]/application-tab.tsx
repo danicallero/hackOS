@@ -5,12 +5,13 @@
 import { useState } from "react";
 import { ReviewModal } from "@/components/applications/review-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { ApiError, api, isTransientError } from "@/lib/api";
+import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusLabel, applicationStatusTone } from "@/lib/application-workflow";
 import {
@@ -134,22 +135,15 @@ export function ApplicationTab({ userId }: { userId: number }) {
   }
   if (state === "error" || !rows) {
     return (
-      <EmptyState
-        art="warning"
+      <LoadFailure
         title={t("couldNotLoadApplicationsTitle")}
-        description={apiErrorText(applications.error, t, t("applicationsUnavailable"))}
-        action={
-          isTransientError(applications.error) ? (
-            <Button type="button" variant="outline" onClick={applications.reload}>
-              {t("retry")}
-            </Button>
-          ) : undefined
-        }
+        error={applications.error}
+        onRetry={applications.reload}
       />
     );
   }
   if (rows.length === 0) {
-    return <EmptyState art="list" title={t("noApplicationsYet")} />;
+    return <EmptyState art="document" title={t("noApplicationsYet")} />;
   }
   return (
     <PageSection prominent title={t("applications")}>

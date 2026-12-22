@@ -34,6 +34,7 @@ test("keeps mobile shell notifications and page heading visible together", async
 
 // H55. React holds a page's effects, and so its requests, until a view transition finishes.
 test("a navigation loads its data even if a view transition never finishes", async ({ page }) => {
+  test.skip(test.info().project.name === "mobile-chromium", "The sidebar is closed on phones");
   await page.addInitScript(() => {
     const never = new Promise<never>(() => {});
     Object.assign(document, {

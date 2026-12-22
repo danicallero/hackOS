@@ -4,15 +4,12 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { QrCode, SkeletonQrCode } from "@/components/common/qr-code";
 import { SkeletonRegion, SkeletonSection } from "@/components/common/skeletons";
-import { Button } from "@/components/ui/button";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { isTransientError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
@@ -53,26 +50,27 @@ export function QrTab({ user }: { user: UserDetail }) {
 
   if (error) {
     return (
-      <EmptyState
-        art="warning"
-        title={t("couldNotLoadQrCodes")}
-        description={apiErrorText(error, t, t("couldNotLoadQrPayloads"))}
-        action={
-          isTransientError(error) ? (
-            <Button type="button" variant="outline" onClick={reload}>
-              {t("retry")}
-            </Button>
-          ) : undefined
-        }
-      />
+      <PageSection prominent title={t("ticketAndBadgeQr")}>
+        <LoadFailure title={t("couldNotLoadQrCodes")} error={error} onRetry={reload} />
+      </PageSection>
     );
   }
 
   return (
     <PageSection prominent title={t("ticketAndBadgeQr")}>
-      <div className="grid max-w-3xl gap-(--page-section-gap) sm:grid-cols-2 sm:items-start">
-        <QrCode variant="plain" value={payload?.ticketToken} label={t("entranceTicket")} />
-        <QrCode variant="plain" value={payload?.badgeId} label={t("currentBadge")} />
+      <div className="grid max-w-3xl gap-(--page-section-gap) sm:grid-cols-2">
+        <QrCode
+          variant="plain"
+          value={payload?.ticketToken}
+          label={t("entranceTicket")}
+          emptyArt="ticket"
+        />
+        <QrCode
+          variant="plain"
+          value={payload?.badgeId}
+          label={t("currentBadge")}
+          emptyArt="scanNfc"
+        />
       </div>
     </PageSection>
   );

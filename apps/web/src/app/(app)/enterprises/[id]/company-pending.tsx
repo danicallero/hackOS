@@ -13,7 +13,7 @@ export function PendingSections({ items }: { items: PendingItem[] }) {
   return (
     <PageSection prominent title={t("pendingTitle")}>
       {rows.length === 0 ? (
-        <EmptyState inline title={t("onboardingNothingToDo")} />
+        <EmptyState inline art="done" title={t("onboardingNothingToDo")} />
       ) : (
         <RowList>
           {rows.map((item) => {

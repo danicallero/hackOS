@@ -5,9 +5,9 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { IconButton } from "@/components/common/icon-button";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -282,7 +282,11 @@ export default function TvControlPage() {
             >
               <div className="pt-3">
                 {loadError && !current ? (
-                  <ContextualError message={loadError} onRetry={() => void load()} />
+                  <LoadFailure
+                    title={t("couldNotLoadTvMode")}
+                    error={loadError}
+                    onRetry={() => void load()}
+                  />
                 ) : (
                   <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
                     <iframe

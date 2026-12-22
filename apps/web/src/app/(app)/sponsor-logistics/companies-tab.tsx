@@ -8,19 +8,18 @@ import { useMemo, useState } from "react";
 import { CreateEnterpriseModal } from "@/app/(app)/enterprises/create-enterprise-modal";
 import { type Enterprise, websiteLabel } from "@/app/(app)/enterprises/shared";
 import { CompanyMark } from "@/components/common/company-mark";
-import { ContextualError } from "@/components/common/contextual-error";
 import { DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useMyEnterprises } from "@/hooks/use-my-enterprises";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { normalizeSearchText } from "@/lib/search-text";
@@ -105,7 +104,7 @@ export default function CompaniesTab() {
     );
   }
 
-  const errorIsTransient =
+  const _errorIsTransient =
     !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 
   return (
@@ -114,14 +113,15 @@ export default function CompaniesTab() {
       {!data && !error ? (
         <SkeletonRows rows={3} meta />
       ) : error && !data ? (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadEnterprises"))}
-          onRetry={errorIsTransient ? () => void refetch() : undefined}
+        <LoadFailure
+          title={t("couldNotLoadEnterprises")}
+          error={error}
+          onRetry={() => void refetch()}
         />
       ) : companies.length === 0 ? (
         <EmptyState
           art="shop"
-          title={canManage ? t("noEnterprisesYetTitle") : t("noEnterpriseAssigned")}
+          title={canManage ? t("noEnterprisesYetTitle") : t("notInAnyEnterprise")}
           description={canManage ? t("createFirstSponsorEnterprise") : undefined}
         />
       ) : (

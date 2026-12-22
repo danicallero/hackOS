@@ -1,15 +1,9 @@
 import "./env.js";
 import { createHash } from "node:crypto";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 
 function hashRequest(body: unknown): string {
@@ -27,25 +21,13 @@ function hashRequest(body: unknown): string {
 
 /** H22, H25, H26: an execution that never completes must not 409 forever. */
 
+const getApp = useTestApp();
 let app: App;
 let staff: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 describe("idempotencyGuard staleness reclaim", () => {

@@ -1,7 +1,6 @@
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
 /** Retry is offered only where it can help. */
@@ -21,11 +20,6 @@ export function PendingList({
         <SkeletonRows rows={5} compact />
       </SkeletonRegion>
     );
-  const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
-  return (
-    <ContextualError
-      message={apiErrorText(error, t, t(fallback))}
-      onRetry={transient ? () => onRetry() : undefined}
-    />
-  );
+  const _transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
+  return <LoadFailure title={t(fallback)} error={error} onRetry={() => onRetry()} />;
 }

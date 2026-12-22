@@ -133,7 +133,7 @@ export default async function GalleryPage({
       )}
       {result.items.length === 0 && (
         <EmptyState
-          art={filtered ? "search" : "shop"}
+          art={filtered ? "search" : "folder"}
           title={filtered ? copy.noMatchesTitle : copy.noProjectsYet}
         />
       )}

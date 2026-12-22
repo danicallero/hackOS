@@ -605,7 +605,9 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           pageSize={25}
           loading={loading}
           error={
-            loadError && !hasLoaded.current ? { message: loadError, onRetry: load } : undefined
+            loadError && !hasLoaded.current
+              ? { title: t("standsCouldNotLoad"), cause: loadError, onRetry: load }
+              : undefined
           }
           empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
           filteredEmpty={{ active: hasFilters, onClear: clearFilters }}

@@ -188,7 +188,7 @@ function PersonProfileHeader({
   return (
     <header className="space-y-(--page-section-gap)">
       <PageTitle title={entry.displayName} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 max-md:pl-(--shell-trigger-room)">
         {context}
         {actions}
       </div>

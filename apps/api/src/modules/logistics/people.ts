@@ -128,12 +128,12 @@ export interface RosterEntry {
  */
 export async function listPeople(
   actorId: number | undefined,
-  opts: { q?: string; page: OptionalPage } = { page: UNPAGED },
+  { q, page = UNPAGED }: { q?: string; page?: OptionalPage } = {},
 ): Promise<{ items: RosterEntry[]; total?: number }> {
   const fixtureFilter = await fixtureReadFilter(pool, actorId, "u");
   const params: unknown[] = [];
   let search = "";
-  const needle = opts.q?.trim();
+  const needle = q?.trim();
   if (needle) {
     params.push(likeContains(needle), likeTokens(needle));
     search = `
@@ -144,7 +144,7 @@ export async function listPeople(
   }
   const where = `WHERE u.account_state = 'active' AND u.anonymized_at IS NULL${fixtureFilter}${search}`;
   const countParams = [...params];
-  const paging = pageClause(opts.page, params);
+  const paging = pageClause(page, params);
   const [{ rows }, totalResult] = await Promise.all([
     pool.query(
       `SELECT u.id, u.name, u.surname, u.email,
@@ -173,7 +173,7 @@ export async function listPeople(
       ${paging}`,
       params,
     ),
-    opts.page.limit === undefined
+    page.limit === undefined
       ? null
       : pool.query(`SELECT count(*)::int AS total FROM users u ${where}`, countParams),
   ]);

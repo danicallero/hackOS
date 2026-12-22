@@ -1,8 +1,7 @@
+import "./activities-pane-mocks";
 import { act, fireEvent, screen } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
 
 const mockPush = jest.fn();
-const mockListActivities = jest.fn();
 
 jest.mock("expo-router", () => ({
   useFocusEffect: () => {},
@@ -10,36 +9,9 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({ push: mockPush }),
   useScrollToTop: () => {},
 }));
-jest.mock("@expo/ui/community/menu", () => ({
-  MenuView: ({ children }: { children: unknown }) => {
-    const ReactLib = require("react");
-    return ReactLib.createElement(ReactLib.Fragment, null, children);
-  },
-}));
 jest.mock("@/components/glass-view", () => ({
   GlassView: ({ children }: { children: unknown }) => children,
   isRealLiquidGlassAvailable: () => false,
-}));
-jest.mock("@/theme/colors", () => ({
-  colors: new Proxy(
-    {},
-    { get: (_target, key) => (key === "transparent" ? "transparent" : "#808080") },
-  ),
-}));
-jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
-jest.mock("@/lib/fold-region", () => ({ useBookCrease: () => null }));
-jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
-jest.mock("@/lib/scanner-db", () => ({ listScannerActivities: () => mockListActivities() }));
-jest.mock("@/lib/use-scanner", () => ({
-  useScannerSync: () => ({
-    autoRetryPaused: false,
-    error: null,
-    lastSync: null,
-    serverSnapshot: null,
-    sync: jest.fn().mockResolvedValue(undefined),
-    syncing: false,
-  }),
-  isSyncConflict: () => false,
 }));
 // The embedded scanner is covered by activity-scanner.test; here it only proves which activity
 // the pane holds and that it is the same instance across a resize.
@@ -64,27 +36,13 @@ jest.mock("@/components/activity-scanner-screen", () => {
 });
 
 import { ActivitiesScreen } from "@/components/activities-screen";
-import type { ScannerActivity } from "@/lib/scanner-types";
+import { setWindow } from "./activities-pane-mocks";
 import { renderMobile } from "./render";
-
-const base = { primaryLanguage: "es", nameI18n: {}, descriptionI18n: {}, startsAt: null } as const;
-const ACTIVITIES: ScannerActivity[] = [
-  { id: 1, name: "Cena Sábado", category: "meal", requiresScan: true, ...base },
-  { id: 2, name: "Charla Grafana", category: "talk", requiresScan: true, ...base },
-];
-
-function setWindow(width: number, height: number) {
-  const metrics = { width, height, scale: 2, fontScale: 1 };
-  Dimensions.set({ window: metrics, screen: metrics });
-}
 
 beforeEach(() => {
   mockPush.mockClear();
   mockScannerMounts = 0;
-  mockListActivities.mockResolvedValue(ACTIVITIES);
-  setWindow(1180, 820);
 });
-afterEach(() => setWindow(390, 844));
 
 describe("activities list and scanner pane (H22, H55)", () => {
   it("shows the list with an empty scanner pane in a wide window", async () => {

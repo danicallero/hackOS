@@ -91,8 +91,8 @@ export function RoomsTable({
       onRowClick={(room) => onOpenEdit(room.id)}
       hideConstantColumns
       loading={loading}
-      error={error ? { message: error, onRetry } : undefined}
-      empty={{ title: emptyTitle, action: emptyAction }}
+      error={error ? { title: t("couldNotLoadQueueSetup"), cause: error, onRetry } : undefined}
+      empty={{ title: emptyTitle, art: "list", action: emptyAction }}
       rowName={(room) => room.name}
       rowActions={(room) => [deleteAction(room)]}
       renderMobileRow={(room) => (

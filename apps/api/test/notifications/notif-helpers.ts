@@ -1,5 +1,7 @@
+import { expect } from "vitest";
+import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import { truncateAll } from "../helpers.js";
+import { asUser, createUser, truncateAll } from "../helpers.js";
 
 /** H50-H53 */
 
@@ -43,4 +45,10 @@ export async function setUserLanguage(userId: number, language: string): Promise
 
 export async function makeDueNow(id: number): Promise<void> {
   await pool.query(`UPDATE notification_outbox SET next_attempt_at = now() WHERE id = $1`, [id]);
+}
+
+export async function expectDeniedWithoutCapability(app: App, url: string): Promise<void> {
+  expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
+  const forbidden = await app.inject({ method: "GET", url, headers: asUser(await createUser()) });
+  expect(forbidden.statusCode).toBe(403);
 }

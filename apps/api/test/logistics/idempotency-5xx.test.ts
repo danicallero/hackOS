@@ -1,41 +1,23 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 
 /** H22, H25, H26, #534: a replayed 500 would jam the offline scan forever. */
 
+const getApp = useTestApp();
 let app: App;
 let staff: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
-  app ??= await buildTestApp();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function failNextTicketLookup() {
@@ -51,22 +33,30 @@ async function failNextTicketLookup() {
   }) as typeof pool.query);
 }
 
+async function checkInHittingTransientFailure(key: string, badgeId: string) {
+  const uid = await createUser();
+  const ticketToken = await issueTicket(uid);
+  const headers = { ...asUser(staff), "idempotency-key": key };
+  const payload = { ticketToken, badgeId };
+
+  const spy = await failNextTicketLookup();
+  const failed = await app.inject({
+    method: "POST",
+    url: "/api/accreditation/check-in",
+    headers,
+    payload,
+  });
+  expect(failed.statusCode).toBe(500);
+  spy.mockRestore();
+  return { uid, headers, payload };
+}
+
 describe("idempotencyGuard 5xx handling", () => {
   it("does not replay a transient 500; the same key/body retries and succeeds", async () => {
-    const uid = await createUser();
-    const token = await issueTicket(uid);
-    const headers = { ...asUser(staff), "idempotency-key": "transient-500" };
-    const payload = { ticketToken: token, badgeId: "B-500" };
-
-    const spy = await failNextTicketLookup();
-    const failed = await app.inject({
-      method: "POST",
-      url: "/api/accreditation/check-in",
-      headers,
-      payload,
-    });
-    expect(failed.statusCode).toBe(500);
-    spy.mockRestore();
+    const { uid, headers, payload } = await checkInHittingTransientFailure(
+      "transient-500",
+      "B-500",
+    );
 
     const { pool } = await import("../../src/db/pool.js");
     const scope = `POST /api/accreditation/check-in u:${staff}`;
@@ -108,20 +98,10 @@ describe("idempotencyGuard 5xx handling", () => {
   });
 
   it("lets a concurrent retry win after a transient failure releases the key", async () => {
-    const uid = await createUser();
-    const token = await issueTicket(uid);
-    const headers = { ...asUser(staff), "idempotency-key": "transient-500-concurrent" };
-    const payload = { ticketToken: token, badgeId: "B-500-C" };
-
-    const spy = await failNextTicketLookup();
-    const failed = await app.inject({
-      method: "POST",
-      url: "/api/accreditation/check-in",
-      headers,
-      payload,
-    });
-    expect(failed.statusCode).toBe(500);
-    spy.mockRestore();
+    const { uid, headers, payload } = await checkInHittingTransientFailure(
+      "transient-500-concurrent",
+      "B-500-C",
+    );
 
     const [a, b] = await Promise.all([
       app.inject({ method: "POST", url: "/api/accreditation/check-in", headers, payload }),

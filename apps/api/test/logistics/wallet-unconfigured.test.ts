@@ -1,7 +1,7 @@
 import "./env.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
+import { asUser, createUser, useTestApp } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 
 /**
@@ -9,46 +9,24 @@ import { issueTicket } from "./fixtures.js";
  * separate file can exercise the unconfigured path.
  */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 describe("H28 wallet providers unconfigured", () => {
-  it("returns 503 for Apple Wallet instead of an invalid/empty signature", async () => {
+  it.each([
+    ["Apple Wallet instead of an invalid/empty signature", "apple/ticket.pkpass"],
+    ["Google Wallet", "google/ticket"],
+  ])("returns 503 for %s", async (_provider, path) => {
     const uid = await createUser();
-    await issueTicket(uid, "ticket-unconfigured-apple");
+    await issueTicket(uid, "ticket-unconfigured");
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/me/wallet/apple/ticket.pkpass",
-      headers: asUser(uid),
-    });
-    expect(res.statusCode).toBe(503);
-    expect(res.json().error.code).toBe("service_unavailable");
-  });
-
-  it("returns 503 for Google Wallet", async () => {
-    const uid = await createUser();
-    await issueTicket(uid, "ticket-unconfigured-google");
-
-    const res = await app.inject({
-      method: "GET",
-      url: "/api/me/wallet/google/ticket",
+      url: `/api/me/wallet/${path}`,
       headers: asUser(uid),
     });
     expect(res.statusCode).toBe(503);

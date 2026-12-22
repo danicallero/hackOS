@@ -205,3 +205,28 @@ export function errorDetailsValues(details: unknown): Record<string, string> {
 export function errorReasonCopyKey(reason: string): string {
   return `apiError_${reason.toLowerCase()}`;
 }
+
+type StatusCopyKey =
+  | "apiErrorSessionExpired"
+  | "apiErrorForbidden"
+  | "apiErrorRateLimited"
+  | "apiErrorServer";
+
+/**
+ * The key in `copy`, the `common` namespace, of a failed API answer: its reason wins over its
+ * status (#1013).
+ */
+export function apiErrorCopyKey<Copy extends Record<StatusCopyKey, string>>(
+  status: number,
+  reason: string | null,
+  copy: Copy,
+): keyof Copy | null {
+  if (reason) {
+    const key = errorReasonCopyKey(reason);
+    if (key in copy) return key as keyof Copy;
+  }
+  if (status === 401) return "apiErrorSessionExpired";
+  if (status === 403) return "apiErrorForbidden";
+  if (status === 429) return "apiErrorRateLimited";
+  return status >= 500 ? "apiErrorServer" : null;
+}

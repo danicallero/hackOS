@@ -1,8 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
+import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   createChallenge,
@@ -15,27 +15,15 @@ import {
 
 /** plan/07 §2: parallel operators produce exactly one winner and explicit 409s. */
 
+const getApp = useTestApp();
 let app: App;
 let operatorId: number;
 let judgeId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   operatorId = await createUserWithCapabilities([CAPABILITIES.QUEUE_OPERATE]);
   judgeId = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function setup(maxInWaitingArea = 1) {
@@ -43,6 +31,31 @@ async function setup(maxInWaitingArea = 1) {
   const roomId = await createRoom({ maxInWaitingArea });
   await assignChallengeToRoom(roomId, challengeId);
   return { challengeId, roomId };
+}
+
+/** One room per repo, racing to call it. */
+async function expectOneCallAcrossRooms(repoA: number, repoB: number): Promise<void> {
+  const sides: { roomId: number; entryId: number }[] = [];
+  for (const repoId of [repoA, repoB]) {
+    const { challengeId, roomId } = await setup();
+    sides.push({ roomId, entryId: await enqueueRepo(challengeId, repoId, 1) });
+  }
+
+  const responses = await Promise.all(
+    sides.map(({ roomId }) =>
+      app.inject({
+        method: "POST",
+        url: `/api/queue/rooms/${roomId}/call-next`,
+        headers: asUser(operatorId),
+        payload: {},
+      }),
+    ),
+  );
+  expect(responses.map((response) => response.statusCode)).toEqual([200, 200]);
+  expect(responses.filter((response) => response.json().called)).toHaveLength(1);
+
+  const entries = await Promise.all(sides.map(({ entryId }) => getEntry(entryId)));
+  expect(entries.map((entry) => entry.status).sort()).toEqual(["called", "waiting"]);
 }
 
 describe("concurrent transitions: exactly one winner", () => {
@@ -174,86 +187,22 @@ describe("concurrent transitions: exactly one winner", () => {
   });
 
   it("H30 under parallelism: two rooms racing for teams that share a member -> only one gets called", async () => {
-    const ch1 = await createChallenge();
-    const ch2 = await createChallenge();
-    const room1 = await createRoom({ maxInWaitingArea: 1 });
-    const room2 = await createRoom({ maxInWaitingArea: 1 });
-    await assignChallengeToRoom(room1, ch1);
-    await assignChallengeToRoom(room2, ch2);
-
     const { createUser } = await import("../helpers.js");
     const shared = await createUser();
     const { repoId: rA } = await createRepoWithTeam([shared]);
     const { repoId: rB } = await createRepoWithTeam([shared]);
-    const eA = await enqueueRepo(ch1, rA, 1);
-    const eB = await enqueueRepo(ch2, rB, 1);
-
-    const [a, b] = await Promise.all([
-      app.inject({
-        method: "POST",
-        url: `/api/queue/rooms/${room1}/call-next`,
-        headers: asUser(operatorId),
-        payload: {},
-      }),
-      app.inject({
-        method: "POST",
-        url: `/api/queue/rooms/${room2}/call-next`,
-        headers: asUser(operatorId),
-        payload: {},
-      }),
-    ]);
-
-    expect(a.statusCode).toBe(200);
-    expect(b.statusCode).toBe(200);
-    const calledCount = [a.json().called, b.json().called].filter(Boolean).length;
-    expect(calledCount).toBe(1);
-
-    const statusA = (await getEntry(eA)).status;
-    const statusB = (await getEntry(eB)).status;
-    expect([statusA, statusB].sort()).toEqual(["called", "waiting"]);
+    await expectOneCallAcrossRooms(rA, rB);
   });
 
   it("H30 backstop: same repo entered in two challenges with NO resolvable members -> only one gets called", async () => {
     // H30, GH-525: a repo with no resolvable members must still be called only once.
-    const ch1 = await createChallenge();
-    const ch2 = await createChallenge();
-    const room1 = await createRoom({ maxInWaitingArea: 1 });
-    const room2 = await createRoom({ maxInWaitingArea: 1 });
-    await assignChallengeToRoom(room1, ch1);
-    await assignChallengeToRoom(room2, ch2);
-
     const { pool } = await import("../../src/db/pool.js");
     const { rows } = await pool.query(`INSERT INTO repos (name) VALUES ($1) RETURNING id`, [
       `repo-no-members-${crypto.randomUUID().slice(0, 8)}`,
     ]);
     const repoId = rows[0].id;
 
-    const eA = await enqueueRepo(ch1, repoId, 1);
-    const eB = await enqueueRepo(ch2, repoId, 1);
-
-    const [a, b] = await Promise.all([
-      app.inject({
-        method: "POST",
-        url: `/api/queue/rooms/${room1}/call-next`,
-        headers: asUser(operatorId),
-        payload: {},
-      }),
-      app.inject({
-        method: "POST",
-        url: `/api/queue/rooms/${room2}/call-next`,
-        headers: asUser(operatorId),
-        payload: {},
-      }),
-    ]);
-
-    expect(a.statusCode).toBe(200);
-    expect(b.statusCode).toBe(200);
-    const calledCount = [a.json().called, b.json().called].filter(Boolean).length;
-    expect(calledCount).toBe(1);
-
-    const statusA = (await getEntry(eA)).status;
-    const statusB = (await getEntry(eB)).status;
-    expect([statusA, statusB].sort()).toEqual(["called", "waiting"]);
+    await expectOneCallAcrossRooms(repoId, repoId);
 
     const { rows: activeRows } = await pool.query(
       `SELECT count(*)::int AS n FROM queue_entries WHERE repo_id = $1 AND status IN ('called','in_room','presenting')`,
