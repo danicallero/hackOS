@@ -10,13 +10,20 @@ import { EventPhaseDisplay, EventTimer, useEventPhase } from "@/components/publi
 import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
-import { type LiveScreenConfig, resolveTimer, type TvVenueConfig, upcomingWindow } from "@/lib/tv";
+import {
+  type LiveScreenConfig,
+  resolveTimer,
+  SCHEDULE_ROW_MAX_EM,
+  SCHEDULE_ROW_MIN_EM,
+  scheduleRows,
+  type TvVenueConfig,
+  upcomingWindow,
+} from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { ConnectionsCanvas, useTvConnections } from "./connections-view";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
-import { SponsorMark } from "./sponsor-mark";
+import { SponsorInkMark } from "./sponsor-mark";
 import {
   KpiTile,
   ProjectRanking,
@@ -28,17 +35,11 @@ import {
   useTvGithub,
   useTvPulse,
 } from "./tv-blocks";
-import { TvHeader, TvScreen } from "./tv-screen";
+import { TvHeader, TvHeaderCountdown, TvScreen } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
 
-export { EmbeddedAnnouncement };
-
 /** H42 */
-
-/** Below the floor rows crowd; above the ceiling a portrait screen spreads them into islands. */
-const SCHEDULE_ROW_MIN_EM = 3.6;
-const SCHEDULE_ROW_MAX_EM = 5.5;
 
 const SCHEDULE_TICK_MS = 20_000;
 
@@ -48,6 +49,7 @@ export function ScheduleBlock({
   timezone,
   grow,
   large = false,
+  fill = false,
   showHeading = true,
 }: {
   schedule: PublicScheduleItem[];
@@ -56,6 +58,8 @@ export function ScheduleBlock({
   grow: boolean;
   /** Read from further away than the live column. */
   large?: boolean;
+  /** Adds rows past `visible` while there is room for them. */
+  fill?: boolean;
   /** The top bar already names a dedicated schedule screen. */
   showHeading?: boolean;
 }) {
@@ -65,24 +69,26 @@ export function ScheduleBlock({
   // Equal computed row heights fill the block and keep the scroll offset exact without measuring
   // rows.
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [rowHeight, setRowHeight] = useState(0);
+  const [layout, setLayout] = useState({ rows: visible, rowHeight: 0 });
   useLayoutEffect(() => {
     const element = viewportRef.current;
     if (!element) return;
     const measure = () => {
       const em = Number.parseFloat(getComputedStyle(element).fontSize) || 16;
-      const fair = element.clientHeight / Math.max(1, visible);
-      setRowHeight(Math.min(SCHEDULE_ROW_MAX_EM * em, Math.max(SCHEDULE_ROW_MIN_EM * em, fair)));
+      const next = scheduleRows(element.clientHeight / em, visible, fill);
+      setLayout({ rows: next.rows, rowHeight: next.rowEm * em });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [visible]);
+  }, [visible, fill]);
+  const { rows, rowHeight } = layout;
 
   const { ordered, startIndex, firstUpcomingIndex } = useMemo(
-    () => upcomingWindow(schedule, now, visible),
-    [schedule, now, visible],
+    // Extra rows only add what comes later, never pull finished activities back in.
+    () => upcomingWindow(schedule, now, Math.min(rows, visible)),
+    [schedule, now, rows, visible],
   );
 
   const timeFormat = useMemo(
@@ -111,69 +117,76 @@ export function ScheduleBlock({
           className={cn("min-h-0 overflow-hidden", grow && "flex-1")}
           style={grow ? undefined : { height: `${visible * SCHEDULE_ROW_MAX_EM}em` }}
         >
-          {/* Nobody can scroll a TV, so it scrolls itself to what has not finished. */}
-          <ol
-            className="transition-transform duration-(--motion-base) ease-(--ease-out)"
-            style={{ transform: `translateY(-${startIndex * rowHeight}px)` }}
+          <div
+            className="overflow-hidden"
+            style={rowHeight ? { height: rows * rowHeight } : undefined}
           >
-            {ordered.map((item, index) => {
-              const done = firstUpcomingIndex === -1 || index < firstUpcomingIndex;
-              const isNext = index === firstUpcomingIndex;
-              const startsAt = new Date(item.startsAt);
-              const day = dayFormat.format(startsAt);
-              return (
-                <li
-                  key={item.id}
-                  style={{ height: rowHeight || `${SCHEDULE_ROW_MIN_EM}em` }}
-                  className={cn(
-                    "border-(--brand-ink)/15 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[0.9em] border-b pr-[0.4em] pl-[0.9em] transition-opacity duration-(--motion-base)",
-                    isNext && "shadow-[inset_0.4em_0_0_var(--brand-red)]",
-                    done && "opacity-30",
-                  )}
-                >
-                  <time
-                    dateTime={item.startsAt}
+            {/* Nobody can scroll a TV, so it scrolls itself to what has not finished. */}
+            <ol
+              className="transition-transform duration-(--motion-base) ease-(--ease-out)"
+              style={{ transform: `translateY(-${startIndex * rowHeight}px)` }}
+            >
+              {ordered.map((item, index) => {
+                const done = firstUpcomingIndex === -1 || index < firstUpcomingIndex;
+                const isNext = index === firstUpcomingIndex;
+                const startsAt = new Date(item.startsAt);
+                const day = dayFormat.format(startsAt);
+                return (
+                  <li
+                    key={item.id}
+                    style={{ height: rowHeight || `${SCHEDULE_ROW_MIN_EM}em` }}
                     className={cn(
-                      "flex flex-col items-start leading-none whitespace-nowrap tabular-nums",
-                      large ? "w-[5em]" : "w-[4.2em]",
+                      "border-(--brand-ink)/15 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[0.9em] border-b pr-[0.4em] pl-[0.9em] transition-opacity duration-(--motion-base)",
+                      isNext && "shadow-[inset_0.4em_0_0_var(--brand-red)]",
+                      done && "opacity-30",
                     )}
                   >
-                    <span
+                    <time
+                      dateTime={item.startsAt}
                       className={cn(
-                        "font-display font-bold",
-                        large ? "text-[2.4em]" : "text-[1.5em]",
+                        "flex flex-col items-start leading-none whitespace-nowrap tabular-nums",
+                        large ? "w-[7.4em]" : "w-[4.6em]",
                       )}
                     >
-                      {timeFormat.format(startsAt)}
-                    </span>
-                    <span
-                      className={cn(
-                        "mt-[0.3em] tracking-[0.08em] uppercase opacity-70",
-                        large ? "text-[1.1em]" : "text-[0.8em]",
-                      )}
-                    >
-                      {day}
-                    </span>
-                  </time>
-                  <div className="flex min-w-0 flex-col">
-                    <span
-                      className={cn(
-                        "font-display min-w-0 leading-[1.15] font-bold",
-                        large ? "text-[2.4em]" : "text-[1.4em]",
-                      )}
-                    >
-                      <MarqueeText text={item.title} />
-                    </span>
-                    {item.location && (
-                      <span className={cn("opacity-70", large ? "text-[1.4em]" : "text-[0.95em]")}>
-                        <MarqueeText text={item.location} />
+                      <span
+                        className={cn(
+                          "font-display font-bold",
+                          large ? "text-[2.4em]" : "text-[1.5em]",
+                        )}
+                      >
+                        {timeFormat.format(startsAt)}
                       </span>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+                      <span
+                        className={cn(
+                          "mt-[0.3em] tracking-[0.08em] uppercase opacity-70",
+                          large ? "text-[1.1em]" : "text-[0.8em]",
+                        )}
+                      >
+                        {day}
+                      </span>
+                    </time>
+                    <div className="flex min-w-0 flex-col">
+                      <span
+                        className={cn(
+                          "font-display min-w-0 leading-[1.15] font-bold",
+                          large ? "text-[2.4em]" : "text-[1.4em]",
+                        )}
+                      >
+                        <MarqueeText text={item.title} />
+                      </span>
+                      {item.location && (
+                        <span
+                          className={cn("opacity-70", large ? "text-[1.4em]" : "text-[0.95em]")}
+                        >
+                          <MarqueeText text={item.location} />
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
         </div>
       )}
     </section>
@@ -242,27 +255,28 @@ export function CountdownHeader({
   const showProgress = config.timer.target === "auto" || config.timer.target === "hackingEndsAt";
   const progress =
     showProgress && phase.kind !== "hacking-starts-in" ? hackingProgress(event, now) : null;
+  // Nothing left to count: a dead "--:--:--" would stay up for the rest of the event.
+  if (resolved.kind === "phase" && phase.kind === "none") return null;
   const label =
-    resolved.kind === "fixed"
-      ? (resolved.label ?? t("timeRemaining"))
-      : phase.kind === "none" || phase.kind === "hacking-remaining"
-        ? t("timeRemaining")
-        : phase.label;
-  const digits = "block font-display text-[3em] leading-[1.1] font-bold";
+    config.timer.label ??
+    (resolved.kind === "fixed" || phase.kind === "none" || phase.kind === "hacking-remaining"
+      ? t("timeRemaining")
+      : phase.label);
+  const digits = "block shrink-0 font-display text-[3em] leading-[1.1] font-bold";
   return (
-    <div className="flex min-w-[34em] flex-col">
+    <TvHeaderCountdown>
       <div className="flex flex-1 items-end justify-between gap-[1.5em] px-[2em] pt-[0.6em] pb-0">
-        <p className="font-display text-[1.5em] font-bold whitespace-nowrap">{label}</p>
+        <p className="font-display min-w-0 flex-1 text-[1.5em] font-bold">
+          <MarqueeText text={label} />
+        </p>
         {resolved.kind === "fixed" ? (
           <EventTimer endsAt={resolved.endsAt} className={digits} fixedCells />
-        ) : phase.kind === "none" ? (
-          <EventTimer endsAt={null} className={digits} fixedCells />
         ) : (
           <EventPhaseDisplay phase={phase} className={digits} labelClassName="sr-only" fixedCells />
         )}
       </div>
       {progress !== null && <SegmentBar progress={progress} label={t("hackingWindow")} />}
-    </div>
+    </TvHeaderCountdown>
   );
 }
 
@@ -291,15 +305,9 @@ export function SponsorStrip({
       <li
         key={`${key}-${suffix}`}
         aria-hidden={suffix === "b" ? true : undefined}
-        className={cn(
-          "flex shrink-0 items-center justify-center",
-          compact ? "h-[2.2em] w-[7em]" : "h-[3.2em] w-[10em]",
-        )}
+        className={cn("flex shrink-0", compact ? "h-[2.2em] w-[7em]" : "h-[3.2em] w-[10em]")}
       >
-        <SponsorMark
-          sponsor={sponsor}
-          className="max-h-full max-w-full object-contain brightness-0 invert"
-        />
+        <SponsorInkMark sponsor={sponsor} />
       </li>
     ));
   return (
@@ -333,9 +341,11 @@ export function SponsorStrip({
 export function WifiBlock({
   venue,
   showPassword,
+  showQr,
 }: {
   venue: TvVenueConfig | null;
   showPassword: boolean;
+  showQr: boolean;
 }) {
   const wifi = venue?.wifi;
   if (!wifi) return null;
@@ -349,7 +359,7 @@ export function WifiBlock({
           <p className="font-mono text-[1.3em] font-bold whitespace-nowrap">{wifi.password}</p>
         )}
       </div>
-      <WifiQr wifi={wifi} size="4.2em" className="shrink-0 self-end p-[0.3em]" />
+      {showQr && <WifiQr wifi={wifi} size="4.2em" className="shrink-0 self-end p-[0.3em]" />}
     </div>
   );
 }
@@ -390,11 +400,13 @@ export function ScheduleColumn({
   schedule,
   visible,
   timezone,
+  fill,
   stagger,
 }: {
   schedule: PublicScheduleItem[];
   visible: number;
   timezone: string;
+  fill?: boolean;
   stagger?: number;
 }) {
   const { t } = useLocale();
@@ -409,6 +421,7 @@ export function ScheduleColumn({
           visible={visible}
           timezone={timezone}
           grow
+          fill={fill}
           showHeading={false}
         />
       </TvBlock>
@@ -445,7 +458,7 @@ export function LiveScreen({
   const rule = "border-(--brand-ink)";
   const cell = "border-r-[0.14em] border-(--brand-ink)";
   return (
-    <TvScreen fill={fill}>
+    <TvScreen fill={fill} announcement={announcement}>
       {({ portrait }) => (
         <>
           <TvHeader eventName={event.name}>
@@ -529,18 +542,23 @@ export function LiveScreen({
               {config.schedule.show && (
                 <ScheduleColumn
                   schedule={schedule}
-                  visible={Math.min(config.schedule.upcoming, 3)}
+                  visible={config.schedule.upcoming}
                   timezone={event.timezone}
                   stagger={6}
                 />
               )}
-              {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
             </aside>
           </div>
           {(config.sponsors.show || showWifi) && (
             <footer className={cn("flex shrink-0 items-stretch border-t-[0.14em]", rule)}>
               {config.sponsors.show && <SponsorStrip sponsors={sponsors} />}
-              {showWifi && <WifiBlock venue={venue} showPassword={config.wifi.showPassword} />}
+              {showWifi && (
+                <WifiBlock
+                  venue={venue}
+                  showPassword={config.wifi.showPassword}
+                  showQr={config.wifi.showQr}
+                />
+              )}
             </footer>
           )}
         </>

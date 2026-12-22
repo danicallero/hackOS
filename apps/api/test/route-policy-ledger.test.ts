@@ -49,7 +49,6 @@ describe("final route-policy ledger", () => {
       "GET /api/tv/pulse",
       "GET /api/tv/rooms",
       "GET /api/tv/stream",
-      "GET /api/tv/winners",
       "GET /api/wallet/artwork/:id/:scale.png",
       "GET /api/wallet/artwork/default/:slot/:scale.png",
       "GET /healthz",
