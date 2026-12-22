@@ -1,6 +1,6 @@
 import type { LiveActivityHost } from "./host-types";
 
-/** Web (and any platform without a renderer): Live Activities are a no-op. */
+/** TypeScript and Jest resolve this file; Metro always picks host.ios.ts or host.android.ts. */
 export const liveActivityHost: LiveActivityHost = {
   platform: null,
   supported: () => false,

@@ -3,7 +3,7 @@ import type { DesiredActivity, RunningActivity } from "./model";
 /**
  * The platform renderer behind the Live Activity orchestration (#966):
  * ActivityKit through `expo-widgets` on iOS, promoted ongoing notifications
- * through `modules/live-updates` on Android, nothing on web.
+ * through `modules/live-updates` on Android.
  */
 export interface LiveActivityHost {
   readonly platform: "ios" | "android" | null;

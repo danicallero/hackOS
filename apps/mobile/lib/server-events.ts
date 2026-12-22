@@ -1,6 +1,6 @@
 import { domainScope, EVENTS, REALTIME_SCOPES, type SseEnvelope } from "@hackos/shared/events";
 import { RealtimeClient, type ResyncReason } from "@hackos/shared/realtime-client";
-import { AppState, Platform } from "react-native";
+import { AppState } from "react-native";
 import { authClient } from "./auth-client";
 import { clientHeaders } from "./client-build";
 import { editionHeaders } from "./edition";
@@ -89,8 +89,7 @@ function start(
   options: boolean | ServerEventStreamOptions = true,
 ): () => void {
   const normalized = typeof options === "boolean" ? { enabled: options } : options;
-  if (normalized.enabled === false || Platform.OS === "web" || identity === null)
-    return () => undefined;
+  if (normalized.enabled === false || identity === null) return () => undefined;
   const generation = identityGeneration;
   streamRefs++;
   scopeRefs.set(scope, (scopeRefs.get(scope) ?? 0) + 1);

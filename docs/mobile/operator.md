@@ -101,7 +101,7 @@ The scanner pane's root bar carries the activity name and the queue status as a
 native button item (`lib/pane-header-items.ts`; the queue sheet is hosted by
 `ScannerQueueStatus triggerless`). "View people" pushes the Scanner's
 `PeopleDirectoryScreen` (`nativeHeader`, `requireBadge`) over it with an icon-only
-back item; a pick is scanned as if read. Android and web keep the
+back item; a pick is scanned as if read. Android keeps the
 in-page bands and `PeopleFinderPane`.
 
 ## People lists and person routes

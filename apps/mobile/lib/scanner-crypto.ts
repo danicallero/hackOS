@@ -78,15 +78,15 @@ const BASE64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345
 
 /**
  * Decodes a base64 string into raw bytes without relying on `atob`/`Buffer`
- * globals, which aren't guaranteed to exist in every RN/Hermes + web
+ * globals, which aren't guaranteed to exist in every RN/Hermes
  * environment this module runs in.
  *
  * expo-crypto's TS types claim `AESSealedData.fromCombined` accepts a plain
  * base64 string (`BinaryInput = string | Uint8Array | ArrayBuffer`), and
- * that's true for the web and iOS native bridges. On Android, though, the
+ * that's true for the iOS native bridge. On Android, though, the
  * native bridge throws `"Value is a string, expected an Object"` — it only
  * accepts decoded bytes. Decoding to a `Uint8Array` ourselves before calling
- * into the bridge works identically on all three platforms, so we always do
+ * into the bridge works identically on both platforms, so we always do
  * it rather than relying on the (Android-incompatible) string overload.
  */
 function base64ToBytes(base64: string): Uint8Array {
