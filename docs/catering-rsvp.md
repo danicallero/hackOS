@@ -151,7 +151,8 @@ Each has its own capability, and whoever holds only one sees no switch.
   role, company and a search over names, companies, diets and notes. The
   endpoint also returns totals and everyone considered per kind
   (`peopleByKind`); optional `limit`/`offset` page only `entries` (plus
-  `total`). It does not create audit entries.
+  `total`). It does not create audit entries. With `users:read`, each person's
+  row opens their profile (`/users/:id`).
 
 Search, role and company survive changing view. The role filter offers publicly
 visible roles, the ones an RSVP can be asked to; whoever holds none is listed by
