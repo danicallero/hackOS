@@ -77,7 +77,9 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
   invariant: a challenge belongs to at most one group, ever — either its own
   1:1 group or a shared one, never both. `ON DELETE CASCADE` on both FKs, so
   deleting a group releases its challenges and deleting a challenge leaves no
-  orphan membership.
+  orphan membership. `queue_group_challenges_drop_empty_group` then deletes
+  the group once its last membership is gone, so deleting a challenge also
+  removes the queue only it fed.
 - **`room_enterprises`** — `room_id` (PK), `enterprise_id`,
   `assigned_at`, `assigned_by`. A room belongs to at most one enterprise at a
   time. This is the room-pool/ownership fact, set from the Rooms admin page

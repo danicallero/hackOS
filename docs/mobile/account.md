@@ -215,7 +215,7 @@ and only the native Back item in a transparent bar. It reads
 with explicit Yes / No / Not sure choices; there is no bulk answer. Activities are grouped
 under their day, and each is its own card: a
 round glyph (a meal's fork and knife, otherwise a calendar), the name, its time and place on one
-line, the description, then the choices as three pills and "Answers close …" from `closesAt` (the chosen one solid light with dark
+line, a Description control that opens its Markdown (closed at first), then the choices as three pills and "Answers close …" from `closesAt` (the chosen one solid light with dark
 text: on a tinted card a segmented control's track and thumb barely show). Closed or cached offline answers are read-only: the
 choices stay visible, greyed out with the answer still selected, and a closed one says so under
 them with a lock. An empty offer list has an explicit empty state; read errors

@@ -14,6 +14,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { Markdown } from "@/components/common/markdown";
 import { Modal } from "@/components/common/modal";
 import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -382,7 +383,7 @@ export function RequestDetail({
     <article className="space-y-(--page-section-gap)">
       <div className="space-y-3">
         <RequestStatus request={request} />
-        <p className="whitespace-pre-line wrap-anywhere text-pretty">{request.description}</p>
+        <Markdown>{request.description}</Markdown>
         {meeting ? (
           <p className="font-medium text-pretty" role="status">
             <MeetingLine request={request} t={t} href={helperHref} />

@@ -150,6 +150,26 @@ export function styledRuns(text: string): Run[] {
   });
 }
 
+/** For readers that cannot render Markdown, such as a calendar: links keep their address. */
+export function plainText(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) =>
+      line
+        .replace(HEADING, "")
+        .replace(/^(\s*)\*\s+/, "$1- ")
+        .replace(INLINE, (_match, bold, italic, label, address) =>
+          address === undefined
+            ? (bold ?? italic)
+            : label && label !== address
+              ? `${label} (${address})`
+              : address,
+        ),
+    )
+    .join("\n")
+    .trim();
+}
+
 export function plainPreview(text: string): string | undefined {
   const plain = styledRuns(text)
     .filter((run) => run.kind !== "marker")

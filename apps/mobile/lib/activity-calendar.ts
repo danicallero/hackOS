@@ -1,3 +1,4 @@
+import { plainText } from "@hackos/shared/markdown-edit";
 import { requireOptionalNativeModule } from "expo";
 
 export interface CalendarActivity {
@@ -21,7 +22,7 @@ export async function addActivityToCalendar(item: CalendarActivity): Promise<boo
     startDate: new Date(item.startsAt),
     endDate: new Date(item.endsAt),
     location: item.location ?? undefined,
-    notes: item.description ?? undefined,
+    notes: item.description ? plainText(item.description) : undefined,
   });
   return true;
 }
