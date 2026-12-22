@@ -232,7 +232,7 @@ extra plumbing needed there.
 Every check funnels through `consumeRateLimit`. On any Valkey error, the
 request is **allowed through** (fail-open) rather than rejected — a Valkey
 outage must never become a full auth or scanner outage, especially on event
-day. Two counters expose this on `GET /metrics` (Prometheus, `lib/metrics.ts`
+day. Two counters expose this on `GET /metrics` (Prometheus, `runtime/metrics.ts`
 registry), both labeled only by `bucket` — no user id, IP, or other
 high-cardinality identifier:
 

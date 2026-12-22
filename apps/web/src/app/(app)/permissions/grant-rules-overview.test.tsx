@@ -7,7 +7,7 @@ import { resetServerStateForTests } from "@/lib/server-state";
 import type { RoleGrantRule } from "@/lib/types";
 import { GrantRulesOverview } from "./grant-rules-overview";
 
-// H8: the Rules view of the roles list; each rule opens its own role's Rules view.
+// H8
 
 const rules: RoleGrantRule[] = [
   {
@@ -43,9 +43,6 @@ vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {},
 }));
 
-// Mimics the real catalog entry ("{roleName} is assigned") closely enough
-// to exercise interpolation without importing the JSON locale; every other
-// key just echoes back so assertions can match on the raw key.
 const t = (key: string, values?: Record<string, string | number>) => {
   const template = key === "triggerSourceRoleAssigned" ? "{roleName} is assigned" : key;
   return values
@@ -82,7 +79,6 @@ describe("GrantRulesOverview row navigation", () => {
     await act(async () => {
       root.render(<GrantRulesOverview />);
     });
-    // Flush the load() effect's api.get promise.
     await act(async () => {
       await Promise.resolve();
     });

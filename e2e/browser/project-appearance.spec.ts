@@ -157,7 +157,7 @@ test("dynamic project editor and question builder stay readable with a full form
       fullPage: true,
     });
   }
-  await page.getByRole("button", { name: "More options", exact: true }).click();
+  await page.getByRole("button", { name: "More options: Project walkthrough" }).click();
   const video = page.getByRole("menuitemcheckbox", { name: "YouTube video", exact: true });
   await expect(video).toBeChecked();
   await video.click();

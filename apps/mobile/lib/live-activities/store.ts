@@ -1,6 +1,5 @@
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
 
 /**
  * Device-local Live Activity state (#966), shared by the foreground app and
@@ -22,11 +21,9 @@ export interface LiveActivityState {
   unreportedDismissals: Record<string, string>;
   /** Android rendering the signatures were posted with (`promoted` / `card`). */
   renderMode: string | null;
-  /** Key → props signature last rendered. */
   signatures: Record<string, string>;
   /** Key → phase last rendered (Android alerts only on becoming called). */
   phases: Record<string, string>;
-  /** Keys that had a surface after the last reconcile. */
   running: string[];
   /** iOS ActivityKit id → staff subject (push-started ones cannot be read back). */
   iosStaffSubjects: Record<string, string>;
@@ -54,10 +51,6 @@ let writes: Promise<unknown> = Promise.resolve();
 
 export async function readLiveActivityState(): Promise<LiveActivityState> {
   if (cache) return cache;
-  if (Platform.OS === "web") {
-    cache = { ...EMPTY };
-    return cache;
-  }
   try {
     const raw = await SecureStore.getItemAsync(STORAGE_KEY, OPTIONS);
     cache = raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<LiveActivityState>) } : { ...EMPTY };
@@ -74,12 +67,10 @@ export function updateLiveActivityState(
   const next = writes.then(async () => {
     const updated = change(await readLiveActivityState());
     cache = updated;
-    if (Platform.OS !== "web") {
-      try {
-        await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(updated), OPTIONS);
-      } catch {
-        // The in-memory copy still drives this session.
-      }
+    try {
+      await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(updated), OPTIONS);
+    } catch (error) {
+      console.warn("Could not persist Live Activity state", error);
     }
     return updated;
   });
@@ -87,7 +78,6 @@ export function updateLiveActivityState(
   return next;
 }
 
-/** The install id, created on first use. */
 export async function liveActivityDeviceId(): Promise<string> {
   const state = await readLiveActivityState();
   if (state.deviceId) return state.deviceId;

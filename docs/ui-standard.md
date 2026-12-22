@@ -1,9 +1,10 @@
 # hackOS UI standard (web)
 
 One generation per element. This file is the contract: every web screen is
-built from the components named here, with no local variants. `docs/DESIGN.md`
-keeps foundations (tokens, colour, brand, accessibility, copy); where the two
-disagree about a component, this file wins. `pnpm check:patterns` enforces the
+built from the components named here, with no local variants. Other web rules
+(tokens, brand, layout, overlays) are in [`design-web.md`](./design-web.md) and
+cross-surface ones (accessibility, copy) in [`DESIGN.md`](./DESIGN.md); where
+they disagree about a component, this file wins. `pnpm check:patterns` enforces the
 bans in the last section.
 
 Sources behind the numbers: WCAG 2.2 (2.5.8 target size), GitHub Primer
@@ -34,21 +35,29 @@ Common to all:
   0.04em tracking; items 14/20, 32 px high. A group header folds its group;
   the group holding the current page stays open, and folded groups are
   remembered per account.
-- Layers follow the elevation ladder (`docs/DESIGN.md` §2): canvas, then
+- Layers follow the elevation ladder ([`design-web.md`](./design-web.md#elevation-ladder-h72-h55)): canvas, then
   `Surface` (surface-1, hairline), then overlays (surface-overlay, floating
   or modal shadow). Higher is lighter in dark and
   darker or shadowed in light; fields sit on the canvas rung, chips and hover
   washes on `--surface-inset`. A `CountChip` is a neutral inset pill with a
   hairline.
-- Tables, lists and workspaces take the whole width (`PageLayout
-  width="workspace"`); forms and prose keep their maximum.
+- Tables, lists, inboxes and workspaces take the whole width (`PageLayout
+  width="workspace"`); forms and prose keep their maximum. `check:patterns`
+  rejects a `DataTable`, `ListToolbar` or `SplitView` under a `PageLayout`
+  without a `width`.
 - Content starts 32 px from the sidebar, 24 px from the top, left-aligned at
   every width; nothing is centred. The `h1` top is the same on every page.
 - Vertical rhythm: 24 → title row 36 → 12 → views 40 → 16 → toolbar 36 →
   16 → content. Every gap between page sections is the one `--page-section-gap`
   (16 px, `surfaces.css`); pages add no margins of their own.
 - Title row 36 px. The way back is an arrow at the start of the title row.
-- `h1` uses the display face; nothing below it does: section 16/24
+  Below 768 px, a record with an avatar or logo keeps the sidebar control and
+  the arrow in a bar above the identity, with the page's actions at its end:
+  actions never get a row of their own there.
+- A person profile is one centred column: photo, name, one line, facts, bio,
+  links with their network's symbol (`SocialLinks`), then its sections.
+- `h1` uses the display face; nothing below it does, except the state under a
+  project's drawing (`ProjectStatus`): section 16/24
   semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
   muted, status text regular.
 - Sibling views: one `UnderlineNav` (40 px, hairline across the canvas)
@@ -70,6 +79,30 @@ Common to all:
 
 Switch 40×24, checkbox 16 px box in a 24 px target.
 
+**Height on a phone.** The content starts as high as it can: one title row, one
+view row, one row of controls. Below 768 px:
+
+- Header and section actions stay on their title's row. `PageHeader` and
+  `PageSection` turn labels into icons, secondary actions first
+  (`useCompactActions`), so every action there has an icon before its label. Only
+  when icons do not fit either do they take a row, with their labels.
+- The header holds what people open the record for. A rare command (delete, return
+  to the team) is a text button at the foot of the record.
+- The facts of a row wrap on one line (`MobileRow`, `MobileLinkRow`), never one
+  line each.
+- The order of a list is an icon in its `ListToolbar`; `DataTable` puts it there.
+  Without a toolbar, a list of 10 rows or fewer has no order control.
+- The representation, and anything that only applies to it, share one row. A
+  legend is one line that scrolls sideways.
+- A choice of two or three states in a row uses icons beside the label, not a
+  row under it (`PermissionStateControl`).
+- A segmented control beside a search passes an `icon` per option, which replaces
+  the label.
+- What filters or scopes the content leaves the header for the page, as in
+  Statistics. A third header action goes into its `⋯` menu.
+
+`e2e/browser/compact-rows.spec.ts` checks the header, the toolbar and the footer.
+
 | Radius | px | Used for |
 | --- | --- | --- |
 | control | 6 | Inputs, selects, search, filter and every toolbar button |
@@ -83,10 +116,12 @@ actions at the trailing edge: one primary (the page's create action lives
 here, never in the toolbar), at most two secondary, the rest in `⋯`. No
 subtitle unless it states a policy or consequence.
 
-**Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never more. Saved
-subsets of one list ("All / Open / Mine") are `UnderlineNav` views of that
-list, not filters and not separate pages. An object's `?view=` set is
-`ObjectViewsNav`.
+**Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never two view
+switcher rows, layouts included (`check:patterns`). Saved subsets of one list
+("All / Open / Mine") are `UnderlineNav` views only when the screen has no view
+row yet; under a tabbed section, a layout or a record's views, a subset is a
+toolbar filter or toggle (the URL may still say `?view=`). Never separate pages.
+An object's `?view=` set is `ObjectViewsNav`.
 
 **Views.** `UnderlineNav` only, passed as `PageHeader nav` (or above the
 section it switches): 40 px row, hairline across the canvas, 2 px indicator
@@ -96,23 +131,25 @@ the row scrolls instead. Routes and `?tab=` views pass `items` with `href`
 and `current`; in-page panels pass `value`/`onValueChange` inside a `Tabs`
 root and get the ARIA tabs pattern.
 
-**Toolbar.** `ListToolbar` only: `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
-all on one row. `SearchField` debounces 250 ms, writes `?q=`, clears with ✕ or
-Esc, `/` focuses it. `Filter` is a labelled button with a count. Toolbar
+**Toolbar.** `ListToolbar` only (below 768 px the applied chips scroll in
+their own row): `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
+all on one row. `SearchField` clears with ✕ or
+Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button with a count. Toolbar
 buttons are outline, never primary.
 
 **Table.** `DataTable` only, open (no frame); a custom `renderRow` returns a
 `DataTableRow`.
 - The whole row opens the record; the first cell is a real link. No chevron.
-- Nothing is editable inside a row: no selects, inputs or switches in cells.
-  Change a field in the record (`PropertyList`) or a `SidePanelEditor`.
-  Editable tables (schedule, RSVP matrix, merchandising, catalogues) are the
-  exception.
+  (Editable sheets have no row click.)
+- Cells are read-only by default: change a field in the record (`PropertyList`)
+  or a `SidePanelEditor`. The tables that edit in place on purpose are listed
+  under [In-place editing](#in-place-editing).
 - Text is one line with ellipsis, and a tooltip only when truncated. Numbers
   are right-aligned and tabular. Empty cells are blank, never "—" or
   "No X".
 - A column whose value is the same on every row is hidden by default; that
-  value becomes a filter or a view (`hideConstantColumns`, `attribute`).
+  value becomes a filter or a view (`hideConstantColumns`, `attribute`). Status
+  columns and live figures stay visible.
 - A column blank on every row is always hidden (`emptyColumnIds`), except the
   first column and one with a total.
 - At most 6 columns by default; the rest go in `Columns`.
@@ -129,17 +166,56 @@ buttons are outline, never primary.
   table: a "+" under it, shown on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
+- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
+  Below 768 px, `renderMobileRow`.
+- `DataTable` requires `empty`: the list names what is missing.
 - Loading shows 8 skeleton rows.
 
-**Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px; rows 32) is the
-only place a single field is edited in place: click a text value to edit in its row, then save with the disk button or Enter for a single line; Escape cancels. Multiline text keeps Enter for a newline. Selects save on selection, with a toast and Undo. Main column sections are `PageSection`s.
+#### In-place editing
+
+In-place editing is intentional where the work is filling or correcting single
+values across many records, or one property of a record being read. Keep it
+there. Anything with several dependent fields, or that needs a Save for the whole
+set, goes to a `SidePanelEditor`.
+
+| Where | Edited in place | Use it because |
+| --- | --- | --- |
+| Programme sheet (`schedule/`, `schedule-cells.tsx`) | Status, times, type, audience, scanning, publish date, texts, owners | Organisers work the run-of-show as a spreadsheet |
+| Merchandising (`sponsor-merch`, `SponsorSheet inlineEditing`) | Location, item, observations; "+" appends a row | Companies fill a list cell by cell. Phones open the panel |
+| `SponsorSheet` detail panel (merchandising, challenges sheet) | The record's fields and its company | The panel is the record; the challenges rows themselves only read |
+| Catalogues (Libraries, `library-table.tsx`) | Category and directory names; "+" appends a row | A name is the whole record. Entries with more fields get an edit action |
+| Record properties (`PropertyList`: person, role) | One property at a time | The reader changes what they are looking at |
+| Single settings | Switches, applied at once | No form to submit |
+
+Text cells commit with Enter or blur and revert with Escape
+(`InlineTextCell`); selects save on selection (`InlineSelectCell`). Only the
+caller's writable rows show editors. In `PropertyList`, click a text value to
+edit in its row, save with the disk button or Enter (multiline keeps Enter for a
+newline) and cancel with Escape; selects save on selection, with a toast and
+Undo. The editor takes the value's own box, so the text does not move when it
+opens, and free text (`multiline`) grows with what is written. Save and cancel
+sit to the right of the panel when a `RecordLayout` leaves room there, and at the
+end of the row otherwise. Every value, including a multiple choice, reads as
+plain text until it is opened.
+
+Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
+the rest open the record or its panel. The RSVP matrix is a read-only grid.
+
+**Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px;
+rows 32); main column sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
 `MultiSelectProperty`.
 One record per object across audiences: `ProjectRecord` (gallery, team,
 staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 `ChallengeRecordHeader`.
+
+**Filtered lists (H55).** Reading or acting on an item never makes it vanish:
+it stays in place until the person leaves the view or changes the search,
+filter or page. Only an explicit delete or archive removes it. Every list whose
+filter can depend on what a row action changes goes through `useHeldList`
+(`@hackos/shared/held-list`, web `hooks/`, mobile `lib/`); `check:patterns`
+requires it beside every `SplitView`.
 
 **Inboxes.** `SplitView`. Keep the toolbar in the list column at the same width and position when filters produce an empty result; the empty state can fill the remaining page.
 
@@ -173,23 +249,43 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
   navigation, never on/off.
 
 **Overlays.**
+- One field, or picking one item to add, needs no overlay. A text value edits in
+  its row with `InlineTextForm` (contact note, stand tag label), and a picker
+  opens inside its section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
   list.
-- `Modal` (384 / 512 px) for a short decision.
+- `Modal` `sm`/`md` (384 / 512 px) for a short decision; `lg`/`xl` (672 / 896) only for the review tools in `docs/design-web.md`.
 - `AlertModal` for an irreversible action, naming the target and the
-  consequence, with Cancel focused.
+  consequence, with Cancel focused. A reversible one runs at once with Undo
+  (§4). Started inside a dialog or side panel, the same confirmation is an
+  `InlineConfirm` in that surface, never a second dialog.
 - A dialog that needs scrolling or a second dialog becomes a page. Never raw
   `ui/dialog`.
 
 **States.**
-- Empty: `EmptyState` only, left-aligned (max 464 px), one row of margin
-  above. The title states the fact ("No rooms"); one line only if it says
-  what unlocks it; one action if the reader can fix it.
+- Empty: `EmptyState` only, always centred in what holds it: the page, the
+  section, the column or the panel. `art` is required and names what is missing.
+  The title states the fact ("No rooms yet") with no full stop; one line only if
+  it says what unlocks it; one action if the reader can fix it.
   - A first-time empty replaces the table and toolbar.
   - A filtered empty keeps them and offers "Clear filters".
-  - Centred only on a page that is entirely empty.
-- A route with nothing to show inside the shell (not found, no access, failed
-  to load) is a `PageState`: title row with its way back, one line, one action.
+  - Inside a `PageSection`, a lane, a dialog or a side panel it takes the small
+    size by itself; `inline` asks for it anywhere else.
+  - `EmptyLine` (centred muted text) only where a drawing does not fit: repeated
+    lanes, pickers, search results in a popover, a chart's plot area.
+- A route with nothing to show (not found, no access, failed to load, deleted
+  record) is one column centred both ways in the content area: `EmptyArt`, the
+  title in the display face, one muted line, the way out. No header row, nothing
+  else. Inside the shell it is `PageState`, which derives "Back to <place>" from
+  the closest destination the person can open (else home); pass `back` only when
+  the record was opened from somewhere else, `onRetry` only when retrying can
+  help. Outside the shell it is `FullPageError`, under the public top bar. A missing page or
+  record draws `art="lost"`; `search` belongs to
+  a search with no results, `warning` to failures.
+  `check:patterns` rejects other whole-page error states. A failed region inside
+  a page that has content is a `LoadFailure` in the place of its content (the
+  same centred layout, the reason, Retry only when it can help). A failure beside
+  content that stays on screen, or a failed action, is a `ContextualError`.
   The illustrated full-page error is only for unknown URLs outside the shell.
 - Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
   title left, anchored at one height).
@@ -203,9 +299,10 @@ staff, judging demo), `CompanyRecordHeader` (attendee, rep, staff),
 | Action | Pattern |
 | --- | --- |
 | Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
-| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: question naming the object, consequence line, destructive button repeating the verb |
+| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, destructive button repeating the verb (`alert-modal-titles.test.ts` checks the question) |
 | Single setting | Switch, applies at once, inline "Saved" |
 | Multi-field form | Explicit Save in `FormActions` (status leading, Save last), dirty guard |
+| Reversible for some records only (deleting a role whose members would lose their Wallet passes) | Undo where the API restores everything, `AlertModal` for the rest |
 | Critical mutation | Button locks while in flight, idempotency key |
 
 One primary button per view and per dialog footer. Destructive styling only
@@ -226,8 +323,8 @@ on the confirming button.
 Animate:
 - Side panels slide in from their edge over `--motion-slow` with `--ease-out`
   (fast start, soft landing) and leave over `--motion-fast` with `--ease-in`.
-  Dialogs do the same with a fade and a small zoom; menus, popovers and selects
-  use `--motion-base`. The timing lives in one place (`globals.css`, by
+  Dialogs do the same with a fade and a small zoom; menus, popovers and lists
+  fade with a 4 px slide, without zoom, over `--motion-base`. The timing lives in one place (`globals.css`, by
   `data-slot`), never in a component's classes.
 - An overlay stays mounted while it leaves: never `{item && <Modal open />}`;
   use `useOverlayPresence(item)` and pass its `open`, `value` and `key`.
@@ -240,15 +337,24 @@ input. Exits are shorter than entrances. `prefers-reduced-motion`: opacity
 only, at most 100 ms. Components consume the tokens; no `duration-*` or
 `ease-*` utilities in screens.
 
+`EmptyArt` outlines "boil": a continuous loop of three redraws at 5 fps, with no
+movement or change of pose, only while on screen in a visible tab, and still
+under `prefers-reduced-motion`. It lives in `boiling-line.ts`; drawings do not
+animate on their own.
+
 ## 6. Enforced bans (`pnpm check:patterns`)
 
 In `apps/web/src/app` and domain components:
 
 - `SectionCard`, `Card`, `ui/badge`, raw `ui/dialog`, raw `<table>` / `ui/table`
   outside `DataTable` and the documented grids (schedule, RSVP matrix).
-- `DataTable searchable` (search belongs to `ListToolbar`), `PageHeader actions`.
+- `DataTable searchable` (search belongs to `ListToolbar`), `PageHeader actions`,
+  a search button in `ListToolbar` `actions` (search applies while typing).
+- A default-variant button as a `PageSection` action (one primary per view).
+- `truncate` on a link or anchor without a block or flex display.
 - Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
 - `Button` without text used as an icon button (use `IconButton`).
+- `UserAvatar` with a `userId` and `image={null}`: the account photo is lost.
 - Native elements that have a shared component, outside `components/ui`, the shared
   components themselves and the design-system docs: `<input>` other than radio,
   checkbox, file or hidden (`Input`, `SearchField`, `PasswordInput`, `DateTimeInput`),
@@ -257,9 +363,11 @@ In `apps/web/src/app` and domain components:
   text (`FieldError`).
 - Control height utilities (`h-7`, `h-8`, `h-9`, `h-10`, `size-7`, `size-8`) on
   controls, and `duration-*` / `ease-*` utilities.
-- `CaretRight` chevrons in `DataTable` columns; `Select`, `Switch` or `Input` in
-  `DataTable` cells (except `TimeGrid` and the RSVP matrix); "Select a …"
-  placeholders in split views.
+- `CaretRight` chevrons in `DataTable` columns; form controls in a column's
+  `cell` (except `schedule/`, the RSVP matrix and the Libraries table); "Select a
+  …" placeholders in split views.
 - Any view switcher but `UnderlineNav`: `SectionNavigation`,
   `ActionGroup role="navigation"` pills, a `SegmentedControl` with links or
   more than four options, or one passed as `PageHeader nav`.
+- Two view switcher rows on one route.
+- A list or table capped at the content width.

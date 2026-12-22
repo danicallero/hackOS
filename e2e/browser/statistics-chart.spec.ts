@@ -1,41 +1,13 @@
-import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { shirtSizeResults, stubStatistics } from "./statistics-stub";
 
-// H27: native legend linkage and theme changes must preserve chart paint.
+// H27
 test("statistics legends show counts and follow the active theme", async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.route("**/api/**", async (route) => {
-    if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
-      return route.fallback();
-    }
-    const path = new URL(route.request().url()).pathname;
-    const json =
-      path === "/api/me"
-        ? { ...shellUser, capabilities: [CAPABILITIES.LOGISTICS_STATS] }
-        : path === "/api/statistics/scopes"
-          ? {
-              scopes: [
-                {
-                  key: "application:1",
-                  kind: "application",
-                  id: 1,
-                  name: "Participants",
-                  panelKeys: ["shirt-sizes", "food-intolerances"],
-                },
-              ],
-            }
-          : path === "/api/statistics/query"
-            ? {
-                panel_keys: ["shirt-sizes", "food-intolerances"],
-                shirt_sizes_confirmed: [
-                  { value: "M", n: 10 },
-                  { value: "L", n: 2 },
-                ],
-                food_intolerances_confirmed: [{ value: "None", n: 8 }],
-              }
-            : {};
-    await route.fulfill({ json });
+  await stubStatistics(page, {
+    panelKeys: ["shirt-sizes", "food-intolerances"],
+    results: { ...shirtSizeResults, food_intolerances_confirmed: [{ value: "None", n: 8 }] },
   });
   await page.goto("/logistics/stats?tab=before");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
@@ -45,7 +17,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
     name: "Options for “T-shirt size distribution”",
     exact: true,
   });
-  // Bars are named on their axis; the legend belongs to the share view.
+  // Bars are named on their axis, so only the share view has a legend.
   await options.click();
   await page.getByRole("menuitemradio", { name: "Pie", exact: true }).click();
   const legend = chart.locator("svg text").filter({ hasText: /^M$/ }).last();
@@ -53,7 +25,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
   await expect(page.getByRole("list", { name: "T-shirt size distribution" })).toContainText(
     "M: 10",
   );
-  // The panel menu is the keyboard route to the legend's series.
+  // The panel menu is the keyboard route to the legend.
   const mediumFilter = page.getByRole("menuitemcheckbox", { name: "M", exact: true });
   await options.focus();
   await page.keyboard.press("Enter");
@@ -71,8 +43,8 @@ test("statistics legends show counts and follow the active theme", async ({ page
     await expect(mediumFilter).toHaveCount(0);
     return checked;
   };
-  // ECharts re-animates after each toggle and can miss a click that lands mid-transition;
-  // click only while the series is not yet in the target state, so a retry never overshoots.
+  // A click during ECharts' re-animation can be missed; clicking only while not yet in the
+  // target state means a retry never overshoots.
   const clickLegendUntil = async (checked: boolean) =>
     expect(async () => {
       if ((await mediumShown()) !== checked) {
@@ -102,8 +74,7 @@ test("statistics legends show counts and follow the active theme", async ({ page
       "fill",
       theme === "dark" ? "rgb(250,250,250)" : "rgb(3,8,70)",
     );
-    // H27: hover the painted SVG text, using its own coordinate transform.
-    // WebKit's actionability quad can overlap the adjacent legend marker.
+    // H27: WebKit's actionability quad can overlap the adjacent marker, so hover the SVG text's own point.
     const legendPoint = await legend.evaluate((element) => {
       const text = element as SVGGraphicsElement;
       const box = text.getBBox();
@@ -136,48 +107,27 @@ test("statistics legends show counts and follow the active theme", async ({ page
   await page.screenshot({ path: testInfo.outputPath("statistics-chart-hover.png") });
 });
 
-// H27: cumulative curves retain zero-growth days and expose the daily delta.
+// H27
 test("application time series show accumulated totals and daily increments", async ({
   page,
 }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/me/public-profile") return route.fallback();
-    const panels = ["applications-over-time", "confirmations-over-time"];
-    const json =
-      path === "/api/me"
-        ? { ...shellUser, capabilities: [CAPABILITIES.LOGISTICS_STATS] }
-        : path === "/api/statistics/scopes"
-          ? {
-              scopes: [
-                {
-                  key: "application:1",
-                  kind: "application",
-                  id: 1,
-                  name: "Participants",
-                  panelKeys: panels,
-                },
-              ],
-            }
-          : path === "/api/statistics/query"
-            ? {
-                panel_keys: panels,
-                time_series: {
-                  submissions_by_day: [
-                    { bucket: "2026-11-01", n: 100 },
-                    { bucket: "2026-11-03", n: 45 },
-                    { bucket: "2026-11-04", n: 25 },
-                  ],
-                  confirmations_by_day: [
-                    { bucket: "2026-11-01", n: 50 },
-                    { bucket: "2026-11-03", n: 20 },
-                  ],
-                },
-              }
-            : {};
-    await route.fulfill({ json });
+  await stubStatistics(page, {
+    panelKeys: ["applications-over-time", "confirmations-over-time"],
+    results: {
+      time_series: {
+        submissions_by_day: [
+          { bucket: "2026-11-01", n: 100 },
+          { bucket: "2026-11-03", n: 45 },
+          { bucket: "2026-11-04", n: 25 },
+        ],
+        confirmations_by_day: [
+          { bucket: "2026-11-01", n: 50 },
+          { bucket: "2026-11-03", n: 20 },
+        ],
+      },
+    },
   });
   await page.goto("/logistics/stats?tab=before");
   const chart = page.getByRole("img", { name: "Applications over time", exact: true });

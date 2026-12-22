@@ -32,7 +32,7 @@ import { colors } from "@/theme";
 
 type Translate = ReturnType<typeof useLocale>["t"];
 
-/** Editable notification categories, in display order (H51). */
+/** H51: in display order. */
 export type NotificationCategory =
   | "announcements"
   | "schedule"
@@ -67,7 +67,6 @@ function channelLabel(channel: NotificationChannel, t: Translate) {
   return labels[channel];
 }
 
-/** Judges and queue staff receive the opt-in "teams entering rooms" alert. */
 function canReceiveQueueStaffAlerts(capabilities: string[]) {
   return (
     has(capabilities, CAPABILITIES.QUEUE_OPERATE) ||
@@ -76,7 +75,7 @@ function canReceiveQueueStaffAlerts(capabilities: string[]) {
   );
 }
 
-/** Queue staff alerts are push-only and queue calls only let you pick email; the rest offer every channel. */
+/** Queue staff alerts are push-only and queue calls only let you pick email. */
 function categoryChannels(category: NotificationCategory, channels: NotificationChannel[]) {
   if (category === "queue.staff") return channels.filter((channel) => channel === "push");
   if (category === "queue") return channels.filter((channel) => channel === "email");
@@ -104,7 +103,7 @@ function NavigationRow({
   );
 }
 
-/** What a type sends, said only where its name leaves it unclear (H51). */
+/** H51 */
 const CATEGORY_HINT: Partial<Record<NotificationCategory, MessageKey>> = {
   queue: "notificationsQueueCallsHint",
   challenge: "notificationsChallengesHint",
@@ -117,11 +116,7 @@ function channelShort(channel: NotificationChannel, t: Translate) {
   return t("notificationsPushShort");
 }
 
-/**
- * One notification type: its name (and what it sends, where unclear) and, at the end, its
- * channels as a native multi-select menu whose label lists those on (H51). Activity reminders
- * also open their own page from the name side, as the reminder rows do.
- */
+/** H51: channels are a native multi-select menu. */
 function CategoryRow({
   category,
   channels,
@@ -129,7 +124,6 @@ function CategoryRow({
 }: {
   category: NotificationCategory;
   channels: NotificationChannel[];
-  /** In place of the type's name, on the type's own page. */
   label?: string;
 }) {
   const { t } = useLocale();
@@ -190,11 +184,7 @@ function CategoryRow({
   );
 }
 
-/**
- * H51/H59: Account → Notifications. One row per notification type with its
- * current state, the mandatory queue calls, and (ANNOUNCEMENTS_MANAGE) the
- * entry point for sending announcements.
- */
+/** H51/H59 */
 export function NotificationSettingsScreen() {
   const { t } = useLocale();
   const router = useRouter();
@@ -358,10 +348,7 @@ export function NotificationSettingsScreen() {
   );
 }
 
-/**
- * H51/H59: activity reminders, opened from their row on Notifications (whose menu holds their
- * channels): a bulk switch per activity type, and a header search to find one activity.
- */
+/** H51/H59 */
 export function NotificationCategoryScreen() {
   const { t } = useLocale();
   const preferences = useNotificationPreferences();
@@ -405,7 +392,7 @@ export function NotificationCategoryScreen() {
   );
 }
 
-/** H50: announcement management, reached from Account → Notifications → Send. */
+/** H50 */
 export function AnnouncementsManageScreen() {
   const { t } = useLocale();
   const navigation = useNavigation();

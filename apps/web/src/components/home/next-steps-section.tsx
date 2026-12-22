@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveMirroredText } from "@hackos/shared/localized-text";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import Link from "next/link";
 import { ContextualError } from "@/components/common/contextual-error";
@@ -7,11 +8,12 @@ import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import type { useNextSteps } from "@/hooks/use-next-steps";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
+import type { NextStep } from "@/lib/next-steps";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { NextStep } from "./next-steps";
 
 export interface StepRow {
   key: string;
@@ -20,7 +22,6 @@ export interface StepRow {
   href: string;
   action: MessageKey;
   urgent?: boolean;
-  /** Only to look at: the person waits for someone else. */
   waiting?: boolean;
 }
 
@@ -35,11 +36,10 @@ function calledRow(
   t: Translate,
   language: Language,
 ): StepRow {
-  const room = challenge.assignedRoomName ?? t("yourRoom");
-  const challengeTitle =
-    typeof challenge.title === "string"
-      ? challenge.title
-      : challenge.title[language] || challenge.title.en;
+  const room =
+    resolveMirroredText(challenge.assignedRoomName, challenge.assignedRoomNameI18n, language) ??
+    t("yourRoom");
+  const challengeTitle = textForDisplay(challenge.title, language);
   return {
     key: `called-${project.id}-${challenge.id}`,
     title: t(challenge.status === "called" ? "queueGoToDoor" : "yourTurn", { room }),
@@ -83,6 +83,20 @@ function stepRow(
         action: step.forms.every((item) => item.waitlist_enabled) ? "joinWaitlist" : "applyNow",
       };
     }
+    case "rsvp": {
+      const [first, ...others] = step.items;
+      return {
+        key: "rsvp",
+        title: others.length
+          ? t("homeRsvpsPending", { count: step.items.length })
+          : t("homeRsvpPending", { name: first.name }),
+        detail: t("rsvpAnswerBy", {
+          when: formatEventDate(first.closesAt, language, "dayMonthTime"),
+        }),
+        href: "/settings/profile?tab=attendance",
+        action: "homeRsvpAnswer",
+      };
+    }
     case "submit":
       return {
         key: `submit-${step.project.id}`,
@@ -118,13 +132,13 @@ function stepRow(
   }
 }
 
-/** H12, H15, H20, H38: what this person has to do now; absent when nothing is pending. */
+/** H12, H15, H20, H38, H59 */
 export function NextStepsSection({
   next,
   company,
 }: {
   next: ReturnType<typeof useNextSteps>;
-  /** What the representative's company still has to do (H73), after any call to a room. */
+  /** H73: after any call to a room. */
   company?: StepRow | null;
 }) {
   const { t, language } = useLocale();

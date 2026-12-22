@@ -3,13 +3,12 @@ import { describe, expect, it } from "vitest";
 import type { CertificateSnapshot } from "../../src/modules/certificates/pdf.js";
 import type { CertificateType } from "../../src/modules/certificates/types.js";
 
-/** #1083: the pure rules an issuing transaction applies, pinned apart from the database. */
+/** #1083 */
 
 const { assertIdentification, stampWording } = await import(
   "../../src/modules/certificates/service.js"
 );
 
-/** The checks as they were written inline before they were extracted; the extraction must agree on every input. */
 function originalIdentification(
   policy: string,
   include: boolean | undefined,

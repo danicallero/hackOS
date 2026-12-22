@@ -9,7 +9,6 @@ const RADIUS = HEIGHT / 2;
 
 type Action = { label: string; onPress: () => void; disabled?: boolean; busy?: boolean };
 
-/** Fixed, independent controls; the primary button fills all remaining space. */
 export function StepNavigationRow({
   back,
   secondary,

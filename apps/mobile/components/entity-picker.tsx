@@ -57,7 +57,6 @@ export const companyEntity = (company: {
   logoNegativeUrl: company.logoNegativeUrl ?? null,
 });
 
-/** Where candidates come from: a server search as the user types, or a list already in hand. */
 export type PickerSource =
   | { type: "search"; search: (query: string) => Promise<PickerEntity[]> }
   | { type: "options"; options: PickerEntity[] | null };
@@ -90,7 +89,6 @@ function EntityText({ entity }: { entity: PickerEntity }) {
 
 const ROW_CHANGE = LayoutAnimation.create(260, "easeInEaseOut", "opacity");
 
-/** Swiping a chosen row left uncovers its remove button. */
 function SwipeToRemove({
   name,
   label,
@@ -133,11 +131,8 @@ function SwipeToRemove({
 }
 
 /**
- * H48, H50, H59, H61: the one control for choosing accounts, companies and loose names. The
- * heading carries add and, where order matters, reorder; the card lists what is chosen with an
- * avatar, name and detail, and holds the add row while it is empty. Adding opens a sheet with search where a tap chooses or un-chooses. With `onAddText`, a name that
- * has no account can be typed and added too. Handlers may be async: the row shows progress and a
- * failure is reported in the card.
+ * H48, H50, H59, H61. Handlers may be async: the row shows progress and a failure is reported in
+ * the card.
  */
 export function EntityPicker({
   title,
@@ -157,10 +152,8 @@ export function EntityPicker({
   items: PickerEntity[];
   source: PickerSource;
   onAdd: (entity: PickerEntity) => void | Promise<void>;
-  /** Enables adding a typed name that is not an account. */
   onAddText?: (name: string) => void | Promise<void>;
   onRemove: (entity: PickerEntity) => void | Promise<void>;
-  /** Enables reordering: the list order is meaningful (speakers). */
   onReorder?: (order: PickerEntity[]) => void;
   emptyLabel?: string;
 }) {
@@ -170,7 +163,6 @@ export function EntityPicker({
   const [sorting, setSorting] = useState(false);
   const sortable = Boolean(onReorder) && items.length > 1;
   const reordering = sortable && sorting;
-  // Adding and removing slide the rows and resize the card instead of snapping.
   const reducedMotion = useReducedMotion();
   const keys = items
     .map((entity) => entity.key)
@@ -398,9 +390,8 @@ interface PickerSheetProps {
 }
 
 /**
- * The same sheet as the topic and challenge pickers: on iOS a native sheet route, so the system
- * search sits above the keyboard. Opened from a form on a painted backdrop it is the glass one.
- * Android's editor is itself a modal, so the picker is one too.
+ * On iOS a native sheet route, so the system search sits above the keyboard. Android's editor is
+ * itself a modal, so the picker is one too.
  */
 function EntityPickerSheet(props: PickerSheetProps) {
   // The route is drawn outside this tree, so the form's ink travels with its content.
@@ -543,7 +534,6 @@ function SearchedChoices({
     <>
       {searchError ? <RequestFeedback error={searchError} /> : null}
       <EntityChoices
-        // Too short to search the server: the sheet lists what is chosen.
         query={remote && trimmed.length < SEARCH_MIN ? "" : trimmed}
         options={source.type === "search" ? found : (source.options ?? [])}
         selected={items}

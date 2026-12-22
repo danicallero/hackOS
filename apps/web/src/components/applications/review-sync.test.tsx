@@ -92,9 +92,8 @@ describe("useReviewSync", () => {
     expect(onMessageB).toHaveBeenCalledWith(
       expect.objectContaining({ responseId: 10, score: 4, notes: "looks solid" }),
     );
-    // A receives B's initial mount broadcast (a real message from another
-    // tab), but never its own re-broadcast of the score:4 update it posted
-    // itself — that's the feedback-loop guard under test.
+    // A must receive B's initial mount broadcast but never its own re-broadcast of the score it
+    // posted.
     expect(onMessageA).not.toHaveBeenCalledWith(expect.objectContaining({ score: 4 }));
   });
 
@@ -197,7 +196,7 @@ it("does not echo applied remote state between two review composers (H13)", asyn
       { responseId: 10, score, notes: "", saveState: "saved", status: "review" },
       (message) => {
         received += 1;
-        // Bound a regression so the test can report the feedback loop.
+        // Bounded so a feedback loop fails the test instead of hanging it.
         if (received < 30) setScore(message.score ?? 0);
       },
     );

@@ -15,11 +15,8 @@ const TRAILING_WIDTH = 92;
 const MENU_ONLY_WIDTH = 44;
 
 /**
- * One saved person in the diary (#935). The whole row opens the profile with
- * a full-width pressed state; trailing controls are siblings layered on top,
- * so pressing them never also opens the profile (a native menu inside a
- * Pressable would bubble its tap). The star only marks a favorite; the menu
- * holds the note and an explicit "Remove from diary".
+ * #935. Trailing controls are siblings layered over the row: a native menu inside a Pressable would
+ * bubble its tap.
  */
 export function DiaryPersonRow({
   name,
@@ -45,7 +42,6 @@ export function DiaryPersonRow({
   starred: boolean;
   busy: boolean;
   available?: boolean;
-  /** The profile; on iOS the avatar zooms into it. */
   href?: Href;
   beginNavigation: () => boolean;
   onToggleStar?: () => void;

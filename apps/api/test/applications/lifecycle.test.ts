@@ -18,7 +18,7 @@ import {
   latestConfirmationToken,
 } from "./fixtures.js";
 
-/** H13/H14/H15: review -> decide -> send -> confirm/decline/expire, with all the guards. */
+/** H13/H14/H15 */
 
 const getApp = useTestApp();
 let reviewer: number;
@@ -36,7 +36,6 @@ beforeEach(async () => {
   confirmOverride = await createUserWithCapabilities([CAPABILITIES.APPLICATIONS_CONFIRM_OVERRIDE]);
 });
 
-/** Create a verified applicant with a SUBMITTED response, intolerances set. */
 async function submittedApplicant(appId: number): Promise<{ userId: number; responseId: number }> {
   const a = await getApp();
   const userId = await createUser({ emailVerified: true });
@@ -59,14 +58,17 @@ async function submittedApplicant(appId: number): Promise<{ userId: number; resp
   return { userId, responseId: rows[0].id };
 }
 
-async function toAcceptedSent(appId: number): Promise<{ userId: number; responseId: number }> {
+async function toDecidedSent(
+  appId: number,
+  decision: "accepted" | "rejected",
+): Promise<{ userId: number; responseId: number }> {
   const a = await getApp();
   const { userId, responseId } = await submittedApplicant(appId);
   await a.inject({
     method: "POST",
     url: `/api/responses/${responseId}/decide`,
     headers: asUser(decider),
-    payload: { decision: "accepted" },
+    payload: { decision },
   });
   await a.inject({
     method: "POST",
@@ -74,6 +76,14 @@ async function toAcceptedSent(appId: number): Promise<{ userId: number; response
     headers: asUser(decider),
   });
   return { userId, responseId };
+}
+
+const toAcceptedSent = (appId: number) => toDecidedSent(appId, "accepted");
+
+async function toRejectedSent(appId: number) {
+  const applicant = await toDecidedSent(appId, "rejected");
+  expect((await getResponse(applicant.responseId)).status).toBe("rejected");
+  return applicant;
 }
 
 describe("read-only decision access (H57)", () => {
@@ -389,8 +399,7 @@ describe("review + decide (H13, H14)", () => {
       expect(typeof review.author_name).toBe("string");
     }
 
-    // The list endpoint embeds the caller's own row, so the client can show
-    // an "already reviewed by me" indicator without another call.
+    // H13: lets the client show "already reviewed by me" without another call.
     const list = await a.inject({
       method: "GET",
       url: `/api/applications/${appId}/responses`,
@@ -454,9 +463,7 @@ describe("review + decide (H13, H14)", () => {
       payload: { decision: "accepted" },
     });
 
-    // internally accepted…
     expect((await getResponse(responseId)).status).toBe("accepted_internal");
-    // …but the applicant status endpoint masks it as review
     const mine = await a.inject({
       method: "GET",
       url: `/api/applications/${appId}/response`,
@@ -464,7 +471,6 @@ describe("review + decide (H13, H14)", () => {
     });
     expect(mine.json().status).toBe("review");
 
-    // after sending, the applicant sees accepted
     await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/send-decision`,
@@ -483,7 +489,6 @@ describe("review + decide (H13, H14)", () => {
     const appId = await createApplication();
     const { responseId } = await submittedApplicant(appId);
 
-    // accept internally
     await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/decide`,
@@ -492,7 +497,6 @@ describe("review + decide (H13, H14)", () => {
     });
     expect((await getResponse(responseId)).status).toBe("accepted_internal");
 
-    // reject internally (revert)
     const revertToReject = await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/revert-decision`,
@@ -502,7 +506,6 @@ describe("review + decide (H13, H14)", () => {
     expect(revertToReject.statusCode).toBe(200);
     expect((await getResponse(responseId)).status).toBe("rejected_internal");
 
-    // accept again (revert back)
     const revertToAccept = await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/revert-decision`,
@@ -512,7 +515,6 @@ describe("review + decide (H13, H14)", () => {
     expect(revertToAccept.statusCode).toBe(200);
     expect((await getResponse(responseId)).status).toBe("accepted_internal");
 
-    // send the decision
     await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/send-decision`,
@@ -520,8 +522,7 @@ describe("review + decide (H13, H14)", () => {
     });
     expect((await getResponse(responseId)).status).toBe("accepted");
 
-    // sent decisions can go back to review for re-review; the confirmation
-    // token is invalidated and decision timestamps are cleared.
+    // Reverting a sent decision invalidates the token and clears its timestamps.
     const afterSend = await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/revert-decision`,
@@ -593,10 +594,8 @@ describe("review + decide (H13, H14)", () => {
       [userId],
     );
     expect(rows[0].payload.vars.rejectionDetails).toContain("Incomplete answers");
-    // Once sent, the reason can no longer be edited.
     expect((await setReason("late edit")).statusCode).toBe(409);
 
-    // Going back to review drops the reason.
     await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/revert-decision`,
@@ -867,7 +866,7 @@ describe("confirm / decline (H15)", () => {
     // The confirm sets no session cookie: the reply is a plain JSON body.
     expect(res.headers["set-cookie"]).toBeUndefined();
 
-    // The scoped token is bound to this user's ticket pass and nothing else.
+    // The scoped token grants only this user's ticket pass.
     const { rows } = await pool.query(
       `SELECT user_id, purpose FROM wallet_access_tokens WHERE token = $1`,
       [body.wallet_token],
@@ -890,7 +889,7 @@ describe("confirm / decline (H15)", () => {
       },
     ]);
 
-    // Replaying the bearer token cannot mint another wallet credential.
+    // A replayed token must not mint another wallet credential.
     const again = await a.inject({
       method: "POST",
       url: "/api/applications/confirm",
@@ -1022,7 +1021,6 @@ describe("confirm / decline (H15)", () => {
     const appId = await createApplication();
     const { responseId } = await toAcceptedSent(appId);
 
-    // decider (without confirm-override) is rejected
     const forbidden = await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/confirm`,
@@ -1179,7 +1177,6 @@ describe("confirm / decline (H15)", () => {
     const r1 = (await submittedApplicant(appId)).responseId;
     const r2 = (await submittedApplicant(appId)).responseId;
 
-    // batch decide both as accepted
     const batchDecide = await a.inject({
       method: "POST",
       url: "/api/responses/batch/decide",
@@ -1189,7 +1186,6 @@ describe("confirm / decline (H15)", () => {
     expect(batchDecide.statusCode).toBe(200);
     expect(batchDecide.json().processed).toBe(2);
 
-    // batch send both
     const batchSend = await a.inject({
       method: "POST",
       url: "/api/responses/batch/send-decision",
@@ -1262,7 +1258,7 @@ describe("confirm / decline (H15)", () => {
       `SELECT count(*)::int AS n FROM tickets WHERE user_id = $1`,
       [userId],
     );
-    expect(tickets[0].n).toBe(1); // invariant 7
+    expect(tickets[0].n).toBe(1); // plan/07 invariant 7
   });
 
   it("a used decline link is refused with confirmation_used", async () => {
@@ -1294,7 +1290,6 @@ describe("cancel after confirming", () => {
     const appId = await createApplication();
     const { userId, responseId } = await toAcceptedSent(appId);
 
-    // confirm first
     await a.inject({
       method: "POST",
       url: `/api/me/responses/${responseId}/confirm`,
@@ -1303,7 +1298,6 @@ describe("cancel after confirming", () => {
     expect((await getResponse(responseId)).status).toBe("confirmed");
     expect((await getUserSensitive(userId)).food_intolerances).toEqual([7]);
 
-    // now cancel (decline) after confirming
     const res = await a.inject({
       method: "POST",
       url: `/api/me/responses/${responseId}/decline`,
@@ -1369,7 +1363,7 @@ describe("cancel after confirming", () => {
       `SELECT count(*)::int AS n FROM tickets WHERE user_id = $1`,
       [userId],
     );
-    expect(after[0].n).toBe(1); // ticket is permanent, never voided
+    expect(after[0].n).toBe(1); // plan/07 invariant 7: never voided
   });
 
   it("401 for anonymous decline", async () => {
@@ -1391,7 +1385,6 @@ describe("re-accept (admin)", () => {
     const appId = await createApplication();
     const { userId, responseId } = await toAcceptedSent(appId);
 
-    // decline
     await a.inject({
       method: "POST",
       url: `/api/me/responses/${responseId}/decline`,
@@ -1399,7 +1392,6 @@ describe("re-accept (admin)", () => {
     });
     expect((await getResponse(responseId)).status).toBe("declined");
 
-    // admin re-accepts
     const res = await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/re-accept`,
@@ -1411,12 +1403,11 @@ describe("re-accept (admin)", () => {
     const r = await getResponse(responseId);
     expect(r.status).toBe("accepted");
     expect(r.declined_at).toBeNull();
-    // decline never wiped the data, so a re-accept still has it to confirm with
+    // Decline kept the dietary data.
     expect((await getUserSensitive(userId)).dietary_data_state).toBe("present");
     expect((await getUserSensitive(userId)).food_intolerances).toEqual([7]);
 
-    // A fresh decision notification was enqueued for every default-enabled
-    // channel. The email row still carries the confirmation links.
+    // The email row still carries the confirmation links.
     const { rows: outbox } = await pool.query(
       `SELECT channel, payload FROM notification_outbox WHERE user_id = $1 ORDER BY id`,
       [userId],
@@ -1439,7 +1430,6 @@ describe("re-accept (admin)", () => {
       "Your application to hackOS has been accepted",
     );
 
-    // the new token can confirm
     const token = await latestConfirmationToken(userId);
     const confirm = await a.inject({
       method: "POST",
@@ -1567,20 +1557,7 @@ describe("re-accept (admin)", () => {
   it("re-accepts a rejected response (sent)", async () => {
     const a = await getApp();
     const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId);
-
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/decide`,
-      headers: asUser(decider),
-      payload: { decision: "rejected" },
-    });
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/send-decision`,
-      headers: asUser(decider),
-    });
-    expect((await getResponse(responseId)).status).toBe("rejected");
+    const { responseId } = await toRejectedSent(appId);
 
     const res = await a.inject({
       method: "POST",
@@ -1608,7 +1585,6 @@ describe("re-accept (admin)", () => {
     const a = await getApp();
     const appId = await createApplication({ capacity: 1 });
     const a1 = await toAcceptedSent(appId);
-    // confirm a1 then cancel, freeing the slot temporarily
     await a.inject({
       method: "POST",
       url: `/api/me/responses/${a1.responseId}/confirm`,
@@ -1620,7 +1596,6 @@ describe("re-accept (admin)", () => {
       headers: asUser(a1.userId),
     });
 
-    // another applicant fills the slot
     const a2 = await toAcceptedSent(appId);
     await a.inject({
       method: "POST",
@@ -1628,7 +1603,6 @@ describe("re-accept (admin)", () => {
       headers: asUser(a2.userId),
     });
 
-    // re-accept a1 should fail — a2 holds the only slot
     const res = await a.inject({
       method: "POST",
       url: `/api/responses/${a1.responseId}/re-accept`,
@@ -1661,7 +1635,6 @@ describe("batch send only sends never-sent decisions (no double-send)", () => {
     expect(res.json().skipped).toHaveLength(1);
     expect(res.json().skipped[0].reason).toMatch(/nothing to send/);
 
-    // no second email was enqueued
     const { rows: after } = await pool.query(
       `SELECT count(*)::int AS n FROM notification_outbox WHERE user_id = $1`,
       [userId],
@@ -1672,19 +1645,7 @@ describe("batch send only sends never-sent decisions (no double-send)", () => {
   it("batch send skips an already-rejected response instead of resending it", async () => {
     const a = await getApp();
     const appId = await createApplication();
-    const { responseId } = await submittedApplicant(appId);
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/decide`,
-      headers: asUser(decider),
-      payload: { decision: "rejected" },
-    });
-    await a.inject({
-      method: "POST",
-      url: `/api/responses/${responseId}/send-decision`,
-      headers: asUser(decider),
-    });
-    expect((await getResponse(responseId)).status).toBe("rejected");
+    const { responseId } = await toRejectedSent(appId);
 
     const res = await a.inject({
       method: "POST",
@@ -1732,7 +1693,7 @@ describe("resend-decision (explicit re-send, separate from batch send)", () => {
     });
     expect(res.statusCode).toBe(200);
     const r = await getResponse(responseId);
-    expect(r.status).toBe("accepted"); // resend flipped it back
+    expect(r.status).toBe("accepted");
   });
 
   it("resends an already-rejected response's email", async () => {
@@ -2029,7 +1990,6 @@ describe("revoke spot + batch actions (M2)", () => {
     );
     const { userId, responseId } = await toAcceptedSent(appId);
     await confirm(userId);
-    // An admin separately grants the same role manually for an unrelated reason.
     await pool.query(
       `UPDATE user_roles SET source = 'manual' WHERE user_id = $1 AND role_id = $2`,
       [userId, mentorRoleId],
@@ -2055,7 +2015,6 @@ describe("revoke spot + batch actions (M2)", () => {
     const a = await getApp();
     const appId = await createApplication();
 
-    // One rejected (revoked), one still in review (should be skipped).
     const revoked = await toAcceptedSent(appId);
     await a.inject({
       method: "POST",
@@ -2100,7 +2059,7 @@ describe("revoke spot + batch actions (M2)", () => {
     const a = await getApp();
     const appId = await createApplication();
     const { userId, responseId } = await submittedApplicant(appId);
-    // internal accept — applicant would see 'review', staff must see the truth.
+    // Staff must see the real status.
     await a.inject({
       method: "POST",
       url: `/api/responses/${responseId}/decide`,
@@ -2119,7 +2078,7 @@ describe("revoke spot + batch actions (M2)", () => {
     expect(res.json().responses[0].status).toBe("accepted_internal");
     expect(res.json().responses[0].application_id).toBe(appId);
 
-    // Without applications:review it's forbidden (the tab shows a gated state).
+    // H8: the tab shows a gated state.
     const pleb = await createUser();
     expect(
       (
@@ -2467,7 +2426,7 @@ describe("decision batches at scale (H14, H15)", () => {
     const appId = await createApplication({ capacity: 1 });
     const expired = await toAcceptedSent(appId);
     await expireConfirmationWindow(expired.responseId);
-    // What the expiry worker does once the window has passed (H15).
+    // H15: stands in for the expiry worker.
     await pool.query(`UPDATE application_responses SET status = 'expired' WHERE id = $1`, [
       expired.responseId,
     ]);

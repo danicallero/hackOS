@@ -1,8 +1,8 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, keyboardDragReady, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H12: use the shared statistics DnD contract, including pointer preview and keyboard docking.
+// H12
 for (const width of [1536, 1920]) {
   test(`the application file viewer previews docking at ${width}px`, async ({ page }, info) => {
     test.skip(!["chromium", "webkit"].includes(info.project.name), "Desktop docking regression");
@@ -102,8 +102,8 @@ for (const width of [1536, 1920]) {
     expect(await viewer.evaluate((element) => getComputedStyle(element).opacity)).toBe("0");
     const slot = page.locator("[data-file-viewer-preview-slot]");
     await expect(slot).toHaveCount(1);
-    // The docks sit 13.5rem either side of the viewport centre, so the right slot starts a
-    // fixed 27rem after the left viewer's start plus its width, whatever the scrollbar gutter.
+    // The docks sit 13.5rem either side of the viewport centre, so the right slot is a fixed
+    // 27rem further on, whatever the scrollbar gutter.
     const rightX = sourceBounds!.x + sourceBounds!.width + 27 * 16;
     const pointerY = box!.y + box!.height / 2;
     await page.mouse.move(width * 0.6, pointerY, { steps: 10 });
@@ -147,10 +147,10 @@ for (const width of [1536, 1920]) {
     await viewer.getByRole("button", { name: "Move the file viewer to the left" }).focus();
     await page.keyboard.press("Space");
     await expect(viewer).toHaveAttribute("data-file-viewer-dragging", "true");
-    // H12: wait until the keyboard sensor has measured its initial destination.
-    await expect(page.locator('div[data-file-viewer-dropzone="right"]')).toHaveAttribute(
-      "data-drop-active",
-      "true",
+    // H12: the keyboard sensor must have measured its initial destination first.
+    await keyboardDragReady(
+      page,
+      page.locator('div[data-file-viewer-dropzone="right"][data-drop-active="true"]'),
     );
     await page.keyboard.press("ArrowLeft");
     await expect(slot).toHaveAttribute("data-file-viewer-preview-slot", "left");
@@ -168,9 +168,9 @@ for (const width of [1536, 1920]) {
     await viewer.getByRole("button", { name: "Move the file viewer to the right" }).focus();
     await page.keyboard.press("Space");
     await expect(viewer).toHaveAttribute("data-file-viewer-dragging", "true");
-    await expect(page.locator('div[data-file-viewer-dropzone="left"]')).toHaveAttribute(
-      "data-drop-active",
-      "true",
+    await keyboardDragReady(
+      page,
+      page.locator('div[data-file-viewer-dropzone="left"][data-drop-active="true"]'),
     );
     await page.keyboard.press("ArrowRight");
     await expect(page.locator('div[data-file-viewer-dropzone="right"]')).toHaveAttribute(

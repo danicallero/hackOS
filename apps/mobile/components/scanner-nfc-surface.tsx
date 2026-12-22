@@ -7,7 +7,6 @@ import { ScannerCodeEntry } from "@/components/scanner-code-entry";
 import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
-import { TABLET_TAB_BAR_MIN_WIDTH } from "@/lib/window-size";
 import { colors } from "@/theme/colors";
 import {
   ACTION_ROW_MIN_WIDTH,
@@ -17,6 +16,7 @@ import {
   useOperatorLayout,
 } from "@/theme/layout-screens";
 import { type } from "@/theme/tokens";
+import { TABLET_TAB_BAR_MIN_WIDTH } from "@/theme/window-size";
 
 // H22–H26: both operational readers share capture geometry and input alternatives.
 export function NfcScannerSurface({

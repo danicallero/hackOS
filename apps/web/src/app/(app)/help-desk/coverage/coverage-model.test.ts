@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CoverageReport } from "../model";
+import type { CoverageReport } from "@/lib/help-desk";
 import { coverageDays, topicCoverage } from "./coverage-model";
 
 const kinds = { mentor: 0, sponsor: 0, staff: 0 };

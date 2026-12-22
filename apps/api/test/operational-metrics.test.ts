@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pool } from "../src/db/pool.js";
-import { register } from "../src/lib/metrics.js";
 import { refreshOperationalMetrics } from "../src/lib/operational-metrics.js";
+import { register } from "../src/runtime/metrics.js";
 
 async function gaugeValue(name: string, labels = ""): Promise<number | undefined> {
   const line = (await register.metrics())

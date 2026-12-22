@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Enterprise, groupEnterprises, moveEnterprise } from "./shared";
+import { type Enterprise, groupEnterprises, moveEnterprise } from "@/lib/enterprises";
 
 describe("groupEnterprises (H45)", () => {
   const e = (

@@ -13,7 +13,6 @@ vi.mock("@/lib/session", () => ({ useCan: () => true }));
 vi.mock("@/components/exports/user-roster-export-panel", () => ({
   UserRosterExportPanel: () => null,
 }));
-vi.mock("./review-fixtures-dialog", () => ({ ReviewFixturesDialog: () => null }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -33,17 +32,17 @@ async function openMenu() {
   return user;
 }
 
-it("folds Invite into the one header menu on a phone (H10)", async () => {
-  const onInvite = vi.fn();
-  await act(async () => root.render(<UsersActions users={[]} onInvite={onInvite} />));
-  const user = await openMenu();
-  await act(async () => user.click(getByRole(document.body, "menuitem", { name: "inviteUser" })));
-  expect(onInvite).toHaveBeenCalledOnce();
-});
-
-it("leaves Invite to its own button on wider screens", async () => {
+it("leaves Invite to its own header button (H10)", async () => {
   await act(async () => root.render(<UsersActions users={[]} />));
   await openMenu();
   expect(queryByRole(document.body, "menuitem", { name: "inviteUser" })).toBeNull();
   expect(getByRole(document.body, "menuitem", { name: "export" })).toBeTruthy();
+});
+
+it("opens review accounts as their own page", async () => {
+  await act(async () => root.render(<UsersActions users={[]} />));
+  await openMenu();
+  expect(
+    getByRole(document.body, "menuitem", { name: "reviewFixturesButton" }).getAttribute("href"),
+  ).toBe("/users/review-accounts");
 });

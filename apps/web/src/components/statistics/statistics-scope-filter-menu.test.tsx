@@ -5,8 +5,8 @@ import {
 import { findByRole, getByRole, queryByRole } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 import {
   type StatisticsFilterScope,
   StatisticsScopeFilterMenu,
@@ -31,9 +31,6 @@ vi.mock("@/lib/i18n", () => ({
       })[key] ?? `Remove ${params?.name}`,
   }),
 }));
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
 
 const scopes: StatisticsFilterScope[] = [
   { key: "application:1", kind: "application", name: "Participant application" },
@@ -61,26 +58,17 @@ function FilterHarness() {
 }
 
 describe("StatisticsScopeFilterMenu", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+  const dom = setupReactRoot();
   let user: ReturnType<typeof userEvent.setup>;
 
   beforeEach(() => {
     viewport.mobile = false;
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
     user = userEvent.setup();
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
   });
 
   it("selects multiple participant statuses within an application submenu", async () => {
     expect(STATISTICS_PARTICIPANT_STATUSES).toEqual(["accepted_internal", "accepted", "confirmed"]);
-    act(() => root.render(<FilterHarness />));
+    act(() => dom.root.render(<FilterHarness />));
     const trigger = getByRole(document.body, "button", { name: "Filters 1" });
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}{ArrowLeft}"));
@@ -119,7 +107,7 @@ describe("StatisticsScopeFilterMenu", () => {
   });
 
   it("selects all roles as a group and removes only that group", async () => {
-    act(() => root.render(<FilterHarness />));
+    act(() => dom.root.render(<FilterHarness />));
     const trigger = getByRole(document.body, "button", { name: "Filters 1" });
     act(() => trigger.focus());
     await act(async () => user.keyboard("{Enter}"));
@@ -146,7 +134,7 @@ describe("StatisticsScopeFilterMenu", () => {
 
   it("uses a mobile back stack to select all response statuses", async () => {
     viewport.mobile = true;
-    act(() => root.render(<FilterHarness />));
+    act(() => dom.root.render(<FilterHarness />));
     await act(async () => user.click(getByRole(document.body, "button", { name: "Filters 1" })));
     await act(async () =>
       user.click(getByRole(document.body, "menuitem", { name: /Applications\s*1/ })),

@@ -18,9 +18,8 @@ const DEV_AUTH_SECRET = "dev-only-secret-change-me";
 const MIN_PRODUCTION_AUTH_SECRET_LENGTH = 32;
 
 /**
- * Why `secret` must not sign production sessions, or undefined when it is
- * acceptable (#537). Deploy tooling generates 32 random bytes (base64), so a
- * shorter, placeholder or single-character value is always a mistake.
+ * Deploy tooling generates 32 random bytes (base64), so a shorter, placeholder or
+ * single-character value is always a mistake (#537).
  */
 export function unsafeProductionAuthSecret(secret: string): string | undefined {
   if (secret.trim() === "") return "is empty";
@@ -38,7 +37,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().default(3000),
   HOST: z.string().default("0.0.0.0"),
-  /** Prometheus listener of the dedicated worker process (`node dist/worker.js`). */
+  /** The worker process has no HTTP API, so it exposes Prometheus on its own port. */
   METRICS_PORT: z.coerce.number().int().min(1).max(65_535).default(9464),
   METRICS_HOST: z.string().default("0.0.0.0"),
 
@@ -55,16 +54,12 @@ const envSchema = z.object({
    * Compose runtime supplies it explicitly for the event-day pool budget.
    */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).optional(),
-  /** How long an idle pooled connection is kept before being closed. */
   DB_IDLE_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(30_000),
-  /** How long to wait for a free connection before `pool.connect()` rejects. */
   DB_CONNECTION_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(10_000),
-  /** Postgres `statement_timeout`: kills a runaway query instead of holding a connection forever. */
   DB_STATEMENT_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(30_000),
-  /** Postgres `idle_in_transaction_session_timeout`: reclaims a connection stuck mid-transaction. */
   DB_IDLE_IN_TRANSACTION_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(30_000),
   VALKEY_URL: z.string().default("redis://localhost:6379"),
-  /** Pub/Sub is instance-wide, independent of logical databases (#897). */
+  /** Valkey Pub/Sub is instance-wide, ignoring logical databases (#897). */
   SSE_NAMESPACE: z
     .string()
     .regex(/^[A-Za-z0-9_-]+$/)
@@ -135,9 +130,8 @@ const envSchema = z.object({
    */
   MAIL_AUTH_FROM_ADDRESS: z.string().optional(),
   MAIL_AUTH_FROM_NAME: z.string().optional(),
-  /** Optional Reply-To for every email (a monitored mailbox; the From is no-reply). */
   MAIL_REPLY_TO: z.string().optional(),
-  /** Amazon SES configuration set: routes bounce/complaint events. Ignored by other relays. */
+  /** SES routes bounce/complaint events by this; other relays ignore it. */
   MAIL_SES_CONFIGURATION_SET: z.string().optional(),
   SMTP_HOST: z.string().default("localhost"),
   /** TLS server name when the relay is reached through a private IP. */
@@ -150,7 +144,6 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => (v === undefined ? undefined : v === "true")),
-  /** Fail closed when a STARTTLS relay does not offer a TLS upgrade. */
   SMTP_REQUIRE_TLS: z
     .string()
     .optional()
@@ -219,20 +212,17 @@ const envSchema = z.object({
   MAINTENANCE_DIR: z.string().min(1).optional(),
 
   LOG_LEVEL: z.string().default("info"),
-  /** Deployment name and image tag stamped on every log line (#539). */
   APP_ENVIRONMENT: z.string().default("development"),
   APP_RELEASE: z.string().default(""),
-  /** Emit redacted Expo push ticket metadata, including receipt IDs, when debugging delivery. */
   LOG_EXPO_PUSH_TICKETS: z
     .string()
     .optional()
     .transform((v) => (v === undefined ? undefined : v === "true")),
-  /** Emit redacted mobile push-token registration metadata when debugging device setup. */
   LOG_EXPO_PUSH_TOKENS: z
     .string()
     .optional()
     .transform((v) => (v === undefined ? undefined : v === "true")),
-  /** Emit full Expo push request/response and token data for temporary debugging only. */
+  /** Logs token data: temporary debugging only. */
   LOG_EXPO_PUSH_UNSAFE_DEBUG: z
     .string()
     .optional()
@@ -298,7 +288,7 @@ const envSchema = z.object({
    */
   RATE_LIMIT_SCAN_MAX: z.coerce.number().int().positive().default(120),
   RATE_LIMIT_SCAN_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
-  /** Applies per batch request, not per scan — each batch carries up to 100 scans. */
+  /** Counts batch requests, not scans: each batch carries up to 100. */
   RATE_LIMIT_MEAL_BATCH_MAX: z.coerce.number().int().positive().default(60),
   RATE_LIMIT_MEAL_BATCH_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   RATE_LIMIT_SNAPSHOT_MAX: z.coerce.number().int().positive().default(20),
@@ -322,11 +312,9 @@ const envSchema = z.object({
   /** Which APNs gateway to push pass updates to (H28). */
   APPLE_APNS_ENVIRONMENT: z.enum(["production", "sandbox"]).default("production"),
   /**
-   * Numeric App Store ID (Adam ID) of the hackOS mobile app (H28). When set,
-   * passes carry associatedStoreIdentifiers so Wallet links the pass to the
-   * app (back of the pass + lock-screen suggestion); tapping it launches the
-   * app via the MOBILE_APP_SCHEME deep link. Optional: unset until the app
-   * has an App Store Connect record — passes then simply carry no app link.
+   * Numeric App Store ID (Adam ID) of the mobile app (H28): makes Wallet link
+   * passes to the app through associatedStoreIdentifiers and the MOBILE_APP_SCHEME
+   * deep link. Unset until the app has an App Store Connect record.
    */
   APPLE_PASS_APP_STORE_ID: z.preprocess(
     // deploy compose files default unset vars to "" — treat that as unset
@@ -358,36 +346,40 @@ const envSchema = z.object({
   GITHUB_WEBHOOK_SECRET: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
   APNS_KEY_ID: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
   APNS_AUTH_KEY_P8: z.preprocess((v) => (v === "" ? undefined : v), z.string().optional()),
-  /** App bundle id; the APNs topic is `<bundle>.push-type.liveactivity`. */
+  /** The APNs topic is `<bundle>.push-type.liveactivity`. */
   APNS_BUNDLE_ID: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.string().default("com.hackudc.os"),
   ),
-  /** Deployment default for the minutes before a schedule item starts that its Live Activity appears (H25, H26, H59); an organizer override lives in `live_activity_settings.lead_minutes`. */
+  /**
+   * Lead time of schedule-item Live Activities (H25, H26, H59);
+   * `live_activity_settings.lead_minutes` overrides it.
+   */
   LIVE_ACTIVITY_LEAD_MINUTES: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.coerce.number().int().min(0).max(240).default(15),
   ),
-  /** Minutes before submissions close (`hacking_ends_at`) that participants get the deadline Live Activity when `hacking_starts_at` is unset; otherwise it runs for the whole hacking period (H19, #966). */
+  /**
+   * Deadline Live Activity lead before `hacking_ends_at` (H19, #966); only used
+   * when `hacking_starts_at` is unset, otherwise it spans the whole hacking
+   * period.
+   */
   LIVE_ACTIVITY_DEADLINE_LEAD_MINUTES: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.coerce.number().int().min(15).max(1440).default(180),
   ),
-  /** Minutes before the event starts that the accreditation desk Live Activity opens (H22, #966). */
+  /** H22, #966 */
   LIVE_ACTIVITY_ACCREDITATION_LEAD_MINUTES: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.coerce.number().int().min(0).max(1440).default(60),
   ),
-  /** Minutes after hacking starts that the accreditation desk Live Activity stays open (H22, #966). */
+  /** H22, #966 */
   LIVE_ACTIVITY_ACCREDITATION_TAIL_MINUTES: z.preprocess(
     (v) => (v === "" ? undefined : v),
     z.coerce.number().int().min(0).max(1440).default(60),
   ),
 
-  /**
-   * Google Wallet (H28). Same "optional but never silently broken" posture
-   * as Apple above — see APPLE_PASS_CERTIFICATE_PEM comment.
-   */
+  /** H28. Optional like Apple Wallet: unset means the wallet endpoints answer 503. */
   GOOGLE_WALLET_ISSUER_ID: z.string().optional(),
   // Existing Event Ticket classes may have a legacy/custom ID that is not
   // derivable from the numeric issuer ID. When set, ticket JWTs reference
@@ -444,7 +436,7 @@ const envSchema = z.object({
    * Optional automatic translation for announcement content (H50). Entirely
    * optional — every translation surface (API and both frontends) must keep
    * working with manual-only entry when neither provider is configured; see
-   * modules/notifications/translate/ for the isolated provider boundary.
+   * modules/translations/provider/ for the isolated provider boundary.
    */
   TRANSLATE_PROVIDER: z.enum(["google", "libretranslate"]).default("google"),
   GOOGLE_TRANSLATE_API_KEY: z.string().optional(),

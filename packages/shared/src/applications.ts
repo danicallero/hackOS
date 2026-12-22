@@ -10,28 +10,19 @@ export function sponsorShareKey(fieldKey: string): string {
 }
 
 /**
- * Reserved question keys (H11/H12): a form-builder field whose `key` matches
- * one of these, case-insensitively, is synced with the matching `users`
- * profile column instead of staying a plain custom answer — the applicant's
- * existing profile value prefills the question, and a submitted answer is
- * mirrored back onto the profile.
- *
- * To add a new one:
- * 1. Add the `users` column (migration) if it doesn't exist yet, and make
- *    sure `Me` (`apps/web/src/lib/types.ts`) / `GET /api/me` already expose
- *    it — every reserved key so far already needed the profile value there
- *    for other reasons (the profile page, invites, etc.), so this is usually
- *    a no-op.
- * 2. Wire the sync-on-submit in `apps/api/src/modules/applications/service.ts`
- *    (`extractDni` is the template — write an `extractX` and call it
- *    alongside it in `submitResponse`).
- * 3. Wire the prefill-on-open in
- *    `apps/web/src/app/(app)/my-applications/[id]/page.tsx` (`load`'s seeding
- *    block) — find the template field whose key matches and, if the saved
- *    response doesn't already have a value, seed it from `me`.
- * 4. Add the entry below, plus its explainer copy in `RESERVED_KEY_DESC`
- *    (apps/web/.../applications/[id]/questions-card.tsx) and an i18n message
- *    for it — the form builder's key-identifier explainer and its "you
- *    forgot X" save warning both read `RESERVED_FIELD_KEYS` directly.
+ * H11/H12 reserved question keys: a form field whose `key` matches one
+ * (case-insensitive) is synced with the matching `users` profile column. Adding
+ * one takes, besides the entry here: the `users` column, exposure on `GET /api/me`
+ * and the web `Me` type, a sync on submit in
+ * apps/api/src/modules/applications/service.ts (see `extractDni`), prefill in
+ * apps/web/src/app/(app)/my-applications/[id]/page.tsx, and copy in
+ * `RESERVED_KEY_DESC` (apps/web/src/components/forms/questions-card.tsx).
  */
 export const RESERVED_FIELD_KEYS = [{ key: "dni" }] as const;
+
+/**
+ * H11, H12: the section of the shirt size and dietary questions the platform adds to a form. A form
+ * stores it only to place it before another section; otherwise it comes last. The `__` prefix cannot
+ * collide with builder-generated section keys.
+ */
+export const LOGISTICS_SECTION_KEY = "__logistics__";

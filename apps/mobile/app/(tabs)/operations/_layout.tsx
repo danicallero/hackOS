@@ -1,9 +1,9 @@
 import { Redirect } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { Platform } from "react-native";
+import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { useTabStackScreenOptions } from "@/lib/navigation";
 import { canOperateQueues } from "@/lib/tabs";
 
 export default function OperationsLayout() {

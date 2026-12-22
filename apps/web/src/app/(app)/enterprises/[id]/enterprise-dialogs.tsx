@@ -1,13 +1,12 @@
 "use client";
 
-// Editing a company (H43, H44): one short dialog per concern. sponsors:manage
-// edits everything, a representative only their own presentation fields.
+// H43, H44
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { Modal } from "@/components/common/modal";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Form } from "@/components/ui/form";
 import {
@@ -18,6 +17,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { asI18n } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
+import type { Enterprise } from "@/lib/enterprises";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import {
@@ -28,15 +28,13 @@ import {
   EnterpriseRepresentativeLimitField,
   enterpriseFormSchema,
 } from "../enterprise-form-fields";
-import type { Enterprise } from "../shared";
 import { LogoFields } from "./logo-fields";
 
-export type EnterpriseDialogKind = "details" | "logo" | "publication";
+export type EnterpriseDialogKind = "details" | "logo";
 
 const TITLES: Record<EnterpriseDialogKind, MessageKey> = {
   details: "enterpriseDetailsTab",
   logo: "logoTitle",
-  publication: "publicationTitle",
 };
 
 function toFormValues(e: Enterprise): EnterpriseFormValues {
@@ -54,12 +52,20 @@ function toFormValues(e: Enterprise): EnterpriseFormValues {
   };
 }
 
-/** The fields a dialog owns: saving never sends, or is blocked by, another's. */
+/** Saving never sends, or is blocked by, another dialog's fields. */
 function dialogKeys(kind: EnterpriseDialogKind, canManage: boolean) {
   if (kind === "logo") return ["logoUrl", "logoNegativeUrl"] as const;
-  if (kind === "publication") return ["visibility", "availableFrom"] as const;
   return canManage
-    ? (["website", "description", "name", "kind", "priority", "representativeLimit"] as const)
+    ? ([
+        "website",
+        "description",
+        "name",
+        "kind",
+        "priority",
+        "representativeLimit",
+        "visibility",
+        "availableFrom",
+      ] as const)
     : (["website", "description"] as const);
 }
 
@@ -133,13 +139,13 @@ export function EnterpriseDialog({
   }
 
   return (
-    <Modal
+    <SidePanelEditor
       open={open}
       onOpenChange={async (open) => {
         if (!open && !saving && (await confirmDiscardUnsavedChanges(isDirty))) onClose();
       }}
       title={t(TITLES[kind])}
-      size={kind === "publication" ? "sm" : "lg"}
+      size="wide"
       footer={
         // Uploads and removals apply at once, so only a typed URL needs saving.
         kind !== "logo" || isDirty ? (
@@ -150,31 +156,36 @@ export function EnterpriseDialog({
       }
     >
       <Form {...form}>
-        <form id="enterprise-dialog" onSubmit={submit} noValidate className="space-y-5 pb-1">
+        <form
+          id="enterprise-dialog"
+          onSubmit={submit}
+          noValidate
+          className="space-y-(--page-section-gap) pb-1"
+        >
           {kind === "details" && (
             <>
               <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
               {canManage && (
-                <div className="grid items-start gap-5 sm:grid-cols-2">
-                  <EnterpriseKindPriorityFields form={form} />
-                  <EnterpriseRepresentativeLimitField form={form} />
-                </div>
+                <>
+                  <div className="grid items-start gap-(--page-section-gap) sm:grid-cols-2">
+                    <EnterpriseKindPriorityFields form={form} />
+                    <EnterpriseRepresentativeLimitField form={form} />
+                  </div>
+                  <PublicationFormFields
+                    id="enterprise-publication"
+                    form={form}
+                    scheduled={scheduled}
+                    setScheduled={setScheduled}
+                  />
+                </>
               )}
             </>
           )}
           {kind === "logo" && (
             <LogoFields form={form} enterprise={enterprise} onChanged={onSaved} />
           )}
-          {kind === "publication" && (
-            <PublicationFormFields
-              id="enterprise-publication"
-              form={form}
-              scheduled={scheduled}
-              setScheduled={setScheduled}
-            />
-          )}
         </form>
       </Form>
-    </Modal>
+    </SidePanelEditor>
   );
 }

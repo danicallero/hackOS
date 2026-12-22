@@ -1,8 +1,5 @@
 "use client";
 
-// The reviewer's score + notes card: floating over the modal on desktop,
-// inline on small screens, and alone in the companion review window.
-
 import { AppWindowIcon } from "@phosphor-icons/react/dist/csr/AppWindow";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
@@ -16,9 +13,9 @@ import {
   useState,
 } from "react";
 import type { FileViewerSide } from "@/components/applications/review-file-docking";
-import { IconButton } from "@/components/common/icon-button";
 import { SaveStatus } from "@/components/common/save-status";
 import { ScaleButtons } from "@/components/common/scale-buttons";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
@@ -60,7 +57,7 @@ function ReviewComposerFields({
   const notesId = useId();
   return (
     <>
-      <div className="space-y-1.5">
+      <div className="space-y-(--space-related)">
         <Label className="text-muted-foreground text-xs">{t("scoreRangeLabel")}</Label>
         <ScaleButtons
           value={myScore}
@@ -71,7 +68,7 @@ function ReviewComposerFields({
           className="flex-wrap gap-1 overflow-visible"
         />
       </div>
-      <div className="space-y-1.5">
+      <div className="space-y-(--space-related)">
         <div className="flex items-center justify-between gap-2">
           <Label htmlFor={notesId} className="text-muted-foreground text-xs">
             {t("notesLabel")}
@@ -147,8 +144,7 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
   } | null>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
-  // The panel belongs to the review workspace, not to one applicant. Keep the
-  // same coordinate while the modal navigates between response records.
+  // One position for the whole review workspace, not per applicant.
   const positionStorageKey = FLOATING_REVIEW_POSITION_STORAGE_KEY;
 
   const clampPosition = useCallback((left: number, top: number) => {
@@ -180,7 +176,7 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
         }
       }
     } catch {
-      // A blocked localStorage is not a reason to make the review unusable.
+      // Storage may be blocked; the panel then opens at its default position.
     }
     setPosition(saved ? clampPosition(saved.left, saved.top) : null);
   }, [clampPosition]);
@@ -190,9 +186,43 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
     try {
       window.localStorage.setItem(positionStorageKey, JSON.stringify(position));
     } catch {
-      // Position persistence is best-effort.
+      // Storage may be blocked; the position then lasts only for this visit.
     }
   }, [position]);
+
+  // The dialog reserves the panel's height (--review-composer-clearance) so a docked panel does not
+  // cover the last fields.
+  const [anchor, setAnchor] = useState<{ right: number; bottom: number } | null>(null);
+  useEffect(() => {
+    const panel = panelRef.current;
+    let dialog: HTMLElement | null = null;
+    for (let node = panel?.parentElement; node && !dialog; node = node.parentElement) {
+      dialog = node.querySelector<HTMLElement>('[data-slot="dialog-content"]');
+    }
+    if (!panel || !dialog) return;
+    const owner = dialog;
+    const measure = () => {
+      const rect = owner.getBoundingClientRect();
+      owner.style.setProperty(
+        "--review-composer-clearance",
+        `${panel.getBoundingClientRect().height}px`,
+      );
+      setAnchor({
+        right: Math.max(16, window.innerWidth - rect.right + 16),
+        bottom: Math.max(16, window.innerHeight - rect.bottom + 16),
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(owner);
+    observer.observe(panel);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      owner.style.removeProperty("--review-composer-clearance");
+    };
+  }, []);
 
   useEffect(() => {
     function handleResize() {
@@ -261,15 +291,17 @@ export function FloatingReviewPanel(props: ReviewComposerProps) {
 
   const panelStyle: CSSProperties = position
     ? { left: position.left, top: position.top }
-    : {
-        bottom: "1rem",
-        right:
-          props.dockSide === "left"
-            ? "max(1rem, calc(50% - 42.5rem))"
-            : props.dockSide === "right"
-              ? "max(1rem, calc(50% - 11.5rem))"
-              : "max(1rem, calc(50% - 27rem))",
-      };
+    : anchor
+      ? anchor
+      : {
+          bottom: "1rem",
+          right:
+            props.dockSide === "left"
+              ? "max(1rem, calc(50% - 42.5rem))"
+              : props.dockSide === "right"
+                ? "max(1rem, calc(50% - 11.5rem))"
+                : "max(1rem, calc(50% - 27rem))",
+        };
 
   const dragHandle = (
     <IconButton

@@ -1,18 +1,9 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUser } from "../../lib/active-broadcast.js";
 import { audit } from "../../lib/audit.js";
 import { isImplausiblyFuture } from "../../lib/clock.js";
-import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
-import {
-  assertFixtureSubjectScope,
-  fixtureReadFilter,
-  isSyntheticOperator,
-} from "../../lib/fixture-subject-scope.js";
-import { type AccountRemovalAction, runAccountRemoval } from "../identity/removal.js";
-import { broadcastForActiveUser } from "./active-broadcast.js";
-import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
-import { loadPersonCard } from "./cards.js";
 import {
   buildCertaintyWindows,
   buildPresenceBreakdown,
@@ -23,12 +14,20 @@ import {
   type PresenceBreakdownEntry,
   type PresenceEvent,
   totalPresenceMs,
-} from "./estimate.js";
+} from "../../lib/estimate.js";
+import {
+  assertFixtureSubjectScope,
+  fixtureReadFilter,
+  isSyntheticOperator,
+} from "../../lib/fixture-subject-scope.js";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { type AccountRemovalAction, runAccountRemoval } from "../account-removal/removal.js";
+import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
+import { loadPersonCard } from "./cards.js";
 import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 const MS_PER_HOUR = 3_600_000;
-// Advisory-lock namespace for presence writes; -1 can't collide with a real
-// activityId (see activities.ts's per-(user, activity) lock).
+// -1 cannot collide with an activityId (the per-(user, activity) locks).
 const PRESENCE_LOCK_NS = -1;
 
 type PendingDoorRemoval = {
@@ -42,17 +41,14 @@ type LockedDoorParticipant = {
   pendingRemoval: PendingDoorRemoval | null;
 };
 
-/** PostgreSQL timestamps presence signals, so live cutoffs must use its clock too. */
 async function databaseNow(client: Queryable = pool): Promise<Date> {
   const { rows } = await client.query(`SELECT clock_timestamp() AS now`);
   return rows[0].now as Date;
 }
 
 /**
- * Presence writes must serialize with H54 account closure.  The lock is
- * deliberately on the user row, not just on a badge or advisory key: an
- * offline/stale scanner may have resolved the badge before anonymization
- * started.
+ * H54: the lock is on the user row, not the badge: a stale scanner may have resolved the badge
+ * before anonymization started.
  */
 async function lockActiveParticipant(client: Queryable, userId: number): Promise<void> {
   const { rows } = await client.query(
@@ -148,15 +144,9 @@ async function certaintyWindowMs(): Promise<number> {
   );
 }
 
-// ── H24: raw session ground truth — never inferred, only closed by a real `out` ──
+// H24
 
-/**
- * Whether `userId`'s door session is open as of `asOf` (default: now) — i.e.
- * their most recent door scan at or before `asOf` is an `in` with no `out`
- * after it. This is ground truth, not an estimate: it stays true until an
- * `out` is recorded — live, backdated/manual, or the single automatic one the
- * event-end closer inserts at event_ends_at (presence-closer.ts).
- */
+/** H24: ground truth, not the estimate: open until an `out` is recorded. */
 async function openSessionAsOf(
   client: Queryable,
   userId: number,
@@ -173,15 +163,9 @@ async function openSessionAsOf(
   return { open: last?.kind === "in", since: last?.kind === "in" ? last.scanned_at : null };
 }
 
-// ── H24: badge lookup — person card + current presence status ─────────────
+// H24
 
-/**
- * Resolve a scanned badge to the door operator's person card: the estimated
- * likelihood they're currently inside (`present`), plus the raw ground-truth
- * session state (`openSince`) so staff can tell whether an `in` scan will be
- * accepted or needs reconciliation first — mirrors the accreditation lookup
- * UX. Never a mutation.
- */
+/** H24 */
 export async function presenceLookup(badgeId: string, actorId: number | null) {
   const userId = await resolveByBadge(pool, badgeId, { allowPendingExit: true });
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
@@ -205,11 +189,10 @@ export async function presenceLookup(badgeId: string, actorId: number | null) {
   };
 }
 
-// ── H24: door scan (in/out), optional backdated manual entry ──────────────
+// H24
 
-// Resolve live scan time after taking the lock. clock_timestamp(), unlike
-// transaction-stable now(), cannot predate a scan whose transaction just
-// released the same lock.
+// clock_timestamp() after the lock: transaction-stable now() could predate the scan that just
+// released it.
 async function resolveScanTime(client: Queryable, manualAt: Date | undefined): Promise<Date> {
   const dbNow = await databaseNow(client);
   const scannedAt = manualAt ?? dbNow;
@@ -219,8 +202,6 @@ async function resolveScanTime(client: Queryable, manualAt: Date | undefined): P
   return scannedAt;
 }
 
-// A real earlier door scan supersedes an accreditation-created future
-// entry, avoiding two consecutive `in` signals for the same person.
 async function supersedeAutomaticEntry(client: Queryable, userId: number, scannedAt: Date) {
   await client.query(
     `DELETE FROM time_logs
@@ -248,17 +229,8 @@ function assertSessionAllowsScan(
 }
 
 /**
- * Record a door in/out (H24). `scannedAt` in the past allows a manual
- * backdated entry (e.g. logged after a Wi-Fi outage, or to close a stale
- * session before re-admitting the same person), audited as manual.
- *
- * Enforces the session invariant at write time: an `in` is rejected while a
- * session is already open, and an `out` is rejected when there's nothing
- * open to close. During the event the system never closes a session on its
- * own — if a scan is rejected, staff must first record the missing `out`
- * (backdated if needed) via this same endpoint. The one exception is the
- * event-end closer (presence-closer.ts), which force-closes whatever is
- * still open once event_ends_at passes.
+ * H24: the system never closes a session during the event (only presence-closer.ts at its end),
+ * so staff must record a missing `out`, backdated if needed, before a new `in`.
  */
 export async function presenceScan(
   actorId: number,
@@ -270,7 +242,7 @@ export async function presenceScan(
   const manual = input.scannedAt != null;
 
   const result = await withTransaction(async (client) => {
-    // Serialize concurrent scans for the same person (H24 concurrency).
+    // H24
     await client.query(`SELECT pg_advisory_xact_lock($1, $2)`, [PRESENCE_LOCK_NS, userId]);
     const lockedParticipant = await lockDoorParticipant(client, userId, input.kind);
     if (lockedParticipant.badgeId !== input.badgeId) {
@@ -318,11 +290,8 @@ export async function presenceScan(
   if (result.pendingRemovalAction && result.kind === "out") {
     await completePendingRemoval(result.userId, result.pendingRemovalAction);
   }
-  // The scanner's idempotency response is persisted after this function
-  // returns. Once a pending participant has exited, do not let that response
-  // become another identity-bearing copy of the user id. The user row and raw
-  // time log are removed by completePendingRemoval; the scanner only needs a
-  // successful, identity-free acknowledgment.
+  // H54: the idempotency layer stores this response, so a pending participant's exit is
+  // acknowledged without identity.
   const publicResult =
     result.pendingRemovalAction && result.kind === "out"
       ? {
@@ -345,16 +314,11 @@ export async function presenceScan(
   return publicResult;
 }
 
-// ── H24: staff reconciliation — open sessions with no recent signal ───────
+// H24
 
 /**
- * Everyone with a currently open door session (an `in` with no `out` yet),
- * newest-signal-last so staff can find the ones that have gone quiet. `stale`
- * flags sessions with no supporting signal (door or activity) for longer
- * than the suspicious-gap window — i.e. the system's estimate no longer
- * finds it plausible the person is still on site — but the session stays
- * genuinely open until staff record a real `out`, or until the event-end
- * closer force-closes it at event_ends_at (presence-closer.ts).
+ * H24: `stale` sessions have had no signal for longer than the certainty window, yet stay open
+ * until a real `out`.
  */
 export async function openSessions(opts: { actorId: number | null; at?: number }) {
   const { actorId, at } = opts;
@@ -402,8 +366,8 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
   ).map((r) => {
     const staleMs = now - r.last_signal.getTime();
     return {
-      // This is the latest time-log row, not a user identity. It keeps
-      // identity-free pending rows stable and distinct in clients.
+      // Session id, not user id: keeps identity-free pending rows stable and distinct in
+      // clients.
       sessionId: r.session_id,
       ...(r.account_state === "removal_pending" ? {} : { userId: r.user_id }),
       name: r.name,
@@ -416,11 +380,7 @@ export async function openSessions(opts: { actorId: number | null; at?: number }
   });
 }
 
-/**
- * Every person whose history holds two entries with nothing in between (H24),
- * the same pair `presenceTimeline` reports per person, so staff can find the
- * ones to repair without opening each timeline.
- */
+/** H24 */
 export async function presenceConflicts(opts: { actorId: number | null }) {
   const fixtureFilter = await fixtureReadFilter(pool, opts.actorId ?? undefined, "u");
   const { rows } = await pool.query(
@@ -468,15 +428,9 @@ export async function presenceConflicts(opts: { actorId: number | null }) {
   }));
 }
 
-// ── presence estimation reads (H24) ───────────────────────────────────────
+// H24
 
-/**
- * H66: a help request resolved (never canceled) is an in-person checkpoint at
- * `resolved_at` for the helper who claimed it and the person who asked. It is
- * a third presence source next to door scans and activity scans (see
- * `PresenceEvent` kind `help`): it can secure a window a door entry opened but
- * never opens presence by itself.
- */
+/** H66 */
 const HELP_CHECKPOINTS_SQL = `
   SELECT requester_id AS user_id, id, resolved_at FROM help_requests
    WHERE status = 'resolved' AND resolved_at IS NOT NULL AND requester_id IS NOT NULL
@@ -492,11 +446,6 @@ const TEST_ACCOUNT_FILTERS = {
   all: "",
 } as const;
 
-/**
- * Load raw presence signals (door in/out + activity scans) grouped per user.
- * Passing a single userId or a userIds array scopes the query accordingly;
- * omitted, every active participant's signals are loaded (bulk endpoints).
- */
 async function loadEvents(
   userIds?: number | number[],
   options: { accountScope?: "real" | "synthetic" | "all" } = {},
@@ -507,7 +456,7 @@ async function loadEvents(
   const activeUserExists = (alias: string) =>
     `EXISTS (SELECT 1 FROM users u WHERE u.id = ${alias}.user_id
           AND u.account_state = 'active' AND u.anonymized_at IS NULL${testAccountFilter})`;
-  // Help checkpoints are already non-null per user by construction.
+  // Help checkpoints are non-null per user by construction.
   const signalFilter = (alias: string, nullGuard = true) => {
     if (scoped) return `WHERE ${alias}.user_id ${idCondition} AND ${activeUserExists(alias)}`;
     const guard = nullGuard ? `${alias}.user_id IS NOT NULL AND ` : "";
@@ -553,12 +502,12 @@ async function loadEvents(
   return map;
 }
 
-/** No actor (system caller) reads the real partition; a synthetic operator reads the synthetic one (H54). */
+/** H54 */
 async function isSyntheticActor(actorId: number | null): Promise<boolean> {
   return actorId != null && (await isSyntheticOperator(pool, actorId));
 }
 
-/** H24/H27: how many people are estimated to be in the venue right now. */
+/** H24/H27 */
 export async function occupancyEstimate(opts: { actorId: number | null; cutoff?: number }) {
   const at = opts.cutoff ?? (await databaseNow()).getTime();
   const map = await loadEvents(undefined, {
@@ -573,7 +522,7 @@ export async function occupancyEstimate(opts: { actorId: number | null; cutoff?:
   return { at: new Date(at).toISOString(), presentCount: present.length, present };
 }
 
-/** H24: estimated attendance hours for one user (e.g. university-credit minimum). */
+/** H24 */
 export async function userHours(
   userId: number,
   opts: { actorId: number | null; cutoff?: number; verifiedOnly?: boolean },
@@ -604,7 +553,7 @@ interface RosterPerson {
   dni: string | null;
 }
 
-/** Active people in the caller's account partition (H54), keyed by user id. */
+/** H54 */
 async function loadRoster(
   userIds: number[],
   actorId: number | null,
@@ -625,7 +574,7 @@ async function loadRoster(
   );
 }
 
-/** H24: estimated hours for every user with presence signals (bulk, admin display). */
+/** H24 */
 export async function allHours(opts: {
   actorId: number | null;
   cutoff?: number;
@@ -660,14 +609,7 @@ export async function allHours(opts: {
     .sort((a, b) => a.userId - b.userId);
 }
 
-/**
- * H24/H54: bulk hours WITH per-record breakdown, for CSV export. `userIds`
- * scopes to a subset (e.g. the caller's currently-filtered hours table) —
- * omitted, every user with presence signals is included. Reuses the same
- * certainty-window math as `userHours`/`allHours` instead of duplicating it,
- * but surfaces every window (including ones that expired unconfirmed) via
- * `buildPresenceBreakdown` so the export can show why a stretch didn't count.
- */
+/** H24/H54 */
 export async function hoursWithBreakdown(
   userIds: number[] | undefined,
   opts: { actorId: number | null; cutoff?: number },
@@ -675,10 +617,7 @@ export async function hoursWithBreakdown(
   const { actorId } = opts;
   const now = opts.cutoff ?? (await databaseNow()).getTime();
   const syntheticOperator = await isSyntheticActor(actorId);
-  // Scope the signals query itself when a subset is requested (e.g. the
-  // single-participant export) instead of loading every participant's whole
-  // event history and filtering in memory — that made even a one-person
-  // export as slow as the full bulk export.
+  // Scope the query too: loading everyone made a one-person export as slow as the full one.
   const map = await loadEvents(userIds, {
     accountScope: syntheticOperator ? "synthetic" : "real",
   });
@@ -724,9 +663,8 @@ function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-// ── raw scan admin — view/correct individual time_logs (H24 usability) ─────
+// H24
 
-/** List every raw door scan for a user, oldest first, for admin review/edit. */
 export async function listTimeLogs(userId: number, actorId: number | null) {
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const { rows } = await pool.query(
@@ -834,7 +772,7 @@ async function insertManualActivity(
   return rows[0].id as number;
 }
 
-/** Correct a wrong door scan (H24): admin fixes kind/time on an existing time_log. */
+/** H24 */
 export async function updateTimeLog(
   actorId: number,
   id: number,
@@ -935,10 +873,8 @@ export async function createPresenceSignal(
     const pendingRemovalAction = pendingDoorRemoval?.action ?? null;
     if (pendingDoorRemoval && input.kind === "out") {
       assertPendingExitTimestamp(input.occurredAt, pendingDoorRemoval.startedAt);
-      // A pending account may record exactly one thing: the exit that closes
-      // the session which was open when removal was requested.  The database
-      // trigger rejects other pending-user time logs, but this service-level
-      // check also rejects a fabricated/manual `out` when no session exists.
+      // A pending account may record only the exit closing the session open at removal time;
+      // the DB trigger rejects other logs, this also rejects a fabricated `out`.
       const session = await openSessionAsOf(client, userId, input.occurredAt);
       if (!session.open) {
         throw new ConflictError("This person has no open presence session to close.", { userId });
@@ -1128,11 +1064,8 @@ export async function presenceTimeline(
      ORDER BY occurred_at ASC, id ASC`,
       [userId],
     ),
-    // Only activities an operator could have scanned (H25 meals + H26
-    // `requires_scan`) are offerable as a manual activity signal — the same
-    // set as /api/activities/scannable. Anything this person already has a
-    // log against stays listed regardless, so editing an existing signal
-    // never loses its own activity from the picker.
+    // H25, H26: only scannable activities are offerable, plus those already logged so editing
+    // never loses one.
     pool.query(
       `SELECT a.id, a.name, a.category
          FROM activities a
@@ -1182,7 +1115,7 @@ export async function presenceTimeline(
     from: string;
     to: string;
   }> = [];
-  // Help checkpoints are not door state, so they never separate two entries.
+  // Help checkpoints are not door state.
   const doorAndActivity = signals.filter((signal) => signal.source !== "help");
   for (let i = 1; i < doorAndActivity.length; i++) {
     const prev = doorAndActivity[i - 1];
@@ -1219,7 +1152,7 @@ export async function presenceTimeline(
   };
 }
 
-/** Remove a bad door scan (H24): e.g. a mis-scanned badge or duplicate entry. */
+/** H24 */
 export async function deleteTimeLog(actorId: number, id: number) {
   const userId = await withTransaction(async (client) => {
     const { rows } = await client.query(

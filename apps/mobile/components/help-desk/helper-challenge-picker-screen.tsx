@@ -11,11 +11,7 @@ import { useLocale } from "@/lib/i18n";
 import { useHelpResource } from "@/lib/use-help-resource";
 import { HelpGlassInk } from "./surface";
 
-/**
- * H61: which challenges alert this helper, in the same searchable sheet as the
- * request's challenge picker. Rows edit a draft; the checkmark saves it and
- * Close leaves the profile as it was. No challenge chosen means every request.
- */
+/** H61. No challenge chosen means every request. */
 export function HelperChallengePickerScreen() {
   return (
     <HelpGlassInk>

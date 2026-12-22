@@ -1,14 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   broadcastCount,
@@ -21,24 +15,18 @@ import {
   roomRow,
 } from "./fixtures.js";
 
-/**
- * Queue state machine (H29-H35, H37): happy paths, explicit business errors,
- * ordering rules and the one-history-row + one-broadcast invariant (plan/07
- * invariant 5).
- */
+/** H29-H35, H37, plan/07 invariant 5. */
 
+const getApp = useTestApp();
 let app: App;
 let operatorId: number;
 let judgeId: number;
 let adminId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  // queue_settings is the one table truncateAll preserves. Restore the
-  // judging window so H29/H35's automatic refill cannot inherit a closed
-  // window from another queue suite (H29, H35).
+  app = await getApp();
+  // H29, H35: truncateAll preserves queue_settings, so a closed window from another suite
+  // would block the automatic refill.
   const { pool } = await import("../../src/db/pool.js");
   await pool.query(
     `UPDATE queue_settings
@@ -50,22 +38,37 @@ beforeEach(async () => {
   adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
 });
 
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
-
 async function setup() {
-  app ??= await buildTestApp();
   const challengeId = await createChallenge();
   const roomId = await createRoom({ maxInWaitingArea: 2 });
   await assignChallengeToRoom(roomId, challengeId);
   return { challengeId, roomId };
+}
+
+async function firstOfTwoCalled() {
+  const { challengeId, roomId } = await setup();
+  const { repoId: r1 } = await createRepoWithTeam();
+  const { repoId: r2 } = await createRepoWithTeam();
+  const e1 = await enqueueRepo(challengeId, r1, 1);
+  await enqueueRepo(challengeId, r2, 2);
+  await app.inject({
+    method: "POST",
+    url: `/api/queue/rooms/${roomId}/call-next`,
+    headers: asUser(operatorId),
+    payload: {},
+  });
+  return { challengeId, roomId, e1 };
+}
+
+async function firstOfTwoInRoom() {
+  const { challengeId, e1 } = await firstOfTwoCalled();
+  await app.inject({
+    method: "POST",
+    url: `/api/queue/entries/${e1}/bring-in`,
+    headers: asUser(judgeId),
+    payload: {},
+  });
+  return { challengeId, e1 };
 }
 
 describe("call_next (H29, H30)", () => {
@@ -91,7 +94,7 @@ describe("call_next (H29, H30)", () => {
     const entry = await getEntry(entryId);
     expect(entry.status).toBe("called");
     expect(entry.assigned_room_id).toBe(roomId);
-    expect(entry.called_at).not.toBeNull(); // H34: UIs compute elapsed from called_at
+    expect(entry.called_at).not.toBeNull(); // H34: UIs compute elapsed time from it.
 
     const history = await historyRows(entryId);
     expect(history).toHaveLength(1);
@@ -99,9 +102,8 @@ describe("call_next (H29, H30)", () => {
     expect(history[0].actor_id).toBe(operatorId);
 
     expect(await broadcastCount("queue")).toBe(before + 1);
-    // per-user "go wait at room X" (H29/H38)
-    // The direct call notice is immediate; the challenge-scoped H38 read-model
-    // signal is coalesced and fanned out by its worker (#544).
+    // H29, H38, #544: the direct call notice is immediate; the read-model signal is
+    // coalesced and fanned out by its worker.
     expect(await broadcastCount(`user:${member}`)).toBe(1);
     const { pool } = await import("../../src/db/pool.js");
     const outbox = await pool.query(
@@ -130,8 +132,7 @@ describe("call_next (H29, H30)", () => {
       [member],
     );
     expect(inbox.rows).toHaveLength(1);
-    // Pre-rendered so the inbox UI (payload.subject/body) shows real text,
-    // not a blank item — see notify()'s withInboxRendering.
+    // Pre-rendered by notify()'s withInboxRendering so the inbox item is not blank.
     expect(inbox.rows[0].payload.subject).toBeTruthy();
     expect(inbox.rows[0].payload.body).toContain((await roomRow(roomId)).name);
 
@@ -163,7 +164,7 @@ describe("call_next (H29, H30)", () => {
     expect((await call()).statusCode).toBe(200);
     expect((await call()).statusCode).toBe(200);
     const full = await call();
-    expect(full.statusCode).toBe(409); // waiting area full
+    expect(full.statusCode).toBe(409); // Waiting area full.
 
     const forced = await app.inject({
       method: "POST",
@@ -219,10 +220,9 @@ describe("call_next (H29, H30)", () => {
     const { repoId: repoC } = await createRepoWithTeam();
 
     const entryA = await enqueueRepo(ch1, repoA, 1);
-    const entryB = await enqueueRepo(ch2, repoB, 1); // same person, other challenge
+    const entryB = await enqueueRepo(ch2, repoB, 1);
     const entryC = await enqueueRepo(ch2, repoC, 2);
 
-    // repoA gets called in room1 -> sharedMember is busy
     const first = await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${room1}/call-next`,
@@ -231,7 +231,6 @@ describe("call_next (H29, H30)", () => {
     });
     expect(first.json().entry.id).toBe(entryA);
 
-    // room2 must skip repoB (blocked) and call repoC instead
     const second = await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${room2}/call-next`,
@@ -242,10 +241,9 @@ describe("call_next (H29, H30)", () => {
 
     const b = await getEntry(entryB);
     expect(b.status).toBe("waiting");
-    expect(b.position).toBe(1); // did not lose its queue position
-    expect(await historyRows(entryB)).toHaveLength(0); // skipping is silent
+    expect(b.position).toBe(1);
+    expect(await historyRows(entryB)).toHaveLength(0); // Skipping is silent.
 
-    // once repoA finishes its cycle the pump/operator can call repoB again
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(`UPDATE queue_entries SET status = 'completed' WHERE id = $1`, [entryA]);
     const third = await app.inject({
@@ -322,7 +320,6 @@ describe("call_next (H29, H30)", () => {
     const entryA = await enqueueRepo(ch1, repoA, 1);
     const entryB = await enqueueRepo(ch2, repoB, 1);
 
-    // repoA gets called in room1 -> sharedMember is busy there
     const first = await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${room1}/call-next`,
@@ -346,14 +343,13 @@ describe("call_next (H29, H30)", () => {
     });
     expect(skip.blockingRoomName).toBeTruthy();
     expect(skip.blockingTeamName).toBeTruthy();
-    expect((await getEntry(entryB)).position).toBe(1); // unchanged
+    expect((await getEntry(entryB)).position).toBe(1);
 
     // The public TV feed must never leak this projection.
     const tv = await app.inject({ method: "GET", url: "/api/tv/rooms" });
     expect(tv.statusCode).toBe(200);
     for (const room of tv.json()) expect(room.crossRoomSkips).toEqual([]);
 
-    // Once the blocking entry leaves called/in_room/presenting, the skip clears.
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(`UPDATE queue_entries SET status = 'completed' WHERE id = $1`, [entryA]);
 
@@ -410,14 +406,14 @@ describe("notify_enter (H31)", () => {
     expect(res.statusCode).toBe(200);
 
     const entry = await getEntry(entryId);
-    expect(entry.status).toBe("called"); // no transition
+    expect(entry.status).toBe("called");
     const history = await historyRows(entryId, "notify_enter");
     expect(history).toHaveLength(1);
     expect(history[0].previous_status).toBe("called");
     expect(history[0].new_status).toBe("called");
     expect(await broadcastCount("queue")).toBe(before + 1);
 
-    // H31: "que entre" also reaches the inbox (in_app), same as the initial call.
+    // H31
     const { pool } = await import("../../src/db/pool.js");
     const inbox = await pool.query(
       `SELECT * FROM notification_outbox WHERE user_id = $1 AND category = 'queue' AND channel = 'in_app' AND payload->>'type' = 'notify_enter'`,
@@ -632,7 +628,7 @@ describe("bring_in / start / complete (H32)", () => {
     expect(bringIn.statusCode).toBe(200);
     let transitioned = await getEntry(entryId);
     expect(transitioned.status).toBe("in_room");
-    expect(transitioned.presentation_started_at).toBeNull(); // clock NOT running yet
+    expect(transitioned.presentation_started_at).toBeNull();
     expect(transitioned.precalled_at).toBeNull();
 
     // Each H32 stage must start with a fresh pre-call cycle, even if a stale
@@ -726,23 +722,7 @@ describe("bring_in / start / complete (H32)", () => {
 
 describe("send_back / requeue / re_enter (H33)", () => {
   it("send_back: in_room -> called at the TOP of the queue", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/entries/${e1}/bring-in`,
-      headers: asUser(judgeId),
-      payload: {},
-    });
+    const { challengeId, e1 } = await firstOfTwoInRoom();
 
     const res = await app.inject({
       method: "POST",
@@ -758,30 +738,13 @@ describe("send_back / requeue / re_enter (H33)", () => {
       `SELECT MIN(position) AS min FROM queue_entries WHERE challenge_id = $1`,
       [challengeId],
     );
-    expect(entry.position).toBe(rows[0].min); // top
+    expect(entry.position).toBe(rows[0].min);
   });
 
   it("send_back: forbidden for a queue operator, allowed for the room's judge (#59)", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/entries/${e1}/bring-in`,
-      headers: asUser(judgeId),
-      payload: {},
-    });
+    const { e1 } = await firstOfTwoInRoom();
 
-    // Queue Operations view (QUEUE_OPERATE only) must not re-queue a team that
-    // already reached the room — that restriction stays in place.
+    // Queue Operations (QUEUE_OPERATE only) must not re-queue a team already in the room.
     const operatorRes = await app.inject({
       method: "POST",
       url: `/api/queue/entries/${e1}/send-back`,
@@ -791,7 +754,6 @@ describe("send_back / requeue / re_enter (H33)", () => {
     expect(operatorRes.statusCode).toBe(403);
     expect(await getEntry(e1).then((e) => e.status)).toBe("in_room");
 
-    // Judging Panel keeps the "Re-queue to Waiting Room" action.
     const judgeRes = await app.inject({
       method: "POST",
       url: `/api/queue/entries/${e1}/send-back`,
@@ -803,17 +765,7 @@ describe("send_back / requeue / re_enter (H33)", () => {
   });
 
   it("requeue: called -> waiting honoring top|bottom; cannot requeue in_room straight to waiting", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
+    const { challengeId, roomId, e1 } = await firstOfTwoCalled();
 
     const bottom = await app.inject({
       method: "POST",
@@ -836,7 +788,7 @@ describe("send_back / requeue / re_enter (H33)", () => {
     );
     expect(entry.position).toBe(rows[0].max);
 
-    // plan/07 §4: in_room cannot be reinjected to waiting without passing through called
+    // plan/07 §4: in_room only returns to waiting through called.
     await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${roomId}/call-next`,
@@ -865,7 +817,7 @@ describe("send_back / requeue / re_enter (H33)", () => {
   });
 
   it("requeue top: the head takes the freed slot instead of the same team being re-called (H33)", async () => {
-    const { challengeId, roomId } = await setup(); // waiting area holds 2
+    const { challengeId, roomId } = await setup();
     const ids: number[] = [];
     for (let i = 1; i <= 3; i++) {
       const { repoId } = await createRepoWithTeam();
@@ -935,19 +887,9 @@ describe("send_back / requeue / re_enter (H33)", () => {
 
 describe("no_show / skip / disqualify (H34)", () => {
   it("no_show is a human decision: sends to the END and raises the call_count ladder", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
+    const { challengeId, e1 } = await firstOfTwoCalled();
 
-    // judges can no-show from their view too (H34)
+    // H34
     const res = await app.inject({
       method: "POST",
       url: `/api/queue/entries/${e1}/no-show`,
@@ -959,14 +901,14 @@ describe("no_show / skip / disqualify (H34)", () => {
     // auto-refilled (H29), which — as the only room here — may immediately
     // re-call this same team; the no_show transition itself sent it to waiting.
     const entry = res.json();
-    expect(entry.status).toBe("waiting"); // never eliminated
-    expect(entry.call_count).toBe(1); // ladder
+    expect(entry.status).toBe("waiting"); // Never eliminated.
+    expect(entry.call_count).toBe(1);
     const { pool } = await import("../../src/db/pool.js");
     const { rows } = await pool.query(
       `SELECT MAX(position) AS max FROM queue_entries WHERE challenge_id = $1`,
       [challengeId],
     );
-    expect(entry.position).toBe(rows[0].max); // end of the challenge queue
+    expect(entry.position).toBe(rows[0].max);
 
     const history = await historyRows(e1, "no_show");
     expect(history).toHaveLength(1);
@@ -1031,7 +973,6 @@ describe("no_show / skip / disqualify (H34)", () => {
   });
 
   it("exposes the per-entry history endpoint (H34)", async () => {
-    app ??= await buildTestApp();
     const challengeId = await createChallenge();
     // cap 1 + a second team so the auto-refill after no-show pulls the OTHER
     // team, leaving this entry's history at exactly [call_next, no_show].
@@ -1177,7 +1118,7 @@ describe("manual call (H37)", () => {
     });
     expect(alreadyEvaluating.statusCode).toBe(409);
 
-    // H30: same member busy elsewhere
+    // H30
     const blocked = await app.inject({
       method: "POST",
       url: `/api/queue/entries/${eB}/manual-call`,
@@ -1186,7 +1127,7 @@ describe("manual call (H37)", () => {
     });
     expect(blocked.statusCode).toBe(409);
 
-    // one_active_per_room: another team into the occupied room
+    // one_active_per_room
     const { repoId: rC } = await createRepoWithTeam();
     const eC = await enqueueRepo(challengeId, rC, 2);
     const occupied = await app.inject({
@@ -1254,7 +1195,6 @@ describe("move_to_top (H37, H58)", () => {
     const { repoId } = await createRepoWithTeam();
     const entryId = await enqueueRepo(challengeId, repoId, 1);
 
-    // Team is called into its room's waiting area.
     await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${roomId}/call-next`,
@@ -1390,8 +1330,7 @@ describe("move_to_top (H37, H58)", () => {
     expect(body.next.map((e: { position: number | null }) => e.position)).toEqual([1, 2, 3]);
   });
 
-  // H58: the same repo is active in another room via a DIFFERENT challenge —
-  // move_to_top of its waiting entry here is still blocked.
+  // H58
   it("blocks when the repo is active in another room for a different challenge", async () => {
     const { challengeId, roomId } = await setup();
     const ch2 = await createChallenge();
@@ -1403,8 +1342,7 @@ describe("move_to_top (H37, H58)", () => {
     const activeElsewhere = await enqueueRepo(ch2, repoId, 1);
     void roomId;
 
-    // The repo gets brought into room2 through challenge 2. Being merely
-    // called in another room is not an evaluation lock; in_room is.
+    // Being called elsewhere is not an evaluation lock; in_room is.
     await app.inject({
       method: "POST",
       url: `/api/queue/entries/${activeElsewhere}/manual-call`,
@@ -1423,7 +1361,7 @@ describe("move_to_top (H37, H58)", () => {
 
     const entry = await getEntry(waitingHere);
     expect(entry.status).toBe("waiting");
-    expect(entry.position).toBe(5); // untouched
+    expect(entry.position).toBe(5);
   });
 });
 
@@ -1442,10 +1380,9 @@ describe("pause / resume (H35)", () => {
         headers: asUser(operatorId),
         payload: { force: true },
       });
-    await call(); // e1 called first (longest-called)
-    await call(); // e2
-    await call(); // e3
-    // bring e1 in: it must finish normally
+    await call();
+    await call();
+    await call();
     await app.inject({
       method: "POST",
       url: `/api/queue/entries/${repos[0]}/bring-in`,
@@ -1462,15 +1399,15 @@ describe("pause / resume (H35)", () => {
     expect(res.statusCode).toBe(200);
 
     const inRoom = await getEntry(repos[0]!);
-    expect(inRoom.status).toBe("in_room"); // untouched
+    expect(inRoom.status).toBe("in_room");
 
     const e2 = await getEntry(repos[1]!);
     const e3 = await getEntry(repos[2]!);
     const e4 = await getEntry(repos[3]!);
     expect(e2.status).toBe("waiting");
     expect(e3.status).toBe("waiting");
-    expect(e2.call_count).toBe(0); // pause is not the team's fault
-    // arrival order preserved: e2 (longest called) above e3, both above e4
+    expect(e2.call_count).toBe(0); // Pause is not the team's fault.
+    // Arrival order preserved.
     expect(e2.position).toBeLessThan(e3.position);
     expect(e3.position).toBeLessThan(e4.position);
     const { pool } = await import("../../src/db/pool.js");
@@ -1501,20 +1438,17 @@ describe("pause / resume (H35)", () => {
       })),
     );
 
-    // pump/call_next won't call for a paused room
     const paused = await call();
     expect(paused.statusCode).toBe(409);
 
-    // resume restarts AND immediately refills the waiting area (H35): e2, the
-    // longest-waiting team, is auto-called first, e3 next (cap 2) — no manual
-    // call-next needed.
+    // H35: resume immediately refills the waiting area, longest-waiting first.
     await app.inject({
       method: "POST",
       url: `/api/queue/rooms/${roomId}/resume`,
       headers: asUser(operatorId),
       payload: {},
     });
-    expect((await getEntry(repos[1]!)).status).toBe("called"); // e2 back on top
-    expect((await getEntry(repos[2]!)).status).toBe("called"); // e3 next
+    expect((await getEntry(repos[1]!)).status).toBe("called");
+    expect((await getEntry(repos[2]!)).status).toBe("called");
   });
 });

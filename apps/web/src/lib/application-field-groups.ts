@@ -1,4 +1,4 @@
-/** H11: preserve section ownership and the position of standalone questions. */
+/** H11. */
 export function groupApplicationFields<
   Field extends { section_key?: string; after_section_key?: string },
   Section extends { key: string },

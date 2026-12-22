@@ -138,8 +138,7 @@ Creating or granting refuses to add a second superadmin unless you pass
 `--allow-existing-admin`, and revoking refuses to remove the last one. Every
 change is written to the audit log. On a deployed host use
 `/opt/hackos/services.sh <environment> superadmin`
-([`deploy/README.md`](deploy/README.md)); the design rationale is in
-[`docs/audits/access-control-audit-plan.md`](docs/audits/access-control-audit-plan.md).
+([`deploy/README.md`](deploy/README.md)).
 
 ### Demo data
 
@@ -178,6 +177,9 @@ pnpm typecheck                        # API, web and mobile
 
 pnpm lint                             # Biome and repository guards
 pnpm check:patterns                   # UI pattern guard
+pnpm check:architecture               # import cycles and layer order
+pnpm check:mocks                      # test mocks that point at missing files
+pnpm check:duplication                # blocks SonarCloud would count as duplicated
 pnpm --filter @hackos/api test        # API integration tests (needs pnpm infra:up)
 pnpm --filter @hackos/api test:serial test/<file>.test.ts   # one API test file
 pnpm --filter @hackos/web test        # web unit tests

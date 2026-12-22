@@ -28,9 +28,16 @@ const members: Member[] = [
     userId: 1,
     name: "Ada",
     surname: null,
+    photoUrl: null,
     items: [item(2, "yes", "2027-01-02T12:00:00Z"), item(1, "unsure", "2027-01-01T12:00:00Z")],
   },
-  { userId: 2, name: "Bea", surname: null, items: [item(2, null, "2027-01-02T12:00:00Z")] },
+  {
+    userId: 2,
+    name: "Bea",
+    surname: null,
+    photoUrl: null,
+    items: [item(2, null, "2027-01-02T12:00:00Z")],
+  },
 ];
 
 describe("company RSVP matrix (H43)", () => {
@@ -52,7 +59,6 @@ describe("company RSVP matrix (H43)", () => {
     ]);
     expect(rows[0]?.textContent).toContain("sponsorRsvpNotAsked");
     expect(rows[0]?.textContent).toContain("rsvpUnanswered");
-    // Blank cells stay blank on screen (docs/ui-standard.md §3): only the answers are drawn.
     const visible = [...(rows[0]?.querySelectorAll("td") ?? [])].map((cell) =>
       [...cell.childNodes].filter((node) => !(node as Element).classList?.contains("sr-only")),
     );
@@ -70,6 +76,7 @@ describe("every company's RSVPs (H43, H55)", () => {
     userId: 3,
     name: "Cleo",
     surname: null,
+    photoUrl: null,
     items: [item(2, "no", "2027-01-02T12:00:00Z")],
   };
   const companies = [

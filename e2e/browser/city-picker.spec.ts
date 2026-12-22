@@ -1,6 +1,6 @@
 import { expect, shellUser, test } from "./fixtures";
 
-// H12: unavailable public geocoders must not block a complete enrollment answer.
+// H12
 test("can select a city and complete the location while Photon is unavailable", async ({
   page,
 }) => {
@@ -11,7 +11,7 @@ test("can select a city and complete the location while Photon is unavailable", 
       return route.fallback();
     }
     const path = new URL(route.request().url()).pathname;
-    // Exercise lossy-stream recovery while editing: each finite mock stream closes.
+    // Each finite mock stream closes, exercising lossy-stream recovery while editing.
     if (path === "/api/realtime/stream") {
       await route.fulfill({ contentType: "text/event-stream", body: ": ready\n\n" });
       return;
@@ -72,7 +72,6 @@ test("can select a city and complete the location while Photon is unavailable", 
   await expect(
     page.getByRole("option", { name: "Madrid, Comunidad de Madrid, España" }),
   ).toBeVisible();
-  await page.screenshot({ path: "artifacts/city-suggestions.png" });
   await city.press("ArrowDown");
   await city.press("Enter");
   await expect(city).toHaveValue("Madrid, Comunidad de Madrid, España");
@@ -84,10 +83,9 @@ test("can select a city and complete the location while Photon is unavailable", 
   await page.route("https://geocoding-api.open-meteo.com/**", (route) =>
     route.fulfill({ status: 503, body: "Unavailable" }),
   );
-  // Not in the bundled index, so both live geocoders are asked and both fail.
+  // Not in the bundled index, so both geocoders are asked.
   await city.fill("Aldea Perdida");
   await expect(page.getByRole("status").filter({ hasText: "Search failed." })).toBeVisible();
-  await page.screenshot({ path: "artifacts/city-search-error.png" });
   await page.getByRole("button", { name: "Enter location manually" }).click();
   await page.getByRole("textbox", { name: "City", exact: true }).fill("A Coruña");
   await page.getByRole("textbox", { name: "Province", exact: true }).fill("A Coruña");
@@ -102,6 +100,5 @@ test("can select a city and complete the location while Photon is unavailable", 
   );
   const readsAfterSave = responseReads;
   await expect.poll(() => responseReads).toBeGreaterThan(readsAfterSave);
-  await page.screenshot({ path: "artifacts/city-manual.png" });
   await expect(page.getByRole("textbox", { name: "City", exact: true })).toHaveValue("A Coruña");
 });

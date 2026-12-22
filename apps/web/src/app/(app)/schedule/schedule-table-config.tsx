@@ -3,22 +3,22 @@
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
-import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TableHead } from "@/components/ui/table";
+import { apiErrorText } from "@/lib/api-error-text";
 import { useEventZoneHint } from "@/lib/event-time";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { uiPrefsApi } from "@/lib/logistics";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-// --- Column configuration (H59): which columns show, and in what order,
-// persisted in localStorage for an instant read and synced to the account
-// so it follows the user across devices. -----------------------------------
+// H59
 
 export type ColumnId =
   | "status"
@@ -51,7 +51,6 @@ export const COLUMN_LABEL_KEYS: Record<ColumnId, MessageKey> = {
   notes: "notesLabel",
 };
 
-/** Default column widths in px — also the resize handle's live-drag unit. */
 const DEFAULT_COLUMN_WIDTHS: Record<ColumnId, number> = {
   starts: 88,
   ends: 80,
@@ -68,7 +67,7 @@ const DEFAULT_COLUMN_WIDTHS: Record<ColumnId, number> = {
   status: 110,
 };
 
-/** Columns whose header label must never truncate, whatever width was saved. */
+/** Headers that must never truncate, whatever width was saved. */
 const COLUMN_FLOOR_WIDTHS: Partial<Record<ColumnId, number>> = {
   starts: 88,
   ends: 80,
@@ -97,17 +96,12 @@ export const DEFAULT_COLUMN_ORDER: ColumnId[] = [
   "notes",
 ];
 
-/** Off until asked for, so the sheet opens on what a day is planned with (H59). */
+/** H59 */
 const DEFAULT_HIDDEN_COLUMNS: ColumnId[] = ["duration", "scannable", "liveActivity", "notes"];
 
 export const REQUIRED_COLUMNS: ColumnId[] = ["item"];
 
-/**
- * Grid addresses for the two fixed columns that aren't configurable data
- * columns — the row-selection checkbox and the row actions. They can't be
- * hidden or reordered, so they live outside ColumnId, but they still take part
- * in arrow-key navigation (H59).
- */
+/** H59: not configurable, but still part of arrow-key navigation. */
 export const SELECT_COLUMN = "__select__";
 export const ACTIONS_COLUMN = "__actions__";
 const KEYBOARD_COLUMNS: ColumnId[] = [
@@ -154,7 +148,7 @@ function sanitizeWidths(raw: unknown): Record<ColumnId, number> {
   for (const id of DEFAULT_COLUMN_ORDER) {
     const value = obj[id];
     if (typeof value === "number" && Number.isFinite(value)) {
-      // Saved widths from before the header needed room for its full label.
+      // Widths saved earlier can be too narrow for the header label.
       widths[id] = Math.max(clampWidth(value), COLUMN_FLOOR_WIDTHS[id] ?? 0);
     }
   }
@@ -182,9 +176,14 @@ function loadLocalTableConfig(): TableConfig | null {
 }
 
 export function useScheduleTableConfig(): [TableConfig, (next: TableConfig) => void] {
+  const { t } = useLocale();
   const [config, setConfigState] = useState<TableConfig>(
     () => loadLocalTableConfig() ?? DEFAULT_TABLE_CONFIG,
   );
+
+  const reportLoadFailure = useEffectEvent((err: unknown) => {
+    toast.error(apiErrorText(err, t, t("couldNotLoadPreferencesToast")), t("columnsAction"));
+  });
 
   useEffect(() => {
     uiPrefsApi
@@ -196,25 +195,28 @@ export function useScheduleTableConfig(): [TableConfig, (next: TableConfig) => v
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(remote));
           } catch {
-            // localStorage may be unavailable (private browsing); the account copy still applies for this session.
+            // localStorage throws in private browsing or over quota; the account copy still
+            // applies.
           }
         }
       })
-      .catch(() => {
-        // Not signed in with the right capability, or offline — the local copy already applied.
-      });
+      .catch(reportLoadFailure);
   }, []);
 
-  const setConfig = useCallback((next: TableConfig) => {
-    setConfigState(next);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Best-effort only.
-    }
-    // The local copy above already applied; the account copy is a best-effort sync.
-    void uiPrefsApi.set("scheduleTable", next).catch(() => {});
-  }, []);
+  const setConfig = useCallback(
+    (next: TableConfig) => {
+      setConfigState(next);
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // localStorage throws in private browsing or over quota.
+      }
+      uiPrefsApi.set("scheduleTable", next).catch((err) => {
+        toast.error(apiErrorText(err, t, t("couldNotSavePreference")), t("columnsAction"));
+      });
+    },
+    [t],
+  );
 
   return [config, setConfig];
 }
@@ -259,7 +261,7 @@ export function ColumnConfigPopover({
               return (
                 <SortableItem key={id} id={id}>
                   {(drag) => (
-                    <div className="flex items-center gap-1.5 rounded-control px-1 py-1">
+                    <div className="flex items-center gap-(--space-related) rounded-control px-1 py-1">
                       <DragHandle
                         attributes={drag.attributes}
                         listeners={drag.listeners}
@@ -287,12 +289,8 @@ export function ColumnConfigPopover({
 }
 
 /**
- * Drag-to-resize a column's header border (H59). Live width updates go
- * straight to the parent's cheap `liveWidths` state (React only, no
- * persistence) on every pointermove; the final width is only persisted
- * (localStorage + account sync) once, on pointerup — the exact final value
- * is computed from the drag's own start point rather than read back from
- * parent state, so there's no stale-closure risk.
+ * H59: persisted once on pointerup, computed from the drag's start so it cannot read stale
+ * parent state.
  */
 export function ResizableHead({
   id,
@@ -324,8 +322,7 @@ export function ResizableHead({
     window.addEventListener("pointerup", onUp);
   }
 
-  // Arrow keys resize in 16px steps for keyboard/screen-reader users, since
-  // the pointer drag above has no keyboard equivalent on its own.
+  // The pointer drag has no keyboard equivalent.
   function onKeyDown(e: React.KeyboardEvent<HTMLButtonElement>) {
     if (e.key === "ArrowLeft") {
       e.preventDefault();
@@ -357,15 +354,8 @@ export function ResizableHead({
   );
 }
 
-/**
- * Filter the visible rows by audience (H59) — sponsor/participant/mentor
- * checkboxes plus a synthetic "staff-only" option for items with no stored
- * audience at all (staff is implicit, never a stored value). Multiple
- * selections combine with OR: an item matches if it has any of the checked
- * audiences, or is staff-only and that option is checked.
- */
+/** H59: "staff-only" means no stored audience; staff is never stored. */
 
-/** Column header text; a time column adds a terse zone name when the event zone differs from the browser's. */
 export function ColumnLabel({ id }: { id: ColumnId }) {
   const { t, language } = useLocale();
   const hint = useEventZoneHint(language);
@@ -390,10 +380,7 @@ const FROZEN_CLASSES = cn(
   "md:[&_[data-item-row]>td:nth-child(4)]:left-(--freeze-4) md:[&_thead_th:nth-child(4)]:left-(--freeze-4)",
 );
 
-/**
- * The sheet scrolls inside its own frame so the header row stays; time and
- * title also stay on the left while they are still the first columns (H59).
- */
+/** H59 */
 export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>, lead: number) {
   const frozen = lead > 0 && FROZEN_COLUMNS.every((id, index) => columns[index] === id);
   return {
@@ -411,7 +398,6 @@ export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>
   };
 }
 
-/** Publishes where the sheet starts, so it can fill the rest of the viewport. */
 export function measureSheetTop(node: HTMLElement | null) {
   if (!node) return;
   const measure = () =>

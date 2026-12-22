@@ -5,20 +5,22 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
+import { ContextualError } from "@/components/common/contextual-error";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
 import { ShareCardPreview } from "@/components/onboarding/share-card-preview";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { useEmailLinkToken } from "@/hooks/use-email-link-token";
-import { ApiError, api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { api } from "@/lib/api";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { forPerson, hasPendingOnboarding, ONBOARDING_PATH, readOnboarding } from "@/lib/onboarding";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import { isConfirmExpiredError, useTokenAction } from "../lib";
+import { ExpiredLinkCard, FailedLinkCard } from "../link-problem-cards";
 
 interface ConfirmResult {
   status: string;
@@ -34,7 +36,6 @@ interface ConfirmResult {
 const TOKEN_KEY = "confirmation-link-token";
 const INTENT_KEY = "confirmation-link-intent";
 
-/** Which notice to show about the session we just ended, if any. */
 type SessionNotice = "none" | "other_account";
 
 function ConfirmInner() {
@@ -59,6 +60,7 @@ function ConfirmInner() {
     result,
     errorMsg,
     linkInvalid,
+    retryable,
     retry: submit,
   } = useTokenAction<ConfirmResult>({
     token,
@@ -127,8 +129,7 @@ function ConfirmInner() {
     void submit();
   }, [confirmAfterSignIn, confirmableToken, token, submit]);
 
-  // H15 / #369: preserve the ticket holder’s own session; close a different
-  // account’s session. Scoped Wallet requests always use the token’s owner.
+  // H15 / #369: keep the ticket holder's own session and close any other account's.
   useEffect(() => {
     if (state !== "done" || sessionStatus !== "authenticated" || endedSession.current) return;
     if (!me || !result) return;
@@ -140,7 +141,7 @@ function ConfirmInner() {
     void (async () => {
       try {
         const response = await signOut();
-        if (response.error) throw new Error(response.error.message);
+        if (response.error) throw new Error();
         await refresh();
         setSessionNotice("other_account");
       } catch {
@@ -158,7 +159,7 @@ function ConfirmInner() {
       }
       if (sessionStatus === "authenticated") {
         const response = await signOut();
-        if (response.error) throw new Error(response.error.message);
+        if (response.error) throw new Error();
         await refresh();
       }
       router.push(withReturnPath("/login", ONBOARDING_PATH));
@@ -193,26 +194,18 @@ function ConfirmInner() {
 
   if (checkError) {
     return (
-      <AuthCard
-        title={t("confirmationFailed")}
-        description={
-          <span role="alert">{apiErrorText(checkError, t, t("confirmationFailed"))}</span>
-        }
-        contentClassName="flex gap-2"
-      >
-        {(!(checkError instanceof ApiError) ||
-          checkError.status === 429 ||
-          checkError.status >= 500) && (
-          <Button
-            type="button"
-            onClick={() => {
-              if (token) sessionStorage.setItem(TOKEN_KEY, token);
-              window.location.reload();
-            }}
-          >
-            {t("retry")}
-          </Button>
-        )}
+      <AuthCard title={t("confirmationFailed")} contentClassName="flex flex-col gap-3">
+        <ContextualError
+          message={apiErrorText(checkError, t, t("confirmationFailed"))}
+          onRetry={
+            canRetry(checkError)
+              ? () => {
+                  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+                  window.location.reload();
+                }
+              : undefined
+          }
+        />
         <Button asChild>
           <Link href="/my-applications">{t("goToApplications")}</Link>
         </Button>
@@ -226,12 +219,16 @@ function ConfirmInner() {
         title={t(
           unavailable === "declined" ? "confirmationDeclinedTitle" : "confirmationExpiredTitle",
         )}
-        description={
-          <span role="alert">
-            {t(unavailable === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc")}
-          </span>
-        }
-      />
+      >
+        <ContextualError
+          message={t(
+            unavailable === "declined" ? "confirmationDeclinedDesc" : "confirmationExpiredDesc",
+          )}
+        />
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/my-applications">{t("goToApplications")}</Link>
+        </Button>
+      </AuthCard>
     );
   }
 
@@ -247,7 +244,14 @@ function ConfirmInner() {
             {t("confirmPlace")}
           </Button>
         )}
-        {!token && <p role="alert">{t("confirmationLinkInvalidDesc")}</p>}
+        {!token && (
+          <>
+            <ContextualError message={t("confirmationLinkInvalidDesc")} />
+            <Button asChild variant="outline" className="w-full">
+              <Link href="/my-applications">{t("goToApplications")}</Link>
+            </Button>
+          </>
+        )}
       </AuthCard>
     );
   }
@@ -255,36 +259,15 @@ function ConfirmInner() {
     return <ConfirmLoadingCard />;
   }
 
-  if (state === "expired") {
-    return (
-      <AuthCard
-        title={t("confirmationExpiredTitle")}
-        description={<span role="alert">{t("confirmationExpiredDesc")}</span>}
-        contentClassName="flex flex-col gap-2"
-      >
-        {!linkInvalid && (
-          <Button type="button" variant="outline" className="w-full" onClick={() => void submit()}>
-            {t("retry")}
-          </Button>
-        )}
-        <Button asChild className="w-full">
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
-      </AuthCard>
-    );
-  }
+  if (state === "expired") return <ExpiredLinkCard />;
 
   if (state === "error") {
     return (
-      <AuthCard
+      <FailedLinkCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("confirmationFailed")}
-        description={<span role="alert">{errorMsg}</span>}
-        contentClassName="flex flex-col gap-2"
-      >
-        <Button asChild className="w-full">
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
-      </AuthCard>
+        message={errorMsg}
+        onRetry={retryable ? () => void submit() : undefined}
+      />
     );
   }
 
@@ -304,7 +287,7 @@ function ConfirmInner() {
           </div>
         )
       }
-      contentClassName="space-y-6"
+      contentClassName="space-y-(--page-section-gap)"
     >
       {sessionNotice === "other_account" && (
         <Alert>
@@ -315,13 +298,9 @@ function ConfirmInner() {
           </AlertDescription>
         </Alert>
       )}
-      {sessionError && (
-        <Alert variant="destructive">
-          <AlertDescription role="alert">{t("confirmSignOutFailed")}</AlertDescription>
-        </Alert>
-      )}
+      {sessionError && <ContextualError message={t("confirmSignOutFailed")} />}
       {result?.ticket_token && (
-        <div className="grid items-center gap-8 sm:grid-cols-[minmax(0,1fr)_240px]">
+        <div className="grid items-center gap-(--page-section-gap) sm:grid-cols-[minmax(0,1fr)_240px]">
           <section className="space-y-4">
             <div className="space-y-2">
               <h2 className="type-section-title text-balance">{t("walletAddTicket")}</h2>
@@ -347,8 +326,8 @@ function ConfirmInner() {
           />
         </div>
       )}
-      {/* H15: confirming is the moment to start onboarding; a sample of the card they'd share is the hook. */}
-      <section className="grid items-center gap-6 border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      {/* H15 */}
+      <section className="grid items-center gap-(--page-section-gap) border-t pt-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-3">
           <h2 className="type-section-title text-balance">{t("confirmOnboardingTitle")}</h2>
           <Button

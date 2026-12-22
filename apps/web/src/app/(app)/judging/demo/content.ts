@@ -1,8 +1,4 @@
-/**
- * Invented teams for the judging demo (H39). Project answers fill the event's
- * own project form, whatever questions it has, so a demo project reads like a
- * real one.
- */
+/** H39 */
 
 import { projectDescriptionField } from "@hackos/shared/forms";
 import type { Question } from "@hackos/shared/questions";
@@ -27,13 +23,12 @@ interface DemoProject {
   technologies: string[];
   members: [name: string, surname: string][];
   activity: { commits: number; pullRequests: number; merged: number };
-  /** Also entered in the demo's second challenge. */
   otherChallenge?: boolean;
   callCount?: number;
   busyMinutes?: number;
 }
 
-/** Queue order. Names and people are made up. */
+/** Names and people are made up. */
 const PROJECTS: DemoProject[] = [
   {
     repoId: 1,
@@ -138,7 +133,7 @@ const PROJECTS: DemoProject[] = [
   },
 ];
 
-/** Judged before the demo starts: it is what "open evaluation" finds in the search. */
+/** "Open evaluation" needs a judged team to find in the search. */
 const EVALUATED: DemoProject = {
   repoId: 8,
   slug: "codice",
@@ -155,7 +150,7 @@ const EVALUATED: DemoProject = {
 
 const ALL_PROJECTS = [...PROJECTS, EVALUATED];
 
-/** Same text in the three slots: the demo is built for the language on screen. */
+/** The demo is built for the language on screen. */
 function localized(text: string): I18nText {
   return { en: text, es: text, gl: text };
 }
@@ -209,7 +204,6 @@ function demoTeam(project: DemoProject): DemoTeam {
   };
 }
 
-/** Answers a judge could have given to any judging form. */
 function demoScores(panel: Question[], t: Translate): Record<string, unknown> {
   return Object.fromEntries(
     panel.map((question) => [question.key, demoScore(question, t)] as const),
@@ -237,7 +231,6 @@ function demoScore(question: Question, t: Translate): unknown {
   }
 }
 
-/** `form` is a judging form to try; without one, the demo has its own. */
 export function buildDemoContent(t: Translate, form?: JudgingDemoForm): JudgingDemoContent {
   const panel = form?.questions ?? demoPanel(t);
   return {
@@ -290,7 +283,6 @@ function siteUrl(project: DemoProject, path = ""): string {
   return `https://${project.slug}.example.com${path}`;
 }
 
-/** An invented answer of the kind a question asks for; undefined for uploads. */
 function demoAnswer(
   field: TemplateField,
   project: DemoProject,
@@ -368,7 +360,6 @@ function demoFiles(
   }));
 }
 
-/** A demo project answering `definition`; null for an unknown id. */
 export function buildDemoProject(
   repoId: number,
   definition: ProjectDefinition,

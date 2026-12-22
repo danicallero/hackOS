@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H13: answer filtering and private response links share the existing review surface.
+// H13
 test("filter answers and dietary needs, then reopen a response by its ID", async ({
   page,
 }, testInfo) => {
@@ -116,7 +116,7 @@ test("filter answers and dietary needs, then reopen a response by its ID", async
     await page.getByRole("menuitemcheckbox", { name: value, exact: true }).click();
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
-    // H13: closing filter menus must finish restoring focus before a review opens.
+    // H13: closing menus restores focus; opening a review earlier races it.
     await expect(page.locator('[role="menu"]')).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Filters/ })).toBeFocused();
   }

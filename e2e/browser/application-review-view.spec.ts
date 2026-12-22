@@ -2,8 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H13: the review modal shows the form's standard view, "view all" reveals
-// every answer, and a reviewer's own choice survives a reload.
+// H13
 test("review modal honours the standard view, view all and personal choices", async ({
   page,
 }, testInfo) => {
@@ -135,7 +134,7 @@ test("review modal honours the standard view, view all and personal choices", as
   await page.screenshot({ path: testInfo.outputPath("review-standard-view.png") });
   const viewAll = async () => {
     await dialog.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitemcheckbox", { name: "View all details" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show all details" }).click();
     // The menu swallows a second open while it is still closing.
     await expect(page.getByRole("menu")).toHaveCount(0);
   };
@@ -156,7 +155,6 @@ test("review modal honours the standard view, view all and personal choices", as
   await page.keyboard.press("Escape");
   await expect(dialog.getByText("Home city")).toHaveCount(0);
 
-  // The response id stays in the URL, so the reload reopens the same modal.
   await page.reload();
   await expect(page.getByRole("dialog").getByText("Age", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog").getByText("Home city")).toHaveCount(0);

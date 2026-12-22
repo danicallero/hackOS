@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H58: sponsor-only logistics/FAQ — readable by sponsor reps and admins, writable by admins. */
+/** H58 */
 
 const getApp = useTestApp();
 

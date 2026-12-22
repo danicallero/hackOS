@@ -10,8 +10,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -49,9 +49,7 @@ import { permissionTemplateName } from "./helpers";
 import { RoleList } from "./role-list";
 import { useRoles } from "./use-roles";
 
-// H8: the role hierarchy (T1s); each role opens its record at
-// /permissions/[roleId]. Grant rules belong to their role; the Rules view
-// lists them all read-only and opens each rule's role.
+// H8: grant rules belong to their role; the Rules view here is read-only.
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -83,7 +81,7 @@ function PermissionsPageContent() {
   const data = useRoles();
   const { roles, templates, loading, loadError, load } = data;
   const [createOpen, setCreateOpen] = useState(false);
-  const { tab, hrefFor } = useUrlTab({
+  const { tab, navItem } = useUrlTab({
     values: ["roles", "rules", "deleted"] as const,
     defaultValue: "roles",
   });
@@ -202,20 +200,18 @@ function PermissionsPageContent() {
         nav={
           <UnderlineNav
             label={t("rolesTitle")}
-            items={(
-              [
-                ["roles", t("rolesTitle")],
-                ["rules", t("grantRulesTitle")],
-                ["deleted", t("deletedRolesView")],
-              ] as const
-            ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+            items={[
+              navItem("roles", t("rolesTitle")),
+              navItem("rules", t("grantRulesTitle")),
+              navItem("deleted", t("deletedRolesView")),
+            ]}
           />
         }
       />
       {tab === "rules" && <GrantRulesOverview />}
       {tab === "deleted" && trashPanel}
       {tab !== "roles" ? null : loadError ? (
-        <ContextualError message={loadError} onRetry={() => void load()} />
+        <LoadFailure title={t("couldNotLoadRoles")} error={loadError} onRetry={() => void load()} />
       ) : loading ? (
         <SkeletonRegion>
           <SkeletonRows rows={5} meta trailing framed />
@@ -251,7 +247,11 @@ function PermissionsPageContent() {
         }
       >
         <Form {...form}>
-          <form id="create-role-form" onSubmit={form.handleSubmit(onCreate)} className="space-y-5">
+          <form
+            id="create-role-form"
+            onSubmit={form.handleSubmit(onCreate)}
+            className="space-y-(--page-section-gap)"
+          >
             <FormField
               control={form.control}
               name="name"

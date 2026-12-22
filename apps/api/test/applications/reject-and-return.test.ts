@@ -6,7 +6,7 @@ import { renderEmailTemplate } from "../../src/modules/notifications/templates.j
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, getResponse } from "./fixtures.js";
 
-/** H12/H13/H14: an internal reject-and-return, sent like any decision, then re-reviewed. */
+/** H12/H13/H14 */
 
 const getApp = useTestApp();
 let reviewer: number;
@@ -80,7 +80,7 @@ describe("reject-and-return (H12, H13, H14)", () => {
     const { userId, responseId } = await submittedApplicant(appId);
     await rejectAndReturn(responseId, "Falta el enlace a tu portfolio");
 
-    // Internal: the applicant still sees it under review and nothing is queued.
+    // Internal: nothing visible or queued yet.
     expect((await getResponse(responseId)).status).toBe("rejected_internal");
     expect((await getResponse(responseId)).return_on_send).toBe(true);
     const mine = await a.inject({
@@ -115,7 +115,6 @@ describe("reject-and-return (H12, H13, H14)", () => {
     expect(rendered.subject).toContain("necesita cambios");
     expect(rendered.text).toContain("Falta el enlace a tu portfolio");
 
-    // The applicant sees the reason on the draft and can resubmit after close.
     const draft = await a.inject({
       method: "GET",
       url: `/api/applications/${appId}/response`,
@@ -143,7 +142,7 @@ describe("reject-and-return (H12, H13, H14)", () => {
       rejection_reason: null,
     });
 
-    // Re-review: reviewers see that it was rejected before, and why.
+    // H13: re-review sees the earlier rejection and why.
     for (const viewer of [reviewer, decider]) {
       const list = await a.inject({
         method: "GET",

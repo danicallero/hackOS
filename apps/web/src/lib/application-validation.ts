@@ -26,8 +26,7 @@ interface ValidationField {
   };
 }
 
-/** Mirrors the server's H11 rules so users get feedback on blur, without
- * making an incomplete draft invalid while they are typing. */
+/** Mirrors the server's H11 rules without making an incomplete draft invalid while typing. */
 export function validateFieldOnBlur(
   field: ValidationField & { kind?: string; required?: boolean },
   value: unknown,
@@ -137,7 +136,7 @@ export function validateFieldOnBlur(
   return custom || t(validationMessageKey(code, field));
 }
 
-/** Generic fallback copy per server validation-rule reason (H11). */
+/** H11. */
 const VALIDATION_ERROR_KEYS: Record<string, MessageKey> = {
   [FIELD_ERROR_REASONS.TOO_SHORT]: "tooShort",
   [FIELD_ERROR_REASONS.TOO_LONG]: "tooLong",
@@ -153,7 +152,6 @@ const VALIDATION_ERROR_KEYS: Record<string, MessageKey> = {
   [FIELD_ERROR_REASONS.INVALID_URL]: "invalidUrl",
 };
 
-/** Copy per server kind-shape reason. */
 const FIELD_SHAPE_KEYS: Record<string, MessageKey> = {
   [FIELD_ERROR_REASONS.REQUIRED]: "fieldRequired",
   [FIELD_ERROR_REASONS.INVALID_OPTION]: "fieldInvalidOption",
@@ -186,7 +184,6 @@ function validationMessageKey(reason: string, field?: ValidationField): MessageK
   return VALIDATION_ERROR_KEYS[reason] ?? "fieldInvalid";
 }
 
-/** Extract and localize the per-field errors returned by template validation. */
 export function fieldErrorsFromApi(
   err: unknown,
   t: Translate,
@@ -217,7 +214,6 @@ export function fieldErrorsFromApi(
   return {};
 }
 
-/** Format localized field errors as a compact, readable toast description. */
 export function validationErrorSummary(
   fieldErrors: Record<string, string>,
   template?: readonly ValidationField[],

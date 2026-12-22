@@ -5,8 +5,8 @@ import { z } from "zod";
 import { pool, type Queryable, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { requireAnyCapability } from "../../../lib/capabilities.js";
-import { ConflictError, NotFoundError } from "../../../lib/errors.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { ConflictError, NotFoundError } from "../../../runtime/errors.js";
 import { inviteLinkResponse, serializeInviteLink } from "./invite-link-response.js";
 
 export interface EnterpriseInviteLinkRow {
@@ -81,8 +81,7 @@ async function listLinks(enterpriseId?: number): Promise<EnterpriseInviteLinkRes
   return rows.map((row: Record<string, unknown>) => toResponse(row));
 }
 
-// Existing enterprise links stay listable and withdrawable; new sponsor links
-// are created only as `user_invite_links` of kind sponsor (H43, #929).
+// H43, #929: no new enterprise links are created; existing ones stay listable and withdrawable.
 export function registerEnterpriseInviteLinkRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const manage = requireAnyCapability(CAPABILITIES.SPONSORS_MANAGE, CAPABILITIES.INVITES_MANAGE);

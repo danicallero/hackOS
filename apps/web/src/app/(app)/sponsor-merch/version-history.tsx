@@ -2,11 +2,11 @@
 
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import { useCallback, useMemo, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
+import { IconButton } from "@/components/ui/icon-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";

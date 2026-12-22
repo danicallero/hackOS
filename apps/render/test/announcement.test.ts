@@ -194,6 +194,11 @@ describe("announcement template", () => {
     expect(html).toContain('id="qr"');
   });
 
+  it("draws the measured Inter texts without kerning, which can widen them", () => {
+    const { html } = compose("screen");
+    expect(html).toContain("#edition, #cta, #info-label, #stamp, .label { font-kerning: none; }");
+  });
+
   it("asks only for the font weights the library loads", () => {
     const { html } = compose("screen");
     const asked = [...html.matchAll(/font: (\d00) /g)].map((match) => match[1]);

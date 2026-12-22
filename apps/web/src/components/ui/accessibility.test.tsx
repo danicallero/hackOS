@@ -45,7 +45,6 @@ for (const Editor of [Modal, SidePanelEditor]) {
     await act(async () => user.click(opener));
     const dialog = getByRole(document.body, "dialog", { name: "Editor" });
     expect(dialog.contains(document.activeElement)).toBe(true);
-    // Shift+Tab at the start wraps to the end; Tab wraps back to the input.
     getByRole(dialog, "textbox", { name: "Details" }).focus();
     await act(async () => user.tab({ shift: true }));
     expect(document.activeElement).toBe(getByRole(dialog, "button", { name: "close" }));

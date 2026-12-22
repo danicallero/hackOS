@@ -1,1 +1,3 @@
-export { PersonRouteScreen as default } from "@/components/person-route";
+import { makePersonRoute } from "@/components/person-route";
+
+export default makePersonRoute();

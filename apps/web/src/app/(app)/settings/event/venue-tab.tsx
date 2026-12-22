@@ -1,9 +1,5 @@
 "use client";
 
-// Venue category: name and GPS, also used on the Apple Wallet pass and its
-// lock-screen arrival prompt. Previews the pin so a typo in the coordinates
-// is caught before saving instead of at the venue.
-
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { Controller, useWatch } from "react-hook-form";
@@ -22,11 +18,9 @@ import { useConfigForm } from "./use-config-form";
 const createSchema = (t: Translate) =>
   z.object({
     venueName: z.string().max(200, t("tooLong")),
-    // Strings so an empty input is representable; parsed to number | null on submit.
     venueLatitude: z.string(),
     venueLongitude: z.string(),
-    // H42: shown on the venue TV screens, so a scheduled Wi-Fi slot needs
-    // nobody at the control page.
+    // H42
     wifiSsid: z.string().max(64, t("tooLong")),
     wifiPassword: z.string().max(128, t("tooLong")),
   });

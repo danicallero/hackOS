@@ -8,10 +8,9 @@ type FieldControlContextValue = {
   invalid: boolean
 }
 
-/** Published by a labelled row so its control is wired to the row's hint and error. */
 export const FieldControlContext = React.createContext<FieldControlContextValue | null>(null)
 
-/** Explicit props win; the row only adds the ids and invalid state they leave out. */
+/** Explicit props win over the row's ids and invalid state. */
 export function useFieldControlProps({
   id,
   "aria-describedby": describedBy,

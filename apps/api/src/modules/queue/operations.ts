@@ -1,4 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { PoolClient } from "pg";
 
 import { withTransaction } from "../../db/pool.js";
@@ -9,7 +10,7 @@ import { audit } from "../../lib/audit.js";
 
 import { isUniqueViolation } from "../../lib/db-errors.js";
 
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 import { lockQueueGroupForEntry } from "./evaluation-lock.js";
 
@@ -34,7 +35,7 @@ import type { QueueEntryRow } from "./types.js";
 
 const RE_ENTER_FROM = ["completed", "cancelled", "disqualified"];
 
-/** Manual + audited recovery of a "forgotten" team from a terminal state (H33). */
+/** H33 */
 export async function reEnter(
   entryId: number,
   actorId: number,
@@ -78,11 +79,9 @@ export async function reEnter(
   });
 }
 
-// ── H34: no_show (human decision) / skip (no penalty) ───────────────────────
-
 const NO_SHOW_FROM = ["called", "in_room"];
 
-/** called|in_room -> waiting (bottom), call_count++ (ladder), never eliminates. */
+/** H34: the ladder never eliminates. */
 export async function markNoShow(
   entryId: number,
   actorId: number,
@@ -117,12 +116,8 @@ export async function markNoShow(
 const MOVE_TO_POSITION_FROM = ["waiting", "called"];
 
 /**
- * Put a waiting/called team at an explicit place in its queue_group's queue.
- * The rank is 1-based and clamped into range, and counts only `waiting`
- * entries — the entry ends up `waiting`, so `rank` is exactly the "teams
- * ahead of entering the waiting room" number every surface displays (see
- * `ordering.ts`'s `placeEntryAtWaitingRank`), even when `called` entries are
- * interleaved in the underlying combined ordering.
+ * The rank counts only `waiting` entries, matching the "teams ahead" number every surface
+ * shows (see `placeEntryAtWaitingRank`).
  */
 export async function moveToPosition(
   entryId: number,
@@ -159,7 +154,7 @@ export async function moveToPosition(
 
 const SKIP_FROM = ["waiting", "called"];
 
-/** Staff sends a team to the end of the queue at their own request — no ladder penalty. */
+/** No ladder penalty. */
 export async function skipToEnd(
   entryId: number,
   actorId: number,
@@ -195,14 +190,8 @@ export async function skipToEnd(
 const MOVE_TOP_FROM = ["waiting", "called"];
 
 /**
- * H37: send a team to the TOP of its challenge's shared queue from the judging
- * search. "Adding" a team only ever moves the existing entry (never creates a
- * second one).
- *
- * H58: a team being evaluated, or a team with a member active in another room,
- * must NOT be extracted from its current judging flow by the search "Top"
- * action. A called team may still be moved out of its own waiting room; that
- * is the operator's explicit top-priority action.
+ * H37, H58: a team being evaluated, or with a member active in another room, must not be
+ * pulled out. Leaving its own waiting room is allowed.
  */
 export async function moveToTop(
   entryId: number,
@@ -214,8 +203,8 @@ export async function moveToTop(
     const fixtureMarker = await assertEntryFixtureScope(client, actorId, entryId);
     await assertEntryCanMove(client, entry, fixtureMarker);
     assertFrom(entry, MOVE_TOP_FROM, "move_to_top");
-    // A team leaving the waiting room goes right behind the head of the queue: the head takes
-    // the slot this move frees first, instead of the same team being called straight back in.
+    // Behind the head, which takes the freed slot, so the same team is not called straight
+    // back.
     const position =
       entry.status === "called"
         ? await placeEntryAtWaitingRank(client, entry.challenge_id, entryId, 2)
@@ -244,7 +233,6 @@ export async function moveToTop(
 const DISQUALIFY_FROM = ["waiting", "called", "in_room", "presenting"];
 const CANCEL_FROM = ["waiting", "called"];
 
-/** Terminal exit from the queue with a history row and an audit row in one transaction. */
 async function endEntry(
   entryId: number,
   actorId: number,
@@ -283,7 +271,7 @@ async function endEntry(
   });
 }
 
-/** Manual, audited, for repeated no-shows (H34). Terminal — no automatic path back in. */
+/** H34: terminal, with no automatic way back. */
 export function disqualify(
   entryId: number,
   actorId: number,
@@ -292,7 +280,7 @@ export function disqualify(
   return endEntry(entryId, actorId, "disqualify", "disqualified", DISQUALIFY_FROM, reason);
 }
 
-/** Admin cleanup (repo withdrawn, duplicate, etc). Not one of the H29-H40 actions but low-risk to expose. */
+/** Not one of the H29-H40 actions. */
 export function cancelEntry(
   entryId: number,
   actorId: number,
@@ -301,14 +289,14 @@ export function cancelEntry(
   return endEntry(entryId, actorId, "cancel", "cancelled", CANCEL_FROM, reason);
 }
 
-// ── manual call (any team, any position, H37 search-and-bring-in) ──────────
+// H37
 
-/** The room's row and serving queue, locked so a concurrent reassignment cannot interleave. */
+/** Locked so a concurrent reassignment cannot interleave. */
 async function lockTargetRoom(
   client: PoolClient,
   entry: QueueEntryRow,
   roomId: number,
-): Promise<{ name: string; location: string | null }> {
+): Promise<LocalizedRoom> {
   const entryGroup = await client.query<{ queue_group_id: number }>(
     `SELECT queue_group_id
        FROM queue_group_challenges
@@ -316,8 +304,8 @@ async function lockTargetRoom(
       FOR SHARE`,
     [entry.challenge_id],
   );
-  const targetRoom = await client.query<{ name: string; location: string | null }>(
-    `SELECT name, location FROM rooms WHERE id = $1 FOR UPDATE`,
+  const targetRoom = await client.query<LocalizedRoom>(
+    `SELECT name, name_i18n, location, location_i18n FROM rooms WHERE id = $1 FOR UPDATE`,
     [roomId],
   );
   const room = targetRoom.rows[0];
@@ -432,9 +420,8 @@ export async function manualCall(
   let publishCalled: (() => Promise<void>) | null = null;
   let scopedMarker: boolean | null = null;
   const result = await withTransaction(async (client) => {
-    // Match structural queue mutations: lock the queue group before its
-    // entries so a concurrent merge cannot move the challenge between the
-    // entry lock and the target-room validation.
+    // Group before entries, as structural queue mutations do, so a merge cannot move the
+    // challenge before the target-room check.
     await lockQueueGroupForEntry(client, entryId);
     const entry = await lockEntry(client, entryId);
     const fixtureMarker = await assertEntryFixtureScope(client, actorId, entryId);
@@ -473,16 +460,13 @@ export async function manualCall(
         challengeId: updated.challenge_id,
         repoId: updated.repo_id,
         roomId,
-        roomName: room.name,
-        roomLocation: room.location,
+        room,
         fixtureMarker,
       });
     }
     return updated;
   });
-  // targetStatus === "called" publishes QUEUE_TEAM_CALLED to the queue topic
-  // (prepareTeamCalled) — plan/07 invariant 5, one broadcast per action. The
-  // publish runs after commit, off the response path.
+  // plan/07 invariant 5: a `called` target already broadcasts QUEUE_TEAM_CALLED.
   const publish = publishCalled as (() => Promise<void>) | null;
   if (publish) await afterCommit(`manual_call ${entryId} publish`, publish);
   if (result.status === "called") return signalChallengeQueueChanged(result);

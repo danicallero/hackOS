@@ -1,0 +1,121 @@
+import type { Locator, Page } from "@playwright/test";
+import { CAPABILITIES } from "../../packages/shared/src/capabilities";
+import { expect, shellUser, test } from "./fixtures";
+
+// docs/ui-standard.md §2: on a phone the content starts as high as it can (H55).
+
+test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+const enterprise = (id: number) => ({
+  id,
+  name: `Company ${String(id).padStart(2, "0")}`,
+  description: null,
+  website: null,
+  logo_url: null,
+  visibility: "hidden",
+  is_sponsor: true,
+  priority: id,
+  created_at: "2026-10-01T00:00:00.000Z",
+});
+
+async function open(page: Page, path: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem("hackos-language", "es");
+    localStorage.setItem("hackos.cookie-notice.dismissed", "true");
+  });
+  await page.route("**/api/**", (route) => {
+    const api = new URL(route.request().url()).pathname;
+    if (api === "/api/me/public-profile") return route.fallback();
+    if (api === "/api/me")
+      return route.fulfill({
+        json: { ...shellUser, language: "es", capabilities: [CAPABILITIES.ADMIN_ALL] },
+      });
+    if (api === "/api/enterprises")
+      return route.fulfill({
+        json: { enterprises: Array.from({ length: 60 }, (_, index) => enterprise(index + 1)) },
+      });
+    if (api === "/api/users")
+      return route.fulfill({
+        json: {
+          users: Array.from({ length: 60 }, (_, index) => ({
+            ...shellUser,
+            id: index + 100,
+            name: `Person ${index + 1}`,
+            surname: "Example",
+          })),
+        },
+      });
+    if (api === "/api/roles") return route.fulfill({ json: [] });
+    return route.fulfill({ json: { items: [], announcements: [], total: 0 } });
+  });
+  await page.goto(path);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+}
+
+const middle = async (locator: Locator) => {
+  const box = (await locator.boundingBox())!;
+  return box.y + box.height / 2;
+};
+
+test("header actions stay on the title's row and keep their names", async ({ page }) => {
+  await open(page, "/enterprises");
+  const title = await middle(page.getByRole("heading", { level: 1 }));
+  const header = page.locator("[data-slot=page-header]");
+  const create = header.getByRole("button", { name: "Nueva empresa", exact: true });
+  expect(Math.abs((await middle(create)) - title)).toBeLessThan(8);
+  expect(Math.abs((await middle(header.locator('a[href="/sponsor-faq"]'))) - title)).toBeLessThan(
+    8,
+  );
+  expect((await create.boundingBox())!.width).toBeLessThan(50);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect((await create.boundingBox())!.width).toBeGreaterThan(100);
+});
+
+test("the order of a list shares the search's row and still sorts", async ({ page }) => {
+  await open(page, "/enterprises");
+  const toolbar = page.locator("[data-slot=list-toolbar]");
+  const order = toolbar.getByRole("combobox", { name: "Orden", exact: false });
+  await expect(order).toBeVisible();
+  expect(
+    Math.abs((await middle(order)) - (await middle(toolbar.getByRole("searchbox")))),
+  ).toBeLessThan(4);
+  await order.click();
+  await page.getByRole("option", { name: "Prioridad" }).click();
+  await toolbar.getByRole("button", { name: /ascendente/i }).click();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: /^.*Company/ })
+      .first(),
+  ).toContainText("Company 60");
+});
+
+test("the pages of a list are one row", async ({ page }) => {
+  await open(page, "/users");
+  const footer = page.getByRole("navigation", { name: /tabla|páginas/i });
+  await expect(footer.getByRole("button", { name: "Siguiente" })).toBeVisible();
+  expect((await footer.boundingBox())!.height).toBeLessThan(76);
+});
+
+// A desktop scrollbar takes 10 px of these: 385 leaves the 375 px of a small phone.
+for (const width of [390, 385]) {
+  test(`a title of two lines keeps its first line level with the controls at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, "/certificates");
+    const line = await page.getByRole("heading", { level: 1 }).evaluate((title) => {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const [first, second] = range.getClientRects();
+      return { middle: first.top + first.height / 2, right: first.right, wraps: Boolean(second) };
+    });
+    expect(line.wraps).toBe(true);
+    const header = page.locator("[data-slot=page-header]");
+    const back = header.getByRole("link", { name: /Volver/ });
+    const settings = header.getByRole("link", { name: "Configuración de certificados" });
+    for (const control of [back, settings])
+      expect(Math.abs((await middle(control)) - line.middle)).toBeLessThan(2);
+    expect((await settings.boundingBox())!.x).toBeGreaterThanOrEqual(line.right);
+  });
+}

@@ -7,32 +7,20 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonIdentity, SkeletonRegion, SkeletonTile } from "@/components/common/skeletons";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { DIARY_SPONSORS_KEY } from "@/lib/diary";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
+import type { CollectionItem, SponsorCollection } from "@/lib/sponsor-collection";
 import { cn } from "@/lib/utils";
-import { type DiaryMark, FavouritesToggle, type SponsorCard } from "./diary-actions";
+import { FavouritesToggle } from "./diary-actions";
 
-/** One company of `GET /api/me/diary/sponsors` (#935). */
-export interface CollectionItem extends SponsorCard {
-  entry: (DiaryMark & { createdAt: string }) | null;
-}
-
-export interface SponsorCollection {
-  total: number;
-  collected: number;
-  items: CollectionItem[];
-}
-
-/** The ring and the collection's round marks share one size; the placeholder uses it too. */
 const RING_SIZE = "size-20 sm:size-24";
 
 function ProgressRing({ collected, total }: { collected: number; total: number }) {
@@ -69,7 +57,6 @@ function ProgressRing({ collected, total }: { collected: number; total: number }
   );
 }
 
-/** The round logo badge; locked stands are a muted, dashed silhouette. */
 function CompanyBadge({ item }: { item: CollectionItem }) {
   const { t } = useLocale();
   const collected = item.entry !== null;
@@ -121,11 +108,7 @@ function CompanyBadge({ item }: { item: CollectionItem }) {
   );
 }
 
-/**
- * Companies (#935): the sponsor stands the attendee collects by scanning them,
- * as an album with progress. Kept apart from People: a stand is a sticker to
- * collect, not a contact.
- */
+/** #935: kept apart from People: a stand is a sticker to collect, not a contact. */
 export function CompanyCollection() {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -140,16 +123,15 @@ export function CompanyCollection() {
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: DIARY_SPONSORS_KEY },
   );
-  const loadError = error ? apiErrorText(error, t, t("diaryCompaniesCouldNotLoad")) : null;
 
-  if (loadError) {
-    return <ContextualError message={loadError} onRetry={refetch} />;
+  if (error) {
+    return <LoadFailure title={t("diaryCompaniesCouldNotLoad")} error={error} onRetry={refetch} />;
   }
   if (!collection) {
     return (
       <SkeletonRegion>
         <SkeletonIdentity avatar={RING_SIZE} lines={2} />
-        <div className="grid grid-cols-3 gap-x-3 gap-y-6 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-3 gap-x-3 gap-y-(--page-section-gap) sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6">
           {Array.from({ length: 6 }, (_, index) => `skeleton-${index}`).map((key) => (
             <SkeletonTile key={key} avatar={RING_SIZE} />
           ))}
@@ -158,7 +140,7 @@ export function CompanyCollection() {
     );
   }
   if (collection.total === 0) {
-    return <EmptyState art="scanQr" title={t("diaryCollectionEmpty")} />;
+    return <EmptyState art="shop" title={t("diaryCollectionEmpty")} />;
   }
 
   const complete = collection.collected === collection.total;
@@ -167,7 +149,7 @@ export function CompanyCollection() {
     : collection.items;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <div className="flex items-center gap-4">
         <ProgressRing collected={collection.collected} total={collection.total} />
         <div className="min-w-0 flex-1 space-y-0.5">

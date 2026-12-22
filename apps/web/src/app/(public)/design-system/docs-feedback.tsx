@@ -4,12 +4,12 @@ import { ConnectionIndicator } from "@/components/common/live-bar";
 import { PublicationCell, VisibilityBadge } from "@/components/common/publication-status";
 import { QueueStatusBadge, QueueStatusDot } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
-import { Spinner } from "@/components/common/spinner";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusDot } from "@/components/common/status-dot";
 import { Progress } from "@/components/ui/progress";
+import { Spinner } from "@/components/ui/spinner";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { TONES } from "./doc-props";
 
 function StatusDotDemo() {
@@ -38,11 +38,11 @@ export const STATUS_DOT_DOC: ComponentDoc = {
   ),
   variants: <StatusDotDemo />,
   props: [
-    { name: "tone", type: "Tone", description: "dsPropStatusDotTone", required: true },
+    requiredProp("tone", "Tone", "dsPropStatusDotTone"),
     { name: "icon", type: "ReactNode", description: "dsPropStatusDotIcon" },
-    { name: "children", type: "ReactNode", description: "dsPropChildren", required: true },
+    requiredProp("children", "ReactNode", "dsPropChildren"),
   ],
-  guidelines: [{ do: { text: "dsDocStatusDotDo1" }, dont: { text: "dsDocStatusDotDont1" } }],
+  guidelines: [textGuideline("dsDocStatusDotDo1", "dsDocStatusDotDont1")],
   related: ["status-badge", "queue-status-badge"],
 };
 
@@ -75,12 +75,7 @@ export const QUEUE_STATUS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "status",
-      type: "QueueStatus | string",
-      description: "dsPropQueueStatusStatus",
-      required: true,
-    },
+    requiredProp("status", "QueueStatus | string", "dsPropQueueStatusStatus"),
     {
       name: "QueueStatusDot label / tone",
       type: "string / Tone",
@@ -102,12 +97,7 @@ export const REVIEW_STATUS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "status",
-      type: '"draft" | "submitted" | null',
-      description: "dsPropReviewStatusStatus",
-      required: true,
-    },
+    requiredProp("status", '"draft" | "submitted" | null', "dsPropReviewStatusStatus"),
     { name: "score", type: "number | null", description: "dsPropReviewStatusScore" },
   ],
   related: ["status-badge"],
@@ -125,12 +115,7 @@ export const PUBLICATION_STATUS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "visibility",
-      type: '"visible" | "hidden"',
-      description: "dsPropPublicationStatusVisibility",
-      required: true,
-    },
+    requiredProp("visibility", '"visible" | "hidden"', "dsPropPublicationStatusVisibility"),
     { name: "availableFrom", type: "ISO date | null", description: "dsPropPublicationStatusFrom" },
   ],
   related: ["status-badge", "switch"],
@@ -162,7 +147,7 @@ export const PROGRESS_DOC: ComponentDoc = {
   variants: (
     <Preview className="block">
       <div className="w-full space-y-3">
-        <MatrixRow label="value · max">
+        <MatrixRow label="value, max">
           <Progress value={3} max={5} aria-label="3 of 5" className="max-w-sm" />
         </MatrixRow>
         <MatrixRow label="indeterminate">
@@ -174,7 +159,7 @@ export const PROGRESS_DOC: ComponentDoc = {
   props: [
     { name: "value", type: "number", description: "dsPropProgressValue" },
     { name: "max", type: "number", default: "100", description: "dsPropProgressMax" },
-    { name: "aria-label", type: "string", description: "dsPropProgressLabel", required: true },
+    { name: "aria-label", type: "string", description: "dsPropProgressLabel" },
   ],
   related: ["spinner", "skeleton"],
 };
@@ -188,10 +173,8 @@ export const STALE_DATA_DOC: ComponentDoc = {
       <StaleDataNotice inline onRetry={() => {}} />
     </Preview>
   ),
-  props: [
-    { name: "onRetry", type: "() => void", description: "dsPropStaleDataRetry", required: true },
-  ],
-  guidelines: [{ do: { text: "dsDocStaleDataDo1" }, dont: { text: "dsDocStaleDataDont1" } }],
+  props: [requiredProp("onRetry", "() => void", "dsPropStaleDataRetry")],
+  guidelines: [textGuideline("dsDocStaleDataDo1", "dsDocStaleDataDont1")],
   related: ["alert", "skeleton"],
 };
 
@@ -205,13 +188,6 @@ export const CONNECTION_DOC: ComponentDoc = {
       <ConnectionIndicator connected={false} />
     </Preview>
   ),
-  props: [
-    {
-      name: "connected",
-      type: "boolean",
-      description: "dsPropConnectionConnected",
-      required: true,
-    },
-  ],
+  props: [requiredProp("connected", "boolean", "dsPropConnectionConnected")],
   related: ["status-dot"],
 };

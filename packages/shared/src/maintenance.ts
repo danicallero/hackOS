@@ -52,7 +52,7 @@ export interface MaintenanceStore {
   subscribe(listener: () => void): () => void;
 }
 
-/** Framework-free store; each client wraps it in `useSyncExternalStore`. */
+/** Framework-free; each client wraps it in `useSyncExternalStore`. */
 export function createMaintenanceStore(): MaintenanceStore {
   let phase: string | null = null;
   const listeners = new Set<() => void>();
@@ -74,10 +74,7 @@ export function createMaintenanceStore(): MaintenanceStore {
   };
 }
 
-/**
- * Polls until the lock is gone. `onPhase` receives each still-active phase
- * (e.g. `failed`); `onDone` fires once when the lock is released.
- */
+/** `onDone` fires once, when the lock is released. */
 export function pollMaintenance(
   apiUrl: string,
   handlers: { onPhase(phase: string): void; onDone(): void },

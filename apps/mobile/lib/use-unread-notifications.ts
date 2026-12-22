@@ -14,7 +14,7 @@ interface UnreadInboxResponse {
 /**
  * H51: the server's unread inbox total for the Schedule bell. Refreshes on
  * inbox changes made in the app, on the personal realtime stream, and on
- * foreground; a transient failure keeps the last known count.
+ * foreground.
  */
 export function useUnreadNotificationCount(): number {
   const { me } = useMeContext();
@@ -28,7 +28,7 @@ export function useUnreadNotificationCount(): number {
       );
       setCount(inbox.total);
     } catch {
-      // Keep the last known count during a transient connectivity failure.
+      // The badge has no room for an error; the inbox it opens shows the failed read.
     }
   }, [me]);
 

@@ -22,24 +22,17 @@ import {
 } from "@/lib/profile-photo-expansion";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors } from "@/theme/colors";
+import { zIndex } from "@/theme/tokens";
 
-/** A drag this far (a share of the screen's height) or a fling this fast closes the viewer. */
 const DISMISS_SHARE = 0.12;
 const DISMISS_VELOCITY = 1000;
-/** The black fades out over this share of the screen's height of drag. */
 const FADE_SHARE = 0.4;
 const ZOOM_MAX = 6;
 const DOUBLE_TAP_ZOOM = 2.5;
-/** A closing photo this close to the header's is there: the page takes over without its tail. */
 const LANDED = 0.01;
 const CONTROL_INSET = 16;
 
-/**
- * The profile photo on black (H7, H55): it flies out of the open photo in the header, pinches
- * and pans to zoom, and a drag up or down carries it with the finger while the black fades over
- * the page; let go past the threshold and it lands back on the header's open photo, otherwise it
- * settles.
- */
+/** H7, H55 */
 export function ProfilePhotoViewer({
   from,
   to,
@@ -50,17 +43,13 @@ export function ProfilePhotoViewer({
   editControl,
   onClose,
 }: {
-  /** The photo's frame in the header as the viewer opens. */
   from: ProfileRect;
-  /** The header's open photo at rest, where the viewer lands as it closes. */
   to: ProfileRect;
-  /** Set while the viewer's own picture covers the header's photo. */
   covering: SharedValue<boolean>;
   source: ImageSource | number;
-  /** The header's cache, so the picture is the one already decoded there. */
+  /** The header's cache, so the already decoded picture is reused. */
   cachePolicy: "memory-disk" | "memory";
   name: string;
-  /** A control in the bar's trailing corner (the photo's edit menu). */
   editControl?: ReactNode;
   onClose: () => void;
 }) {
@@ -238,7 +227,7 @@ export function ProfilePhotoViewer({
                   position: "absolute",
                   right: CONTROL_INSET + side.right,
                   top: insets.top + 8,
-                  zIndex: 200,
+                  zIndex: zIndex.viewerControl,
                 }}
               >
                 {editControl}

@@ -1,20 +1,21 @@
 "use client";
 import { useParams, useSearchParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
-import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import {
   SkeletonIdentity,
   SkeletonProperties,
   SkeletonRegion,
 } from "@/components/common/skeletons";
+import { useHelpdesk } from "@/components/help-desk/shared";
+import { apiErrorText } from "@/lib/api-error-text";
+import type { HelpRequest } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { PersonProfile } from "../../../../people/[userId]/person-detail";
-import type { HelpRequest } from "../../../model";
 import { requestListSource } from "../../../navigation";
-import { HelpdeskError, useHelpdesk } from "../../../shared";
 
-/** H64: the requester's public profile, read from the request a helper can see. */
+/** H64 */
 export default function RequesterPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLocale();
@@ -24,26 +25,28 @@ export default function RequesterPage() {
     `/api/helpdesk/requests/${encodeURIComponent(id)}`,
   );
   const profile = resource.data?.requesterProfile;
-  const back = (
-    <BackLink
-      href={`/help-desk/requests/${id}${source ? `?from=${encodeURIComponent(source)}` : ""}`}
-      label={t("helpDeskViewRequest")}
-    />
-  );
+  const backHref = `/help-desk/requests/${id}${source ? `?from=${encodeURIComponent(source)}` : ""}`;
+  const back = <BackLink href={backHref} label={t("helpDeskViewRequest")} />;
   if (!profile) {
+    if (resource.error || resource.data) {
+      return (
+        <PageState
+          art={resource.error ? "warning" : "lost"}
+          title={resource.error ? t("helpDeskLoadError") : t("personNotFound")}
+          description={
+            resource.error ? apiErrorText(resource.error, t, t("helpDeskLoadError")) : undefined
+          }
+          back={{ href: backHref, label: t("helpDeskViewRequest") }}
+          onRetry={resource.error ? resource.refetch : undefined}
+        />
+      );
+    }
     return (
       <PageLayout width="reading">
-        {resource.loading ? (
-          <SkeletonRegion>
-            <SkeletonIdentity />
-            <SkeletonProperties rows={4} />
-          </SkeletonRegion>
-        ) : null}
-        {resource.error ? (
-          <HelpdeskError error={resource.error} retry={resource.refetch} />
-        ) : resource.data ? (
-          <EmptyState art="warning" title={t("personNotFound")} />
-        ) : null}
+        <SkeletonRegion>
+          <SkeletonIdentity />
+          <SkeletonProperties rows={4} />
+        </SkeletonRegion>
       </PageLayout>
     );
   }

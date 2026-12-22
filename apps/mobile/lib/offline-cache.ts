@@ -45,8 +45,8 @@ export async function writeCachedValue<T>(
     if (storageEpoch !== epochAtStart) return;
     try {
       await Storage.setItem(storageKey, JSON.stringify({ data, updatedAt }));
-    } catch {
-      // Cache persistence must never turn a successful API response into an error.
+    } catch (error) {
+      console.warn("Could not write the offline cache", error);
     }
   });
 }
@@ -58,8 +58,8 @@ export async function clearCachedValue(key: string): Promise<void> {
   await enqueueStorageOperation(storageKey, async () => {
     try {
       await Storage.removeItem(storageKey);
-    } catch {
-      // Cache cleanup must never block sign-out or session recovery.
+    } catch (error) {
+      console.warn("Could not remove an offline cache entry", error);
     }
   });
 }
@@ -84,17 +84,14 @@ export async function clearOfflineCache(): Promise<void> {
     await Promise.all(
       [...keys].map((key) => enqueueStorageOperation(key, () => Storage.removeItem(key))),
     );
-  } catch {
-    // Best-effort: clearing the cache must never throw into the UI.
+  } catch (error) {
+    console.warn("Could not clear the offline cache", error);
   }
 }
 
 /**
- * Remove every ordinary cache entry owned by one account. Scanner SQLite data
- * is deliberately outside this keyspace and remains partitioned by owner.
- * Bumping the epoch makes writes that began before logout no-ops, while
- * per-key queues ensure a late remove cannot race a newer write for the same
- * key.
+ * Scanner SQLite data is deliberately outside this keyspace. The epoch bump no-ops writes that
+ * began before logout.
  */
 export async function clearCachedValues(prefix: string): Promise<void> {
   storageEpoch += 1;
@@ -107,7 +104,7 @@ export async function clearCachedValues(prefix: string): Promise<void> {
     await Promise.all(
       [...keys].map((key) => enqueueStorageOperation(key, () => Storage.removeItem(key))),
     );
-  } catch {
-    // Best-effort: account cleanup must never block sign-out or recovery.
+  } catch (error) {
+    console.warn("Could not clear an account's offline cache", error);
   }
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-// #539: captured errors carry no participant data or tokens.
+// #539
 describe("log redaction", () => {
   it("drops pg row values and masks emails", async () => {
     const { serializeError } = await import("../../src/lib/logging.js");

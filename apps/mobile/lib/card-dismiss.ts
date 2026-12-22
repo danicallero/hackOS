@@ -6,7 +6,6 @@ const DECELERATION = 0.996;
 const MIN_TRAVEL = 40;
 const REVERSING = -200;
 
-/** How far a release at `velocity` (pt/s) would still coast. */
 function projection(velocity: number) {
   "worklet";
   return ((velocity / 1000) * DECELERATION) / (1 - DECELERATION);
@@ -18,7 +17,7 @@ export function shouldDismissCard(travel: number, velocity: number, height: numb
   return travel + projection(velocity) > height / 2;
 }
 
-/** UIKit's resistance past an edge: follows less the further it is pulled, never past `limit`. */
+/** UIKit's rubber-band resistance. */
 export function rubberBand(distance: number, limit: number) {
   "worklet";
   return (1 - 1 / ((distance * 0.55) / limit + 1)) * limit;

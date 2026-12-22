@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { installApplicationReviewFixture } from "./application-review-fixture";
 import { expect, shellUser, test } from "./fixtures";
 
-// H53/H13: audit links must survive client navigation and use a permitted workspace.
+// H53/H13
 for (const mode of ["reviewer", "decider", "manager-decider"] as const) {
   test(`audit response link retains the review for ${mode}`, async ({ page }, info) => {
     await installApplicationReviewFixture(page.context());

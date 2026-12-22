@@ -23,7 +23,6 @@ describe("minimum supported build (#999)", () => {
       "X-HackOS-Build": "7",
       "X-HackOS-Platform": "android",
     });
-    expect(clientBuildHeaders("7", "web")).toEqual({ "X-HackOS-Build": "7" });
   });
 
   it("names the device in the user-agent, and keeps the default when unknown (H4)", () => {

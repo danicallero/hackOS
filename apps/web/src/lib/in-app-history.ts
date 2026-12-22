@@ -1,13 +1,6 @@
 /**
- * Knows which in-app page sits just below the current history entry, so a back
- * link can use real browser history (list search, filters, page and scroll
- * come back intact) when that entry has a known page title or is the canonical parent.
- *
- * Every `pushState`/`replaceState` made while the app runs (Next's router and
- * the unsaved-changes guard included) stamps its entry with a position and
- * remembers its URL. Entries the app did not create (the page that was open
- * before, another site, anything before a refresh) are unknown, so
- * `previousInAppEntry()` is null and callers fall back to a fixed route.
+ * Lets a back link use real history, keeping search, filters and scroll. Entries the
+ * app did not stamp are unknown, so callers fall back to a fixed route.
  */
 const POSITION_KEY = "__hackosHistoryPosition";
 
@@ -18,7 +11,7 @@ interface HistoryEntry {
 const locations = new Map<number, HistoryEntry>();
 const listeners = new Set<() => void>();
 const notify = () => {
-  // H44, H63: Next updates history in an insertion effect; notify React after that commit.
+  // H44, H63: Next updates history in an insertion effect; notify after that commit.
   queueMicrotask(() => {
     for (const listener of listeners) listener();
   });
@@ -47,17 +40,13 @@ function locationOf(url: string | URL | null | undefined): string {
   return `${target.pathname}${target.search}`;
 }
 
-/**
- * The heading Back may name the page being left by. An immersive page (the
- * onboarding intro) is a detour on the way somewhere else, never a place to
- * name as the way back (H44, H73).
- */
+/** An immersive page is a detour, never named as the way back (H44, H73). */
 function leavingHeading(known: string | null): string | null {
   if (document.querySelector("[data-immersive-page]")) return null;
   return document.querySelector("main h1")?.textContent?.trim() || known;
 }
 
-/** Idempotent; wraps the history methods once for the lifetime of the window. */
+/** Idempotent. */
 export function installInAppHistory(): void {
   if (restore || typeof window === "undefined") return;
   const { pushState, replaceState } = window.history;
@@ -98,12 +87,11 @@ export function installInAppHistory(): void {
   };
 }
 
-/** Test hook: puts the native history methods back and forgets every entry. */
+/** Test hook. */
 export function uninstallInAppHistory(): void {
   restore?.();
 }
 
-/** Previous in-app destination and the visible heading captured when leaving it. */
 export function previousInAppEntry(): HistoryEntry | null {
   if (typeof window === "undefined") return null;
   const position = positionOf(window.history.state);

@@ -1,30 +1,21 @@
 "use client";
 
-// H12/H15: draft, submit and view an application; confirm or decline a place
-// only after the acceptance decision has been sent.
-//
-// Endpoints (applicant-only):
-//   GET  /api/public/applications/:id          → an open form + current template
-//   GET  /api/applications/:id/response         → my saved response + its form snapshot
-//   PUT  /api/applications/:id/response          → create/update my draft
-//   POST /api/applications/:id/response/submit   → submit (returns decision_sender)
-//   POST /api/me/responses/:responseId/confirm   → confirm my place (H15)
-//   POST /api/me/responses/:responseId/decline   → decline my place (H15)
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
+import { DraftSubmitBar } from "@/components/common/draft-submit-bar";
 import { EmptyState } from "@/components/common/empty-state";
+// H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { SaveStatus } from "@/components/common/save-status";
-import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
-import { Button } from "@/components/ui/button";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -33,11 +24,6 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { enrichTemplate, withLogisticsSection } from "@/lib/application-form";
 import { fieldErrorsFromApi, validationErrorSummary } from "@/lib/application-validation";
 import { useLocale } from "@/lib/i18n";
-import { onboardingAfterConfirm } from "@/lib/onboarding";
-import type { SaveState } from "@/lib/save-state";
-import { useSessionContext } from "@/lib/session";
-import { showErrorToast, toast } from "@/lib/toast";
-import type { Language } from "@/lib/types";
 import {
   type ActionError,
   type FieldValue,
@@ -46,21 +32,23 @@ import {
   type MyResponseDetail,
   type PublicForm,
   seedApplicationValues,
-} from "../lib";
+} from "@/lib/my-applications";
+import { onboardingAfterConfirm } from "@/lib/onboarding";
+import { requiredProgress } from "@/lib/required-answers";
+import type { SaveState } from "@/lib/save-state";
+import { useSessionContext } from "@/lib/session";
+import { showErrorToast, toast } from "@/lib/toast";
+import type { Language } from "@/lib/types";
+import { ApplicationFields } from "./application-fields";
 import { ApplicationHeader } from "./application-header";
 import { ApplicationLoading } from "./application-loading";
-import {
-  ApplicationAnswers,
-  ApplicationFields,
-  ApplicationTimeline,
-  ReadOnlyAnswers,
-} from "./application-sections";
+import { ApplicationAnswers, ApplicationTimeline, ReadOnlyAnswers } from "./application-sections";
 import { ApplicationStatusActions } from "./application-status-actions";
 import { useApplicationDraft } from "./use-application-draft";
 import { useApplicationFieldValidation } from "./use-application-field-validation";
 import { useWaitlistWithdraw } from "./use-waitlist-withdraw";
 import {
-  SubmissionNoticeModal,
+  SubmissionNotice,
   WaitlistAck,
   WaitlistFormNotice,
   WithdrawWaitlistModal,
@@ -84,7 +72,9 @@ export default function MyApplicationDetailPage() {
   const [submitting, setSubmitting] = useState(false);
   const [acting, setActing] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
-  const [submissionNoticeOpen, setSubmissionNoticeOpen] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState(false);
+  const [justConfirmed, setJustConfirmed] = useState<{ next: string | null } | null>(null);
+  const [submissionNotice, setSubmissionNotice] = useState(false);
   const [waitlistAck, setWaitlistAck] = useState(false);
   const [joinedWaitlist, setJoinedWaitlist] = useState(false);
   const [decisionSender, setDecisionSender] = useState("");
@@ -99,8 +89,7 @@ export default function MyApplicationDetailPage() {
   const latestAnswerRevision = useRef(0);
   const hasLocalEditsRef = useRef(false);
 
-  // A background live-refresh shouldn't flash the whole page away — only
-  // the very first load (before there's anything to show) should.
+  // Only the first load may blank the page; live refreshes keep it on screen.
   const hasLoadedRef = useRef(false);
   const formRef = useRef<PublicForm | null>(null);
   const responseRef = useRef<MyResponseDetail | null>(null);
@@ -109,10 +98,9 @@ export default function MyApplicationDetailPage() {
     tRef.current = t;
   }, [t]);
 
-  // Mirror the API's enrichment so shirt-size + dietary fields render in the form
-  // (participant/mentor) rather than being pulled silently from the profile (H12).
-  // The owned response carries the immutable template version used for its
-  // answers, so the form stays readable after the public application closes.
+  // H12: mirrors the API's enrichment so the applicant sees these fields instead of having them
+  // filled silently from the profile. The owned response carries its immutable template version, so
+  // it stays readable after the public application closes.
   const template =
     response?.template ??
     (form
@@ -135,9 +123,7 @@ export default function MyApplicationDetailPage() {
 
   const load = useCallback(async () => {
     if (!hasLoadedRef.current) setLoading(true);
-    // The public form (template) is only served while the window is open; a
-    // closed form 404s but the applicant may still have a response to view. The
-    // intolerance dictionary feeds the dietary field for participant/mentor forms.
+    // The public form 404s once closed, but the applicant may still have a response to view.
     const [formRes, respRes, intolRes] = await Promise.allSettled([
       api.get<PublicForm>(`/api/public/applications/${id}`, { credentials: "include" }),
       api.get<MyResponseDetail>(`/api/applications/${id}/response`),
@@ -184,18 +170,15 @@ export default function MyApplicationDetailPage() {
     );
     setForm(formRef.current);
     setResponse(responseRef.current);
-    // Seed answers from the saved response, then prefill the appended shirt-size
-    // and dietary fields from the profile so the applicant doesn't re-enter data
-    // the API already knows (H12). Saved values always win over the profile.
+    // H12: saved answers win over profile data.
     const seeded = seedApplicationValues(nextResponse, nextForm, me);
-    // A reload can race with typing (for example, after a session refresh).
-    // Keep local answers and their save state until their autosave catches up.
+    // A reload can race with typing (e.g. after a session refresh): keep local answers until
+    // autosave catches up.
     if (!hasLocalEditsRef.current) {
       setValues(seeded);
       setSaveState("saved");
     }
-    // Background reloads (session refresh, live updates) must not wipe the
-    // highlights of fields the applicant still has to fix.
+    // Background reloads must not wipe the highlights of fields still to be fixed.
     if (!hasLoadedRef.current) setFieldErrors({});
     hasLoadedRef.current =
       hasLoadedRef.current ||
@@ -209,30 +192,17 @@ export default function MyApplicationDetailPage() {
     load();
   }, [load]);
 
-  // Soft, in-place refresh instead of a hard reload when staff decides on
-  // this application elsewhere — but never while the answers are editable,
-  // since `load` reseeds `values` from the server and would silently
-  // discard an in-progress draft (it's only saved client-side until
-  // "Save draft"/submit).
-  const editableRef = useRef(false);
-  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () => {
-    if (!editableRef.current) void load();
-  });
-
-  const status = confirmationExpired ? "expired" : response?.status; // already masked by the API
+  const status = confirmationExpired ? "expired" : response?.status;
   const timelineResponse =
     confirmationExpired && response ? { ...response, status: "expired" } : response;
-  // Closed forms can still render the saved snapshot. The public form endpoint
-  // is available after close only for invitees or a returned draft with
-  // allow_resubmit_after_close, so editing/submitting remains server-gated.
+  // The public form stays available after close only to invitees or a returned draft with
+  // allow_resubmit_after_close; the server gates editing and submitting.
   const editable = !!form && !formError && !responseError && (!response || status === "draft");
-  // editableRef mirrors the editable state so the live-refresh effect can read it
-  // without adding editable to its dependency array (which would cause thrashing).
-  useEffect(() => {
-    editableRef.current = editable;
-  }, [editable]);
-  // Accepted + decision sent (the API only unmasks to 'accepted' once sent) means
-  // the applicant now holds a confirmation window (H15).
+  // No live refresh while editable: `load` reseeds `values` and would discard an unsaved draft.
+  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () =>
+    editable ? undefined : load(),
+  );
+  // H15: the API only unmasks 'accepted' once the decision is sent.
   const canConfirm = status === "accepted" && !responseError;
   // H12: the form endpoint 404s once the window ends and no bypass applies.
   const closed =
@@ -241,8 +211,8 @@ export default function MyApplicationDetailPage() {
     !formError &&
     !!response?.close_at &&
     new Date(response.close_at) <= new Date();
-  // H11/H12: the form has no places left. Staff-returned drafts are not a new
-  // application for a place, so they keep the normal wording.
+  // H11, H12: a staff-returned draft is not a new request for a place, so it keeps the normal
+  // wording.
   const joiningWaitlist =
     editable && form?.waitlist_enabled === true && !response?.allow_resubmit_after_close;
 
@@ -301,11 +271,10 @@ export default function MyApplicationDetailPage() {
     setSaveState("saving");
     setActionError(null);
     try {
-      // Persist the latest values first so a brand-new response exists to submit.
+      // A brand-new response must exist before it can be submitted.
       await api.put<MyResponseDetail>(`/api/applications/${id}/response`, { responses: values });
-      // Sensitive/logistics data lives on the user row. It's now filled in the
-      // form itself (enriched fields), so lift shirt size + dietary data from the
-      // answers — falling back to the profile if a field wasn't shown (H12).
+      // H12: shirt size and dietary data live on the user row; fall back to the profile for fields
+      // that were not shown.
       const foodIds = Array.isArray(values.food_intolerances)
         ? (values.food_intolerances as string[]).map(Number)
         : (me?.foodIntolerances ?? []);
@@ -334,18 +303,11 @@ export default function MyApplicationDetailPage() {
       setActionError(null);
       setDecisionSender(res.decision_sender);
       setJoinedWaitlist(res.response.status === "waitlist");
-      setSubmissionNoticeOpen(true);
-      toast.success(
-        res.response.status === "waitlist" ? t("waitlistJoinedToast") : t("applicationSubmitted"),
-        {
-          compactTitle:
-            res.response.status === "waitlist" ? t("joinWaitlist") : t("submitApplication"),
-        },
-      );
+      setSubmissionNotice(true);
+      setJustSubmitted(true);
     } catch (err) {
       setSaveState("error");
-      // The form turned into a waitlist while it was being filled in: show the
-      // warning and ask again instead of joining a list nobody was told about.
+      // H11: the form became a waitlist mid-fill; reload so nobody joins one without being warned.
       if (err instanceof ApiError && err.code === "waitlist_required") void load();
       if (err instanceof ApiError) {
         const nextErrors = fieldErrorsFromApi(err, t, template, lang);
@@ -410,13 +372,11 @@ export default function MyApplicationDetailPage() {
       await api.post(`/api/me/responses/${response.id}/confirm`, undefined, {
         headers: { "Idempotency-Key": confirmKeyRef.current.key },
       });
-      toast.success(t("placeConfirmedSeeYou"), { compactTitle: t("confirmPlace") });
-      // H15: a confirmed place unlocks onboarding; offer it right away instead of
-      // leaving the share card and profile steps for a later sign-in.
+      // H15
       await refresh();
       const journey = me ? await onboardingAfterConfirm(me, `/my-applications/${id}`) : null;
-      if (journey) return void router.push(journey);
       await load();
+      setJustConfirmed({ next: journey });
     } catch (err) {
       if (isConfirmationExpiredError(err)) {
         setConfirmationExpired(true);
@@ -477,7 +437,6 @@ export default function MyApplicationDetailPage() {
 
   const retry = () => void load();
 
-  // Neither an open form nor an existing response — nothing to show.
   if (!form && !response) {
     return loadError ? (
       <PageLayout width="content">
@@ -485,7 +444,7 @@ export default function MyApplicationDetailPage() {
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
         />
-        <ContextualError message={loadError} onRetry={retry} />
+        <LoadFailure title={t("couldNotLoadApplication")} error={loadError} onRetry={retry} />
       </PageLayout>
     ) : (
       <PageState
@@ -497,7 +456,7 @@ export default function MyApplicationDetailPage() {
   }
 
   const title = form?.name ?? response?.application_name ?? t("yourApplicationFallback");
-  // The form's introduction guides filling it in; once answers are locked it is noise.
+  // The introduction only guides filling in the form.
   const description = editable
     ? (form?.description ?? response?.application_description ?? undefined)
     : undefined;
@@ -507,6 +466,12 @@ export default function MyApplicationDetailPage() {
       form?.ask_shirt_size ||
       form?.ask_food_intolerances,
   );
+  const sections = withLogisticsSection(
+    response?.sections ?? form?.sections ?? [],
+    asksForLogistics,
+  );
+
+  const answersTitle = t(response?.submitted_at ? "yourSubmittedAnswers" : "yourAnswers");
 
   return (
     <PageLayout width="content">
@@ -539,6 +504,8 @@ export default function MyApplicationDetailPage() {
         response={response}
         status={status}
         canConfirm={canConfirm}
+        drafting={editable && !joiningWaitlist}
+        closesAt={form && !form.late_grant ? form.close_at : null}
         acting={acting || withdrawing}
         actionError={actionError}
         onConfirm={() => void handleConfirm()}
@@ -547,89 +514,60 @@ export default function MyApplicationDetailPage() {
         onRetry={retryAction}
       />
 
-      <PageSection
-        prominent
-        title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
-      >
-        <div className="space-y-(--space-within-section)">
-          {actionError && (actionError.action === "save" || actionError.action === "submit") && (
-            <ContextualError message={actionError.message} onRetry={retryAction} />
-          )}
+      {submissionNotice && (joinedWaitlist ? status === "waitlist" : status !== "draft") && (
+        <SubmissionNotice waitlist={joinedWaitlist} sender={decisionSender} />
+      )}
 
-          {template.length > 0 && !editable ? (
-            <ApplicationAnswers
-              template={template}
-              sections={withLogisticsSection(
-                response?.sections ?? form?.sections ?? [],
-                asksForLogistics,
-              )}
-              values={values}
-            />
-          ) : template.length > 0 ? (
-            <ApplicationFields
-              applicationId={id}
-              template={template}
-              sections={withLogisticsSection(
-                response?.sections ?? form?.sections ?? [],
-                asksForLogistics,
-              )}
-              values={values}
-              fieldErrors={fieldErrors}
-              disabled={!editable || discarding}
-              onChange={setValue}
-              onBlur={validateOnBlur}
-            />
-          ) : form || response?.template ? (
-            // An empty saved template is still a valid form snapshot.
+      {editable && template.length > 0 ? (
+        <ApplicationFields
+          applicationId={id}
+          template={template}
+          sections={sections}
+          values={values}
+          fieldErrors={fieldErrors}
+          disabled={discarding}
+          onChange={setValue}
+          onBlur={validateOnBlur}
+        />
+      ) : template.length > 0 ? (
+        <ApplicationAnswers
+          template={template}
+          sections={sections}
+          values={values}
+          title={answersTitle}
+        />
+      ) : (
+        <PageSection prominent title={answersTitle}>
+          {form || response?.template ? (
             <EmptyState art="document" inline title={t("formHasNoQuestions")} />
           ) : (
-            // No template available (closed form): show stored answers read-only.
             <ReadOnlyAnswers responses={response?.responses ?? {}} />
           )}
-          {editable && (
-            <div>
-              <div className="flex w-full flex-wrap items-center gap-2">
-                {joiningWaitlist && (
-                  <WaitlistAck
-                    checked={waitlistAck}
-                    disabled={submitting}
-                    onChange={setWaitlistAck}
-                  />
-                )}
-                <SaveStatus
-                  state={saving || submitting ? "saving" : saveState}
-                  showIcon={!saving && !submitting}
-                  className="mr-auto"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSaveDraft}
-                  disabled={saving || submitting || discarding}
-                  className="w-full sm:w-auto"
-                  loading={saving}
-                >
-                  {t("saveDraft")}
-                </Button>
-                <SubmitButton
-                  type="button"
-                  onClick={handleSubmit}
-                  pending={submitting}
-                  disabled={
-                    saving ||
-                    discarding ||
-                    me?.emailVerified !== true ||
-                    (joiningWaitlist && !waitlistAck)
-                  }
-                  className="w-full sm:w-auto"
-                >
-                  {joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
-                </SubmitButton>
-              </div>
-            </div>
+        </PageSection>
+      )}
+
+      {editable && (
+        <DraftSubmitBar
+          saveState={saveState}
+          saving={saving}
+          submitting={submitting}
+          disabled={discarding}
+          canSubmit={me?.emailVerified === true && (!joiningWaitlist || waitlistAck)}
+          progress={requiredProgress(template, values)}
+          submitLabel={joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
+          error={
+            actionError && (actionError.action === "save" || actionError.action === "submit") ? (
+              <ContextualError message={actionError.message} onRetry={retryAction} />
+            ) : undefined
+          }
+          onSave={() => void handleSaveDraft()}
+          onSubmit={() => void handleSubmit()}
+        >
+          {joiningWaitlist && (
+            <WaitlistAck checked={waitlistAck} disabled={submitting} onChange={setWaitlistAck} />
           )}
-        </div>
-      </PageSection>
+        </DraftSubmitBar>
+      )}
 
       <AlertModal
         open={releaseOpen}
@@ -651,13 +589,23 @@ export default function MyApplicationDetailPage() {
         onOpenChange={setWithdrawOpen}
         onConfirm={withdraw}
       />
-
-      <SubmissionNoticeModal
-        open={submissionNoticeOpen}
-        waitlist={joinedWaitlist}
-        sender={decisionSender}
-        onOpenChange={setSubmissionNoticeOpen}
-      />
+      {justConfirmed && (
+        <Celebration
+          title={t("placeConfirmedSeeYou")}
+          onDone={() => {
+            setJustConfirmed(null);
+            if (justConfirmed.next) router.push(justConfirmed.next);
+          }}
+        />
+      )}
+      {justSubmitted && (
+        <Celebration
+          art="ship"
+          title={t("applicationSubmittedTitle")}
+          description={t("applicationSubmittedShore")}
+          onDone={() => setJustSubmitted(false)}
+        />
+      )}
     </PageLayout>
   );
 }

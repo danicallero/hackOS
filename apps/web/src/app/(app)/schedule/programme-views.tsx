@@ -11,7 +11,7 @@ import { useCan } from "@/lib/session";
 import { ActivityRecords } from "./activity-records";
 import { SponsorProgramme } from "./sponsor-programme";
 
-/** The Programme's views beside the run-of-show list (object-first IA, H25-H27, H59, H68). */
+/** H25-H27, H59, H68 */
 export function ProgrammeView({
   view,
   nav,
@@ -27,21 +27,21 @@ export function ProgrammeView({
       return <RsvpView nav={nav} view={view} />;
     case "talks":
       return (
-        <PageLayout>
+        <PageLayout width="workspace">
           <SponsorProgramme nav={nav} />
         </PageLayout>
       );
   }
 }
 
-/** Who passed through each meal or activity (H25, H26). */
+/** H25, H26 */
 function AttendanceView({ nav }: { nav: React.ReactNode }) {
   const { t } = useLocale();
   const canScan = useCan(CAPABILITIES.ACTIVITY_SCAN);
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
   const canExport = useCan(CAPABILITIES.EXPORTS_RUN);
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("workspaceProgramme")}
         nav={nav}
@@ -52,13 +52,13 @@ function AttendanceView({ nav }: { nav: React.ReactNode }) {
   );
 }
 
-/** Who comes to what (logistics:stats) and what they can eat (meal-plans:export) (H27, H59). */
+/** H27, H59 */
 function RsvpView({ nav, view }: { nav: React.ReactNode; view: "rsvp" | "diets" }) {
   const { t } = useLocale();
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader title={t("workspaceProgramme")} nav={nav} />
-      <AttendancePanel views={[view]} />
+      <AttendancePanel view={view} />
     </PageLayout>
   );
 }

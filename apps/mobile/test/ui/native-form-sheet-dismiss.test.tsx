@@ -31,7 +31,7 @@ jest.mock("@/lib/vertical-bar-edge", () => ({
   useSideInsets: () => mockSideInsets,
 }));
 
-jest.mock("@/lib/fold-region", () => ({
+jest.mock("@/theme/fold-region", () => ({
   bookPageInsets: (width: number, crease: typeof mockCrease, side: typeof mockSideInsets) =>
     crease ? { left: 0, right: width - crease.x } : side,
   useBookCrease: () => mockUseBookCrease(),

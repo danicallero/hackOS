@@ -17,16 +17,13 @@ import {
   sampleTemplate,
 } from "./fixtures.js";
 
-/** H11 (APPLICATIONS_MANAGE): CRUD of application forms + public read of open ones. */
+/** H11 */
 
 const getApp = useTestApp();
 
 /**
- * Test roles get a random position in [1e6, ~1e9) (see helpers.ts). Push a
- * user's own (single, throwaway) role position above that whole range so
- * they can grant/manage any test role by position (H8 role-mutation
- * authority) — mirrors the `UPDATE roles SET position = ...` pattern used in
- * test/identity/roles.test.ts.
+ * H8: role-mutation authority is by position, so lift the manager above the random positions test
+ * roles get.
  */
 async function giveManagerTopPosition(userId: number): Promise<void> {
   const { pool } = await import("../../src/db/pool.js");
@@ -383,7 +380,6 @@ describe("applications CRUD (H11)", () => {
     });
     const id = created.json().id;
 
-    // reviewer can read
     const list = await a.inject({
       method: "GET",
       url: "/api/applications",
@@ -400,7 +396,6 @@ describe("applications CRUD (H11)", () => {
     expect(single.statusCode).toBe(200);
     expect(single.json().name).toBe("Test");
 
-    // reviewer cannot write
     const patch = await a.inject({
       method: "PATCH",
       url: `/api/applications/${id}`,
@@ -474,7 +469,7 @@ describe("applications CRUD (H11)", () => {
     expect(forms).toHaveLength(1);
     expect(forms[0].id).toBe(openId);
     expect(Array.isArray(forms[0].template)).toBe(true);
-    // H11: ended forms stay listed as closed summaries; scheduled ones do not.
+    // H11: ended forms stay listed; scheduled ones do not.
     const { closed } = res.json();
     expect(closed.map((f: { name: string }) => f.name)).toEqual(["Closed"]);
     expect(closed[0]).not.toHaveProperty("template");
@@ -518,7 +513,6 @@ describe("applications CRUD (H11)", () => {
     const closedId = await createApplication({ name: "Closed", open_at: past, close_at: past });
     const pleb = await createUser();
 
-    // anonymous
     const anonList = await a.inject({ method: "GET", url: "/api/public/applications" });
     expect(anonList.json().applications.map((f: { id: number }) => f.id)).not.toContain(closedId);
     const anonSingle = await a.inject({
@@ -527,7 +521,6 @@ describe("applications CRUD (H11)", () => {
     });
     expect(anonSingle.statusCode).toBe(404);
 
-    // authenticated but not an invited participant
     const list = await a.inject({
       method: "GET",
       url: "/api/public/applications",
@@ -565,7 +558,6 @@ describe("applications CRUD (H11)", () => {
     });
     expect(patch.statusCode).toBe(200);
     expect(patch.json().ask_shirt_size).toBe(true);
-    // Untouched field stays as-is (partial update).
     expect(patch.json().ask_food_intolerances).toBe(false);
   });
 
@@ -575,9 +567,7 @@ describe("applications CRUD (H11)", () => {
     const roleA = await createRole([], { name: "grant-form-role-a" });
     const roleB = await createRole([], { name: "grant-form-role-b" });
     const roleC = await createRole([], { name: "grant-form-role-c" });
-    // H8: configuring grants_role_ids is now gated by the same role-mutation
-    // authority as direct assignment — put the manager's own role position
-    // strictly above every role it will grant through this form.
+    // H8: the manager must sit above every role it grants through the form.
     await giveManagerTopPosition(manager);
 
     const create = await a.inject({
@@ -601,7 +591,6 @@ describe("applications CRUD (H11)", () => {
     });
     expect(get.json().grants_role_ids.sort()).toEqual([roleA, roleB].sort());
 
-    // Replace the full set: drop roleA, add roleC.
     const patch = await a.inject({
       method: "PATCH",
       url: `/api/applications/${id}`,
@@ -611,7 +600,6 @@ describe("applications CRUD (H11)", () => {
     expect(patch.statusCode).toBe(200);
     expect(patch.json().grants_role_ids.sort()).toEqual([roleB, roleC].sort());
 
-    // Omitting the field on a further PATCH leaves the grants unchanged.
     const patchUnrelated = await a.inject({
       method: "PATCH",
       url: `/api/applications/${id}`,
@@ -620,7 +608,6 @@ describe("applications CRUD (H11)", () => {
     });
     expect(patchUnrelated.json().grants_role_ids.sort()).toEqual([roleB, roleC].sort());
 
-    // Explicit [] clears every grant.
     const clear = await a.inject({
       method: "PATCH",
       url: `/api/applications/${id}`,
@@ -682,7 +669,7 @@ describe("applications CRUD (H11)", () => {
       payload: { grants_role_ids: [roleA, 999999] },
     });
     expect(patch.statusCode).toBe(404);
-    // Unknown role ID in the PATCH must not have partially applied.
+    // The rejected PATCH must not be partially applied.
     const get = await a.inject({
       method: "GET",
       url: `/api/applications/${id}`,
@@ -772,7 +759,7 @@ describe("applications CRUD (H11)", () => {
     });
     expect(res.statusCode).toBe(403);
 
-    // Once the actor also possesses that capability, the same role is grantable.
+    // Now that the actor holds that capability, the role is grantable.
     await pool.query(
       `INSERT INTO role_capabilities (role_id, capability, state)
          SELECT role_id, $2, 'allow' FROM user_roles WHERE user_id = $1 LIMIT 1`,

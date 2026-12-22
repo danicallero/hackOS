@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { EmptyState } from "@/components/common/empty-state";
-import { mayNeedPlace } from "@/components/home/next-steps";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
+import { mayNeedPlace } from "@/lib/next-steps";
 import { useSessionContext } from "@/lib/session";
 
-/** H18/H19: a gallery with nothing to browse yet, and what a person without a place can do instead. */
+/** H18, H19 */
 export function GalleryClosed({ title }: { title: string }) {
   const { t } = useLocale();
   const needsPlace = mayNeedPlace(useSessionContext().me);
   return (
     <EmptyState
-      art="shop"
+      art="folder"
       title={title}
       description={needsPlace ? t("galleryNeedsPlace") : undefined}
       action={

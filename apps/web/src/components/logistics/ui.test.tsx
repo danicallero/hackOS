@@ -1,29 +1,14 @@
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 import { Field, InlineError } from "./ui";
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
 describe("logistics form primitives", () => {
-  let container: HTMLDivElement;
-  let root: Root;
-
-  beforeEach(() => {
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
+  const dom = setupReactRoot();
 
   it("associates controls with their labels", () => {
     act(() => {
-      root.render(
+      dom.root.render(
         <div>
           <Field id="badge" label="Badge" hint="Use the printed identifier.">
             <input id="badge" />
@@ -35,15 +20,15 @@ describe("logistics form primitives", () => {
       );
     });
 
-    const label = container.querySelector<HTMLLabelElement>('label[for="badge"]');
+    const label = dom.container.querySelector<HTMLLabelElement>('label[for="badge"]');
     expect(label).not.toBeNull();
-    expect(container.querySelector('label[for="direction"]')).not.toBeNull();
+    expect(dom.container.querySelector('label[for="direction"]')).not.toBeNull();
   });
 
   it("announces inline scanner errors and hides the decorative icon", () => {
-    act(() => root.render(<InlineError message="The badge could not be read." />));
+    act(() => dom.root.render(<InlineError message="The badge could not be read." />));
 
-    const error = container.querySelector('[role="alert"]');
+    const error = dom.container.querySelector('[role="alert"]');
     expect(error?.getAttribute("aria-live")).toBe("assertive");
     expect(error?.getAttribute("aria-atomic")).toBe("true");
     expect(error?.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");

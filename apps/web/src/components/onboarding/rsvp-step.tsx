@@ -7,9 +7,8 @@ import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
 /**
- * The RSVP step: the same attendee editor as My profile with one primary action,
- * which saves and completes the step. The server lists it while any answer can still
- * change (a participant is never offered a meal), so there is no client-side kind logic.
+ * The server lists the step only while an answer can still change, so there is no client-side kind
+ * logic.
  */
 export function RsvpStep(props: StepProps) {
   const { t } = useLocale();

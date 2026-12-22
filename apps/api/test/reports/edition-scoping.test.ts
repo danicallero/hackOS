@@ -12,10 +12,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/**
- * H18/H8: a content report belongs to the edition it was filed in. The
- * moderation inbox no longer derives it from the reporter's diary entry.
- */
+/** H18/H8 */
 
 let app: App;
 let moderator: number;

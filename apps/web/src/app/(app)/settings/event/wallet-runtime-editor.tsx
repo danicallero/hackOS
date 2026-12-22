@@ -13,6 +13,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { PageSection } from "@/components/common/page-section";
+import { TranslateButton } from "@/components/common/translation-review";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,8 +26,10 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import { EMPTY_I18N } from "@/lib/i18n-text";
 import { invalidateServerState, revalidateServerState } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import { ApplePassOptions, GooglePassOptions } from "./wallet-guided-options";
 
 const assetLabels: Record<WalletArtworkSlot, MessageKey> = {
@@ -40,6 +44,10 @@ const assetLabels: Record<WalletArtworkSlot, MessageKey> = {
   googleHero: "walletGoogleHero",
   googleDetail: "walletGoogleDetail",
 };
+const artworkSections: { platform: "apple" | "google"; title: MessageKey; help: MessageKey }[] = [
+  { platform: "apple", title: "walletAppleArtworkTitle", help: "walletArtworkAppleHelp" },
+  { platform: "google", title: "walletGoogleArtworkTitle", help: "walletArtworkHelp" },
+];
 interface Operation {
   id: string;
   total: number;
@@ -48,11 +56,12 @@ interface Operation {
   failed: number;
   skipped: number;
 }
-const blankAlert: WalletAlert = {
-  es: { title: "", body: "" },
-  gl: { title: "", body: "" },
-  en: { title: "", body: "" },
-};
+const BLANK_ALERT = { title: EMPTY_I18N, body: EMPTY_I18N };
+const alertByLanguage = ({ title, body }: typeof BLANK_ALERT): WalletAlert => ({
+  es: { title: title.es, body: body.es },
+  gl: { title: title.gl, body: body.gl },
+  en: { title: title.en, body: body.en },
+});
 const OPTION_KEYS = ["appleOptions", "googleClassOptions", "googleObjectOptions"] as const;
 type OptionKey = (typeof OPTION_KEYS)[number];
 const optionsToText = (settings: WalletSettings): Record<OptionKey, string> => ({
@@ -137,7 +146,7 @@ function ArtworkSlotEditor({
       )}
       <div className={isApple ? "grid items-start gap-3 sm:grid-cols-3" : "space-y-2"}>
         {scales.map((scale) => (
-          <div key={`${revision}-${scale}`} className="min-w-0 space-y-1.5">
+          <div key={`${revision}-${scale}`} className="min-w-0 space-y-(--space-related)">
             <Label htmlFor={`${id}-${scale}`}>
               {t("walletArtworkScale", {
                 scale,
@@ -164,6 +173,7 @@ function ArtworkSlotEditor({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
+            variant="outline"
             disabled={busy || !Object.keys(selected).length}
             onClick={() => void apply()}
           >
@@ -182,6 +192,45 @@ function ArtworkSlotEditor({
     </div>
   );
 }
+
+type WalletTextSetting =
+  | "websiteUrl"
+  | "scheduleUrl"
+  | "foregroundColor"
+  | "labelColor"
+  | "androidPackageName"
+  | "androidStoreUrl";
+
+function WalletSettingInputs({
+  idPrefix,
+  fields,
+  settings,
+  onChange,
+  type,
+  required,
+}: {
+  idPrefix: string;
+  fields: readonly (readonly [WalletTextSetting, MessageKey])[];
+  settings: WalletSettings;
+  onChange: (settings: WalletSettings) => void;
+  type?: "color";
+  required?: boolean;
+}) {
+  const { t } = useLocale();
+  return fields.map(([key, label]) => (
+    <div key={key} className="space-y-2">
+      <Label htmlFor={`${idPrefix}-${key}`}>{t(label)}</Label>
+      <Input
+        id={`${idPrefix}-${key}`}
+        type={type}
+        value={settings[key]}
+        onChange={(event) => onChange({ ...settings, [key]: event.target.value })}
+        required={required}
+      />
+    </div>
+  ));
+}
+
 export function WalletRuntimeEditor({
   registerSave,
   onDirtyChange,
@@ -206,7 +255,10 @@ export function WalletRuntimeEditor({
     googleClassOptions: "{}",
     googleObjectOptions: "{}",
   });
-  const [alert, setAlert] = useState<WalletAlert>(blankAlert);
+  const [alert, setAlert] = useState(BLANK_ALERT);
+  const alertComplete = [alert.title, alert.body].every((text) =>
+    Object.values(text).every((value) => value.trim()),
+  );
   const [confirm, setConfirm] = useState(false);
   const [operation, setOperation] = useState<Operation | null>(null);
 
@@ -221,6 +273,7 @@ export function WalletRuntimeEditor({
     data,
     error: loadError,
     reload,
+    refresh,
     mutate,
   } = useServerResource(["event", "wallet"], (signal) =>
     api.get<WalletSettings>("/api/event/wallet", { signal }),
@@ -245,7 +298,7 @@ export function WalletRuntimeEditor({
     if (!dirty) applySettings(value);
   });
   useEffect(() => applyRead(data), [data]);
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], refresh);
 
   useEffect(() => {
     if (!operation?.queued) return;
@@ -270,7 +323,7 @@ export function WalletRuntimeEditor({
   }, [operation?.id, operation?.queued, t]);
   const report = (err: unknown) =>
     toast.error(apiErrorText(err, t, t("walletOperationError")), t("toastWalletSettings"));
-  // H28: the Wallet category owns one Save; artwork and delivery retain their distinct lifecycle.
+  // H28: the Wallet category owns one Save; artwork and delivery keep their own lifecycle.
   useEffect(() => {
     onDirtyChange(dirty);
     registerSave(
@@ -346,7 +399,7 @@ export function WalletRuntimeEditor({
       setOperation(
         await api.post<Operation>(
           "/api/event/wallet/operations",
-          kind === "alert" ? { kind, translations: alert } : { kind },
+          kind === "alert" ? { kind, translations: alertByLanguage(alert) } : { kind },
         ),
       );
       setConfirm(false);
@@ -366,7 +419,11 @@ export function WalletRuntimeEditor({
     );
   if (!settings) return <p role="status">{t("loading")}</p>;
   return (
-    <fieldset disabled={pending} hidden={view === "fields"} className="space-y-8 pt-8">
+    <fieldset
+      disabled={pending}
+      hidden={view === "fields"}
+      className="space-y-(--page-section-gap) pt-(--page-section-gap)"
+    >
       <TabsContent value="appearance" forceMount hidden={view !== "appearance"}>
         <form
           onSubmit={(event) => {
@@ -374,11 +431,11 @@ export function WalletRuntimeEditor({
             onSave();
           }}
           hidden={view !== "appearance"}
-          className="space-y-8"
+          className="space-y-(--page-section-gap)"
         >
           <button type="submit" hidden />
           <PageSection prominent title={t("walletAppearanceTitle")}>
-            <fieldset disabled={busy} className="space-y-6">
+            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="space-y-2 sm:max-w-72">
                 <Label htmlFor={`${id}-backgroundColor`}>{t("walletBackgroundColor")}</Label>
                 <Input
@@ -391,22 +448,16 @@ export function WalletRuntimeEditor({
                 />
               </div>
               <div className="grid items-start gap-4 sm:grid-cols-2">
-                {(
-                  [
+                <WalletSettingInputs
+                  idPrefix={id}
+                  fields={[
                     ["websiteUrl", "walletWebsiteUrl"],
                     ["scheduleUrl", "walletScheduleUrl"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key} className="space-y-2">
-                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                    <Input
-                      id={`${id}-${key}`}
-                      value={settings[key]}
-                      onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
-                      required
-                    />
-                  </div>
-                ))}
+                  ]}
+                  settings={settings}
+                  onChange={setSettings}
+                  required
+                />
               </div>
               {(
                 [
@@ -427,24 +478,18 @@ export function WalletRuntimeEditor({
             </fieldset>
           </PageSection>
           <PageSection prominent title={t("walletAppleDetailsTitle")}>
-            <fieldset disabled={busy} className="space-y-6">
+            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
-                {(
-                  [
+                <WalletSettingInputs
+                  idPrefix={id}
+                  fields={[
                     ["foregroundColor", "walletForegroundColor"],
                     ["labelColor", "walletLabelColor"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key} className="space-y-2">
-                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                    <Input
-                      id={`${id}-${key}`}
-                      type="color"
-                      value={settings[key]}
-                      onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
-                    />
-                  </div>
-                ))}
+                  ]}
+                  settings={settings}
+                  onChange={setSettings}
+                  type="color"
+                />
                 <div className="space-y-2">
                   <Label htmlFor={`${id}-store`}>{t("walletAppleAppStore")}</Label>
                   <Input
@@ -482,24 +527,18 @@ export function WalletRuntimeEditor({
             </details>
           </PageSection>
           <PageSection prominent title={t("walletGoogleDetailsTitle")}>
-            <fieldset disabled={busy} className="space-y-6">
+            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
-                {(
-                  [
+                <WalletSettingInputs
+                  idPrefix={id}
+                  fields={[
                     ["androidPackageName", "walletAndroidPackage"],
                     ["androidStoreUrl", "walletAndroidStore"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <div key={key} className="space-y-2">
-                    <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                    <Input
-                      id={`${id}-${key}`}
-                      value={settings[key]}
-                      onChange={(event) => setSettings({ ...settings, [key]: event.target.value })}
-                      required
-                    />
-                  </div>
-                ))}
+                  ]}
+                  settings={settings}
+                  onChange={setSettings}
+                  required
+                />
               </div>
               <GooglePassOptions
                 options={options.googleClassOptions}
@@ -542,37 +581,29 @@ export function WalletRuntimeEditor({
           </Button>
         </div>
       </TabsContent>
-      <TabsContent value="artwork" forceMount hidden={view !== "artwork"} className="space-y-8">
-        <PageSection prominent title={t("walletAppleArtworkTitle")}>
-          <p className="pb-3 text-muted-foreground text-sm">{t("walletArtworkAppleHelp")}</p>
-          <div className="space-y-6">
-            {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith("apple")).map((slot) => (
-              <ArtworkSlotEditor
-                key={slot}
-                slot={slot}
-                settings={settings}
-                busy={busy}
-                onUpload={upload}
-                onReset={reset}
-              />
-            ))}
-          </div>
-        </PageSection>
-        <PageSection prominent title={t("walletGoogleArtworkTitle")}>
-          <p className="pb-3 text-muted-foreground text-sm">{t("walletArtworkHelp")}</p>
-          <div className="space-y-6">
-            {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith("google")).map((slot) => (
-              <ArtworkSlotEditor
-                key={slot}
-                slot={slot}
-                settings={settings}
-                busy={busy}
-                onUpload={upload}
-                onReset={reset}
-              />
-            ))}
-          </div>
-        </PageSection>
+      <TabsContent
+        value="artwork"
+        forceMount
+        hidden={view !== "artwork"}
+        className="space-y-(--page-section-gap)"
+      >
+        {artworkSections.map(({ platform, title, help }) => (
+          <PageSection key={platform} prominent title={t(title)}>
+            <p className="pb-3 text-muted-foreground text-sm">{t(help)}</p>
+            <div className="space-y-(--page-section-gap)">
+              {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith(platform)).map((slot) => (
+                <ArtworkSlotEditor
+                  key={slot}
+                  slot={slot}
+                  settings={settings}
+                  busy={busy}
+                  onUpload={upload}
+                  onReset={reset}
+                />
+              ))}
+            </div>
+          </PageSection>
+        ))}
       </TabsContent>
       <TabsContent value="delivery" forceMount hidden={view !== "delivery"}>
         <PageSection prominent title={t("walletDeliveryTitle")}>
@@ -592,46 +623,33 @@ export function WalletRuntimeEditor({
             }}
             className="space-y-4"
           >
-            <div className="grid gap-4 sm:grid-cols-3">
-              {(["es", "gl", "en"] as const).map((language) => (
-                <fieldset key={language} disabled={busy} className="space-y-3">
-                  <legend className="mb-2 type-label">{language.toUpperCase()}</legend>
-                  <div className="space-y-2">
-                    <Label htmlFor={`${id}-alert-title-${language}`}>{t("walletAlertTitle")}</Label>
-                    <Input
-                      id={`${id}-alert-title-${language}`}
-                      required
-                      maxLength={100}
-                      value={alert[language].title}
-                      onChange={(event) =>
-                        setAlert({
-                          ...alert,
-                          [language]: { ...alert[language], title: event.target.value },
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor={`${id}-alert-body-${language}`}>{t("walletAlertBody")}</Label>
-                    <Textarea
-                      id={`${id}-alert-body-${language}`}
-                      required
-                      maxLength={500}
-                      value={alert[language].body}
-                      onChange={(event) =>
-                        setAlert({
-                          ...alert,
-                          [language]: { ...alert[language], body: event.target.value },
-                        })
-                      }
-                    />
-                  </div>
-                </fieldset>
-              ))}
+            <MultilingualInput
+              id={`${id}-alert-title`}
+              label={t("walletAlertTitle")}
+              maxLength={100}
+              disabled={busy}
+              value={alert.title}
+              onChange={(title) => setAlert({ ...alert, title })}
+            />
+            <MultilingualInput
+              id={`${id}-alert-body`}
+              label={t("walletAlertBody")}
+              textarea
+              maxLength={500}
+              disabled={busy}
+              value={alert.body}
+              onChange={(body) => setAlert({ ...alert, body })}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <TranslateButton
+                texts={reviewTextsOf(alert, t)}
+                onApply={(approved) => setAlert((texts) => applyReviewedTexts(texts, approved))}
+                disabled={busy}
+              />
+              <Button type="submit" disabled={busy || !alertComplete}>
+                {t("walletSendAlert")}
+              </Button>
             </div>
-            <Button type="submit" disabled={busy}>
-              {t("walletSendAlert")}
-            </Button>
           </form>
           <div role="status" aria-live="polite" className="text-sm">
             {operation
@@ -650,7 +668,7 @@ export function WalletRuntimeEditor({
       <AlertModal
         open={confirm}
         onOpenChange={setConfirm}
-        title={t("walletSendAlert")}
+        title={t("walletSendAlertQuestion")}
         description={t("walletAlertConfirm")}
         cancelLabel={t("cancel")}
         confirmLabel={t("walletSendAlert")}

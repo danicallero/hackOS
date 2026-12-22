@@ -1,7 +1,6 @@
 import { apiFetch } from "./api";
 
 export interface HourBucket {
-  /** UTC hour instant. */
   bucket: string;
   n: number;
 }

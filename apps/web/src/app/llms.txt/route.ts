@@ -3,7 +3,7 @@ import { SITE_URL } from "@/lib/metadata";
 
 export const dynamic = "force-dynamic";
 
-/** llms.txt: what an assistant may read about the event, and where. Public information only. */
+/** Public information only. */
 export function GET(request: Request) {
   const origin = SITE_URL === "http://localhost:3001" ? new URL(request.url).origin : SITE_URL;
   const api = API_URL.replace(/\/$/, "");

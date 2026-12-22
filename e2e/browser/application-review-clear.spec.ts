@@ -4,7 +4,7 @@ import {
 } from "./application-review-fixture";
 import { expect, test } from "./fixtures";
 
-// H12: clearing a score must not dismiss the modal when its composer is detached.
+// H12
 for (const width of [1920, 393]) {
   test(`clearing a review score retains the editor at ${width}px`, async ({ page }, info) => {
     test.skip(

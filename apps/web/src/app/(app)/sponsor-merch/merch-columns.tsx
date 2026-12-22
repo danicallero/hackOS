@@ -55,16 +55,17 @@ export function merchColumns(
       label: t("merchLocation"),
       width: "w-36",
       cell: (row) => tag(row.location),
-      detail: (row, { writable, grid }) =>
+      detail: (row, { writable, grid, inPanel }) =>
         writable ? (
           <InlineSelectCell
             {...editor(grid, row)}
-            className="-mx-1 w-fit"
+            framed={inPanel}
+            className={inPanel ? undefined : "-mx-1 w-fit"}
             fieldLabel={t("merchLocation")}
             value={row.location}
             options={[...LOCATIONS]}
             labelForOption={(value) => t(locationKey(value as Location))}
-            renderValue={(value) => tag(value as Location)}
+            renderValue={inPanel ? undefined : (value) => tag(value as Location)}
             onSave={(next) => saved(row, { location: next as Location })}
           />
         ) : (

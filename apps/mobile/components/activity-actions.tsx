@@ -11,12 +11,11 @@ export interface ActivityAction {
   label: string;
   accessibilityLabel?: string;
   selected?: boolean;
-  /** Filled with the action colour; at most one. */
   primary?: boolean;
   onPress: () => void;
 }
 
-/** H45: equal tiles; a lone action is a wide button, not an orphan tile. */
+/** H45: a lone action is a wide button, not an orphan tile. */
 export function ActivityActions({ actions }: { actions: ActivityAction[] }) {
   if (actions.length === 0) return null;
   const alone = actions.length === 1;

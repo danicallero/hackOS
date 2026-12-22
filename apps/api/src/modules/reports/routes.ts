@@ -54,7 +54,7 @@ const reportSchema = z.object({
   person: person.nullable(),
 });
 
-/** H18: attendee reports of user-generated content and the organizer inbox that reads them. */
+/** H18 */
 export function registerReportRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const moderate = requireAnyCapability(CAPABILITIES.USERS_WRITE, CAPABILITIES.PROJECTS_EDIT);

@@ -10,15 +10,15 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
+import { NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
 import {
   assertCanEditEnterprise,
   requireEnterpriseAccess,
   requireSponsorPortalAccess,
-} from "./access.js";
-import { isSponsorPageShared } from "./pages.js";
+} from "../sponsor-access/access.js";
+import { isSponsorPageShared } from "../sponsor-access/pages.js";
 import { listEnterprises, listUserEnterprises } from "./service.js";
 
 export const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
@@ -42,7 +42,7 @@ export const ownerPolicy = access({
   resource: enterpriseParam,
 });
 
-/** H74: one immutable snapshot per write, inside that write's transaction. */
+/** H74 */
 export async function recordMerchVersion(
   db: Queryable,
   actorId: number,
@@ -55,7 +55,7 @@ export async function recordMerchVersion(
   );
 }
 
-/** Companies whose merchandising the caller reads: all for sponsor managers, else their own. */
+/** H74 */
 export async function merchCompanies(req: FastifyRequest) {
   if (req.userId == null) throw new UnauthorizedError();
   const admin = await userHasCapability(
@@ -99,7 +99,7 @@ export function registerMerchRoutes(app: FastifyInstance): void {
               ]),
             ]
           : ownIds;
-      // Same order as the public sponsor listing, so rows group the way sponsors rank.
+      // Same order as the public sponsor listing.
       const { rows: companies } = await pool.query(
         `SELECT id, name FROM enterprises WHERE id = ANY($1::int[])
           ORDER BY priority ASC NULLS LAST, position ASC NULLS LAST, id ASC`,

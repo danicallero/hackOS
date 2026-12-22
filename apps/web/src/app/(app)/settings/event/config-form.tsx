@@ -2,7 +2,6 @@
 
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 
-/** The open page form of a settings section, saved from its contextual save bar. */
 export function ConfigForm({
   onSubmit,
   pending,
@@ -22,7 +21,7 @@ export function ConfigForm({
 }) {
   return (
     <form onSubmit={onSubmit} noValidate={noValidate} className="min-w-0">
-      <div className="space-y-6">{children}</div>
+      <div className="space-y-(--page-section-gap)">{children}</div>
       <ContextualSaveBar
         dirty={dirty}
         pending={pending}

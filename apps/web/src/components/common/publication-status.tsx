@@ -5,10 +5,7 @@ import { isScheduled, type Visibility, visibilityTone } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * Visible / hidden badge. With `availableFrom`, a hidden item whose reveal is
- * still ahead reads "scheduled" instead of "hidden" (H45, H48).
- */
+/** H45, H48 */
 export function VisibilityBadge({
   visibility,
   availableFrom,
@@ -27,7 +24,6 @@ export function VisibilityBadge({
   );
 }
 
-/** Publication table cell: the badge, plus the date while the reveal is still ahead. */
 export function PublicationCell({
   visibility,
   availableFrom,

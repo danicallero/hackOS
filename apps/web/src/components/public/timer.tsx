@@ -1,5 +1,6 @@
 "use client";
 
+import { FixedDigits } from "@/components/common/fixed-digits";
 import { useNow } from "@/hooks/use-now";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { PublicEvent } from "./public-types";
@@ -9,17 +10,32 @@ function remaining(target: string | null, now: number) {
   return Math.max(0, new Date(target).getTime() - now);
 }
 
-function formatted(ms: number | null) {
+/** `withDays` keeps a countdown of weeks readable; venue screens stay in hours. */
+function formatted(ms: number | null, withDays = false) {
   if (ms === null) return "--:--:--";
   const seconds = Math.floor(ms / 1000);
-  const hours = Math.floor(seconds / 3600);
+  const totalHours = Math.floor(seconds / 3600);
+  const days = withDays && totalHours >= 100 ? Math.floor(totalHours / 24) : 0;
   const minutes = Math.floor((seconds % 3600) / 60);
-  return [hours, minutes, seconds % 60].map((part) => String(part).padStart(2, "0")).join(":");
+  const clock = [totalHours - days * 24, minutes, seconds % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  return days ? `${days}d ${clock}` : clock;
 }
 
-export function EventTimer({ endsAt, className }: { endsAt: string | null; className?: string }) {
+export function EventTimer({
+  endsAt,
+  className,
+  fixedCells = false,
+}: {
+  endsAt: string | null;
+  className?: string;
+  /** Fixed-width digit cells keep venue screens from jittering. */
+  fixedCells?: boolean;
+}) {
   const now = useNow(1000);
-  return <time className={className}>{formatted(remaining(endsAt, now))}</time>;
+  const text = formatted(remaining(endsAt, now), !fixedCells);
+  return <time className={className}>{fixedCells ? <FixedDigits text={text} /> : text}</time>;
 }
 
 type EventPhase =
@@ -31,10 +47,9 @@ type EventPhase =
   | { kind: "none" };
 
 /**
- * Before hacking_starts_at the countdown must not tick: it either sits frozen
- * on the full hacking_ends_at - hacking_starts_at span, or (if the organizer
- * opted in) counts down toward the start instead. Once hacking ends, the same
- * widget hands off to the judging window (queue_settings, H39) if one is set.
+ * Before hacking_starts_at the countdown must not tick: it holds the full span
+ * unless the organizer opted to count down to the start. After hacking ends it
+ * follows the judging window (queue_settings, H39).
  */
 function computeEventPhase(event: PublicEvent | null, now: number, t: Translate): EventPhase {
   if (!event) return { kind: "none" };
@@ -44,7 +59,6 @@ function computeEventPhase(event: PublicEvent | null, now: number, t: Translate)
   if (end === null) return { kind: "none" };
 
   if (start === null) {
-    // No start configured: keep the legacy plain countdown-to-end behavior.
     return {
       kind: "hacking-remaining",
       label: t("hackingEndsIn"),
@@ -90,7 +104,6 @@ function computeEventPhase(event: PublicEvent | null, now: number, t: Translate)
   return { kind: "none" };
 }
 
-/** Ticks every second so callers can decide whether/how to render the current phase. */
 export function useEventPhase(event: PublicEvent | null): EventPhase {
   const { t } = useLocale();
   const now = useNow(1000);
@@ -101,19 +114,23 @@ export function EventPhaseDisplay({
   phase,
   className,
   labelClassName = "text-muted-foreground text-sm",
+  fixedCells = false,
 }: {
   phase: EventPhase;
   className?: string;
   labelClassName?: string;
+  fixedCells?: boolean;
 }) {
   if (phase.kind === "none") return null;
   return (
     <>
       <p className={labelClassName}>{phase.label}</p>
       {phase.kind === "hacking-frozen" ? (
-        <time className={className}>{formatted(phase.ms)}</time>
+        <time className={className}>
+          {fixedCells ? <FixedDigits text={formatted(phase.ms)} /> : formatted(phase.ms)}
+        </time>
       ) : (
-        <EventTimer endsAt={phase.target} className={className} />
+        <EventTimer endsAt={phase.target} className={className} fixedCells={fixedCells} />
       )}
     </>
   );

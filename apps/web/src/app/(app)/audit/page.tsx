@@ -1,10 +1,6 @@
 "use client";
 
-// H53 global audit log: searchable, paginated read view over audit_log,
-// filterable by actor search plus one Filters menu (action, entity type,
-// entity, period) whose chips each remove a single filter. A person's trail
-// (users/[id]/logs-tab.tsx) is the scoped drill-down; this page is the full,
-// unscoped query surface.
+// H53
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -17,6 +13,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AuditTable } from "@/components/audit/audit-table";
 import { AccessDenied } from "@/components/common/access-denied";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
@@ -27,6 +24,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { apiErrorText } from "@/lib/api-error-text";
 import { getActionLabel, getAuditEntityLabel } from "@/lib/audit-labels";
 import { fromDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -45,7 +43,7 @@ const PERIOD_MS: Record<Exclude<Period, "" | "custom">, number> = {
   "30d": 30 * 24 * 60 * 60 * 1000,
 };
 
-/** Preset start measured from now, rounded to the minute so the query key stays stable. */
+/** Rounded to the minute so the query key stays stable. */
 function presetStart(period: Exclude<Period, "" | "custom">) {
   const minute = Math.floor(Date.now() / 60_000) * 60_000;
   return new Date(minute - PERIOD_MS[period]).toISOString();
@@ -57,7 +55,6 @@ interface FilterState {
   entityType: string;
   entityId: string;
   period: Period;
-  /** datetime-local wall-clock values for the custom period. */
   dateFrom: string;
   dateTo: string;
 }
@@ -88,8 +85,7 @@ export default function AuditPage() {
   const searchParams = useSearchParams();
   const requestId = searchParams.get("request");
   const canRead = useCan(CAPABILITIES.AUDIT_READ);
-  // H53: every filter is one chip with its own remove action; the persisted
-  // copy only keeps them across visits to an entry and back.
+  // H53: persisted so filters survive a visit to an entry and back.
   const [filters, setFilters] = usePersistedState("audit-list:filters:v2", EMPTY_FILTERS);
   const debounced = useDebouncedValue(filters, FILTER_DEBOUNCE_MS);
   const [trackedRequest, setTrackedRequest] = useState<string | null>(null);
@@ -100,8 +96,7 @@ export default function AuditPage() {
     setOffset(0);
   }
 
-  // An entity-history link (/audit?entityType=…&entityId=…) seeds the filters
-  // once and leaves a clean URL, so removing the chip never fights the link.
+  // Seeds once and cleans the URL, so removing the chip never fights the link.
   const linkedEntityType = searchParams.get("entityType");
   const linkedEntityId = searchParams.get("entityId");
   useEffect(() => {
@@ -114,21 +109,20 @@ export default function AuditPage() {
     router.replace("/audit", { scroll: false });
   }, [linkedEntityType, linkedEntityId, router, setFilters]);
 
-  // Back to page 1 when the debounced filters change, but not on mount, where
-  // `filters` may be a restored value and `offset` was restored alongside it.
+  // Not on mount: a restored `offset` belongs to the restored filters.
   const [offsetFilters, setOffsetFilters] = useState(debounced);
   if (offsetFilters !== debounced) {
     setOffsetFilters(debounced);
     setOffset(0);
   }
 
-  // The {action, entityType} vocabulary actually present in audit_log backs
-  // the filter menu; a failed read only leaves those two filters empty.
-  const { data: vocabularyData } = useServerResource(
-    ["audit", "vocabulary"],
-    () => notificationsApi.getAuditActions(),
-    { enabled: canRead },
-  );
+  const {
+    data: vocabularyData,
+    error: vocabularyError,
+    reload: reloadVocabulary,
+  } = useServerResource(["audit", "vocabulary"], () => notificationsApi.getAuditActions(), {
+    enabled: canRead,
+  });
   const vocabulary: AuditVocabularyEntry[] = vocabularyData?.items ?? [];
 
   const dateFrom =
@@ -139,8 +133,7 @@ export default function AuditPage() {
         : null;
   const dateTo = debounced.period === "custom" ? fromDatetimeLocal(debounced.dateTo) : null;
 
-  // Audit entries come from every sensitive mutation (H53), so this stays on
-  // the audit-scoped stream.
+  // H53
   const query = {
     requestId: requestId ?? undefined,
     entityType: requestId ? undefined : debounced.entityType || undefined,
@@ -250,8 +243,15 @@ export default function AuditPage() {
   ];
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader title={t("auditLog")} />
+
+      {vocabularyError != null && (
+        <ContextualError
+          message={apiErrorText(vocabularyError, t, t("couldNotLoadAuditLog"))}
+          onRetry={reloadVocabulary}
+        />
+      )}
 
       {requestId ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -314,7 +314,6 @@ export default function AuditPage() {
         empty={{
           title: t("noAuditEntriesTitle"),
           art: "history",
-          description: hasFilters ? t("noEntriesMatchFilters") : t("sensitiveActionsAppearDesc"),
         }}
         filteredEmpty={{ active: hasFilters, onClear: clearFilters }}
       />

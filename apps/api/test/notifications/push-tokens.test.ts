@@ -6,7 +6,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, buildTestApp, createUser } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/** Mobile push token registration (H4, H51, H55). */
+/** H4, H51, H55 */
 
 let app: App;
 

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 import { Button } from "./button";
 import { Checkbox } from "./checkbox";
 import { Input } from "./input";
@@ -10,30 +10,18 @@ import { Switch } from "./switch";
 
 // jsdom does not run Tailwind or media queries, so size/a11y guarantees are
 // asserted on the design tokens the components reference and on the CSS that
-// defines them (docs/DESIGN.md accessibility rules).
+// defines them (docs/design-web.md § Web tokens, targets).
 const readStyle = (path: string) => readFileSync(resolve(process.cwd(), "src", path), "utf8");
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
 
 describe("shared control sizing", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+  const dom = setupReactRoot();
 
-  beforeEach(() => {
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
-  });
 
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
 
   it("maps button and input sizes to the same control-height token scale", () => {
     act(() => {
-      root.render(
+      dom.root.render(
         <div>
           <Button data-testid="button-default">
             Compact
@@ -48,21 +36,21 @@ describe("shared control sizing", () => {
     });
     const heightOf = (id: string) =>
       /\bh-control(-\w+)?\b/.exec(
-        container.querySelector(`[data-testid="${id}"]`)?.className ?? "",
+        dom.container.querySelector(`[data-testid="${id}"]`)?.className ?? "",
       )?.[0];
     expect(heightOf("button-default")).toBe("h-control");
-    expect(container.querySelector('[data-testid="input-default"]')?.getAttribute("data-size")).toBe(
+    expect(dom.container.querySelector('[data-testid="input-default"]')?.getAttribute("data-size")).toBe(
       "default",
     );
     expect(heightOf("button-lg")).toBe("h-control-lg");
-    expect(container.querySelector('[data-testid="input-lg"]')?.className).toContain(
+    expect(dom.container.querySelector('[data-testid="input-lg"]')?.className).toContain(
       "h-control-lg",
     );
   });
 
   it("keeps checkboxes and switches at the 24 px minimum target with a touch hit area", () => {
     act(() => {
-      root.render(
+      dom.root.render(
         <div>
           <Checkbox data-testid="checkbox" aria-label="Select" />
           <Switch data-testid="switch" aria-label="Enable" />
@@ -70,12 +58,12 @@ describe("shared control sizing", () => {
       );
     });
     for (const id of ["checkbox", "switch"]) {
-      const el = container.querySelector(`[data-testid="${id}"]`);
+      const el = dom.container.querySelector(`[data-testid="${id}"]`);
       expect(el?.className).toContain("(--target-min)");
       expect(el?.className).toContain("touch-target");
     }
-    expect(container.querySelector('[data-testid="switch"]')?.className).toContain("w-10");
-    expect(container.querySelector('[data-slot="switch-thumb"]')?.className).toContain("size-5");
+    expect(dom.container.querySelector('[data-testid="switch"]')?.className).toContain("w-10");
+    expect(dom.container.querySelector('[data-slot="switch-thumb"]')?.className).toContain("size-5");
     expect(readStyle("styles/theme.css")).toContain("--target-min: 1.5rem;");
   });
 

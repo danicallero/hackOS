@@ -13,6 +13,8 @@ export const ERROR_REASONS = {
   IDEMPOTENCY_PAYLOAD_MISMATCH: "idempotency_payload_mismatch",
   /** 400: an offline scan's `scannedAt` is ahead of the server clock. */
   SCAN_TIMESTAMP_IN_FUTURE: "scan_timestamp_in_future",
+  /** 409: the person already has a scan of this activity and nobody confirmed another (H25, H26). */
+  SCAN_REPEAT_UNCONFIRMED: "scan_repeat_unconfirmed",
   /** 409: the scanned badge was revoked. */
   BADGE_REVOKED: "badge_revoked",
   /** 409: an offline scan expected one person but the badge belongs to another. */
@@ -21,19 +23,19 @@ export const ERROR_REASONS = {
   AVAILABILITY_BEFORE_WINDOW: "availability_before_window",
   /** 409: the scanned ticket was revoked. */
   TICKET_REVOKED: "ticket_revoked",
-  /** 409: a team member is busy in another judging room. */
   /** 409: a judge saves a text field without holding its editing lease. */
   REVIEW_FIELD_LEASE_REQUIRED: "review_field_lease_required",
+  /** 409: a team member is busy in another judging room. */
   TEAM_MEMBER_BUSY: "team_member_busy",
   /** 400: schedule item ends at or before it starts. */
   SCHEDULE_ENDS_BEFORE_STARTS: "schedule_ends_before_starts",
-  /** 409: certificates are not offered, or the participant is below the venue-hours threshold (#1083). */
+  /** 409: certificates are not offered for this edition (#1083). */
   CERTIFICATE_NOT_AVAILABLE: "certificate_not_available",
   /** 409: attendance is awaiting staff review (#1083). */
   CERTIFICATE_REVIEW_REQUIRED: "certificate_review_required",
   /** 409: the type requires having presented a project (#1083). */
   CERTIFICATE_DEMO_REQUIRED: "certificate_demo_required",
-  /** 409: the participant has no verified venue time yet (#1083). */
+  /** 409: verified venue hours are zero or below the threshold (#1083). */
   CERTIFICATE_HOURS_NOT_MET: "certificate_hours_not_met",
   /** 409: this type is only issued once the event has ended (#1083). */
   CERTIFICATE_EVENT_NOT_ENDED: "certificate_event_not_ended",
@@ -49,6 +51,14 @@ export const ERROR_REASONS = {
   GITHUB_REPO_NOT_AVAILABLE: "github_repo_not_available",
   /** 404: the schedule item does not exist. */
   SCHEDULE_ITEM_NOT_FOUND: "schedule_item_not_found",
+  /** 503: no translation provider is configured on this deployment (H50). */
+  TRANSLATION_UNAVAILABLE: "translation_unavailable",
+  /** 503: the translation provider refused, timed out or answered nonsense (H50). */
+  TRANSLATION_FAILED: "translation_failed",
+  /** 409: the text or its translation changed since the reviewer opened it (H50). */
+  TRANSLATION_CHANGED: "translation_changed",
+  /** 400: this content is saved one whole language at a time (H50). */
+  TRANSLATION_LANGUAGE_INCOMPLETE: "translation_language_incomplete",
   /** 409: a submitted project is frozen; the team withdraws the submission to edit. */
   PROJECT_FROZEN: "project_frozen",
   /** 400: the event requires a linked GitHub repository to submit. */
@@ -187,13 +197,11 @@ export const FIELD_ERROR_REASONS = {
 
 export type FieldErrorReason = (typeof FIELD_ERROR_REASONS)[keyof typeof FIELD_ERROR_REASONS];
 
-/** The reason in `details.code` of an API error body, or null when absent. */
 export function errorDetailsReason(details: unknown): string | null {
   const code = (details as { code?: unknown } | null | undefined)?.code;
   return typeof code === "string" ? code : null;
 }
 
-/** Values an API error's reason copy can interpolate, from its `details`. */
 export function errorDetailsValues(details: unknown): Record<string, string> {
   const maxMb = (details as { maxMb?: unknown } | null | undefined)?.maxMb;
   return typeof maxMb === "number" ? { maxMb: String(maxMb) } : {};
@@ -205,5 +213,30 @@ export function errorDetailsValues(details: unknown): Record<string, string> {
  * in all three locales when adding a reason that a user can trigger.
  */
 export function errorReasonCopyKey(reason: string): string {
-  return `apiError_${reason}`;
+  return `apiError_${reason.toLowerCase()}`;
+}
+
+type StatusCopyKey =
+  | "apiErrorSessionExpired"
+  | "apiErrorForbidden"
+  | "apiErrorRateLimited"
+  | "apiErrorServer";
+
+/**
+ * The key in `copy`, the `common` namespace, of a failed API answer: its reason wins over its
+ * status (#1013).
+ */
+export function apiErrorCopyKey<Copy extends Record<StatusCopyKey, string>>(
+  status: number,
+  reason: string | null,
+  copy: Copy,
+): keyof Copy | null {
+  if (reason) {
+    const key = errorReasonCopyKey(reason);
+    if (key in copy) return key as keyof Copy;
+  }
+  if (status === 401) return "apiErrorSessionExpired";
+  if (status === 403) return "apiErrorForbidden";
+  if (status === 429) return "apiErrorRateLimited";
+  return status >= 500 ? "apiErrorServer" : null;
 }

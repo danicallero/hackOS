@@ -94,11 +94,12 @@ are deterministic in-process fixtures. Firefox, WebKit, and mobile Chromium
 run nightly (and on manual dispatch) in the informational `Browser cross-engine
 (nightly)` workflow, sharded three ways per project; it has no pull-request
 trigger and is not a required check. Browser jobs use the Ubuntu 24.04 runner
-image rather than the moving `ubuntu-latest` label. Their browser setup
-(`.github/scripts/install-playwright-browser.sh`) stops package processes a
-timed-out attempt left holding the dpkg lock before retrying, then launches the
-browser: if it cannot start, setup fails with Playwright's missing-library
-diagnostic and no tests run (#1546). Like the Chromium PR subset it serves
+image rather than the moving `ubuntu-latest` label. The nightly shards run inside
+the official Playwright container matching the version in `pnpm-lock.yaml`, so no
+browser or system library is installed during the run (#1546). WebKit runs
+headed under `xvfb-run`: its headless Linux build crashes the page while a dialog
+animates in.
+Like the Chromium PR subset it serves
 the production build (`next build` + `next start`, via `E2E_WEB_URL`); on the
 dev server WebKit sometimes took over five seconds to commit a client-side
 navigation after the route's RSC payload and chunks had already loaded, failing
@@ -303,7 +304,7 @@ up the room beside the sidebar control, and the control covers the title.
 #    worktrees on the same machine may already hold :3000/:3001.
 lsof -nP -iTCP:3000 -sTCP:LISTEN
 printf 'EXPO_PUBLIC_API_URL=http://127.0.0.1:3005\n' > apps/mobile/.env
-cd apps/api && PORT=3005 BETTER_AUTH_URL=http://127.0.0.1:3005 WORKERS_INLINE=1 pnpm dev
+cd apps/api && PORT=3005 BETTER_AUTH_URL=http://127.0.0.1:3005 WORKERS_INLINE=true pnpm dev
 
 # 2. Build and launch the dev client (first run compiles RN from source, ~15 min)
 cd apps/mobile && APP_VARIANT=development pnpm exec expo run:ios --device "iPhone 17 Pro"
@@ -326,7 +327,7 @@ Gotchas that cost real time:
   from Postgres, and live pages refresh through their domain-scoped SSE topic.
   Schedule rows still need `visibility = 'shown'`, not `'public'`.
 - **Sign-in needs role-derived `hasEventAccess`**
-  (`apps/api/src/modules/identity/role.ts`): a fresh account bounces
+  (`apps/api/src/modules/access/role.ts`): a fresh account bounces
   straight back to the form unless it holds an assigned, non-deleted role with
   `event_access = true`. `hasEventAccess` is the canonical API field; an
   accepted application or capability alone no longer grants it.

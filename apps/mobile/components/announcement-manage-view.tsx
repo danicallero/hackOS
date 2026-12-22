@@ -62,13 +62,7 @@ function statusTone(status: AnnouncementStatus): "warning" | "success" | "neutra
   }
 }
 
-/**
- * Announcement management (H50), reached from notification settings
- * tab's "Manage" segment when the account holds ANNOUNCEMENTS_MANAGE. Mirrors
- * the Schedule tab's own admin pattern: swipeable rows reveal edit/delete,
- * and both the swipe's edit action and the header's Add button open
- * `AnnouncementFormModal`.
- */
+/** H50. */
 export function ManageAnnouncementsView({
   tabSwitcher,
   androidTopInset,
@@ -77,7 +71,7 @@ export function ManageAnnouncementsView({
 }: {
   tabSwitcher: ReactNode;
   androidTopInset: number;
-  /** "create" | an existing row's id | null — lifted so the header Add button (owned by the parent) can open this view's form. */
+  /** Lifted so the parent's header Add button can open this view's form. */
   formOpen: "create" | number | null;
   onFormOpenChange: (next: "create" | number | null) => void;
 }) {

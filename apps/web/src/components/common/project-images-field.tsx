@@ -1,8 +1,7 @@
 "use client";
 
-// H16: a project "images" answer is an ordered list of uploaded photo keys,
-// shown as a horizontal strip. The server sniffs every upload and accepts
-// photos only (apps/api/src/modules/projects/files.ts).
+// H16: the server sniffs every upload and accepts photos only
+// (apps/api/src/modules/projects/files.ts).
 
 import { MAX_IMAGES_PER_FIELD } from "@hackos/shared/forms";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
@@ -11,12 +10,12 @@ import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
-import { FieldError } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
+import { Spinner } from "@/components/ui/spinner";
 import { apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
@@ -83,7 +82,6 @@ export function ProjectImagesField({
     try {
       for (const file of [...list].slice(0, MAX_IMAGES_PER_FIELD - keys.length)) {
         const body = new FormData();
-        // Shrunk on device to the field's cap instead of refused.
         body.append(
           "file",
           await compressPhoto(file, {

@@ -1,39 +1,26 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import {
   assignRole,
   asUser,
-  buildTestApp,
   createRole,
   createUser,
   createUserWithCapabilities,
   ensureApplicationFormVersion,
   grantAttendeeRole,
-  truncateAll,
+  useTestApp,
 } from "../helpers.js";
 import { assignBadge, makeConfirmed } from "./fixtures.js";
 
+const getApp = useTestApp();
 let app: App;
 let scanner: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   scanner = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function getStats(app: App, userId: number) {
@@ -56,7 +43,6 @@ function forRole<T extends { role: string }>(byRole: T[], role: string) {
   return byRole.find((r) => r.role === role);
 }
 
-/** A named "Staff" role holding the given capabilities, so scanner-role-stats' by-name grouping is assertable. */
 async function createNamedStaff(capabilities: string[]): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole(capabilities, { name: "Staff" });
@@ -88,11 +74,9 @@ describe("scanner role stats", () => {
 
     const byRole = await getStats(app, scanner);
     const row = forRole(byRole, "Staff");
-    expect(row?.eligible).toBeGreaterThanOrEqual(1); // staff (the scanner's own throwaway role has a different name)
+    expect(row?.eligible).toBeGreaterThanOrEqual(1);
     expect(row?.accredited).toBe(1);
-    // H8: no more fixed admin/staff role-name spelling to match on — the
-    // mobile scanner's "staff" group instead reads this real capability
-    // signal, same underlying data as the eligibility check above.
+    // H8: the mobile "staff" filter reads this capability signal.
     expect(row?.hasCapabilities).toBe(true);
   });
 
@@ -130,8 +114,7 @@ describe("scanner role stats", () => {
 
     const byRole = await getStats(app, scanner);
     const row = forRole(byRole, "Participant");
-    // Only the user with the event-bearing Participant role is eligible; an
-    // application row by itself does not grant entrance access.
+    // An application alone does not grant access.
     expect(row?.eligible).toBe(1);
     expect(row?.accredited).toBe(1);
   });

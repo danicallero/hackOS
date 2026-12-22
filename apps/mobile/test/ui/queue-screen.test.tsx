@@ -59,9 +59,9 @@ jest.mock("@/lib/use-cached-api", () => ({
 
 jest.mock("@/theme/colors", () => ({ colors: new Proxy({}, { get: () => "#171717" }) }));
 
+import { QUEUE_STEP_ORDER } from "@hackos/shared/queue-ladder";
 import QueueScreen, { QueueReveal } from "@/components/my-queue-screen";
 import { QUEUE_TUTORIAL_STEPS, QueueTutorial, sampleQueueEntry } from "@/components/queue-tutorial";
-import { QUEUE_STEP_ORDER } from "@/lib/queue-ladder";
 import { renderMobile } from "./render";
 
 const room = (id: number, name: string) => ({ id, name, location: "Floor 2" });
@@ -311,8 +311,9 @@ describe("queue tutorial (H38)", () => {
 
 describe("queue copy keys (H38)", () => {
   const root = join(__dirname, "../../../..");
-  const bundle = (locale: string) =>
-    JSON.parse(readFileSync(join(root, `packages/shared/locales/${locale}/mobile.json`), "utf8"));
+  const read = (locale: string, name: string) =>
+    JSON.parse(readFileSync(join(root, `packages/shared/locales/${locale}/${name}.json`), "utf8"));
+  const bundle = (locale: string) => ({ ...read(locale, "common"), ...read(locale, "mobile") });
   const files = [
     "components/queue-row.tsx",
     "components/queue-tutorial.tsx",

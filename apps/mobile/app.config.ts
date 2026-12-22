@@ -1,7 +1,6 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
-// app.config.ts runs in Node, but the mobile tsconfig intentionally does not
-// include @types/node for the client bundle.
+// The mobile tsconfig has no @types/node (client bundle), but this file runs in Node.
 declare function require(moduleName: "node:fs"): { existsSync(path: string): boolean };
 declare function require(moduleName: "node:child_process"): {
   execFileSync(command: string, args: string[], options: { encoding: "utf8" }): string;
@@ -22,15 +21,13 @@ function buildCommit(): string | undefined {
 const eventWebsiteUrl = process.env.EXPO_PUBLIC_EVENT_WEBSITE_URL ?? "https://os.hackudc.com";
 const isDevelopmentBuild = process.env.APP_VARIANT === "development";
 /**
- * The preview profile builds a sideloaded APK, which unlike a Play bundle is
- * not split per device: keep only 64-bit ARM (every current phone) and
- * compress the native libraries, so the download is not four ABIs uncompressed.
+ * Unlike a Play bundle, the sideloaded preview APK is not split per device, so it ships
+ * only 64-bit ARM with compressed native libraries.
  */
 const isPreviewApk = process.env.APP_VARIANT === "preview";
 
 type PluginEntry = NonNullable<ExpoConfig["plugins"]>[number];
 
-/** expo-build-properties with the preview APK's Android packaging added. */
 function withPreviewPackaging(plugin: PluginEntry): PluginEntry {
   if (!isPreviewApk || !Array.isArray(plugin) || plugin[0] !== "expo-build-properties") {
     return plugin;
@@ -46,10 +43,8 @@ function withPreviewPackaging(plugin: PluginEntry): PluginEntry {
 }
 
 /**
- * Boots a development build straight into a Metro bundle instead of stopping
- * at the dev launcher's server list. Only set for automated device runs
- * (`e2e/mobile`, see docs/ui-testing.md) — a launcher screen no test can tap
- * past would otherwise fail every Detox spec.
+ * Automated device runs only (`e2e/mobile`, docs/ui-testing.md): no test can tap past the
+ * dev launcher's server list.
  */
 const devClientDefaultLauncherUrl = process.env.DEV_CLIENT_DEFAULT_LAUNCHER_URL;
 
@@ -57,9 +52,7 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
   const eventWebsiteHost = new URL(eventWebsiteUrl).hostname;
   const configuredGoogleServicesFile =
     process.env.GOOGLE_SERVICES_JSON ?? config.android?.googleServicesFile;
-  // Local checkouts intentionally do not contain the Firebase file. Keep it
-  // required when explicitly configured (CI/EAS or a developer download),
-  // while allowing a local native build to run without push configuration.
+  // Local checkouts have no Firebase file; it is required only when configured (CI/EAS).
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON
     ? configuredGoogleServicesFile
     : configuredGoogleServicesFile &&
@@ -93,7 +86,7 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
       "./plugins/withAndroidNfcTagClaim.js",
       "./plugins/withWidgetBundleVersion.js",
       "./plugins/withIosSocialGlyphs.js",
-      // #935: company-tag links https://<event host>/s/<code> open the app.
+      // #935
       ["./plugins/withAndroidCompanyTagLinks.js", { host: eventWebsiteHost }],
     ],
     extra: { ...config.extra, buildCommit: buildCommit() },

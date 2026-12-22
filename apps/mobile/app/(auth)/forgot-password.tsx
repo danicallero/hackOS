@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { type TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { TextInput } from "react-native";
+import { AuthFormScreen } from "@/components/auth-form-screen";
 import {
   AuthButton,
   AuthField,
@@ -10,12 +10,11 @@ import {
   AuthLink,
   AuthScreen,
 } from "@/components/auth-ui";
-import { ErrorToast, type FormError } from "@/components/error-toast";
+import type { FormError } from "@/components/error-toast";
+import { safeBack } from "@/components/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { safeBack } from "@/lib/navigation";
 import { passwordResetRedirect } from "@/lib/password-reset";
-import { space } from "@/theme";
 
 export default function ForgotPasswordScreen() {
   const router = useRouter();
@@ -28,7 +27,6 @@ export default function ForgotPasswordScreen() {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
   const dismissError = useCallback(() => setError(null), []);
-  const safe = useSafeAreaInsets();
 
   async function onSubmit() {
     if (submitting) return;
@@ -65,52 +63,43 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <AuthScreen
-      backdrop
-      onSwipeBack={back}
-      toast={
-        error ? (
-          <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
-        ) : null
-      }
+    <AuthFormScreen
+      title={t("resetPassword")}
+      description={t("resetPasswordDescription")}
+      error={error}
+      onDismissError={dismissError}
+      onBack={back}
     >
-      <AuthHeader
-        align="leading"
-        title={t("resetPassword")}
-        description={t("resetPasswordDescription")}
-      />
-      <View style={{ gap: 16 }}>
-        <AuthFieldGroup>
-          <AuthField
-            key="email"
-            icon="envelope"
-            inputRef={emailRef}
-            label={t("emailLabel")}
-            error={emailError}
-            autoCapitalize="none"
-            autoComplete="email"
-            autoCorrect={false}
-            importantForAutofill="yes"
-            keyboardType="email-address"
-            returnKeyType="send"
-            spellCheck={false}
-            textContentType="emailAddress"
-            value={email}
-            onChangeText={(value) => {
-              setEmail(value);
-              if (emailError) setEmailError(null);
-            }}
-            onSubmitEditing={() => void onSubmit()}
-          />
-        </AuthFieldGroup>
-        <AuthButton
-          label={t("sendResetLink")}
-          busy={submitting}
-          disabled={submitting}
-          onPress={() => void onSubmit()}
+      <AuthFieldGroup>
+        <AuthField
+          key="email"
+          icon="envelope"
+          inputRef={emailRef}
+          label={t("emailLabel")}
+          error={emailError}
+          autoCapitalize="none"
+          autoComplete="email"
+          autoCorrect={false}
+          importantForAutofill="yes"
+          keyboardType="email-address"
+          returnKeyType="send"
+          spellCheck={false}
+          textContentType="emailAddress"
+          value={email}
+          onChangeText={(value) => {
+            setEmail(value);
+            if (emailError) setEmailError(null);
+          }}
+          onSubmitEditing={() => void onSubmit()}
         />
-        <AuthLink label={t("backToSignIn")} onPress={back} />
-      </View>
-    </AuthScreen>
+      </AuthFieldGroup>
+      <AuthButton
+        label={t("sendResetLink")}
+        busy={submitting}
+        disabled={submitting}
+        onPress={() => void onSubmit()}
+      />
+      <AuthLink label={t("backToSignIn")} onPress={back} />
+    </AuthFormScreen>
   );
 }

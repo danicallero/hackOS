@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { attendanceKind } from "../../src/modules/identity/attendance.js";
+import { attendanceKind } from "../../src/modules/access/attendance.js";
 import { createApplication, createResponse, sampleTemplate } from "../applications/fixtures.js";
 import {
   assignRole,
@@ -73,7 +73,6 @@ describe("HackUDC 2027 onboarding", () => {
       payload: { action: "decline" },
     });
     expect(declined.statusCode, declined.body).toBe(200);
-    // The decision as a previous edition left it.
     await pool.query(
       "INSERT INTO editions (event_key, name) VALUES ('earlier', 'Earlier') ON CONFLICT DO NOTHING",
     );
@@ -557,7 +556,6 @@ describe("HackUDC 2027 onboarding", () => {
     ]);
     await grantAttendeeRole(userId, "mentor");
     expect(await attendanceKind(pool, userId)).toBe("participant");
-    // doDecline flips the status and keeps confirmed_at.
     await pool.query("UPDATE application_responses SET status = 'declined' WHERE id = $1", [
       responseId,
     ]);

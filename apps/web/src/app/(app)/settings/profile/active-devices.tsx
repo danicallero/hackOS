@@ -1,27 +1,26 @@
 "use client";
 
-import { errorReasonCopyKey } from "@hackos/shared/error-reasons";
-import commonEn from "@hackos/shared/locales/en/common.json";
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
 import { SignOutIcon } from "@phosphor-icons/react/dist/csr/SignOut";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { ContextualError } from "@/components/common/contextual-error";
-import { FieldError } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageRow, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { authClient } from "@/lib/auth-client";
 import { formatEventDate } from "@/lib/datetime";
-import type { MessageKey, Translate } from "@/lib/i18n";
+import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
@@ -31,15 +30,14 @@ interface DeviceSession {
   updatedAt: Date | string;
 }
 
-// The native app's own user-agent, `hackOS/42 (iPhone 15 Pro; iOS 18.1)`
-// (apps/mobile/lib/client-build.ts); older builds send the platform default.
+// `hackOS/42 (iPhone 15 Pro; iOS 18.1)` (apps/mobile/lib/client-build.ts); older builds send the
+// platform default.
 const APP_USER_AGENT = /^hackOS(?:\/\S+)? \(([^;)]+)/;
 
-/** "Safari · macOS" from a user-agent string; empty when nothing is recognizable. */
 export function deviceName(userAgent: string | null | undefined): string {
   if (!userAgent) return "";
   const appModel = APP_USER_AGENT.exec(userAgent)?.[1]?.trim();
-  if (appModel) return `hackOS app · ${appModel}`;
+  if (appModel) return `hackOS app, ${appModel}`;
   const browser = /Edg\//.test(userAgent)
     ? "Edge"
     : /Firefox\//.test(userAgent)
@@ -62,37 +60,20 @@ export function deviceName(userAgent: string | null | undefined): string {
           : /Linux/.test(userAgent)
             ? "Linux"
             : "";
-  return [browser, os].filter(Boolean).join(" · ");
+  return [browser, os].filter(Boolean).join(", ");
 }
 
 const isMobile = (userAgent: string | null | undefined) =>
   /iPhone|iPad|Android|Expo|okhttp|CFNetwork|^hackOS\b/i.test(userAgent ?? "");
 
-/** Only a failure that can clear on its own (network, rate limit, server) is worth retrying. */
-export function isRetryable(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
-}
-
-/**
- * The concrete cause of a failure. Frequent causes (expired or stale session,
- * rate limit, server or network failure, any reason with copy) are localized;
- * anything rarer shows the server's own message verbatim.
- */
 export function failureReason(error: unknown, t: Translate): string {
-  if (error instanceof RequestTimeoutError) return t("apiError_client_read_timeout");
-  if (!(error instanceof ApiError)) return t("apiErrorNetwork");
-  const reason = apiErrorReason(error)?.toLowerCase();
-  const key = reason ? errorReasonCopyKey(reason) : null;
-  if (key && key in commonEn) return t(key as MessageKey);
-  if (error.status === 401) return t("apiErrorSessionExpired");
-  if (error.status === 429) return t("apiErrorRateLimited");
-  if (error.status >= 500) return t("apiErrorServer");
-  return error.message || `HTTP ${error.status}`;
+  if (!(error instanceof ApiError) && !(error instanceof RequestTimeoutError))
+    return t("apiErrorNetwork");
+  return apiErrorText(error, t, t("apiErrorRequestRefused"));
 }
 
 type Revocation = { url: string; token?: string; success: string };
 
-/** The sessions signed in to this account: this one first, each other one can be closed. */
 export function ActiveDevices() {
   const { t, language } = useLocale();
   const [busy, setBusy] = useState(false);
@@ -147,9 +128,9 @@ export function ActiveDevices() {
 
   if (loadError)
     return (
-      <ContextualError
-        message={t("couldNotLoadDevicesBecause", { reason: failureReason(loadError, t) })}
-        onRetry={isRetryable(loadError) ? reload : undefined}
+      <LoadFailure
+        title={t("couldNotLoadDevicesBecause", { reason: failureReason(loadError, t) })}
+        onRetry={canRetry(loadError) ? reload : undefined}
       />
     );
   if (!data) return null;

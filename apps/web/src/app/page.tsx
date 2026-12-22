@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { PublicPage } from "@/components/public/public-page";
 import { INDEXABLE_ROBOTS } from "@/lib/metadata";
-import { PublicPage } from "./(public)/public-page";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },

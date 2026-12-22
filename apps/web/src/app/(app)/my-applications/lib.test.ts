@@ -7,7 +7,7 @@ import {
   missingRequiredFields,
   seedApplicationValues,
   statusLabel,
-} from "./lib";
+} from "@/lib/my-applications";
 
 const translate: Translate = (key) => key;
 

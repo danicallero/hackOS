@@ -1,7 +1,9 @@
 import { File, Paths } from "expo-file-system";
+import * as SecureStore from "expo-secure-store";
 
 import { clearOfflineCache, getOfflineCacheBytes } from "./offline-cache";
 import { wipeAllOfflineScanQueues, wipeAttendanceRoster, wipeOfflineScanQueue } from "./scanner-db";
+import { registerSignOutListener } from "./sign-out-events";
 
 export interface StorageUsage {
   /** Offline API fallback cache (schedule, wallet, notifications — see offline-cache.ts). */
@@ -78,15 +80,43 @@ export async function clearApiEnvironmentData(): Promise<void> {
   if (failure) throw failure.reason;
 }
 
+const ROSTER_WIPE_PENDING_KEY = "hackos.roster-wipe-pending";
+
+/** Wallet passes, private files opened in the viewer (CVs) and their rendered pages. */
 function clearDownloadedFiles(): void {
   try {
     for (const entry of Paths.cache.list()) {
-      if (entry instanceof File && entry.extension === ".pkpass") entry.delete();
+      const isPrivate =
+        entry instanceof File
+          ? entry.extension === ".pkpass"
+          : entry.name === "viewer" || entry.name.startsWith("pdf-pages-");
+      if (isPrivate) entry.delete();
     }
-  } catch {
-    // Best-effort: clearing downloaded files must never throw into the UI.
+  } catch (error) {
+    console.warn("Could not clear downloaded files", error);
   }
 }
+
+async function wipeRosterUntilDone(): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(ROSTER_WIPE_PENDING_KEY, "1");
+    await wipeAttendanceRoster();
+    await SecureStore.deleteItemAsync(ROSTER_WIPE_PENDING_KEY);
+  } catch (error) {
+    console.warn("Could not wipe the attendance roster", error);
+  }
+}
+
+/** A wipe that failed at sign-out is finished on the next launch. */
+export async function retryPendingRosterWipe(): Promise<void> {
+  if (await SecureStore.getItemAsync(ROSTER_WIPE_PENDING_KEY)) await wipeRosterUntilDone();
+}
+
+// The offline scan queue is user-owned and survives a re-login; the roster and downloads do not.
+registerSignOutListener(async () => {
+  clearDownloadedFiles();
+  await wipeRosterUntilDone();
+});
 
 export function formatBytes(bytes: number): string {
   if (bytes <= 0) return "0 KB";

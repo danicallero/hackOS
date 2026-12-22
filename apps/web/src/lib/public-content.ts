@@ -1,29 +1,22 @@
 import type { PublicEvent } from "@/lib/types";
 import { api } from "./api";
 import { logisticsApi } from "./logistics";
+import type { NativeProject } from "./native-projects";
 import { readServerState } from "./server-state";
 
-/**
- * Event and challenge feeds are read by many unrelated components (landing,
- * schedule, people, challenge pages, stats). Routing them through the shared
- * server-state cache gives them one in-flight request and a 30 s reuse window
- * instead of a request per mount (#1227).
- */
+// Read by many unrelated components; the shared cache gives one request instead of one per mount (#1227).
 export const PUBLIC_EVENT_KEY = ["public", "event"] as const;
 export const PUBLIC_CHALLENGES_KEY = ["public", "challenges"] as const;
 export const PUBLIC_APPLICATIONS_KEY = ["public", "applications"] as const;
 
-/**
- * One cache key per endpoint: the same URL under two keys is two requests on
- * one page, so every reader of these feeds shares the key and fetcher below.
- */
+// Every reader shares these keys and fetchers: one URL under two keys is two requests.
 export const fetchPublicEvent = (signal?: AbortSignal) =>
   api.get<PublicEvent>("/api/public/event", { signal });
 
 export const fetchPublicChallenges = <T>(signal?: AbortSignal) =>
   api.get<{ items: T[] }>("/api/public/challenges", { signal });
 
-/** H11: a form whose window has ended, listed without its template. */
+/** H11: listed without its template. */
 export interface ClosedApplication {
   id: number;
   name: string;
@@ -31,8 +24,7 @@ export interface ClosedApplication {
   close_at: string;
 }
 
-// H10: the open list depends on the viewer (invites and late submission
-// permits), so it carries the session unlike other public reads.
+// H10: the list depends on the viewer (invites, late permits), so it sends the session.
 export const fetchPublicApplications = <T>(signal?: AbortSignal) =>
   api.get<{ applications: T[]; closed?: ClosedApplication[] }>("/api/public/applications", {
     signal,
@@ -52,7 +44,7 @@ export const getPublicSponsors = <T>() =>
     api.get<{ items: T[] }>("/api/public/sponsors", { signal }),
   );
 
-/** Announcements shown on venue screens; the TV display and the public page read this one URL. */
+/** One URL shared by the TV display and the public page. */
 export const fetchPublicAnnouncements = <T>(signal?: AbortSignal) =>
   api.get<{ items: T[] }>("/api/announcements/public", { signal });
 
@@ -61,3 +53,23 @@ export const getPublicAnnouncements = <T>() =>
 
 export const getPublicSchedule = () =>
   readServerState(["public", "schedule"], () => logisticsApi.publicSchedule());
+
+export interface FeaturedProjects {
+  items: NativeProject[];
+  /** Projects in the whole gallery, not only the featured ones. */
+  total: number;
+}
+
+const FEATURED_PROJECTS = 3;
+
+/** H18, H60: published winners first; until there are any, the first projects of the gallery. */
+export const getFeaturedProjects = () =>
+  readServerState<FeaturedProjects>(["public", "projects", "featured"], async (signal) => {
+    const read = (winnersOnly?: true) =>
+      api.get<FeaturedProjects>("/api/public/projects", {
+        signal,
+        query: { pageSize: FEATURED_PROJECTS, winnersOnly },
+      });
+    const [winners, gallery] = await Promise.all([read(true), read()]);
+    return { items: winners.items.length ? winners.items : gallery.items, total: gallery.total };
+  });

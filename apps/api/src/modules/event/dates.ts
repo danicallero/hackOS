@@ -17,15 +17,15 @@ import {
   requireAnyCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { BadRequestError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { broadcast } from "../../lib/sse.js";
+import { BadRequestError } from "../../runtime/errors.js";
 import { readApplicationWindows, saveApplicationWindow } from "../applications/windows.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
+import { propagateEventConfigChange } from "../editions/propagate.js";
 import { saveQueueSettings } from "../queue/settings.js";
-import { propagateEventConfigChange } from "./propagate.js";
-import { readEventReminder } from "./reminders.js";
+import { readEventReminder } from "../reminders/event-reminders.js";
 import {
   assertFieldCapabilities,
   lockEventConfig,
@@ -102,7 +102,7 @@ function toMilliseconds(stored: StoredDates): EventDates {
   ) as EventDates;
 }
 
-/** An order the stored dates already broke must not block someone who cannot edit it (H8). */
+/** An already broken order must not block someone who cannot edit it (H8). */
 function assertDateOrder(before: EventDates, patch: EventDatesBody): void {
   const after = { ...before };
   for (const field of EVENT_DATE_FIELDS) {
@@ -131,14 +131,14 @@ async function saveEventDates(client: PoolClient, actorId: number, body: EventDa
       scheduleEndAt: judgingEndsAt,
     });
   }
-  // A fixed lock order keeps two simultaneous saves from deadlocking.
+  // A fixed lock order avoids deadlocks between simultaneous saves.
   for (const form of [...(applications ?? [])].sort((a, b) => a.id - b.id)) {
     await saveApplicationWindow(client, actorId, form);
   }
   return { saved, judgingChanged };
 }
 
-/** Every event date read and saved as one resource (H11, H17, H24, H39, H47, H52). */
+/** H11, H17, H24, H39, H47, H52 */
 export function registerEventDatesRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const access = { kind: "capability", anyOf: DATES_CAPABILITIES } as const;

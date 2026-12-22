@@ -26,14 +26,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Android hole-punch profile avatar morph. The single React child (the avatar
- * photo or initials, laid out once by Yoga at the expanded frame) is drawn
- * here scaled uniformly onto the animated circle and clipped to it, so its
- * layout never changes. It darkens and blurs into a black disc; once fully
- * black it is handed to the "ink" silhouette (lens + avatar + a metaball neck
- * + a short drip) that fuses it into the camera lens. Android 12+ softens the
- * ink with a blur + alpha threshold. Every frame value comes from
- * `profileGooeyFrame` (lib/profile-avatar-collapse.ts).
+ * Android hole-punch avatar morph. The React child is laid out once at the
+ * expanded frame and only drawn scaled, so its layout never changes. Frame
+ * values come from `profileGooeyFrame` (lib/profile-avatar-collapse.ts).
  */
 class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   // dp, view-local
@@ -86,8 +81,7 @@ class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(cont
       if (darkness > 0f) canvas.drawColor(Color.argb((darkness * 255).roundToInt(), 0, 0, 0))
       canvas.restore()
     }
-    // The ink sits above the avatar; until it is fully black only the lens
-    // is drawn, then its own disc replaces the avatar seamlessly.
+    // Once the avatar is black, the ink's disc replaces it seamlessly.
     if (fx != null) fx.drawInk(canvas) else drawInk(canvas)
   }
 
@@ -96,7 +90,6 @@ class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(cont
     super.onDetachedFromWindow()
   }
 
-  /** The child's display list scaled about its center onto the animated circle. */
   private fun drawAvatar(canvas: Canvas, child: View) {
     val scale = avatarDiameter * density / child.width
     canvas.save()
@@ -107,10 +100,7 @@ class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(cont
     canvas.restore()
   }
 
-  /**
-   * Each shape is painted separately, so overlaps union instead of canceling.
-   * Until the avatar has darkened to black only the lens is drawn.
-   */
+  /** Painted separately so overlaps union instead of canceling. */
   private fun drawInk(canvas: Canvas) {
     val hx = holeX * density
     val hy = holeY * density
@@ -125,15 +115,11 @@ class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(cont
       canvas.drawPath(bridge, inkPaint)
     }
     if (hr > 0f && pill > 0f) {
-      // The neck fattens into a straight-sided pill: a band between the two
-      // centers as wide as `pill` times the smaller circle, so the union of
-      // lens, band and avatar reads as one capsule that shortens into the lens.
+      // A band between the centers, so lens, band and avatar read as one capsule.
       val half = min(hr, ar) * pill
       canvas.drawRect(hx - half, min(hy, ay), hx + half, max(hy, ay), inkPaint)
     }
     if (hr > 0f && drip > 0f) {
-      // A rounded bump under the lens: a quadratic from 45° to 135° whose
-      // control point hangs `drip` below the lens.
       val s = hr * cos(PI / 4).toFloat()
       dripPath.rewind()
       dripPath.moveTo(hx - s, hy + s)
@@ -143,12 +129,7 @@ class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(cont
     }
   }
 
-  /**
-   * Two-circle metaball neck from the avatar (1) to the lens (2): tangent
-   * points spread around each circle, joined by Béziers whose handles shrink
-   * with distance. The spread grows from 0 at `reach` (edges that far apart),
-   * so the neck emerges from a point instead of popping in.
-   */
+  /** The spread grows from 0 at `reach`, so the neck emerges instead of popping in. */
   private fun buildBridge(
     x1: Float,
     y1: Float,
@@ -206,12 +187,6 @@ class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(cont
     return true
   }
 
-  /**
-   * Android 12+: the ink is blurred and re-thresholded on the RenderThread
-   * (surface tension), and the photo gets a progressive blur (clipped back to
-   * the circle by the caller). Both nodes are
-   * allocated once and reused; effects are rebuilt only when a radius changes.
-   */
   @RequiresApi(Build.VERSION_CODES.S)
   private inner class Effects {
     private val inkNode = RenderNode("profileGooeyInk")
@@ -281,11 +256,9 @@ class ProfileGooeyView(context: Context, appContext: AppContext) : ExpoView(cont
   }
 
   private companion object {
-    /** Widest tangent spread of the neck (fraction of the available arc). */
+    /** Fraction of the available arc. */
     const val MAX_SPREAD = 0.5f
-    /** Bézier handle length factor of the neck. */
     const val HANDLE_SIZE = 2.4f
-    /** Ink blur before thresholding, Android 12+ (dp). */
     const val INK_BLUR_DP = 4f
     const val ALPHA_GAIN = 8f
   }

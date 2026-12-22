@@ -1,7 +1,6 @@
 "use client";
 
-// H53: a person's audit trail, about them (their application, roles, badge,
-// passes, certificates, profile) and by them, in the global log's table.
+// H53
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -113,7 +112,6 @@ export function LogsTab({ userId }: { userId: number }) {
         empty={{
           title: t("noAuditEntriesYet"),
           art: "history",
-          description: filtered ? t("noEntriesMatchFilters") : undefined,
         }}
         filteredEmpty={{
           active: filtered,

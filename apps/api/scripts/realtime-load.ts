@@ -24,7 +24,7 @@ async function server() {
     throw new Error("Qualification database only");
   const { buildApp } = await import("../src/app.js");
   const { broadcast } = await import("../src/lib/sse.js");
-  const { register } = await import("../src/lib/metrics.js");
+  const { register } = await import("../src/runtime/metrics.js");
   const { pool } = await import("../src/db/pool.js");
   const { closeValkey } = await import("../src/lib/valkey.js");
   const { stopQueues } = await import("../src/lib/queues.js");

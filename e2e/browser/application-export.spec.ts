@@ -3,7 +3,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H54/H56: batch selection remains independent by source and by form.
+// H54/H56
 test("application export groups support bulk, partial, filtered and keyboard selection", async ({
   page,
 }, info) => {

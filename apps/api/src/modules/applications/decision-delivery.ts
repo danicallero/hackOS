@@ -5,14 +5,12 @@ import type pg from "pg";
 import { config } from "../../config.js";
 
 import { audit } from "../../lib/audit.js";
-
-import { NotFoundError } from "../../lib/errors.js";
+import { getEventName, getEventTimezone } from "../../lib/event-info.js";
 
 import { translateEmail } from "../../lib/i18n.js";
+import { NotFoundError } from "../../runtime/errors.js";
 
-import { getEventName, getEventTimezone } from "../event/service.js";
-
-import { webUrl } from "../identity/unverified-removal.js";
+import { webUrl } from "../account-removal/unverified-removal.js";
 
 import { notify } from "../notifications/service.js";
 
@@ -22,14 +20,9 @@ import { recordRejection } from "./internal.js";
 
 import type { ApplicationRow, ResponseRow } from "./types.js";
 
-// ── tokens / tickets / emails ─────────────────────────────────────────────────
-
 /**
- * Issue a fresh spot_confirmation token (email_verification_tokens) whose
- * expiry is the form's confirmation_window_hours from now, supersede this
- * response's prior one, and point the response at it. Only this response's
- * token is superseded: the same user can hold an acceptance on another form
- * whose link must keep working (H15).
+ * H15: only this response's token is superseded; the same user can hold an acceptance on another
+ * form whose link must keep working.
  */
 export async function issueConfirmationToken(
   client: pg.PoolClient,
@@ -73,7 +66,7 @@ export async function loadUserComms(client: pg.PoolClient, userId: number): Prom
   return rows[0];
 }
 
-/** Send one already-decided, still-unsent response (H14). Returns the confirmation token if accepted. */
+/** H14 */
 export async function sendOne(
   client: pg.PoolClient,
   actorId: number,
@@ -118,7 +111,7 @@ export async function sendOne(
   return token;
 }
 
-/** H11/H13: tell an applicant they are on the waitlist (staff send, or applied while the waitlist was on). */
+/** H11/H13 */
 export async function notifyWaitlisted(
   client: pg.PoolClient,
   resp: Pick<ResponseRow, "user_id">,
@@ -143,7 +136,7 @@ export async function notifyWaitlisted(
   });
 }
 
-/** H13/H14: send an unsent waitlist decision: the response becomes `waitlist` and the applicant is told. */
+/** H13/H14 */
 async function sendWaitlisted(
   client: pg.PoolClient,
   actorId: number,
@@ -167,9 +160,8 @@ async function sendWaitlisted(
 }
 
 /**
- * H12/H14: send a reject-and-return. The response goes back to its owner as a
- * draft they can resubmit (also after the form closes); the reason stays on it
- * for them until then, and the rejection is kept for the re-review (H13).
+ * H12/H14: the draft can be resubmitted even after the form closes; the rejection is kept for the
+ * re-review (H13).
  */
 async function sendReturnedRejection(
   client: pg.PoolClient,
@@ -249,12 +241,7 @@ export async function enqueueDecisionEmailRow(
   );
 }
 
-/**
- * Re-accept is a new applicant-facing decision, not only an internal state
- * change. Use the generic H51 dispatcher so the applicant gets the channels
- * enabled in their preferences; the email payload still carries the fresh
- * confirmation links (H14, H15).
- */
+/** H14, H15: goes through the H51 dispatcher so the applicant's channel preferences apply. */
 export async function enqueueDecisionNotificationRows(
   client: pg.PoolClient,
   userId: number,
@@ -271,7 +258,7 @@ export async function enqueueDecisionNotificationRows(
   });
 }
 
-/** The confirmation deadline as written in decision and reminder emails (H14, H15). */
+/** H14, H15 */
 export function formatConfirmationDeadline(at: Date, language: string, timeZone: string): string {
   return new Intl.DateTimeFormat(language, {
     day: "numeric",

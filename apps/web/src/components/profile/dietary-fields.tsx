@@ -20,19 +20,13 @@ export interface DietaryFormValues {
   foodIntoleranceNotes: string;
 }
 
-/**
- * Dietary answer shared by the profile and the invite claim (#933): one
- * unticked box means none, and the details open only once it is ticked. Place it
- * inside a `Form` whose values extend `DietaryFormValues`; hidden details are
- * kept, so callers send them only while the box is ticked.
- */
+/** #933. Hidden details are kept, so callers send them only while the box is ticked. */
 export function DietaryFields({
   locked: dietaryLocked = false,
   note,
   question,
 }: {
   locked?: boolean;
-  /** Data-handling policy shown under the picker. */
   note?: string;
   /** Guided flow: two explicit answers instead of a box whose default could pass for one. */
   question?: { answered: boolean; onAnswer: () => void };

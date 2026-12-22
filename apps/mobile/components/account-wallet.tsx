@@ -15,15 +15,15 @@ import { useMeContext } from "@/lib/me-context";
 import { iconForRole } from "@/lib/role-filters";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { ACCOUNT_WALLET_BUTTON_INSET, accountWalletChrome } from "@/lib/wallet-reveal";
+import { zIndex } from "@/theme/tokens";
 
 export type AccountWalletController = RevealController;
 
-/** `label` is the accessible name of the button that opens it, which finds a native toolbar item. */
+/** `label` is how the native toolbar item is found: it has no view to measure. */
 export function useAccountWallet(label: string) {
   return useReveal(label);
 }
 
-/** The ticket button; render it inside the Account scroll content. */
 export function AccountWalletButton({ wallet }: { wallet: AccountWalletController }) {
   const chrome = accountWalletChrome(useSafeAreaInsets().top);
   const { t } = useLocale();
@@ -49,7 +49,7 @@ export function AccountWalletButton({ wallet }: { wallet: AccountWalletControlle
         right: ACCOUNT_WALLET_BUTTON_INSET,
         position: "absolute",
         top: chrome.buttonTop,
-        zIndex: 31,
+        zIndex: zIndex.control,
       }}
     >
       <RolePill
@@ -63,7 +63,6 @@ export function AccountWalletButton({ wallet }: { wallet: AccountWalletControlle
   );
 }
 
-/** The wallet over the whole display: its page on the shared reveal. */
 export function WalletReveal({
   wallet,
   initialPurpose,
@@ -71,7 +70,6 @@ export function WalletReveal({
 }: {
   wallet: AccountWalletController;
   initialPurpose?: "ticket" | "badge";
-  /** The native toolbar item the wallet button is, when it is one. */
   toolbar?: { edge: "left" | "right"; trailing?: number };
 }) {
   const { t } = useLocale();

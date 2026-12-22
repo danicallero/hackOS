@@ -1,8 +1,7 @@
 import type { I18nText } from "@hackos/shared/questions";
 import { FILE_KIND, type FieldKind, OPTION_KINDS, type TemplateField } from "@/lib/applications";
 
-/** Kinds where a response-validation rule (length/pattern/range/selection
- *  count) is meaningful — see `checkFieldValidation` in the API's lib/form-validation.ts. */
+/** Must match `checkFieldValidation` in the API's lib/form-validation.ts. */
 export const VALIDATABLE_KINDS = new Set<FieldKind>([
   "text",
   "textarea",
@@ -15,8 +14,7 @@ export function hasI18nText(v: I18nText | undefined): v is I18nText {
   return !!v && Object.values(v).some((s) => s.trim());
 }
 
-/** Serialize the editor model explicitly so client-only ids never reach the
- * API while every persisted question policy survives a save. */
+/** Explicit so client-only ids never reach the API. */
 export function serializeApplicationField(field: TemplateField): TemplateField {
   return {
     key: field.key.trim(),

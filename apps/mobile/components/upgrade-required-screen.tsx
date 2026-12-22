@@ -25,7 +25,6 @@ import { colors, radius, space, type } from "@/theme";
 const MASCOT_SIZE = 168;
 const mascot = require("@hackos/shared/assets/avatars/emilia-center.png");
 
-/** The cloud as overlapping circles `[x, y, r]`, and the two puffs that lead to it. */
 const CLOUD = [
   [34, 42, 18],
   [54, 30, 22],
@@ -39,7 +38,6 @@ const PUFFS = [
   [10, 91, 4.5],
 ] as const;
 
-/** Emilia, puzzled: an inked thought cloud like her own drawing, floating beside her head. */
 function PuzzledMascot() {
   const reducedMotion = useReducedMotion();
   const float = useSharedValue(0);
@@ -102,7 +100,7 @@ function PuzzledMascot() {
   );
 }
 
-/** Blocking screen shown once the API answers 426 `upgrade_required` (#999). */
+/** #999 */
 export function UpgradeRequiredScreen() {
   const { t } = useLocale();
   const revealDeveloperMode = useApiModeSwitcher();

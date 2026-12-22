@@ -3,11 +3,11 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { useMemo } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -56,7 +56,7 @@ function displayField(key: string, value: unknown, language: "en" | "es" | "gl")
   if (key === "prizes") {
     const prizes = value as { name?: unknown }[] | null;
     return (
-      prizes?.map((prize) => (typeof prize?.name === "string" ? prize.name : "?")).join(", ") || "—"
+      prizes?.map((prize) => (typeof prize?.name === "string" ? prize.name : "?")).join(", ") || ""
     );
   }
   if (key === "judging_panel_criteria") {
@@ -68,14 +68,14 @@ function displayField(key: string, value: unknown, language: "en" | "es" | "gl")
             textForDisplay(question?.label as never, language) ||
             (typeof question?.key === "string" ? question.key : "?"),
         )
-        .join(", ") || "—"
+        .join(", ") || ""
     );
   }
-  if (key === "target_seconds_per_team") return value == null ? "—" : String(value);
-  if (key === "max_in_waiting_area") return value == null ? "—" : String(value);
+  if (key === "target_seconds_per_team") return value == null ? "" : String(value);
+  if (key === "max_in_waiting_area") return value == null ? "" : String(value);
   if (key === "available_from")
-    return typeof value === "string" ? formatEventDate(value, language, "dateTime") : "—";
-  return textForDisplay(value as never, language) || "—";
+    return typeof value === "string" ? formatEventDate(value, language, "dateTime") : "";
+  return textForDisplay(value as never, language) || "";
 }
 
 export function changedFields(

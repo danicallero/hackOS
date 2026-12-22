@@ -16,12 +16,10 @@ export function liveUserSql(alias = "u"): string {
   return `${a}.account_state = 'active' AND ${a}.anonymized_at IS NULL`;
 }
 
-/** Restrict `alias` to the synthetic (true) or real (false) side of the fixture boundary. */
 export function fixtureSideSql(alias: string, synthetic: boolean): string {
   return `${ident(alias)}.is_test_account = ${synthetic ? "true" : "false"}`;
 }
 
-/** Both rows sit on the same side of the fixture boundary. */
 export function sameFixtureSideSql(a: string, b: string): string {
   return `${ident(a)}.is_test_account = ${ident(b)}.is_test_account`;
 }

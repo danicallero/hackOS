@@ -1,20 +1,19 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<V extends string> {
   value: V;
   label: React.ReactNode;
+  /** Stands for the label on a phone, where the control shares the search's row. */
+  icon?: Icon;
 }
 
 /**
- * Changes how the same data is shown (Table | Calendar), never which data or
- * which page: views are an `UnderlineNav` (docs/ui-standard.md §3). 2–4
- * options, as wide as they are, at the toolbar's end. Native radios in one
- * group: arrow keys, Tab stops and announcements come from the platform, and
- * with no panels there is no `aria-controls` to dangle. On a narrow viewport
- * the line scrolls and the selected option stays in view.
+ * docs/ui-standard.md §3: changes how data is shown, never which data. Native radios give arrow
+ * keys, Tab stops and announcements, with no panels for `aria-controls` to dangle on.
  */
 export function SegmentedControl<V extends string>({
   label,
@@ -57,7 +56,7 @@ export function SegmentedControl<V extends string>({
       {items.map((item) => (
         <label
           key={item.value}
-          className="relative inline-flex h-full min-h-0 flex-none cursor-pointer items-center justify-center gap-1.5 rounded-control border border-transparent px-2 py-1 type-label whitespace-nowrap text-foreground/60 transition-[color,background-color,box-shadow] hover:text-foreground has-[:checked]:bg-background has-[:checked]:text-foreground has-[:checked]:shadow-floating has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+          className="relative inline-flex h-full min-h-0 flex-none cursor-pointer items-center justify-center gap-(--space-related) rounded-control border border-transparent px-2 py-1 type-label whitespace-nowrap text-foreground/60 transition-[color,background-color,box-shadow] hover:text-foreground has-[:checked]:bg-background has-[:checked]:text-foreground has-[:checked]:shadow-floating has-[:focus-visible]:border-ring has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
         >
           <input
             type="radio"
@@ -67,7 +66,14 @@ export function SegmentedControl<V extends string>({
             onChange={() => onValueChange(item.value)}
             className="sr-only"
           />
-          {item.label}
+          {item.icon ? (
+            <>
+              <item.icon aria-hidden="true" className="md:hidden" />
+              <span className="max-md:sr-only">{item.label}</span>
+            </>
+          ) : (
+            item.label
+          )}
         </label>
       ))}
     </fieldset>

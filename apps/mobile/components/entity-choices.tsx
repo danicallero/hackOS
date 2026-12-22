@@ -10,24 +10,15 @@ import { haptic } from "@/lib/haptics";
 import { byRelevance } from "@/lib/search-rank";
 import { colors, space, type } from "@/theme";
 
-/**
- * Anything a picker can choose: an account, a company, a name typed by hand, or a plain catalogue
- * entry (topic, challenge) that has no picture.
- */
 export interface PickerEntity {
-  /** Stable and unique across kinds, e.g. `user:7`, `company:3`, `topic:12`. */
   key: string;
   kind: "person" | "company" | "text" | "plain";
   name: string;
-  /** Second line: an email, or "Not in hackOS" for a typed name. */
   detail?: string | null;
   userId?: number;
   photoUrl?: string | null;
-  /** A company's artwork for dark grounds. */
   logoNegativeUrl?: string | null;
-  /** Heading it is listed under. */
   section?: string;
-  /** Chosen for good: it cannot be undone here. */
   locked?: boolean;
 }
 
@@ -49,7 +40,6 @@ export function EntityAvatar({ entity }: { entity: PickerEntity }) {
 const separatorInset = (entity: PickerEntity) =>
   entity.kind === "plain" ? undefined : space.lg + AVATAR + space.md;
 
-/** The answer still on its way, in the shape of the row that will replace it. */
 function SkeletonChoice({ pictured }: { pictured: boolean }) {
   const rowHeight = Math.round((pictured ? 60 : 50) * useWindowDimensions().fontScale);
   return (
@@ -82,11 +72,7 @@ function SkeletonChoice({ pictured }: { pictured: boolean }) {
   );
 }
 
-/**
- * H48, H61, H64, H65, H21: the list inside every picker sheet. A checkmark marks what is chosen and
- * the tapped row spins while its change is applied. Searching groups everything chosen above the
- * other matches (closest names first) and "Add"; chosen entries never drop out of the list.
- */
+/** H48, H61, H64, H65, H21. Chosen entries never drop out of the list. */
 export function EntityChoices({
   query,
   options,
@@ -104,25 +90,18 @@ export function EntityChoices({
   empty,
 }: {
   query: string;
-  /** The catalogue, or the server's answer to `query`. */
   options: PickerEntity[];
   selected: PickerEntity[];
   onToggle: (entity: PickerEntity, chosen: boolean) => unknown;
-  /** `options` already answers the query. */
   serverFiltered?: boolean;
   loading?: boolean;
-  /** The caller is showing an error, so an empty list means nothing. */
   failed?: boolean;
-  /** Rows carry avatars or logos. */
   pictured?: boolean;
   disabled?: boolean;
-  /** No more can be chosen. */
   full?: boolean;
-  /** A choice that stands apart from the list: "None", "All", "Other". */
   exclusive?: { label: string; selected: boolean; onPress: () => void };
   add?: { title: string; detail?: string; onPress: () => void };
   footer?: string;
-  /** Shown instead of the default when there is nothing to list. */
   empty?: ReactNode;
 }) {
   const needle = query.trim();
@@ -171,7 +150,6 @@ export function EntityChoices({
     return () => reportExtent(NO_EXTENT);
   }, [lead, results, reportExtent]);
 
-  // Headings belong to browsing: a search is one list.
   const sections = needle
     ? [{ title: undefined, rows }]
     : [...new Set([...selected, ...options].map((entity) => entity.section))].map((title) => ({

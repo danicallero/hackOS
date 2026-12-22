@@ -1,22 +1,22 @@
 import "./env.js";
 import sharp from "sharp";
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { deleteObject } from "../../src/lib/storage.js";
-import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
+import { asUser, createUser, useTestApp } from "../helpers.js";
 import { admitParticipant, setHackingWindow } from "./fixtures.js";
 
-/** H16 photo-list fields and H19 invites addressed to diary contacts. */
+/** H16, H19 */
 
+const getApp = useTestApp();
 let app: App;
 let owner: number;
 let keySeq = 0;
 const PDF = Buffer.from("%PDF-1.7\n% test\n%%EOF\n");
 
 beforeEach(async () => {
-  await truncateAll();
-  app ??= await buildTestApp();
+  app = await getApp();
   owner = await createUser();
   await admitParticipant(owner);
   await setHackingWindow(true);
@@ -32,14 +32,6 @@ afterEach(async () => {
     await deleteObject(object_key);
     if (thumbnail_key) await deleteObject(thumbnail_key);
   }
-});
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function create() {

@@ -15,13 +15,10 @@ import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, CHROME_MIN_FONT_SCALE } from "@/theme/dynamic-type";
 import { type } from "@/theme/tokens";
 
-/** A private API file to show: its route, the name it is saved and shared as, and its type. */
 export interface PrivateFile {
-  /** Root-relative API route. */
   path: string;
   fileName: string;
   mimeType: string;
-  /** The viewer's title. */
   title: string;
 }
 
@@ -34,16 +31,11 @@ type ViewerState =
 const HEADER_HEIGHT = 76;
 const PAGE_GAP = 12;
 
-/** A cache file name that keeps the extension Quick Look and Share rely on. */
 function safeFileName(name: string) {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_") || "file";
 }
 
-/**
- * Downloads a private file with the session into its own cache directory, so
- * Quick Look and Share see the real file name. A route answering 404/403
- * means the file is gone or no longer visible.
- */
+/** Its own cache directory, so Quick Look and Share see the real file name. */
 async function downloadPrivateFile(file: PrivateFile): Promise<ViewerState> {
   const url = apiAssetUrl(file.path);
   const headers = { Cookie: getCurrentSessionCookie(), ...editionHeaders() };
@@ -72,19 +64,12 @@ function deleteDirectory(uri: string | undefined) {
   try {
     const directory = new Directory(uri);
     if (directory.exists) directory.delete();
-  } catch {
-    // The system clears the cache eventually.
+  } catch (error) {
+    console.warn("Could not delete rendered pages", error);
   }
 }
 
-/**
- * Opens private API files (#935, H16). The caller's button shows `pending`
- * while the file downloads with the session; then a PDF opens straight in
- * Quick Look on iOS, or as pages rendered by the system PdfRenderer in the
- * viewer sheet on Android. Photos fill the sheet with pinch zoom, anything
- * else (or a PDF no viewer can show) offers Share, and a failure opens the
- * sheet with the reason. The app bundles no PDF engine.
- */
+/** #935, H16. The app bundles no PDF engine. */
 export function usePrivateFile({
   errorMessage,
   missingTitle,

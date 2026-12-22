@@ -1,14 +1,8 @@
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 
-/**
- * H46: internal winner ranking. Open-ended placements — `rank` is a free
- * integer chosen by the sponsor/admin (1st, 2nd, 3rd, a "special prize" at
- * rank 4, etc.), not a fixed top-3. Stays private until publication
- * (H60); until then access is gated by the same `assertCanEditChallenge` check used
- * for editing the challenge itself (admin, or the owning sponsor rep).
- */
+/** H46, H60: private until publication. */
 
 export interface ChallengeWinner {
   rank: number;
@@ -37,11 +31,8 @@ export async function getChallengeWinners(challengeId: number): Promise<Challeng
 }
 
 /**
- * Sets `rank` to `repoId` as an atomic replace: any prior occupant of that
- * rank is cleared (not bumped to another rank — re-ranking is an explicit
- * choice, never automatic), and if `repoId` already held a different rank on
- * this challenge, that old rank is cleared too so a repo never holds two
- * placements at once.
+ * Re-ranking is an explicit choice: occupants are cleared, never bumped, and a repo never holds two
+ * placements.
  */
 export async function setChallengeWinner(
   actorId: number,

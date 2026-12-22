@@ -5,32 +5,31 @@ import {
 import { expect, test } from "./fixtures";
 import { setupJudging } from "./judging-helpers";
 
-// H36: exercise score-only saves, text blur, lease conflicts and retry in the real UI.
+// H36
 test("saves judging edits and displays save failures once", async ({ page }) => {
   const judging = await setupJudging(page);
   const { patches } = judging;
-  // View project is a standing option in the desk's menu.
   const toggleViewProject = async () => {
     await page.locator(judgingAnchorSelector(JUDGING_ANCHORS.viewProject)).click();
-    await page.getByRole("menuitemcheckbox", { name: "View project", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show project details", exact: true }).click();
     await expect(page.getByRole("menu")).toHaveCount(0);
   };
   await page.goto("/judging");
-  // Links share one row and the totals show during the hacking window.
   await expect(page.getByRole("link", { name: "GitHub", exact: true })).toHaveCount(1);
   await expect(page.getByRole("link", { name: "Pitch deck", exact: true })).toHaveCount(1);
-  // A YouTube video is embedded in the details, so it is never a link.
+  // A YouTube video is embedded, so it is never a link.
   await expect(page.getByRole("link", { name: "Demo video", exact: true })).toHaveCount(0);
   await expect(page.getByText("42", { exact: true })).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-view.png", fullPage: true });
-  // The card never shows project information; View project does.
-  await expect(page.getByText("TypeScript, PostgreSQL", { exact: true })).toBeHidden();
+  await expect(page.getByRole("listitem").filter({ hasText: /^TypeScript$/ })).toBeHidden();
   await expect(page.getByText("A project with real-time collaboration.")).toBeHidden();
   await toggleViewProject();
-  await expect(page.getByText("TypeScript, PostgreSQL", { exact: true })).toBeVisible();
+  for (const technology of ["TypeScript", "PostgreSQL"])
+    await expect(
+      page.getByRole("listitem").filter({ hasText: new RegExp(`^${technology}$`) }),
+    ).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-project-details.png", fullPage: true });
   await toggleViewProject();
-  // No score is assumed: the required criterion starts unanswered.
   const submit = page.getByRole("button", { name: "Submit review", exact: true });
   await expect(page.getByText("1 required field unanswered", { exact: false })).toBeVisible();
   await expect(submit).toBeDisabled();
@@ -61,7 +60,7 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await expect.poll(() => judging.review.scores.score).toBe(7);
   await page.screenshot({ path: "artifacts/judging-save-recovered.png", fullPage: true });
   await submit.click();
-  // The team is inside but has not started, so submitting asks first (H36).
+  // H36: the team is inside but has not started.
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Submit review", exact: true })

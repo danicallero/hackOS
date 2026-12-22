@@ -19,11 +19,7 @@ import type { ProjectFile, StateTone } from "@/lib/projects";
 import { pickProjectFace } from "@/lib/projects";
 import { colors, MIN_TARGET, radius, space, type } from "@/theme";
 
-/**
- * Inset-grouped list row in the Settings/Mail mould: title, optional
- * secondary lines beneath it, a trailing value and a disclosure chevron.
- * Heights grow with Dynamic Type; nothing here has a fixed height.
- */
+/** Heights grow with Dynamic Type. */
 export function NavRow({
   title,
   lines = [],
@@ -40,13 +36,11 @@ export function NavRow({
   lines?: string[];
   value?: string;
   icon?: SymbolViewProps["name"];
-  /** A custom mark in place of the symbol (a network glyph). */
   leading?: ReactNode;
   onPress: () => void;
   accessibilityLabel?: string;
   chevron?: boolean;
   disabled?: boolean;
-  /** A destructive command row (Delete Event in Calendar): red title, no chevron. */
   destructive?: boolean;
 }) {
   const ink = useInk();
@@ -118,7 +112,6 @@ export function NavRow({
   );
 }
 
-/** A form row: small caption above a borderless native input, as in Reminders or Contacts. */
 export function FieldRow({
   label,
   required,
@@ -158,7 +151,6 @@ export function FieldRow({
   );
 }
 
-/** Trailing text button inside a row (Reminders "Add", Mail "Send"). */
 export function RowButton({
   label,
   onPress,
@@ -185,10 +177,7 @@ export function RowButton({
   );
 }
 
-/**
- * Liquid Glass capsule button. `prominent` tints the glass with the accent for
- * the one primary action on a screen; the rest stay neutral glass.
- */
+/** `prominent` is for the screen's one primary action. */
 export function GlassButton({
   label,
   onPress,
@@ -248,7 +237,6 @@ export function GlassButton({
   );
 }
 
-/** Round header button of the sheets (close, confirm, add), as in Photos. */
 export function CircleButton({
   icon,
   label,
@@ -262,9 +250,7 @@ export function CircleButton({
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** The confirm button turns accent blue once it can act, as in Photos. */
   prominent?: boolean;
-  /** A quiet filled circle (the add button). */
   filled?: boolean;
   size?: number;
 }) {
@@ -307,7 +293,6 @@ export function CircleButton({
   );
 }
 
-/** Cards and tiles on a tinted project page let its colour through. */
 export const WASH_INK: Ink = {
   ...PAGE_INK,
   secondaryLabel: colors.label,
@@ -315,22 +300,17 @@ export const WASH_INK: Ink = {
   row: washSurface ?? colors.surface,
 };
 
-/** The first photo of a project: its colours tint the page of an opened detail or sheet. */
 export function firstPhotoUri(files?: ProjectFile[]) {
   const first = files?.find((file) => file.mimeType.startsWith("image/"));
   return first ? (first.thumbnailUrl ?? first.url) : null;
 }
 
-/**
- * Without a photo the page takes the toned mesh of the activity categories, dimmed so text keeps
- * its contrast: green once submitted, blue otherwise. `test/ui/project-contrast.test.ts` holds it.
- */
+/** `test/ui/project-contrast.test.ts` holds its text contrast. */
 export function projectMeshType(tone: StateTone | undefined) {
   return tone === "success" ? "games" : "talk";
 }
 export const PROJECT_MESH_STRENGTH = 0.75;
 
-/** The page wash of an opened project screen or sheet. */
 export function ProjectBackdrop({ uri = null, tone }: { uri?: string | null; tone?: StateTone }) {
   const dark = useColorScheme() === "dark";
   return (
@@ -346,7 +326,6 @@ export function ProjectBackdrop({ uri = null, tone }: { uri?: string | null; ton
   );
 }
 
-/** The mesh at the top of a project without a photo, running under the status bar. */
 export function ProjectMeshHero({ tone }: { tone?: StateTone }) {
   const dark = useColorScheme() === "dark";
   return (
@@ -380,7 +359,7 @@ function toneColor(tone: StateTone) {
   }
 }
 
-/** The text twin of `toneColor`: darker in light mode so a state label stays readable on the page. */
+/** Darker than `toneColor` in light mode so the label stays readable. */
 function toneTextColor(tone: StateTone) {
   switch (tone) {
     case "success":
@@ -404,10 +383,6 @@ export const TONE_SURFACE: Record<StateTone, { background: ColorValue; ink: Colo
   destructive: { background: colors.destructiveSurface, ink: colors.onDestructiveSurface },
 };
 
-/**
- * A state as a coloured dot beside normal-contrast text, so adjacent states stay distinguishable.
- * `capsule` tints the whole label for a state of the thing itself (draft, submitted, winner).
- */
 export function StateMark({
   label,
   tone,
@@ -419,7 +394,6 @@ export function StateMark({
   tone: StateTone;
   size?: "footnote" | "subhead";
   capsule?: boolean;
-  /** A state that asks something of the reader now: primary ink, semibold. */
   strong?: boolean;
 }) {
   if (capsule) {
@@ -473,11 +447,7 @@ export function StateMark({
   );
 }
 
-/**
- * A quiet, locked state beside the status line: a translucent capsule with a hairline and muted
- * secondary ink, so it belongs to the page's wash instead of sitting on it. Android has no
- * translucency over the wash, so it takes the opaque surface.
- */
+/** Android has no translucency over the wash, so it takes the opaque surface. */
 export function LockedMark({ label, showLock = true }: { label: string; showLock?: boolean }) {
   return (
     <View
@@ -510,7 +480,6 @@ export function LockedMark({ label, showLock = true }: { label: string; showLock
   );
 }
 
-/** "Primary / secondary": the group's name, then what qualifies it in grey. */
 export function GroupHeader({ primary, secondary }: { primary: string; secondary?: string }) {
   const ink = useInk();
   return (
@@ -523,7 +492,6 @@ export function GroupHeader({ primary, secondary }: { primary: string; secondary
   );
 }
 
-/** A titled stretch of a project page: secondary title, a hairline, plain rows, no card. */
 export function OpenSection({
   title,
   footer,
@@ -549,7 +517,6 @@ export function OpenSection({
   );
 }
 
-/** One of the equal actions under a page's title: icon above label; the primary one is solid. */
 export function ActionTile({
   icon,
   leading,
@@ -561,7 +528,6 @@ export function ActionTile({
   onPress,
 }: {
   icon: SymbolViewProps["name"];
-  /** A custom mark in place of the symbol (a network glyph). */
   leading?: ReactNode;
   label: string;
   accessibilityLabel?: string;
@@ -610,10 +576,8 @@ export function ActionTiles({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: "row", gap: space.sm }}>{children}</View>;
 }
 
-/** Side of the tile that leads a project row. */
 export const PROJECT_TILE = 72;
 
-/** A picture with its state as a small capsule centred on its bottom edge. */
 export function Badged({
   badge,
   size,
@@ -648,10 +612,7 @@ export function Badged({
 const THUMB_BADGE_DROP = 16;
 const BADGE_RING = 3;
 
-/**
- * A state on a picture's edge: a soft tint over an opaque ground, state-coloured semibold text,
- * and a ring in the page colour that cuts it out of the picture. Labels are one short word.
- */
+/** Labels are one short word. */
 export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) {
   const surface = TONE_SURFACE[tone];
   return (
@@ -683,10 +644,7 @@ export function ThumbBadge({ label, tone }: { label: string; tone: StateTone }) 
   );
 }
 
-/**
- * The project's face as a rounded square: its own image, else its first sponsor's logo, else a
- * name-seeded mesh (`pickProjectFace`). Fixed here so every list shows the same one.
- */
+/** Fixed by `pickProjectFace` so every list shows the same face. */
 export function ProjectThumb({
   name,
   challengeTitle,
@@ -698,7 +656,6 @@ export function ProjectThumb({
   name: string;
   challengeTitle?: string;
   files?: ProjectFile[];
-  /** The company of the project's first challenge. */
   sponsor?: { logoUrl: string | null; logoNegativeUrl?: string | null } | null;
   size?: number;
   badge?: { label: string; tone: StateTone };
@@ -734,13 +691,11 @@ export function ProjectThumb({
 export interface MetaSegment {
   icon: SymbolViewProps["name"];
   text: string;
-  /** Colours the symbol and text; a segment without one is quiet secondary text. */
   tone?: StateTone;
-  /** Gives up its width first when the line is too long. */
+  /** Gives up its width first. */
   shrinks?: boolean;
 }
 
-/** One meta line of symbol-led segments; the shrinking one truncates, the rest keep their text. */
 function MetaSegments({ segments }: { segments: MetaSegment[] }) {
   const ink = useInk();
   return (
@@ -779,7 +734,6 @@ function MetaSegments({ segments }: { segments: MetaSegment[] }) {
   );
 }
 
-/** One quiet line: an outline symbol and secondary text, cut with an ellipsis rather than wrapped. */
 function QuietLine({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
   const ink = useInk();
   return (
@@ -796,7 +750,6 @@ function QuietLine({ icon, text }: { icon: SymbolViewProps["name"]; text: string
   );
 }
 
-/** Several symbol-led entries on one line; the last ones give way first, each ending in an ellipsis. */
 function QuietEntries({ entries }: { entries: { icon: SymbolViewProps["name"]; text: string }[] }) {
   const ink = useInk();
   return (
@@ -831,10 +784,6 @@ function QuietEntries({ entries }: { entries: { icon: SymbolViewProps["name"]; t
   );
 }
 
-/**
- * A project in a list: a leading picture, its name, then quiet lines for its challenges and its
- * queue state, top-aligned with the picture.
- */
 export function ProjectRow({
   name,
   leading,
@@ -846,12 +795,10 @@ export function ProjectRow({
 }: {
   name: string;
   leading?: ReactNode;
-  /** Every challenge name, comma-separated; a trophy line under the name. */
   subtitle?: string;
   meta?: MetaSegment[];
-  /** One symbol-led entry per queue, comma-separated on a single line. */
   status?: { icon: SymbolViewProps["name"]; text: string }[];
-  /** A name written by a person (a help request) may run to two lines instead of one. */
+  /** A name written by a person may run to two lines. */
   titleLines?: number;
   onPress: () => void;
 }) {
@@ -891,7 +838,7 @@ export function ProjectRow({
   );
 }
 
-/** Placeholder rows with a project row's geometry (thumb and three lines), so loading never shifts the list. */
+/** Same geometry as a project row, so loading never shifts the list. */
 export function ProjectRowsSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <SkeletonGroup testID="project-rows-skeleton">
@@ -929,7 +876,6 @@ export function ProjectRowsSkeleton({ rows = 4 }: { rows?: number }) {
   );
 }
 
-/** Overlapped member avatars with a "+N" and a one-line names caption. */
 export function TeamStack({
   members,
 }: {

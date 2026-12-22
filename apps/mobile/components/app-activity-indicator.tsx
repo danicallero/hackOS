@@ -13,11 +13,7 @@ import { colors } from "@/theme";
 const SPOKES = 12;
 const SIZES = { small: 20, large: 37 } as const;
 
-/**
- * The app's one spinner. iOS keeps UIActivityIndicatorView; Android draws the
- * same 12-spoke fading wheel instead of Material's circular arc (H55, H59).
- * Drop-in for react-native's ActivityIndicator (`color`, `size`, `animating`).
- */
+/** H55, H59: Android would otherwise draw Material's circular arc. */
 export function AppActivityIndicator({
   animating = true,
   color,

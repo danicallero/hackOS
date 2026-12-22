@@ -41,7 +41,7 @@ vi.mock("@/hooks/use-food-intolerances", () => ({
 vi.mock("@/hooks/use-own-helper-profile", () => ({
   useOwnHelperProfile: () => ({ data: null }),
 }));
-vi.mock("@/app/(app)/help-desk/availability-editor", () => ({ AvailabilityEditor: () => null }));
+vi.mock("@/components/help-desk/availability-editor", () => ({ AvailabilityEditor: () => null }));
 vi.mock("@/components/onboarding/social-sharing", () => ({ SocialSharing: () => null }));
 vi.mock("@/components/profile/public-profile-card", () => ({ PublicProfileCard: () => null }));
 vi.mock("@/components/common/multi-select", () => ({ MultiSelect: () => null }));
