@@ -2,8 +2,8 @@ import { EVENTS } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { broadcastQueueEventWithMarker } from "./broadcast.js";
 import { challengePanels, mergeJudgingPanels } from "./criteria-merge.js";
 import {

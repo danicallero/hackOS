@@ -11,7 +11,6 @@ import {
   requireCapability,
 } from "../../lib/capabilities.js";
 import { sendCsv, toCsv } from "../../lib/csv.js";
-import { BadRequestError, ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
@@ -19,6 +18,7 @@ import { readUpload, UPLOAD_MAX_BYTES } from "../../lib/profile-files.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { putObject } from "../../lib/storage.js";
+import { BadRequestError, ForbiddenError, UnauthorizedError } from "../../runtime/errors.js";
 import { serveLegacyAudiences } from "../logistics/legacy-audiences.js";
 import { callerScheduleAudiences } from "../logistics/schedule.js";
 import {
@@ -26,7 +26,7 @@ import {
   requireEnterpriseAccess,
   requireEnterpriseJudgeManager,
   requireSponsorPortalAccess,
-} from "./access.js";
+} from "../sponsor-access/access.js";
 import {
   addJudgeBody,
   addMemberBody,

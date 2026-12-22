@@ -299,7 +299,7 @@ Error text comes from `apiErrorCopy` (`lib/api-error-reason.ts`), never from
   VoiceOver/TalkBack whose label states its exact values; a share bar is hidden because its row
   already says the numbers. Headline numbers come before any chart.
 - **The web onboarding takes that composition and keeps the web's look**
-  (`components/onboarding/journey/`, `styles/journey.css`): one question per
+  (`components/journey/`, `styles/journey.css`): one question per
   screen, the large drifting symbol, progress segments and the docked actions come
   from mobile; canvas, cards, fields and buttons are the web's own in both themes.
   It speaks for the event, so its header carries the edition lockup
@@ -386,7 +386,7 @@ In the mobile editor, top to bottom:
 
 | Field | Decision |
 | --- | --- |
-| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and offers to translate only the empty ones. |
+| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and opens the translation review sheet; after an edit, a sparkle button beside it does too. |
 | Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
 | Location, description | One card. The description row previews plain text and opens a full-screen Markdown editor. |
 | Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |

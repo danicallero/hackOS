@@ -151,7 +151,7 @@ function assertValidDetachedSignature(manifest: Buffer, signature: Buffer) {
 
 describe("H28 Apple Wallet PassKit", () => {
   it("issues a ticket pkpass signed with a real, verifiable signature", async () => {
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const uid = await createUser({ name: "Wallet" });
     await issueTicket(uid, "ticket-wallet-1");
 
@@ -362,7 +362,7 @@ describe("H28 Apple Wallet PassKit", () => {
 
   it("pushes every Apple pass when event config actually changes, but not on a no-op save (H28, H45/H47)", async () => {
     const { pool } = await import("../../src/db/pool.js");
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const uid = await createUser();
     await issueTicket(uid, "ticket-wallet-refresh");
     await app.inject({
@@ -412,7 +412,7 @@ describe("H28 Apple Wallet PassKit", () => {
     expect(afterChange.rows[0].update_tag).not.toBe(before.rows[0].update_tag);
 
     // The queue job does not run in this process.
-    const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
     await processWalletSync({ data: { passIds: [passId] } } as never);
     expect(pushState.lastRequest).toEqual({
       path: "/3/device/push-refresh",
@@ -422,7 +422,7 @@ describe("H28 Apple Wallet PassKit", () => {
   });
 
   it("registers and lists changed serials for an Apple device", async () => {
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const uid = await createUser();
     await issueTicket(uid, "ticket-wallet-2");
     await app.inject({
@@ -499,7 +499,7 @@ describe("H28 Apple Wallet PassKit", () => {
   });
 
   it("accepts tokenless polling only for registered device identifiers (H28)", async () => {
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const { pool } = await import("../../src/db/pool.js");
     const owner = await createUser();
     const other = await createUser();
@@ -553,7 +553,7 @@ describe("H28 Apple Wallet PassKit", () => {
     0, 60_000,
   ])("reports an event-config bump with %i ms clock skew (H28 / #896)", async (clockSkew) => {
     // Mixed second and millisecond tags compared as text once answered 204 for changed passes.
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const { pool } = await import("../../src/db/pool.js");
     const uid = await createUser();
     await issueTicket(uid, "ticket-wallet-poll");
@@ -637,7 +637,7 @@ describe("H28 Apple Wallet PassKit", () => {
 
     // Bumps must advance even while the clock trails the tags.
     const { bumpAllAppleWalletUpdateTags } = await import(
-      "../../src/modules/logistics/wallet-passes.js"
+      "../../src/modules/wallet/wallet-passes.js"
     );
     await Promise.all([bumpAllAppleWalletUpdateTags(), bumpAllAppleWalletUpdateTags()]);
     const again = await app.inject({
@@ -652,7 +652,7 @@ describe("H28 Apple Wallet PassKit", () => {
   });
 
   it("serves Last-Modified and answers 304 until the pass actually changes (H28)", async () => {
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const { pool } = await import("../../src/db/pool.js");
     const uid = await createUser();
     await issueTicket(uid, "ticket-wallet-304");
@@ -696,7 +696,7 @@ describe("H28 Apple Wallet PassKit", () => {
   });
 
   it("stops refreshing a badge pass once its holder loses the badge (H28)", async () => {
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const { pool } = await import("../../src/db/pool.js");
     const uid = await createUser();
     const { grantAttendeeRole } = await import("../helpers.js");
@@ -780,7 +780,7 @@ describe("H28 Apple Wallet PassKit", () => {
 
     // H28, #896
     const { bumpAllAppleWalletUpdateTags } = await import(
-      "../../src/modules/logistics/wallet-passes.js"
+      "../../src/modules/wallet/wallet-passes.js"
     );
     expect(await bumpAllAppleWalletUpdateTags()).toHaveLength(2);
     const bumped = await pool.query(`SELECT update_tag FROM wallet_passes WHERE user_id = $1`, [
@@ -817,7 +817,7 @@ describe("H28 Google Wallet", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
+    const { buildGoogleSaveUrl } = await import("../../src/modules/wallet/google-wallet.js");
     await buildGoogleSaveUrl(uid, "ticket");
 
     expect(classPatchAttempts).toBe(2);
@@ -878,10 +878,8 @@ describe("H28 Google Wallet", () => {
   });
 
   it("writes a generic badge object with custom artwork, a fallback card title and merged options", async () => {
-    const { refreshGooglePassObject } = await import(
-      "../../src/modules/logistics/google-wallet.js"
-    );
-    const { readWalletSettings } = await import("../../src/modules/logistics/wallet-settings.js");
+    const { refreshGooglePassObject } = await import("../../src/modules/wallet/google-wallet.js");
+    const { readWalletSettings } = await import("../../src/modules/wallet/wallet-settings.js");
     const settings = await readWalletSettings();
     const image = (url: string) => ({ id: "art", url, variants: {} });
     await refreshGooglePassObject(
@@ -1037,7 +1035,7 @@ describe("H28 Google Wallet", () => {
       return new Response("{}", { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
     const pass = await pool.query(
       `SELECT id FROM wallet_passes WHERE user_id = $1 AND platform = 'google'`,
       [uid],
@@ -1154,7 +1152,7 @@ describe("H28 Google Wallet", () => {
       return new Response("{}", { status: 200 });
     });
     vi.stubGlobal("fetch", fetchMock);
-    const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
     await processWalletSync({ data: { passIds: [legacy.rows[0].id] } } as never);
     const patchCall = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
     expect(patchCall?.[0]).toBe(
@@ -1223,9 +1221,9 @@ describe("H28 Wallet deployment defaults", () => {
     const manager = await createUserWithCapabilities([CAPABILITIES.WALLET_MANAGE]);
     const holder = await createUser({ name: "Artwork" });
     await issueTicket(holder, "ticket-artwork");
-    const { readWalletArtwork } = await import("../../src/modules/logistics/wallet-settings.js");
+    const { readWalletArtwork } = await import("../../src/modules/wallet/wallet-settings.js");
     const { uploadWalletArtwork } = await import(
-      "../../src/modules/logistics/wallet-settings-update.js"
+      "../../src/modules/wallet/wallet-settings-update.js"
     );
     const image = await sharp({
       create: { width: 375, height: 98, channels: 4, background: "#112233" },
@@ -1298,7 +1296,7 @@ describe("H28 Wallet deployment defaults", () => {
     });
     expect(repeated.json().id).toBe(queued.json().id);
     const { processWalletOperations } = await import(
-      "../../src/modules/logistics/wallet-operations.js"
+      "../../src/modules/wallet/wallet-operations.js"
     );
     await processWalletOperations();
     const status = await app.inject({
@@ -1342,7 +1340,7 @@ describe("H28 badge rotation syncs both platforms", () => {
     );
     const serial = rows[0].serial_number;
     const auth = { authorization: `ApplePass ${rows[0].authentication_token}` };
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     const registrations = `/api/wallet/apple/v1/devices/device-void/registrations/${PASS_TYPE_IDENTIFIER}`;
     await app.inject({
       method: "POST",
@@ -1390,7 +1388,7 @@ describe("H28 badge rotation syncs both platforms", () => {
         : new Response("{}", { status: 200 }),
     );
     vi.stubGlobal("fetch", fetchMock);
-    const { expireGoogleObject } = await import("../../src/modules/logistics/google-wallet.js");
+    const { expireGoogleObject } = await import("../../src/modules/wallet/google-wallet.js");
     await expireGoogleObject("test-issuer.timeout");
     const patch = fetchMock.mock.calls.find(([, init]) => init?.method === "PATCH");
     expect(patch?.[1]?.signal).toBeInstanceOf(AbortSignal);
@@ -1434,10 +1432,10 @@ describe("H28 badge rotation syncs both platforms", () => {
     expect(rotate.statusCode).toBe(200);
 
     // The queue job does not run in this process.
-    const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
     await processWalletSync({ data: { passIds: [applePassId, googlePassId] } } as never);
 
-    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { PASS_TYPE_IDENTIFIER } = await import("../../src/modules/wallet/wallet-passes.js");
     expect(pushState.lastRequest).toEqual({
       path: "/3/device/push-sync",
       topic: PASS_TYPE_IDENTIFIER,
@@ -1456,7 +1454,7 @@ describe("H28 badge rotation syncs both platforms", () => {
     await assignBadge(uid, "BADGE-PROVIDER-FAIL");
     const appleId = await createBadgePass(uid, "apple");
     await issueTicket(uid, "ticket-provider-fail");
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
+    const { buildGoogleSaveUrl } = await import("../../src/modules/wallet/google-wallet.js");
     await buildGoogleSaveUrl(uid, "ticket");
     const { pool } = await import("../../src/db/pool.js");
     const google = await pool.query(
@@ -1477,7 +1475,7 @@ describe("H28 badge rotation syncs both platforms", () => {
           : new Response("unavailable", { status: 503 }),
       ),
     );
-    const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
     await expect(
       processWalletSync({ data: { passIds: [appleId, google.rows[0].id], action: "refresh" } }),
     ).rejects.toThrow(/Wallet sync failed|503/);
@@ -1494,9 +1492,8 @@ describe("H28 badge rotation syncs both platforms", () => {
       [passId],
     );
     pushState.failToken = "failed-push";
-    const { enqueueWalletSync, processWalletSync } = await import(
-      "../../src/modules/logistics/wallet-sync.js"
-    );
+    const { enqueueWalletSync } = await import("../../src/modules/wallet/wallet-sync-queue.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
     await expect(processWalletSync({ data: { passIds: [passId] } })).rejects.toThrow("500");
     expect(pushState.requests).toEqual(
       expect.arrayContaining(["/3/device/failed-push", "/3/device/healthy-push"]),
@@ -1527,7 +1524,7 @@ describe("H28 badge rotation syncs both platforms", () => {
     );
 
     pushState.status = 410;
-    const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
     await processWalletSync({ data: { passIds: [passId] } } as never);
 
     const devices = await pool.query(`SELECT 1 FROM wallet_pass_devices WHERE pass_id = $1`, [
@@ -1548,7 +1545,7 @@ describe("H28 badge rotation syncs both platforms", () => {
     );
 
     pushState.requestError = new Error("getaddrinfo EAI_AGAIN api.push.apple.com");
-    const { processWalletSync } = await import("../../src/modules/logistics/wallet-sync.js");
+    const { processWalletSync } = await import("../../src/modules/wallet/wallet-sync.js");
 
     await expect(processWalletSync({ data: { passIds: [passId] } } as never)).rejects.toThrow(
       "EAI_AGAIN",

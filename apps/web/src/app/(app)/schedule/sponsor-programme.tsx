@@ -11,7 +11,7 @@ import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
-import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
+import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
@@ -21,12 +21,13 @@ import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { type SponsorProgrammeData, type SponsorSlot, sponsorSlotsApi } from "@/lib/sponsor-slots";
+import type { SponsorTalk } from "@/lib/sponsor-talks";
 import { toast } from "@/lib/toast";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { useScheduleInstructions } from "./schedule-instructions";
 import { SlotAssignment, takeawayLabel, useSlotAssignment } from "./schedule-sponsorship-section";
 import { type HourLook, hourRange, SponsorHours } from "./sponsor-hours";
-import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
+import { SponsorTalks } from "./sponsor-talks";
 
 export function programmeTalks({ slots, activities }: SponsorProgrammeData): SponsorTalk[] {
   return [

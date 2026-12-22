@@ -3,10 +3,10 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { I18nText } from "@hackos/shared/questions";
 import { TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUser } from "../../lib/active-broadcast.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureEnterpriseScope,
   assertFixtureEnterpriseScopes,
@@ -14,15 +14,17 @@ import {
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
-import { lockRoleGraph } from "../identity/role-authority.js";
-import { applyRoleGrantRule } from "../identity/role-grants.js";
-import { broadcastForActiveUser } from "../logistics/active-broadcast.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
+import { lockRoleGraph } from "../access/role-authority.js";
+import { applyRoleGrantRule } from "../access/role-grants.js";
 import { type CallerScheduleAudience, listScheduleForAudiences } from "../logistics/schedule.js";
-import { reconcileTicketAccess } from "../logistics/tickets.js";
-import { enqueueWalletSync } from "../logistics/wallet-sync.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
+import { enqueueWalletSync } from "../wallet/wallet-sync-queue.js";
 import type {
   CreateEnterpriseBody,
   EnterpriseKind,
@@ -47,22 +49,6 @@ const COLUMN_FOR: Record<string, string> = {
   availableFrom: "available_from",
   representativeLimit: "representative_limit",
 };
-
-// Enterprises have no fixture marker of their own; it is inherited from sponsor users or authored
-// challenges. List and public queries share this boundary so a global operator cannot discover a
-// fixture.
-export const ENTERPRISE_HAS_SYNTHETIC = `(
-  EXISTS (
-    SELECT 1 FROM sponsors marker_sponsor
-    JOIN users marker_user ON marker_user.id = marker_sponsor.user_id
-    WHERE marker_sponsor.enterprise_id = e.id AND marker_user.is_test_account = true
-  )
-  OR EXISTS (
-    SELECT 1 FROM sponsors marker_author
-    JOIN challenges marker_challenge ON marker_challenge.author = marker_author.id
-    WHERE marker_author.enterprise_id = e.id AND marker_challenge.is_test_account = true
-  )
-)`;
 
 export const ENTERPRISE_HAS_REAL = `(
   EXISTS (
@@ -893,3 +879,76 @@ export async function updateSponsorFaq(
     return { items: rows[0].items };
   });
 }
+
+export const enterpriseTexts: LocalizedContentSource = {
+  type: "enterprise",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT e.id, e.name, e.description_i18n FROM enterprises e
+        WHERE e.event_key = current_edition() AND e.description_i18n IS NOT NULL
+          AND NOT ${ENTERPRISE_HAS_SYNTHETIC}
+        ORDER BY e.name, e.id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      label: row.name,
+      content: { description: row.description_i18n },
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT description_i18n FROM enterprises
+          WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Enterprise not found", { id });
+      const next = change({ description: rows[0].description_i18n });
+      const { description, descriptionI18n } = withDescriptionMirror({
+        descriptionI18n: next.description,
+      } as { description?: string | null; descriptionI18n: I18nText });
+      await client.query(
+        `UPDATE enterprises SET description = $2, description_i18n = $3 WHERE id = $1`,
+        [id, description, descriptionI18n],
+      );
+      await audit(client, {
+        actorId,
+        entityType: "enterprise",
+        entityId: id,
+        action: "updated",
+        after: { fields: ["descriptionI18n"] },
+      });
+    });
+  },
+};
+
+export const sponsorFaqTexts: LocalizedContentSource = {
+  type: "sponsor_faq",
+  currentEditionOnly: true,
+  async list(db) {
+    const { rows } = await db.query(`SELECT items FROM sponsor_faq WHERE id = 1`);
+    return rows.map((row) => ({ id: "1", label: "", content: { items: row.items } }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT items FROM sponsor_faq WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Sponsor FAQ not found");
+      const next = change({ items: rows[0].items });
+      await client.query(`UPDATE sponsor_faq SET items = $2::jsonb WHERE id = $1`, [
+        id,
+        JSON.stringify(next.items),
+      ]);
+      await audit(client, {
+        actorId,
+        entityType: "sponsor_faq",
+        entityId: 1,
+        action: "updated",
+        before: { items: rows[0].items },
+        after: { items: next.items },
+      });
+    });
+  },
+};

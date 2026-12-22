@@ -1,6 +1,7 @@
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { config } from "../../config.js";
 import { type Queryable, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUsers } from "../../lib/active-broadcast.js";
 import { auditMany } from "../../lib/audit.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
@@ -8,8 +9,7 @@ import {
   type AccountRemovalAction,
   removalVenueStates,
   runAccountRemoval,
-} from "../identity/removal.js";
-import { broadcastForActiveUsers } from "./active-broadcast.js";
+} from "../account-removal/removal.js";
 
 /**
  * H24, product override of "the system never closes a session": at event_ends_at open door

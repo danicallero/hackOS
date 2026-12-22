@@ -37,7 +37,6 @@ import { ProfilePhotoViewer } from "@/components/profile-photo-viewer";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { apiImageSource } from "@/lib/directory";
-import { useOcclusionRegion } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { mascotAvatar } from "@/lib/mascot-avatar";
@@ -82,6 +81,7 @@ import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import CameraCapabilities from "@/modules/camera-capabilities";
 import type { DivisionRegion } from "@/modules/fold-region";
 import { colors } from "@/theme/colors";
+import { useOcclusionRegion } from "@/theme/fold-region";
 import { motion, space, zIndex } from "@/theme/tokens";
 
 /** Already read elsewhere, so screen readers skip it. */

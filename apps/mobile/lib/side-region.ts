@@ -1,5 +1,5 @@
 import { createContext, createElement, type ReactNode, useContext } from "react";
-import { isCompactPassportWindow, listDetailLayout } from "@/lib/window-size";
+import { isCompactPassportWindow, listDetailLayout } from "@/theme/window-size";
 
 /**
  * On a foldable iPhone the system moves its bars and indicators to one side:

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTextTranslation } from "@/components/common/translation-review";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,7 @@ export type LocalizedValue = Record<Language, string>;
  */
 export function LocalizedField({
   id,
+  label,
   value,
   onChange,
   multiline = false,
@@ -28,6 +30,8 @@ export function LocalizedField({
   ...props
 }: {
   id?: string;
+  /** Names the text in the translation panel; the visible label stays with the form. */
+  label: string;
   value: LocalizedValue;
   onChange: (value: LocalizedValue) => void;
   multiline?: boolean;
@@ -36,8 +40,12 @@ export function LocalizedField({
   disabled?: boolean;
   invalid?: boolean;
   className?: string;
-} & Pick<React.ComponentProps<"input">, "maxLength" | "required" | "aria-describedby">) {
+} & Pick<
+  React.ComponentProps<"input">,
+  "maxLength" | "required" | "aria-describedby" | "aria-label" | "autoFocus"
+>) {
   const [writing, setWriting] = useState<Language>(initialLanguage);
+  const translation = useTextTranslation({ label, value, onChange });
   const filled = new Set(LANGUAGES.filter((language) => value[language].trim() !== ""));
   const shared = {
     id,
@@ -48,13 +56,13 @@ export function LocalizedField({
     lang: writing,
     ...props,
   };
-  const set = (text: string) => onChange({ ...value, [writing]: text });
+  const set = (text: string) => translation.write(writing, text);
   return (
     <div className={cn("relative w-full", className)}>
       {multiline ? (
-        <Textarea {...shared} onChange={(event) => set(event.target.value)} className="pr-20" />
+        <Textarea {...shared} onChange={(event) => set(event.target.value)} className="pr-28" />
       ) : (
-        <Input {...shared} onChange={(event) => set(event.target.value)} className="pr-20" />
+        <Input {...shared} onChange={(event) => set(event.target.value)} className="pr-28" />
       )}
       <div className={cn("absolute right-1", multiline ? "top-1" : "top-1/2 -translate-y-1/2")}>
         <WritingLanguageMenu
@@ -63,8 +71,10 @@ export function LocalizedField({
           onWriting={setWriting}
           filled={filled}
           disabled={disabled}
+          {...translation.menuProps}
         />
       </div>
+      {translation.panel}
     </div>
   );
 }

@@ -3,8 +3,8 @@ import { useId, useState } from "react";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
+import type { HelpRequest } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import type { HelpRequest } from "../model";
 import { RequestForm } from "./request-form";
 
 /** H64 */

@@ -1,5 +1,5 @@
 import type { Queryable } from "../db/pool.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "./errors.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../runtime/errors.js";
 import { isSyntheticOperator } from "./fixture-subject-scope.js";
 
 type FixtureQueueResource = "challenge" | "repo" | "entry" | "room" | "queueGroup";

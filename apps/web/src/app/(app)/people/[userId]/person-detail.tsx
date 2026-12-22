@@ -18,6 +18,7 @@ import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { SkeletonIdentity, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { AvailabilityTimeline } from "@/components/help-desk/availability-timeline";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { SocialLinks } from "@/components/profile/social-links";
 import { ChallengeRow, useChallengeCatalogue } from "@/components/projects/challenge-row";
@@ -27,12 +28,12 @@ import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { precomputeLogoColor } from "@/lib/company";
 import { DIARY_KEY, fetchDiary, invalidateDiary } from "@/lib/diary";
 import { apiAssetUrl, type DirectoryEntry, personCompanies } from "@/lib/directory";
+import type { HelperDetail } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import { AvailabilityTimeline } from "../../help-desk/availability-timeline";
-import type { HelperDetail } from "../../help-desk/model";
 import {
   ContactNote,
   type DiaryEntry,
@@ -292,7 +293,7 @@ export function PersonProfile({
       <ChallengeRow
         key={challenge.id}
         id={challenge.id}
-        title={published?.title[language] || published?.title.en || challenge.name}
+        title={textForDisplay(published?.title, language) || challenge.name}
         company={published?.enterprise}
         compact={compact}
       />

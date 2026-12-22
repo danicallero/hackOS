@@ -9,7 +9,7 @@ import { colors } from "@/theme/colors";
 export type SymbolViewProps = ExpoSymbolViewProps;
 
 /**
- * On Android/web `expo-symbols` renders nothing for a bare SF Symbol string. The `satisfies`
+ * On Android `expo-symbols` renders nothing for a bare SF Symbol string. The `satisfies`
  * intersection makes a new activity-kind symbol fail to compile until it has an alias.
  */
 const ANDROID_SYMBOL_NAMES = {
@@ -204,7 +204,7 @@ export function SymbolView(props: ExpoSymbolViewProps) {
     <ExpoSymbolView
       type="hierarchical"
       {...props}
-      name={{ android, ios: props.name, web: android } as ExpoSymbolViewProps["name"]}
+      name={{ android, ios: props.name } as ExpoSymbolViewProps["name"]}
     />
   );
   if (!isBadge) {

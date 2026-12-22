@@ -11,9 +11,9 @@ import { PublicationCell } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { type Enterprise, websiteLabel } from "@/lib/enterprises";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
-import { type Enterprise, websiteLabel } from "./shared";
 
 /** The website column leaves below 64 rem, so the rest fits without scrolling. */
 export const ENTERPRISE_TABLE_CLASS = "min-w-[40rem]";

@@ -1,5 +1,5 @@
 import { activityKind, toActivityKind } from "@hackos/shared/activity-kinds";
-import type { SymbolViewProps } from "@/components/symbol";
+import type { SymbolViewProps } from "expo-symbols";
 
 /**
  * Unknown categories (older rows, retired kinds) get `fallback`. The shared package types `symbol`

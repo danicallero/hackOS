@@ -138,12 +138,12 @@ describe("POST /api/schedule/translate (content-scoped)", () => {
   });
 });
 
-describe("creating a schedule item auto-translates (H50 extension)", () => {
-  it("anchors primary_language to the author's own account language and fills the other two", async () => {
+describe("creating a schedule item", () => {
+  it("anchors primary_language to the author's language and translates nothing unreviewed", async () => {
     const adminId = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
     await pool.query(`UPDATE users SET language = 'es' WHERE id = $1`, [adminId]);
     config.GOOGLE_TRANSLATE_API_KEY = "test-key";
-    stubTranslateFetch();
+    const fetchMock = stubTranslateFetch();
 
     const res = await app.inject({
       method: "POST",
@@ -151,7 +151,6 @@ describe("creating a schedule item auto-translates (H50 extension)", () => {
       headers: asUser(adminId),
       payload: {
         title: "Ceremonia de apertura",
-        description: "Bienvenida al hackathon",
         startsAt: new Date(Date.now() + 3_600_000).toISOString(),
         endsAt: new Date(Date.now() + 7_200_000).toISOString(),
         visibility: "hidden",
@@ -159,63 +158,8 @@ describe("creating a schedule item auto-translates (H50 extension)", () => {
       },
     });
     expect(res.statusCode).toBe(201);
-    const body = res.json();
-    expect(body.primaryLanguage).toBe("es");
-    expect(body.titleI18n).toEqual({
-      gl: "Ceremonia de apertura [GL]",
-      en: "Ceremonia de apertura [EN]",
-    });
-    expect(body.descriptionI18n).toEqual({
-      gl: "Bienvenida al hackathon [GL]",
-      en: "Bienvenida al hackathon [EN]",
-    });
-  });
-
-  it("still creates the item and logs when the provider fails", async () => {
-    const adminId = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-    config.GOOGLE_TRANSLATE_API_KEY = "wrong-key";
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => new Response("denied", { status: 403 })),
-    );
-    const log = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const res = await app.inject({
-        method: "POST",
-        url: "/api/schedule",
-        headers: asUser(adminId),
-        payload: {
-          title: "Failing provider",
-          startsAt: new Date(Date.now() + 3_600_000).toISOString(),
-          endsAt: new Date(Date.now() + 7_200_000).toISOString(),
-          visibility: "hidden",
-          audiences: [],
-        },
-      });
-      expect(res.statusCode).toBe(201);
-      expect(log).toHaveBeenCalled();
-    } finally {
-      log.mockRestore();
-    }
-  });
-
-  it("still creates the item when no provider is configured, with blank translations", async () => {
-    const adminId = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
-
-    const res = await app.inject({
-      method: "POST",
-      url: "/api/schedule",
-      headers: asUser(adminId),
-      payload: {
-        title: "Untranslated item",
-        startsAt: new Date(Date.now() + 3_600_000).toISOString(),
-        endsAt: new Date(Date.now() + 7_200_000).toISOString(),
-        visibility: "hidden",
-        audiences: [],
-      },
-    });
-    expect(res.statusCode).toBe(201);
-    expect(res.json().titleI18n).toEqual({});
+    expect(res.json()).toMatchObject({ primaryLanguage: "es", titleI18n: {} });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

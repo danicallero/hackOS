@@ -6,9 +6,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChallengeAlertDialog } from "./challenge-alert-dialog";
 
 const post = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/api", () => ({ api: { post } }));
+vi.mock("@/lib/api", () => ({
+  api: { post, get: vi.fn().mockResolvedValue({ available: false }) },
+}));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "es" }) }));
 
 function Alert() {
   const [open, setOpen] = useState(false);
@@ -49,13 +51,26 @@ it("opens and sends without submitting the challenge editor around it (H44)", as
   );
   expect(outerSubmit).not.toHaveBeenCalled();
   const dialog = getByRole(document.body, "dialog");
-  for (const language of ["en", "es", "gl"]) {
-    await act(async () => {
-      await userEvent.type(dialog.querySelector(`#alert-title-${language}`) as Element, "Room");
-      await userEvent.type(dialog.querySelector(`#alert-body-${language}`) as Element, "Go to A2");
-    });
+  for (const [field, text] of [
+    ["title", "Room"],
+    ["body", "Go to A2"],
+  ]) {
+    for (const language of ["englishTag", "spanishTag", "galicianTag"]) {
+      const input = dialog.querySelector(`#alert-${field}`) as HTMLElement;
+      const menu = input.parentElement?.querySelector("button") as HTMLElement;
+      await act(async () => userEvent.click(menu));
+      await act(async () =>
+        userEvent.click(getByRole(document.body, "menuitem", { name: new RegExp(language) })),
+      );
+      await act(async () =>
+        userEvent.type(dialog.querySelector(`#alert-${field}`) as Element, text),
+      );
+    }
   }
   await act(async () => userEvent.click(getByRole(document.body, "button", { name: "send" })));
   expect(post).toHaveBeenCalledTimes(1);
+  expect(post.mock.calls[0][1]).toMatchObject({
+    title: { en: "Room", es: "Room", gl: "Room" },
+  });
   expect(outerSubmit).not.toHaveBeenCalled();
 });

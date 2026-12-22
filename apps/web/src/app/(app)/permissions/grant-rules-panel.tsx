@@ -10,13 +10,13 @@ import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,

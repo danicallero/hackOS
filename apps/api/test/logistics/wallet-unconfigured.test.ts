@@ -48,7 +48,7 @@ describe("H28 wallet providers unconfigured", () => {
       [pass.rows[0].id],
     );
     const { createWalletOperation, operationSummary, processWalletOperations } = await import(
-      "../../src/modules/logistics/wallet-operations.js"
+      "../../src/modules/wallet/wallet-operations.js"
     );
     const operation = await createWalletOperation(uid, "unconfigured-refresh", "refresh");
     await processWalletOperations();

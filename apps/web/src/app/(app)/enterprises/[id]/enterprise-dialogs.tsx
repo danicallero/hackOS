@@ -17,6 +17,7 @@ import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { asI18n } from "@/lib/challenges";
 import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
+import type { Enterprise } from "@/lib/enterprises";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import {
@@ -27,7 +28,6 @@ import {
   EnterpriseRepresentativeLimitField,
   enterpriseFormSchema,
 } from "../enterprise-form-fields";
-import type { Enterprise } from "../shared";
 import { LogoFields } from "./logo-fields";
 
 export type EnterpriseDialogKind = "details" | "logo";

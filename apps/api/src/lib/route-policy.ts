@@ -1,9 +1,9 @@
 import { ALL_CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import type { FastifyInstance, FastifyRequest, RouteOptions } from "fastify";
 import { pool } from "../db/pool.js";
+import { ConflictError } from "../runtime/errors.js";
 import { assertEditionWritable, requestEditionOverride } from "./edition.js";
 import { requireVerifiedEmail } from "./email-verification.js";
-import { ConflictError } from "./errors.js";
 import { isProbePath } from "./request-path.js";
 
 /**

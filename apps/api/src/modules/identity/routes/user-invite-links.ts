@@ -11,14 +11,14 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../../lib/capabilities.js";
+import { idempotencyGuard } from "../../../lib/idempotency.js";
+import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import {
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from "../../../lib/errors.js";
-import { idempotencyGuard } from "../../../lib/idempotency.js";
-import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+} from "../../../runtime/errors.js";
 import {
   lockRoleGraph,
   requireInviteRoleAuthority,

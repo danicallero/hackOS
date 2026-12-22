@@ -225,6 +225,8 @@ function WritingLanguageDemo() {
       writing={writing}
       onWriting={setWriting}
       filled={new Set<Language>(["es", "en"])}
+      onTranslate={() => undefined}
+      modified
     />
   );
 }
@@ -242,9 +244,15 @@ export const WRITING_LANGUAGE_DOC: ComponentDoc = {
     requiredProp("writing / onWriting", "es | gl | en", "dsPropWritingLanguageWriting"),
     requiredProp("filled", "ReadonlySet<Language>", "dsPropWritingLanguageFilled"),
     {
-      name: "canTranslate / onTranslate",
-      type: "boolean / () => void",
+      name: "onTranslate",
+      type: "() => void",
       description: "dsPropWritingLanguageTranslate",
+    },
+    {
+      name: "modified",
+      type: "boolean",
+      default: "false",
+      description: "dsPropWritingLanguageModified",
     },
     { name: "size", type: '"xs"', description: "dsPropWritingLanguageSize" },
   ],

@@ -6,11 +6,16 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { type OptionalPage, pageClause, UNPAGED } from "../../lib/pagination.js";
 import { broadcast } from "../../lib/sse.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { type DirectoryEntry, visibleDirectoryEntries } from "../directory/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { type NotifyOptions, notifyMany } from "../notifications/service.js";
 import { challengeSponsorUserIds } from "../queue/reviews.js";
 import {

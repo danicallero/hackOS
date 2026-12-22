@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { register } from "../src/lib/metrics.js";
 import type { TemplateField } from "../src/modules/applications/schemas.js";
+import { register } from "../src/runtime/metrics.js";
 import { createApplication, createResponse } from "./applications/fixtures.js";
 import { asUser, createUser, useTestApp } from "./helpers.js";
 

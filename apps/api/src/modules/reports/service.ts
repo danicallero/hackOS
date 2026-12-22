@@ -2,10 +2,15 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { savedByReader } from "../directory/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { canViewProject, projectViewer } from "../projects/policy.js";
 
 export const REPORT_REASONS = ["inappropriate", "harassment", "spam", "other"] as const;

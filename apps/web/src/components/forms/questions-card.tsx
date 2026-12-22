@@ -30,6 +30,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
 import { SubmitButton } from "@/components/common/submit-button";
+import { TranslateButton } from "@/components/common/translation-review";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { FieldEditor, fieldMeta } from "@/components/forms/field-editor/field-editor";
 import { AddFieldMenu, FieldKindIcon } from "@/components/forms/field-editor/field-kinds";
@@ -63,6 +64,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, type ReviewedText, reviewTextsOf } from "@/lib/translations";
 import { cn } from "@/lib/utils";
 
 /**
@@ -557,6 +559,13 @@ export function QuestionsCard({
     }
   }
 
+  function applyTranslations(approved: ReviewedText[]) {
+    const next = applyReviewedTexts({ fields, sections }, approved);
+    setSaveState("unsaved");
+    setFields(next.fields);
+    setSections(next.sections);
+  }
+
   function renderFields(block: Block) {
     return (
       <SortableContext
@@ -629,6 +638,11 @@ export function QuestionsCard({
       title={t("formFields")}
       action={
         <>
+          <TranslateButton
+            texts={reviewTextsOf({ fields, sections }, t)}
+            onApply={applyTranslations}
+            disabled={saving}
+          />
           <Button
             type="button"
             variant="outline"

@@ -37,7 +37,8 @@ import {
   useChallengeNames,
 } from "./person-row";
 
-export type { DiaryEntry, SponsorCard } from "./diary-actions";
+export type { SponsorCard } from "@/lib/sponsor-collection";
+export type { DiaryEntry } from "./diary-actions";
 
 /** Matches the API's order: favorites first, then newest. */
 function sortEntries(entries: DiaryEntry[]): DiaryEntry[] {

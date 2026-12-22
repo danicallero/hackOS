@@ -5,11 +5,11 @@ import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { PlainButton } from "@/components/common/plain-button";
 import { TimeGrid, timeAxis, timeWindows } from "@/components/common/time-grid";
+import { dayInstant } from "@/components/help-desk/schedule";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorReference, SponsorSlot } from "@/lib/sponsor-slots";
 import { cn } from "@/lib/utils";
-import { dayInstant } from "../help-desk/schedule";
 import { calendarDays, calendarLanes, clusterWidths } from "./calendar-model";
 import { scheduleDayLabel, scheduleTimeOfDay } from "./schedule-model";
 

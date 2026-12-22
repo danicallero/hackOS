@@ -142,7 +142,7 @@ describe("automatic notification settings", () => {
 describe("schedule reminder job honors the settings", () => {
   async function run() {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     return runScheduleRemindersOnce();
   }

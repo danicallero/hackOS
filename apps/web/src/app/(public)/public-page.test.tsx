@@ -31,9 +31,9 @@ vi.mock("@/components/layout/public-top-bar", () => ({
   syncPublicHeaderHeight: () => {},
 }));
 
+import { PublicPage } from "@/components/public/public-page";
 import { ApiError } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
-import { PublicPage } from "./public-page";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

@@ -201,21 +201,17 @@ export function FormModalTranslationsDisclosure({
   expanded,
   onToggle,
   onTranslate,
-  translateAccessibilityState,
   translateAvailable,
   translateButtonStyle,
   translateDisabled,
-  translating,
 }: {
   children: ReactNode;
   expanded: boolean;
   onToggle: () => void;
   onTranslate: () => void;
-  translateAccessibilityState?: { busy?: boolean; disabled?: boolean };
   translateAvailable: boolean;
   translateButtonStyle?: Pick<ViewStyle, "minHeight" | "paddingHorizontal" | "paddingVertical">;
   translateDisabled: boolean;
-  translating: boolean;
 }) {
   const { t } = useLocale();
 
@@ -258,8 +254,7 @@ export function FormModalTranslationsDisclosure({
           <PressableFeedback
             feedback="opacity"
             accessibilityRole="button"
-            accessibilityLabel={t("translateAutomatically")}
-            accessibilityState={translateAccessibilityState}
+            accessibilityLabel={t("toastTranslate")}
             disabled={translateDisabled}
             onPress={onTranslate}
             style={{
@@ -272,12 +267,7 @@ export function FormModalTranslationsDisclosure({
               ...translateButtonStyle,
             }}
           >
-            <SymbolView
-              name="character.book.closed"
-              tintColor={colors.accent}
-              size={16}
-              accessible={false}
-            />
+            <SymbolView name="sparkles" tintColor={colors.accent} size={16} accessible={false} />
             <Text
               style={{
                 color: colors.accent,
@@ -285,7 +275,7 @@ export function FormModalTranslationsDisclosure({
                 fontWeight: "600",
               }}
             >
-              {translating ? t("translatingInProgress") : t("translateAutomatically")}
+              {t("toastTranslate")}
             </Text>
           </PressableFeedback>
         ) : null}

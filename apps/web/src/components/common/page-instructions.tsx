@@ -12,7 +12,7 @@ import { textForDisplay } from "@/lib/challenges";
 import { deadlineText } from "@/lib/company-pending";
 import { type I18nText, useLocale } from "@/lib/i18n";
 import { useMe } from "@/lib/session";
-import type { SponsorPageKey } from "./sponsor-page-settings";
+import type { SponsorPageKey } from "@/lib/sponsor-page";
 
 const LONG_INSTRUCTIONS = 280;
 

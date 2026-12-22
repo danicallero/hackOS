@@ -10,15 +10,15 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
+import { NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
 import {
   assertCanEditEnterprise,
   requireEnterpriseAccess,
   requireSponsorPortalAccess,
-} from "./access.js";
-import { isSponsorPageShared } from "./pages.js";
+} from "../sponsor-access/access.js";
+import { isSponsorPageShared } from "../sponsor-access/pages.js";
 import { listEnterprises, listUserEnterprises } from "./service.js";
 
 export const enterpriseParam = { source: "params", field: "enterpriseId" } as const;

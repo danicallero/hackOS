@@ -14,13 +14,13 @@ import {
   useSyncExternalStore,
 } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { bookPageInsets, useBookCrease } from "@/lib/fold-region";
-import type { SheetRoute } from "@/lib/navigation";
+import type { SheetRoute } from "@/components/navigation";
 import {
   SideInsetsAppliedContext,
   SurfaceInsetsContext,
   useSideInsets,
 } from "@/lib/vertical-bar-edge";
+import { bookPageInsets, useBookCrease } from "@/theme/fold-region";
 
 type FormSheet = { content: ReactNode; onClose: () => void };
 type HorizontalInsets = { left: number; right: number };
@@ -64,7 +64,8 @@ export function NativeFormSheet({
   content,
   onClose,
   route = "/form-sheet",
-}: FormSheet & { route?: SheetRoute }) {
+  fullHeight = false,
+}: FormSheet & { route?: SheetRoute; fullHeight?: boolean }) {
   const id = useId();
   const router = useRouter();
 
@@ -73,11 +74,11 @@ export function NativeFormSheet({
   }, [id, content, onClose]);
 
   useEffect(() => {
-    router.push({ pathname: route, params: { id } });
+    router.push({ pathname: route, params: fullHeight ? { id, fullHeight: "true" } : { id } });
     return () => {
       deleteSheet(id);
     };
-  }, [id, route, router]);
+  }, [fullHeight, id, route, router]);
 
   return null;
 }

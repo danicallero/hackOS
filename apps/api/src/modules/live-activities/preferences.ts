@@ -4,7 +4,7 @@ import type {
   MyLiveActivityPreferences,
 } from "@hackos/shared/live-activities";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { LIVE_ACTIVITY_REQUIRED_CAPABILITY } from "./settings.js";
 
 /**

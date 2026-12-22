@@ -6,8 +6,8 @@ import {
 import MaskedView from "@react-native-masked-view/masked-view";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { useDrift } from "@/components/auth-backdrop";
 import { SymbolView } from "@/components/symbol";
+import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 
 type Mesh = readonly [string, string, string];

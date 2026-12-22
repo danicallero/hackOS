@@ -6,7 +6,7 @@ import { useTestApp } from "./helpers.js";
 // #1367: the short hold must be set before the app and its gate are built.
 config.REQUEST_ADMISSION_MAX_HOLD_MS = 150;
 
-const { httpRequestsInFlight, httpResponsesTotal } = await import("../src/lib/metrics.js");
+const { httpRequestsInFlight, httpResponsesTotal } = await import("../src/runtime/metrics.js");
 
 const getApp = useTestApp();
 let app: App;

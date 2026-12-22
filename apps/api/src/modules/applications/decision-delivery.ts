@@ -5,14 +5,12 @@ import type pg from "pg";
 import { config } from "../../config.js";
 
 import { audit } from "../../lib/audit.js";
-
-import { NotFoundError } from "../../lib/errors.js";
+import { getEventName, getEventTimezone } from "../../lib/event-info.js";
 
 import { translateEmail } from "../../lib/i18n.js";
+import { NotFoundError } from "../../runtime/errors.js";
 
-import { getEventName, getEventTimezone } from "../event/service.js";
-
-import { webUrl } from "../identity/unverified-removal.js";
+import { webUrl } from "../account-removal/unverified-removal.js";
 
 import { notify } from "../notifications/service.js";
 

@@ -1112,7 +1112,7 @@ export async function amendRejectedScan(
   const encrypted = await encryptJson(payload, key);
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
-    await database.runAsync(
+    const result = await database.runAsync(
       `UPDATE pending_scans SET encrypted_payload = ?, clock_corrected = ?, last_error = NULL
         WHERE id = ? AND created_by_user_id = ?`,
       encrypted,
@@ -1120,6 +1120,7 @@ export async function amendRejectedScan(
       id,
       ownerUserId,
     );
+    if (result.changes === 0) return;
     await countRejection(database, id);
   });
 }

@@ -36,7 +36,7 @@ retry; a toast is never the only record of a load failure.
 Responsive layout: `theme/layout.ts` (size-class gutters, readable widths),
 `theme/layout-screens.ts` (scanner/operator column, stat block and action
 layouts), `theme/layout-participant.ts` (`useParticipantLayout`: centered
-form/list/grid columns) and `lib/pane-width.ts` (list pane share, column
+form/list/grid columns) and `theme/pane-width.ts` (list pane share, column
 counts, badge-beside-title rule). Pure functions, so every layout decision is
 unit-tested; screens never branch on a device model.
 Single-column lists and details stay in the readable column (960 dp expanded) and only
@@ -92,7 +92,7 @@ thumb, `success` (green) on track, `separator` off track, in both themes.
 
 ## Sheets
 
-Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`lib/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
+Every sheet that can be pulled down shows the iOS drag handle. Router sheets use `sheetPresentation` (`components/navigation.ts`): a one-detent iOS `formSheet` with `sheetGrabberVisible`, kept as tall as the former page sheet; an opaque `headerStyle` would paint over the grabber, so sheet headers stay transparent. `SheetModal` (`components/app-sheet.tsx`) draws the same `SheetGrabber` (36 x 5 pt, tertiary label) on iOS and Android. Full-screen and zoom-presented pages have none.
 
 ## Detail bar titles
 

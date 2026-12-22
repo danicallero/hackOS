@@ -196,7 +196,7 @@ The tab root uses the shared fixed title (`fixedScrollHeaderOptions`, [shell](./
 configuration, the People/Account one: a transparent native header with the
 soft scroll-edge effect, no `headerStyle` color and no custom blur, with the
 `ScrollView` as the screen's direct child. Sheets (`new-request`,
-`help-topics`) share `helpSheetOptions` (`lib/navigation.ts`) and the
+`help-topics`) share `helpSheetOptions` (`components/navigation.ts`) and the
 `withNativeHeaderSheet` route wrapper (`components/adaptive-frame.tsx`, also
 used by the networking profile); because UIKit does not inset content under a
 transparent *sheet* bar, `HelpPage` pads sheets by `HeaderHeightContext`.

@@ -6,6 +6,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { plainPreview } from "@hackos/shared/markdown-edit";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
+import { filledLanguages } from "@hackos/shared/translation";
 import {
   type ComponentProps,
   type ReactNode,
@@ -48,6 +49,7 @@ import {
   useCompanies,
 } from "@/components/schedule-links-fields";
 import { SymbolView } from "@/components/symbol";
+import { TranslationReviewSheet } from "@/components/translation-review-sheet";
 import { alert } from "@/lib/alert";
 import { showError as toastFailure } from "@/lib/error-toast";
 import { eventDayKey } from "@/lib/event-time";
@@ -59,7 +61,6 @@ import {
   fetchScheduleAudienceRoles,
   fetchScheduleOwnerCandidates,
   fetchScheduleRsvp,
-  fetchScheduleTranslateAvailability,
   removeScheduleOwner,
   type ScheduleInput,
   type ScheduleOwner,
@@ -68,13 +69,11 @@ import {
   saveScheduleRsvp,
   saveScheduleTranslations,
   scheduleTypeLabel,
-  translateScheduleContent,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
+import { fetchTranslationAvailability, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
 import { colors, radius, space, type } from "@/theme";
-
-const LANGUAGES: Language[] = ["es", "gl", "en"];
 
 type OptionSheetKind = "audience" | "publishing" | "attendance" | "people" | "staff";
 
@@ -343,7 +342,7 @@ export function ScheduleFormModal({
   // the item even exists — persisted right after create/update below.
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
   const [translateAvailable, setTranslateAvailable] = useState(false);
-  const [translating, setTranslating] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [editLanguage, setEditLanguage] = useState<Language>(accountLanguage);
   const [sheet, setSheet] = useState<OptionSheetKind | null>(null);
   const companies = useCompanies();
@@ -390,6 +389,7 @@ export function ScheduleFormModal({
     setTranslations(start.initialTranslations ?? {});
     setEditLanguage(accountLanguage);
     setSheet(null);
+    setReviewing(false);
     setDescriptionOpen(false);
     setError(null);
   }, [ready, accountLanguage]);
@@ -402,62 +402,42 @@ export function ScheduleFormModal({
     setRsvpRoleIds(settings.roleIds);
   });
   const translateRead = useRead(
-    visible ? fetchScheduleTranslateAvailability : null,
+    visible ? fetchTranslationAvailability : null,
     setTranslateAvailable,
   );
   const failedRead = [roleRead, rsvpRead, translateRead].find((read) => read.error);
 
-  const targetLanguages = LANGUAGES.filter((language) => language !== accountLanguage);
-  // Automatic translation only ever fills a blank locale — once one has
-  // translated text, redoing it means clearing it by hand first (mirrors
-  // announcements' "only fill languages that are still empty" rule).
-  const blankTargetLanguages = targetLanguages.filter((language) => !translations[language]?.title);
-
-  async function autoTranslate() {
-    if (blankTargetLanguages.length === 0) return;
-    if (!values.title.trim()) {
-      showError(t("scheduleTitleRequired"));
-      return;
-    }
-    setTranslating(true);
-    setError(null);
-    try {
-      const result = await translateScheduleContent({
-        title: values.title,
-        description: values.description,
-        targetLanguages: blankTargetLanguages,
-      });
-      setTranslations((current) => ({ ...current, ...result }));
-    } catch {
-      showError(t("couldNotTranslate"));
-    } finally {
-      setTranslating(false);
-    }
-  }
-
-  const editingPrimary = editLanguage === accountLanguage;
-  const titleValue = editingPrimary ? values.title : (translations[editLanguage]?.title ?? "");
-  const descriptionValue = editingPrimary
-    ? (values.description ?? "")
-    : (translations[editLanguage]?.description ?? "");
-
-  function setTitle(title: string) {
-    if (editingPrimary) setValues((current) => ({ ...current, title }));
+  const read = (language: Language, field: "title" | "description") =>
+    (language === accountLanguage ? values[field] : translations[language]?.[field]) ?? "";
+  function write(language: Language, field: "title" | "description", text: string) {
+    if (language === accountLanguage)
+      setValues((current) => ({
+        ...current,
+        [field]: field === "description" ? text || null : text,
+      }));
     else
       setTranslations((current) => ({
         ...current,
-        [editLanguage]: { ...current[editLanguage], title },
+        [language]: { ...current[language], [field]: text },
       }));
   }
-
-  function setDescription(description: string) {
-    if (editingPrimary) setValues((current) => ({ ...current, description: description || null }));
-    else
-      setTranslations((current) => ({
-        ...current,
-        [editLanguage]: { ...current[editLanguage], description },
-      }));
-  }
+  const titleValue = read(editLanguage, "title");
+  const descriptionValue = read(editLanguage, "description");
+  const edits = useTextEdits();
+  const setTitle = (title: string) => {
+    edits.mark("title", editLanguage, titleValue, title);
+    write(editLanguage, "title", title);
+  };
+  const setDescription = (description: string) => {
+    edits.mark("description", editLanguage, descriptionValue, description);
+    write(editLanguage, "description", description);
+  };
+  const reviewTexts = (["title", "description"] as const).map((field) => ({
+    key: field,
+    label: t(field === "title" ? "scheduleTitleLabel" : "scheduleDescriptionLabel"),
+    values: { es: read("es", field), gl: read("gl", field), en: read("en", field) },
+    detectSource: true,
+  }));
 
   const publishingState =
     values.visibility === "shown" ? "shown" : scheduledPublish ? "scheduled" : "draft";
@@ -472,11 +452,12 @@ export function ScheduleFormModal({
   const languageMenu = (
     <LanguageMenu
       current={editLanguage}
+      modified={reviewTexts.some(edits.isEdited)}
       onSelect={setEditLanguage}
-      onTranslate={translateAvailable ? () => void autoTranslate() : undefined}
+      onTranslate={translateAvailable ? () => setReviewing(true) : undefined}
       tag={(language) => languageTag(language, t)}
-      translateEnabled={!translating && blankTargetLanguages.length > 0}
-      translateLabel={t("translateAutomatically")}
+      translateEnabled={reviewTexts.some((text) => filledLanguages(text.values).length > 0)}
+      translateLabel={t("toastTranslate")}
     />
   );
 
@@ -610,6 +591,19 @@ export function ScheduleFormModal({
 
   const sheets = (
     <>
+      {reviewing ? (
+        <TranslationReviewSheet
+          texts={edits.plan(reviewTexts)}
+          drafts={edits.drafts}
+          tint={sheetTint}
+          onApply={(approved) => {
+            for (const { key, target, text } of approved)
+              write(target, key as "title" | "description", text);
+            edits.approved(approved);
+          }}
+          onClose={() => setReviewing(false)}
+        />
+      ) : null}
       {descriptionOpen ? (
         <EditorScreen ambient={ambient} onClose={() => setDescriptionOpen(false)}>
           <DescriptionEditor

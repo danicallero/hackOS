@@ -21,9 +21,9 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { type MyResponseSummary, type PublicForm, statusLabel } from "@/lib/my-applications";
 import { fetchPublicApplications, PUBLIC_APPLICATIONS_KEY } from "@/lib/public-content";
 import { cn } from "@/lib/utils";
-import { type MyResponseSummary, type PublicForm, statusLabel } from "./lib";
 
 export default function MyApplicationsPage() {
   const { t, language } = useLocale();

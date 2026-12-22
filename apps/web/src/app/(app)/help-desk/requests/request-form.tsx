@@ -1,8 +1,9 @@
 "use client";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
-import { FieldError } from "@/components/common/form-rows";
+import { HelpdeskError, TopicsPicker } from "@/components/help-desk/shared";
 import { SwitchRow } from "@/components/profile/public-profile-form";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,9 +20,8 @@ import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import type { HelpChallengeOption, HelpRequest, HelpTopic } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
-import type { HelpChallengeOption, HelpRequest, HelpTopic } from "../model";
-import { HelpdeskError, TopicsPicker } from "../shared";
 import { HelpdeskClosedNotice } from "./closed-notice";
 /** Editing moves the request to the end of the queue. The editor's footer submits by `id`. */
 export function RequestForm({

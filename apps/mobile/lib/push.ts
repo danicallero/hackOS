@@ -54,7 +54,7 @@ async function registerToken(userId: number, prompt: boolean): Promise<void> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       token,
-      platform: Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : undefined,
+      platform: Platform.OS,
     }),
   });
   registeredToken = { token, userId, sessionCookie: getCurrentSessionCookie() };

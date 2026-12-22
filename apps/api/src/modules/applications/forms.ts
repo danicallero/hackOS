@@ -4,7 +4,7 @@ import type { Queryable } from "../../db/pool.js";
 
 import { pool } from "../../db/pool.js";
 
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 
 import type { FormSection, TemplateField } from "./schemas.js";
 

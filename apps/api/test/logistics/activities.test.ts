@@ -138,9 +138,7 @@ describe("H25 meals", () => {
     const uid = await createUser();
     const ticketToken = await issueTicket(uid);
     const { pool } = await import("../../src/db/pool.js");
-    const { scannerCredentialDigest } = await import(
-      "../../src/modules/logistics/credential-tombstones.js"
-    );
+    const { scannerCredentialDigest } = await import("../../src/lib/credential-tombstones.js");
     await pool.query(`INSERT INTO scanner_revoked_tickets (credential_digest) VALUES ($1)`, [
       scannerCredentialDigest("ticket", ticketToken),
     ]);

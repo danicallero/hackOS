@@ -20,6 +20,7 @@ export function PageState({
   onRetry,
   action,
   art = "warning",
+  artVariant,
 }: {
   title: string;
   description?: string;
@@ -29,6 +30,7 @@ export function PageState({
   onRetry?: () => void;
   action?: React.ReactNode;
   art?: EmptyArtKind;
+  artVariant?: number;
 }) {
   const { t } = useLocale();
   const pathname = usePathname();
@@ -47,7 +49,7 @@ export function PageState({
         ? null
         : { href: home, label: null });
   return (
-    <StateColumn art={art} title={title} description={description}>
+    <StateColumn art={art} artVariant={artVariant} title={title} description={description}>
       {onRetry && (
         <Button type="button" onClick={onRetry}>
           {t("retry")}

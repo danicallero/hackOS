@@ -1,10 +1,10 @@
 import type { AttendanceKind } from "@hackos/shared/onboarding";
 import { pool } from "../../db/pool.js";
 import { toCsv } from "../../lib/csv.js";
-import { NotFoundError } from "../../lib/errors.js";
+import { currentEventKey } from "../../lib/event-context.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { type OptionalPage, pageSlice } from "../../lib/pagination.js";
-import { currentEventKey } from "../event/context.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { PERSON_GROUPS_SQL, type PersonGroup } from "./asked-people.js";
 import { mealKinds } from "./service.js";
 

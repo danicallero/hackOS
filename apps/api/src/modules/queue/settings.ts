@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError } from "../../lib/errors.js";
+import { BadRequestError } from "../../runtime/errors.js";
 import type { queueSettingsBody } from "./schemas.js";
 
 /** H38, H39, H53 */

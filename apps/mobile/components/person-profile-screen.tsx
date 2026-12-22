@@ -11,6 +11,7 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
+import { safeBack, useBackMenuTitle } from "@/components/navigation";
 import {
   PageRow,
   PageSection,
@@ -42,7 +43,6 @@ import { haptic } from "@/lib/haptics";
 import { type HelperDetail, overviewDays } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
-import { safeBack, useBackMenuTitle } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import {
   type PersonSeed,

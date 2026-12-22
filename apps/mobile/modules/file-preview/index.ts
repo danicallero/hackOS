@@ -13,5 +13,5 @@ declare class FilePreviewModule extends NativeModule<Record<string, never>> {
   renderPdf(fileUri: string, widthPx: number): Promise<RenderedPdf>;
 }
 
-/** null in Expo Go, on web and in development clients built before #935's viewer change. */
+/** null in Expo Go and in development clients built before #935's viewer change. */
 export default requireOptionalNativeModule<FilePreviewModule>("FilePreview");

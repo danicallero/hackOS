@@ -7,7 +7,6 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { BackRow, PageHeader } from "@/components/common/page-header";
-import { MultilingualInput } from "@/components/common/questionnaire-builder";
 import { SaveStatus } from "@/components/common/save-status";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -17,6 +16,7 @@ import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";

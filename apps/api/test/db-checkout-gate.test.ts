@@ -2,8 +2,8 @@ import type pg from "pg";
 import { afterEach, describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
 import { pool } from "../src/db/pool.js";
-import { runWithRequestContext } from "../src/lib/request-context.js";
-import type { RequestLane } from "../src/lib/request-lanes.js";
+import { runWithRequestContext } from "../src/runtime/request-context.js";
+import type { RequestLane } from "../src/runtime/request-lanes.js";
 
 // #1367
 const reserved = Math.min(config.dbPoolMax - 1, Math.ceil(config.dbPoolMax / 4));

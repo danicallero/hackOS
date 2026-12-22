@@ -18,7 +18,7 @@ beforeEach(async () => {
 
 async function mintToken(userId: number, purpose: "ticket" | "badge" = "ticket"): Promise<string> {
   const { pool } = await import("../../src/db/pool.js");
-  const { issueWalletAccessToken } = await import("../../src/modules/logistics/wallet-access.js");
+  const { issueWalletAccessToken } = await import("../../src/modules/wallet/wallet-access.js");
   const client = await pool.connect();
   try {
     const grant = await issueWalletAccessToken(client, userId, purpose);
@@ -131,7 +131,7 @@ describe("scoped wallet access (issue #369)", () => {
     const fresh = await mintToken(uid);
     const { pool } = await import("../../src/db/pool.js");
     const { purgeExpiredWalletAccessTokens } = await import(
-      "../../src/modules/logistics/wallet-access.js"
+      "../../src/modules/wallet/wallet-access.js"
     );
     await mintToken(uid);
     await pool.query(

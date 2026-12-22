@@ -1,7 +1,6 @@
 import type { Language } from "@hackos/shared/locale";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { apiFetch } from "./api";
-import type { CompanyRef, ScheduleSpeaker } from "./company";
 import type { useLocale } from "./i18n";
 import { writeCachedValue } from "./offline-cache";
 import { durationMinutes } from "./presence-timeline";
@@ -81,6 +80,23 @@ export type {
 
 import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
 
+/** H48. */
+export interface ScheduleSpeaker {
+  userId: number;
+  name: string;
+  firstName: string;
+  surname: string | null;
+  avatarUrl: string | null;
+  /** Every company the speaker belongs to, oldest membership first. */
+  enterprises: { id: number; name: string }[];
+}
+
+export interface CompanyRef {
+  id: number;
+  name: string;
+  logoUrl: string | null;
+}
+
 export function upsertScheduleItem(
   current: ScheduleItem[] | null,
   updated: ScheduleItem,
@@ -98,29 +114,6 @@ export function upsertScheduleItem(
  * canonical `title`/`description` is always filled.
  */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
-
-export async function fetchScheduleTranslateAvailability(): Promise<boolean> {
-  const response = await apiFetch<{ available: boolean }>("/api/schedule/translate-availability");
-  return response.available;
-}
-
-/**
- * Machine-translates arbitrary title+description content into
- * targetLanguages, auto-detecting the source language — content-scoped (no
- * id), so both the create and edit forms can call it before the item is
- * saved. Doesn't persist; save the result via saveScheduleTranslations.
- */
-export async function translateScheduleContent(body: {
-  title: string;
-  description?: string | null;
-  targetLanguages: Language[];
-}): Promise<ScheduleTranslations> {
-  return apiFetch<ScheduleTranslations>("/api/schedule/translate", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  });
-}
 
 export async function saveScheduleTranslations(
   id: number,

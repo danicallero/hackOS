@@ -8,9 +8,9 @@ import {
   EditionClosedError,
   ForbiddenError,
   NotFoundError,
-} from "../../lib/errors.js";
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { type DirectoryEntry, visibleDirectoryEntries } from "../directory/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { resolveByBadge } from "../logistics/badge.js";
 import {
   type SponsorCard,

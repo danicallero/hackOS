@@ -16,8 +16,8 @@ import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
-import { JourneyPoints, usePartHeading } from "@/components/onboarding/journey/journey-stage";
+import { JourneyDock } from "@/components/journey/journey-dock";
+import { JourneyPoints, usePartHeading } from "@/components/journey/journey-stage";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {

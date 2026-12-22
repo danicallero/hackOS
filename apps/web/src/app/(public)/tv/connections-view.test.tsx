@@ -8,7 +8,7 @@ import { ConnectionsView } from "./connections-view";
 const { getTvConnections } = vi.hoisted(() => ({ getTvConnections: vi.fn() }));
 
 vi.mock("@/lib/tv", () => ({ getTvConnections, DEFAULT_LIVE_CONFIG: {} }));
-vi.mock("./live-screen", () => ({ CountdownHeader: () => null }));
+vi.mock("./countdown-header", () => ({ CountdownHeader: () => null }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
@@ -18,7 +18,7 @@ vi.mock("@/lib/i18n", () => ({
 vi.mock("./marquee-text", () => ({
   MarqueeText: ({ text }: { text: string }) => <span>{text}</span>,
 }));
-vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
+vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));

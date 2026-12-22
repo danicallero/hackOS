@@ -69,15 +69,12 @@ import { SymbolView } from "@/components/symbol";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
-import { isIPadAppOnMac } from "@/lib/apple-platform";
 import { deviceUses24Hour } from "@/lib/clock-options";
 import { eventDayKey, formatEventTime, useEventTimeZone } from "@/lib/event-time";
-import { useBookCrease } from "@/lib/fold-region";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { isTransientError } from "@/lib/offline-error";
 import { filterMenuBarItem, type PaneBarItem, withBarGaps } from "@/lib/pane-header-items";
-import { badgeFitsBesideTitle, resolveListPaneWidth } from "@/lib/pane-width";
 import {
   useRouterTabBarBottomInset,
   useRouterTabBarScrollBottomInset,
@@ -111,9 +108,11 @@ import { itemCategory, useScheduleNotifications } from "@/lib/use-schedule-notif
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { useUnreadNotificationCount } from "@/lib/use-unread-notifications";
 import { useVerticalBarEdge } from "@/lib/vertical-bar-edge";
-import { listDetailLayout, maxContentWidth, windowSizeClass } from "@/lib/window-size";
 import { colors, isAccessibilityTextSize, radius, space, type } from "@/theme";
+import { isIPadAppOnMac } from "@/theme/apple-platform";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
+import { useBookCrease } from "@/theme/fold-region";
+import { badgeFitsBesideTitle, resolveListPaneWidth } from "@/theme/pane-width";
 import {
   SCREEN_TITLE,
   SCREEN_TITLE_CENTER,
@@ -121,6 +120,7 @@ import {
   twoPaneBandHeight,
 } from "@/theme/screen-title";
 import { zIndex } from "@/theme/tokens";
+import { listDetailLayout, maxContentWidth, windowSizeClass } from "@/theme/window-size";
 
 type NowMarker = { kind: "now"; id: string };
 type ItemRow = ScheduleItem & { kind: "item"; active: boolean };
@@ -398,7 +398,7 @@ export default function ScheduleScreen() {
       const rows: SectionRow[] = dayItems.map((item, index) => ({
         ...item,
         kind: "item" as const,
-        active: Platform.OS !== "web" && index === activeItemIndex,
+        active: index === activeItemIndex,
       }));
       if (chronological && key === todayKey && activeItemIndex === -1) {
         const markerIndex = dayItems.findIndex((item) => safeTimestamp(item.startsAt) > now);
@@ -1338,7 +1338,7 @@ function ScheduleRow({
   const endsAt = safeTimestamp(item.endsAt);
   const past = endsAt < now;
   const progress =
-    Platform.OS !== "web" && startsAt <= now && now <= endsAt && endsAt > startsAt
+    startsAt <= now && now <= endsAt && endsAt > startsAt
       ? (now - startsAt) / (endsAt - startsAt)
       : null;
   const selected = selection?.selectedId === item.id;

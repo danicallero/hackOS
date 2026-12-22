@@ -8,16 +8,19 @@ import type pg from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 
 import { audit } from "../../lib/audit.js";
-
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { getEventName } from "../../lib/event-info.js";
 
 import { getObject, putObject } from "../../lib/storage.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
 
-import { getEventName } from "../event/service.js";
+import { getAccountRemovalEligibility, runAccountRemoval } from "../account-removal/removal.js";
 
-import { getAccountRemovalEligibility, runAccountRemoval } from "../identity/removal.js";
-
-import { webUrl } from "../identity/unverified-removal.js";
+import { webUrl } from "../account-removal/unverified-removal.js";
 
 import type { EmailPayload } from "../notifications/templates.js";
 

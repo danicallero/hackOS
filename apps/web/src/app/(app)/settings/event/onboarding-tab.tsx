@@ -8,12 +8,11 @@ import { Row, RowGroup } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -26,7 +25,6 @@ import {
   toForm,
 } from "@/lib/onboarding-settings";
 import { toast } from "@/lib/toast";
-import type { Language } from "@/lib/types";
 import { ConfigForm } from "./config-form";
 
 const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
@@ -36,8 +34,6 @@ const KIND_LABELS: Record<(typeof ATTENDANCE_KINDS)[number], MessageKey> = {
   staff: "onboardingKindStaff",
 };
 
-const LANGUAGES: Language[] = ["es", "gl", "en"];
-
 export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const { t } = useLocale();
   const settings = useServerResource(["event", "onboarding"], (signal) =>
@@ -46,7 +42,6 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
   const [form, setForm] = useState<SettingsForm | null>(null);
   const [baseline, setBaseline] = useState<string>("");
   const [pending, setPending] = useState(false);
-  const [writing, setWriting] = useState<Language>("es");
   const stored = settings.data;
 
   useEffect(() => {
@@ -176,34 +171,14 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
               </Row>
               {step === "welcome" && (
                 <Row>
-                  <div className="w-full space-y-1 py-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor={`${id}-message`} className="font-normal">
-                        {t("onboardingWelcomeMessage")}
-                      </Label>
-                      <WritingLanguageMenu
-                        writing={writing}
-                        onWriting={setWriting}
-                        filled={
-                          new Set(LANGUAGES.filter((lang) => form.welcomeMessage[lang].trim()))
-                        }
-                      />
-                    </div>
-                    <Textarea
+                  <div className="w-full py-2">
+                    <MultilingualInput
                       id={`${id}-message`}
-                      lang={writing}
-                      rows={3}
+                      label={t("onboardingWelcomeMessage")}
+                      textarea
                       maxLength={1000}
-                      value={form.welcomeMessage[writing]}
-                      onChange={(event) =>
-                        setForm({
-                          ...form,
-                          welcomeMessage: {
-                            ...form.welcomeMessage,
-                            [writing]: event.target.value,
-                          },
-                        })
-                      }
+                      value={form.welcomeMessage}
+                      onChange={(welcomeMessage) => setForm({ ...form, welcomeMessage })}
                     />
                   </div>
                 </Row>

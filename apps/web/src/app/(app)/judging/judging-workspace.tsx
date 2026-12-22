@@ -4,18 +4,19 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS } from "@hackos/shared/events";
+import { LOST_MAP_VARIANT } from "@hackos/shared/mascot-art";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { CountChip } from "@/components/common/count-chip";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { confirmDiscardUnsavedChanges } from "@/hooks/use-unsaved-changes-guard";
@@ -329,6 +330,8 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
       <PageState
         title={t(demo ? "judgingDemoTitle" : "judging")}
         description={t("noJudgingRoomsAvailable")}
+        art="lost"
+        artVariant={LOST_MAP_VARIANT}
       />
     );
   }

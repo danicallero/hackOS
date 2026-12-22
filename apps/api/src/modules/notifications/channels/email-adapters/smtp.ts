@@ -1,6 +1,6 @@
 import nodemailer from "nodemailer";
 import { PermanentDispatchError } from "../../errors.js";
-import type { MailConfig, MailMessage } from "../email.js";
+import type { MailConfig, MailMessage } from "../email-types.js";
 
 /** H52: port 587 requires a STARTTLS upgrade; SMTP_SECURE=true selects implicit TLS (465). */
 export function smtpTransportOptions(mail: MailConfig) {

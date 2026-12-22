@@ -1,6 +1,6 @@
 import { Stack } from "expo-router/stack";
+import { glassSheetOptions, useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
-import { glassSheetOptions, useTabStackScreenOptions } from "@/lib/navigation";
 import { colors } from "@/theme";
 
 /** H51: the inbox is a sheet on this stack; notification settings live in Account. */

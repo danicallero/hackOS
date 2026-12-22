@@ -10,7 +10,7 @@ Nothing asks for it at launch. `notification-permission-gate.ts` holds the quest
 
 The inbox (`components/alerts-screen.tsx`, presented as a modal sheet from
 the Schedule bell at `schedule/alerts`) pages past the initial 20 notifications on
-demand. The sheet is the activity creator's glass sheet (`glassSheetOptions` in `lib/navigation.ts`, also used by
+demand. The sheet is the activity creator's glass sheet (`glassSheetOptions` in `components/navigation.ts`, also used by
 the help desk pickers; the inbox passes `fullHeight`, one full-height stop so it is open or dismissed): on Liquid Glass the content paints no background, so the system material
 reaches the top of the screen and the rows sit on it; elsewhere the page colour backs it. Rows stay
 opaque so a swipe's actions never show through them. Rows are `SwipeActionRow`
@@ -96,7 +96,7 @@ recipients. The recipient picker hits
 (`lib/announcements-admin.ts`'s `fetchAnnouncementRecipientCandidates`),
 scoped to `ANNOUNCEMENTS_MANAGE` rather than the broader `USERS_READ`,
 mirroring `/api/schedule/owner-candidates`. The mobile announcement and
-schedule forms share their sheet shell, translation disclosure and people
+schedule forms share their sheet shell, translation disclosure, review sheet and people
 picker UI through `components/form-modal-sections.tsx`; each modal retains
 its own fields and submission state.
 

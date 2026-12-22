@@ -19,7 +19,7 @@ let mockPanes: {
   rootOptions: Record<string, unknown>;
 }[] = [];
 
-jest.mock("@/lib/apple-platform", () => ({ isIPadAppOnMac: () => false }));
+jest.mock("@/theme/apple-platform", () => ({ isIPadAppOnMac: () => false }));
 jest.mock("@/components/glass-view", () => ({
   ...jest.requireActual("@/components/glass-view"),
   isRealLiquidGlassAvailable: () => true,
@@ -35,7 +35,7 @@ jest.mock("@/lib/use-schedule-notifications", () => ({
   useScheduleNotifications: () => ({ ready: false, error: null, load: mockNotificationLoad }),
 }));
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
-jest.mock("@/lib/fold-region", () => ({ useBookCrease: () => null }));
+jest.mock("@/theme/fold-region", () => ({ useBookCrease: () => null }));
 jest.mock("@/lib/vertical-bar-edge", () => ({
   ...jest.requireActual("@/lib/vertical-bar-edge"),
   useVerticalBarEdge: () => mockBarEdge,

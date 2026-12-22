@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AdaptiveBackButton } from "@/components/native-ui";
+import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
 import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
@@ -40,7 +41,6 @@ import { liveActivityDeviceId } from "@/lib/live-activities/store";
 import { bumpActivityScanned } from "@/lib/live-activities/sync";
 import { subscribeToManualActivityScan } from "@/lib/manual-activity-scan";
 import { useMeContext } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
 import { queueStatusBarItem, statusShowsLabel } from "@/lib/pane-header-items";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";

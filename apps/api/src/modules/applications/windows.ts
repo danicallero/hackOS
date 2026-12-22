@@ -1,7 +1,7 @@
 import { isDateOrderBroken } from "@hackos/shared/event-dates";
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 
 export interface ApplicationWindow {
   id: number;

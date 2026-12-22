@@ -8,7 +8,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
 
 /** dnd-kit's KeyboardSensor: Space/Enter picks up, arrows move, Escape cancels. */

@@ -1,8 +1,8 @@
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply } from "fastify";
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../db/pool.js";
+import { AppError, ServiceUnavailableError } from "../runtime/errors.js";
 import { dbTimeoutsTotal, isTimeoutError } from "./db-errors.js";
 import { editionClosedFromDatabase } from "./edition.js";
-import { AppError, ServiceUnavailableError } from "./errors.js";
 import { errorsCaptured } from "./logging.js";
 
 function setRetryAfter(err: AppError, reply: FastifyReply): void {

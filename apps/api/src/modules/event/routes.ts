@@ -19,17 +19,22 @@ import {
   requireAnyCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, ForbiddenError } from "../../lib/errors.js";
 import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import {
   type RouteAccessPolicy,
   routeAccessOption as routeAccess,
 } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
+import { BadRequestError, ConflictError, ForbiddenError } from "../../runtime/errors.js";
+import { propagateEventConfigChange } from "../editions/propagate.js";
 import { changeCurrentEditionKey } from "../editions/service.js";
-import { propagateEventConfigChange } from "./propagate.js";
-import { type EventReminder, readEventReminder, saveEventReminder } from "./reminders.js";
+import {
+  type EventReminder,
+  readEventReminder,
+  saveEventReminder,
+} from "../reminders/event-reminders.js";
 
 /**
  * H45/H47, H8: six independently owned settings sections share one row and resource; PUT
@@ -602,6 +607,24 @@ export async function saveEventConfig(
 
   return { current, row: rows[0], judging, reminder };
 }
+
+export const eventTexts: LocalizedContentSource = {
+  type: "event",
+  currentEditionOnly: true,
+  async list(db) {
+    const { name, tagline_i18n } = await readConfig(db);
+    return tagline_i18n ? [{ id: "1", label: name ?? "", content: { tagline: tagline_i18n } }] : [];
+  },
+  async edit(actorId, _id, change) {
+    const saved = await withTransaction(async (client) => {
+      await lockEventConfig(client);
+      const { tagline_i18n } = await readConfig(client);
+      const next = change({ tagline: tagline_i18n });
+      return saveEventConfig(client, actorId, { taglineI18n: i18nTextSchema.parse(next.tagline) });
+    });
+    await propagateEventConfigChange(saved.current, saved.row);
+  },
+};
 
 export function registerEventRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();

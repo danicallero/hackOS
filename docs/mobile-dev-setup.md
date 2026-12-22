@@ -150,7 +150,6 @@ Useful variants:
 
 ```sh
 pnpm start -- --clear                 # discard Metro cache
-pnpm web                              # static web preview
 pnpm exec expo start --no-dev --minify # production-like JS bundle
 ```
 
@@ -625,7 +624,6 @@ Use this before store builds to catch production-only bundling errors:
 cd apps/mobile
 pnpm exec expo export --platform ios
 pnpm exec expo export --platform android
-pnpm exec expo export --platform web
 ```
 
 For an Android release bundle using generated Gradle projects:

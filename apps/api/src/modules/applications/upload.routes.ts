@@ -10,19 +10,19 @@ import {
   requireAuth,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import {
-  BadRequestError,
-  FileTooLargeError,
-  ForbiddenError,
-  NotFoundError,
-  UnauthorizedError,
-} from "../../lib/errors.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { fieldUploadMaxBytes, receiveUpload, UPLOAD_MAX_BYTES } from "../../lib/profile-files.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { getObjectIfPresent, putObject } from "../../lib/storage.js";
 import { uploadPhaseTimer, withUploadTransaction } from "../../lib/upload-phases.js";
+import {
+  BadRequestError,
+  FileTooLargeError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+} from "../../runtime/errors.js";
 import { type TemplateField, uploadQuerySchema } from "./schemas.js";
 
 const uploadParamsSchema = z.object({

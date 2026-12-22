@@ -4,9 +4,9 @@ import { type MutableRefObject, useCallback, useEffect, useRef, useState } from 
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { Translate } from "@/lib/i18n";
+import type { ActionError, MyResponseDetail } from "@/lib/my-applications";
 import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
-import type { ActionError, MyResponseDetail } from "../lib";
 
 interface Options {
   applicationId: number;

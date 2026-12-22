@@ -7,6 +7,7 @@ import gl from "@hackos/shared/locales/gl/web.json";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { ApiError, api } from "@/lib/api";
+import { textForDisplay } from "@/lib/challenges";
 import { isLanguage, LANGUAGE_PREFERENCE_KEY, LOCALE_CODES } from "@/lib/locale";
 import { SOCIAL_IMAGE_PATH } from "@/lib/metadata";
 import { type Destination, destinationOf, encodeDestination } from "@/lib/share-destination";
@@ -101,7 +102,7 @@ async function recordContent(
   if (destination.kind === "challenge") {
     const list = await publicRead<{ items: PublicChallenge[] }>("/api/public/challenges");
     const challenge = list?.items.find((item) => item.id === destination.id);
-    const title = challenge?.title[language] || challenge?.title.es || challenge?.title.en;
+    const title = textForDisplay(challenge?.title, language);
     if (!title) return { headline: copy.challenge as string, detail: dates };
     return { headline: title, detail: challenge?.enterprise?.name ?? dates };
   }

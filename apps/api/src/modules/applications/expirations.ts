@@ -4,9 +4,9 @@ import { auditMany } from "../../lib/audit.js";
 
 import { isScopedEditionClosed } from "../../lib/edition.js";
 
-import { lockRoleGraph } from "../identity/role-authority.js";
+import { lockRoleGraph } from "../access/role-authority.js";
 
-import { reconcileTicketAccessMany } from "../logistics/tickets.js";
+import { reconcileTicketAccessMany } from "../wallet/tickets.js";
 
 import { pushTicketVoid, revokeApplicationGrantedRolesMany } from "./internal.js";
 

@@ -48,7 +48,7 @@ describe("rolling-deploy drain (#1327)", () => {
     const app: App = await buildTestApp();
     const address = await app.listen({ port: 0, host: "127.0.0.1" });
     const { drainAndClose, isDraining } = await import("../src/lib/shutdown.js");
-    const { register } = await import("../src/lib/metrics.js");
+    const { register } = await import("../src/runtime/metrics.js");
 
     const user = await createUser();
     const stream = await openStream(address, user);

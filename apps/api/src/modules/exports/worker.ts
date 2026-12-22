@@ -2,7 +2,7 @@ import type { Job } from "bullmq";
 import { withTransaction } from "../../db/pool.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { putObject } from "../../lib/storage.js";
-import { runAccountRemoval } from "../identity/removal.js";
+import { runAccountRemoval } from "../account-removal/removal.js";
 import { buildExportBundle } from "./bundle.js";
 import {
   claimForProcessing,

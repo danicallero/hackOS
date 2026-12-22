@@ -3,7 +3,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { IDEMPOTENCY_RETENTION_DAYS } from "@hackos/shared/idempotency";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { pool } from "../db/pool.js";
-import { ConflictError } from "./errors.js";
+import { ConflictError } from "../runtime/errors.js";
 
 /**
  * Idempotency contract (plan/07 §2). Critical mutations —

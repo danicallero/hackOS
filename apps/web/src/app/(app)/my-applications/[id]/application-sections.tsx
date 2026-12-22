@@ -13,10 +13,10 @@ import { applicantTimelineState } from "@/lib/application-workflow";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { externalUrlHref } from "@/lib/external-url";
 import { pickText, useLocale } from "@/lib/i18n";
+import type { FieldValue, MyResponseDetail } from "@/lib/my-applications";
 import { readServerState } from "@/lib/server-state";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import type { FieldValue, MyResponseDetail } from "../lib";
 
 /**
  * H12, H15: later steps stay outlined so a confirmed place reads as finished rather than

@@ -2,8 +2,8 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { AppError, ConflictError, NotFoundError } from "../../lib/errors.js";
-import { currentEventKey } from "../event/context.js";
+import { currentEventKey } from "../../lib/event-context.js";
+import { AppError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /**
  * Onboarding contract §5: eligibility is only the effective `helpdesk:offer` capability (the

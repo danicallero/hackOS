@@ -2,8 +2,8 @@ import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
 import type { FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
 import { pool } from "../../db/pool.js";
 import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { fixtureRoomIds } from "../../lib/fixture-queue-scope.js";
+import { ForbiddenError, UnauthorizedError } from "../../runtime/errors.js";
 import {
   assertQueueChallengeScope,
   assertQueueEntryScope,

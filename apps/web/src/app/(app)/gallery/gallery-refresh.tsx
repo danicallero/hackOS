@@ -4,8 +4,8 @@ import { domainScope, EVENTS, REALTIME_SCOPES, SSE_TOPICS } from "@hackos/shared
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { PUBLIC_REFRESH_JITTER_MS } from "@/hooks/refresh-jitter";
-import { useEventSource } from "@/hooks/use-event-source";
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
+import { useEventSource } from "@/lib/use-event-source";
 
 /**
  * H17, H60: the streams carry no payload; refetches are answered by the server's

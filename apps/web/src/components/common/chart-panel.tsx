@@ -3,7 +3,6 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useId } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -15,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";

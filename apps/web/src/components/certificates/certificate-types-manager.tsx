@@ -10,6 +10,7 @@ import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
+import { TranslateButton } from "@/components/common/translation-review";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -29,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { useTextEdits } from "@/hooks/use-text-edits";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type CertificateType,
@@ -36,6 +38,7 @@ import {
   certificateTypesApi,
 } from "@/lib/certificates";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
@@ -198,8 +201,14 @@ function DefinitionEditor({
   );
   const acceptedSpot = original?.legacyVariant === "accepted_spot";
   const [locale, setLocale] = useState<Language>(language);
+  const edits = useTextEdits();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  function writeText(field: "name" | "title" | "body", text: string) {
+    const current = draft[field] ?? blank();
+    edits.mark(field, locale, current[locale], text);
+    patch({ [field]: { ...current, [locale]: text } });
+  }
   function patch(value: Partial<CertificateTypeInput>) {
     setDraft((d) => ({ ...d, ...value }));
   }
@@ -311,18 +320,33 @@ function DefinitionEditor({
         {error && <ContextualError message={error} />}
         <fieldset disabled={pending} className="grid min-w-0 gap-(--page-section-gap)">
           <h3 className="type-subheading">{t("certificateEditorWording")}</h3>
-          <SegmentedControl
-            label={t("language")}
-            value={locale}
-            onValueChange={setLocale}
-            items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
-          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <SegmentedControl
+              label={t("language")}
+              value={locale}
+              onValueChange={setLocale}
+              items={LANGS.map((lang) => ({ value: lang, label: lang.toUpperCase() }))}
+            />
+            <TranslateButton
+              texts={reviewTextsOf({ name: draft.name, title: draft.title, body: draft.body }, t)}
+              edits={edits}
+              onApply={(approved) =>
+                setDraft((current) => ({
+                  ...current,
+                  ...applyReviewedTexts(
+                    { name: current.name, title: current.title, body: current.body },
+                    approved,
+                  ),
+                }))
+              }
+            />
+          </div>
           <div className="grid content-start gap-2">
             <Label htmlFor="type-name">{t("certificateTypeName")}</Label>
             <Input
               id="type-name"
               value={draft.name[locale]}
-              onChange={(e) => patch({ name: { ...draft.name, [locale]: e.target.value } })}
+              onChange={(e) => writeText("name", e.target.value)}
               maxLength={500}
               required
             />
@@ -332,7 +356,7 @@ function DefinitionEditor({
             <Input
               id="type-title"
               value={draft.title[locale]}
-              onChange={(e) => patch({ title: { ...draft.title, [locale]: e.target.value } })}
+              onChange={(e) => writeText("title", e.target.value)}
               maxLength={500}
               required
             />
@@ -362,12 +386,7 @@ function DefinitionEditor({
                       <DropdownMenuItem
                         key={field}
                         onSelect={() =>
-                          patch({
-                            body: {
-                              ...draft.body!,
-                              [locale]: `${draft.body?.[locale] ?? ""}{${field}}`,
-                            },
-                          })
+                          writeText("body", `${draft.body?.[locale] ?? ""}{${field}}`)
                         }
                       >
                         {t(label)}
@@ -379,7 +398,7 @@ function DefinitionEditor({
               <Textarea
                 id="type-body"
                 value={draft.body[locale]}
-                onChange={(e) => patch({ body: { ...draft.body!, [locale]: e.target.value } })}
+                onChange={(e) => writeText("body", e.target.value)}
                 maxLength={12000}
                 rows={6}
                 required

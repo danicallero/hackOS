@@ -7,6 +7,7 @@ import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FilterMenu } from "@/components/filter-menu";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { safeBack } from "@/components/navigation";
 import { NATIVE_PANE_STACK, PanePeopleStack } from "@/components/pane-people-stack";
 import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
@@ -17,13 +18,10 @@ import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
 import { apiFetch } from "@/lib/api";
 import { errorText } from "@/lib/api-error-reason";
-import { useBookCrease } from "@/lib/fold-region";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
 import { filterMenuBarItem, queueStatusBarItem, statusShowsLabel } from "@/lib/pane-header-items";
-import { resolveListPaneWidth } from "@/lib/pane-width";
 import {
   ROLE_FILTER_ALL_ICON,
   type RoleFilterOption,
@@ -54,12 +52,14 @@ import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-
 import { useTabReselect } from "@/lib/tab-reselect";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { useScannerSync } from "@/lib/use-scanner";
-import { listDetailLayout } from "@/lib/window-size";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { useBookCrease } from "@/theme/fold-region";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
+import { resolveListPaneWidth } from "@/theme/pane-width";
 import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
 import { zIndex } from "@/theme/tokens";
+import { listDetailLayout } from "@/theme/window-size";
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];

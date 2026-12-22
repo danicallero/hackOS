@@ -17,7 +17,7 @@ import {
   subscribeServerStateWrites,
 } from "@/lib/server-state";
 import type { SseResyncContext } from "@/lib/sse-broker";
-import { useEventSource } from "./use-event-source";
+import { useEventSource } from "@/lib/use-event-source";
 
 const FALLBACK_POLL_MS = 15_000;
 const BACKGROUND_REVALIDATION_MS = 60_000;

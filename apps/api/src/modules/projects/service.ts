@@ -3,12 +3,6 @@ import { projectDescriptionField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  TooManyRequestsError,
-} from "../../lib/errors.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
@@ -17,11 +11,16 @@ import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { broadcast } from "../../lib/sse.js";
 import { deletePrefix } from "../../lib/storage.js";
-import { translationsOf } from "../challenges/translations.js";
-import { visibleWinnerRows } from "../challenges/winner-publication.js";
+import { translationsOf } from "../../lib/translations.js";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  TooManyRequestsError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { validateLibraryAnswers } from "../form-libraries/service.js";
 import { activityWindow, windowFilter } from "../github/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { notify } from "../notifications/service.js";
 import {
   broadcastQueueEvent,
@@ -42,6 +41,7 @@ import {
 import { type RepositoryAccessScope, repositoryIdsForScope } from "./access.js";
 import { nativeEditable, nativeForm, nativeProjects, snapshotProjectSubmission } from "./native.js";
 import { assertProjectWindow, canViewGallery, projectPhase } from "./policy.js";
+import { visibleWinnerRows } from "./winner-publication.js";
 
 const TERMINAL_QUEUE_STATUSES = ["cancelled", "disqualified", "completed"];
 

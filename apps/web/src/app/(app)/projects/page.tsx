@@ -11,8 +11,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
 import { RangePager } from "@/components/common/range-pager";
@@ -28,9 +27,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import { textForDisplay } from "@/lib/challenges";
+import type { SortKey } from "@/lib/data-table";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -313,10 +315,7 @@ export default function ProjectsPage() {
                   options: [
                     ...(challenges.data ?? []).map((challenge) => ({
                       value: String(challenge.challengeId),
-                      label:
-                        typeof challenge.title === "string"
-                          ? challenge.title
-                          : challenge.title[language] || challenge.title.en || "",
+                      label: textForDisplay(challenge.title, language),
                     })),
                     { value: "all", label: t("allChallenges") },
                   ],

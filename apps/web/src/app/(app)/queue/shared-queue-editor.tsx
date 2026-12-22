@@ -4,14 +4,14 @@ import type { Question } from "@hackos/shared/questions";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
+import { SubmitButton } from "@/components/common/submit-button";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
   TryJudgingForm,
-} from "@/components/common/questionnaire-builder";
-import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { SubmitButton } from "@/components/common/submit-button";
+} from "@/components/forms/questionnaire-builder";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

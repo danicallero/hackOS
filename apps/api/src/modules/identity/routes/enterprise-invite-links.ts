@@ -5,8 +5,8 @@ import { z } from "zod";
 import { pool, type Queryable, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { requireAnyCapability } from "../../../lib/capabilities.js";
-import { ConflictError, NotFoundError } from "../../../lib/errors.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { ConflictError, NotFoundError } from "../../../runtime/errors.js";
 import { inviteLinkResponse, serializeInviteLink } from "./invite-link-response.js";
 
 export interface EnterpriseInviteLinkRow {

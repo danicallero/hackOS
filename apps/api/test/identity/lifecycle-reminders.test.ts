@@ -13,7 +13,7 @@ async function db() {
 
 async function runReminders() {
   const { runLifecycleRemindersOnce } = await import(
-    "../../src/modules/notifications/lifecycle-reminders.js"
+    "../../src/modules/reminders/lifecycle-reminders.js"
   );
   return runLifecycleRemindersOnce();
 }

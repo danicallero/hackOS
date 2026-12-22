@@ -2,8 +2,13 @@ import { EDITION_HEADER, EDITION_KEY_PATTERN, type EditionStatus } from "@hackos
 import type { FastifyRequest } from "fastify";
 import type pg from "pg";
 import type { Queryable } from "../db/pool.js";
-import { BadRequestError, EditionClosedError, ForbiddenError, NotFoundError } from "./errors.js";
-import { getRequestContext } from "./request-context.js";
+import {
+  BadRequestError,
+  EditionClosedError,
+  ForbiddenError,
+  NotFoundError,
+} from "../runtime/errors.js";
+import { getRequestContext } from "../runtime/request-context.js";
 
 /**
  * Multi-edition request scope (docs/multi-edition-plan.md, H8).
@@ -16,20 +21,6 @@ import { getRequestContext } from "./request-context.js";
  * and edition-scoped columns default to it. Requests on the current edition
  * (every client that never sends the header) pay nothing extra.
  */
-
-export interface EditionSessionSettings {
-  edition: string | null;
-  writeOverride: boolean;
-}
-
-export function editionSessionSettings(): EditionSessionSettings | null {
-  const ctx = getRequestContext();
-  if (!ctx) return null;
-  const edition = ctx.edition ?? null;
-  const writeOverride = ctx.editionWriteOverride === true;
-  if (edition === null && !writeOverride) return null;
-  return { edition, writeOverride };
-}
 
 export function requestEditionOverride(): string | null {
   return getRequestContext()?.edition ?? null;

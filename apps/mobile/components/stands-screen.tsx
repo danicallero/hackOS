@@ -20,6 +20,7 @@ import {
   Section,
   Separator,
 } from "@/components/native-ui";
+import { safeBack } from "@/components/navigation";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
 import {
@@ -34,7 +35,6 @@ import { useBarTitleOptions } from "@/lib/bar-title";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { filterStands, type StandSummary } from "@/lib/stands";
 import { canManageStands } from "@/lib/tabs";

@@ -7,7 +7,7 @@ import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { agendaAt, DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { cn } from "@/lib/utils";
-import { CountdownHeader } from "./live-screen";
+import { CountdownHeader } from "./countdown-header";
 import { MarqueeText } from "./marquee-text";
 import { TV_TONE } from "./tv-blocks";
 import { TvEmpty, TvHeader, TvScreen } from "./tv-screen";

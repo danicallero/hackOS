@@ -366,9 +366,6 @@
   "announcementNoDestination": "Sin destinatarios",
   "announcementEmptyTitle": "No hay avisos",
   "announcementEmpty": "Publica el primero.",
-  "translateAutomatically": "Traducir automáticamente",
-  "translatingInProgress": "Traduciendo…",
-  "couldNotTranslate": "No se pudo traducir automáticamente. Puedes completarlo a mano.",
   "notificationsUnreadOnly": "Solo sin leer",
   "notificationsNoUnread": "Estás al día",
   "notificationsEmptyTitle": "No hay notificaciones",
@@ -1393,5 +1390,6 @@
   "helpAlertScope": "Avisos de peticiones",
   "helpAlertOwn": "Solo de los retos de {company}",
   "helpAlertSome": "Solo de algunos retos",
-  "helpAlertSomeShort": "Algunos retos"
+  "helpAlertSomeShort": "Algunos retos",
+  "translationsTitle": "Traducciones"
 }

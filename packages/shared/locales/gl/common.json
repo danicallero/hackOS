@@ -159,5 +159,19 @@
   "apiError_challenge_visible_locked": "Este reto xa é público: agora só a organización pode editar o contido público.",
   "apiError_file_too_large": "O ficheiro supera o límite de {maxMb} MB.",
   "helpDeskOwnChallengesOnly": "Só peticións dos retos de {company}",
-  "helpDeskOwnChallengesOnlyHint": "Inclúe os que a empresa engada máis adiante. Non te avisaremos doutras dúbidas."
+  "helpDeskOwnChallengesOnlyHint": "Inclúe os que a empresa engada máis adiante. Non te avisaremos doutras dúbidas.",
+  "apiError_translation_unavailable": "A tradución automática non está configurada neste servidor.",
+  "apiError_translation_failed": "O servizo de tradución non respondeu. Téntao de novo ou escribe o texto á man.",
+  "apiError_translation_changed": "Este texto cambiou desde que o abriches. Péchao e volve abrilo para revisar a versión actual.",
+  "apiError_translation_language_incomplete": "Un aviso precisa título e mensaxe en cada idioma. Completa os dous antes de aprobar.",
+  "noPendingTranslations": "Non hai traducións pendentes",
+  "toastTranslate": "Traducir",
+  "approveTranslation": "Aprobar",
+  "translationApproved": "Aprobada",
+  "approveAllTranslations": "Aprobar todas ({count})",
+  "translationKeepCurrent": "Manter a actual",
+  "translateAgain": "Volver traducir",
+  "translationReplaces": "Substitúe a",
+  "translationOriginal": "{language}, orixinal",
+  "couldNotApproveTranslation": "Non se puido aprobar a tradución."
 }

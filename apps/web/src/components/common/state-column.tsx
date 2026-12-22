@@ -6,11 +6,13 @@ import { EmptyArt, type EmptyArtKind } from "@/components/common/empty-art";
  */
 export function StateColumn({
   art,
+  artVariant,
   title,
   description,
   children,
 }: {
   art: EmptyArtKind;
+  artVariant?: number;
   title: string;
   description?: string;
   /** The buttons. */
@@ -22,7 +24,7 @@ export function StateColumn({
       data-wide=""
       className="flex min-h-[min(36rem,70dvh)] w-full min-w-0 flex-1 flex-col items-center justify-center gap-8 px-4 py-10 text-center"
     >
-      <EmptyArt kind={art} />
+      <EmptyArt kind={art} variant={artVariant} />
       <div className="w-full min-w-0 space-y-3">
         <h1 className="text-balance wrap-break-word font-display text-3xl sm:text-4xl">{title}</h1>
         {description && (

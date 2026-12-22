@@ -7,10 +7,10 @@ import { z } from "zod";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
 import { broadcast } from "../../lib/sse.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { readOnboarding } from "./service.js";
 
 const actionBody = z

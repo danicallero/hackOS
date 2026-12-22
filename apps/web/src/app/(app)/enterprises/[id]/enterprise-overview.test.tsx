@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
-import type { Enterprise } from "../shared";
+import type { Enterprise } from "@/lib/enterprises";
 import { EnterpriseOverview } from "./enterprise-overview";
 
 const get = vi.fn();

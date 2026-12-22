@@ -12,7 +12,7 @@ export const CLIENT_PLATFORM_HEADER = "X-HackOS-Platform";
 const DEBUG_BUILD = "9999999";
 const reportedBuild = applicationId?.endsWith(".debug") ? DEBUG_BUILD : nativeBuildVersion;
 
-/** Empty when the build number is unknown (web preview, dev client without a native build). */
+/** Empty when the build number is unknown (dev client without a native build). */
 export function clientBuildHeaders(
   build: string | null = reportedBuild,
   platform: string = Platform.OS,
@@ -20,7 +20,7 @@ export function clientBuildHeaders(
   if (!build || !/^\d+$/.test(build)) return {};
   return {
     [CLIENT_BUILD_HEADER]: build,
-    ...(platform === "ios" || platform === "android" ? { [CLIENT_PLATFORM_HEADER]: platform } : {}),
+    [CLIENT_PLATFORM_HEADER]: platform,
   };
 }
 
@@ -59,8 +59,7 @@ export function clientHeaders(): Record<string, string> {
   return {
     ...clientBuildHeaders(),
     ...deviceUserAgentHeaders(),
-    // Without this header the API answers an installed build the old way. A browser preview would
-    // need CORS for it.
-    ...(Platform.OS === "web" ? {} : { [ROLE_AUDIENCES_HEADER]: "1" }),
+    // Without this header the API answers an installed build the old way.
+    [ROLE_AUDIENCES_HEADER]: "1",
   };
 }

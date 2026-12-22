@@ -22,7 +22,7 @@ panel ACLs. It never calls the retired `/api/applications/:id/stats` route.
 
 ## Catalog and scopes
 
-The catalog lives in `apps/api/src/modules/statistics/catalog.ts`. A panel
+The catalog lives in `apps/api/src/lib/statistics-catalog.ts`. A panel
 definition declares its data kind, supported scope kinds, and whether it can be
 aggregated across scopes. The application overview composes headline metrics,
 the confirmation lifecycle, and supporting application activity panels; the

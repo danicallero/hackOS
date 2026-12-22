@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import type { ApiMode } from "./api-mode-types";
 import { configureAuthClient, signOutForEnvironmentChange } from "./auth-client";
 import {
   API_URL,
@@ -10,8 +11,6 @@ import {
 } from "./env";
 import { clearApiEnvironmentData } from "./storage-usage";
 import { resetUpgradeRequired } from "./upgrade-required";
-
-export type ApiMode = "development" | "production";
 
 const STORAGE_KEY = "hackos_api_mode";
 

@@ -60,8 +60,8 @@ async function ticketHolder(): Promise<number> {
 }
 
 async function ticketClassSync() {
-  const { refreshGooglePassObject } = await import("../../src/modules/logistics/google-wallet.js");
-  const { readWalletSettings } = await import("../../src/modules/logistics/wallet-settings.js");
+  const { refreshGooglePassObject } = await import("../../src/modules/wallet/google-wallet.js");
+  const { readWalletSettings } = await import("../../src/modules/wallet/wallet-settings.js");
   const settings = await readWalletSettings();
   const pass = {
     google_object_id: "test.ticket",
@@ -123,7 +123,7 @@ describe("H28 Google Wallet class sync", () => {
   // Must run first: the OAuth cache is module state shared per file.
   it("shares one OAuth exchange between concurrent callers and does not cache a failure", async () => {
     // expireGoogleObject takes no class-sync turn, so these overlap.
-    const { expireGoogleObject } = await import("../../src/modules/logistics/google-wallet.js");
+    const { expireGoogleObject } = await import("../../src/modules/wallet/google-wallet.js");
     const exchange = (status: number) => {
       tokenStatus = status;
       let release!: () => void;
@@ -149,7 +149,7 @@ describe("H28 Google Wallet class sync", () => {
   });
 
   it("patches the class once for repeated and concurrent identical Save URLs", async () => {
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
+    const { buildGoogleSaveUrl } = await import("../../src/modules/wallet/google-wallet.js");
     await setEventName("Sync A");
     const users = [await ticketHolder(), await ticketHolder(), await ticketHolder()];
     stubGoogle(20);
@@ -163,7 +163,7 @@ describe("H28 Google Wallet class sync", () => {
   });
 
   it("patches again as soon as the event configuration changes", async () => {
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
+    const { buildGoogleSaveUrl } = await import("../../src/modules/wallet/google-wallet.js");
     const uid = await ticketHolder();
     await setEventName("Sync B1");
     stubGoogle();
@@ -176,7 +176,7 @@ describe("H28 Google Wallet class sync", () => {
   });
 
   it("does not remember a missing class or a failed update", async () => {
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
+    const { buildGoogleSaveUrl } = await import("../../src/modules/wallet/google-wallet.js");
     const uid = await ticketHolder();
     await setEventName("Sync C");
     stubGoogle();
@@ -196,7 +196,7 @@ describe("H28 Google Wallet class sync", () => {
 
   it("re-syncs after the memo expires and on every explicit refresh", async () => {
     const { buildGoogleSaveUrl, refreshGoogleEventTicketClass } = await import(
-      "../../src/modules/logistics/google-wallet.js"
+      "../../src/modules/wallet/google-wallet.js"
     );
     const uid = await ticketHolder();
     await setEventName("Sync D");
@@ -259,7 +259,7 @@ describe("H28 Google Wallet class sync", () => {
 
   it("keeps a forced same-body refresh ordered after an in-flight save sync", async () => {
     const { buildGoogleSaveUrl, refreshGoogleEventTicketClass } = await import(
-      "../../src/modules/logistics/google-wallet.js"
+      "../../src/modules/wallet/google-wallet.js"
     );
     const uid = await ticketHolder();
     stubGoogle();
@@ -278,7 +278,7 @@ describe("H28 Google Wallet class sync", () => {
   });
 
   it("clears the memo when a queued write fails so the next save retries", async () => {
-    const { buildGoogleSaveUrl } = await import("../../src/modules/logistics/google-wallet.js");
+    const { buildGoogleSaveUrl } = await import("../../src/modules/wallet/google-wallet.js");
     const uid = await ticketHolder();
     stubGoogle();
     await setEventName("Fail A");

@@ -4,11 +4,11 @@ import { pool, withTransaction } from "../../db/pool.js";
 
 import { audit } from "../../lib/audit.js";
 
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
-import { lockRoleGraph } from "../identity/role-authority.js";
+import { lockRoleGraph } from "../access/role-authority.js";
 
-import { reconcileTicketAccess } from "../logistics/tickets.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
 import { batchSkipCode } from "./batch-skip.js";
 import {
   enqueueDecisionEmailRow,

@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { afterAll, describe, expect, it } from "vitest";
 
-const { register } = await import("../src/lib/metrics.js");
+const { register } = await import("../src/runtime/metrics.js");
 const { subscribe } = await import("../src/lib/sse.js");
 const { closeValkey } = await import("../src/lib/valkey.js");
 

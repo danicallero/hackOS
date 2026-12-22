@@ -70,6 +70,7 @@ const PAGES: [string, MessageKey][] = [
   ["/sponsor-merch", "sponsorMerch"],
   ["/terms", "shareTerms"],
   ["/timetable", "schedule"],
+  ["/translations", "translationsTitle"],
   ["/tv/control", "tvControl"],
   ["/users", "users"],
   ["/verify-email", "verifyEmail"],

@@ -444,13 +444,6 @@ export const logisticsApi = {
   updateSchedule: (id: number, body: Partial<ScheduleInput>) =>
     api.patch<PublicScheduleItem>(`/api/schedule/${id}`, { ...body }),
   deleteSchedule: (id: number) => api.delete<{ deleted: true }>(`/api/schedule/${id}`),
-  scheduleTranslateAvailability: () =>
-    api.get<{ available: boolean }>("/api/schedule/translate-availability"),
-  translateScheduleContent: (body: {
-    title: string;
-    description?: string | null;
-    targetLanguages: Language[];
-  }) => api.post<ScheduleTranslations>("/api/schedule/translate", body),
   saveScheduleTranslations: (id: number, translations: ScheduleTranslations) =>
     api.put<PublicScheduleItem>(`/api/schedule/${id}/translations`, { translations }),
   setScheduleVisibility: (ids: number[], visibility: "shown" | "hidden") =>

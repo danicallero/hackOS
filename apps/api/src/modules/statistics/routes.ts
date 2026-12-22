@@ -11,14 +11,14 @@ import {
   userHasCapability,
 } from "../../lib/capabilities.js";
 import { sendCsv } from "../../lib/csv.js";
-import { ForbiddenError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { positiveInt } from "../../lib/schemas.js";
+import { ROLE_SCOPE_PANEL_KEYS } from "../../lib/statistics-catalog.js";
+import { ForbiddenError } from "../../runtime/errors.js";
+import { lockRoleGraph, requireRoleMutationAuthority } from "../access/role-authority.js";
 import { requireApplication } from "../applications/service.js";
 import { statisticsPanelKeys } from "../applications/stats.js";
-import { lockRoleGraph, requireRoleMutationAuthority } from "../identity/role-authority.js";
-import { ROLE_SCOPE_PANEL_KEYS } from "./catalog.js";
 import {
   accessibleStatisticsScopes,
   parseStatisticsScopeKey,

@@ -6,7 +6,7 @@ import client from "@prometheus-io/client";
 import type { FastifyRequest } from "fastify";
 import { pino } from "pino";
 import { config } from "../config.js";
-import { register } from "./metrics.js";
+import { register } from "../runtime/metrics.js";
 
 /** The lookbehind starts a match only at the beginning of a word, which keeps it linear. */
 const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/g;

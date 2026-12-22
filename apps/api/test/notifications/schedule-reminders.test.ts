@@ -77,7 +77,7 @@ async function remindedAt(scheduleId: number): Promise<Date | null> {
 describe("schedule reminders (H51, issue #80)", () => {
   it("handles several activities with one audience and notification batch", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const first = await createScheduleItem(new Date(Date.now() + 10 * 60_000), "meal");
     const second = await createScheduleItem(new Date(Date.now() + 15 * 60_000), "meal");
@@ -104,7 +104,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("due: opted-in user gets exactly one reminder on the channels the shared reminder config chose", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const scheduleId = await createScheduleItem(new Date(Date.now() + 10 * 60_000));
     const userId = await createUser();
@@ -125,7 +125,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("kind: a user opted into a whole activity kind is reminded without an individual opt-in", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const scheduleId = await createScheduleItem(new Date(Date.now() + 10 * 60_000), "meal");
     const userId = await createUser();
@@ -144,7 +144,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("shared channels: disabling a channel on the shared reminder config suppresses it for both individual and kind opt-ins", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const individualId = await createScheduleItem(new Date(Date.now() + 10 * 60_000));
     const kindId = await createScheduleItem(new Date(Date.now() + 10 * 60_000), "meal");
@@ -167,7 +167,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("retry: re-polling after a successful run never double-sends", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const scheduleId = await createScheduleItem(new Date(Date.now() + 10 * 60_000));
     const userId = await createUser();
@@ -184,7 +184,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("concurrent: two simultaneous runs never double-send (FOR UPDATE SKIP LOCKED)", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const scheduleIds: number[] = [];
     for (let i = 0; i < 5; i += 1) {
@@ -209,7 +209,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("expired: an item whose start already passed is never reminded", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const scheduleId = await createScheduleItem(new Date(Date.now() - 60 * 60_000));
     const userId = await createUser();
@@ -223,7 +223,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("delivers a real email through the dispatcher with a human-readable time, not raw ISO", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const { drainOutboxOnce } = await import("../../src/modules/notifications/dispatcher.js");
 
@@ -255,7 +255,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("in-app: opting in also lands a rendered, readable row in the inbox", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
 
     const startsAt = new Date(Date.now() + 10 * 60_000);
@@ -287,7 +287,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("mute override: an item-level opt-out suppresses the reminder even though its kind is subscribed", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const mutedId = await createScheduleItem(new Date(Date.now() + 10 * 60_000), "meal");
     const siblingId = await createScheduleItem(new Date(Date.now() + 10 * 60_000), "meal");
@@ -309,7 +309,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("mute override: an item-level opt-in still fires even though the kind was never subscribed", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const scheduleId = await createScheduleItem(new Date(Date.now() + 10 * 60_000), "meal");
     const userId = await createUser();
@@ -323,7 +323,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 
   it("no-recipient: a due item with nobody opted in sends nothing but is still marked reminded", async () => {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     const scheduleId = await createScheduleItem(new Date(Date.now() + 10 * 60_000));
 
@@ -338,7 +338,7 @@ describe("schedule reminders (H51, issue #80)", () => {
 describe("schedule reminder audience and language (H51, H59)", () => {
   async function run() {
     const { runScheduleRemindersOnce } = await import(
-      "../../src/modules/notifications/schedule-reminders.js"
+      "../../src/modules/reminders/schedule-reminders.js"
     );
     return runScheduleRemindersOnce();
   }

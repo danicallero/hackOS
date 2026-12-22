@@ -8,6 +8,12 @@ process.env.NODE_ENV = "test";
 process.env.DATABASE_URL = TEST_DATABASE_URL;
 process.env.WORKERS_INLINE = "false";
 
+// A developer's .env must not make tests call, and pay for, a real translation provider (H50).
+process.env.TRANSLATE_PROVIDER = "google";
+process.env.GOOGLE_TRANSLATE_API_KEY = "";
+process.env.LIBRETRANSLATE_URL = "";
+process.env.LIBRETRANSLATE_API_KEY = "";
+
 // #897
 process.env.SSE_NAMESPACE = `test-${process.pid}`;
 

@@ -8,11 +8,11 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ForbiddenError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
+import { ForbiddenError } from "../../runtime/errors.js";
 import { optionalReviewScope } from "../queue/reviews.js";
 import {
   repositoryScopeFor,

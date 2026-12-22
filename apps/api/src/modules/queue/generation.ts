@@ -4,7 +4,7 @@ import { withTransaction } from "../../db/pool.js";
 
 import { audit, auditMany } from "../../lib/audit.js";
 
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 import { anyEvaluationStarted } from "./evaluation-lock.js";
 

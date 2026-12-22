@@ -106,7 +106,7 @@ describe("applyRoleAssignmentRevokeRulesMany (H8)", () => {
     await getApp();
     const { withTransaction } = await import("../../src/db/pool.js");
     const { applyRoleAssignmentRevokeRules, applyRoleAssignmentRevokeRulesMany } = await import(
-      "../../src/modules/identity/role-grants.js"
+      "../../src/modules/access/role-grants.js"
     );
     const toRemovals = (world: Awaited<ReturnType<typeof seedWorld>>) =>
       REMOVALS.map(([user, role]) => ({
@@ -150,7 +150,7 @@ describe("applyRoleAssignmentRevokeRulesMany (H8)", () => {
     await getApp();
     const { withTransaction } = await import("../../src/db/pool.js");
     const { applyRoleAssignmentRevokeRulesMany } = await import(
-      "../../src/modules/identity/role-grants.js"
+      "../../src/modules/access/role-grants.js"
     );
     const world = await seedWorld();
     const source = world.roles.get("S1") as number;

@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { type Translate, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
@@ -23,23 +25,22 @@ export function WritingLanguageMenu({
   writing,
   onWriting,
   filled,
-  canTranslate = false,
-  translating = false,
   onTranslate,
+  modified = false,
   disabled = false,
   size,
 }: {
   writing: Language;
   onWriting: (language: Language) => void;
   filled: ReadonlySet<Language>;
-  canTranslate?: boolean;
-  translating?: boolean;
   onTranslate?: () => void;
+  /** The text changed since it was last translated: the action comes out of the menu. */
+  modified?: boolean;
   disabled?: boolean;
   size?: "xs";
 }) {
   const { t } = useLocale();
-  return (
+  const menu = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
@@ -68,21 +69,32 @@ export function WritingLanguageMenu({
             {language === writing ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
           </DropdownMenuItem>
         ))}
-        {onTranslate && (canTranslate || translating) ? (
+        {onTranslate ? (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem
-              disabled={translating || !canTranslate}
-              onSelect={(event) => {
-                event.preventDefault();
-                onTranslate();
-              }}
-            >
-              {t("translateAutomatically")}
+            <DropdownMenuItem onSelect={onTranslate}>
+              <SparkleIcon aria-hidden="true" className="size-4" />
+              {t("toastTranslate")}
             </DropdownMenuItem>
           </>
         ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+  return (
+    <div className="flex shrink-0 items-center">
+      {onTranslate && modified ? (
+        <IconButton
+          variant="ghost"
+          size={size === "xs" ? "icon-xs" : "icon"}
+          label={t("toastTranslate")}
+          disabled={disabled}
+          onClick={onTranslate}
+        >
+          <SparkleIcon aria-hidden="true" className="size-4" />
+        </IconButton>
+      ) : null}
+      {menu}
+    </div>
   );
 }

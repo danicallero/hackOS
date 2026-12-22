@@ -49,6 +49,8 @@ const INTERNAL: Record<string, string> = {
   CityPicker: "searches cities through the API",
   LibraryPicker: "loads an event library through the API",
   LibraryManager: "edits an event library through the API",
+  TranslationReview: "requests translations through the API",
+  TranslateButton: "requests translations through the API",
   SponsorPageSettings: "edits sponsor pages through the API",
   WalletButtons: "issues wallet passes through the API",
   FileUploadField: "uploads to the API",
@@ -123,12 +125,19 @@ const documentation = sources(DOCS)
 const rendered = (name: string) => new RegExp(`<${name}[\\s/>.]`).test(documentation);
 
 describe("design-system coverage", () => {
-  const modules = ["components/ui", "components/common", "components/layout"].flatMap((dir) =>
-    readdirSync(join(SRC, dir))
-      .filter((file) => file.endsWith(".tsx"))
-      .map((file) => ({ dir, file, names: componentExports(join(SRC, dir, file)) }))
-      .filter((module) => module.names.length > 0),
-  );
+  const modules = [
+    ...["components/ui", "components/common", "components/layout"].flatMap((dir) =>
+      readdirSync(join(SRC, dir))
+        .filter((file) => file.endsWith(".tsx"))
+        .map((file) => ({ dir, file, names: componentExports(join(SRC, dir, file)) }))
+        .filter((module) => module.names.length > 0),
+    ),
+    ...[
+      ["components/forms", "questionnaire-builder.tsx"],
+      ["components/forms", "sponsor-page-settings.tsx"],
+      ["app/(app)/help-desk", "section-header.tsx"],
+    ].map(([dir, file]) => ({ dir, file, names: componentExports(join(SRC, dir, file)) })),
+  ];
 
   it("renders every shared component or explains why it cannot be shown", () => {
     const missing = modules.flatMap(({ dir, file, names }) => {

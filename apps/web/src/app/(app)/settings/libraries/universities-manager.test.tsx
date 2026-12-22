@@ -21,7 +21,7 @@ vi.mock("@/lib/i18n", async (importOriginal) => {
   const locale = { t: (key: string) => key, language: "en" };
   return { ...(await importOriginal<typeof import("@/lib/i18n")>()), useLocale: () => locale };
 });
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/settings/libraries",

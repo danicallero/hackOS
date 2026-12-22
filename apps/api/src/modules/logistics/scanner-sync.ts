@@ -1,8 +1,8 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import type { Language } from "@hackos/shared/locale";
 import { pool } from "../../db/pool.js";
 import { isSyntheticOperator, scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { photoUrl } from "../../lib/profile-files.js";
-import type { Language } from "../notifications/translate/index.js";
 import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 /**
@@ -92,7 +92,7 @@ export async function scannerSnapshot(actorId?: number) {
                 SELECT 1 FROM user_event_access uea WHERE uea.user_id = u.id
               ) AS event_access,
               -- H8 full-replacement: a person's scanner-facing "role" is
-              -- simply their highest-visible role name (identity/role.ts's
+              -- simply their highest-visible role name (access/role.ts's
               -- getHighestVisibleRoleName — this is its bulk-query
               -- equivalent via user_effective_role_name). No separate
               -- admin/judge/sponsor/staff bucket.

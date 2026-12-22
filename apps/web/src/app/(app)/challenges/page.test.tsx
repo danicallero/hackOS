@@ -34,7 +34,7 @@ vi.mock("@/lib/session", () => ({
     me: { isSponsorRep: false },
   }),
 }));
-vi.mock("@/hooks/use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (_scope: string, opts: { enabled?: boolean; onEvent: (e: unknown) => void }) => {
     if (opts.enabled !== false) stream.onEvent = opts.onEvent;
     return { connected: true };

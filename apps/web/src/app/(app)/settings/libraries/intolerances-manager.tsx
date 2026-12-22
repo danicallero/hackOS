@@ -9,21 +9,17 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { Column } from "@/components/common/data-table";
+import { LocalizedField } from "@/components/common/localized-field";
 import { MobileRow } from "@/components/common/mobile-row";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
+import { TranslateButton } from "@/components/common/translation-review";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
+import { FieldError } from "@/components/ui/field-error";
+import { Form, FormField, FormItem } from "@/components/ui/form";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
@@ -33,6 +29,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { pickText, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import type { Intolerance } from "@/lib/types";
 import { useLibraryDelete } from "./library-delete";
 import { libraryRowActions } from "./library-row-actions";
@@ -235,29 +232,31 @@ export function IntolerancesManager() {
               >
                 {(["label", "description"] as const).map((column) => (
                   <TableDraftCell key={column} className="space-y-1 align-top">
-                    {(["es", "en", "gl"] as const).map((loc) => (
-                      <FormField
-                        key={loc}
-                        control={form.control}
-                        name={`${column}.${loc}` as const}
-                        render={({ field }) => {
-                          const name = `${t(column === "label" ? "labelField" : "descriptionOptionalLabel")} (${loc})`;
-                          return (
-                            <FormItem>
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  aria-label={name}
-                                  placeholder={name}
-                                  autoFocus={column === "label" && loc === "es"}
-                                />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          );
-                        }}
-                      />
-                    ))}
+                    <FormField
+                      control={form.control}
+                      name={column}
+                      render={({ field, fieldState }) => {
+                        const name = t(
+                          column === "label" ? "labelField" : "descriptionOptionalLabel",
+                        );
+                        return (
+                          <FormItem>
+                            <LocalizedField
+                              label={name}
+                              aria-label={name}
+                              placeholder={name}
+                              autoFocus={column === "label"}
+                              value={field.value}
+                              onChange={field.onChange}
+                              invalid={fieldState.invalid}
+                            />
+                            {fieldState.invalid && (
+                              <FieldError>{t("allLanguagesRequired")}</FieldError>
+                            )}
+                          </FormItem>
+                        );
+                      }}
+                    />
                   </TableDraftCell>
                 ))}
               </TableDraftRow>
@@ -314,29 +313,32 @@ export function IntolerancesManager() {
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-(--page-section-gap)"
           >
-            {(["label", "description"] as const).map((field) => (
-              <div key={field} className="space-y-3">
-                <p className="type-label">
-                  {t(field === "label" ? "labelField" : "descriptionOptionalLabel")}
-                </p>
-                {(["es", "en", "gl"] as const).map((loc) => (
-                  <FormField
-                    key={loc}
-                    control={form.control}
-                    name={`${field}.${loc}` as const}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-muted-foreground text-xs">{loc}</FormLabel>
-                        <FormControl>
-                          <Input {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                ))}
-              </div>
+            {(["label", "description"] as const).map((name) => (
+              <FormField
+                key={name}
+                control={form.control}
+                name={name}
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <MultilingualInput
+                      label={t(name === "label" ? "labelField" : "descriptionOptionalLabel")}
+                      value={field.value}
+                      onChange={field.onChange}
+                    />
+                    {fieldState.invalid && <FieldError>{t("allLanguagesRequired")}</FieldError>}
+                  </FormItem>
+                )}
+              />
             ))}
+            <TranslateButton
+              texts={reviewTextsOf(form.watch(), t)}
+              onApply={(approved) => {
+                const next = applyReviewedTexts(form.getValues(), approved);
+                form.setValue("label", next.label, { shouldDirty: true });
+                form.setValue("description", next.description, { shouldDirty: true });
+                form.clearErrors();
+              }}
+            />
           </form>
         </Form>
       </SidePanelEditor>

@@ -2,8 +2,8 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CHALLENGE_CATEGORY, EMAIL_OPT_IN_CATEGORIES } from "@hackos/shared/notification-channels";
 import type { Queryable } from "../../db/pool.js";
 import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import { hasEventAccess } from "../identity/role.js";
+import { BadRequestError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { type EmailPayload, normalizeLanguage, renderEmailTemplate } from "./templates.js";
 
 /**
