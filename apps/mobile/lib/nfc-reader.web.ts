@@ -4,3 +4,5 @@ export function startNfcRead(_message: string) {
     cancel: () => {},
   };
 }
+
+export function setNfcShield(_wanted: boolean) {}

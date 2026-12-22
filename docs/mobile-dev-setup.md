@@ -628,6 +628,11 @@ pnpm exec expo export --platform android
 pnpm exec expo export --platform web
 ```
 
+The web export only checks that every route bundles and renders statically. The
+result does not run in a browser: SecureStore and notifications have no web
+implementation. SwiftUI and Compose imports belong in `.ios.tsx`, `.android.tsx`
+or `widgets/`, which `biome check` enforces.
+
 For an Android release bundle using generated Gradle projects:
 
 ```sh

@@ -51,5 +51,34 @@
     "parser": {
       "tailwindDirectives": true
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "apps/mobile/**",
+        "!apps/mobile/**/*.ios.tsx",
+        "!apps/mobile/**/*.android.tsx",
+        "!apps/mobile/widgets/**",
+        "!apps/mobile/test/**",
+        "!apps/mobile/**/*.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@expo/ui/swift-ui": "SwiftUI and Compose views have no web version: import them only from .ios.tsx, .android.tsx or widgets/.",
+                  "@expo/ui/swift-ui/modifiers": "SwiftUI and Compose views have no web version: import them only from .ios.tsx, .android.tsx or widgets/.",
+                  "@expo/ui/jetpack-compose": "SwiftUI and Compose views have no web version: import them only from .ios.tsx, .android.tsx or widgets/.",
+                  "@expo/ui/jetpack-compose/modifiers": "SwiftUI and Compose views have no web version: import them only from .ios.tsx, .android.tsx or widgets/."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
