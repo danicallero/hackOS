@@ -1,4 +1,3 @@
-import { errorMessage } from "@/components/logistics/ui";
 import type { Translate } from "@/lib/i18n";
 
 export function hoursSince(iso: string, t: Translate): string {
@@ -6,11 +5,12 @@ export function hoursSince(iso: string, t: Translate): string {
   return h < 1 ? t("presenceLessThanHourAgo") : t("presenceHoursAgo", { hours: Math.round(h) });
 }
 
+export type QueryLoadError = { title: string; cause: unknown; onRetry: () => void };
+
 export function queryLoadError(
-  error: unknown,
-  t: Translate,
-  fallback: string,
+  cause: unknown,
+  title: string,
   onRetry: () => void,
-): { message: string; onRetry: () => void } | undefined {
-  return error ? { message: errorMessage(error, t, fallback), onRetry } : undefined;
+): QueryLoadError | undefined {
+  return cause ? { title, cause, onRetry } : undefined;
 }

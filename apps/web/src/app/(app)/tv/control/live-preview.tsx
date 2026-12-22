@@ -1,7 +1,7 @@
 "use client";
 
 import { LiveScreen } from "@/app/(public)/tv/live-screen";
-import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import type { PublicSponsor } from "@/components/public/public-types";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -10,10 +10,11 @@ import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 import { getPublicEvent } from "@/lib/public-content";
 import { type LiveScreenConfig, readTvVenueConfig } from "@/lib/tv";
+import { cn } from "@/lib/utils";
 
 export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
   const { t } = useLocale();
-  const { data, error } = useServerResource(["tv", "draft-preview"], async (signal) => {
+  const { data, error, reload } = useServerResource(["tv", "draft-preview"], async (signal) => {
     const [event, schedule, sponsorResult, venue] = await Promise.all([
       getPublicEvent(),
       logisticsApi.publicSchedule(),
@@ -28,7 +29,12 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
       <div className="flex items-center justify-between gap-2">
         <span className="type-label">{t("draftPreviewLabel")}</span>
       </div>
-      <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
+      <div
+        className={cn(
+          "aspect-video w-full overflow-hidden rounded-surface border",
+          !error && "bg-print-dark",
+        )}
+      >
         {data ? (
           <div className="pointer-events-none h-full w-full">
             <LiveScreen
@@ -41,7 +47,12 @@ export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
             />
           </div>
         ) : error ? (
-          <EmptyState art="warning" className="h-full" title={t("draftPreviewUnavailable")} />
+          <LoadFailure
+            className="h-full"
+            title={t("draftPreviewUnavailable")}
+            error={error}
+            onRetry={reload}
+          />
         ) : (
           <Skeleton className="h-full w-full rounded-none" />
         )}

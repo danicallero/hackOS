@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
@@ -22,6 +23,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
 
@@ -247,6 +249,33 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
     },
   ],
   related: ["alert", "stale-data-notice", "toast"],
+};
+
+function LoadFailureDemo() {
+  const { t } = useLocale();
+  return <LoadFailure title={t("couldNotLoadPeople")} error={t("")} onRetry={NOOP} />;
+}
+
+export const LOAD_FAILURE_DOC: ComponentDoc = {
+  purpose: "dsDocLoadFailurePurpose",
+  accessibility: "dsDocContextualErrorA11y",
+  preview: (
+    <Preview className="block">
+      <LoadFailureDemo />
+    </Preview>
+  ),
+  props: [
+    { name: "title", type: "string", description: "dsPropLoadFailureTitle", required: true },
+    { name: "error", type: "unknown", description: "dsPropLoadFailureError" },
+    { name: "onRetry", type: "() => void", description: "dsPropContextualErrorRetry" },
+    {
+      name: "retrying",
+      type: "boolean",
+      default: "false",
+      description: "dsPropContextualErrorRetrying",
+    },
+  ],
+  related: ["contextual-error", "empty-state"],
 };
 
 const SAVE_STATES: readonly SaveState[] = ["saved", "saving", "unsaved", "error"];

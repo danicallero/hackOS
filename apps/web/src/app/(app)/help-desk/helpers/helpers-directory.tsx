@@ -202,11 +202,11 @@ export function HelpersDirectory({
           loading={helpers.loading}
           error={
             helpers.error
-              ? { message: t("helpDeskLoadError"), onRetry: helpers.refetch }
+              ? { title: t("helpDeskLoadError"), cause: helpers.error, onRetry: helpers.refetch }
               : undefined
           }
           empty={{
-            title: t(query ? "helpDeskNoMatches" : "helpDeskNoHelpers"),
+            title: t("helpDeskNoHelpers"),
             art: "people",
           }}
           filteredEmpty={{

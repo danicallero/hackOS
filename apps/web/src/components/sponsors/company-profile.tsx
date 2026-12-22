@@ -10,6 +10,7 @@ import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
@@ -76,10 +77,7 @@ export function CompanyProfile({ id }: { id: number }) {
       <PageLayout width="reading">
         {back}
         {error ? (
-          <ContextualError
-            message={apiErrorText(error, t, t("couldNotLoadCompany"))}
-            onRetry={reload}
-          />
+          <LoadFailure title={t("couldNotLoadCompany")} error={error} onRetry={reload} />
         ) : (
           <SkeletonRegion>
             <SkeletonPageHeader />

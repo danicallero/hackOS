@@ -17,6 +17,7 @@ import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { EmptyLine } from "@/components/common/empty-state";
 import { BARE_FIELD, FieldError, Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
@@ -477,9 +478,7 @@ export function AnnouncementFormModal({
                       minQueryLength={2}
                     />
                     {recipients.length === 0 ? (
-                      <p className="text-muted-foreground text-sm">
-                        {t("announcementNoRecipientsYet")}
-                      </p>
+                      <EmptyLine className="py-3">{t("announcementNoRecipientsYet")}</EmptyLine>
                     ) : (
                       <ul className="divide-border divide-y">
                         {recipients.map((user) => (

@@ -346,7 +346,7 @@ export default function ApplicationDetailPage() {
                     />
                   ) : (
                     <EmptyState
-                      art="stop"
+                      art="clock"
                       title={t("metadataUnavailable")}
                       description={t("metadataUnavailableDesc")}
                     />
@@ -396,7 +396,7 @@ export default function ApplicationDetailPage() {
                             />
                           ) : (
                             <EmptyState
-                              art="stop"
+                              art="clock"
                               title={t("metadataUnavailable")}
                               description={t("metadataUnavailableDesc")}
                             />

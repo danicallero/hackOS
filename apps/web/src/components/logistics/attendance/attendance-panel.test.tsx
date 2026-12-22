@@ -19,7 +19,10 @@ vi.mock("@/lib/session", () => ({
   useCan: () => mocks.canReadUsers,
 }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
-vi.mock("@/lib/api-error-text", () => ({ apiErrorText: (error: Error) => error.message }));
+vi.mock("@/lib/api-error-text", async (original) => ({
+  ...(await original<typeof import("@/lib/api-error-text")>()),
+  apiErrorText: (error: Error) => error.message,
+}));
 vi.mock("@/lib/api", () => ({
   ApiError: class extends Error {
     constructor(

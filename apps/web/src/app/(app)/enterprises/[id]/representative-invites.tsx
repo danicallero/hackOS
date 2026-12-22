@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Button } from "@/components/ui/button";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -65,13 +65,10 @@ export function RepresentativeInvites({
     <div id={id} className="space-y-4 border-b pb-4">
       <p className="text-muted-foreground text-sm">{t("representativeInviteLimit")}</p>
       {error ? (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadInvitations"))}
-          onRetry={
-            !(error instanceof ApiError) || error.status === 429 || error.status >= 500
-              ? () => void refresh()
-              : undefined
-          }
+        <LoadFailure
+          title={t("couldNotLoadInvitations")}
+          error={error}
+          onRetry={() => void refresh()}
         />
       ) : links?.length ? (
         <div className="divide-y divide-border/60">

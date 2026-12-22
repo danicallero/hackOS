@@ -1,14 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { listQueueGroups } from "@/lib/queue";
 import { queueReviewsApi, type ReviewRow } from "@/lib/queue-reviews";
@@ -25,8 +24,9 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
 
   if (groups.error) {
     return (
-      <ContextualError
-        message={apiErrorText(groups.error, t, t("couldNotLoadQueues"))}
+      <LoadFailure
+        title={t("couldNotLoadQueues")}
+        error={groups.error}
         onRetry={() => void groups.reload()}
       />
     );
@@ -103,12 +103,13 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
         error={
           list.error
             ? {
-                message: apiErrorText(list.error, t, t("couldNotLoadReviews")),
+                title: t("couldNotLoadReviews"),
+                cause: list.error,
                 onRetry: list.reload,
               }
             : undefined
         }
-        empty={{ title: t("noReviewsYet"), art: "list" }}
+        empty={{ title: t("noReviewsYet"), art: "star" }}
       />
     </PageSection>
   );

@@ -126,9 +126,9 @@ export function InvitationsScreen({
   }
 
   const loadFailure = error
-    ? apiErrorText(error, t, t("couldNotLoadInvitations"))
+    ? { title: t("couldNotLoadInvitations"), cause: error }
     : rolesError
-      ? apiErrorText(rolesError, t, t("couldNotLoadRoles"))
+      ? { title: t("couldNotLoadRoles"), cause: rolesError }
       : null;
   const retryLoad = () => {
     reload();
@@ -374,7 +374,7 @@ export function InvitationsScreen({
         onRowClick={setSelected}
         skeletonMeta
         loading={loading && shown === null}
-        error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
+        error={loadFailure ? { ...loadFailure, onRetry: retryLoad } : undefined}
         empty={{ title: t("noActiveInvitations"), art: "envelope" }}
       />
       <RangePager

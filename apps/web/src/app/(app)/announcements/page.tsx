@@ -278,7 +278,11 @@ export default function AnnouncementsPage() {
           getRowId={(a) => String(a.id)}
           skeletonMeta
           loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+          error={
+            loadError
+              ? { title: t("couldNotLoadAnnouncements"), cause: error, onRetry: () => load() }
+              : undefined
+          }
           filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
           pageSize={15}
           rowName={(a) => a.title}

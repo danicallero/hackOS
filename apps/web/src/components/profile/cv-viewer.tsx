@@ -4,9 +4,9 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { type ReactNode, useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { dialogIconButtonClass, Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -197,18 +197,16 @@ export function CvViewer({
           )
         ) : state.status === "missing" ? (
           <EmptyState
-            art="warning"
+            art="document"
             title={notFoundTitle ?? t("personNotFound")}
             className="flex-1"
           />
         ) : (
-          <div className="flex flex-1 items-center justify-center">
-            <ContextualError
-              className="w-full max-w-md"
-              message={t("couldNotLoadCv")}
-              onRetry={() => setAttempt((value) => value + 1)}
-            />
-          </div>
+          <LoadFailure
+            className="flex-1"
+            title={t("couldNotLoadCv")}
+            onRetry={() => setAttempt((value) => value + 1)}
+          />
         )}
       </div>
     </Modal>

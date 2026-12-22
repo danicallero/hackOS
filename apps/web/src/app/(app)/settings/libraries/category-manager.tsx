@@ -143,6 +143,7 @@ export function CategoryManager() {
         search={search}
         onClearSearch={() => setSearch("")}
         error={error}
+        errorTitle={t("couldNotLoadCategories")}
         onRetry={() => load()}
         emptyTitle={t("noCategoriesYetTitle")}
         rowActions={(row) =>

@@ -5,7 +5,7 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -22,7 +22,7 @@ export function PhysicalActivity({
   embedded?: boolean;
 }) {
   const { language, t } = useLocale();
-  const { data, error, loading } = useLiveQuery(
+  const { data, error, loading, refetch } = useLiveQuery(
     (signal) => api.get<UserActivity>(`/api/users/${userId}/activity`, { signal }),
     domainScope(SSE_TOPICS.IDENTITY),
     [EVENTS.DOMAIN_CHANGED],
@@ -40,10 +40,10 @@ export function PhysicalActivity({
   }
   if (!data) {
     return (
-      <EmptyState
-        art="warning"
+      <LoadFailure
         title={t("couldNotLoadActivityTitle")}
-        description={t("passesUnavailable")}
+        error={error}
+        onRetry={() => void refetch()}
       />
     );
   }

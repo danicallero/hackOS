@@ -332,7 +332,7 @@ export function ReviewsPage({
           ))}
         </ul>
       ) : (
-        <EmptyState art="list" inline title={t("noReviewsYet")} />
+        <EmptyState art="star" inline title={t("noReviewsYet")} />
       )}
     </section>
   );

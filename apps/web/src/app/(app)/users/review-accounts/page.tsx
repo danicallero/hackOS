@@ -15,7 +15,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
+import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
@@ -186,12 +186,13 @@ function ReviewAccounts() {
           error={
             status.error
               ? {
-                  message: apiErrorText(status.error, t, t("couldNotLoadReviewFixtures")),
-                  onRetry: canRetry(status.error) ? status.reload : undefined,
+                  title: t("couldNotLoadReviewFixtures"),
+                  cause: status.error,
+                  onRetry: status.reload,
                 }
               : undefined
           }
-          empty={{ title: t("noReviewAccountsTitle") }}
+          empty={{ title: t("noReviewAccountsTitle"), art: "people" }}
           renderMobileRow={(account) => (
             <MobileRow title={account.fixtureKey} name={account.fixtureKey}>
               <span>{fixtureKindLabel(account.kind, t)}</span>

@@ -2,10 +2,10 @@
 
 import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { FieldError, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -46,7 +46,7 @@ export function CateringSettingsPanel({
   const { settings, loadError, reload, save } = useRsvpSettings(scheduleId);
   const { t } = useLocale();
   if (loadError && !settings) {
-    return <ContextualError message={t("couldNotLoadRsvpSettings")} onRetry={reload} />;
+    return <LoadFailure title={t("couldNotLoadRsvpSettings")} error={loadError} onRetry={reload} />;
   }
   if (!settings) return null;
   const version = `${settings.activityId}:${JSON.stringify([

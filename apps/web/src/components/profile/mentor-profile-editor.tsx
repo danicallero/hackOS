@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import type { MyHelperProfile } from "@/app/(app)/help-desk/model";
 import { TopicsPicker } from "@/app/(app)/help-desk/shared";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
 import { FieldError } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
+import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Spinner } from "@/components/common/spinner";
 import { ShareToggleCard } from "@/components/profile/public-profile-form";
@@ -100,8 +100,9 @@ export function MentorProfileEditor({
 
   if (profile.error)
     return (
-      <ContextualError
-        message={apiErrorText(profile.error, t, t("couldNotLoadMentorProfile"))}
+      <LoadFailure
+        title={t("couldNotLoadMentorProfile")}
+        error={profile.error}
         onRetry={profile.reload}
       />
     );

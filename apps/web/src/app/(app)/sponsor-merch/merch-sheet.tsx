@@ -8,13 +8,14 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import type { FilterDefinition } from "@/components/common/filter-menu";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageInstructions } from "@/components/common/page-instructions";
 import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
 import { SponsorSheet } from "@/components/common/sponsor-sheet/sponsor-sheet";
 import type { SheetCompany } from "@/components/common/sponsor-sheet/types";
 import { usePersistedState } from "@/hooks/use-persisted-state";
-import { ApiError, api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";
@@ -148,16 +149,7 @@ export function MerchSheet({
       inlineEditing
       failure={
         loadError ? (
-          <ContextualError
-            message={apiErrorText(loadError, t, t("merchLoadError"))}
-            onRetry={
-              !(loadError instanceof ApiError) ||
-              loadError.status === 429 ||
-              loadError.status >= 500
-                ? load
-                : undefined
-            }
-          />
+          <LoadFailure title={t("merchLoadError")} error={loadError} onRetry={load} />
         ) : undefined
       }
       header={header}
@@ -196,7 +188,7 @@ export function MerchSheet({
       moveErrorMessage={t("merchSaveError")}
       rows={items}
       loading={!data}
-      emptyTitle={t("merchEmpty")}
+      empty={{ title: t("merchEmpty"), art: "folder" }}
       writable={(row) => writableIds.has(row.enterpriseId)}
       rowName={(row) => row.item}
       rowActions={(row) =>

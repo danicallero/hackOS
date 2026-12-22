@@ -24,7 +24,6 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelTone as StatTone } from "@/components/common/chart-panel";
-import { ContextualError } from "@/components/common/contextual-error";
 import {
   DragHandle,
   dragOverlayDropAnimation,
@@ -33,6 +32,7 @@ import {
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { KpiStrip } from "@/components/common/kpi-strip";
+import { LoadFailure } from "@/components/common/load-failure";
 import { CountFacts, KeyFacts } from "@/components/common/record-layout";
 import {
   SkeletonChartPanel,
@@ -693,10 +693,10 @@ function FunnelKpis({
     );
   if (!stats)
     return error ? (
-      <ContextualError message={error} onRetry={onRetry} />
+      <LoadFailure title={t("couldNotLoadStatistics")} error={error} onRetry={onRetry} />
     ) : (
       <EmptyState
-        art="list"
+        art="chart"
         title={t("noApplicationStatistics")}
         action={
           <Button variant="outline" onClick={onRetry}>

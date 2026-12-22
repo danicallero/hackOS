@@ -4,9 +4,9 @@
 
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { FieldError } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -185,7 +185,11 @@ export function RoomFormPanel({
         {mode === "edit" && room && (
           <div className="border-t pt-5">
             {detailsError ? (
-              <ContextualError message={detailsError} onRetry={onRetryDetails} />
+              <LoadFailure
+                title={t("couldNotLoadQueueSetup")}
+                error={detailsError}
+                onRetry={onRetryDetails}
+              />
             ) : assignments ? (
               <AssignmentsEditor
                 roomId={room.id}

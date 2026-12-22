@@ -3,7 +3,7 @@
 import type { Question } from "@hackos/shared/questions";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
@@ -18,7 +18,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import {
   type MergedPanelPreview,
@@ -118,7 +117,7 @@ export function SharedQueueEditor({
     }
   }
 
-  const transient =
+  const _transient =
     !(previewError instanceof ApiError) ||
     previewError.status >= 500 ||
     previewError.status === 429;
@@ -206,9 +205,10 @@ export function SharedQueueEditor({
               </Alert>
             )}
             {previewError ? (
-              <ContextualError
-                message={apiErrorText(previewError, t, t("couldNotSaveQueue"))}
-                onRetry={transient ? () => void loadPreview(picked) : undefined}
+              <LoadFailure
+                title={t("couldNotLoadQueues")}
+                error={previewError}
+                onRetry={() => void loadPreview(picked)}
               />
             ) : !preview ? (
               <SkeletonRegion>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/common/skeletons";
 import { SplitView } from "@/components/common/split-view";
@@ -12,6 +13,7 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
+import { apiErrorText } from "@/lib/api-error-text";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -23,8 +25,9 @@ import { matchesSearch } from "@/lib/search-text";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { PresenceSection } from "../../users/[id]/presence-tab";
 import { RecordExitModal } from "./record-exit-modal";
+import type { QueryLoadError } from "./shared";
 
-type LoadError = { message: string; onRetry: () => void } | undefined;
+type LoadError = QueryLoadError | undefined;
 
 interface ReviewItem {
   id: string;
@@ -114,16 +117,29 @@ export function ReviewList({
   return (
     <section className="space-y-3">
       <h2 className="type-section-title">{t("toReview")}</h2>
-      {failed.map((error) => (
-        <ContextualError key={error.message} {...error} />
-      ))}
+      {failed.map((error) =>
+        items.length === 0 ? (
+          <LoadFailure
+            key={error.title}
+            title={error.title}
+            error={error.cause}
+            onRetry={error.onRetry}
+          />
+        ) : (
+          <ContextualError
+            key={error.title}
+            message={apiErrorText(error.cause, t, error.title)}
+            onRetry={error.onRetry}
+          />
+        ),
+      )}
       {loading && items.length === 0 ? (
         <SkeletonRegion>
           <SkeletonToolbar filters={0} />
           <SkeletonRows rows={4} meta />
         </SkeletonRegion>
       ) : items.length === 0 && held.items.length === 0 ? (
-        failed.length === 0 && <EmptyState art="list" inline title={t("nothingToReview")} />
+        failed.length === 0 && <EmptyState inline art="done" title={t("nothingToReview")} />
       ) : (
         <SplitView
           label={t("toReview")}
@@ -143,7 +159,6 @@ export function ReviewList({
           }
           empty={
             <EmptyState
-              inline
               art="search"
               title={t("noResultsLabel")}
               action={

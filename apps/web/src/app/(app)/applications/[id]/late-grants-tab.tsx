@@ -18,7 +18,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { fromLocalInput } from "@/lib/applications";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -230,12 +229,13 @@ export function LateGrantsTab({ id }: { id: number }) {
         error={
           error && !data
             ? {
-                message: apiErrorText(error, t, t("lateGrantCouldNotLoad")),
-                onRetry: canRetry(error) ? () => void refetch() : undefined,
+                title: t("lateGrantCouldNotLoad"),
+                cause: error,
+                onRetry: () => void refetch(),
               }
             : undefined
         }
-        empty={{ title: t("lateGrantNone"), art: "list" }}
+        empty={{ title: t("lateGrantNone"), art: "people" }}
         pageSize={25}
       />
     </PageSection>

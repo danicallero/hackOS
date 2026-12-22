@@ -249,7 +249,7 @@ export function GrantRulesPanel({
             <SkeletonRows rows={3} meta trailing framed />
           </SkeletonRegion>
         ) : rules.length === 0 ? (
-          <EmptyState art="list" title={t("noGrantRulesYetTitle")} />
+          <EmptyState art="shield" title={t("noGrantRulesYetTitle")} />
         ) : (
           <ul className="divide-border/60 border-border/60 divide-y border-y">
             {rules.map((rule) => (

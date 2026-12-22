@@ -715,21 +715,20 @@ The `EmptyState` and `PageState` contract is in
   headers) are filled with the shell canvas, never the card fill, so no white
   band shows under them.
 - An empty state adds an action only when the page has no other way out (#299).
-- `EmptyState` takes no icon and no tinted container. The one exception is `art`: a page or panel whose
-  whole content is the empty state may show one `EmptyArt` doodle (original
-  hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) and is then centred in the room
-  left; inline and in-section empties show the same doodle at a smaller size. Every
+- `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
+  hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
+  column or panel that holds it, smaller inside sections and overlays. Every
   kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone` and `trophy` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance), is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
   nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Empty-state art foundation. Pick the
   closest existing kind before drawing a new one; `search` is for a list emptied
-  by a search or filters, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
+  by a search or filters, `done` for having nothing left to do, `clock` for something that has not
+  started or is waiting, `scanQr`/`scanNfc` for missing scans or tags, `shield` for roles and permissions, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
   dashed outline. A section that is empty under its own heading (landing and
-  Home: challenges, sponsors) uses `<EmptyState inline>`: left-aligned quiet
-  text with no vertical padding, so sibling sections never mix centered blocks
-  with plain paragraphs.
+  Home: challenges, sponsors) uses the small size, centred like the rest: never
+  a drawing or a line of text at the left edge.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle
   above it. Circles are for avatars, initials, presence dots and timeline markers.

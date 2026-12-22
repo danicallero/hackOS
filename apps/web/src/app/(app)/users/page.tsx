@@ -130,7 +130,7 @@ function HoursView({ nav }: { nav: React.ReactNode }) {
       <HoursTab
         hours={hours.data ?? []}
         loading={hours.loading}
-        hoursError={queryLoadError(hours.error, t, t("couldNotLoadStatistics"), hours.refetch)}
+        hoursError={queryLoadError(hours.error, t("couldNotLoadStatistics"), hours.refetch)}
       />
     </ViewFrame>
   );
