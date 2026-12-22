@@ -213,6 +213,9 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
 
 export const EMPTY_ART_KINDS = [...Object.keys(ART), "lost"] as EmptyArtKind[];
 
+/** Wider than the canvas: a filter cuts off whatever a drawing overhangs beyond its region. */
+const FILTER_REGION = { x: -20, y: -20, width: 160, height: 130 };
+
 /** How many drawings a kind takes turns with. */
 export const emptyArtVariants = (kind: EmptyArtKind) => MASCOT[kind]?.length ?? 1;
 
@@ -249,10 +252,7 @@ export function EmptyArt({
       <filter
         id={`${id}-rough`}
         filterUnits="userSpaceOnUse"
-        x="-10"
-        y="-10"
-        width="140"
-        height="110"
+        {...FILTER_REGION}
         colorInterpolationFilters="sRGB"
       >
         <feTurbulence
@@ -274,10 +274,7 @@ export function EmptyArt({
       <filter
         id={`${id}-grit`}
         filterUnits="userSpaceOnUse"
-        x="-10"
-        y="-10"
-        width="140"
-        height="110"
+        {...FILTER_REGION}
         colorInterpolationFilters="sRGB"
       >
         <feTurbulence
