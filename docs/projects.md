@@ -84,7 +84,8 @@ selects winners of that challenge. Unpublished selections never affect its count
 The same paths accept optional authenticated sessions for attendee galleries.
 Batch projections use a fixed number of queries across a page.
 
-The public landing page includes a gallery section. `/gallery` and its project
+The public landing shows three projects while the gallery is public, published winners
+first, and links to the rest. `/gallery` and its project
 records retain the shared application shell and navigation when signed in;
 anonymous visitors get the public brand, language/theme controls and sign-in
 entry. Both contexts use the same server projection and audience rules. The

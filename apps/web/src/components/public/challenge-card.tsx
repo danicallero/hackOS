@@ -5,13 +5,14 @@ import Link from "next/link";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
+import { prizeNames } from "./challenge-view";
 import { displayText, type PublicChallenge } from "./public-types";
 
 /** H45, H47 */
 export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
   const { t, language } = useLocale();
   const title = displayText(challenge.title, language);
-  const hasPrizes = Array.isArray(challenge.prizes) && challenge.prizes.length > 0;
+  const prizes = prizeNames(challenge.prizes);
   const monogram = (
     <span className="text-xs font-semibold text-muted-foreground">
       {initials(challenge.enterprise.name)}
@@ -46,10 +47,13 @@ export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
           {displayText(challenge.description, language)}
         </span>
       </span>
-      {hasPrizes && (
-        <span className="mt-auto flex items-center gap-(--space-related) pt-1 type-label text-primary">
-          <TrophyIcon aria-hidden="true" weight="fill" className="size-4" />
-          {t("prizesAvailable")}
+      {prizes.length > 0 && (
+        <span className="mt-auto flex items-start gap-(--space-related) pt-1 type-label text-primary">
+          <TrophyIcon aria-hidden="true" weight="fill" className="size-4 shrink-0" />
+          <span className="line-clamp-2 min-w-0 wrap-anywhere">
+            <span className="sr-only">{t("prizesLabel")}: </span>
+            {prizes.join(", ")}
+          </span>
         </span>
       )}
     </Link>

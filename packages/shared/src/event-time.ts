@@ -119,6 +119,31 @@ export function wallClockToInstant(value: string, timeZone: string): string | nu
   return new Date(picked).toISOString();
 }
 
+/** One date when there is no later end. "" when the start is missing or not a date. */
+export function formatDateRangeInZone(
+  start: string | null | undefined,
+  end: string | null | undefined,
+  timeZone: string,
+  locale: string,
+): string {
+  const from = start ? new Date(start) : null;
+  if (!from || Number.isNaN(from.getTime())) return "";
+  const format = new Intl.DateTimeFormat(dateLocales(locale), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone,
+  });
+  const to = end ? new Date(end) : null;
+  return to && to > from ? format.formatRange(from, to) : format.format(from);
+}
+
+/** Chromium ships no Galician date data and would fall back to the browser's own language. */
+export function dateLocales(locale: string | undefined): string[] | undefined {
+  if (!locale) return undefined;
+  return locale.startsWith("gl") ? [locale, "es-ES"] : [locale];
+}
+
 export function formatInZone(
   value: string | number | Date | null | undefined,
   timeZone: string,
@@ -128,7 +153,7 @@ export function formatInZone(
   if (value === null || value === undefined || value === "") return "";
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);
+  return new Intl.DateTimeFormat(dateLocales(locale), { ...options, timeZone }).format(date);
 }
 
 export function zoneAbbreviation(

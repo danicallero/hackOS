@@ -148,7 +148,8 @@ export function PageRow({
 
 const SHOWN = 3;
 
-export function LimitedSection({ title, children }: { title: string; children: ReactNode }) {
+/** The first rows, and a button for the rest. */
+export function LimitedList({ children }: { children: ReactNode }) {
   const { t } = useLocale();
   const listId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -163,7 +164,7 @@ export function LimitedSection({ title, children }: { title: string; children: R
   }
 
   return (
-    <PageSection title={title}>
+    <>
       <div id={listId}>
         <RowList>{expanded ? rows : rows.slice(0, SHOWN)}</RowList>
       </div>
@@ -178,6 +179,14 @@ export function LimitedSection({ title, children }: { title: string; children: R
           {t(expanded ? "showLess" : "listSeeAll")}
         </Button>
       )}
+    </>
+  );
+}
+
+export function LimitedSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <PageSection title={title}>
+      <LimitedList>{children}</LimitedList>
     </PageSection>
   );
 }

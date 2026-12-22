@@ -26,8 +26,16 @@ export function SponsorGrid({
   const ordered = [...sponsors].sort(
     (a, b) => (a.priority ?? 9999) - (b.priority ?? 9999) || a.name.localeCompare(b.name),
   );
+  // Without an edge to centre in, a mark starts at the section's text edge.
+  const tile = boxed ? "h-24 justify-center p-6" : "h-16 justify-start px-3";
   return (
-    <ul className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6", className)}>
+    <ul
+      className={cn(
+        "grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-6",
+        !boxed && "-mx-3",
+        className,
+      )}
+    >
       {ordered.map((sponsor) => {
         const name = <span className="whitespace-normal font-medium">{sponsor.name}</span>;
         const mark = sponsor.logoUrl ? (
@@ -47,21 +55,13 @@ export function SponsorGrid({
             className={cn(boxed && "rounded-surface border border-border/60 bg-card")}
           >
             {signedIn ? (
-              <Button
-                asChild
-                variant="ghost"
-                className="h-24 w-full justify-center rounded-surface p-6"
-              >
+              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
                 <Link href={`/companies/${sponsor.enterpriseId}`} aria-label={sponsor.name}>
                   {mark}
                 </Link>
               </Button>
             ) : sponsor.website ? (
-              <Button
-                asChild
-                variant="ghost"
-                className="h-24 w-full justify-center rounded-surface p-6"
-              >
+              <Button asChild variant="ghost" className={cn("w-full rounded-surface", tile)}>
                 <a
                   href={sponsor.website}
                   target="_blank"
@@ -72,7 +72,7 @@ export function SponsorGrid({
                 </a>
               </Button>
             ) : (
-              <div className="flex h-24 items-center justify-center p-6">{mark}</div>
+              <div className={cn("flex items-center", tile)}>{mark}</div>
             )}
           </li>
         );

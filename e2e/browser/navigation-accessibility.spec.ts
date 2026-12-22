@@ -38,8 +38,48 @@ async function fixture(page: Page, authenticated = true) {
         json: {
           applications: [
             { id: 1, name: "Hacker application", granted_role_name: "Participant", close_at: null },
+            { id: 2, name: "Mentor application", granted_role_name: "Mentor", close_at: null },
           ],
         },
+      });
+    if (path === "/api/public/activities")
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: 1,
+              title: "Opening ceremony",
+              description: null,
+              location: "Main hall",
+              type: "ceremony",
+              startsAt: "2099-02-20T17:00:00Z",
+              endsAt: "2099-02-20T18:00:00Z",
+              publishAt: null,
+              primaryLanguage: "en",
+              titleI18n: {},
+              descriptionI18n: {},
+            },
+          ],
+        },
+      });
+    if (path === "/api/public/challenges")
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: 1,
+              title: { en: "Best hack" },
+              description: { en: "Build something useful." },
+              criteria: {},
+              prizes: [{ name: "Mechanical keyboard" }],
+              enterprise: { id: 1, name: "Community", logoUrl: null, logoNegativeUrl: null },
+            },
+          ],
+        },
+      });
+    if (path === "/api/public/sponsors")
+      return route.fulfill({
+        json: { items: [{ enterpriseId: 1, name: "Community", logoUrl: null, website: null }] },
       });
     if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/me/notifications/preferences")
@@ -85,12 +125,12 @@ test("public sections have keyboard jump links and unobscured focus targets", as
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   const navigation = page.getByRole("navigation", { name: "On this page" });
-  for (const name of ["Open applications", "Schedule", "Challenges and prizes", "Sponsors"]) {
+  for (const name of ["Open applications", "Challenges and prizes", "Sponsors"]) {
     const link = navigation.getByRole("link", { name, exact: true });
     await tabTo(page, link);
     await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name, exact: true })).toBeFocused();
     const heading = page.getByRole("heading", { name, exact: true });
-    await expect(heading).toBeFocused();
     const box = await heading.boundingBox();
     expect(box?.y).toBeGreaterThanOrEqual(64);
     // Focus alone could leave the heading off-screen.
@@ -240,8 +280,8 @@ test("landing section links reflow and clear the wrapped header with enlarged te
     .getByRole("link", { name: "Open applications", exact: true });
   await tabTo(page, jump);
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Open applications", exact: true })).toBeFocused();
   const heading = page.getByRole("heading", { name: "Open applications", exact: true });
-  await expect(heading).toBeFocused();
   const headerBottom = (await page.getByRole("banner").boundingBox())?.height ?? 0;
   expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(headerBottom);
   for (const control of await page.getByRole("link").all()) {
@@ -268,10 +308,10 @@ test("landing section jump measures a header that has only just grown", async ({
     const style = document.createElement("style");
     style.textContent = "html { font-size: 200% !important; }";
     document.head.append(style);
-    document.querySelector<HTMLAnchorElement>('a[href="#applications-title"]')?.click();
+    document.querySelector<HTMLAnchorElement>('a[href="#applications"]')?.click();
   });
+  await expect(page.getByRole("region", { name: "Open applications", exact: true })).toBeFocused();
   const heading = page.getByRole("heading", { name: "Open applications", exact: true });
-  await expect(heading).toBeFocused();
   const headerBottom = (await page.getByRole("banner").boundingBox())?.height ?? 0;
   expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(headerBottom);
 });

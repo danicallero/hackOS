@@ -5,6 +5,7 @@ import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { WifiHighIcon } from "@phosphor-icons/react/dist/csr/WifiHigh";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/common/spinner";
+import { announcementContent } from "@/components/public/announcement-content";
 import type {
   PublicAnnouncement,
   PublicEvent,
@@ -30,7 +31,6 @@ import {
   type TvVenueConfig,
 } from "@/lib/tv";
 import { cn } from "@/lib/utils";
-import { announcementContent } from "./announcement-content";
 import { ConnectionsView } from "./connections-view";
 import { GithubView } from "./github-view";
 import { CountdownHeader, LiveScreen } from "./live-screen";

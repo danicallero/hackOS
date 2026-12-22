@@ -395,7 +395,8 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   Pages that own the viewport (certificate PDF) keep it as a fixed row.
 - **Wordmark leading, controls trailing.** `Brand` at the default size, always
   linking home; then language, theme and one session button — "Log in" when
-  signed out (returning to the current page), "Go to app" when signed in.
+  signed out (returning to the current page; outline on the landing, whose primary
+  action is its own), "Go to app" when signed in.
   Sign-in/sign-up screens and the company-tag landing pass `access={false}`.
   Inner width `max-w-7xl`, 16/24 px gutter, aligned with the app content
   canvas, regardless of how narrow the page body is.
@@ -733,8 +734,8 @@ The `EmptyState` and `PageState` contract is in
   started or is waiting, `scanQr`/`scanNfc` for missing scans or tags, `shield` for roles and permissions, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
-  dashed outline. A section that is empty under its own heading (landing and
-  Home: challenges, sponsors) uses the small size, centred like the rest: never
+  dashed outline. A section that is empty under its own heading (Home:
+  challenges, sponsors) uses the small size, centred like the rest: never
   a drawing or a line of text at the left edge.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle
