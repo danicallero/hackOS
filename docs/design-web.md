@@ -743,11 +743,14 @@ The `EmptyState` and `PageState` contract is in
   dashed outline. A section that is empty under its own heading (Home:
   challenges, sponsors) uses the small size, centred like the rest: never
   a drawing or a line of text at the left edge.
-- `OutcomePanel` (`components/common/outcome-panel.tsx`) tells people how their own place or project
-  turned out, with one drawing each: `gift` for a place offered, `party` for one confirmed (H15) and a project just
-  submitted (H20), `queue` for the waitlist, `sad` for a rejection (H14), `goodbye` for a place they
-  gave up, `inbox` for a draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The party blower unrolls twice and rests; with
-  reduced motion it is still.
+- `OutcomePanel` (`components/common/outcome-panel.tsx`) tells applicants how their place turned
+  out, with one drawing each: `gift` for a place offered, `party` for one confirmed (H15), `queue`
+  for the waitlist, `sad` for a rejection (H14), `goodbye` for a place they gave up, `inbox` for a
+  draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The party
+  blower unrolls twice and rests; with reduced motion it is still.
+- `Celebration` (`components/common/celebration.tsx`) covers the screen for under three seconds
+  right after a milestone, then fades out: a project just submitted (H20). A click or key skips it,
+  and reloading never brings it back. With reduced motion it only fades.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle
   above it. Circles are for avatars, initials, presence dots and timeline markers.

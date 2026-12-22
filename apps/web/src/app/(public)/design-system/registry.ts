@@ -91,6 +91,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("feedback", "alert", "Alert"),
   component("feedback", "empty-state", "EmptyState"),
   component("feedback", "outcome-panel", "OutcomePanel"),
+  component("feedback", "celebration", "Celebration"),
   component("feedback", "skeleton", "Skeleton"),
   component("feedback", "toast", "Toast"),
   component("feedback", "status-dot", "StatusDot"),

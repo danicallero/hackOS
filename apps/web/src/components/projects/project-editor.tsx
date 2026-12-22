@@ -6,9 +6,9 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LinkifiedText } from "@/components/common/linkified-text";
-import { OutcomePanel } from "@/components/common/outcome-panel";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
@@ -141,7 +141,6 @@ export function ProjectEditor({
     setError(null);
     try {
       await nativeProjects.withdrawSubmission(project.id);
-      setJustSubmitted(false);
       await reloadAfterTransition("draft", true);
       toast.success(t("projectWithdrawDesc"), {
         compactTitle: t("toastWithdrawSubmission"),
@@ -712,8 +711,6 @@ export function ProjectEditor({
                   ))}
                 </ul>
               </PageSection>
-            ) : justSubmitted ? (
-              <OutcomePanel title={t("projectSubmittedTitle")} />
             ) : undefined
           }
           project={{
@@ -725,6 +722,9 @@ export function ProjectEditor({
             challenges,
           }}
         />
+      )}
+      {justSubmitted && (
+        <Celebration title={t("projectSubmittedTitle")} onDone={() => setJustSubmitted(false)} />
       )}
     </>
   );

@@ -113,13 +113,23 @@ ${FEET}
 <path d="M76 20c-3.500 5-4 9 0 9s3.500-4 0-9z" fill="var(--secondary)" stroke-width="2.400"/></g>
 <g transform="translate(3 3)"><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z" fill="var(--secondary)" stroke="none"/></g><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z"/>
 <path d="M38 17l-3 7M85 15l-3 7M30 32l-3 7M91 30l-3 7" stroke-width="2.400"/>`;
-const GOODBYE = `<g transform="translate(6 0)">${BODY}
+/** The train leaves towards a vanishing point at 170 18: every receding edge aims there. */
+const GOODBYE = `<g transform="translate(12 14) scale(.83)" stroke-width="3.200"><path d="M34 90.700L54 80M62 90.800L78 80L134 42.500" stroke-width="2.400"/><path d="M30 91H67M43 85H75" stroke-width="2.200"/>
+<path d="M-20 90H12L42 76.500M12 90v5"/>
+<g fill="var(--secondary)" stroke-width="2.600"><ellipse cx="97" cy="67" rx="4.500" ry="6"/><ellipse cx="108" cy="60" rx="4" ry="5.300"/><ellipse cx="125" cy="49" rx="3" ry="4"/></g>
+<path d="M88-8L136 7V40L88 70z" fill="var(--secondary)"/><path d="M95 10.700L110 12.100V29.700L95 32.600zM116 12.700L128 13.900V26.200L116 28.500z" fill="var(--background)" stroke-width="2.600"/><path d="M88 48L136 30.500" stroke-width="2.200"/>
+<path d="M48 72v7h10v-7M74 72v7h10v-7" fill="var(--secondary)" stroke-width="2.600"/>
+<path d="M42 70V-2q0-6 6-6H88V70z" fill="var(--background)" stroke="none"/><path d="M45 70V1q0-6 6-6H88V70z" fill="var(--secondary)" stroke="none"/><path d="M42 70V-2q0-6 6-6H88V70z"/>
+<path d="M50 70V10q0-6 6-6H75q6 0 6 6V70z" fill="var(--background)"/><path d="M39 69H90v5H39z" fill="var(--background)" stroke-width="2.600"/>
+<g transform="translate(104.500 8.500) scale(-.64 .64)" stroke-width="3.800">${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}
 ${FEET}
-${HELD_WING}
-<path d="M101 27c4 1 7 4 8 8M104 19c6 1 11 6 12 12" stroke-width="2.400"/>
-<g transform="translate(-14 3)"><path d="M21 58h24q4 0 4 4v18q0 4-4 4H21q-4 0-4-4V62q0-4 4-4z" fill="var(--background)" stroke="none"/><g transform="translate(2.500 2.500)"><path d="M21 58h24q4 0 4 4v18q0 4-4 4H21q-4 0-4-4V62q0-4 4-4z" fill="var(--secondary)" stroke="none"/></g><path d="M21 58h24q4 0 4 4v18q0 4-4 4H21q-4 0-4-4V62q0-4 4-4z"/><path d="M27 58v-4q0-3 3-3h6q3 0 3 3v4"/><path d="M25 58v26M41 58v26" stroke-width="2.200"/></g></g>`;
+${HELD_WING}</g>
+<path d="M45 33c-5-5-9-2-15-5 2 5-1 8 1 12 5-2 9 1 13-2z" fill="var(--background)" stroke-width="2.400"/>
+<g transform="translate(2.500 2.500)"><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z" fill="var(--secondary)" stroke="none"/></g><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z"/><path d="M-6 57v-4q0-3 3-3h4q3 0 3 3v4"/><path d="M-9 57v26M7 57v26" stroke-width="2.200"/>
+<path d="M14 25C9 21 6 18 8 14C10 11 13 12 14 15C15 12 18 11 20 14C22 18 19 21 14 25z" fill="var(--secondary)" stroke-width="2.400"/>
+<path d="M126-2C121-2 120-8 124-9C125-13 131-13 132-9M110-7C104-7 103-14 108-15C109-20 117-20 118-15" stroke-width="2.400"/></g>`;
 const GIFT = `<g transform="translate(14 0)">${BODY}
 <g class="eyes">${OPEN_EYES}
 </g>${BEAK}

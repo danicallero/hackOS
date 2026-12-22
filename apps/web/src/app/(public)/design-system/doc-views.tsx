@@ -92,6 +92,7 @@ import {
 } from "./docs-overlays";
 import {
   ALERT_MODAL_DOC,
+  CELEBRATION_DOC,
   EMPTY_STATE_DOC,
   MODAL_DOC,
   OUTCOME_PANEL_DOC,
@@ -137,6 +138,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "side-panel-editor": SIDE_PANEL_DOC,
   "empty-state": EMPTY_STATE_DOC,
   "outcome-panel": OUTCOME_PANEL_DOC,
+  celebration: CELEBRATION_DOC,
   skeleton: SKELETON_DOC,
   tooltip: TOOLTIP_DOC,
   toast: TOAST_DOC,

@@ -2,6 +2,7 @@
 
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
@@ -265,6 +266,34 @@ export const OUTCOME_PANEL_DOC: ComponentDoc = {
     { name: "children", type: "ReactNode", description: "dsPropOutcomePanelChildren" },
   ],
   guidelines: [textGuideline("dsDocOutcomePanelDo1", "dsDocOutcomePanelDont1")],
+};
+
+function CelebrationPreview() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>{t("projectSubmitCta")}</Button>
+      {open && <Celebration title={t("projectSubmittedTitle")} onDone={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export const CELEBRATION_DOC: ComponentDoc = {
+  purpose: "dsDocCelebrationPurpose",
+  usage: "dsDocCelebrationUsage",
+  related: ["outcome-panel", "toast"],
+  accessibility: "dsDocCelebrationA11y",
+  preview: (
+    <Preview>
+      <CelebrationPreview />
+    </Preview>
+  ),
+  props: [
+    requiredProp("title", "string (required)", "dsPropTitle"),
+    requiredProp("onDone", "() => void (required)", "dsPropCelebrationOnDone"),
+  ],
+  guidelines: [textGuideline("dsDocCelebrationDo1", "dsDocCelebrationDont1")],
 };
 
 function SkeletonPreview() {

@@ -3,7 +3,7 @@
 import { EmptyArt } from "@/components/common/empty-art";
 import { Surface } from "@/components/ui/surface";
 
-/** H14, H15, H20: news about the person's own place or project. */
+/** H14, H15: news about the applicant's own place. */
 export function OutcomePanel({
   art = "party",
   title,

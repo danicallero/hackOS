@@ -794,7 +794,44 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-@keyframes onboarding-confetti-fall {
+/* H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 85%. */
+@keyframes celebration {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  8%,
+  85% {
+    opacity: 1;
+  }
+}
+@keyframes celebration-pop {
+  from {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+}
+@keyframes celebration-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+.celebration {
+  animation: celebration 2.8s linear forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .celebration-art {
+    animation: celebration-pop 500ms var(--ease-out);
+  }
+  .celebration-title {
+    animation: celebration-rise var(--motion-slow) var(--ease-out) 250ms backwards;
+  }
+}
+
+@keyframes confetti-fall {
   from {
     translate: 0 -10vh;
     opacity: 1;
@@ -804,13 +841,40 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     opacity: 0;
   }
 }
-.onboarding-confetti-piece {
-  animation-name: onboarding-confetti-fall;
+/* Shot out fast, then falls. */
+@keyframes confetti-burst {
+  0% {
+    translate: 0 0;
+    scale: 0.2;
+    opacity: 0;
+    animation-timing-function: var(--ease-out);
+  }
+  4% {
+    opacity: 1;
+  }
+  40% {
+    translate: var(--burst-x) var(--burst-y);
+    rotate: calc(var(--burst-turn) * 0.6);
+    scale: 1;
+    opacity: 1;
+    animation-timing-function: var(--ease-in);
+  }
+  100% {
+    translate: calc(var(--burst-x) * 1.1) calc(var(--burst-y) + 45vh);
+    rotate: var(--burst-turn);
+    opacity: 0;
+  }
+}
+.confetti-burst-piece {
+  animation: confetti-burst 2.2s both;
+}
+.confetti-piece {
+  animation-name: confetti-fall;
   animation-timing-function: var(--ease-in);
-  animation-fill-mode: forwards;
+  animation-fill-mode: both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .onboarding-confetti-piece {
+  .confetti-piece {
     animation: none;
   }
 }
