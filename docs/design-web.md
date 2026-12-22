@@ -719,8 +719,9 @@ The `EmptyState` and `PageState` contract is in
   whole content is the empty state may show one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) and is then centred in the room
   left; inline and in-section empties show the same doodle at a smaller size. Every
-  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone` and `trophy` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance), is drawn with two stroke weights only (2.8 main, 2.2
-  detail) and is listed live in the design-system page's Empty-state art foundation. Pick the
+  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone` and `trophy` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance), is drawn
+  with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
+  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Empty-state art foundation. Pick the
   closest existing kind before drawing a new one; `search` is for a list emptied
   by a search or filters, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered

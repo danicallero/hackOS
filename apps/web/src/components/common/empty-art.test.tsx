@@ -27,4 +27,9 @@ describe("EmptyArt brand gate (H55)", () => {
     expect(inbox).toContain("<path");
     expect(inbox).not.toContain(BEAK);
   });
+
+  it("draws the generic icons the same with or without brand artwork", async () => {
+    const still = (markup: string) => markup.replace(/empty-art[\w-]*/g, "");
+    expect(still(await render("calendar", true))).toBe(still(await render("calendar", false)));
+  });
 });
