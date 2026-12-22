@@ -110,7 +110,9 @@ panel over all of them ([Translations](../translations.md)).
 ## Avatars
 
 `UserAvatar` renders a person's account photo from the authenticated
-`/api/users/:id/photo` route (`Me.image`, `UserListItem.image`).
+`/api/users/:id/photo` route (`Me.image`, `UserListItem.image`, a list row's
+`photoUrl`). A list of accounts always passes it: `image={null}` is only for
+people without an account, such as guest speakers (`check:patterns`).
 Without a photo it renders the shared transparent HackUDC mascot on a deterministic
 background chosen from the stable user id (pass `userId`); the social-sharing canvas
 uses the same choice. See [default avatars](../directory.md#default-avatars-934-h55).

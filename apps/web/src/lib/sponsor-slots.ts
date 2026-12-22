@@ -83,7 +83,7 @@ export interface SlotContent {
   titleI18n: Partial<Record<Language, string>>;
   descriptionI18n: Partial<Record<Language, string | null>>;
   guestSpeakers: string[];
-  speakers: { userId: number; name: string }[];
+  speakers: { userId: number; name: string; photoUrl: string | null }[];
 }
 
 async function workspaceOf(id: number): Promise<SponsorWorkspace> {

@@ -17,6 +17,13 @@ vi.mock("@/lib/i18n", () => ({
     language: "en",
   }),
 }));
+const avatarImages = vi.hoisted(() => new Map<unknown, unknown>());
+vi.mock("@/components/common/user-avatar", () => ({
+  UserAvatar: ({ userId, image }: { userId: number; image: string | null }) => {
+    avatarImages.set(userId, image);
+    return null;
+  },
+}));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
@@ -26,8 +33,22 @@ vi.mock("@/lib/api", async (original) => ({
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-const ana = { userId: 1, name: "Ana", surname: null, email: "ana@example.com", external: false };
-const bo = { userId: 2, name: "Bo", surname: null, email: "bo@example.com", external: true };
+const ana = {
+  userId: 1,
+  name: "Ana",
+  surname: null,
+  email: "ana@example.com",
+  external: false,
+  photoUrl: "/api/users/1/photo?v=abc",
+};
+const bo = {
+  userId: 2,
+  name: "Bo",
+  surname: null,
+  email: "bo@example.com",
+  external: true,
+  photoUrl: null,
+};
 let root: Root;
 let node: HTMLDivElement;
 beforeEach(() => {
@@ -78,6 +99,12 @@ describe("company members (H43, H46)", () => {
     expect(node.textContent).not.toContain("addMemberLabel");
     await click(removeButtons()[0]!);
     expect(removed()).toEqual(["/api/enterprises/7/judges/2"]);
+  });
+
+  it("shows each person's own photo", async () => {
+    await render(true);
+    expect(avatarImages.get(1)).toBe("/api/users/1/photo?v=abc");
+    expect(avatarImages.get(2)).toBeNull();
   });
 
   it("counts representatives against the limit, leaving outside people out", async () => {

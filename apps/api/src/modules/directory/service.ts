@@ -308,12 +308,12 @@ export async function photoPublishedInDirectory(db: Queryable, userId: number): 
  */
 async function sharedOnPublicSurface(
   db: Queryable,
-  userId: number,
+  userIds: number[],
   requirePhoto: boolean,
-): Promise<boolean> {
-  const { rowCount } = await db.query(
-    `SELECT 1 FROM user_public_profiles p JOIN users u ON u.id = p.user_id
-      WHERE ${VISIBLE_WHERE} ${requirePhoto ? "AND p.show_photo" : ""} AND u.id = $1
+): Promise<number[]> {
+  const { rows } = await db.query<{ id: number }>(
+    `SELECT u.id FROM user_public_profiles p JOIN users u ON u.id = p.user_id
+      WHERE ${VISIBLE_WHERE} ${requirePhoto ? "AND p.show_photo" : ""} AND u.id = ANY($1::int[])
         AND (EXISTS (
          SELECT 1 FROM schedule_speakers ss JOIN schedule s ON s.id = ss.schedule_id
           WHERE ss.user_id = u.id AND s.visibility = 'shown'
@@ -324,17 +324,27 @@ async function sharedOnPublicSurface(
          SELECT 1 FROM sponsors sp JOIN enterprises e ON e.id = sp.enterprise_id
           WHERE sp.user_id = u.id AND e.visibility = 'visible' AND e.event_key = current_edition()
             AND NOT ${ENTERPRISE_HAS_SYNTHETIC}))`,
-    [userId],
+    [userIds],
   );
-  return (rowCount ?? 0) > 0;
+  return rows.map((row) => row.id);
 }
 
-export function photoPublishedOnPublicSurface(db: Queryable, userId: number): Promise<boolean> {
-  return sharedOnPublicSurface(db, userId, true);
+export function usersWithPhotoOnPublicSurface(db: Queryable, userIds: number[]): Promise<number[]> {
+  return sharedOnPublicSurface(db, userIds, true);
 }
 
-export function profilePublishedOnPublicSurface(db: Queryable, userId: number): Promise<boolean> {
-  return sharedOnPublicSurface(db, userId, false);
+export async function photoPublishedOnPublicSurface(
+  db: Queryable,
+  userId: number,
+): Promise<boolean> {
+  return (await sharedOnPublicSurface(db, [userId], true)).length > 0;
+}
+
+export async function profilePublishedOnPublicSurface(
+  db: Queryable,
+  userId: number,
+): Promise<boolean> {
+  return (await sharedOnPublicSurface(db, [userId], false)).length > 0;
 }
 
 async function assertReaderAdmitted(userId: number): Promise<void> {

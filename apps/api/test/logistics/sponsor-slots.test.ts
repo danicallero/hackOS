@@ -42,6 +42,8 @@ async function company(name: string) {
   return { id, rep, base: `/api/enterprises/${id}` };
 }
 
+const PHOTO = "a".repeat(32);
+
 const staff = () => createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
 
 async function slot(manager: number, extra: object = {}) {
@@ -748,7 +750,11 @@ describe("staff slot assignment", () => {
     const a = await company("Acme");
     const b = await company("Globex");
     const id = await slot(manager);
-    const talk = await activity(a);
+    const talk = await activity(a, { speakerUserIds: [a.rep] });
+    await pool.query(`UPDATE users SET photo_key = $2, photo_updated_at = now() WHERE id = $1`, [
+      a.rep,
+      `profiles/${a.rep}/photo/${PHOTO}.png`,
+    ]);
     const options = await call(manager, "GET", `/api/schedule/${id}/assignment-options`);
     expect(options.json().companies).toContainEqual({
       id: a.id,
@@ -758,7 +764,15 @@ describe("staff slot assignment", () => {
           id: talk,
           title: "Rust at scale",
           scheduleId: null,
-          content: expect.objectContaining({ title: "Rust at scale", speakers: [] }),
+          content: expect.objectContaining({
+            title: "Rust at scale",
+            speakers: [
+              expect.objectContaining({
+                userId: a.rep,
+                photoUrl: `/api/users/${a.rep}/photo?v=${PHOTO.slice(0, 12)}`,
+              }),
+            ],
+          }),
         },
       ],
     });

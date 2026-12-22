@@ -25,6 +25,8 @@ import {
 import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
 import { ForbiddenError, UnauthorizedError } from "../../runtime/errors.js";
+import { SCANNER_ROSTER_CAPABILITIES } from "../access/scanner-roster.js";
+import { readablePhotoUrls, withPhotoUrls } from "../directory/photo-links.js";
 import { isTranslationAvailable } from "../translations/provider/index.js";
 import { translateFieldsForReleasedApps } from "../translations/released-apps.js";
 import { buildGoogleSaveUrl } from "../wallet/google-wallet.js";
@@ -68,7 +70,7 @@ import {
 } from "./presence.js";
 import { exportHoursCsv } from "./presence-export.js";
 import { queryScanLog, staffScanCounts, staffScanRanking } from "./scan-log.js";
-import { SCANNER_ROSTER_CAPABILITIES, scannerSnapshot } from "./scanner-sync.js";
+import { scannerSnapshot } from "./scanner-sync.js";
 import {
   addScheduleOwner,
   callerScheduleAudiences,
@@ -315,14 +317,16 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: logisticsPeopleQuery,
         summary: "People roster for the logistics people finder",
         description:
-          "Unlike /api/logistics/people/search (query-required), this lists the active roster — id, name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) (H22-H24). Without `limit` it returns every active person, never truncated, as `{ items }`. With `limit` (1-200, plus `offset`) it returns that page as `{ items, total }`, ordered by surname, name, id, where `total` counts the roster matching `q` (case- and accent-insensitive match on name, surname, email, DNI or current badge id). `q` also narrows the unpaged list. Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
+          "Unlike /api/logistics/people/search (query-required), this lists the active roster — id, `photoUrl` (null without a photo), name, surname, email, current badge, DNI, effective role name, current role-derived event-access flag, confirmed-spot flag, and ground-truth present flag (last door scan, not an estimate) (H22-H24). Without `limit` it returns every active person, never truncated, as `{ items }`. With `limit` (1-200, plus `offset`) it returns that page as `{ items, total }`, ordered by surname, name, id, where `total` counts the roster matching `q` (case- and accent-insensitive match on name, surname, email, DNI or current badge id). `q` also narrows the unpaged list. Anonymized accounts (H54) are excluded. Read-only; any logistics capability grants access.",
       },
     },
-    async (req) =>
-      listPeople(actor(req.userId), {
+    async (req) => {
+      const { items, ...page } = await listPeople(actor(req.userId), {
         q: req.query.q,
         page: { limit: req.query.limit, offset: req.query.offset },
-      }),
+      });
+      return { ...page, items: await withPhotoUrls(getRequestAuthorizationContext(req), items) };
+    },
   );
 
   // H22
@@ -1040,12 +1044,17 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         querystring: scheduleOwnerCandidatesQuery,
         summary: "Search schedule owner candidates",
         description:
-          "Case- and accent-insensitive account name and email search for a SCHEDULE_MANAGE holder assigning a schedule item's responsible person(s) (H59) — deliberately not gated by the broader USERS_READ.",
+          "Case- and accent-insensitive account name and email search for a SCHEDULE_MANAGE holder assigning a schedule item's responsible person(s) (H59) — deliberately not gated by the broader USERS_READ. `photoUrl` is null without a readable photo.",
       },
     },
-    async (req) => ({
-      users: await listScheduleOwnerCandidates(req.query.q, req.query.limit),
-    }),
+    async (req) => {
+      const users = await listScheduleOwnerCandidates(req.query.q, req.query.limit);
+      const urls = await readablePhotoUrls(
+        getRequestAuthorizationContext(req),
+        users.map((user) => user.id),
+      );
+      return { users: users.map((user) => ({ ...user, photoUrl: urls.get(user.id) ?? null })) };
+    },
   );
 
   typed.get(

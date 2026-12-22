@@ -139,7 +139,7 @@ const avatar = (entry: DietEntry) => (
     decorative
     name={memberName(entry)}
     userId={entry.userId}
-    image={null}
+    image={entry.photoUrl}
     className="size-7"
   />
 );

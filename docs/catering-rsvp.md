@@ -75,7 +75,7 @@ RSVPs offered to each.
 - **Who sees it:** anyone linked to that company, no capability needed. Never
   another company's; `sponsors:manage` without the link is refused
   (`403 not_enterprise_member`).
-- **What it shows:** names and answers, meals or not, including members who are
+- **What it shows:** names, the photos the viewer may read, and answers, meals or not, including members who are
   also participants (who are never offered meals). Food intolerances, dietary
   notes and other health or personal data are not part of the response: each
   person sees only their own, where they already do.
