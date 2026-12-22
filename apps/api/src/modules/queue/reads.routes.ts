@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../db/pool.js";
+import { logisticsTopicForFixture } from "../../lib/active-broadcast.js";
 import {
   getRequestAuthorizationContext,
   requireAnyCapability,
@@ -11,12 +12,11 @@ import {
   requireCapability,
 } from "../../lib/capabilities.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
-import { getRequestContext } from "../../lib/request-context.js";
 import { positiveInt } from "../../lib/schemas.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
-import { logisticsTopicForFixture } from "../logistics/active-broadcast.js";
-import { requireScopedRefreshAccess, scopedRefreshTopic } from "../realtime/access.js";
+import { getRequestContext } from "../../runtime/request-context.js";
+import { requireScopedRefreshAccess, scopedRefreshTopic } from "../access/access.js";
 import { queueTopicForFixture } from "./broadcast.js";
 import {
   accessibleRoomIds,

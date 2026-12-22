@@ -11,6 +11,7 @@ import { registerAuditRoutes } from "../src/modules/notifications/routes/audit.j
 import { registerInboxRoutes } from "../src/modules/notifications/routes/inbox.js";
 import { registerPreferenceRoutes } from "../src/modules/notifications/routes/preferences.js";
 import { registerPushTokenRoutes } from "../src/modules/notifications/routes/push-tokens.js";
+import { registerMealPlanRoutes } from "../src/modules/rsvps/meal-plan.routes.js";
 
 describe("logistics, event and notifications route policy ledger", () => {
   const apps: ReturnType<typeof Fastify>[] = [];
@@ -25,6 +26,7 @@ describe("logistics, event and notifications route policy ledger", () => {
     registerRoutePolicyInfrastructure(app);
 
     registerLogisticsRoutes(app);
+    registerMealPlanRoutes(app);
     registerIntoleranceRoutes(app);
     registerUniversityRoutes(app);
     registerEventRoutes(app);

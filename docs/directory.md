@@ -81,7 +81,7 @@ regains focus after a while. A 403 (no event access) hides the
 section; any other load failure shows an inline error with Retry, not a toast.
 
 Module: `apps/api/src/modules/directory/` (the photo routes live in
-`identity/routes/photo.ts`; shared storage helpers in `lib/profile-files.ts`).
+`account/routes/photo.ts`; shared storage helpers in `lib/profile-files.ts`).
 Tests: `apps/api/test/directory/api.test.ts` and
 `apps/api/test/directory/profile-files.test.ts`.
 

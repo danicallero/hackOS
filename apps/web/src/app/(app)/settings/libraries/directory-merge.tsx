@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { FieldError } from "@/components/common/form-rows";
+import { FieldError } from "@/components/ui/field-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";

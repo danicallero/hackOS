@@ -1,18 +1,9 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUser } from "../../lib/active-broadcast.js";
 import { audit } from "../../lib/audit.js";
 import { isImplausiblyFuture } from "../../lib/clock.js";
-import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
-import {
-  assertFixtureSubjectScope,
-  fixtureReadFilter,
-  isSyntheticOperator,
-} from "../../lib/fixture-subject-scope.js";
-import { type AccountRemovalAction, runAccountRemoval } from "../identity/removal.js";
-import { broadcastForActiveUser } from "./active-broadcast.js";
-import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
-import { loadPersonCard } from "./cards.js";
 import {
   buildCertaintyWindows,
   buildPresenceBreakdown,
@@ -23,7 +14,16 @@ import {
   type PresenceBreakdownEntry,
   type PresenceEvent,
   totalPresenceMs,
-} from "./estimate.js";
+} from "../../lib/estimate.js";
+import {
+  assertFixtureSubjectScope,
+  fixtureReadFilter,
+  isSyntheticOperator,
+} from "../../lib/fixture-subject-scope.js";
+import { AppError, BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { type AccountRemovalAction, runAccountRemoval } from "../account-removal/removal.js";
+import { assertBadgeScanTimestamp, resolveByBadge } from "./badge.js";
+import { loadPersonCard } from "./cards.js";
 import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 const MS_PER_HOUR = 3_600_000;

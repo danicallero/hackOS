@@ -25,7 +25,6 @@ import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { Spinner } from "@/components/common/spinner";
 import { Dot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";

@@ -4,7 +4,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
-import { audit } from "../../lib/audit.js";
+import { logisticsTopicForFixture } from "../../lib/active-broadcast.js";
 import {
   getRequestAuthorizationContext,
   requireAnyCapability,
@@ -13,7 +13,6 @@ import {
   userHasCapability,
 } from "../../lib/capabilities.js";
 import { sendCsv } from "../../lib/csv.js";
-import { ForbiddenError, UnauthorizedError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { contentDisposition } from "../../lib/http-headers.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
@@ -25,8 +24,20 @@ import {
 } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
+import { ForbiddenError, UnauthorizedError } from "../../runtime/errors.js";
 import { isTranslationAvailable } from "../translations/provider/index.js";
 import { translateFieldsForReleasedApps } from "../translations/released-apps.js";
+import { buildGoogleSaveUrl } from "../wallet/google-wallet.js";
+import { ticketQrPayload } from "../wallet/tickets.js";
+import {
+  appleChangedSerials,
+  appleLog,
+  buildApplePass,
+  registerAppleDevice,
+  requireAppleWebServiceToken,
+  unregisterAppleDevice,
+} from "../wallet/wallet.js";
+import { resolveWalletAccessToken } from "../wallet/wallet-access.js";
 import {
   checkIn,
   checkInUser,
@@ -35,11 +46,8 @@ import {
   removeBadge,
   rotateBadge,
 } from "./accreditation.js";
-import { logisticsTopicForFixture } from "./active-broadcast.js";
 import { activityScan } from "./activities.js";
-import { buildGoogleSaveUrl } from "./google-wallet.js";
 import { serveLegacyAudiences, toRoleAudiences } from "./legacy-audiences.js";
-import { exportMealPlanCsv, mealPlanSummaries } from "./meal-plans.js";
 import { enqueueMealScanBatch } from "./offline-meals.js";
 import { listPeople, searchPeople } from "./people.js";
 import {
@@ -92,10 +100,6 @@ import {
   logisticsPeopleQuery,
   lookupBody,
   lookupUserBody,
-  mealPlanActivityParam,
-  mealPlanExportQuery,
-  mealPlanSummariesQuery,
-  mealPlanSummariesResponse,
   mealScanBatchBody,
   personSearchBody,
   presenceActivityPatchBody,
@@ -137,16 +141,6 @@ import {
   scannableActivities,
   scannerRoleStats,
 } from "./stats.js";
-import { ticketQrPayload } from "./tickets.js";
-import {
-  appleChangedSerials,
-  appleLog,
-  buildApplePass,
-  registerAppleDevice,
-  requireAppleWebServiceToken,
-  unregisterAppleDevice,
-} from "./wallet.js";
-import { resolveWalletAccessToken } from "./wallet-access.js";
 
 function actor(userId: number | null): number {
   if (userId == null) throw new UnauthorizedError();
@@ -751,50 +745,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       },
     },
     async () => logisticsStats(),
-  );
-
-  // #933
-
-  typed.get(
-    "/api/logistics/meal-plans",
-    {
-      ...routeAccess(access.stats),
-      preHandler: stats,
-      schema: {
-        querystring: mealPlanSummariesQuery,
-        summary: "Planned sponsor meal headcounts",
-        description:
-          "Per meal offered to sponsors (meal-kind activity whose attendance is asked of sponsors, ended meals included): how many sponsor representatives plan to attend, declined, or have not answered, plus the intolerance breakdown and the number with dietary notes among those attending. Aggregates only; excludes inactive and anonymized accounts, and counts only test accounts for a synthetic review operator (real ones otherwise). Hidden schedule entries are not offered. `activityId` narrows to one meal. Requires logistics statistics access.",
-        response: { 200: mealPlanSummariesResponse },
-      },
-    },
-    async (req) => ({ meals: await mealPlanSummaries(actor(req.userId), req.query.activityId) }),
-  );
-
-  typed.get(
-    "/api/logistics/meal-plans/:activityId/export.csv",
-    {
-      ...routeAccess({ kind: "capability", capability: CAPABILITIES.MEAL_PLANS_EXPORT }),
-      preHandler: requireCapability(CAPABILITIES.MEAL_PLANS_EXPORT),
-      schema: {
-        params: mealPlanActivityParam,
-        querystring: mealPlanExportQuery,
-        summary: "Export a meal's attendees for catering",
-        description:
-          "One row per sponsor representative planning to attend the meal: name, surname, enterprise, intolerances (labels in `language`, default es) and dietary notes. Carries per-person dietary data, so it requires the meal-plans:export capability and every download writes an `export` audit row. A synthetic review operator only sees test accounts. 404 when the activity is not a meal offered to sponsors.",
-      },
-    },
-    async (req, reply) => {
-      const actorId = actor(req.userId);
-      const csv = await exportMealPlanCsv(actorId, req.params.activityId, req.query.language);
-      await audit(pool, {
-        actorId,
-        entityType: "meal_plan_export",
-        entityId: req.params.activityId,
-        action: "export",
-      });
-      return sendCsv(reply, `meal-plan-${req.params.activityId}.csv`, csv);
-    },
   );
 
   typed.get(

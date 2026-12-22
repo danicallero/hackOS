@@ -3,8 +3,8 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../../db/pool.js";
 import { requireAuth } from "../../../lib/capabilities.js";
-import { NotFoundError } from "../../../lib/errors.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { NotFoundError } from "../../../runtime/errors.js";
 import { readNotificationAutomationSettings } from "../automation-settings.js";
 import { localRemindersBodySchema } from "../schemas.js";
 

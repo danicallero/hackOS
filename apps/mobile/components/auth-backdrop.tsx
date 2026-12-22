@@ -3,43 +3,25 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
 import Animated, {
-  Easing,
   interpolate,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
   withSpring,
-  withTiming,
 } from "react-native-reanimated";
 import { backdropStops } from "@/components/activity-hero";
 import { SideBleed } from "@/components/side-bleed";
+import { useDrift } from "@/components/use-drift";
 import { colors } from "@/theme";
 
 const MARK_WIDTH = 376;
 const MARK_OVERHANG = 100;
-/** One way of the mark's idle drift: slow enough not to pull the eye from the form. */
-const DRIFT_MS = 6000;
 
 const DAY = ["rgb(32, 86, 164)", "rgb(48, 64, 138)", "rgb(48, 48, 112)"];
 
 export function useAuthStops() {
   const dim = useColorScheme() === "dark";
   return dim ? backdropStops("talk", true) : DAY;
-}
-
-export function useDrift() {
-  const reducedMotion = useReducedMotion();
-  const drift = useSharedValue(0);
-  useEffect(() => {
-    if (reducedMotion) return;
-    drift.value = withRepeat(
-      withTiming(1, { duration: DRIFT_MS, easing: Easing.inOut(Easing.sin) }),
-      -1,
-      true,
-    );
-  }, [drift, reducedMotion]);
-  return drift;
 }
 
 export function AuthBackdrop({ markSide }: { markSide: "left" | "right" }) {

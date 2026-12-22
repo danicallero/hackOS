@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";

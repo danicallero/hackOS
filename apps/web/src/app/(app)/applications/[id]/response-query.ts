@@ -1,6 +1,6 @@
-import type { SortKey } from "@/components/common/data-table";
 import { api } from "@/lib/api";
 import type { ResponseRow } from "@/lib/applications";
+import type { SortKey } from "@/lib/data-table";
 
 // H13, H14
 

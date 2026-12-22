@@ -12,7 +12,6 @@ import { requireAuth, requireCapability } from "../../lib/capabilities.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { likeContains } from "../../lib/like.js";
 import { sharedCache } from "../../lib/shared-cache.js";
-import { visibleWinnerRows } from "../challenges/winner-publication.js";
 import { repositoryScopeFor, requireRepositoryListAccess } from "./access.js";
 import {
   decideNativeEdits,
@@ -28,6 +27,7 @@ import {
 } from "./native.js";
 import { assertGalleryVisible, isArchivedEdition, projectPhase, projectViewer } from "./policy.js";
 import { addMyProjectChallenge } from "./service.js";
+import { visibleWinnerRows } from "./winner-publication.js";
 
 /** H18: backstop for clock boundaries (winner reveal) that emit no event. */
 const GALLERY_CACHE_TTL_SECONDS = 30;

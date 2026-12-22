@@ -8,7 +8,7 @@ import { maintenanceStore } from "./maintenance";
 import { getViewedEdition, subscribeViewedEdition } from "./viewed-edition";
 
 /**
- * Mirrors the API error envelope (apps/api/src/lib/errors.ts). `message` is English
+ * Mirrors the API error envelope (apps/api/src/runtime/errors.ts). `message` is English
  * server copy: render errors through `api-error-text.ts`.
  */
 export class ApiError extends Error {

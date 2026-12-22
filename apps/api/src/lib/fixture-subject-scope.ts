@@ -1,5 +1,5 @@
 import type { Queryable } from "../db/pool.js";
-import { ForbiddenError, NotFoundError } from "./errors.js";
+import { ForbiddenError, NotFoundError } from "../runtime/errors.js";
 import { fixtureSideSql } from "./sql-predicates.js";
 
 /**

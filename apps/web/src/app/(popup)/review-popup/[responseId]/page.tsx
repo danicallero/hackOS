@@ -12,7 +12,7 @@ import {
 import { type ReviewSyncMessage, useReviewSync } from "@/components/applications/review-sync";
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
 import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { useCan, useMe } from "@/lib/session";

@@ -3,7 +3,7 @@ import type { Readable } from "node:stream";
 import type { MultipartFile } from "@fastify/multipart";
 import { fieldUploadMaxMb, UPLOAD_MAX_MB } from "@hackos/shared/forms";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { BadRequestError, FileTooLargeError, NotFoundError } from "./errors.js";
+import { BadRequestError, FileTooLargeError, NotFoundError } from "../runtime/errors.js";
 import { deleteObject, getObjectIfPresent } from "./storage.js";
 
 /**

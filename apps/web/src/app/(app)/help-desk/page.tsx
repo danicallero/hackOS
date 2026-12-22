@@ -2,19 +2,19 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { usePathname } from "next/navigation";
+import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 import { AccessDenied } from "@/components/common/access-denied";
 import { PageLayout } from "@/components/common/page-layout";
-import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { HelpdeskError, useHelpdesk } from "@/components/help-desk/shared";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
+import type { HelpRequest } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
-import type { HelpRequest } from "./model";
 import { PublishProfileNotice } from "./publish-profile-notice";
 import { RequestTable } from "./request-list";
-import { HelpdeskError, useHelpdesk } from "./shared";
 
 type RequestView = "help" | "mine";
 const MINE_PATH = "/api/helpdesk/requests/mine";

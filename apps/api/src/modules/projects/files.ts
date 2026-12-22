@@ -7,7 +7,6 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireAuth } from "../../lib/capabilities.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import {
   fieldUploadMaxBytes,
@@ -17,6 +16,7 @@ import {
   uploadOperation,
 } from "../../lib/profile-files.js";
 import { getObject, putObject } from "../../lib/storage.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { nativeEditable, nativeForm, nativeProject } from "./native.js";
 import { canViewProject } from "./policy.js";
 

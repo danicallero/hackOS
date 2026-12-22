@@ -3,8 +3,9 @@ import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
+import { CountdownHeader } from "./countdown-header";
 import { GithubView, HourlyBoard } from "./github-view";
-import { CountdownHeader, LiveStage, ScheduleBlock, WifiBlock } from "./live-screen";
+import { LiveStage, ScheduleBlock, WifiBlock } from "./live-screen";
 import { ProjectRanking } from "./tv-blocks";
 import { activeAnnouncement, TvDisplay } from "./tv-display";
 import { ViewTransition } from "./view-transition";
@@ -19,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => ({ api: { get: mocks.get } }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: mocks.useEventSource }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: mocks.useEventSource }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));
@@ -38,7 +39,7 @@ vi.mock("@/lib/tv", async (original) => ({
   getTvVenueConfig: async () => ({ wifi: null, language: "en" }),
 }));
 vi.mock("@/components/common/brand", () => ({ EventLockup: () => <span /> }));
-vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
+vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/components/public/timer", () => ({
   EventPhaseDisplay: () => null,
   EventTimer: () => null,

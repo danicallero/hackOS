@@ -19,6 +19,8 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { type TextEdits, useTextEdits } from "@/hooks/use-text-edits";
+import { useTranslationAvailable } from "@/hooks/use-translation-available";
 import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
@@ -26,10 +28,7 @@ import {
   canTranslateTexts,
   type ReviewedText,
   type ReviewText,
-  type TextEdits,
   translationsApi,
-  useTextEdits,
-  useTranslationAvailable,
 } from "@/lib/translations";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 
@@ -271,7 +270,7 @@ export function TranslationReview({
               onClick={() => void approveCell(text, language)}
             >
               {t("approveTranslation")}
-              <span className="sr-only">, {name}</span>
+              <span className="sr-only">{name}</span>
             </Button>
           )}
           {canSuggest && (
@@ -283,7 +282,7 @@ export function TranslationReview({
               onClick={() => void retranslate(text, language)}
             >
               {t("translateAgain")}
-              <span className="sr-only">, {name}</span>
+              <span className="sr-only">{name}</span>
             </Button>
           )}
           {isReplaced && (
@@ -294,7 +293,7 @@ export function TranslationReview({
               onClick={() => write(text, language, text.values[language])}
             >
               {t("translationKeepCurrent")}
-              <span className="sr-only">, {name}</span>
+              <span className="sr-only">{name}</span>
             </Button>
           )}
         </div>

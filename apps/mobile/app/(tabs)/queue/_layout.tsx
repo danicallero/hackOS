@@ -1,6 +1,6 @@
 import { Stack } from "expo-router/stack";
+import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
-import { useTabStackScreenOptions } from "@/lib/navigation";
 import { colors } from "@/theme/colors";
 
 /**

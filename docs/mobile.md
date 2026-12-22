@@ -5,6 +5,8 @@ capability-driven tabs, participant screens, authenticated realtime, and offline
 SQLite scanners for accreditation, badge rotation, presence, meals and
 registrable activities. This page is the index; read only the area you touch.
 
+Mobile dependencies flow from `app` to `components` to `lib` to `theme`; a file may import from its own layer or a lower layer, and file cycles are forbidden. Window-measurement primitives belong to `theme`.
+
 ## Rules that apply everywhere
 
 - **Capabilities, never roles** (H8, H55). Tabs, routes and actions gate on

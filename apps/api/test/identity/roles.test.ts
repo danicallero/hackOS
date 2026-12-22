@@ -218,7 +218,7 @@ describe("H8 role resolution semantics", () => {
 
   it("a user holding a non-visible role alongside a visible one resolves to the visible role everywhere (mirrors Event Director + Organizer): getEffectiveRole, getHighestVisibleRoleName, and the bulk user_effective_role_name view all agree", async () => {
     const { getEffectiveRole, getHighestVisibleRoleName } = await import(
-      "../../src/modules/identity/role.js"
+      "../../src/modules/access/role.js"
     );
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
@@ -363,7 +363,7 @@ describe("H8 admin-hierarchy mutation authority", () => {
 
 describe("H8 canonical event-access projection", () => {
   it("uses OR semantics across assigned non-deleted roles, independent of visibility", async () => {
-    const { hasEventAccess } = await import("../../src/modules/identity/role.js");
+    const { hasEventAccess } = await import("../../src/modules/access/role.js");
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
     const first = await createRole([], { eventAccess: true, isVisible: false });
@@ -381,7 +381,7 @@ describe("H8 canonical event-access projection", () => {
   });
 
   it("requires an active, non-anonymized account and ignores non-event roles", async () => {
-    const { hasEventAccess } = await import("../../src/modules/identity/role.js");
+    const { hasEventAccess } = await import("../../src/modules/access/role.js");
     const { pool } = await import("../../src/db/pool.js");
     const userId = await createUser();
     const roleId = await createRole([], { eventAccess: false });
@@ -532,7 +532,7 @@ describe("H8 roles CRUD and assignment API", () => {
     const app = await getApp();
     const actor = await manager();
     const { REVIEW_FIXTURE_ROLES } = await import(
-      "../../src/modules/identity/review-fixture-roles.js"
+      "../../src/modules/access/review-fixture-roles.js"
     );
     const hiddenIds = await Promise.all(
       Object.values(REVIEW_FIXTURE_ROLES).map((role) => createRole([], { name: role.name })),
@@ -713,7 +713,7 @@ describe("H8 roles CRUD and assignment API", () => {
 describe("H8 sponsor auto-grant rule and application-confirmation role grant", () => {
   it("grants and revokes the Sponsor role through role_grant_rules on enterprise link/unlink", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const sponsorRole = await createRole([], { name: "Sponsor" });
     await pool.query(
       `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, 'sponsor.enterprise_linked', 'grant')`,
@@ -746,7 +746,7 @@ describe("H8 sponsor auto-grant rule and application-confirmation role grant", (
 
   it("a global rule (enterprise_id NULL) fires for any enterprise passed as context", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const role = await createRole([], { name: "global-trigger-role" });
     await pool.query(
       `INSERT INTO role_grant_rules (role_id, trigger_event, action) VALUES ($1, 'sponsor.enterprise_linked', 'grant')`,
@@ -770,7 +770,7 @@ describe("H8 sponsor auto-grant rule and application-confirmation role grant", (
 
   it("an enterprise-scoped rule only fires for that specific enterprise", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const role = await createRole([], { name: "scoped-trigger-role" });
     const { rows: entRows } = await pool.query(
       `INSERT INTO enterprises (name) VALUES ('ScopedCo'), ('OtherCo') RETURNING id`,
@@ -810,7 +810,7 @@ describe("H8 sponsor auto-grant rule and application-confirmation role grant", (
 
   it("a global and an enterprise-specific rule for the same trigger both apply", async () => {
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { applyRoleGrantRule } = await import("../../src/modules/identity/role-grants.js");
+    const { applyRoleGrantRule } = await import("../../src/modules/access/role-grants.js");
     const globalRole = await createRole([], { name: "coexist-global-role" });
     const scopedRole = await createRole([], { name: "coexist-scoped-role" });
     const { rows: entRows } = await pool.query(
@@ -1751,7 +1751,7 @@ describe("H8 default seeded role set", () => {
         [userId, eventDirectorId],
       );
       const { applyRoleAssignmentGrantRules } = await import(
-        "../../src/modules/identity/role-grants.js"
+        "../../src/modules/access/role-grants.js"
       );
       await applyRoleAssignmentGrantRules(client, userId, eventDirectorId, null);
       await client.query("COMMIT");
@@ -1776,7 +1776,7 @@ describe("H8 default seeded role set", () => {
 describe("H8 revoke-superadmin's last-active-superadmin guard", () => {
   it("refuses to leave zero active wildcard holders (the guard scripts/revoke-superadmin.mjs mirrors)", async () => {
     const { assertActiveWildcardHolder } = await import(
-      "../../src/modules/identity/role-authority.js"
+      "../../src/modules/access/role-authority.js"
     );
     const { withTransaction } = await import("../../src/db/pool.js");
     const soleSuperadmin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);

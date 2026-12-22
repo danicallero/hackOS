@@ -3,8 +3,8 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { ShortcutKbd } from "@/components/common/shortcut-hint";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 import { ariaKeyShortcuts, SEARCH_SHORTCUT_ATTR, SHORTCUTS } from "@/lib/shortcuts";

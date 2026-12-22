@@ -1,7 +1,7 @@
 import { Stack } from "expo-router/stack";
 import { Platform } from "react-native";
+import { useTabStackScreenOptions } from "@/components/navigation";
 import { useLocale } from "@/lib/i18n";
-import { useTabStackScreenOptions } from "@/lib/navigation";
 import { isPadIdiom } from "@/lib/tabs";
 
 /**

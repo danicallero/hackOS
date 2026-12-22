@@ -3,17 +3,15 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
-import type { MyHelperProfile } from "@/app/(app)/help-desk/model";
-import { TopicsPicker } from "@/app/(app)/help-desk/shared";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
-import { FieldError } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
-import { Spinner } from "@/components/common/spinner";
+import { TopicsPicker } from "@/components/help-desk/shared";
 import { ShareToggleCard } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -22,11 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { useHelperProfileOf } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
+import type { MyHelperProfile } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { type MentorProfile, readMentorProfile, saveMentorProfile } from "@/lib/mentor-profile";
 import type { SaveState } from "@/lib/save-state";

@@ -13,12 +13,17 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { getEventTimezone } from "../../lib/event-info.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { photoUrl } from "../../lib/profile-files.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { highestVisibleRoleNameSql } from "../access/role.js";
 import { type DirectoryEntry, helperProfileEntry, OWN_CV_PATH } from "../directory/service.js";
-import { getEventTimezone } from "../event/service.js";
-import { highestVisibleRoleNameSql } from "../identity/role.js";
 import { sponsorChallengeIds } from "../queue/reviews.js";
 import type { AvailabilityInput, HelperProfileInput } from "./schemas.js";
 import { assertTopicsExist } from "./topics.js";

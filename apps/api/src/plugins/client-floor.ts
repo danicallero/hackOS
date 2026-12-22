@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import { config } from "../config.js";
-import { UpgradeRequiredError } from "../lib/errors.js";
-import { observeMobileClient } from "../lib/metrics.js";
 import { isProbePath, pathOf } from "../lib/request-path.js";
+import { UpgradeRequiredError } from "../runtime/errors.js";
+import { observeMobileClient } from "../runtime/metrics.js";
 
 export const BUILD_HEADER = "x-hackos-build";
 /** iOS and Android number builds independently (#999). */

@@ -38,7 +38,7 @@ vi.mock("@/lib/i18n", async (original) => ({
 vi.mock("@/lib/session", () => ({
   useSessionContext: () => ({ me: mocks.me, can: () => false }),
 }));
-vi.mock("@/app/(app)/enterprises/[id]/company-data", () => ({
+vi.mock("@/components/sponsors/company-data", () => ({
   useCompanyPending: () => ({ items: mocks.companyItems }),
 }));
 vi.mock("@/hooks/use-now", () => ({ useNow: () => Date.parse("2027-02-20T12:00:00Z") }));
@@ -54,7 +54,7 @@ vi.mock("@/hooks/use-server-resource", () => ({
   useServerResource: (key: readonly unknown[], _fetch: unknown, options?: { enabled?: boolean }) =>
     read(mocks.resources, key, options?.enabled),
 }));
-vi.mock("@/app/(public)/public-page", () => ({ PublicPage: () => <p>event information</p> }));
+vi.mock("@/components/public/public-page", () => ({ PublicPage: () => <p>event information</p> }));
 
 import { MY_PROJECTS_KEY } from "@/lib/native-projects";
 import { PUBLIC_APPLICATIONS_KEY, PUBLIC_EVENT_KEY } from "@/lib/public-content";

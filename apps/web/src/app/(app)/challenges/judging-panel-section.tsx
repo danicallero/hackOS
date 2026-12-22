@@ -1,6 +1,6 @@
 import type { I18nText, Question } from "@hackos/shared/questions";
-import { JudgingPanelBuilder, TryJudgingForm } from "@/components/common/questionnaire-builder";
 import { TranslateButton } from "@/components/common/translation-review";
+import { JudgingPanelBuilder, TryJudgingForm } from "@/components/forms/questionnaire-builder";
 import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";

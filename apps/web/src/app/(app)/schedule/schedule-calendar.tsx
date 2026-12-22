@@ -14,6 +14,7 @@ import {
   timeBlockTitleClass,
   timeWindows,
 } from "@/components/common/time-grid";
+import { dayInstant } from "@/components/help-desk/schedule";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
 import { usePickUp } from "@/hooks/use-pick-up";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -31,7 +32,6 @@ import {
 import { toast } from "@/lib/toast";
 import type { PublicEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { dayInstant } from "../help-desk/schedule";
 import { CalendarItem } from "./calendar-item";
 import {
   calendarDays,

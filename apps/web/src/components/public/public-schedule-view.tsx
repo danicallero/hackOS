@@ -10,7 +10,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
-import { Spinner } from "@/components/common/spinner";
 import type { PublicEvent } from "@/components/public/public-types";
 import {
   deriveViewerScheduleSegments,
@@ -28,6 +27,7 @@ import {
   matchesScheduleKindFilter,
 } from "@/components/public/schedule-kind-filter";
 import { ScheduleTimeline } from "@/components/public/schedule-timeline";
+import { Spinner } from "@/components/ui/spinner";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useRsvps } from "@/hooks/use-rsvps";

@@ -15,7 +15,7 @@ jest.mock("@/theme/colors", () => ({
   fixedTitle: { light: "#000000", dark: "#ffffff" },
 }));
 jest.mock("@/components/stale-data-banner", () => ({ StaleDataBanner: () => null }));
-jest.mock("@/lib/fold-region", () => ({ useBookCrease: () => null }));
+jest.mock("@/theme/fold-region", () => ({ useBookCrease: () => null }));
 jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {}, apiFetch: jest.fn() }));
 jest.mock("@/lib/scanner-db", () => ({ listScannerActivities: () => mockListActivities() }));
 jest.mock("@/lib/use-scanner", () => ({

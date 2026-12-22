@@ -3,8 +3,8 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../../db/pool.js";
 import { requireCapability } from "../../../lib/capabilities.js";
-import { NotFoundError } from "../../../lib/errors.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { NotFoundError } from "../../../runtime/errors.js";
 import { queryAuditActionVocabulary, queryAuditLog, queryAuditLogById } from "../audit-service.js";
 import { auditIdParamsSchema, auditQuerySchema } from "../schemas.js";
 

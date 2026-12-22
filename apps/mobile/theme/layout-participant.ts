@@ -4,10 +4,10 @@
  * Navigators stay full width; only content panes are bounded (R028).
  */
 import { useWindowDimensions } from "react-native";
-import { columnCount, FORM_MAX_WIDTH, tileWidth } from "@/lib/pane-width";
-import { windowSizeClass } from "@/lib/window-size";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { readableContentWidth, screenGutter } from "@/theme/layout";
+import { columnCount, FORM_MAX_WIDTH, tileWidth } from "@/theme/pane-width";
+import { windowSizeClass } from "@/theme/window-size";
 
 export type ContentKind = "form" | "detail" | "list" | "grid";
 

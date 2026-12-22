@@ -103,7 +103,7 @@ jest.mock("@/lib/push", () => ({ registerForPushNotifications: jest.fn() }));
 jest.mock("@/lib/router-tabs-inset", () => ({ useRouterTabBarInsets: () => ({}) }));
 jest.mock("@/lib/schedule", () => ({ refreshScheduleCache: () => mockPending() }));
 jest.mock("@/lib/schedule-background-task", () => ({ useScheduleBackgroundRefresh: jest.fn() }));
-jest.mock("@/lib/screen-orientation", () => ({ useOrientationPolicy: jest.fn() }));
+jest.mock("@/theme/screen-orientation", () => ({ useOrientationPolicy: jest.fn() }));
 jest.mock("@/lib/server-events", () => ({
   startPersonalEventStream: mockSubscribe,
   subscribeToServerEvent: mockSubscribe,

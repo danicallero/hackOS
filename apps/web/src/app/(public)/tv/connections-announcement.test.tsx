@@ -2,7 +2,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));
@@ -12,7 +12,7 @@ vi.mock("./marquee-text", () => ({
 vi.mock("./connections-graph", () => ({ ConnectionsGraph: () => <div data-testid="graph" /> }));
 const locale = vi.hoisted(() => ({ t: (key: string) => key, language: "en" }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => locale }));
-vi.mock("./live-screen", () => ({ CountdownHeader: () => null }));
+vi.mock("./countdown-header", () => ({ CountdownHeader: () => null }));
 vi.mock("@/lib/tv", () => ({
   DEFAULT_LIVE_CONFIG: {},
   getTvConnections: () =>

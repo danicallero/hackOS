@@ -1,7 +1,7 @@
 import { Redirect } from "expo-router";
 import { Stack } from "expo-router/stack";
+import { useTabStackScreenOptions } from "@/components/navigation";
 import { useMeContext } from "@/lib/me-context";
-import { useTabStackScreenOptions } from "@/lib/navigation";
 import { canUseHelpDesk } from "@/lib/tabs";
 
 const fixedListOptions = {

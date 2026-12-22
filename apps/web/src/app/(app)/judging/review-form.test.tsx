@@ -31,7 +31,7 @@ window.matchMedia = ((query: string) => ({
   addEventListener: () => undefined,
   removeEventListener: () => undefined,
 })) as unknown as typeof window.matchMedia;
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: vi.fn() }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: vi.fn() }));
 const t = (key: string) => key;
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t }) }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));

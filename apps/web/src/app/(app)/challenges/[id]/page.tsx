@@ -7,7 +7,6 @@ import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { VisibilityBadge } from "@/components/common/publication-status";
@@ -20,6 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api, isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";

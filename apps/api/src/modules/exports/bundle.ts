@@ -1,7 +1,7 @@
 import { pool, type Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, getEffectiveCapabilities } from "../../lib/capabilities.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { photoContentType } from "../../lib/profile-files.js";
+import { NotFoundError } from "../../runtime/errors.js";
 
 /**
  * H54: rows the subject touched only AS STAFF on someone else's data are deliberately excluded.

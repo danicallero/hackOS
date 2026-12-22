@@ -6,13 +6,13 @@ import { audit } from "../../lib/audit.js";
 
 import { assertVerifiedPrimaryEmail } from "../../lib/email-verification.js";
 
-import { ConflictError, ForbiddenError } from "../../lib/errors.js";
+import { ConflictError, ForbiddenError } from "../../runtime/errors.js";
 
-import { lockRoleGraph } from "../identity/role-authority.js";
+import { lockRoleGraph } from "../access/role-authority.js";
 
-import { reconcileTicketAccess } from "../logistics/tickets.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
 
-import { issueWalletAccessToken } from "../logistics/wallet-access.js";
+import { issueWalletAccessToken } from "../wallet/wallet-access.js";
 
 import {
   type ConfirmVia,

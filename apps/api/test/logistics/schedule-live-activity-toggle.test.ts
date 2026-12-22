@@ -36,7 +36,7 @@ function patch(userId: number, id: number, payload: Record<string, unknown>) {
 describe("schedule Live Activity toggle (H48, H59, #966)", () => {
   it("turns it on and off, audits each change and kicks the worker", async () => {
     const { getQueue } = await import("../../src/lib/queues.js");
-    const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/modules/live-activities/kick.js");
+    const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/lib/live-activities-kick.js");
     const manager = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
     const id = await seedItem();
     await getQueue(LIVE_ACTIVITIES_QUEUE).obliterate({ force: true });

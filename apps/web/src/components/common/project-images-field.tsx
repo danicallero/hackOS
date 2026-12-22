@@ -10,12 +10,12 @@ import { ImagesIcon } from "@phosphor-icons/react/dist/csr/Images";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
-import { FieldError } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
+import { IconButton } from "@/components/ui/icon-button";
+import { Spinner } from "@/components/ui/spinner";
 import { apiUpload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import {

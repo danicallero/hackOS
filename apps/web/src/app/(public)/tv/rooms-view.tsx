@@ -7,7 +7,7 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import type { QueueEntry, RoomView } from "@/lib/queue";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { cn } from "@/lib/utils";
-import { CountdownHeader } from "./live-screen";
+import { CountdownHeader } from "./countdown-header";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import { TV_TONE, type TvTone } from "./tv-blocks";

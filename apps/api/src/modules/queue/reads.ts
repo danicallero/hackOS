@@ -1,5 +1,5 @@
 import { pool, type Queryable } from "../../db/pool.js";
-import { NotFoundError } from "../../lib/errors.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { queueRoomFixtureMarkers } from "./broadcast.js";
 import { assertQueueChallengeReadScope, assertQueueEntryScope } from "./fixture-scope.js";
 import { QUEUE_GROUP_LABEL_JOIN, QUEUE_GROUP_LABEL_SQL } from "./groups.js";

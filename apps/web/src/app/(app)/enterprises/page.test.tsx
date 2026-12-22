@@ -4,8 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import type { Enterprise } from "@/lib/enterprises";
 import { invalidateServerState } from "@/lib/server-state";
-import type { Enterprise } from "./shared";
 
 const toastError = vi.hoisted(() => vi.fn());
 
@@ -18,7 +18,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/enterprises",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/lib/session", () => ({
   useCan: () => true,

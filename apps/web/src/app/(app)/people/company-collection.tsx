@@ -17,18 +17,9 @@ import { api } from "@/lib/api";
 import { DIARY_SPONSORS_KEY } from "@/lib/diary";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
+import type { CollectionItem, SponsorCollection } from "@/lib/sponsor-collection";
 import { cn } from "@/lib/utils";
-import { type DiaryMark, FavouritesToggle, type SponsorCard } from "./diary-actions";
-
-export interface CollectionItem extends SponsorCard {
-  entry: (DiaryMark & { createdAt: string }) | null;
-}
-
-export interface SponsorCollection {
-  total: number;
-  collected: number;
-  items: CollectionItem[];
-}
+import { FavouritesToggle } from "./diary-actions";
 
 const RING_SIZE = "size-20 sm:size-24";
 

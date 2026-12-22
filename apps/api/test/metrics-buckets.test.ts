@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-const metrics = await import("../src/lib/metrics.js");
+const metrics = await import("../src/runtime/metrics.js");
 
 async function bucketCount(route: string, le: string): Promise<number> {
   const values = (await metrics.httpRequestDurationSeconds.get()).values;

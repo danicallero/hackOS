@@ -3,7 +3,7 @@ import type { AvailabilityInterval, HelpdeskSchedule } from "@hackos/shared/help
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, ConflictError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError } from "../../runtime/errors.js";
 import { suggestedAvailability } from "./helpers.js";
 import type { ScheduleInput } from "./schemas.js";
 

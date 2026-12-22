@@ -15,17 +15,17 @@ import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
-import {
-  MultilingualInput,
-  normalizePrizes,
-  normalizeQuestions,
-  PrizeBuilder,
-} from "@/components/common/questionnaire-builder";
 import { RecordLayout } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TranslateButton } from "@/components/common/translation-review";
 import { UnderlineNav } from "@/components/common/underline-nav";
+import {
+  MultilingualInput,
+  normalizePrizes,
+  normalizeQuestions,
+  PrizeBuilder,
+} from "@/components/forms/questionnaire-builder";
 import { ProjectPicker } from "@/components/projects/project-picker";
 import { TrackTiming } from "@/components/projects/track-timing";
 import {

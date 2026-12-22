@@ -5,7 +5,6 @@
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { useId, useRef } from "react";
 import { BuilderRow, BuilderRowMenu, toggleInPlace } from "@/components/common/builder-row";
-import { FieldError } from "@/components/common/form-rows";
 import { LibraryManager } from "@/components/common/library-manager";
 import {
   FieldKindIcon,
@@ -16,6 +15,7 @@ import { FileRestrictionsEditor } from "@/components/forms/field-editor/file-res
 import { OptionsEditor } from "@/components/forms/field-editor/options-editor";
 import { ValidationEditor } from "@/components/forms/field-editor/validation-editor";
 import { DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {

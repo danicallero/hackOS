@@ -1,6 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
-  approveTranslationsSchema,
   reviewedPairsSchema,
   TRANSLATION_CAPABILITIES,
   translateRequestSchema,
@@ -8,18 +7,12 @@ import {
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
-import {
-  getRequestAuthorizationContext,
-  requireAnyCapability,
-  userHasAnyCapability,
-} from "../../lib/capabilities.js";
-import { idempotencyGuard } from "../../lib/idempotency.js";
+import { getRequestAuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
-import { requireSponsorPortalAccess } from "../sponsors/access.js";
+import { requireSponsorPortalAccess } from "../sponsor-access/access.js";
 import { rememberPairs } from "./memory.js";
 import { isTranslationAvailable } from "./provider/index.js";
-import { approveTranslations, listTranslatableContent } from "./review.js";
 import { suggestTranslations } from "./service.js";
 
 /** Wallet alerts are written in every language but never stored as content. */
@@ -44,8 +37,6 @@ export function registerTranslationsModule(app: FastifyInstance): void {
     edition: "global",
     emailVerification: "none",
   } as const;
-  const review = { kind: "capability", anyOf: TRANSLATION_CAPABILITIES } as const;
-  const requireReviewer = requireAnyCapability(...TRANSLATION_CAPABILITIES);
 
   r.get(
     "/api/translations/availability",
@@ -98,38 +89,6 @@ export function registerTranslationsModule(app: FastifyInstance): void {
         req.body.pairs.map((pair) => ({ ...pair, origin, isWhole: true })),
       );
       return { recorded: req.body.pairs.length };
-    },
-  );
-
-  r.get(
-    "/api/translations/content",
-    {
-      ...routeAccess(review),
-      preHandler: requireReviewer,
-      schema: {
-        summary: "List multilingual content with its translation state",
-        description:
-          "Every stored multilingual text the caller may edit in the viewed edition (announcements still to be read, schedule, RSVP questions, challenges and their judging panels, companies, sponsor activities, pages and FAQ, application and project forms, certificates, onboarding and food intolerances), grouped by record, with its missing and outdated languages. Generates nothing (H50).",
-      },
-    },
-    async (req) => ({ items: await listTranslatableContent(getRequestAuthorizationContext(req)) }),
-  );
-
-  r.post(
-    "/api/translations/approve",
-    {
-      ...routeAccess(review),
-      preHandler: [requireReviewer, idempotencyGuard],
-      schema: {
-        body: approveTranslationsSchema,
-        summary: "Approve translations of a stored record",
-        description:
-          "Saves reviewed texts in one record, under the capability, locks, validation and audit of its own module. 409 `translation_changed` when the original or the translation is no longer what the reviewer saw; nothing is saved then. Approving an outdated translation unchanged only records that it still fits. Announcements are saved a whole language at a time (400 `translation_language_incomplete`) (H50, H53).",
-      },
-    },
-    async (req) => {
-      await approveTranslations(getRequestAuthorizationContext(req), req.body);
-      return { approved: req.body.changes.length };
     },
   );
 }

@@ -3,9 +3,9 @@
 import type { Dispatch, SetStateAction } from "react";
 import { useFormTranslation } from "@/components/common/translation-review";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
+import { useTextEdits } from "@/hooks/use-text-edits";
 import { useLocale } from "@/lib/i18n";
 import type { ScheduleInput, ScheduleTranslations } from "@/lib/logistics";
-import { useTextEdits } from "@/lib/translations";
 import type { Language } from "@/lib/types";
 
 export const LANGUAGES = ["es", "gl", "en"] as const;

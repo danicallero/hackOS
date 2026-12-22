@@ -2,7 +2,7 @@ import { createContext, createElement, type ReactNode, useContext, useMemo } fro
 import { Platform, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSideRegion } from "@/lib/side-region";
-import { TABLET_TAB_BAR_MIN_WIDTH } from "@/lib/window-size";
+import { TABLET_TAB_BAR_MIN_WIDTH } from "@/theme/window-size";
 
 /** Visual height occupied by the floating tab bar, including its safe-area gap. */
 export const ROUTER_TAB_BAR_HEIGHT = 64;

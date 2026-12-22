@@ -1,5 +1,5 @@
 import client from "@prometheus-io/client";
-import { register } from "./metrics.js";
+import { register } from "../runtime/metrics.js";
 
 /** Raised by the statement and idle-in-transaction timeouts pool.ts configures (#540). */
 const STATEMENT_TIMEOUT_CODE = "57014";

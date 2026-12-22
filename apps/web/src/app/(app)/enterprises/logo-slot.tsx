@@ -8,11 +8,11 @@ import type { UseFormReturn } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { LOGO_ACCEPT, LOGO_CONTENT_TYPES } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { EnterpriseFormValues } from "./enterprise-form-fields";
-import { LOGO_ACCEPT, LOGO_CONTENT_TYPES } from "./shared";
 
 export function LogoSlot({
   form,

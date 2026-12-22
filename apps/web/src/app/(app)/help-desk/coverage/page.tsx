@@ -2,6 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";
+import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
@@ -9,7 +10,6 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { CountFacts } from "@/components/common/record-layout";
-import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
 import {
   SkeletonProperties,
   SkeletonRegion,
@@ -18,6 +18,8 @@ import {
 } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
+import { useDayLabel } from "@/components/help-desk/schedule-view";
+import { HelpdeskError, useHelpdesk } from "@/components/help-desk/shared";
 import {
   Select,
   SelectContent,
@@ -28,11 +30,9 @@ import {
 import { ApiError } from "@/lib/api";
 import { formatDurationMinutes, formatEventClock } from "@/lib/datetime";
 import { useEventTimeZone, useEventZoneHint } from "@/lib/event-time";
+import type { CoverageReport } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
-import type { CoverageReport } from "../model";
-import { useDayLabel } from "../schedule-view";
-import { HelpdeskError, useHelpdesk } from "../shared";
 import { coverageDays, type PlacedSlot, type TopicCoverage, topicCoverage } from "./coverage-model";
 import { CoverageTimeline } from "./coverage-timeline";
 

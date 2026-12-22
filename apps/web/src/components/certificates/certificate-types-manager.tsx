@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { useTextEdits } from "@/hooks/use-text-edits";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
   type CertificateType,
@@ -37,7 +38,7 @@ import {
   certificateTypesApi,
 } from "@/lib/certificates";
 import { LANGS, type MessageKey, useLocale } from "@/lib/i18n";
-import { applyReviewedTexts, reviewTextsOf, useTextEdits } from "@/lib/translations";
+import { applyReviewedTexts, reviewTextsOf } from "@/lib/translations";
 import type { Language } from "@/lib/types";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 

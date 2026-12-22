@@ -5,16 +5,13 @@ import type pg from "pg";
 import { auditMany } from "../../lib/audit.js";
 
 import { assertVerifiedPrimaryEmail } from "../../lib/email-verification.js";
-
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
-
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
-
 import { broadcast } from "../../lib/sse.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
-import { applyRoleAssignmentRevokeRulesMany } from "../identity/role-grants.js";
+import { applyRoleAssignmentRevokeRulesMany } from "../access/role-grants.js";
 
-import { enqueueWalletSync } from "../logistics/wallet-sync.js";
+import { enqueueWalletSync } from "../wallet/wallet-sync-queue.js";
 
 import type { ResponseRow } from "./types.js";
 

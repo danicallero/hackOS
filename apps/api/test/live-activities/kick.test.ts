@@ -13,7 +13,7 @@ let app: App;
 async function kickJobs() {
   const { getQueue } = await import("../../src/lib/queues.js");
   const { LIVE_ACTIVITIES_KICK_JOB, LIVE_ACTIVITIES_QUEUE } = await import(
-    "../../src/modules/live-activities/kick.js"
+    "../../src/lib/live-activities-kick.js"
   );
   const jobs = await getQueue(LIVE_ACTIVITIES_QUEUE).getJobs(["delayed", "waiting"]);
   return jobs.filter((job) => job.name === LIVE_ACTIVITIES_KICK_JOB);
@@ -23,7 +23,7 @@ beforeEach(async () => {
   app = await getApp();
   await resetJudgingWindow();
   const { getQueue } = await import("../../src/lib/queues.js");
-  const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/modules/live-activities/kick.js");
+  const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/lib/live-activities-kick.js");
   await getQueue(LIVE_ACTIVITIES_QUEUE).obliterate({ force: true });
 });
 
@@ -34,7 +34,7 @@ afterAll(async () => {
 describe("early Live Activity tick", () => {
   it("coalesces a burst of requests into one delayed tick", async () => {
     const { requestLiveActivitySync, LIVE_ACTIVITIES_KICK_DEBOUNCE_MS } = await import(
-      "../../src/modules/live-activities/kick.js"
+      "../../src/lib/live-activities-kick.js"
     );
     await Promise.all([
       requestLiveActivitySync(),
@@ -95,7 +95,7 @@ describe("early Live Activity tick", () => {
         payload,
       });
     const { getQueue } = await import("../../src/lib/queues.js");
-    const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/modules/live-activities/kick.js");
+    const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/lib/live-activities-kick.js");
     const hackingEndsAt = new Date(Date.now() + 26 * 3_600_000).toISOString();
     expect((await save({ hackingEndsAt })).statusCode).toBe(200);
     expect(await kickJobs()).toHaveLength(1);

@@ -4,7 +4,7 @@ import type { Icon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { type KeyboardEvent, type ReactNode, useId } from "react";
 import { PlainButton } from "@/components/common/plain-button";
-import { Spinner } from "@/components/common/spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 const NEXT_KEYS: Record<string, number> = {

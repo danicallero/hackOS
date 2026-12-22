@@ -239,7 +239,7 @@ describe("profile lock (bug 4)", () => {
 describe("enterprise-backed lookups (bugs 5 and 6)", () => {
   it("scopes sponsor/judge flags and public-surface sharing to the current edition", async () => {
     await createEdition("e2");
-    const { computeMembershipFlags } = await import("../../src/modules/identity/role.js");
+    const { computeMembershipFlags } = await import("../../src/modules/access/role.js");
     const { profilePublishedOnPublicSurface } = await import(
       "../../src/modules/directory/service.js"
     );

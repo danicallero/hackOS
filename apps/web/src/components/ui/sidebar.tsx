@@ -1,6 +1,6 @@
 "use client"
 
-import { IconButton } from "@/components/common/icon-button"
+import { IconButton } from "@/components/ui/icon-button"
 
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"

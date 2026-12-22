@@ -87,7 +87,7 @@ app versions and use the same engine.
 2. Export a `LocalizedContentSource` (`src/lib/localized-content.ts`) from its
    module: `list` reads the records, `edit` locks one and saves it with audit.
 3. Add its type to `CONTENT_TYPES` and `CONTENT_CAPABILITIES`, the source to
-   `modules/translations/review.ts` and its name to `CONTENT_TYPE_LABELS`.
+   `modules/translation-review/review.ts` and its name to `CONTENT_TYPE_LABELS`.
 
 ## Translation memory
 

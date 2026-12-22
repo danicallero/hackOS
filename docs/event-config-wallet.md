@@ -1,7 +1,7 @@
 # Event config & Apple/Google Wallet passes — architecture
 
 Covers the `event` module (the `event_config` singleton, H45/H47) and how the
-`logistics` module's Apple and Google Wallet passes (H28) render from it. Functional source
+`wallet` module's Apple and Google Wallet passes (H28) render from it. Functional source
 of truth is `plan/historias-hackos.md`; where this document and the stories
 disagree, the stories win.
 
@@ -26,9 +26,9 @@ sending `null` clears a nullable field.
 
 | Column | Meaning |
 | --- | --- |
-| `name` | Event name, shown on the public site and on the pass back. Admission emails read `name` through `event/service.ts`, separately from the application form name, with the same organization-name fallback as Wallet. |
+| `name` | Event name, shown on the public site and on the pass back. Admission emails read `name` through `lib/event-info.ts`, separately from the application form name, with the same organization-name fallback as Wallet. |
 | `tagline`, `tagline_i18n` | Landing tagline (H49), edited per language (`{en, es, gl}`, API `taglineI18n`). The landing shows the visitor's language, else `tagline`, which mirrors the first non-empty translation (en, es, gl). A `PUT` with only a different `tagline` replaces the translations. |
-| `timezone` | IANA zone name; formats pass dates and the exact expiry in admission emails. `event/service.ts` exposes this to other modules with UTC fallback when unset. |
+| `timezone` | IANA zone name; formats pass dates and the exact expiry in admission emails. `lib/event-info.ts` exposes this to other modules with UTC fallback when unset. |
 | `event_starts_at` | **Doors open** — when attendees can arrive at the venue. This (not the hacking start) is the date/time shown on the Apple Wallet pass and Google EventTicketObject's `validTimeInterval`. |
 | `event_ends_at` | **Event over** — distinct from `hacking_ends_at` (multi-day events keep going after submissions close). Becomes the Apple pass's `expirationDate` and the Google object's validity end, so Wallet stops surfacing the pass afterwards. `CHECK (ends > starts)`. |
 | `hacking_starts_at`, `hacking_ends_at` | The publicly-"spoken" hacking window; drives the countdown. `CHECK (ends > starts)`. |
@@ -72,7 +72,7 @@ wallet issuance/refresh, scanner eligibility, and check-in all re-evaluate the
 same live role-derived fact. Active wallet passes are voided and the existing
 SSE/Wallet sync path is used when the last role is removed.
 
-## 2. How the pass renders (apps/api/src/modules/logistics/wallet.ts)
+## 2. How the pass renders (apps/api/src/modules/wallet/wallet.ts)
 
 The Apple event-ticket bundle includes the HackUDC artwork from the supplied
 design asset. `strip.png`, `strip@2x.png`, and `strip@3x.png` are generated at
@@ -190,7 +190,7 @@ code; `wallet-settings-update.ts` owns save/reset/artwork writes and enqueues
 `wallet-sync.ts`; `PASS_TYPE_IDENTIFIER` lives in `wallet-passes.ts` so the sync
 worker never imports the pass builder.
 
-Pass bookkeeping in `logistics/wallet-passes.ts` shares the role-graph/user
+Pass bookkeeping in `wallet/wallet-passes.ts` shares the role-graph/user
 lock and entitlement check across issuance and Google resource migration. A
 single local helper inserts and audits new pass records inside the caller’s
 transaction; provider payloads and signing remain unchanged (#1135).
@@ -291,7 +291,7 @@ a session sign in to My applications and confirm from their application.
 
 - The confirm response carries `wallet_token` (plus `user_id` and a masked
   email). It is a row in `wallet_access_tokens`
-  (`logistics/wallet-access.ts`): random, bound to one
+  (`wallet/wallet-access.ts`): random, bound to one
   `(user, purpose)`, valid for **one hour**, multi-use inside that window
   (adding the pass to both wallets, or retrying, is normal). The
   `applications-expirer` tick drops rows a day past expiry.

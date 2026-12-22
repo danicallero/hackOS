@@ -13,9 +13,9 @@ import {
   useState,
 } from "react";
 import type { FileViewerSide } from "@/components/applications/review-file-docking";
-import { IconButton } from "@/components/common/icon-button";
 import { SaveStatus } from "@/components/common/save-status";
 import { ScaleButtons } from "@/components/common/scale-buttons";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";

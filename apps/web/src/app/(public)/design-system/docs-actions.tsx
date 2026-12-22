@@ -2,10 +2,10 @@
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { CountChip } from "@/components/common/count-chip";
-import { IconButton } from "@/components/common/icon-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { ButtonStateMatrix, VARIANT_LABEL } from "./button-states";
 import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";

@@ -1,4 +1,4 @@
-import type { SortKey } from "@/components/common/data-table";
+import type { SortKey } from "@/lib/data-table";
 import type { StaffProjectQuery, StaffProjectSort } from "./native-projects";
 
 export const STAFF_PROJECT_PAGE_SIZE = 50;

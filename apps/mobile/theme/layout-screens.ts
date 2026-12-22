@@ -5,9 +5,9 @@
  * content really got, never on a device model. `docs/design-mobile.md` covers the shared tokens.
  */
 import { useWindowDimensions } from "react-native";
-import { windowSizeClass } from "@/lib/window-size";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { readableContentWidth, screenGutter } from "@/theme/layout";
+import { windowSizeClass } from "@/theme/window-size";
 
 /** Wider windows center the column. */
 export const OPERATOR_COLUMN_MAX = { compact: 440, medium: 520, expanded: 720 } as const;

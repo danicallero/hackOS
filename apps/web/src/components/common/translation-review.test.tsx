@@ -69,7 +69,7 @@ describe("translation review (H50)", () => {
     expect(document.querySelectorAll("textarea")).toHaveLength(2);
     await act(async () => userEvent.clear(draft));
     await act(async () => userEvent.type(draft, "Hi"));
-    await click("approveTranslation, Title (englishTag)");
+    await click("approveTranslation Title (englishTag)");
 
     expect(api.post).toHaveBeenLastCalledWith("/api/translations/reviewed", {
       pairs: [{ source: "es", sourceText: "Hola", target: "en", targetText: "Hi" }],
@@ -102,7 +102,7 @@ describe("translation review (H50)", () => {
     await click("toastTranslate");
     const english = { name: "Title (englishTag)" };
     await act(async () => userEvent.type(getByRole(document.body, "textbox", english), " all"));
-    await click("approveTranslation, Title (galicianTag)");
+    await click("approveTranslation Title (galicianTag)");
     expect(getByRole(document.body, "dialog").textContent).toContain("translationApproved");
     await click("cancel");
     expect(queryByRole(document.body, "dialog")).toBeNull();
@@ -152,7 +152,7 @@ describe("translation review (H50)", () => {
     await act(async () =>
       userEvent.click(
         getByRole(document.body, "button", {
-          name: "translationKeepCurrent, Title (galicianTag)",
+          name: "translationKeepCurrent Title (galicianTag)",
         }),
       ),
     );
@@ -212,7 +212,7 @@ describe("translation review (H50)", () => {
           `${key} en`,
         ),
       );
-    await click("approveTranslation, title (englishTag)");
+    await click("approveTranslation title (englishTag)");
     expect(api.post).not.toHaveBeenCalled();
     expect(onApprove.mock.calls[0]?.[0].map((item: { text: string }) => item.text)).toEqual([
       "title en",

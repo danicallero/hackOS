@@ -6,12 +6,16 @@ import type { QueryResultRow } from "pg";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
-import { visibleWinnerRows } from "../challenges/winner-publication.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { syncFieldLibraries, validateLibraryAnswers } from "../form-libraries/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { assertQueueRepoScope } from "../queue/fixture-scope.js";
 import { repositoryAccessForUser, repositoryIdsForScope } from "./access.js";
 import {
@@ -20,6 +24,7 @@ import {
   canViewProject,
   projectPhase,
 } from "./policy.js";
+import { visibleWinnerRows } from "./winner-publication.js";
 
 type Row = QueryResultRow;
 

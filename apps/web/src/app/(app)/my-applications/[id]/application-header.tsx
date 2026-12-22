@@ -16,7 +16,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { statusLabel } from "../lib";
+import { statusLabel } from "@/lib/my-applications";
 
 /** H12 */
 export function ApplicationHeader({

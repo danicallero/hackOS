@@ -1,9 +1,9 @@
 "use client";
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import type { Enterprise } from "@/app/(app)/enterprises/shared";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
+import type { Enterprise } from "@/lib/enterprises";
 
 /** H44, H68, H72. */
 export function useMyEnterprises({ enabled = true }: { enabled?: boolean } = {}) {

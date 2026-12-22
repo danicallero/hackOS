@@ -1,6 +1,6 @@
 "use client";
 
-import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
+import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 import { HelpersDirectory } from "./helpers-directory";
 
 export default function HelpersPage() {

@@ -17,6 +17,13 @@ import { AppBackGesture } from "@/components/app-back-gesture";
 import { ErrorToastHost } from "@/components/error-toast-host";
 import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { MaintenanceScreen } from "@/components/maintenance-screen";
+import {
+  glassSheetOptions,
+  helpSheetOptions,
+  nativeStackScreenOptions,
+  sheetPresentation,
+  transparentDetailHeaderOptions,
+} from "@/components/navigation";
 import { PendingRemovalScreen } from "@/components/pending-removal-screen";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SessionState } from "@/components/session-state";
@@ -30,13 +37,6 @@ import { useLiveActivities } from "@/lib/live-activities/use-live-activities";
 import { useMaintenancePhase } from "@/lib/maintenance";
 import { MeProvider, useMeContext } from "@/lib/me-context";
 import { canEnterMobileApp, isMobileAccessDenied } from "@/lib/mobile-access";
-import {
-  glassSheetOptions,
-  helpSheetOptions,
-  nativeStackScreenOptions,
-  sheetPresentation,
-  transparentDetailHeaderOptions,
-} from "@/lib/navigation";
 import { setNfcShield } from "@/lib/nfc-reader";
 import {
   NOTIFICATION_ONBOARDING_PATH,
@@ -66,7 +66,6 @@ import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { refreshScheduleCache } from "@/lib/schedule";
 import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
-import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
 import { retryPendingRosterWipe } from "@/lib/storage-usage";
@@ -77,6 +76,7 @@ import { useLocalReminders } from "@/lib/use-local-reminders";
 import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { warmWalletCache } from "@/lib/wallet-cache";
 import { colors, navigationCanvas, radius, type } from "@/theme";
+import { useOrientationPolicy } from "@/theme/screen-orientation";
 
 export { ErrorBoundary } from "expo-router";
 

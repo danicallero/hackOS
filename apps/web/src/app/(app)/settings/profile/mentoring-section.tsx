@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
+import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { MentorProfileEditor } from "@/components/profile/mentor-profile-editor";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { safeReturnPath } from "@/lib/return-path";

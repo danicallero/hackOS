@@ -11,13 +11,14 @@ import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { BARE_FIELD, ChoiceRow, FieldError, Row, RowGroup } from "@/components/common/form-rows";
+import { BARE_FIELD, ChoiceRow, Row, RowGroup } from "@/components/common/form-rows";
 import { GuestSpeakersField } from "@/components/common/guest-speakers-field";
 import { Markdown } from "@/components/common/markdown";
 import { MarkdownField } from "@/components/common/markdown-field";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -37,9 +38,9 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorActivity, SponsorActivityInput, SponsorSlot } from "@/lib/sponsor-slots";
+import type { SponsorTalk } from "@/lib/sponsor-talks";
 import { scheduleDayKey } from "./schedule-model";
 import { hourRange } from "./sponsor-hours";
-import type { SponsorTalk } from "./sponsor-talks";
 
 const KINDS = ACTIVITY_KINDS.filter((kind) => !isMealActivityKind(kind));
 const NEW_TALK = "new";

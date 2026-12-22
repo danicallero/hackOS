@@ -2,7 +2,7 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setupReactRoot } from "@/test/react-root";
 
-vi.mock("../hooks/use-event-source", () => ({ useEventSource: vi.fn() }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: vi.fn() }));
 
 vi.mock("./api", () => ({
   ApiError: class ApiError extends Error {
@@ -17,7 +17,7 @@ vi.mock("./api", () => ({
 }));
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { useEventSource } from "../hooks/use-event-source";
+import { useEventSource } from "@/lib/use-event-source";
 import { ApiError, api } from "./api";
 import { SessionProvider, useSessionContext } from "./session";
 import { notifySignOut } from "./sign-out-events";

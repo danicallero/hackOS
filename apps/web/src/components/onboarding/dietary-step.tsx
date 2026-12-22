@@ -3,8 +3,8 @@
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
-import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
+import { JourneyDock } from "@/components/journey/journey-dock";
+import { JourneyCard } from "@/components/journey/journey-stage";
 import { type StepProps, useFormSubmit } from "@/components/onboarding/onboarding-steps";
 import { PersonalDetails } from "@/components/profile/personal-details";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";

@@ -8,7 +8,7 @@ import { resetCoachMarks } from "@/lib/coach-mark";
 import { clearHelpListPrefs } from "@/lib/help-list-prefs";
 import { clearPeopleListPrefs } from "@/lib/people-list-prefs";
 import { clearScheduleListPrefs } from "@/lib/schedule-list-prefs";
-import type { ApiMode } from "./api-mode";
+import type { ApiMode } from "./api-mode-types";
 import { clientHeaders } from "./client-build";
 import { resetViewedEdition } from "./edition";
 import { API_URL } from "./env";

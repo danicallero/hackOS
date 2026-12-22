@@ -6,7 +6,7 @@ import {
   EXPANDED_MAX_CONTENT_WIDTH,
   MAX_CONTENT_WIDTH,
   useWindowSizeClass,
-} from "@/lib/window-size";
+} from "@/theme/window-size";
 import { renderMobile } from "./render";
 
 function Draft() {

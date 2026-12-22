@@ -12,6 +12,13 @@ import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
 import {
+  announcePublishedWinners,
+  publishWinnersNow,
+  scheduleWinners,
+  visibleWinnerRows,
+  winnerPublication,
+} from "../projects/winner-publication.js";
+import {
   challengeEditAccessFor,
   isChallengeAdmin,
   requireChallengeAccess,
@@ -45,13 +52,6 @@ import {
   unpublishChallenge,
   updateChallenge,
 } from "./service.js";
-import {
-  announcePublishedWinners,
-  publishWinnersNow,
-  scheduleWinners,
-  visibleWinnerRows,
-  winnerPublication,
-} from "./winner-publication.js";
 import { getChallengeWinners, removeChallengeWinner, setChallengeWinner } from "./winners.js";
 
 const challengeParam = { source: "params", field: "id" } as const;

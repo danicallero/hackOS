@@ -7,8 +7,8 @@ import { useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { Translate } from "@/lib/i18n";
+import type { ActionError, MutationKey, MyResponseDetail } from "@/lib/my-applications";
 import { toast } from "@/lib/toast";
-import type { ActionError, MutationKey, MyResponseDetail } from "../lib";
 
 export function useWaitlistWithdraw({
   applicationId,

@@ -9,14 +9,14 @@ import {
   SkeletonRegion,
 } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { useHelpdesk } from "@/components/help-desk/shared";
 import { isNotFoundError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import type { DirectoryEntry } from "@/lib/directory";
+import type { HelperDetail } from "@/lib/help-desk";
 import { useLocale } from "@/lib/i18n";
 import { PersonProfile } from "../../../people/[userId]/person-detail";
-import type { HelperDetail } from "../../model";
 import { requestListSource } from "../../navigation";
-import { useHelpdesk } from "../../shared";
 
 /** H63: browsing creates no contact. */
 export default function HelperPage() {

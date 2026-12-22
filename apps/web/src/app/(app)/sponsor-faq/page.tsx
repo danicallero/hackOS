@@ -13,11 +13,9 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
-import { MultilingualInput } from "@/components/common/questionnaire-builder";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import {
   type FaqItem,
@@ -25,7 +23,9 @@ import {
   type SponsorFaqResponse,
 } from "@/components/common/sponsor-faq";
 import { TranslateButton } from "@/components/common/translation-review";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,

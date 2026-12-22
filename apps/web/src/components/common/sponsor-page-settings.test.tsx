@@ -2,8 +2,8 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { ApiError, api } from "@/lib/api";
-import { SponsorPageSettings } from "./sponsor-page-settings";
 
 const toastError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/toast", () => ({ toast: { error: toastError, success: vi.fn() } }));

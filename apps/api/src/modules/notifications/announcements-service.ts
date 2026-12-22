@@ -3,7 +3,6 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { Language } from "@hackos/shared/locale";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureSubjectScope,
   fixtureSubjectScopeErrors,
@@ -13,6 +12,7 @@ import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import type { LocalizedContent, LocalizedContentSource } from "../../lib/localized-content.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { broadcast } from "../../lib/sse.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { type NotificationChannel, notifyMany } from "./service.js";
 
 /**

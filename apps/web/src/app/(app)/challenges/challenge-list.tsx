@@ -11,8 +11,8 @@ import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { VisibilityBadge } from "@/components/common/publication-status";
-import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +31,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type Challenge, textForDisplay, textForSearch } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import { challengesResource, enterprisesResource, fetchListResource } from "@/lib/list-resources";
+import type { SponsorPage } from "@/lib/sponsor-page";
 import { toast } from "@/lib/toast";
 
 type Company = { id: number; name: string };

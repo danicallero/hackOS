@@ -17,6 +17,7 @@ import {
 } from "@/components/floating-title";
 import { EntryBackToolbar } from "@/components/header-back-button";
 import { FloatingGlassButton } from "@/components/native-ui";
+import { safeBack, transparentDetailHeaderOptions } from "@/components/navigation";
 import { PageRow, PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -28,7 +29,6 @@ import { useColorScheme } from "@/components/useColorScheme";
 import { ApiError, apiFetch } from "@/lib/api";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
-import { safeBack, transparentDetailHeaderOptions } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { seedCompanies } from "@/lib/profile-seed";
 import { type ChallengeDetail, fetchChallengeDetail, type GalleryPage } from "@/lib/projects";

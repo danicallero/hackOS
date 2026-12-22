@@ -3,11 +3,11 @@
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ClockCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
 import { useMemo } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import {
   type VersionHistoryEntry,
   VersionHistoryPanel,
 } from "@/components/common/version-history-panel";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";

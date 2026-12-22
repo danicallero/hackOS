@@ -3,11 +3,16 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { Language } from "@hackos/shared/locale";
 import { type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
+import { currentEventKey } from "../../lib/event-context.js";
 import { broadcast } from "../../lib/sse.js";
-import { currentEventKey } from "../event/context.js";
-import { attendanceKind } from "../identity/attendance.js";
-import { roleAudienceTagsForUsers } from "../logistics/role-audiences.js";
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { attendanceKind } from "../access/attendance.js";
+import { roleAudienceTagsForUsers } from "../access/role-audiences.js";
 
 /**
  * #933: meals are never offered to a registered participant, and an unclassified person is offered

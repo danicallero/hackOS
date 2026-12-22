@@ -5,7 +5,7 @@ import { GalleryRefresh } from "./gallery-refresh";
 
 const mocks = vi.hoisted(() => ({ refresh: vi.fn(), subscribe: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: mocks.subscribe }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: mocks.subscribe }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null;
 afterEach(async () => {

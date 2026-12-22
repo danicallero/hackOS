@@ -4,10 +4,10 @@
  * its own title band, and the bar's trailing buttons keep clear of the scanner band.
  */
 import { Platform, useWindowDimensions } from "react-native";
-import { useBookCrease } from "@/lib/fold-region";
-import { resolveListPaneWidth } from "@/lib/pane-width";
-import { listDetailLayout } from "@/lib/window-size";
+import { useBookCrease } from "@/theme/fold-region";
+import { resolveListPaneWidth } from "@/theme/pane-width";
 import { SCREEN_TITLE, SCREEN_TITLE_CENTER, twoPaneBandHeight } from "@/theme/screen-title";
+import { listDetailLayout } from "@/theme/window-size";
 
 /** Room the native/legacy bar's trailing buttons (filter, search) take over the scanner band. */
 export const PANE_TOOLBAR_RESERVE = 136;
