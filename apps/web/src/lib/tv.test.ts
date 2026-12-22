@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { PublicEvent } from "@/lib/types";
 import {
+  agendaAt,
   bestSponsorColumns,
   DEFAULT_LIVE_CONFIG,
   liveConfigFrom,
   resolveTimer,
+  SCHEDULE_ROW_MAX_EM,
+  SCHEDULE_ROW_MIN_EM,
+  scheduleRows,
   TV_CONTROL_MODES,
   upcomingWindow,
   wifiJoinCode,
 } from "./tv";
 
-/** TV display logic (H41/H42) — the parts a projector can't be unit-tested on. */
+// H41/H42
 
 describe("TV control modes", () => {
   it("contains exactly the current runtime modes", () => {
@@ -30,7 +34,6 @@ describe("liveConfigFrom", () => {
   it("falls back to defaults for a missing or malformed payload", () => {
     expect(liveConfigFrom(null)).toEqual(DEFAULT_LIVE_CONFIG);
     expect(liveConfigFrom("nonsense")).toEqual(DEFAULT_LIVE_CONFIG);
-    // A half-written payload keeps every block it didn't mention.
     expect(liveConfigFrom({ sponsors: { show: false } })).toEqual({
       ...DEFAULT_LIVE_CONFIG,
       sponsors: { show: false },
@@ -44,12 +47,10 @@ describe("liveConfigFrom", () => {
       wifi: { show: true, showPassword: false },
     });
     expect(config.timer.target).toBe("hackingEndsAt");
-    // Whitespace-only labels read as "no label", not as an empty heading.
     expect(config.timer.label).toBeNull();
     expect(config.schedule.upcoming).toBe(3);
     expect(config.wifi.showPassword).toBe(false);
 
-    // An unknown target can't be honored, so the countdown keeps working.
     expect(liveConfigFrom({ timer: { target: "whenever" } }).timer.target).toBe("auto");
     expect(liveConfigFrom({ schedule: { upcoming: 0 } }).schedule.upcoming).toBe(
       DEFAULT_LIVE_CONFIG.schedule.upcoming,
@@ -155,10 +156,8 @@ describe("bestSponsorColumns", () => {
     bestSponsorColumns({ count: 6, width: 1200, height: 700, gap: 12, maxColumns: 6, ...over });
 
   it("takes the fewest columns whose rows still fit — the biggest logos", () => {
-    // 6 logos in a wide, shallow block: 2 columns would need 3 rows of
-    // ~400px-tall tiles (1200 tall) and overflow, so it steps up until they fit.
+    // Two columns would need three rows of tall tiles and overflow.
     expect(grid({ width: 1200, height: 700 })).toBe(3);
-    // Same six logos with room to breathe: two big columns.
     expect(grid({ width: 1200, height: 1400 })).toBe(2);
   });
 
@@ -172,9 +171,9 @@ describe("bestSponsorColumns", () => {
   });
 
   it("falls back to the cap when nothing fits, and copes with no measurement yet", () => {
-    // Too little height for any arrangement: the most columns overflow least.
+    // Nothing fits: the most columns overflow least.
     expect(grid({ count: 12, width: 600, height: 50, maxColumns: 4 })).toBe(4);
-    // Before the ResizeObserver has reported, render something sane.
+    // Before the ResizeObserver has reported.
     expect(grid({ width: 0, height: 0 })).toBe(2);
     expect(grid({ count: 0, width: 0, height: 0 })).toBe(2);
   });
@@ -194,10 +193,72 @@ describe("wifiJoinCode", () => {
   });
 
   it("escapes the characters that would otherwise end a field early", () => {
-    // A password containing ; : , " or a backslash must not truncate the
-    // payload — the scan would silently join with the wrong credentials.
+    // Unescaped, the scan would silently join with the wrong credentials.
     expect(wifiJoinCode({ ssid: "a;b", password: 'p:a,s"s\\word' })).toBe(
       'WIFI:T:WPA;S:a\\;b;P:p\\:a\\,s\\"s\\\\word;;',
     );
+  });
+});
+
+describe("scheduleRows", () => {
+  it("honours the rows asked for while they fit", () => {
+    expect(scheduleRows(26, 6, false).rows).toBe(6);
+    expect(scheduleRows(26, 2, false)).toEqual({ rows: 2, rowEm: SCHEDULE_ROW_MAX_EM });
+  });
+
+  it("never shows a cut or crowded row", () => {
+    for (let height = 4; height < 110; height += 0.7)
+      for (const fill of [true, false]) {
+        const { rows, rowEm } = scheduleRows(height, 8, fill);
+        expect(rows * rowEm).toBeLessThanOrEqual(height + 1e-9);
+        expect(rowEm).toBeGreaterThanOrEqual(SCHEDULE_ROW_MIN_EM);
+      }
+  });
+
+  it("fills a tall screen when asked to", () => {
+    const { rows, rowEm } = scheduleRows(100, 6, true);
+    expect(rows * rowEm).toBeCloseTo(100);
+  });
+});
+
+describe("agendaAt", () => {
+  const at = (hour: number) => new Date(Date.UTC(2027, 1, 26, hour)).toISOString();
+  const item = (title: string, from: number, to: number) => ({
+    id: from,
+    title,
+    startsAt: at(from),
+    endsAt: at(to),
+  });
+  const ids = (list: { title: string }[]) => list.map(({ title }) => title);
+  const now = Date.parse(at(12));
+
+  it("puts what is running first, latest start leading, and drops what is over", () => {
+    const agenda = agendaAt(
+      [item("dinner", 20, 21), item("all-day", 1, 23), item("past", 8, 9), item("talk", 11, 13)],
+      now,
+    );
+    expect(agenda.running).toBe(true);
+    expect(ids(agenda.focus)).toEqual(["talk", "all-day"]);
+    expect(ids(agenda.later)).toEqual(["dinner"]);
+  });
+
+  it("falls back to everything that starts next at the same time", () => {
+    const agenda = agendaAt([item("c", 16, 17), item("a", 14, 15), item("b", 14, 16)], now);
+    expect(agenda.running).toBe(false);
+    expect(ids(agenda.focus)).toEqual(["a", "b"]);
+    expect(ids(agenda.later)).toEqual(["c"]);
+  });
+
+  it("never loses an activity when many run at once", () => {
+    const agenda = agendaAt(
+      ["a", "b", "c", "d"].map((title, index) => item(title, 8 + index, 20)),
+      now,
+    );
+    expect(ids(agenda.focus)).toEqual(["d", "c", "b"]);
+    expect(ids(agenda.later)).toEqual(["a"]);
+  });
+
+  it("is empty once the programme is over", () => {
+    expect(agendaAt([item("past", 8, 9)], now)).toEqual({ focus: [], running: false, later: [] });
   });
 });

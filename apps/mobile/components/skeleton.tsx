@@ -15,12 +15,11 @@ import { useColorScheme } from "@/components/useColorScheme";
 import { useLocale } from "@/lib/i18n";
 import { colors, motion, radius, space, type } from "@/theme";
 
-/** One shimmer sweep: slow enough to read as waiting, not as an alert. */
 const SHIMMER_MS = 1400;
 
 const ShimmerContext = createContext<SharedValue<number> | null>(null);
 
-/** A 0 → 1 sweep that repeats; static under Reduce Motion. */
+/** Static under Reduce Motion. */
 function useShimmerDriver() {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(0);
@@ -36,11 +35,7 @@ function useShimmerDriver() {
   return progress;
 }
 
-/**
- * Placeholders for content still on its way (H55, #935): gray shapes in the page's own
- * sections with a light sweep passing over them, then the real sections fade in. Every bar of a
- * group shares one sweep. One announcement for the whole group.
- */
+/** H55, #935: one sweep and one announcement per group. */
 export function SkeletonGroup({ children, testID }: { children: ReactNode; testID?: string }) {
   const { t } = useLocale();
   const progress = useShimmerDriver();
@@ -60,7 +55,6 @@ export function SkeletonGroup({ children, testID }: { children: ReactNode; testI
   );
 }
 
-/** A gray bar the height of a line of text, with the shimmer sweeping across it. */
 export function SkeletonBar({
   width,
   height = type.callout.fontSize,
@@ -103,10 +97,8 @@ export function SkeletonBar({
   );
 }
 
-/** Ragged line widths read as text, not as a progress bar. */
 const ROW_WIDTHS = ["86%", "58%", "72%", "44%"] as const;
 
-/** A grouped section (`Section`'s shape) with up to four placeholder lines. */
 export function SkeletonSection({ rows = 2, title = false }: { rows?: number; title?: boolean }) {
   return (
     <View style={{ gap: space.sm }}>
@@ -133,7 +125,6 @@ export function SkeletonSection({ rows = 2, title = false }: { rows?: number; ti
   );
 }
 
-/** The header of a profile still without a list to seed it: avatar, name and subtitle. */
 export function SkeletonProfileHeader({
   size,
   shape = "circle",
@@ -158,7 +149,6 @@ export function SkeletonProfileHeader({
   );
 }
 
-/** Wraps content that replaces a skeleton, so it fades in instead of popping. */
 export function RevealView({ children }: { children: ReactNode }) {
   return (
     <Animated.View entering={FadeIn.duration(motion.duration.base)} style={{ gap: space.xxl }}>

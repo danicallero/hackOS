@@ -8,25 +8,23 @@ import {
 } from "@hackos/shared/tv-connections";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
-import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 
 /**
- * Public TV connections graph (#934, #935). Read-only projection of the
- * event diary: nothing from notes, stars, timestamps or user ids leaves here.
- * Cached 15 s (shared cache), which is also the staleness bound for sharing changes,
- * removals and edition switches. docs/tv-screens.md § "Connections graph API".
+ * #934, #935: public, so nothing from notes, stars, timestamps or user ids leaves here.
+ * The shared-cache TTL is the staleness bound for sharing changes, removals and edition
+ * switches. docs/tv-screens.md § "Connections graph API".
  */
 
-/** Payload bounds, chosen from the 600-person dense benchmark in test/queue/tv-connections.test.ts. */
+/** Bounds chosen from the dense benchmark in test/queue/tv-connections.test.ts. */
 export const TV_GRAPH_MAX_NODES = 2000;
 export const TV_GRAPH_MAX_EDGES = 30_000;
 
-/** Node ids rotate with the period, so snapshots from different hours cannot be joined. */
+/** Ids rotate so snapshots from different periods cannot be joined. */
 export const TV_GRAPH_ID_PERIOD_MS = 60 * 60 * 1000;
 
 type Kind = "person" | "company";
 
-/** Opaque id: HMAC of kind + internal id under a key derived per period from the server secret. */
 function nodeIdFactory(now: number): (kind: Kind, id: number) => string {
   const period = Math.floor(now / TV_GRAPH_ID_PERIOD_MS);
   const key = createHmac("sha256", config.BETTER_AUTH_SECRET)
@@ -49,12 +47,8 @@ interface GraphRow {
 }
 
 /**
- * One aggregate query. Eligible people: event access (active, not removed or
- * anonymized, current edition), not a test account, networking profile shared
- * (directory_visible); no profile row or sharing off means absent, with no
- * node and no edge. A person pair is one edge while either side keeps the
- * entry; a company edge needs a visible person and a visible, non-synthetic
- * current-edition company. The label is the display name with the surname rule.
+ * Only active, non-test people who share their networking profile (directory_visible)
+ * appear; companies must be non-synthetic. Both of the current edition.
  */
 const GRAPH_SQL = `
 WITH ed AS MATERIALIZED (
@@ -115,10 +109,8 @@ UNION ALL
 SELECT 'e', ak, a, bk, b, NULL, NULL, NULL, NULL FROM edges`;
 
 /**
- * Fallback for #934/#935: the CTEs are built on joins the planner estimates at
- * ~1 row (no statistics on materialized CTEs), so it picks nested loops that
- * rescan the diary (O(entries x people)). Hash joins are what we want at every
- * size: 500 attendees 17 ms (restructured) -> 4 ms (hash only), old query 800 ms.
+ * #934, #935: the planner has no statistics on materialized CTEs, estimates one row and
+ * picks nested loops that rescan the diary (O(entries x people)).
  */
 const NO_NESTLOOP = "SET LOCAL enable_nestloop = off";
 
@@ -165,7 +157,7 @@ function parseGraphRows(rows: GraphRow[]): { nodes: Map<string, GraphNode>; edge
 
 const compareText = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
 
-// Deterministic order: highest degree first, then kind and internal id.
+// Deterministic order keeps the truncated payload stable.
 function nodeRank(nodes: Map<string, GraphNode>) {
   const kindOrder = (kind: Kind) => (kind === "person" ? 0 : 1);
   return (a: string, b: string) => {
@@ -198,7 +190,7 @@ function toPublicNode(n: GraphNode, id: string): TvConnectionNode {
   return out;
 }
 
-/** Builds the bounded public snapshot from raw rows; exported for unit tests of the bound. */
+/** Exported for unit tests of the bound. */
 export function buildGraph(
   rows: GraphRow[],
   now: number,
@@ -223,7 +215,7 @@ export function buildGraph(
     truncated = true;
     keptEdges = keepStrongestEdges(keptEdges, nodes, limits.edges);
   }
-  // Never emit a node without an edge in the payload.
+  // Never emit a node without an edge.
   const used = new Set(keptEdges.flatMap((e) => [e.a, e.b]));
   const outNodes: TvConnectionNode[] = keptKeys
     .filter((k) => used.has(k))
@@ -244,8 +236,7 @@ export function buildGraph(
 }
 
 export async function tvConnections(): Promise<TvConnectionsResponse> {
-  // A multi-statement simple query runs in one implicit transaction, so SET LOCAL
-  // is scoped to this read and the pool's edition wrapper still applies.
+  // A multi-statement query runs in one implicit transaction, which scopes SET LOCAL to it.
   const results = (await pool.query(`${NO_NESTLOOP}; ${GRAPH_SQL}`)) as unknown as {
     rows: GraphRow[];
   }[];

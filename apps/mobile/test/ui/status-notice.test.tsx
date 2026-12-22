@@ -53,7 +53,6 @@ describe("status notices", () => {
     expect(screen.getByRole("button").props.accessibilityState).toMatchObject({ busy: true });
     await act(async () => jest.advanceTimersByTime(600));
     expect(screen.getByRole("button").props.accessibilityState).toMatchObject({ busy: false });
-    // Inert while the cross shows, usable again after.
     await act(async () => fireEvent.press(screen.getByRole("button")));
     expect(onReconnect).toHaveBeenCalledTimes(1);
     await act(async () => jest.advanceTimersByTime(3100));

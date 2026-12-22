@@ -8,7 +8,7 @@ import {
   MEDIUM_MAX_WIDTH,
   TABLET_TAB_BAR_MIN_WIDTH,
   windowSizeClass,
-} from "./window-size";
+} from "@/theme/window-size";
 
 describe("window size classes", () => {
   it("classifies the windows of phones, foldables and tablets by width alone", () => {

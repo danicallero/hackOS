@@ -62,6 +62,9 @@ jest.mock("@/lib/api", () => ({
   getCurrentSessionCookie: () => "session=1",
 }));
 jest.mock("@/lib/live-activities/sync", () => ({ bumpActivityScanned: jest.fn() }));
+jest.mock("@/lib/live-activities/store", () => ({
+  liveActivityDeviceId: jest.fn().mockResolvedValue("device-a"),
+}));
 jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
 jest.mock("@/lib/i18n", () => ({
   useLocale: () => ({
@@ -135,6 +138,7 @@ jest.mock("@/lib/scanner-db", () => ({
   pendingScans: jest.fn().mockResolvedValue([{ id: "scan-1", status: "acknowledged" }]),
 }));
 const mockRunSync = jest.fn().mockResolvedValue(undefined);
+const mockDiscardScan = jest.fn().mockResolvedValue(undefined);
 const mockRefreshLocal = jest.fn().mockResolvedValue(undefined);
 let mockQueue: Array<{ id: string; status: string } & Record<string, unknown>> = [
   { id: "scan-1", status: "acknowledged" },
@@ -149,7 +153,7 @@ jest.mock("@/lib/use-scanner", () => ({
     refreshLocal: mockRefreshLocal,
     retryFailed: jest.fn(),
     retryOne: jest.fn(),
-    discardScan: jest.fn(),
+    discardScan: mockDiscardScan,
   }),
 }));
 jest.mock("@/theme/colors", () => ({
@@ -306,6 +310,34 @@ it("flags an offline repeat that is only in this device's queue (H26)", async ()
   await renderMobile(<ActivityScannerScreen />);
   expect(await screen.findByRole("button", { name: "Add another" })).toBeTruthy();
   expect(enqueueLocalScan).not.toHaveBeenCalled();
+});
+
+describe("a repeat only the server knew about (H25)", () => {
+  beforeEach(() => {
+    mockDiscardScan.mockClear();
+    jest.mocked(enqueueLocalScan).mockClear();
+    mockQueue = [{ id: "scan-1", status: "failed", lastError: "scan_repeat_unconfirmed" }];
+  });
+
+  it("asks the operator and replaces the refused scan with the confirmed one", async () => {
+    await renderMobile(<ActivityScannerScreen />);
+    const add = await screen.findByRole("button", { name: "Add another" });
+    expect(screen.queryByText("Attention")).toBeNull();
+    jest.mocked(enqueueLocalScan).mockResolvedValueOnce("scan-2");
+    await fireEvent.press(add);
+    await waitFor(() => expect(mockDiscardScan).toHaveBeenCalledWith("scan-1"));
+    expect(enqueueLocalScan).toHaveBeenLastCalledWith(
+      expect.objectContaining({ allowRepeat: true, deviceId: "device-a" }),
+      11,
+    );
+  });
+
+  it("drops the refused scan when the operator does not add it", async () => {
+    await renderMobile(<ActivityScannerScreen />);
+    await fireEvent.press(await screen.findByRole("button", { name: "Do not add" }));
+    expect(mockDiscardScan).toHaveBeenCalledWith("scan-1");
+    expect(enqueueLocalScan).toHaveBeenCalledTimes(1);
+  });
 });
 
 it("accepts a ticket QR and preserves it in the offline activity payload", async () => {

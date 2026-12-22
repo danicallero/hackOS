@@ -1,4 +1,5 @@
 import type { Language } from "./locale.js";
+import type { I18nText } from "./questions.js";
 /** A publicly visible role as `role:<id>`; an item without audience is for everyone (H59). */
 /**
  * Sent by clients that read `audiences` as role tags with empty meaning everyone (H59).
@@ -16,7 +17,7 @@ const LANGUAGES: Language[] = ["es", "gl", "en"];
 export interface ScheduleInput {
   title: string;
   description: string | null;
-  location: string | null;
+  locationI18n: I18nText;
   type: string | null;
   requiresScan: boolean;
   startsAt: string;
@@ -51,6 +52,7 @@ export interface ScheduleFormItem {
   titleI18n?: Partial<Record<Language, string>>;
   descriptionI18n?: Partial<Record<Language, string | null>>;
   location?: string | null;
+  locationI18n?: I18nText | null;
   type?: string | null;
   requiresScan?: boolean;
   startsAt: string;
@@ -64,6 +66,14 @@ export interface ScheduleFormItem {
   guestSpeakers?: string[];
   sponsorSlot?: boolean;
   sponsorReference?: boolean;
+}
+/** A text written before translations existed belongs to `written`, its author's language. */
+export function placeToForm(
+  text: string | null | undefined,
+  translations: I18nText | null | undefined,
+  written: Language,
+): I18nText {
+  return translations ?? { en: "", es: "", gl: "", [written]: text ?? "" };
 }
 export function scheduleItemToForm(
   item: ScheduleFormItem,
@@ -79,7 +89,7 @@ export function scheduleItemToForm(
   return {
     title: resolved.title,
     description: resolved.description,
-    location: item.location ?? null,
+    locationI18n: placeToForm(item.location, item.locationI18n, item.primaryLanguage),
     type: item.type ?? "activity",
     requiresScan: item.requiresScan ?? false,
     startsAt: item.startsAt,

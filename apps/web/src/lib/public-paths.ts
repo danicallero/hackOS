@@ -1,6 +1,2 @@
-/**
- * The only pages search engines may index. `app/robots.ts` allows them and the
- * `next.config.ts` X-Robots-Tag rule exempts them; every other page also says
- * noindex in its own metadata.
- */
+/** Allowed by `app/robots.ts` and exempt from the noindex header in `next.config.ts`; other pages are noindex. */
 export const INDEXABLE_PUBLIC_PATHS = ["timetable", "privacy", "terms", "gallery", "llms.txt"];

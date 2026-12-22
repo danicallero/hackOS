@@ -8,12 +8,7 @@ import { useLocale } from "@/lib/i18n";
 import { type PublicProfilePhoto, useProfilePhoto } from "@/lib/use-profile-photo";
 import { colors } from "@/theme/colors";
 
-/**
- * The account avatar as the control that edits it (#934): tapping opens a
- * native menu to take a photo, choose one, or remove the current one. The
- * avatar shows a spinner while the change is in flight. The native menu owns
- * the press, so the trigger stays a plain view.
- */
+/** #934: the native menu owns the press, so the trigger stays a plain view. */
 export function ProfilePhotoMenu({
   name,
   userId,
@@ -31,11 +26,10 @@ export function ProfilePhotoMenu({
   size: number;
   testID?: string;
   publicProfile?: PublicProfilePhoto;
-  /** Opens the photo whole, for anyone who cannot pull the page down to do it. */
+  /** For anyone who cannot pull the page down to open it. */
   onEnlarge?: () => void;
-  /** The page draws the photo itself (the profile's header): only the touch target and badge. */
+  /** The page draws the photo itself; only the touch target and badge here. */
   bare?: boolean;
-  /** A control of its own opens the menu (the photo viewer's edit key) instead of the avatar. */
   trigger?: ReactNode;
 }) {
   const { t } = useLocale();

@@ -1,4 +1,4 @@
-import type { SortKey } from "@/components/common/data-table";
+import type { SortKey } from "@/lib/data-table";
 import type { StaffProjectQuery, StaffProjectSort } from "./native-projects";
 
 export const STAFF_PROJECT_PAGE_SIZE = 50;
@@ -11,7 +11,7 @@ const SORTABLE = new Set<StaffProjectSort>([
   "score",
 ]);
 
-/** The list sorts by one column on the server; a header click chain beyond the first key is ignored. */
+/** The server sorts by one column, so further sort keys are dropped. */
 export function sortQuery(sort: readonly SortKey[]): Pick<StaffProjectQuery, "sort" | "dir"> {
   const [first] = sort;
   if (!first || !SORTABLE.has(first.id as StaffProjectSort)) return {};

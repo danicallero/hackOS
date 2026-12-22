@@ -8,11 +8,8 @@ import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../h
 import { createApplication, createResponse } from "./fixtures.js";
 
 /**
- * Staff answer-editing (PUT /api/responses/:id, APPLICATIONS_EDIT_RESPONSE).
- * Regression: the edit validated against the ENRICHED template (shirt + dietary),
- * so it failed with "Response fails template validation" whenever those logistics
- * fields were blank — fields the answer-edit form doesn't even render. It must
- * validate only the form template staff actually edit.
+ * Staff edits validate against the form template only, not the enriched one: the edit form does not
+ * render the shirt and dietary fields (APPLICATIONS_EDIT_RESPONSE).
  */
 
 const getApp = useTestApp();

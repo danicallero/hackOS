@@ -26,7 +26,7 @@ export function emailChoiceItems(prefs: PreferencesResponse, email: Record<strin
   }));
 }
 
-/** First-run email choices (H51), shared by the entry dialog and the onboarding step. */
+/** H51 */
 export function NotificationChoices({
   prefs,
   email,

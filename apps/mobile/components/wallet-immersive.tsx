@@ -15,16 +15,12 @@ import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
 import { radius, type } from "@/theme/tokens";
 
-/** The dark stage the code is shown on, lit from behind the card. */
 const WALLET_STAGE = {
   backgroundColor: colors.stage,
   experimental_backgroundImage: `radial-gradient(circle at 50% 45%, ${colors.stageLight} 0%, ${colors.stageMid} 45%, ${colors.stage} 100%)`,
 };
 
-/**
- * H28: the ticket or badge as it is held up to be scanned: the code on a white card,
- * the holder's name under it, and the two passes switched above it.
- */
+/** H28 */
 export function WalletImmersive({
   value,
   symbol,
@@ -45,9 +41,7 @@ export function WalletImmersive({
   symbol: "ticket.fill" | "key.card.fill";
   qrLabel: string;
   holder: string;
-  /** The badge number, for someone who has to type it. */
   code: string | null;
-  /** Shown on the card when there is no pass yet. */
   empty: string;
   tabs: string[];
   tabsLabel: string;
@@ -55,7 +49,6 @@ export function WalletImmersive({
   onSelect: (index: number) => void;
   swipe: ReturnType<typeof Gesture.Pan>;
   topInset: number;
-  /** The platform's own add-to-wallet control. */
   action: ReactNode;
   notice: ReactNode;
 }) {
@@ -148,7 +141,6 @@ export function WalletImmersive({
                   >
                     {holder}
                   </Text>
-                  {/* Both passes keep this line, so the card is the same height. */}
                   <Text
                     selectable
                     numberOfLines={1}
@@ -166,7 +158,6 @@ export function WalletImmersive({
           </View>
         </GestureDetector>
       </ScrollView>
-      {/* Held open without an action, so the card does not move between passes. */}
       <View
         style={{
           alignItems: "center",

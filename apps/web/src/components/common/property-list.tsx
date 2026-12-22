@@ -1,13 +1,21 @@
 "use client";
 
-import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { Children, createContext, type ReactNode, useContext, useId, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import {
+  Children,
+  createContext,
+  type Dispatch,
+  isValidElement,
+  type ReactNode,
+  type SetStateAction,
+  useContext,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { InlineTextForm } from "@/components/common/inline-text-form";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -15,30 +23,32 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
+import { attachedTrigger } from "@/components/ui/surface";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-/** Rows kept on narrow screens before "Show all" (docs/ui-standard.md §1, T2). */
+/** docs/ui-standard.md §1, T2 */
 const FOLDED_ROWS = 3;
 const UNDO_MS = 6_000;
 
-/** Row height shared with `SkeletonProperties`. */
 export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
 
-/** The editor open in this list, so opening another closes the first instead of stacking forms. */
+/** Bleeds 6px so the value stays on the column's text edge in every state. */
+const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
+const VALUE_CONTROL = cn(
+  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm leading-5 hover:bg-muted/60",
+  VALUE_BLEED,
+);
+
+/** Opening an editor closes the other instead of stacking forms. */
 const OpenEditor = createContext<{
   open: string | null;
-  setOpen: (id: string | null) => void;
+  setOpen: Dispatch<SetStateAction<string | null>>;
 } | null>(null);
 
-/**
- * A record's properties (docs/ui-standard.md §3 Records): label 112 px, value
- * 14 px, 32 px rows. The only place a single field is edited in place, one
- * field at a time.
- */
+/** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
   fold = true,
@@ -46,11 +56,9 @@ export function PropertyList({
   className,
   children,
 }: {
-  /** Read by assistive tech; the panel shows no visible heading. */
+  /** For assistive tech; the panel shows no heading. */
   title: string;
-  /** Narrow screens show the first three rows and a "Show all" control. */
   fold?: boolean;
-  /** Stack labels above values when a property contains rich content. */
   stacked?: boolean;
   className?: string;
   children: ReactNode;
@@ -71,8 +79,7 @@ export function PropertyList({
         >
           {rows.map((row, index) => (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
-              key={index}
+              key={isValidElement(row) ? row.key : index}
               className={cn(
                 stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
                 folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
@@ -106,7 +113,7 @@ function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string })
   );
 }
 
-/** A read-only pair. Leave `children` empty for a blank value, never "—". */
+/** Leave `children` empty for a blank value, never "—". */
 export function Property({ label, children }: { label: string; children?: ReactNode }) {
   return (
     <>
@@ -120,10 +127,7 @@ export function Property({ label, children }: { label: string; children?: ReactN
 
 type Option = { value: string; label: string };
 
-/**
- * Saves at once and offers Undo (docs/ui-standard.md §4): `onSave` persists
- * one value and is called again with the previous one to undo.
- */
+/** docs/ui-standard.md §4: `onSave` is called again with the previous value to undo. */
 function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promise<unknown>) {
   const { t } = useLocale();
   const [pending, setPending] = useState(false);
@@ -168,8 +172,8 @@ function ValueTrigger({
       type="button"
       aria-busy={pending || undefined}
       className={cn(
-        "button-interaction -mx-1.5 flex min-h-8 w-[calc(100%+0.75rem)] min-w-0 items-center rounded-control px-1.5 py-1.5 text-left text-sm leading-5 wrap-anywhere",
-        "hover:bg-muted/60 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2",
+        VALUE_CONTROL,
+        "flex items-center wrap-anywhere focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-2",
         empty && "text-muted-foreground",
       )}
       {...props}
@@ -179,10 +183,9 @@ function ValueTrigger({
   );
 }
 
-/** Stands for "not set" in the list: a Radix item cannot hold an empty value. */
+/** A Radix item cannot hold an empty value. */
 const CLEAR_VALUE = "__clear__";
 
-/** A value picked from a short fixed list; the pick saves at once. */
 export function SelectProperty({
   label,
   value,
@@ -196,7 +199,6 @@ export function SelectProperty({
   options: readonly Option[];
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
-  /** Adds a "Not set" choice that saves `null`. */
   clearable?: boolean;
 }) {
   const { t } = useLocale();
@@ -211,18 +213,21 @@ export function SelectProperty({
         <Select
           value={value ?? ""}
           disabled={pending}
-          // Picking from a list closes any text editor open in the same list.
           onOpenChange={(next) => next && group?.setOpen(null)}
           onValueChange={(next) => void save(next === CLEAR_VALUE ? null : next)}
         >
           <SelectTrigger
             aria-label={`${label}: ${current}`}
             aria-busy={pending || undefined}
-            className="button-interaction -mx-1.5 min-h-8 w-[calc(100%+0.75rem)] border-transparent bg-transparent px-1.5 py-1.5 leading-5 shadow-none hover:border-transparent hover:bg-muted/60"
+            className={cn(
+              VALUE_CONTROL,
+              attachedTrigger,
+              "max-w-none border-0 bg-transparent shadow-none data-[size=default]:h-auto pointer-coarse:data-[size=default]:h-control",
+            )}
           >
-            <SelectValue placeholder={t("notSet")} />
+            <SelectValue placeholder={t("notSet")}>{current}</SelectValue>
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent attached>
             {clearable && value !== null && (
               <SelectItem value={CLEAR_VALUE} className="text-muted-foreground">
                 {t("notSet")}
@@ -240,7 +245,6 @@ export function SelectProperty({
   );
 }
 
-/** Text values are edited in their row; Enter saves a single line and Escape cancels. */
 export function TextProperty({
   label,
   value,
@@ -256,78 +260,46 @@ export function TextProperty({
   maxLength?: number;
   multiline?: boolean;
 }) {
-  const { t } = useLocale();
   const id = useId();
   const group = useContext(OpenEditor);
   const [soloEditing, setSoloEditing] = useState(false);
   const editing = group ? group.open === id : soloEditing;
-  const setEditing = (next: boolean) =>
-    group ? group.setOpen(next ? id : group.open === id ? null : group.open) : setSoloEditing(next);
-  const [draft, setDraft] = useState(value ?? "");
+  const setEditing = (next: boolean) => {
+    if (group) group.setOpen((current) => (next ? id : current === id ? null : current));
+    else setSoloEditing(next);
+  };
+  const returnFocus = useRef(false);
   const { pending, save } = useImmediateSave(label, value, onSave);
   if (disabled) return <Property label={label}>{value}</Property>;
-  const control = {
-    id,
-    value: draft,
-    maxLength,
-    autoFocus: true,
-    disabled: pending,
-    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft(event.target.value),
-    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setEditing(false);
-      }
-    },
-  };
   return (
     <>
       <Label htmlFor={editing ? id : undefined}>{label}</Label>
       <dd className="min-w-0">
         {editing ? (
-          <form
-            // The editor takes the row's own height, so opening it moves nothing below.
-            className={cn("flex min-w-0 gap-1", multiline ? "items-start" : "h-8 items-center")}
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (await save(draft.trim() || null)) setEditing(false);
+          <InlineTextForm
+            id={id}
+            value={value}
+            multiline={multiline}
+            maxLength={maxLength}
+            className={VALUE_BLEED}
+            // Beside the panel when the record leaves room there, inside the row otherwise.
+            actionsClassName="@min-[76rem]/record:absolute @min-[76rem]/record:top-0 @min-[76rem]/record:left-full @min-[76rem]/record:pl-1"
+            onSave={save}
+            onClose={(focusWithin) => {
+              returnFocus.current = focusWithin;
+              setEditing(false);
             }}
-          >
-            {multiline ? (
-              <Textarea {...control} rows={3} />
-            ) : (
-              <Input {...control} className="h-control-xs py-0 text-sm" />
-            )}
-            <IconButton
-              type="submit"
-              size="icon-xs"
-              className="size-control-xs"
-              variant="ghost"
-              label={t("save")}
-              loading={pending}
-            >
-              <FloppyDiskIcon aria-hidden="true" className="size-5" />
-            </IconButton>
-            <IconButton
-              size="icon-xs"
-              className="size-control-xs"
-              variant="ghost"
-              label={t("cancel")}
-              disabled={pending}
-              onClick={() => setEditing(false)}
-            >
-              <XIcon aria-hidden="true" className="size-5" />
-            </IconButton>
-          </form>
+          />
         ) : (
           <ValueTrigger
+            ref={(node) => {
+              if (!node || !returnFocus.current) return;
+              returnFocus.current = false;
+              node.focus();
+            }}
             pending={pending}
             aria-label={`${label}: ${value ?? ""}`}
-            onClick={() => {
-              setDraft(value ?? "");
-              setEditing(true);
-            }}
+            onClick={() => setEditing(true)}
           >
             {multiline && value ? <span className="whitespace-pre-wrap">{value}</span> : value}
           </ValueTrigger>
@@ -337,7 +309,7 @@ export function TextProperty({
   );
 }
 
-/** Several values from a list: picks collect while open and save once on close. */
+/** Picks collect while open and save once on close. */
 export function MultiSelectProperty({
   label,
   value,
@@ -351,8 +323,8 @@ export function MultiSelectProperty({
   onSave: (next: string[]) => Promise<unknown>;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   const group = useContext(OpenEditor);
-  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<string[] | null>(null);
   const key = (values: readonly string[]) =>
     [...values].sort((a, b) => a.localeCompare(b)).join(",");
@@ -369,21 +341,19 @@ export function MultiSelectProperty({
       <Label>{label}</Label>
       <dd className="min-w-0">
         <MultiSelect
+          plain
+          className={VALUE_CONTROL}
+          placeholder={t("notSet")}
           aria-label={`${label}: ${current}`}
           options={[...options]}
           value={draft ?? [...value]}
           disabled={pending}
           onOpenChange={(next) => {
-            setOpen(next);
-            if (next) {
-              group?.setOpen(null);
-              setDraft([...value]);
-            }
+            if (!next) return;
+            group?.setOpen(null);
+            setDraft([...value]);
           }}
-          onChange={(next) => {
-            setDraft(next);
-            if (!open) void save(key(next)).then(() => setDraft(null));
-          }}
+          onChange={setDraft}
           onBlur={() => {
             if (draft) void save(key(draft)).then(() => setDraft(null));
           }}

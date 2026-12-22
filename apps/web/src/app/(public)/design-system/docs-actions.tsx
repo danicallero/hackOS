@@ -2,13 +2,13 @@
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { CountChip } from "@/components/common/count-chip";
-import { IconButton } from "@/components/common/icon-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { ButtonStateMatrix, VARIANT_LABEL } from "./button-states";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { ALERT_VARIANTS, BUTTON_SIZES, BUTTON_VARIANTS, TONES, union } from "./doc-props";
 
 const TONE_LABEL = {
@@ -157,12 +157,7 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
   variants: <IconButtonMatrix />,
   states: <IconButtonStates />,
   props: [
-    {
-      name: "label",
-      type: "string (required)",
-      description: "dsPropIconButtonLabel",
-      required: true,
-    },
+    requiredProp("label", "string (required)", "dsPropIconButtonLabel"),
     {
       name: "variant",
       type: union(BUTTON_VARIANTS),
@@ -173,7 +168,7 @@ export const ICON_BUTTON_DOC: ComponentDoc = {
     { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
     { name: "asChild", type: "boolean", default: "false", description: "dsPropAsChild" },
   ],
-  guidelines: [{ do: { text: "dsDocIconButtonDo1" }, dont: { text: "dsDocIconButtonDont1" } }],
+  guidelines: [textGuideline("dsDocIconButtonDo1", "dsDocIconButtonDont1")],
 };
 
 function BadgeRow() {
@@ -220,12 +215,7 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
       description: "dsPropStatusBadgeTone",
     },
     { name: "icon", type: "ReactNode", description: "dsPropStatusBadgeIcon" },
-    {
-      name: "children",
-      type: "ReactNode (required)",
-      description: "dsPropChildren",
-      required: true,
-    },
+    requiredProp("children", "ReactNode (required)", "dsPropChildren"),
   ],
   guidelines: [
     {
@@ -263,7 +253,6 @@ export const COUNT_CHIP_DOC: ComponentDoc = {
       name: "children",
       type: "ReactNode (required)",
       description: "dsPropCountChipChildren",
-      required: true,
     },
     { name: "className", type: "string", description: "dsPropClassName" },
   ],
@@ -305,5 +294,5 @@ export const ALERT_DOC: ComponentDoc = {
     { name: "AlertTitle", type: "component", description: "dsPropAlertAlerttitle" },
     { name: "AlertDescription", type: "component", description: "dsPropAlertAlertdescription" },
   ],
-  guidelines: [{ do: { text: "dsDocAlertDo1" }, dont: { text: "dsDocAlertDont1" } }],
+  guidelines: [textGuideline("dsDocAlertDo1", "dsDocAlertDont1")],
 };

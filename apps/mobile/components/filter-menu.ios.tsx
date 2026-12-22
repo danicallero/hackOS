@@ -5,6 +5,7 @@ import type { FilterMenuProps } from "@/components/filter-menu";
 import { GlassView } from "@/components/glass-view";
 import { SymbolView } from "@/components/symbol";
 import { colors } from "@/theme/colors";
+import { radius } from "@/theme/tokens";
 
 const symbolName = (icon: FilterMenuProps["items"][number]["icon"]) =>
   typeof icon === "string" ? icon : undefined;
@@ -132,7 +133,7 @@ export function FilterMenu({
       colorScheme={colorScheme}
       glassEffectStyle="regular"
       isInteractive
-      style={{ width: 48, height: 48, borderRadius: 24 }}
+      style={{ width: 48, height: 48, borderRadius: radius.full }}
     >
       {content}
     </GlassView>

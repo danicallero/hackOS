@@ -4,11 +4,11 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { type ReactNode, useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { dialogIconButtonClass, Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
@@ -30,7 +30,7 @@ export function dispositionFilename(header: string | null): string | null {
     try {
       return decodeURIComponent(extended[1].trim());
     } catch {
-      // Malformed encoding: fall back to the ASCII name.
+      // A malformed encoding leaves the ASCII `filename` below to be used.
     }
   }
   const plain = /filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;]+)/.exec(header);
@@ -39,11 +39,9 @@ export function dispositionFilename(header: string | null): string | null {
 }
 
 /**
- * Reads the CV as a blob with the session cookie (the API is another origin,
- * so an iframe pointed at it would depend on third-party cookies) and exposes
- * it as an object URL that is revoked when the viewer closes (#935). Raw
- * `fetch` on purpose: `apiFetch` only parses JSON and `apiDownload` saves to
- * disk, while this needs the blob, the filename header and a distinct 404.
+ * #935. A blob, because the API is another origin and an iframe pointed at it would depend on
+ * third-party cookies. Raw `fetch` because this needs the blob, the filename header and a distinct
+ * 404.
  */
 function useCvBlob(path: string, open: boolean, attempt: number): CvState {
   const [state, setState] = useState<CvState>({ status: "loading" });
@@ -71,7 +69,7 @@ function useCvBlob(path: string, open: boolean, attempt: number): CvState {
         }
         const raw = await res.blob();
         if (controller.signal.aborted) return;
-        // The route always serves a PDF; pin the type so the built-in viewer renders it.
+        // The route always serves a PDF; pinning the type makes the built-in viewer render it.
         const blob =
           raw.type === "application/pdf" ? raw : new Blob([raw], { type: "application/pdf" });
         url = URL.createObjectURL(blob);
@@ -98,20 +96,14 @@ function inlinePdfSupported(): boolean {
   return typeof navigator === "undefined" || navigator.pdfViewerEnabled !== false;
 }
 
-/**
- * In-app CV viewer (#935): the browser's own PDF viewer inside a near
- * full-height dialog (full screen on phones), with Download (original file
- * name) and Open in new tab. `trigger` is the element that opens it.
- */
+/** #935 */
 export function CvViewer({
   path,
   name,
   notFoundTitle,
   trigger,
 }: {
-  /** Authenticated API path of the CV (`DirectoryEntry.cvUrl` or the owner's route). */
   path: string;
-  /** Whose CV it is, for the title. */
   name: string;
   /** Copy for a 404; defaults to "Person not found" (hidden profile or unshared CV). */
   notFoundTitle?: string;
@@ -130,10 +122,8 @@ export function CvViewer({
       trigger={trigger}
       title={title}
       icon={FilePdfIcon}
-      // Phones: the whole screen. Desktop: wide and nearly full height.
       className="h-[calc(100dvh-2rem)] w-[min(calc(100vw-2rem),72rem)] sm:max-w-none max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:gap-3 max-sm:rounded-none max-sm:border-0 max-sm:p-4"
       headerActions={
-        // Nothing to download or open once the CV is gone.
         state.status === "missing" ? undefined : (
           <>
             {state.status === "ready" ? (
@@ -207,18 +197,16 @@ export function CvViewer({
           )
         ) : state.status === "missing" ? (
           <EmptyState
-            art="warning"
+            art="document"
             title={notFoundTitle ?? t("personNotFound")}
             className="flex-1"
           />
         ) : (
-          <div className="flex flex-1 items-center justify-center">
-            <ContextualError
-              className="w-full max-w-md"
-              message={t("couldNotLoadCv")}
-              onRetry={() => setAttempt((value) => value + 1)}
-            />
-          </div>
+          <LoadFailure
+            className="flex-1"
+            title={t("couldNotLoadCv")}
+            onRetry={() => setAttempt((value) => value + 1)}
+          />
         )}
       </div>
     </Modal>

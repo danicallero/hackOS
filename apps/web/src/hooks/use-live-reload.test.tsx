@@ -8,7 +8,7 @@ const stream = vi.hoisted(() => ({
   options: null as null | { enabled?: boolean; events?: readonly string[] },
 }));
 
-vi.mock("./use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (
     _scope: string,
     options: { onEvent: () => void; enabled?: boolean; events?: readonly string[] },
@@ -54,6 +54,22 @@ describe("useLiveReload", () => {
     act(() => vi.advanceTimersByTime(250));
     expect(reload).toHaveBeenCalledTimes(1);
     stream.onEvent();
+    act(() => vi.advanceTimersByTime(250));
+    expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits for a running loader and then loads once more (H55)", async () => {
+    let finish!: () => void;
+    reload.mockImplementationOnce(() => new Promise<void>((resolve) => (finish = resolve)));
+    act(() => root.render(<Harness />));
+    stream.onEvent();
+    act(() => vi.advanceTimersByTime(250));
+    for (let i = 0; i < 5; i++) {
+      stream.onEvent();
+      act(() => vi.advanceTimersByTime(250));
+    }
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
     act(() => vi.advanceTimersByTime(250));
     expect(reload).toHaveBeenCalledTimes(2);
   });

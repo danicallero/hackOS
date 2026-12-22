@@ -4,13 +4,6 @@ import type { App } from "../../src/app.js";
 import { createApplication } from "../applications/fixtures.js";
 import { asUser, buildTestApp, ensureApplicationFormVersion, useTestApp } from "../helpers.js";
 
-/**
- * Better Auth integration (H1-H5): real sign-up/sign-in/sign-out against
- * Postgres through the mounted /api/auth/* handler — no mocks, verifying the
- * snake_case column mapping in src/modules/identity/auth.ts against the
- * consolidated baseline schema.
- */
-
 const getApp = useTestApp();
 
 const SIGNUP = {
@@ -74,6 +67,24 @@ function rawSessionToken(cookie: string): string {
   return signed.slice(0, separator);
 }
 
+describe("session cookie token (H54)", () => {
+  it("returns the token only for an intact signature", async () => {
+    const { getBetterAuthSessionToken } = await import("../../src/modules/identity/auth.js");
+    const { makeSignature } = await import("better-auth/crypto");
+    const { config } = await import("../../src/config.js");
+    const signature = await makeSignature("session-token", config.BETTER_AUTH_SECRET);
+    const read = (value: string) =>
+      getBetterAuthSessionToken(
+        new Headers({ cookie: `better-auth.session_token=${encodeURIComponent(value)}` }),
+      );
+
+    await expect(read(`session-token.${signature}`)).resolves.toBe("session-token");
+    await expect(read(`other-token.${signature}`)).resolves.toBeNull();
+    await expect(read("session-token.ñ")).resolves.toBeNull();
+    await expect(read("session-token")).resolves.toBeNull();
+  });
+});
+
 describe("H1 sign-up", () => {
   it("creates the user in the EXISTING users table with mapped snake_case columns", async () => {
     const a = await getApp();
@@ -91,7 +102,6 @@ describe("H1 sign-up", () => {
     expect(rows[0].email_verified).toBe(false);
     expect(typeof rows[0].id).toBe("number");
 
-    // credential account row with the password hash
     const { rows: accounts } = await pool.query(
       `SELECT provider_id, password FROM accounts WHERE user_id = $1`,
       [rows[0].id],
@@ -126,7 +136,6 @@ describe("H1 sign-up", () => {
     const first = await signUp(a);
     expect(first.statusCode).toBe(200);
     const dup = await signUp(a, { name: "Impostor" });
-    // enumeration-safe: identical shape and status, no error
     expect(dup.statusCode).toBe(200);
     expect(dup.json().user.email).toBe(SIGNUP.email);
     expect(dup.json().token).toBeNull();
@@ -135,7 +144,7 @@ describe("H1 sign-up", () => {
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [
       SIGNUP.email,
     ]);
-    expect(rows[0].n).toBe(1); // no second row created
+    expect(rows[0].n).toBe(1);
   });
 });
 
@@ -147,12 +156,10 @@ describe("H4 sign-in / sign-out", () => {
     expect(login.statusCode).toBe(200);
     const cookie = sessionCookie(login);
 
-    // CRITICAL wiring: /api/me resolves through setUserIdResolver -> Better Auth session
     const me = await a.inject({ method: "GET", url: "/api/me", headers: { cookie } });
     expect(me.statusCode).toBe(200);
     expect(me.json().email).toBe(SIGNUP.email);
 
-    // server-side session row exists
     const { pool } = await import("../../src/db/pool.js");
     const { rows: sessions } = await pool.query(
       `SELECT s.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = $1`,
@@ -168,7 +175,6 @@ describe("H4 sign-in / sign-out", () => {
     });
     expect(out.statusCode).toBe(200);
 
-    // the revoked session no longer authenticates — also gone server-side
     const meAfter = await a.inject({ method: "GET", url: "/api/me", headers: { cookie } });
     expect(meAfter.statusCode).toBe(401);
     const { rows: after } = await pool.query(
@@ -550,7 +556,6 @@ describe("H5 password reset", () => {
       expect(me.statusCode).toBe(401);
     }
 
-    // old password dead, new one works
     expect((await signIn(a, SIGNUP.email, SIGNUP.password)).statusCode).toBe(401);
     expect((await signIn(a, SIGNUP.email, "brand-new-pass-1")).statusCode).toBe(200);
   });
@@ -577,8 +582,6 @@ describe("#847 authenticated password change", () => {
     expect(changed.statusCode).toBe(200);
     const replacementSession = sessionCookie(changed);
 
-    // Better Auth deletes all old sessions, including the initiating one, and
-    // creates a replacement session for the browser that changed the password.
     for (const cookie of [firstSession, otherSession]) {
       const me = await a.inject({ method: "GET", url: "/api/me", headers: { cookie } });
       expect(me.statusCode).toBe(401);
@@ -685,8 +688,6 @@ describe("H54 pending identity boundary", () => {
     expect(generatedMutation.statusCode).toBe(403);
     expect(generatedMutation.json().error.details.code).toBe("account_removal_pending");
 
-    // A public password-reset request must not mutate a pending account when
-    // its email is supplied without the original session.
     const resetRequest = await a.inject({
       method: "POST",
       url: "/api/auth/request-password-reset",
@@ -695,8 +696,6 @@ describe("H54 pending identity boundary", () => {
     expect(resetRequest.statusCode).toBe(403);
     expect(resetRequest.json().error.details.code).toBe("account_removal_pending");
 
-    // The app-owned resend wrapper is not the Better Auth catch-all and must
-    // still apply the same pending-account identity-mutation boundary.
     const resendRequest = await a.inject({
       method: "POST",
       url: "/api/auth/resend-verification",
@@ -775,8 +774,6 @@ describe("H54 pending identity boundary", () => {
       Math.abs(new Date(pendingRows[0].removal_expires_at).getTime() - initiatingExpiry.getTime()),
     ).toBeLessThan(1000);
 
-    // Sign-in after the request creates a new session but cannot move the
-    // already captured removal deadline forward.
     const laterLogin = await signIn(a, email, SIGNUP.password);
     expect(laterLogin.statusCode).toBe(200);
     const { rows: laterSessionRows } = await pool.query(
@@ -881,9 +878,6 @@ describe("#188 return-path continuity", () => {
     const invalidLocation = new URL(invalid.headers.location as string, "http://x");
     expect(invalidLocation.searchParams.get("error")).toBe("INVALID_TOKEN");
 
-    // A syntactically valid but expired JWT, signed the same way Better
-    // Auth signs its own verification tokens (better-auth/crypto), with a
-    // negative TTL so it's already expired.
     const { config } = await import("../../src/config.js");
     const { signJWT } = await import("better-auth/crypto");
     const expiredToken = await signJWT(
@@ -919,7 +913,6 @@ describe("H3 resend verification rate limit", () => {
     });
     expect(first.statusCode).toBe(200);
 
-    // immediately again -> 60s cooldown hits
     const second = await a.inject({
       method: "POST",
       url: "/api/auth/resend-verification",
@@ -931,7 +924,6 @@ describe("H3 resend verification rate limit", () => {
     expect(retryAfter).toBeGreaterThan(0);
     expect(retryAfter).toBeLessThanOrEqual(60);
 
-    // simulate cooldown expiry twice more, then the hourly cap trips
     const { valkey } = await import("../../src/lib/valkey.js");
     for (let i = 0; i < 2; i += 1) {
       await valkey.del(`identity:verify-resend:cooldown:${SIGNUP.email}`);
@@ -987,8 +979,7 @@ describe("H3 resend verification anti-enumeration", () => {
     expect(known.res.statusCode).toBe(200);
     expect(unknown.res.statusCode).toBe(200);
     expect(unknown.res.json()).toEqual(known.res.json());
-    // Floor is deliberate (timing equalization); a regression that makes the
-    // unknown path fast again would reopen account enumeration.
+    // Guards the timing floor against account enumeration (H3).
     expect(known.ms).toBeGreaterThanOrEqual(450);
     expect(unknown.ms).toBeGreaterThanOrEqual(450);
   });
@@ -1009,8 +1000,7 @@ describe("#538/#559 distributed rate limiting on Better Auth paths", () => {
     expect(retryAfter).toBeGreaterThan(0);
     expect(retryAfter).toBeLessThanOrEqual(300);
 
-    // Both requests have the same injected client IP. The attacked account's
-    // stricter bucket must not lock a different attendee out behind venue NAT.
+    // Same injected IP, as behind venue NAT.
     const otherAccount = await signIn(a, "grace@example.com", SIGNUP.password);
     expect(otherAccount.statusCode).toBe(200);
   });
@@ -1033,9 +1023,7 @@ describe("#538/#559 distributed rate limiting on Better Auth paths", () => {
   });
 
   it("caps /request-password-reset at 10/hour, shared across two app instances via Valkey (#538 multi-replica)", async () => {
-    // Two separate Fastify instances (independent in-memory Better Auth rate
-    // limiters if it weren't for the shared Valkey customStorage) stand in
-    // for two API replicas behind a load balancer.
+    // Two instances stand in for API replicas.
     const replicaA = await buildTestApp();
     const replicaB = await buildTestApp();
     try {
@@ -1050,9 +1038,6 @@ describe("#538/#559 distributed rate limiting on Better Auth paths", () => {
           payload: { email: SIGNUP.email, redirectTo: "/reset-password" },
         });
       }
-      // The 11th request lands on replicaA (i=10, even) but the limit is
-      // shared across both instances, so it 429s even though replicaA alone
-      // only saw 6 of the 11 requests.
       expect(last?.statusCode).toBe(429);
       expect(Number(last?.headers["retry-after"])).toBeGreaterThan(0);
     } finally {

@@ -6,10 +6,8 @@ import { staffProjectKey, staffProjectQuery } from "@/lib/staff-project-list";
 import { loadUserDirectory } from "@/lib/user-directory";
 
 /**
- * Cache key + request for each workspace's main list. Pages read through these
- * (stale-while-revalidate, see `lib/server-state.ts`) and the navigation
- * warm-up below reads the very same entries, so hovering a link fills the
- * cache the destination paints from.
+ * Pages and the navigation warm-up read the same entries, so hovering a link fills
+ * the cache the destination paints from.
  */
 interface ListResource {
   key: ServerStateKey;
@@ -29,7 +27,6 @@ export const applicationsResource: ListResource = {
   key: ["applications", "forms"],
   path: "/api/applications",
 };
-/** The users roster resolves through `loadUserDirectory` (all pages), keyed by search text. */
 export const usersDirectoryKey = (q: string): ServerStateKey => ["users", "directory", q];
 export const scheduleResource: ListResource = { key: ["schedule", "items"], path: "/api/schedule" };
 
@@ -37,7 +34,6 @@ export function fetchListResource<T>(resource: ListResource, signal?: AbortSigna
   return api.get<T>(resource.path, { signal, query: resource.query });
 }
 
-/** List resources a link to `href` will read, for the caller's capabilities. */
 function resourcesFor(href: string, can: (capability: Capability) => boolean): ListResource[] {
   switch (href) {
     case "/enterprises":
@@ -55,11 +51,7 @@ function resourcesFor(href: string, can: (capability: Capability) => boolean): L
   }
 }
 
-/**
- * Warm the cache for a destination list on hover/focus. Cheap by design: only
- * routes with a known list, only when the cache has no fresh value, and a
- * failure is ignored because the page itself reads (and reports) again.
- */
+/** A failure is ignored: the page reads again and reports it. */
 export function warmRoute(href: string, can: (capability: Capability) => boolean): void {
   if (href === "/users" && can(CAPABILITIES.USERS_READ)) {
     readServerState(usersDirectoryKey(""), (signal) => loadUserDirectory(signal, "")).catch(

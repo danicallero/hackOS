@@ -1,5 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import type { ApiMode } from "./api-mode-types";
 import { configureAuthClient, signOutForEnvironmentChange } from "./auth-client";
 import {
   API_URL,
@@ -10,8 +11,6 @@ import {
 } from "./env";
 import { clearApiEnvironmentData } from "./storage-usage";
 import { resetUpgradeRequired } from "./upgrade-required";
-
-export type ApiMode = "development" | "production";
 
 const STORAGE_KEY = "hackos_api_mode";
 
@@ -62,7 +61,6 @@ const ApiModeContext = createContext<ApiModeContextValue>({
   setMode: async () => undefined,
 });
 
-/** Hydrates the hidden endpoint preference before requests can begin. */
 export function ApiModeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ApiMode | null>(null);
 
@@ -76,12 +74,10 @@ export function ApiModeProvider({ children }: { children: ReactNode }) {
   const setMode = useCallback(
     async (nextMode: ApiMode) => {
       if (nextMode === mode) return;
-      // The old server may be offline. Clear its local credentials immediately;
-      // server revocation is best effort and must not block changing endpoints.
+      // The old server may be offline: server revocation must not block changing endpoints.
       signOutForEnvironmentChange();
-      // A native cache/SQLite wipe can reject (notably on Android). That must
-      // not strand the user on the old endpoint: always persist and apply the
-      // new mode, then log the cleanup failure.
+      // A native cache/SQLite wipe can reject (notably on Android); the new mode is still persisted
+      // and applied.
       try {
         await clearApiEnvironmentData();
       } catch (error) {

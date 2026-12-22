@@ -808,7 +808,7 @@ describe("DirectoryCard", () => {
     expect(container.textContent).toBe("María José F.");
   });
 
-  it("lists one or many challenges under the project", () => {
+  it("labels every directory entry as a project for assistive technology", () => {
     act(() =>
       root.render(
         <DirectoryCard
@@ -822,6 +822,7 @@ describe("DirectoryCard", () => {
     );
     expect(container.querySelectorAll("li")).toHaveLength(1);
     expect(container.textContent).toContain("Very long project name");
+    expect(container.textContent).toContain("publicProfileProject: Very long project name");
 
     const many = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `Challenge ${i + 1}` }));
     act(() =>
@@ -836,6 +837,7 @@ describe("DirectoryCard", () => {
       ),
     );
     expect(container.querySelectorAll("li")).toHaveLength(6);
+    expect(container.textContent).toContain("publicProfileProject: Group");
   });
 
   it("shows the bio, links and CV through the authenticated API", async () => {

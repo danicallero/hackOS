@@ -1,4 +1,4 @@
-/** Fold search text only; labels, catalog names and stored values keep their spelling. */
+/** For matching only: displayed and stored values keep their spelling. */
 export function normalizeSearchText(text: string): string {
   return text
     .normalize("NFD")
@@ -8,7 +8,6 @@ export function normalizeSearchText(text: string): string {
     .replace(/\s+/g, " ");
 }
 
-/** Whether `text` contains `query`, ignoring case, accents and spacing; an empty query matches everything. */
 export function matchesSearch(text: string, query: string): boolean {
   const folded = normalizeSearchText(query);
   return !folded || normalizeSearchText(text).includes(folded);

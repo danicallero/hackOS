@@ -1,12 +1,6 @@
 "use client";
 
-// Invited-account requirements category (INVITES_MANAGE, H10): whether an
-// invited sponsor/staff account must supply a shirt size, and whether their
-// claim form shows dietary-restriction fields at all. Off by default — not
-// every event caters on-site sponsors/staff. The shirt-size catalog itself
-// lives in Settings → Libraries, next to the other shared reference lists
-// (food intolerances, universities) that feed application forms and
-// profiles — this tab only owns the two invite-claim requirement toggles.
+// H10
 
 import { useState } from "react";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
@@ -41,11 +35,6 @@ const GROUPS = [
   },
 ] as const;
 
-/**
- * Each requirement is a single setting, so it applies at once
- * (docs/ui-standard.md §4): shown optimistically, rolled back with a toast if
- * the save fails.
- */
 export function InvitesTab() {
   const { t } = useLocale();
   const { config, status, applyConfig } = useEventConfig();
@@ -68,7 +57,7 @@ export function InvitesTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {GROUPS.map(({ titleKey, fields }) => (
         <AnnotatedSection key={titleKey} title={t(titleKey)}>
           <RowGroup>

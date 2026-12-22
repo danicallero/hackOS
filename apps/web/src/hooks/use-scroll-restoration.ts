@@ -2,12 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-/**
- * Restores the window scroll position saved under `key` once `ready` (e.g.
- * the list has finished loading), and keeps saving the current position
- * while the page is visited — so a browser return lands where the user left
- * off instead of at the top. Pass `key: null` to disable (no-op).
- */
+/** `ready` delays the restore until the content exists. `key: null` disables. */
 export function useScrollRestoration(key: string | null, ready: boolean): void {
   const restored = useRef(false);
 

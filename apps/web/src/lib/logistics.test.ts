@@ -1,22 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { logisticsApi, type PublicScheduleItem, resolveScheduleText } from "./logistics";
-
-function item(overrides: Partial<PublicScheduleItem> = {}): PublicScheduleItem {
-  return {
-    id: 1,
-    title: "Título base",
-    description: "Descripción base",
-    location: null,
-    type: "activity",
-    startsAt: "2026-08-23T10:00:00.000Z",
-    endsAt: "2026-08-23T11:00:00.000Z",
-    publishAt: null,
-    primaryLanguage: "es",
-    titleI18n: {},
-    descriptionI18n: {},
-    ...overrides,
-  };
-}
+import { logisticsApi } from "./logistics";
 
 describe("logisticsApi.publicSchedule", () => {
   afterEach(() => {
@@ -54,25 +37,5 @@ describe("logisticsApi.viewerSchedule (H59)", () => {
       expect.any(String),
       expect.objectContaining({ credentials: "include" }),
     );
-  });
-});
-
-describe("resolveScheduleText", () => {
-  it("resolves translated descriptions independently from titles", () => {
-    expect(
-      resolveScheduleText(item({ descriptionI18n: { gl: "Descrición en galego" } }), "gl"),
-    ).toEqual({ title: "Título base", description: "Descrición en galego" });
-  });
-
-  it("falls back per field through English and the canonical content", () => {
-    expect(
-      resolveScheduleText(
-        item({
-          titleI18n: { gl: "Título galego" },
-          descriptionI18n: { en: "English description" },
-        }),
-        "gl",
-      ),
-    ).toEqual({ title: "Título galego", description: "English description" });
   });
 });

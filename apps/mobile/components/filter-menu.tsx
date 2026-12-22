@@ -3,6 +3,7 @@ import { GlassView, type GlassViewProps } from "@/components/glass-view";
 import { AndroidFilterMenu } from "@/components/native-ui";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { colors } from "@/theme/colors";
+import { radius } from "@/theme/tokens";
 
 export interface FilterMenuProps {
   items: Array<{
@@ -11,8 +12,6 @@ export interface FilterMenuProps {
     icon?: SymbolViewProps["name"];
     selected: boolean;
     section?: string;
-    /** Rows sharing a name collapse into one submenu of their section on iOS. */
-    /** Single choice among the section's rows, drawn as side-by-side buttons on iOS. */
     choice?: boolean;
     submenu?: string;
     /** Symbol of the submenu row; it becomes a checkmark while any row of the submenu is selected. */
@@ -22,7 +21,6 @@ export interface FilterMenuProps {
     closes?: boolean;
   }>;
   colorScheme?: GlassViewProps["colorScheme"];
-  /** Use the surrounding native toolbar background instead of adding another surface. */
   embedded?: boolean;
   accessibilityLabel: string;
   active: boolean;
@@ -65,7 +63,7 @@ export function FilterMenu({
       colorScheme={colorScheme}
       glassEffectStyle="regular"
       isInteractive
-      style={{ width: 48, height: 48, borderRadius: 24 }}
+      style={{ width: 48, height: 48, borderRadius: radius.full }}
     >
       {content}
     </GlassView>

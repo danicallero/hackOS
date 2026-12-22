@@ -4,7 +4,7 @@ import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { asUser, buildTestApp, createRole, createUser, truncateAll } from "../helpers.js";
 
-/** H8: a diary entry is edited and removed in its own edition only. */
+/** H8 */
 
 let app: App;
 let owner: number;

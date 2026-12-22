@@ -4,7 +4,6 @@ import { space } from "@/theme";
 
 const LINES = ["72%", "48%"] as const;
 
-/** Placeholder rows in the geometry of `RequestRow` and `HelperRow`: optional thumb, title, meta line. */
 export function HelpRowsSkeleton({ rows = 6, avatar = true }: { rows?: number; avatar?: boolean }) {
   return (
     <SkeletonGroup>

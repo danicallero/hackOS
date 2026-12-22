@@ -1,6 +1,8 @@
 "use client";
 
-// Submitted responses (H13/H14): filtering, review, scoring and decisions.
+import type { SortKey } from "@/lib/data-table";
+
+// H13, H14
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -26,10 +28,10 @@ import {
 import { ReviewModal } from "@/components/applications/review-modal";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
-import { DataTable, type SortKey } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
+import { DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PlainButton } from "@/components/common/plain-button";
+import { RangePager } from "@/components/common/range-pager";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -42,8 +44,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api, apiDownload, isNotFoundError, parseExportFailures } from "@/lib/api";
@@ -115,8 +119,6 @@ export function ResponsesTab({
   onStandardViewSaved: () => void;
   workspace: ApplicationWorkspace;
   shared: SharedResponseFilters;
-  /** Outbox: the wave the header's send button would send, null until its count loads. */
-  /** Bumped by the page after sending a wave so the list reloads. */
   reloadToken?: number;
   onSendTarget?: (
     target: { wave: number; count: number; waves: number[]; numbered: boolean } | null,
@@ -155,7 +157,6 @@ export function ResponsesTab({
     ],
     [askShirtSize, askFoodIntolerances, template],
   );
-  // Option counts follow the search over the workspace's whole set, not the page.
   const countsQuery = useMemo<ResponseQuery>(
     () => ({
       statuses: scopeStatuses,
@@ -230,7 +231,6 @@ export function ResponsesTab({
       sort,
     ],
   );
-  // Any change to the filtered or sorted set starts again from the first page.
   const filterKey = responseQueryString(query);
   const [trackedFilterKey, setTrackedFilterKey] = useState(filterKey);
   if (trackedFilterKey !== filterKey) {
@@ -238,9 +238,7 @@ export function ResponsesTab({
     setOffset(0);
   }
   const pageOffset = trackedFilterKey === filterKey ? offset : 0;
-  // Soft, in-place refresh when a response changes (submitted, reviewed,
-  // decided) elsewhere. A failed background refetch keeps the table and the
-  // reviewer's selection (#1012).
+  // A failed background refetch keeps the table and the reviewer's selection (#1012).
   const {
     data: responsesData,
     error,
@@ -275,6 +273,12 @@ export function ResponsesTab({
     [EVENTS.DOMAIN_CHANGED],
     { enabled: selectedId !== null, resourceKey: ["applications", id, "response-row", selectedId] },
   );
+  // H12, H55: a reviewed response keeps its row after the decision moves it elsewhere.
+  const held = useHeldList(rows, (row) => row.id, {
+    scope: `${filterKey}:${pageOffset}`,
+    reading: selectedId === null ? null : String(selectedId),
+    source: rowResult?.row ? [rowResult.row] : undefined,
+  });
   const refetch = useCallback(() => {
     refetchPage();
     refetchCounts();
@@ -284,7 +288,7 @@ export function ResponsesTab({
     error && (responsesData === null || isNotFoundError(error))
       ? apiErrorText(error, t, t("couldNotLoadResponses"))
       : null;
-  // A new snapshot clears optimistic decisions and keeps the reviewer's selection (#1012).
+  // The reviewer's selection survives a new snapshot (#1012).
   const [syncedResponses, setSyncedResponses] = useState(responsesData);
   if (responsesData !== syncedResponses) {
     setSyncedResponses(responsesData);
@@ -316,9 +320,8 @@ export function ResponsesTab({
   const countFacet = (key: string, value: string) => counts?.facets[key]?.[value] ?? 0;
   const filtersActive = hasActiveResponseFilters(query, statusFilter);
 
-  // Keep the table snapshot stable while a response modal is open: accepting a
-  // review moves it out of this workspace, and the reviewer should still be
-  // able to navigate the familiar set and use undo.
+  // Accepting moves a response out of this workspace; reloading under the open modal
+  // would break prev/next and undo.
   const reloadUnlessModalOpen = () => {
     if (selectedId === null) refetch();
   };
@@ -332,10 +335,8 @@ export function ResponsesTab({
   }, [decisionStatusOverrides, fetchedRow, rows, selectedId]);
   const { open: reviewOpen, value: reviewed, key: reviewKey } = useOverlayPresence(selected);
   const responseMissing = selectedId !== null && fetchedRow === null && !selected;
-  // Prev/next walk the filtered set as it was when the response opened, in that
-  // order and across pages. A score, a decision or a status change must not
-  // drop the person from it or reorder it under the reviewer; it is released
-  // only when the modal closes.
+  // Prev/next keep the set and order as of opening, so a decision cannot drop or
+  // reorder a person under the reviewer.
   const [navigationIds, setNavigationIds] = useState<number[] | null>(null);
   useEffect(() => {
     if (selectedId === null) {
@@ -367,10 +368,8 @@ export function ResponsesTab({
       : t("exportMenuAttachment", { number: fileFields.indexOf(field) + 1 });
   }
 
-  // Downloads via fetch (not a plain <a href>) so the x-export-file-failures
-  // response header can be read and surfaced: browsers give JS no way to
-  // inspect headers of a navigation-triggered download (H56 follow-up: report
-  // + let staff manually handle failures).
+  // fetch, not <a href>: browsers hide a navigation download's headers, and
+  // x-export-file-failures must be surfaced (H56).
   async function exportField(field: TemplateField, scope: "all" | "shared") {
     setExportingKey(`${field.key}:${scope}`);
     try {
@@ -399,8 +398,7 @@ export function ResponsesTab({
 
   async function batchAction(label: string, path: string, extra: Record<string, unknown> = {}) {
     setBatchBusy(true);
-    // Send in the table's order so that, when capacity runs out, the rows staff
-    // ranked first are the ones processed first (H14).
+    // Table order, so rows staff ranked first are processed first if capacity runs out (H14).
     let ids: number[];
     try {
       ids = orderSelection([...selectedIds].map(Number), await getResponseIds(id, query));
@@ -431,7 +429,7 @@ export function ResponsesTab({
       reason: skipReasonText(item.code, t),
       applicant: names.get(item.id) ?? `#${item.id}`,
     }));
-    // Rows a failed chunk never reached stay selected so staff can retry them.
+    // Unsent rows stay selected for retry.
     setSelectedIds(new Set(result.unsent.map(String)));
     reloadUnlessModalOpen();
     if (result.error) {
@@ -447,7 +445,6 @@ export function ResponsesTab({
     setBatchBusy(false);
   }
 
-  // The export offers what the person is looking at: the selection, else a filtered list.
   const [exportIds, setExportIds] = useState<number[] | undefined>(undefined);
   async function openExport() {
     const scopeTotal = Object.values(counts?.statuses ?? {}).reduce((sum, n) => sum + n, 0);
@@ -516,10 +513,10 @@ export function ResponsesTab({
                   type="button"
                   aria-label={t("decisionWaves")}
                   disabled={waveBusy}
-                  className="inline-flex h-control items-center gap-1.5 rounded-surface bg-secondary p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                  className="inline-flex h-control items-center gap-(--space-related) rounded-surface bg-secondary p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 >
-                  <span className="inline-flex h-full items-center gap-1.5 rounded-control bg-background px-2 text-foreground shadow-floating">
-                    {/* Every wave's label stacked invisibly keeps the width fixed. */}
+                  <span className="inline-flex h-full items-center gap-(--space-related) rounded-control bg-background px-2 text-foreground shadow-floating">
+                    {/* Stacked invisible labels keep the width fixed. */}
                     <span className="inline-grid">
                       {waves.map((number) => (
                         <span
@@ -859,8 +856,6 @@ export function ResponsesTab({
             </Button>
           )}
           <ActionGroup className="ml-auto justify-end">
-            {/* Primary action per workspace (decide / send / resend). Everything
-                else lives under "More" to keep the bar uncluttered. */}
             {(workspace === "review" || workspace === "waitlist") && (
               <DropdownMenu open={decideOpen} onOpenChange={setDecideOpen} dir="ltr">
                 <DropdownMenuTrigger asChild>
@@ -1106,7 +1101,7 @@ export function ResponsesTab({
       <AlertModal
         open={confirmBatchRevoke}
         onOpenChange={setConfirmBatchRevoke}
-        title={t("revokeSpot")}
+        title={t("revokeSpotsConfirmTitle", { count: selectedIds.size })}
         description={t("revokeSpotWarning")}
         cancelLabel={t("cancel")}
         confirmLabel={t("revokeSpot")}
@@ -1135,7 +1130,7 @@ export function ResponsesTab({
       )}
       <DataTable
         renderMobileRow={(row) => (
-          <div className="flex min-w-0 items-start gap-2.5 px-2 py-3">
+          <div className="flex min-w-0 items-start gap-3 px-2 py-3">
             {canDecide && (
               <Checkbox
                 className="mt-1"
@@ -1151,7 +1146,7 @@ export function ResponsesTab({
                 }
               />
             )}
-            <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="min-w-0 flex-1 space-y-(--space-related)">
               <PlainButton
                 type="button"
                 onClick={() => setSelectedId(row.id)}
@@ -1189,10 +1184,14 @@ export function ResponsesTab({
           </div>
         )}
         columns={columns}
-        data={rows}
+        data={held.items}
         getRowId={(r) => String(r.id)}
         loading={loading && !hasLoaded}
-        error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
+        error={
+          loadError
+            ? { title: t("couldNotLoadResponses"), cause: error, onRetry: () => refetch() }
+            : undefined
+        }
         onRowClick={(r) => setSelectedId(r.id)}
         selectable={canDecide}
         selectedIds={selectedIds}
@@ -1217,7 +1216,6 @@ export function ResponsesTab({
         empty={{
           title: t("noResponsesTitle"),
           art: "document",
-          description: filtersActive ? t("noResponsesMatchFilterDesc") : t("noResponsesInViewDesc"),
         }}
         filteredEmpty={{
           active: filtersActive,
@@ -1233,33 +1231,12 @@ export function ResponsesTab({
         }}
       />
 
-      {total > 0 && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", {
-              start: pageOffset + 1,
-              end: Math.min(pageOffset + RESPONSES_PAGE_SIZE, total),
-              total,
-            })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={pageOffset === 0}
-              onClick={() => setOffset(Math.max(0, pageOffset - RESPONSES_PAGE_SIZE))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={pageOffset + RESPONSES_PAGE_SIZE >= total}
-              onClick={() => setOffset(pageOffset + RESPONSES_PAGE_SIZE)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager
+        offset={pageOffset}
+        pageSize={RESPONSES_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setOffset}
+      />
       {reviewed && (
         <ReviewModal
           key={reviewKey}

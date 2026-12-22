@@ -5,7 +5,7 @@ import type { App } from "../../src/app.js";
 import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
 import { createChallenge, createRepoWithTeam, enqueueRepo } from "./fixtures.js";
 
-/** H44: judges' answers are validated against a TYPED judging panel. */
+/** H44 */
 
 let app: App;
 let judge: number;
@@ -75,7 +75,7 @@ describe("typed judging panel answers (H44)", () => {
 
   it("blocks submit while a required answer is missing, then allows it", async () => {
     const entryId = await setupEntry();
-    // only impact answered; `works` is required
+    // `works` is required.
     await app.inject({
       method: "PATCH",
       url: `/api/queue/entries/${entryId}/review`,

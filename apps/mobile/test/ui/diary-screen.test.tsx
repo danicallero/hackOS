@@ -174,6 +174,7 @@ jest.mock("react-native-reanimated", () => ({
 }));
 jest.mock("@/theme/colors", () => ({
   colors: new Proxy({}, { get: (_target, key) => (key === "__esModule" ? false : "black") }),
+  fixedTitle: { light: "#000000", dark: "#ffffff" },
 }));
 jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
 jest.mock("@/lib/router-tabs-inset", () => ({
@@ -299,7 +300,6 @@ type NativeOptions = {
   };
 };
 
-/** The options the last `setOptions` call left in place. */
 function nativeOptions(): NativeOptions {
   return (mockSetOptions.mock.calls.at(-1)?.[0] ?? {}) as NativeOptions;
 }
@@ -310,7 +310,6 @@ function nativeSearch() {
 
 let mockOnOptions: ((options: NativeOptions) => void) | null = null;
 
-/** The screen plus its native header's bar items, as the navigator renders them. */
 function WithNativeHeader() {
   const { useLayoutEffect, useState } = require("react");
   const [options, setOptions] = useState({} as NativeOptions);
@@ -373,7 +372,6 @@ describe("People", () => {
     expect(screen.queryByText("Hidden")).toBeNull();
     expect(screen.queryByText("Acme")).toBeNull();
     expect(screen.getByRole("button", { name: "diaryUnfavourite, Ana S." })).toBeTruthy();
-    // A hidden profile keeps its menu but cannot be favourited.
     expect(
       screen.queryByRole("button", { name: /^diary(Un)?favourite, diaryUnavailablePerson/ }),
     ).toBeNull();
@@ -594,7 +592,6 @@ describe("People", () => {
     diary = [person(1, "José P.", { starred: true }), person(2, "Bea R.")];
     await renderMobile(<WithNativeHeader />);
     await screen.findByText("José P.");
-    // The title is a leading bar item on the bar row, not a large title below it.
     expect(mockSetOptions).toHaveBeenLastCalledWith(
       expect.objectContaining({
         headerLargeTitle: false,
@@ -617,9 +614,7 @@ describe("People", () => {
     await fireEvent.press(screen.getByLabelText("diaryShowFavourites"));
     expect(screen.getByText("José P.")).toBeTruthy();
     expect(screen.queryByText("Bea R.")).toBeNull();
-    // Scanning stays the shared pill in the content.
     expect(screen.getByRole("button", { name: "diaryScanNfc" })).toBeTruthy();
-    // Companies has no search: the native bar and the filter go away.
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
     expect(nativeSearch()).toBeUndefined();
     expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
@@ -654,7 +649,6 @@ describe("People", () => {
     await fireEvent.press(screen.getByRole("tab", { name: "diaryCompaniesTab" }));
     expect(screen.queryByLabelText("scheduleSearch")).toBeNull();
     expect(screen.queryByLabelText("diaryShowFavourites")).toBeNull();
-    // Back on People the query is gone, not silently still filtering.
     await fireEvent.press(screen.getByRole("tab", { name: "diaryPeopleTab" }));
     expect(screen.getByText("Ana S.")).toBeTruthy();
   });
@@ -671,7 +665,6 @@ describe("Companies", () => {
     });
     // The link is consumed so returning to the Diary does not collect again.
     expect(mockSetParams).toHaveBeenCalledWith({ collect: undefined });
-    // The logo celebrates, and the company page opens underneath it.
     await screen.findByTestId("company-celebration");
     await waitFor(() =>
       expect(mockPush).toHaveBeenCalledWith(`/companies/${sponsorEntry.sponsor?.enterpriseId}`),
@@ -687,7 +680,6 @@ describe("Companies", () => {
     await renderMobile(<DiaryScreen />);
     expect(await screen.findByLabelText("diaryCompaniesProgress:1/2")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Acme" })).toBeTruthy();
-    // A company still to collect is named but not openable.
     expect(screen.getByLabelText("diaryCompanyLocked:Zeta")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Zeta" })).toBeNull();
   });
@@ -705,7 +697,6 @@ describe("Companies", () => {
       .getAllByText(/^(Acme|Beta|Zeta)$/)
       .map((node) => String(node.props.children));
     expect(names).toEqual(["Zeta", "Acme", "Beta"]);
-    // Nothing else of a locked company reaches the screen.
     expect(screen.queryByText("Zeta description")).toBeNull();
     expect(screen.queryByText("Vision")).toBeNull();
     expect(screen.queryByRole("button", { name: "Beta" })).toBeNull();

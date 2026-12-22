@@ -41,7 +41,7 @@ for (const fields of [template, []]) {
       page.locator(judgingAnchorSelector(anchor, entryId)).filter({ visible: true });
 
     await page.goto("/judging");
-    await page.getByRole("link", { name: "Practice with a demo" }).click();
+    await page.getByRole("link", { name: "Demo mode" }).click();
     // The first visit compiles the route.
     await expect(page).toHaveURL(/\/judging\/demo\?form=room$/, { timeout: 20_000 });
     await expect(at(JUDGING_ANCHORS.demoBanner)).toBeVisible();
@@ -64,14 +64,13 @@ for (const fields of [template, []]) {
     await next("sendBack");
     await next("viewProject");
     await at(JUDGING_ANCHORS.viewProject).click();
-    await page.getByRole("menuitemcheckbox", { name: "View project", exact: true }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show project details", exact: true }).click();
     await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("Orballo reads the rain gauges");
     if (fields.length > 0)
       await expect(at(JUDGING_ANCHORS.project, 1)).toContainText("What did you learn?");
     await at(JUDGING_ANCHORS.timerToggle, 1).click();
     await next("criteria");
 
-    // The room's own form, not the demo's.
     await expect(at(JUDGING_ANCHORS.criteria)).toContainText("Score");
     for (const score of await at(JUDGING_ANCHORS.criteria)
       .getByRole("button", { name: "8", exact: true })
@@ -94,8 +93,7 @@ for (const fields of [template, []]) {
     expect(calls.filter((call) => /queue|judging|repos/.test(call))).toEqual([]);
     expect(calls.filter((call) => !call.startsWith("GET "))).toEqual([]);
 
-    // On a phone the last confirmations cover the buttons while they last, and
-    // a pointer left over one keeps it open.
+    // On a phone the confirmations cover the buttons, and a hovering pointer keeps them open.
     await page.mouse.move(0, 400);
     await expect(page.locator("[data-sileo-toast]")).toHaveCount(0, { timeout: 15_000 });
     await at(JUDGING_ANCHORS.demoExit).click();

@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
-import type { HelpRequest } from "./model";
+import type { HelpRequest } from "@/lib/help-desk";
 import { RequestDetail, RequestTable } from "./request-list";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), prefetch: vi.fn() }) }));
@@ -114,7 +114,7 @@ describe("claiming help (H66)", () => {
     );
     expect(container.querySelector("time")?.getAttribute("datetime")).toBe(expected);
     const helper = getByRole(container, "region", { name: "helpDeskHelperColumn" });
-    expect(helper.textContent).toContain("Mentor · Acme");
+    expect(helper.textContent).toContain("Mentor, Acme");
     expect(helper.querySelector("[data-photo]")?.getAttribute("data-photo")).toBe("/bea.jpg");
     expect(getByRole(helper, "link").getAttribute("href")).toBe("/help-desk/helpers/7");
   });
@@ -369,7 +369,6 @@ describe("claiming help (H66)", () => {
   });
 });
 
-/** The list column of the inbox, without the open request beside it. */
 const listText = () =>
   container.querySelector(`ul[aria-label="helpDeskAllRequests"]`)?.textContent ?? "";
 

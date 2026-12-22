@@ -1,6 +1,7 @@
 "use client";
 
-import { activityKindLabelKey, toActivityKind } from "@hackos/shared/activity-kinds";
+import { toActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { instantToWallClock, wallClockToInstant } from "@hackos/shared/event-time";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
@@ -8,7 +9,6 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -26,6 +26,7 @@ import { ScheduleAgendaRow } from "@/components/public/schedule-agenda-row";
 import { CompanyMarks, SpeakerStack } from "@/components/public/schedule-links";
 import { currentAndNext } from "@/components/public/schedule-now";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useNow } from "@/hooks/use-now";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -142,7 +143,7 @@ export function openingDay(days: string[], today: string, eventDay: string | nul
   return eventDay && days.includes(eventDay) ? eventDay : days[0];
 }
 
-/** H47: a shared hour grid with bounded scrolling, day/week views and visible activity metadata. */
+/** H47 */
 export function ScheduleTimeline({
   items,
   rangeItems,
@@ -299,7 +300,10 @@ export function ScheduleTimeline({
     return (
       <div className="space-y-3">
         {renderToolbar?.(null)}
-        <EmptyState art="calendar" title={emptyTitle ?? t("schedulePending")} />
+        <EmptyState
+          art={emptyTitle ? "search" : "calendar"}
+          title={emptyTitle ?? t("schedulePending")}
+        />
       </div>
     );
   // In day view the grid's own header switches day: one control instead of a row of chips above it.
@@ -325,7 +329,10 @@ export function ScheduleTimeline({
           </IconButton>
         </>
       )}
-      <span aria-live="polite" className="flex min-w-0 items-center gap-1.5 ps-1 type-label">
+      <span
+        aria-live="polite"
+        className="flex min-w-0 items-center gap-(--space-related) ps-1 type-label"
+      >
         <span className="block truncate first-letter:uppercase">
           {dateFormatter.format(new Date(activeDay[1][0].startsAt))}
         </span>
@@ -397,7 +404,7 @@ export function ScheduleTimeline({
                     ))
                 ) : (
                   <EmptyState
-                    art="calendar"
+                    art={emptyTitle ? "search" : "calendar"}
                     title={emptyTitle ?? t("schedulePending")}
                     className="py-10"
                   />
@@ -446,7 +453,7 @@ export function ScheduleTimeline({
                     left: `calc(${(lane * 100) / laneCount}% + 2px)`,
                   }}
                 >
-                  <span className="flex w-full min-w-0 shrink-0 items-center gap-1.5">
+                  <span className="flex w-full min-w-0 shrink-0 items-center gap-(--space-related)">
                     <span className={timeBlockTitleClass(itemHeight)}>{item.title}</span>
                     {itemHeight >= 42 && (liveIds.has(item.id) || nextIds.has(item.id)) && (
                       <NowBadge live={liveIds.has(item.id)} />
@@ -456,7 +463,8 @@ export function ScheduleTimeline({
                     <span className="block max-w-full shrink-0 truncate text-xs opacity-80">
                       {/* Side-by-side items are narrow: the time is the useful part. */}
                       {laneCount === 1 &&
-                        `${t(activityKindLabelKey(toActivityKind(item.type) ?? "activity"))}, `}
+                        scheduleTypeMeta(item.type, t) &&
+                        `${scheduleTypeMeta(item.type, t)}, `}
                       {`${timeFormatter.format(new Date(item.startsAt))}–${timeFormatter.format(new Date(item.endsAt))}`}
                       {itemHeight < 88 && item.location && `, ${item.location}`}
                     </span>

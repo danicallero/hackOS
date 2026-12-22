@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import {
@@ -28,7 +29,7 @@ import { useCan } from "@/lib/session";
 import type { UserDetail } from "@/lib/types";
 import { StaffMentoring } from "./staff-mentoring";
 
-/** Staff moderation uses the existing user permissions; consent stays with the owner (#935). */
+/** Consent stays with the owner (#935). */
 export function PublicProfileTab({
   user,
   onUpdated,
@@ -106,7 +107,7 @@ export function PublicProfileTab({
       }
       generation.current += 1;
       setSaved({ generation: generation.current, profile: next });
-      // File moderation preserves other unsaved edits, except sharing a deleted CV.
+      // Moderation keeps other unsaved edits, but a deleted CV cannot stay shared.
       if (action === "save") setEdits(null);
       else if (action === "sharing")
         setEdits((current) => (current ? { ...current, directoryVisible: false } : null));
@@ -122,8 +123,9 @@ export function PublicProfileTab({
 
   if (!profile || !settings) {
     return loadError ? (
-      <ContextualError
-        message={apiErrorText(loadError, t, t("couldNotLoadPublicProfile"))}
+      <LoadFailure
+        title={t("couldNotLoadPublicProfile")}
+        error={loadError}
         onRetry={() => refetch("retry")}
       />
     ) : (
@@ -139,7 +141,7 @@ export function PublicProfileTab({
         className="max-w-4xl"
         onSubmit={(event) => {
           event.preventDefault();
-          // mutate() already surfaces the failure in the form error.
+          // mutate() shows the failure in the form before rethrowing.
           void mutate("save").catch(() => {});
         }}
       >
@@ -261,7 +263,7 @@ function ModerationAction({
       onConfirm={() => {
         void onConfirm()
           .then(() => setOpen(false))
-          // onConfirm already surfaces the failure; just close the dialog.
+          // The failure shows in the form behind the dialog.
           .catch(() => setOpen(false));
       }}
     />

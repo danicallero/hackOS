@@ -8,7 +8,6 @@ import { colors, space, type } from "@/theme";
 
 function noop() {}
 
-/** The editor's own row with its eye, named in words as well as by the symbol. */
 function FieldExample({ visible }: { visible: boolean }) {
   const { t } = useLocale();
   return (
@@ -35,7 +34,7 @@ function FieldExample({ visible }: { visible: boolean }) {
   );
 }
 
-/** #934: what the eye beside each field of the networking profile does. */
+/** #934 */
 export function ProfileVisibilityTutorial({
   visible,
   onDismiss,

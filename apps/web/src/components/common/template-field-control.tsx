@@ -2,12 +2,9 @@
 
 import { EmptyState } from "@/components/common/empty-state";
 
-// One control for a single application-template field, shared by the applicant
-// form (my-applications) and staff response editing (applications). Owns the
-// type contracts the API's validateResponses enforces: number for
-// "number"/"birth_year"/"university"/"degree", string for text/file, a
-// city/province/country object for city, string[] for
-// multiselect, boolean for checkbox.
+// Value types follow the API's validateResponses: number for number/birth_year/university/degree,
+// string for text/file, {city, province, country} for city, string[] for multiselect, boolean for
+// checkbox.
 
 import { useRef } from "react";
 import { CityPicker } from "@/components/common/city-picker";
@@ -15,7 +12,6 @@ import { DateTimeInput } from "@/components/common/datetime-input";
 import { DegreePicker } from "@/components/common/degree-picker";
 import { FileLink } from "@/components/common/file-link";
 import { FileUploadField } from "@/components/common/file-upload-field";
-import { FieldError } from "@/components/common/form-rows";
 import { LibraryPicker } from "@/components/common/library-picker";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { MultiSelect } from "@/components/common/multi-select";
@@ -25,6 +21,7 @@ import {
 } from "@/components/common/project-images-field";
 import { UniversityPicker } from "@/components/common/university-picker";
 import { Checkbox } from "@/components/ui/checkbox";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -50,7 +47,6 @@ export type FieldValue =
   | null
   | undefined;
 
-/** Structural shape shared by both modules' local TemplateField types. */
 interface TemplateFieldLike {
   key: string;
   label: I18nText;
@@ -60,13 +56,10 @@ interface TemplateFieldLike {
   options?: { value: string; label: I18nText }[];
   allowed_file_types?: string[];
   max_file_size_mb?: number;
-  /** For kind "file": lets the applicant consent to sharing this upload with
-   *  sponsors (H56); see sponsorShareKey for the response-key convention. */
+  /** H56: see sponsorShareKey for the response-key convention. */
   shareable_with_sponsors?: boolean;
-  /** Small helper text shown under the field (H11); URLs are auto-linked. */
+  /** H11 */
   help_text?: I18nText;
-  /** Placeholder shown inside the empty input, for kinds the applicant types
-   *  into (text/textarea/number). Falls back to a generic string. */
   placeholder?: I18nText;
   validation?: {
     text_condition?: string;
@@ -79,11 +72,24 @@ interface TemplateFieldLike {
 const NONE = "__none__";
 const MAXIMUM_BIRTH_AGE = 120;
 
-/** Stable ids let labels, validation messages, and focus recovery share one contract. */
+/** Labels, validation messages and focus recovery share these ids. */
 export function templateFieldId(fieldKey: string, applicationId?: number): string {
   const scope = applicationId == null ? "staff" : `application-${applicationId}`;
   const safeKey = fieldKey.replace(/[^a-zA-Z0-9_-]/g, "-");
   return `template-field-${scope}-${safeKey}`;
+}
+
+function RequiredMark({ required }: { required: boolean }) {
+  const { t } = useLocale();
+  if (!required) return null;
+  return (
+    <>
+      <span aria-hidden="true" className="text-destructive ml-0.5">
+        *
+      </span>
+      <span className="sr-only"> ({t("required")})</span>
+    </>
+  );
 }
 
 export function TemplateFieldControl({
@@ -105,30 +111,22 @@ export function TemplateFieldControl({
   hideHelpText = false,
 }: {
   field: TemplateFieldLike;
-  /** Omit applicant instructions in staff review panels. */
+  /** Off in staff review panels. */
   hideHelpText?: boolean;
   value: FieldValue;
   onChange?: (value: FieldValue) => void;
   disabled?: boolean;
   lang: Language;
   error?: string;
-  /** Enables file upload for an applicant response or staff correction. */
   applicationId?: number;
   uploadPath?: string;
   downloadUrl?: string;
-  /** Existing response being corrected by staff. */
   responseId?: number;
-  /**
-   * H56: whether the applicant has consented to share this "file" field's
-   * upload with sponsors. Only rendered when field.shareable_with_sponsors —
-   * a checkbox when applicationId is set (applicant editing), a read-only
-   * badge otherwise (staff view).
-   */
+  /** H56: a checkbox when the applicant edits (applicationId set), a read-only badge for staff. */
   sharedWithSponsors?: boolean;
   onSharedWithSponsorsChange?: (value: boolean) => void;
-  /** H16: uploaded project files, so photo answers can show their previews. */
+  /** H16: photo answers preview these. */
   files?: ProjectImageFile[];
-  /** Called when a read-only URL answer is opened in a new tab. */
   onExternalLinkClick?: () => void;
   onBlur?: (value: FieldValue) => void;
 }) {
@@ -208,7 +206,7 @@ export function TemplateFieldControl({
       );
       break;
     case "select": {
-      const current = typeof value === "string" && value ? value : NONE;
+      const current = typeof value === "string" ? value : "";
       control = (
         <Select
           value={current}
@@ -230,7 +228,7 @@ export function TemplateFieldControl({
             <SelectValue placeholder={t("selectPlaceholder")} />
           </SelectTrigger>
           <SelectContent>
-            {!field.required && <SelectItem value={NONE}>{t("notSet")}</SelectItem>}
+            {!field.required && current && <SelectItem value={NONE}>{t("notSet")}</SelectItem>}
             {options.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
@@ -257,10 +255,8 @@ export function TemplateFieldControl({
       );
       break;
     case "checkbox":
-      // Unlike other kinds, a checkbox's own label carries the consent text
-      // (e.g. "I agree to the Terms and Privacy Policy") and needs actionable
-      // links to whatever it's asking the applicant to accept, so — like
-      // help_text — bare URLs in it are auto-linked.
+      // Consent text needs working links to what it asks the applicant to accept, so bare URLs are
+      // linked.
       control = (
         <div className="flex items-center gap-2">
           <Checkbox
@@ -276,15 +272,10 @@ export function TemplateFieldControl({
             aria-required={field.required || undefined}
           />
           <Label id={labelId} htmlFor={id} className="text-sm font-normal">
-            <LinkifiedText text={label} />
-            {field.required && (
-              <>
-                <span aria-hidden="true" className="text-destructive ml-0.5">
-                  *
-                </span>
-                <span className="sr-only"> ({t("required")})</span>
-              </>
-            )}
+            <span>
+              <LinkifiedText text={label} />
+              <RequiredMark required={field.required} />
+            </span>
           </Label>
         </div>
       );
@@ -293,8 +284,7 @@ export function TemplateFieldControl({
       control = (
         <DateTimeInput
           type="date"
-          // A native date input only shows a yyyy-MM-dd value; slice off any time
-          // part so a stored ISO datetime still renders instead of going blank.
+          // A native date input goes blank on an ISO datetime.
           id={id}
           name={field.key}
           value={typeof value === "string" ? value.slice(0, 10) : ""}
@@ -367,7 +357,6 @@ export function TemplateFieldControl({
       );
       break;
     case "file": {
-      // Applicant (applicationId set): upload. Staff editing: read-only link.
       const shareId = `${id}-shared-with-sponsors`;
       control = (
         <div className="space-y-2">
@@ -477,8 +466,7 @@ export function TemplateFieldControl({
       );
       break;
     case "university":
-      // The API stores/validates a university as a numeric id; the picker works
-      // in string ids — convert on the way in and out.
+      // The API stores a university as a numeric id; the picker uses strings.
       control = (
         <UniversityPicker
           onBlur={onBlur}
@@ -524,18 +512,12 @@ export function TemplateFieldControl({
 
   return (
     <div className="space-y-2">
-      {/* The checkbox kind renders its own inline label. */}
       {field.kind !== "checkbox" && (
         <Label id={labelId} htmlFor={id}>
-          {label}
-          {field.required && (
-            <>
-              <span aria-hidden="true" className="text-destructive ml-0.5">
-                *
-              </span>
-              <span className="sr-only"> ({t("required")})</span>
-            </>
-          )}
+          <span>
+            {label}
+            <RequiredMark required={field.required} />
+          </span>
         </Label>
       )}
       {control}

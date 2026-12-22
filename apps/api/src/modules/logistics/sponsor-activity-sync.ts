@@ -1,6 +1,6 @@
 import type { Queryable } from "../../db/pool.js";
 
-/** H74: the activity as it stands after a change. */
+/** H74 */
 export async function recordActivityVersion(
   client: Queryable,
   editorId: number | null,
@@ -17,7 +17,7 @@ export async function recordActivityVersion(
 const SPEAKERS = `ARRAY(SELECT ss.user_id FROM schedule_speakers ss
                          WHERE ss.schedule_id = s.id ORDER BY ss.position, ss.user_id)`;
 
-/** H69: the placed activity says what its schedule item says. */
+/** H69 */
 export async function copySlotToActivity(
   client: Queryable,
   editorId: number | null,
@@ -42,7 +42,7 @@ export async function copySlotToActivity(
   if (rows[0]) await recordActivityVersion(client, editorId, rows[0].id, "edit");
 }
 
-/** Takes whatever activity is in a slot out of it; the activity keeps its content. */
+/** The activity keeps its content. */
 export async function unplaceActivity(
   client: Queryable,
   editorId: number | null,

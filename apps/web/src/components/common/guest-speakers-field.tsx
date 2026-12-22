@@ -4,13 +4,13 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useState } from "react";
 import { BARE_FIELD, Row, RowGroup } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 
-/** H69: speakers without an account, listed by name. */
+/** H69: speakers without an account. */
 export function GuestSpeakersField({
   value,
   onChange,

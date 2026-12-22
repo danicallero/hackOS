@@ -11,7 +11,7 @@ description: Build, launch and drive hackOS (API + web) locally to verify a chan
 pnpm infra:up          # postgres :5433, valkey :6379, minio :9000, mailpit :8025 (often already up)
                        # other worktrees may hold :3000/:3001 — check with lsof and set PORT if so
 pnpm migrate
-cd apps/api && WORKERS_INLINE=1 pnpm dev            # API on :3000 (background)
+cd apps/api && WORKERS_INLINE=true pnpm dev            # API on :3000 (background)
 cd apps/web && ulimit -n 65536 && pnpm dev          # web on :3001 (background)
 ```
 

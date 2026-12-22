@@ -1,11 +1,7 @@
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
-/**
- * Shared action layout. Keep adjacent actions on the same 8px rhythm and let
- * them wrap as a group when translations or narrow viewports need more room
- * (H8, H55).
- */
+/** H8, H55: adjacent actions wrap as a group when translations or narrow viewports need room. */
 export function ActionGroup({ className, ...props }: ComponentProps<"div">) {
   return (
     <div

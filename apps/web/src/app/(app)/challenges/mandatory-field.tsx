@@ -4,7 +4,7 @@ import { FormControl, FormField, FormItem, FormLabel } from "@/components/ui/for
 import { Switch } from "@/components/ui/switch";
 import { useLocale } from "@/lib/i18n";
 
-/** The staff-only "every project takes part" switch of the editor and creation form (H44). */
+/** H44 */
 export function MandatoryField<T extends FieldValues & { mandatory: boolean }>({
   control,
 }: {

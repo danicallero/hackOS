@@ -1,23 +1,20 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { HelpTopic } from "@hackos/shared/help-desk";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
-import type { HelpTopic } from "./helpers.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /**
- * H61 shared category catalog, self-service like the university picker:
- * anyone who offers or requests help can add a missing topic; equivalent
- * names (case, accents, spacing) resolve to the existing row. "Other" is not a
- * topic — requests carry `other` instead.
+ * H61: self-service shared catalog; equivalent names resolve to one row. "Other" is not a topic:
+ * requests carry `other`.
  */
 
 export function normalizeTopicName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
-/** Identity used by the unique `help_topics.name_key`. */
 export function topicKey(name: string): string {
   return normalizeTopicName(name).normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("en");
 }
@@ -37,9 +34,8 @@ function toTopic(row: { id: number; name: string }): HelpTopic {
 }
 
 /**
- * `availableWhere` limits the catalog to topics some listed helper who is in the
- * venue offers (an SQL condition over `hp` and `u`, from helpers.ts); a request
- * can only be about what someone can help with right now.
+ * A request can only be about what someone can help with right now. `availableWhere` is SQL over
+ * `hp` and `u` from helpers.ts.
  */
 export async function searchTopics(
   q: string | undefined,
@@ -62,7 +58,7 @@ export async function searchTopics(
   if (term) {
     params.push(`%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`, topicKey(term));
     conditions.push("unaccent(name) ILIKE unaccent($2)");
-    // Exact, then prefix matches first, so "Vite" ranks above "Vitest".
+    // Exact then prefix matches first, so "Vite" ranks above "Vitest".
     order = "(name_key = $3) DESC, (name_key LIKE $3 || '%') DESC, lower(name), id";
   }
   const { rows } = await pool.query<{ id: number; name: string }>(
@@ -145,7 +141,6 @@ export async function renameTopic(
   });
 }
 
-/** Consolidate a duplicate: profiles and requests keep the target; the source goes. */
 export async function mergeTopic(
   actorId: number,
   sourceId: number,
@@ -153,8 +148,7 @@ export async function mergeTopic(
 ): Promise<HelpTopic> {
   if (sourceId === targetId) throw new BadRequestError("Choose a different topic to merge into");
   return withTransaction(async (client) => {
-    // The catalog is global: a merge re-points rows of every edition,
-    // including closed ones.
+    // The catalog is global, so a merge re-points rows of closed editions too.
     await withClosedEditionWrites(client, async () => {});
     const { rows } = await client.query<{ id: number; name: string }>(
       "SELECT id, name FROM help_topics WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE",
@@ -193,7 +187,7 @@ export interface ManagedTopic extends HelpTopic {
   requests: number;
 }
 
-/** The whole catalog with how much each topic is used, for its manager (H61). */
+/** H61 */
 export async function listManagedTopics(): Promise<ManagedTopic[]> {
   const { rows } = await pool.query<{
     id: number;
@@ -214,7 +208,7 @@ export async function listManagedTopics(): Promise<ManagedTopic[]> {
   }));
 }
 
-/** Removes a topic nobody uses; one in use is merged into another instead. */
+/** A topic in use must be merged instead. */
 export async function deleteTopic(actorId: number, id: number): Promise<void> {
   await withTransaction(async (client) => {
     const { rows } = await client.query<{ id: number; name: string }>(

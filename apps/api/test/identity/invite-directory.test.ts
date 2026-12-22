@@ -34,7 +34,6 @@ async function enterprise(name: string): Promise<number> {
   return rows[0].id;
 }
 
-/** `ageMinutes` places rows on a deterministic created_at timeline. */
 async function email(
   address: string,
   ageMinutes: number,
@@ -256,7 +255,6 @@ describe("GET /api/invites/directory", () => {
     const expires = (await list(admin, "sort=expires&dir=asc&limit=200")).items;
     const withExpiry = expires.filter((i) => i.source === "email");
     expect(withExpiry.length).toBe(5);
-    // Never-expiring links sort after rows with a date, in both directions.
     expect(expires.at(-1)?.source).not.toBe("email");
     expect((await list(admin, "sort=expires&dir=desc&limit=200")).items.at(-1)?.source).not.toBe(
       "email",

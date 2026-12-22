@@ -1,7 +1,10 @@
 import { ACTIVITY_KINDS } from "@hackos/shared/activity-kinds";
 import { ATTENDANCE_KINDS } from "@hackos/shared/onboarding";
+import { i18nTextSchema } from "@hackos/shared/questions";
 import { LEGACY_SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
 import { z } from "zod";
+import { placeSchema } from "../../lib/i18n-text.js";
+import { languageSchema } from "../../lib/language-schema.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { PERSON_FIELDS } from "./people.js";
 
@@ -89,7 +92,7 @@ export const scannableActivitiesQuery = z.object({
   category: z.enum(["meal", "activity"]).optional(),
 });
 
-/** H24/H54: bulk hours CSV export filters — `userIds` scopes to an already-filtered client-side list. */
+/** H24/H54 */
 export const hoursExportQuery = z.object({
   format: z.enum(["reduced", "full"]).default("reduced"),
   minHours: z.coerce.number().min(0).optional(),
@@ -178,16 +181,12 @@ export const staffScanRankingResponse = z.object({
 export const scannerRoleStatsResponse = z.object({
   byRole: z.array(
     z.object({
-      // H8 full-replacement: the role's own name ("Unassigned" for anyone
-      // with no visible role) — no separate admin/judge/sponsor/staff bucket.
+      // H8: the highest-visible role name, not a fixed bucket.
       role: z.string(),
-      /** Every member of this role/capability bucket is a real capability holder — the scanner's "staff" filter key. */
+      /** The scanner's "staff" filter key. */
       hasCapabilities: z.boolean(),
-      /** Eligible to be accredited when at least one assigned active role grants event access. */
       eligible: z.number().int(),
-      /** Badge already issued. */
       accredited: z.number().int(),
-      /** Currently inside per the presence occupancy estimate. */
       inside: z.number().int(),
     }),
   ),
@@ -196,12 +195,9 @@ export const scannerRoleStatsResponse = z.object({
 const scannerPersonCard = z.object({
   userId: z.number().int().positive(),
   email: z.string().email(),
-  // H8 full-replacement: the person's highest-visible role name, or null
-  // with no visible role — no separate admin/judge/sponsor/staff bucket.
+  // H8: the highest-visible role name, not a fixed bucket.
   role: z.string().nullable(),
-  // H8: real signals backing the scanner's own operational grouping (door-
-  // scan relevance), since role names no longer carry a fixed admin/staff
-  // spelling — mirrors stats.ts's scannerRoleStats classification.
+  // H8: role names have no fixed admin/staff spelling, so this drives the scanner's grouping.
   hasCapabilities: z.boolean(),
   isEnterpriseJudge: z.boolean(),
   eventAccess: z.boolean(),
@@ -210,7 +206,6 @@ const scannerPersonCard = z.object({
   revokedBadgeIds: z.array(z.string()),
   name: z.string().nullable(),
   surname: z.string().nullable(),
-  /** Authenticated photo route, present whenever the person has an account photo. */
   photoUrl: z.string().nullable(),
   dni: z.string().nullable(),
   accepted: z.boolean(),
@@ -224,9 +219,6 @@ const scannerPersonCard = z.object({
   lastPresenceAt: z.string().datetime().nullable(),
 });
 
-/** H50 extension: shared es/gl/en set every translatable entity uses. */
-export const languageSchema = z.enum(["es", "gl", "en"]);
-
 export const scannerSnapshotResponse = z.object({
   generatedAt: z.string().datetime(),
   revokedBadgeIds: z.array(z.string()),
@@ -239,7 +231,7 @@ export const scannerSnapshotResponse = z.object({
       category: z.string(),
       requiresScan: z.boolean(),
       startsAt: z.string().datetime().nullable(),
-      // H50 extension: mirrors the linked schedule item's translations.
+      // H50
       primaryLanguage: languageSchema,
       nameI18n: z.partialRecord(languageSchema, z.string()),
       descriptionI18n: z.partialRecord(languageSchema, z.string().nullable()),
@@ -258,13 +250,20 @@ export const activityScanBody = z
   .object({
     badgeId: z.string().min(1).optional(),
     ticketToken: z.string().min(1).optional(),
-    /** Offline scan of a badge accredited offline: the person the operator saw (H54). */
+    /** H54 */
     expectedUserId: z.number().int().positive().optional(),
     allowRepeat: z.boolean().default(false),
+    /** No default: it would change the idempotency hash of scans sent by installed apps. */
+    takenOffline: z.boolean().optional(),
     scannedAt: z.coerce.date().optional(),
+    deviceId: z.string().min(1).max(100).optional(),
+    clientScanId: z.string().min(1).max(100).optional(),
   })
   .refine((body) => (body.badgeId != null) !== (body.ticketToken != null), {
     message: "Provide either badgeId or ticketToken",
+  })
+  .refine((body) => (body.deviceId == null) === (body.clientScanId == null), {
+    message: "Provide deviceId and clientScanId together",
   });
 
 export const mealScanBatchBody = z.object({
@@ -303,7 +302,7 @@ export const ticketResponse = z.object({
   ),
 });
 
-/** Scoped wallet credential from the confirmation email (issue #369). */
+/** #369 */
 export const walletAccessQuery = z.object({ token: z.string().min(1) });
 
 export const applePassParams = z.object({
@@ -329,19 +328,13 @@ export const appleLogBody = z.object({
 
 export const scheduleIdParam = z.object({ id: z.coerce.number().int().positive() });
 
-/**
- * H59: who a live schedule item is shown to, on top of always-on staff
- * visibility (never stored). Empty means everyone; otherwise only holders of
- * at least one named publicly visible role (`role:<id>`, checked against the
- * roles on write).
- */
+/** H59: empty means everyone; role ids are checked on write. */
 export const scheduleAudience = z.union([
   z.string().regex(/^role:[1-9][0-9]{0,8}$/),
   // Installed apps still send these; `toRoleAudiences` stores them as roles.
   z.enum(LEGACY_SCHEDULE_AUDIENCES),
 ]);
 
-/** A speaker on a schedule item, with every company they belong to that is visible to the caller. */
 export const scheduleSpeakerSchema = z.object({
   userId: z.number().int(),
   name: z.string(),
@@ -351,14 +344,13 @@ export const scheduleSpeakerSchema = z.object({
   enterprises: z.array(z.object({ id: z.number().int(), name: z.string() })),
 });
 
-/** A company linked to a schedule item; hidden companies are left out for anyone but staff. */
+/** Hidden companies are left out for anyone but staff. */
 export const scheduleEnterpriseSchema = z.object({
   id: z.number().int(),
   name: z.string(),
   logoUrl: z.string().nullable(),
 });
 
-/** The audience-aware schedule item (public feed and company profile). */
 export const publicActivitySchema = z.object({
   requiresScan: z.boolean(),
   activityId: z.number().int().nullable(),
@@ -366,6 +358,7 @@ export const publicActivitySchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   location: z.string().nullable(),
+  locationI18n: i18nTextSchema.nullable(),
   type: z.string().nullable(),
   startsAt: z.string(),
   endsAt: z.string(),
@@ -405,10 +398,17 @@ export const publicActivitySchema = z.object({
 export const scheduleBody = z.object({
   title: z.string().min(1).max(300),
   description: z.string().max(4000).nullable().optional(),
-  location: z.string().max(300).nullable().optional(),
-  // Categories come from the shared registry (@hackos/shared/activity-kinds)
-  // so backend, web and mobile can never drift apart — adding one there is
-  // the only place a new category is declared (H26, H48, H51).
+  location: z
+    .string()
+    .max(300)
+    .nullable()
+    .optional()
+    .describe("One text for every language. Changing it drops the translations of the old place."),
+  locationI18n: placeSchema(300)
+    .nullable()
+    .optional()
+    .describe("Location per language, with precedence over `location` (H48, H50)."),
+  // H26, H48, H51: declare new categories only in the shared registry.
   type: z
     .enum(ACTIVITY_KINDS)
     .nullable()
@@ -475,12 +475,8 @@ export const scheduleBody = z.object({
 });
 
 /**
- * `.partial()` alone is NOT enough here: it makes a key optional but keeps its
- * `.default(...)`, so an absent `visibility`/`audiences` would still arrive
- * as "hidden"/[] and quietly hide an item — strip its audience tags — on any
- * unrelated PATCH (an inline time or location edit). A patch must carry only
- * what the caller actually sent, so both fields are re-declared without
- * their create-time defaults (H59).
+ * `.partial()` keeps `.default(...)`, so these two are re-declared without defaults: otherwise
+ * any unrelated PATCH would hide the item and strip its audiences (H59).
  */
 export const schedulePatchBody = scheduleBody
   .omit({ visibility: true, audiences: true, rsvp: true })
@@ -490,19 +486,14 @@ export const schedulePatchBody = scheduleBody
     audiences: z.array(scheduleAudience).max(40).optional(),
   });
 
-/**
- * H50 extension: machine-translate arbitrary title+description content into
- * targetLanguages via the configured provider — content-scoped rather than
- * id-scoped, so both the create and edit forms can call it (translateFields
- * always auto-detects the source; see translate/index.ts).
- */
+/** H50 */
 export const scheduleTranslateBody = z.object({
   title: z.string().min(1).max(300),
   description: z.string().max(4000).nullable().optional(),
   targetLanguages: z.array(languageSchema).min(1),
 });
 
-/** H50 extension: manually save/redo one or more locales' title/description without touching others. */
+/** H50 */
 export const scheduleTranslationsBody = z.object({
   translations: z.partialRecord(
     languageSchema,
@@ -518,17 +509,13 @@ export const scheduleVisibilityBody = z.object({
   visibility: z.enum(["shown", "hidden"]),
 });
 
-/** Bulk "schedule these hidden items to reveal at once" (H59). */
+/** H59 */
 export const scheduleBulkPublishAtBody = z.object({
   ids: z.array(z.coerce.number().int().positive()).min(1).max(200),
   publishAt: z.coerce.date().nullable(),
 });
 
-/**
- * Exactly one of userId (a real hackOS account) or freeTextName (an external
- * name with no login — a vendor, a volunteer) per the
- * schedule_owners_exactly_one_identity constraint.
- */
+/** H59 */
 export const scheduleOwnerBody = z
   .object({
     userId: z.coerce.number().int().positive().optional(),
@@ -547,35 +534,5 @@ export const scheduleOwnerCandidatesQuery = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
 
-// #933 sponsor meal plans (logistics read side)
-export const mealPlanSummariesQuery = z.object({
-  activityId: z.coerce.number().int().positive().optional(),
-});
-
-export const mealPlanActivityParam = z.object({
-  activityId: z.coerce.number().int().positive(),
-});
-
-export const mealPlanExportQuery = z.object({ language: languageSchema.default("es") });
-
-export const mealPlanSummariesResponse = z.object({
-  meals: z.array(
-    z.object({
-      activityId: z.number(),
-      name: z.string(),
-      nameI18n: z.record(z.string(), z.string()),
-      startsAt: z.string(),
-      attending: z.number(),
-      notAttending: z.number(),
-      unsure: z.number(),
-      unanswered: z.number(),
-      intolerances: z.array(
-        z.object({ id: z.number(), label: z.record(z.string(), z.string()), n: z.number() }),
-      ),
-      withNotes: z.number(),
-    }),
-  ),
-});
-
-/** Near-static public pickers (food intolerances, universities, degrees); staff edits show within a minute. */
+/** Staff edits show within a minute. */
 export const PUBLIC_CATALOG_CACHE = "public, max-age=60, stale-while-revalidate=300";

@@ -1,13 +1,12 @@
 import "./env.js";
+import { readFile } from "node:fs/promises";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { createUser, truncateAll } from "../helpers.js";
 
 /**
- * Queue groups (H46): the enterprise-scoped grouping layer rooms and judging
- * queues attach to instead of a bare challenge_id. Nothing reads these tables
- * yet — these tests pin the schema invariants the follow-up routing PR relies
- * on: exactly one group per challenge, and a group never spanning enterprises.
+ * H46: schema invariants, exactly one group per challenge and no group spanning
+ * enterprises.
  */
 
 async function createEnterprise(): Promise<{ enterpriseId: number; sponsorId: number }> {
@@ -96,6 +95,29 @@ describe("queue_groups auto-fill (H46)", () => {
 
     await pool.query(`DELETE FROM queue_groups WHERE id = $1`, [group.id]);
     expect(await groupOf(challengeId)).toHaveLength(0);
+  });
+});
+
+describe("empty queue_groups (H46)", () => {
+  it("cleans up groups stranded before the trigger and keeps populated ones", async () => {
+    const { enterpriseId, sponsorId } = await createEnterprise();
+    const [kept] = await groupOf(await createChallengeFor(sponsorId, "Kept"));
+    await pool.query(
+      `INSERT INTO queue_groups (enterprise_id, display_name) VALUES ($1, 'Stale')`,
+      [enterpriseId],
+    );
+    const migration = await readFile(
+      new URL("../../db/migrations/0412_queue_group_drop_empty.sql", import.meta.url),
+      "utf8",
+    );
+    const cleanup = migration.match(
+      /-- >>> cleanup:empty_queue_groups\n([\s\S]*?)-- <<< cleanup:empty_queue_groups/,
+    )?.[1];
+
+    await pool.query(cleanup as string);
+
+    const { rows } = await pool.query(`SELECT id FROM queue_groups`);
+    expect(rows).toEqual([{ id: kept.id }]);
   });
 });
 

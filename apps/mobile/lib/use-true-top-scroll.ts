@@ -4,7 +4,6 @@ import { type NativeScrollEvent, type NativeSyntheticEvent, Platform } from "rea
 
 type ScrollEvent = NativeSyntheticEvent<NativeScrollEvent>;
 
-/** ScrollView, FlatList or SectionList ref: whichever scroll method it exposes. */
 export type TrueTopScrollable = {
   scrollTo?: (options: { y: number; animated?: boolean }) => void;
   scrollToOffset?: (options: { offset: number; animated?: boolean }) => void;

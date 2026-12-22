@@ -1,9 +1,10 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { MobileRow } from "@/components/common/mobile-row";
+import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { PlainButton } from "@/components/common/plain-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { memberName } from "@/components/logistics/rsvp-matrix";
@@ -11,6 +12,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
+import { useCan } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { groupNames, optionNames, type Person, roleOptions } from "./people";
 
@@ -23,12 +25,10 @@ export interface DietEntry extends Person {
 
 export interface Diets {
   withNotes: number;
-  /** The whole catalog, most declared first, including entries nobody declared (n = 0). */
   byIntolerance: { id: number; label: Label; n: number }[];
   entries: DietEntry[];
 }
 
-/** Filter value of the people who wrote free-text notes, beside the catalog ids. */
 export const WITH_NOTES = "notes";
 
 /** Totals come from the first page; later pages only add entries. */
@@ -55,10 +55,7 @@ export const dietLabel = (label: Label, language: string) =>
 const dietNames = (entry: DietEntry, language: string) =>
   entry.intolerances.map((item) => dietLabel(item.label, language)).join(", ");
 
-/**
- * How many people follow each diet, each tile filtering the list below. Which
- * tiles there are depends on the whole data, so filtering never moves them.
- */
+/** The tiles depend on the whole data, so filtering never moves them. */
 export function DietTiles({
   diets,
   counts,
@@ -66,7 +63,7 @@ export function DietTiles({
   onToggle,
 }: {
   diets: Diets;
-  /** People per filter value under the other filters. */
+  /** Counted under the other filters. */
   counts: ReadonlyMap<string, number>;
   selected: readonly string[];
   onToggle: (value: string, label: string) => void;
@@ -104,7 +101,7 @@ export function DietTiles({
                 )}
               >
                 <span className="flex items-baseline justify-between gap-2 @lg:flex-col @lg:justify-start">
-                  <span className="flex min-w-0 items-center gap-1.5 text-sm">
+                  <span className="flex min-w-0 items-center gap-(--space-related) text-sm">
                     <span className="min-w-0 wrap-anywhere">{label}</span>
                     {pressed && (
                       <CheckIcon aria-hidden="true" weight="bold" className="size-4 shrink-0" />
@@ -135,8 +132,6 @@ export function DietTiles({
   );
 }
 
-const Blank = () => <span className="text-muted-foreground">—</span>;
-
 const WRAP = "whitespace-normal wrap-anywhere";
 
 const avatar = (entry: DietEntry) => (
@@ -144,14 +139,15 @@ const avatar = (entry: DietEntry) => (
     decorative
     name={memberName(entry)}
     userId={entry.userId}
-    image={null}
+    image={entry.photoUrl}
     className="size-7"
   />
 );
 
-/** Who has each restriction, in the shape of the management tables (Rooms). */
 export function DietsTable({ people }: { people: DietEntry[] }) {
   const { t, language } = useLocale();
+  const canReadUsers = useCan(CAPABILITIES.USERS_READ);
+  const profileHref = (entry: DietEntry) => `/users/${entry.userId}`;
   const rolesOf = (entry: DietEntry) => optionNames(roleOptions(entry, t));
   const columns: Column<DietEntry>[] = [
     {
@@ -172,27 +168,27 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       header: t("colRole"),
       width: "w-[14%]",
       className: `${WRAP} text-muted-foreground`,
-      cell: (entry) => rolesOf(entry) || <Blank />,
+      cell: (entry) => rolesOf(entry) || null,
     },
     {
       id: "company",
       header: t("colEnterprise"),
       width: "w-[16%]",
       className: `${WRAP} text-muted-foreground`,
-      cell: (entry) => groupNames(entry.enterprises) || <Blank />,
+      cell: (entry) => groupNames(entry.enterprises) || null,
     },
     {
       id: "diet",
       header: t("dietaryFilter"),
       width: "w-[20%]",
       className: WRAP,
-      cell: (entry) => dietNames(entry, language) || <Blank />,
+      cell: (entry) => dietNames(entry, language) || null,
     },
     {
       id: "notes",
       header: t("notesLabel"),
       className: "whitespace-pre-line wrap-anywhere pr-4",
-      cell: (entry) => entry.notes ?? <Blank />,
+      cell: (entry) => entry.notes ?? null,
     },
   ];
   return (
@@ -200,13 +196,15 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       grid="diet"
       columns={columns}
       data={people}
+      empty={{ title: t("dietaryNone"), art: "people" }}
       getRowId={(entry) => String(entry.userId)}
       pageSize={50}
+      getRowHref={canReadUsers ? profileHref : undefined}
       renderMobileRow={(entry) => {
         const roles = rolesOf(entry);
         const companies = groupNames(entry.enterprises);
-        return (
-          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={avatar(entry)}>
+        const facts = (
+          <>
             {entry.intolerances.length > 0 && (
               <span className="w-full text-foreground text-sm">{dietNames(entry, language)}</span>
             )}
@@ -222,6 +220,19 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
                 {companies}
               </span>
             )}
+          </>
+        );
+        return canReadUsers ? (
+          <MobileLinkRow
+            title={memberName(entry)}
+            leading={avatar(entry)}
+            href={profileHref(entry)}
+          >
+            {facts}
+          </MobileLinkRow>
+        ) : (
+          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={avatar(entry)}>
+            {facts}
           </MobileRow>
         );
       }}

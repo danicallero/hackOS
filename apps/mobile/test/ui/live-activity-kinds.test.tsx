@@ -1,8 +1,4 @@
-/**
- * #966 (H38, H25, H59, H19, H22): Notifications → Live Activities. The master
- * row opens the per-kind screen; there each kind has its switch, VoiceOver
- * move actions reorder, and reset appears only for a customized order.
- */
+/** #966 (H38, H25, H59, H19, H22): Notifications, Live Activities. */
 import { fireEvent, screen, userEvent } from "@testing-library/react-native";
 
 const mockPush = jest.fn();
@@ -120,7 +116,6 @@ describe("LiveActivityKindsScreen", () => {
     ]);
     fireEvent(handle, "accessibilityAction", { nativeEvent: { actionName: "moveUp" } });
     expect(mockKinds.reorder).toHaveBeenCalledWith(["attendee_activity", "queue", "activity"]);
-    // The first kind cannot move up.
     const first = screen.getByLabelText("Reorder Judging queue");
     expect(first.props.accessibilityActions.map((a: { name: string }) => a.name)).toEqual([
       "moveDown",

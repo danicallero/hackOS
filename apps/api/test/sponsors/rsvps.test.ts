@@ -90,12 +90,12 @@ describe("company members' RSVPs (H43, H55)", () => {
     }
   });
 
-  it("carries names and answers only, never dietary data", async () => {
+  it("carries names, readable photos and answers only, never dietary data", async () => {
     const { viewer, get } = await scenario();
     const res = await get(viewer);
     expect(res.body).not.toMatch(/No nuts|dietary|intoleran|notes|email/i);
     const [first] = res.json().members;
-    expect(Object.keys(first).sort()).toEqual(["items", "name", "surname", "userId"]);
+    expect(Object.keys(first).sort()).toEqual(["items", "name", "photoUrl", "surname", "userId"]);
   });
 
   it("includes a member who is also a participant, without meals", async () => {

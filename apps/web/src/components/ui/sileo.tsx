@@ -75,10 +75,8 @@ function ToastCloseLayer({
     const mounted = targets
       .filter(({ node }) => node.dataset.exiting !== "true")
       .map(({ id, node }) => {
-        // Sileo's toast root owns its mouseleave handler. Mount
-        // the dismiss control as a real DOM child so moving onto it stays
-        // inside that same hit area (a React portal only looks nested visually;
-        // it is not part of Sileo's event ancestry).
+        // Sileo's toast root owns mouseleave, so the dismiss control must be a real DOM
+        // child: a React portal is not part of that event ancestry.
         const close = document.createElement("button");
         close.type = "button";
         close.setAttribute("aria-label", t("close"));
@@ -137,9 +135,8 @@ const noopSubscribe = () => () => {};
 
 const Toaster = ({ options, theme: requestedTheme, ...props }: SileoToasterProps) => {
   const { resolvedTheme } = useTheme();
-  // The patched viewport is server-rendered empty so screen readers already
-  // observe its live region before the first toast; until hydration completes,
-  // use the app's default theme so server and client markup match.
+  // The viewport is server-rendered empty so screen readers observe its live region
+  // before the first toast; the default theme until hydration keeps markup matching.
   const hydrated = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -157,9 +154,8 @@ const Toaster = ({ options, theme: requestedTheme, ...props }: SileoToasterProps
     <div
       ref={rootRef}
       data-hackos-toast-boundary
-      // Toasts are a sibling of dialogs in the provider tree. Prevent the
-      // pointer's default focus transfer, then stop the click at this boundary
-      // so Radix outside-interaction handlers keep the active modal in place.
+      // Toasts are siblings of dialogs: without this, Radix outside-interaction
+      // handlers would dismiss the active modal.
       onPointerDownCapture={(event) => {
         const target = event.target;
         if (

@@ -1,7 +1,7 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Question } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
 
 const LEASE_SECONDS = 30;
@@ -135,7 +135,7 @@ export async function listReviewFieldLeases(entryId: number): Promise<ReviewFiel
   return rows.map(leaseRow);
 }
 
-/** Enforced inside the review-save transaction; UI state alone is not a lock. */
+/** UI state alone is not a lock. */
 export async function assertTextFieldLeases(
   client: Queryable,
   entryId: number,

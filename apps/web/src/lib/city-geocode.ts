@@ -7,13 +7,8 @@ import {
   spanishProvinceCapital,
 } from "@hackos/shared/places";
 
-// H27: places city answers on the statistics globe without any network call.
-// Answers are matched against the bundled GeoNames index (the one behind
-// CityPicker), ignoring a leading article ("O Porriño" vs GeoNames' "Porriño").
-// A city outside the index falls back to its Spanish province's capital
-// ("Baio, La Coruña" → A Coruña), then the largest indexed place of its
-// region, then its country's capital, so every attendee still counts towards
-// the right part of the map.
+// H27: no network. Unknown cities fall back to the province capital, then the
+// region's largest place, then the national capital, so every attendee still counts.
 
 interface CityIndex {
   countries: string[];
@@ -31,25 +26,23 @@ interface CityIndex {
 }
 
 export interface CityPlace {
-  /** The answer as charted ("City, Province, Country"). */
+  /** "City, Province, Country". */
   label: string;
   n: number;
   lat: number;
   lon: number;
-  /** True when only the region or country could be placed. */
+  /** Only the region or country could be placed. */
   approximate: boolean;
-  /** Country and canonical region of the answer, to total the heat by region. */
   region: string;
 }
 
 export interface PlacedCities {
   places: CityPlace[];
-  /** Answers whose country could not be recognized either. */
+  /** Country not recognized either. */
   unplaced: number;
 }
 
 interface Candidate {
-  /** Words of the region name, to compare across languages. */
   region: Set<string>;
   district: boolean;
   country: string;
@@ -57,11 +50,10 @@ interface Candidate {
   lon: number;
 }
 
-// Galician, Spanish and Catalan articles that GeoNames and answers disagree on.
+// Articles that GeoNames and answers disagree on.
 const ARTICLE = /^(?:o|a|os|as|el|la|los|las|els|les|l) (?=\S)/;
 const bare = (spelling: string) => spelling.replace(ARTICLE, "");
-// Regions compare in their canonical spelling ("Catalonia" = "Cataluña"), then
-// by shared words; short words such as "y"/"and"/"de" do not count.
+// Short words ("y", "de") do not count when matching regions.
 const words = (text: string) =>
   new Set(
     placeKey(text)
@@ -69,7 +61,7 @@ const words = (text: string) =>
       .filter((word) => word.length > 3),
   );
 
-/** "Vigo, Galicia, España" → its parts. A missing province leaves two parts. */
+/** A missing province leaves two parts. */
 export function parseCityLabel(label: string): {
   city: string;
   province: string;
@@ -87,7 +79,7 @@ export function parseCityLabel(label: string): {
     : { city, province: other, country: "" };
 }
 
-/** Place each answer; rows are kept in the order given. */
+/** Keeps row order. */
 export function placeCities(
   index: CityIndex,
   rows: Array<{ label: string; n: number }>,
@@ -133,7 +125,6 @@ export function placeCities(
     const candidates = exact.length
       ? exact
       : (byBareName.get(bare(placeKey(parts.city))) ?? []).filter(inCountry);
-    // A Spanish province compares (and totals its heat) as its community.
     const regionName =
       spanishCommunity(parts.province, parts.country) ??
       canonicalRegion(parts.province, parts.country);

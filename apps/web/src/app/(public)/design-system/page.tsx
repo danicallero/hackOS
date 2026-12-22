@@ -7,23 +7,18 @@ import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
-import { type MessageKey, useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
 import {
   DEFAULT_ENTRY,
   DESIGN_SYSTEM_ENTRIES,
   DESIGN_SYSTEM_GROUPS,
   type DesignSystemEntry,
-} from "./registry";
+} from "@/lib/design-system-registry";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
 import { designSystemHref } from "./samples";
 
-/**
- * The living reference of the design system, laid out like a documentation
- * site: foundations and components documented with live values, then the page
- * patterns built from them with synthetic data (R51). Nothing here reads or
- * changes application data.
- */
+/** Specimens use synthetic data; nothing here reads or changes application data. */
 export default function DesignSystemPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-shell lg:h-dvh lg:overflow-hidden">
@@ -65,7 +60,7 @@ function DesignSystemViews() {
       <Sidebar current={entry.id} />
       <div
         key={entry.id}
-        className="min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:overflow-y-auto lg:pr-2 lg:pb-16"
+        className="min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:-ml-1 lg:overflow-y-auto lg:pr-2 lg:pb-16 lg:pl-1"
       >
         <header className="space-y-2">
           <h1 className="type-page-title">{t("designSystemTitle")}</h1>
@@ -74,7 +69,6 @@ function DesignSystemViews() {
           {entry.anatomy && <p className="type-meta">{t(entry.anatomy)}</p>}
         </header>
         {Specimen ? (
-          // A screen shown inside the page: the frame bounds the specimen's own canvas.
           <Surface
             as="section"
             padding="none"

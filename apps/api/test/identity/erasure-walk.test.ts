@@ -6,10 +6,8 @@ import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../h
 import { admitParticipant } from "../projects/fixtures.js";
 
 /**
- * Multi-edition erasure (H54, H8): deleting or anonymizing a person reaches
- * every edition, closed ones included. The walk discovers every column with a
- * foreign key to users(id) from the catalog and fails when any row still
- * references the removed id (a nullable reference must have been NULLed).
+ * H54, H8: the walk discovers users(id) foreign keys from the catalog, so new tables are
+ * covered.
  */
 
 const getApp = useTestApp();
@@ -23,7 +21,6 @@ async function db() {
   return (await import("../../src/db/pool.js")).pool;
 }
 
-/** Every column holding a foreign key to users(id), from pg_catalog. */
 async function foreignKeysToUsers(): Promise<{ table: string; column: string }[]> {
   const pool = await db();
   const { rows } = await pool.query<{ tbl: string; col: string }>(
@@ -36,7 +33,6 @@ async function foreignKeysToUsers(): Promise<{ table: string; column: string }[]
   return rows.map((row) => ({ table: row.tbl, column: row.col }));
 }
 
-/** Runs `fn` with the viewed edition set for every statement of one connection. */
 async function inEdition<T>(eventKey: string, fn: (client: pg.PoolClient) => Promise<T>) {
   const pool = await db();
   const client = await pool.connect();
@@ -69,7 +65,6 @@ async function createEditions() {
   );
 }
 
-/** Rows in as many user-referencing tables as practical, for one edition. */
 async function seedEdition(userId: number, other: number, ek: string, withCheckIn: boolean) {
   await inEdition(ek, async (c) => {
     const app = await c.query(
@@ -168,7 +163,6 @@ async function seedEdition(userId: number, other: number, ek: string, withCheckI
        VALUES ($1, 12, 'seeded', $2)`,
       [userId, other],
     );
-    // A role in the edition (participation), copied from the default edition's one.
     await c.query(
       `INSERT INTO user_roles (user_id, role_id, event_key)
        SELECT user_id, role_id, $2 FROM user_roles WHERE user_id = $1 AND event_key = 'default'
@@ -202,7 +196,6 @@ async function sha256Of(certificateId: number): Promise<string> {
   return rows[0].pdf_sha256;
 }
 
-/** Builds a person active in two editions, e1 closed afterwards. */
 async function seedPerson(withCheckIn: boolean) {
   const pool = await db();
   await createEditions();
@@ -212,7 +205,7 @@ async function seedPerson(withCheckIn: boolean) {
   await pool.query(`UPDATE users SET surname = 'Walker', dni = '12345678Z' WHERE id = $1`, [
     person,
   ]);
-  await admitParticipant(person); // default edition role + application
+  await admitParticipant(person);
   await seedEdition(person, other, "default", withCheckIn);
   await seedEdition(person, other, "e1", withCheckIn);
   await pool.query(`UPDATE users SET badge_id = 'CURRENT-BADGE' WHERE id = $1`, [person]);
@@ -220,7 +213,6 @@ async function seedPerson(withCheckIn: boolean) {
   const current = await issueCertificate(person);
   const past = await issueCertificate(person, "e1");
   expect(past.edition.eventKey).toBe("e1");
-  // First view stores the PDF copy (and its fingerprint) of each certificate.
   for (const cert of [current, past]) {
     const view = await app.inject({ method: "GET", url: `/api/public/certificates/${cert.code}` });
     expect(view.statusCode).toBe(200);
@@ -232,17 +224,16 @@ async function seedPerson(withCheckIn: boolean) {
 }
 
 async function removePerson(admin: number, person: number) {
-  const { runAccountRemoval } = await import("../../src/modules/identity/removal.js");
+  const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
   const result = await runAccountRemoval({ targetId: person, actorId: admin, source: "admin" });
   expect(result.status).toBe("completed");
 }
 
-/** Fails when any FK-to-users column still references the id, or is not NULL. */
 async function walk(userId: number) {
   const pool = await db();
   const dangling: string[] = [];
   const keys = await foreignKeysToUsers();
-  expect(keys.length).toBeGreaterThan(40); // the catalog walk really discovered the schema
+  expect(keys.length).toBeGreaterThan(40);
   for (const { table, column } of keys) {
     const { rows } = await pool.query(
       `SELECT count(*)::int AS n FROM ${table} WHERE ${column} = $1`,
@@ -253,7 +244,6 @@ async function walk(userId: number) {
   expect(dangling).toEqual([]);
 }
 
-/** Tables referencing users that the seed filled in the edition (sanity of the walk). */
 async function referencedTables(userId: number): Promise<Set<string>> {
   const pool = await db();
   const seen = new Set<string>();
@@ -300,11 +290,9 @@ describe("erasure walk across editions (H54)", () => {
     expect((await pool.query(`SELECT 1 FROM users WHERE id = $1`, [person])).rowCount).toBe(0);
     await walk(person);
     expect((await pool.query(`SELECT 1 FROM badge_id_history`)).rowCount).toBe(0);
-    // Repository links of a repo the person owned are cleared on the surviving project.
     expect((await pool.query(`SELECT 1 FROM github_repo_links`)).rowCount).toBe(0);
     const { rows: repos } = await pool.query(`SELECT github_url, created_by FROM repos`);
     expect(repos.every((r) => r.github_url === null && r.created_by === null)).toBe(true);
-    // The deleted person's credentials are revoked once per edition they belonged to.
     const { rows: revoked } = await pool.query(
       `SELECT event_key, count(*)::int AS n FROM scanner_revoked_tickets GROUP BY 1 ORDER BY 1`,
     );
@@ -324,7 +312,6 @@ describe("erasure walk across editions (H54)", () => {
     const currentHash = await sha256Of(current.id);
     const pastHash = await sha256Of(past.id);
 
-    // Before: a closed edition's certificate still verifies and names its edition.
     const live = await app.inject({ method: "GET", url: `/api/public/certificates/${past.code}` });
     expect(live.statusCode).toBe(200);
     expect(live.json().edition).toEqual({ eventKey: "e1", name: "E1" });
@@ -356,9 +343,7 @@ describe("erasure walk across editions (H54)", () => {
       [participants[0].id],
     );
     expect(perEdition.map((r) => r.event_key)).toEqual(["default", "e1"]);
-    // Each edition's minutes use only that edition's presence (12h seeded in each).
     expect(perEdition.map((r) => r.guaranteed_presence_minutes)).toEqual([720, 720]);
-    // No column of either table can point back at a person.
     const { rows: columns } = await pool.query(
       `SELECT column_name FROM information_schema.columns
         WHERE table_name = 'anonymous_participant_editions'`,

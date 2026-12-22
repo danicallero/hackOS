@@ -1,7 +1,6 @@
 "use client";
 
-// Layout behavior of the judging page (H29, H36): the standing View project
-// preference, its sidebar/form transitions, and the evaluation popup window.
+// H29, H36
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -12,8 +11,7 @@ import { toast } from "@/lib/toast";
 const FOCUS_MODE_KEY = "hackos.judging.focus-layout";
 const REVIEW_RETURN_GRACE_MS = 1500;
 
-// Per viewer: while a team is in the room, the queue hides, the sidebar
-// collapses and the project sits beside the form. Off keeps them stacked.
+// Per viewer.
 export function useFocusPreference(stored = true) {
   const [focusMode, setFocusMode] = useState(false);
   useEffect(() => {
@@ -21,7 +19,7 @@ export function useFocusPreference(stored = true) {
     try {
       if (window.localStorage.getItem(FOCUS_MODE_KEY) === "on") setFocusMode(true);
     } catch {
-      // Storage can be unavailable; the default applies.
+      // localStorage throws when the browser blocks storage.
     }
   }, [stored]);
   const changeFocusMode = (next: boolean) => {
@@ -30,13 +28,12 @@ export function useFocusPreference(stored = true) {
     try {
       window.localStorage.setItem(FOCUS_MODE_KEY, next ? "on" : "off");
     } catch {
-      // Not persisted this time.
+      // localStorage throws when the browser blocks storage.
     }
   };
   return { focusMode, changeFocusMode };
 }
 
-// View project takes the whole canvas: the sidebar folds for as long as it is engaged.
 export function useFocusSidebar(focusing: boolean) {
   const { open: sidebarOpen, setOpen: setSidebarOpen } = useSidebar();
   const collapsedForFocusRef = useRef(false);
@@ -51,8 +48,7 @@ export function useFocusSidebar(focusing: boolean) {
   }, [focusing, sidebarOpen, setSidebarOpen]);
 }
 
-// A project link opens another tab first, then the evaluation follows in its own
-// small window so it is the frontmost one; it closes when this tab regains focus.
+// The window opens after the project tab so it is frontmost.
 export function useReviewWindow(
   reviewable: boolean,
   reviewTargetId: number | null,
@@ -84,7 +80,7 @@ export function useReviewWindow(
       `/judging-popup/${reviewTargetId}?roomId=${activeRoomId}`,
       window.location.origin,
     ).toString();
-    // Same companion window as the application review: outlives a trip to another tab.
+    // Outlives a trip to another tab.
     const opened = await openCompanionWindow({
       url,
       title: t("scoring"),
@@ -104,7 +100,7 @@ export function useReviewWindow(
 
   useEffect(() => {
     const onReturn = () => {
-      // Opening windows shuffles focus: only a later return to this tab closes the evaluation.
+      // Opening windows shuffles focus: only a later return closes the evaluation.
       if (Date.now() - openedAtRef.current < REVIEW_RETURN_GRACE_MS) return;
       if (document.visibilityState === "visible") closeReviewWindow();
     };

@@ -8,16 +8,14 @@ import { invalidateServerState, readServerState } from "@/lib/server-state";
 import { useServerResource } from "./use-server-resource";
 
 /**
- * The caller's open RSVPs, shared by every surface (profile section, onboarding
- * step, next-entry prompt) through one server-state resource, so saving in one
- * never leaves another submitting stale answers.
+ * One shared resource, so saving in one surface never leaves another submitting
+ * stale answers.
  */
 
-const rsvpsKey = (userId: number | null) => ["me", "rsvps", userId] as const;
-const fetchRsvps = (signal: AbortSignal) =>
+export const rsvpsKey = (userId: number | null) => ["me", "rsvps", userId] as const;
+export const fetchRsvps = (signal: AbortSignal) =>
   api.get<{ items: RsvpItem[] }>("/api/me/rsvps", { signal });
 
-/** Localized message key for a failed RSVP save. */
 export function rsvpSaveErrorKey(err: unknown) {
   const reason = apiErrorReason(err) ?? "";
   return STALE_RSVP_REASONS.has(reason) ? "rsvpChangedReview" : "couldNotSaveRsvps";

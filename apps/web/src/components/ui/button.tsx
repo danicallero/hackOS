@@ -4,7 +4,7 @@ import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { Slot } from "radix-ui"
 
-import { Spinner } from "@/components/common/spinner"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -28,7 +28,7 @@ const buttonVariants = cva(
       },
     },
     compoundVariants: [
-      // A link is text: it has no horizontal padding of its own to cancel per call site.
+      // A link is text: no horizontal padding to cancel per call site.
       { variant: "link", size: ["default", "xs", "lg"], class: "px-0 has-[>svg:first-child]:pl-0" },
     ],
     defaultVariants: {
@@ -54,7 +54,6 @@ function Button({
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
-    /** Keeps the action label visible and prevents activation while work is pending. */
     loading?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"

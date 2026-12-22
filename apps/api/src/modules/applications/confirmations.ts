@@ -6,13 +6,13 @@ import { audit } from "../../lib/audit.js";
 
 import { assertVerifiedPrimaryEmail } from "../../lib/email-verification.js";
 
-import { ConflictError, ForbiddenError } from "../../lib/errors.js";
+import { ConflictError, ForbiddenError } from "../../runtime/errors.js";
 
-import { lockRoleGraph } from "../identity/role-authority.js";
+import { lockRoleGraph } from "../access/role-authority.js";
 
-import { reconcileTicketAccess } from "../logistics/tickets.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
 
-import { issueWalletAccessToken } from "../logistics/wallet-access.js";
+import { issueWalletAccessToken } from "../wallet/wallet-access.js";
 
 import {
   type ConfirmVia,
@@ -25,7 +25,7 @@ import {
 
 import type { ResponseRow } from "./types.js";
 
-// ── confirm / decline (H15) ──────────────────────────────────────────────────
+// H15
 
 async function confirmationTokenExpired(
   client: pg.PoolClient,
@@ -44,15 +44,13 @@ export interface ConfirmResult {
   status: string;
   alreadyConfirmed: boolean;
   ticketToken: string;
-  /** Whose spot this is — the email link identifies a person, not a session. */
+  /** The email link identifies a person, not a session. */
   userId: number;
 }
 
 /**
- * What the public email-link confirm returns (issue #369): the confirm result
- * plus a scoped wallet credential and just enough identity for the landing
- * page to say "this ticket belongs to m•••@example.com — sign in as them to
- * use the app". Never a session.
+ * Issue #369: enough identity for the landing page to tell the holder whose ticket this is, and a
+ * scoped wallet credential. Never a session.
  */
 interface EmailConfirmResult extends ConfirmResult {
   holderName: string;
@@ -61,7 +59,7 @@ interface EmailConfirmResult extends ConfirmResult {
   maskedEmail: string;
 }
 
-/** Shared mail providers: their domain says nothing about who holds the address. */
+/** A shared provider's domain says nothing about who holds the address. */
 const PUBLIC_MAIL_DOMAINS = new Set([
   "gmail.com",
   "googlemail.com",
@@ -88,7 +86,6 @@ const PUBLIC_MAIL_DOMAINS = new Set([
   "mail.com",
 ]);
 
-/** The start (about a third, 1-4 characters) and, for longer values, the last character. */
 function maskPart(value: string, maxStart: number, keepLast: boolean): string {
   const start = Math.max(1, Math.min(maxStart, Math.ceil(value.length / 3)));
   const last = keepLast && value.length >= 6 ? value.slice(-1) : "";
@@ -96,11 +93,8 @@ function maskPart(value: string, maxStart: number, keepLast: boolean): string {
 }
 
 /**
- * anag•••2@gmail.com — enough for the holder of the link to recognize their
- * own account without printing a full address to whoever the mail was
- * forwarded to. A personal domain (me@firstlast.com) identifies its owner, so
- * outside the shared providers the domain is masked too, keeping its first
- * letters and top-level suffix: m•••@fir•••.com.
+ * The mail can be forwarded, so no full address is printed. A personal domain (me@firstlast.com)
+ * identifies its owner, so outside the shared providers the domain is masked too.
  */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf("@");
@@ -121,8 +115,7 @@ async function doConfirm(
   actorId: number | null,
 ): Promise<ConfirmResult> {
   if (resp.status === "confirmed") {
-    // Double-confirm is idempotent-friendly (H15): reconcile current role
-    // entitlement before returning the historical ticket token.
+    // H15: a double confirm still reconciles role entitlement before returning the historical ticket token.
     const ticketAccess = await reconcileTicketAccess(client, resp.user_id);
     return {
       status: "confirmed",
@@ -144,8 +137,7 @@ async function doConfirm(
     );
   }
 
-  // capacity is NOT re-checked here: it binds at ACCEPT time (plan invariant);
-  // confirm never exceeds it because accepts already respected capacity.
+  // Capacity is not re-checked: it binds at accept time.
   await client.query(
     `UPDATE application_responses SET status = 'confirmed', confirmed_at = now() WHERE id = $1`,
     [resp.id],
@@ -153,8 +145,7 @@ async function doConfirm(
   if (resp.confirmation_token_id) {
     await invalidateConfirmationToken(client, resp.confirmation_token_id);
   }
-  // H8/H11: grant every role the form is configured to grant alongside
-  // ticket issuance, in the same transaction as the confirmation write.
+  // H8/H11
   const { rows: grantRows } = await client.query(
     `SELECT role_id FROM application_grants_roles WHERE application_id = $1`,
     [resp.application_id],
@@ -225,7 +216,7 @@ async function doDecline(
   return { status: "declined", alreadyDeclined: false, voidedPassIds };
 }
 
-/** The authenticated owner can confirm through the emailed link (H15). */
+/** H15 */
 export async function confirmByToken(token: string, userId: number): Promise<EmailConfirmResult> {
   return withTransaction(async (client) => {
     await lockRoleGraph(client);
@@ -249,9 +240,7 @@ export async function confirmByToken(token: string, userId: number): Promise<Ema
     );
     return {
       ...result,
-      // Preserve the old response type for clients already in production.
-      // An empty value means this confirmed response did not produce a role
-      // with event access, so there is no scoped Wallet credential to use.
+      // Published clients expect a string: empty means no confirmed role grants event access.
       walletToken: grant?.token ?? "",
       walletTokenExpiresAt: grant?.expiresAt.toISOString() ?? "",
       holderName: [userRows[0]?.name, userRows[0]?.surname].filter(Boolean).join(" "),

@@ -13,7 +13,6 @@ import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { passwordSchema } from "@/lib/password-schema";
 
-/** Zod shape of the identity fields every account-creating form collects. */
 export function accountShape(t: Translate) {
   return {
     name: z.string().min(1, t("required")).max(200),
@@ -23,7 +22,6 @@ export function accountShape(t: Translate) {
   };
 }
 
-/** Spread into `.refine(...)` on a schema built from `accountShape`. */
 export function passwordsMatch(
   t: Translate,
 ): [
@@ -36,10 +34,7 @@ export function passwordsMatch(
   ];
 }
 
-/**
- * The one account-creation field set (sign up, invite claim): name, surname,
- * the credentials and the language. Place inside a `Form` whose values extend `accountShape`.
- */
+/** Place inside a `Form` whose values extend `accountShape`. */
 export function AccountFields<T extends FieldValues>(props: CredentialProps<T>) {
   // The form's field names are fixed by `accountShape`; the control is generic only to accept any superset.
   const fields = props.control as unknown as Control<AccountFormValues>;
@@ -58,7 +53,6 @@ interface CredentialProps<T extends FieldValues> {
   emailHint?: ReactNode;
 }
 
-/** Email and password pair, on its own where the claim asks for the name first. */
 export function CredentialFields<T extends FieldValues>({
   control,
   emailLocked,

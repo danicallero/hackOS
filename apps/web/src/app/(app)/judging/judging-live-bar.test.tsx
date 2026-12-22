@@ -2,13 +2,14 @@ import { getByRole } from "@testing-library/dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { JudgingRoomSelect } from "./judging-live-bar";
+import { JudgingHeaderActions, JudgingRoomSelect } from "./judging-live-bar";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("./judging-source", () => ({ useJudgingSource: () => ({ demo: false }) }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -46,4 +47,34 @@ it("keeps the room inside its row and names it in full where it is cut (H29)", a
   const trigger = getByRole(container, "combobox", { name: "roomLabel" });
   expect(trigger.getAttribute("title")).toBe("Main Hall, Best Use of AI in Public Transport");
   expect(trigger.className).toContain("max-w-[min(20rem,100%)]");
+});
+
+it("pauses the room only after confirming that called teams return to the queue (H35)", async () => {
+  const onPause = vi.fn();
+  await act(async () =>
+    root.render(
+      <JudgingHeaderActions
+        hasRoom
+        isPaused={false}
+        canPause
+        canJudge={false}
+        canExport={false}
+        challengeId={null}
+        judgingForm={null}
+        focusMode={false}
+        onFocusModeChange={vi.fn()}
+        windowOnLinks={false}
+        onWindowOnLinksChange={vi.fn()}
+        busy={null}
+        onPause={onPause}
+        onResume={vi.fn()}
+      />,
+    ),
+  );
+  await act(async () => getByRole(container, "button", { name: "pause" }).click());
+  expect(onPause).not.toHaveBeenCalled();
+  const dialog = document.querySelector<HTMLElement>("[role=alertdialog]") as HTMLElement;
+  expect(dialog.textContent).toContain("pauseRoomDescription");
+  await act(async () => getByRole(dialog, "button", { name: "pause" }).click());
+  expect(onPause).toHaveBeenCalledOnce();
 });

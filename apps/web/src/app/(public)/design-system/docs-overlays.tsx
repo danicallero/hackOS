@@ -2,7 +2,6 @@
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import {
   Accordion,
   AccordionContent,
@@ -30,6 +29,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Sheet,
@@ -40,7 +40,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { type ComponentDoc, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 function SheetDemo() {
@@ -73,12 +73,12 @@ export const SHEET_DOC: ComponentDoc = {
   ),
   props: [
     {
-      name: "side",
-      type: '"left" | "right" | "top" | "bottom"',
+      name: "SheetContent side",
+      type: '"left" | "right"',
       default: '"right"',
       description: "dsPropSheetSide",
     },
-    { name: "SheetTitle", type: "component", description: "dsPropDialogTitle", required: true },
+    requiredProp("SheetTitle", "component", "dsPropDialogTitle"),
   ],
   related: ["side-panel-editor", "modal"],
 };
@@ -106,14 +106,19 @@ export const POPOVER_DOC: ComponentDoc = {
   ),
   props: [
     {
-      name: "align",
+      name: "PopoverContent align",
       type: '"start" | "center" | "end"',
       default: '"center"',
       description: "dsPropPopoverAlign",
     },
-    { name: "sideOffset", type: "number", default: "4", description: "dsPropPopoverOffset" },
+    {
+      name: "PopoverContent sideOffset",
+      type: "number",
+      default: "4",
+      description: "dsPropPopoverOffset",
+    },
   ],
-  guidelines: [{ do: { text: "dsDocPopoverDo1" }, dont: { text: "dsDocPopoverDont1" } }],
+  guidelines: [textGuideline("dsDocPopoverDo1", "dsDocPopoverDont1")],
   related: ["dropdown-menu", "info-hint", "tooltip"],
 };
 
@@ -187,12 +192,12 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
     },
     { name: "DropdownMenuSub", type: "component", description: "dsPropDropdownMenuSub" },
     {
-      name: "CheckboxItem / RadioGroup",
+      name: "DropdownMenuCheckboxItem / DropdownMenuRadioGroup",
       type: "checked / value",
       description: "dsPropDropdownMenuChoices",
     },
   ],
-  guidelines: [{ do: { text: "dsDocDropdownMenuDo1" }, dont: { text: "dsDocDropdownMenuDont1" } }],
+  guidelines: [textGuideline("dsDocDropdownMenuDo1", "dsDocDropdownMenuDont1")],
   related: ["popover", "icon-button", "select"],
 };
 
@@ -264,12 +269,7 @@ export const DISCLOSURE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "Accordion type",
-      type: '"single" | "multiple"',
-      description: "dsPropAccordionType",
-      required: true,
-    },
+    requiredProp("Accordion type", '"single" | "multiple"', "dsPropAccordionType"),
     {
       name: "collapsible",
       type: "boolean",

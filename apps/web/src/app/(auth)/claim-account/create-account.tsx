@@ -40,12 +40,10 @@ function claimShape(t: Translate) {
     shirtSize: z.string(),
     hasRestrictions: z.boolean(),
     foodIntolerances: z.array(z.string()),
-    // Optional free-text dietary notes (M1.3). Optional here and everywhere else.
     foodIntoleranceNotes: z.string().max(2000),
   };
 }
 
-/** Each step validates only what has been on screen so far. */
 function claimSchema(t: Translate, lookup: InviteLookup, step: Step) {
   const shape = claimShape(t);
   const { name, surname, email, password, confirmPassword } = shape;
@@ -76,7 +74,7 @@ function claimSchema(t: Translate, lookup: InviteLookup, step: Step) {
 }
 type Values = z.infer<z.ZodObject<ReturnType<typeof claimShape>>>;
 
-/** Keep API details in diagnostics while preserving H9/H10 recovery copy. */
+/** H9/H10 */
 function claimErrorText(error: ApiError, t: Translate): string {
   if (apiErrorReason(error) === ERROR_REASONS.REPRESENTATIVE_LIMIT_REACHED) {
     return t("apiError_representative_limit_reached");
@@ -91,7 +89,7 @@ function claimErrorText(error: ApiError, t: Translate): string {
   return t("couldNotCreateAccount");
 }
 
-/** Creating the account an invite is for (H9, H10); signed-in visitors can go back to linking. */
+/** H9, H10 */
 export function CreateAccount({
   lookup,
   token,
@@ -111,7 +109,6 @@ export function CreateAccount({
   useEffect(() => {
     if (done) confirmationHeading.current?.focus();
   }, [done]);
-  // One subject per step; the event one only when the invite asks for it.
   const asksForEvent = lookup.requireShirtSize || lookup.requireDietary;
   const steps: Step[] = asksForEvent ? ["name", "credentials", "event"] : ["name", "credentials"];
   const [index, setIndex] = useState(0);
@@ -165,17 +162,19 @@ export function CreateAccount({
           ? { foodIntoleranceNotes: values.foodIntoleranceNotes.trim() }
           : {}),
       });
-      // H10: the new account enters its profile step in the same flow.
+      // H10
       try {
         const result = await signIn.email({ email: account.email, password: values.password });
         if (!result.error) {
           await refresh();
-          // The address still needs verifying; the verification page continues into onboarding.
           router.push(`/verify-email?pending=1&next=${encodeURIComponent(ONBOARDING_PATH)}`);
           return;
         }
       } catch {
-        /* Account creation succeeded; offer sign-in recovery below. */
+        /*
+         * The account already exists, so a failed automatic sign-in falls back to the sign-in
+         * offer.
+         */
       }
       setDone(true);
     } catch (err) {
@@ -191,8 +190,7 @@ export function CreateAccount({
       <AuthCard title={t("accountCreated")} headingRef={confirmationHeading}>
         <SubmitButton
           onClick={() =>
-            // H9/H10/#188: every invitation kind lands somewhere specific
-            // after signing in — login honors the `next` param.
+            // H9/H10/#188: login honors `next`.
             router.push(withReturnPath("/login", destinationForKind(lookup.kind)))
           }
         >

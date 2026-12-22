@@ -1,10 +1,9 @@
 "use client";
 
-// The judging desk's chrome (H29, H35, H39, H40): the room as a quiet select on
-// the title row, the room state with its one action, the rarer actions in one
-// menu, and the live figures pinned under the title. The figures stay visible
-// in View project, so the numbers never leave the screen.
+// H29, H35, H39, H40
 
+import type { Language } from "@hackos/shared/locale";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
@@ -12,7 +11,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { IconButton } from "@/components/common/icon-button";
 import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
@@ -22,9 +20,11 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,
@@ -42,10 +42,9 @@ import { cn } from "@/lib/utils";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 
-const roomLabel = (room: Room) =>
-  room.queue_name ? `${room.name}, ${room.queue_name}` : room.name;
+const roomLabel = (room: Room, language: Language) =>
+  [resolveRoom(room, language).name, room.queue_name].filter(Boolean).join(", ");
 
-/** The room on screen, as a quiet select beside the title. */
 export function JudgingRoomSelect({
   rooms,
   activeRoomId,
@@ -57,9 +56,9 @@ export function JudgingRoomSelect({
   roomsLoading: boolean;
   onSelectRoom: (roomId: number) => void;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const active = rooms.find((room) => room.id === activeRoomId);
-  const activeLabel = active && roomLabel(active);
+  const activeLabel = active && roomLabel(active, language);
   return (
     <div {...judgingAnchor(JUDGING_ANCHORS.room)} className="min-w-0 max-w-full">
       <Select
@@ -71,14 +70,14 @@ export function JudgingRoomSelect({
           id="queue-room"
           aria-label={t("roomLabel")}
           title={activeLabel}
-          className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+          className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] max-md:-ms-3 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
         >
           <SelectValue placeholder={t("selectRoomPlaceholder")} />
         </SelectTrigger>
         <SelectContent>
           {rooms.map((room) => (
             <SelectItem key={room.id} value={String(room.id)}>
-              {roomLabel(room)}
+              {roomLabel(room, language)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -87,12 +86,9 @@ export function JudgingRoomSelect({
   );
 }
 
-/**
- * The room state and its one action (Resume while paused), then every rarer
- * action in one menu: practise, export (H40), View project, the review window
- * and Pause (H35).
- */
+/** H35, H40 */
 export function JudgingHeaderActions({
+  only,
   hasRoom,
   isPaused,
   canPause,
@@ -108,13 +104,14 @@ export function JudgingHeaderActions({
   onPause,
   onResume,
 }: {
+  /** A phone splits them: the menu beside the title, the room's state beside the room. */
+  only?: "menu" | "room";
   hasRoom: boolean;
   isPaused: boolean;
   canPause: boolean;
   canJudge: boolean;
   canExport: boolean;
   challengeId: number | null | undefined;
-  /** The form of the room on screen, for practising with it in the demo. */
   judgingForm: JudgingDemoForm | null;
   focusMode: boolean;
   onFocusModeChange: (next: boolean) => void;
@@ -129,86 +126,101 @@ export function JudgingHeaderActions({
   const { demo } = useJudgingSource();
   const [confirmPause, setConfirmPause] = useState(false);
   const pauseDisabled = !hasRoom || busy === "pause" || !canPause;
+  const demoLink = (
+    <Link
+      href="/judging/demo"
+      onNavigate={(event) => {
+        const href = judgingForm && judgingDemoHref(judgingForm);
+        if (!href) return;
+        event.preventDefault();
+        router.push(href);
+      }}
+    >
+      {t("judgingDemoMode")}
+    </Link>
+  );
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          // The tour points at View project in this menu.
+          {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
+          variant="outline"
+          label={t("moreActions")}
+        >
+          <DotsThreeIcon aria-hidden="true" weight="bold" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        {!demo && (
+          <DropdownMenuItem asChild className="md:hidden">
+            {demoLink}
+          </DropdownMenuItem>
+        )}
+        {canExport && challengeId && (
+          <>
+            <DropdownMenuLabel className="text-muted-foreground">
+              {t("judgingMenuExport")}
+            </DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
+                {t("judgingExportEvaluations")}
+              </a>
+            </DropdownMenuItem>
+          </>
+        )}
+        {canJudge && (
+          <>
+            {canExport && challengeId && <DropdownMenuSeparator />}
+            <DropdownMenuLabel className="text-muted-foreground">
+              {t("judgingMenuView")}
+            </DropdownMenuLabel>
+            <DropdownMenuCheckboxItem
+              checked={focusMode}
+              onCheckedChange={(checked) => onFocusModeChange(checked === true)}
+            >
+              {t("judgingExpanded")}
+            </DropdownMenuCheckboxItem>
+            {!demo && (
+              <DropdownMenuCheckboxItem
+                className="max-lg:hidden"
+                checked={windowOnLinks}
+                onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
+              >
+                {t("judgingLinksInWindow")}
+              </DropdownMenuCheckboxItem>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  if (only === "menu") return menu;
   return (
     <>
-      {hasRoom && (
-        <StatusBadge tone={isPaused ? "warning" : "success"}>
-          {t(isPaused ? "roomStatePaused" : "roomStateActive")}
-        </StatusBadge>
+      {hasRoom && isPaused && (only !== "room" || !canPause) && (
+        <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>
       )}
-      {!demo && (
-        <Button asChild variant="ghost">
-          <Link
-            href="/judging/demo"
-            onNavigate={(event) => {
-              const href = judgingForm && judgingDemoHref(judgingForm);
-              if (!href) return;
-              event.preventDefault();
-              router.push(href);
-            }}
-          >
-            {t("judgingDemoOpen")}
-          </Link>
+      {!demo && !only && (
+        <Button asChild variant="outline">
+          {demoLink}
         </Button>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            // The tour points View project here: it lives in this menu.
-            {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
-            variant="outline"
-            label={t("moreActions")}
-          >
-            <DotsThreeIcon aria-hidden="true" weight="bold" />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
-          {canExport && challengeId && (
-            <>
-              <DropdownMenuItem asChild>
-                <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
-                  {t("evaluationsExport")}
-                </a>
-              </DropdownMenuItem>
-            </>
-          )}
-          {canJudge && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuCheckboxItem
-                checked={focusMode}
-                onCheckedChange={(checked) => onFocusModeChange(checked === true)}
-              >
-                {t("judgingExpanded")}
-              </DropdownMenuCheckboxItem>
-              {!demo && (
-                <DropdownMenuCheckboxItem
-                  className="max-lg:hidden"
-                  checked={windowOnLinks}
-                  onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
-                >
-                  {t("reviewWindowOnLinks")}
-                </DropdownMenuCheckboxItem>
-              )}
-            </>
-          )}
-          {!isPaused && hasRoom && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
-                disabled={pauseDisabled}
-                onSelect={() => setConfirmPause(true)}
-              >
-                {t("pause")}
-              </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {!demo && hasRoom && !isPaused && (
+        <Button
+          {...judgingAnchor(JUDGING_ANCHORS.pauseRoom)}
+          variant="outline"
+          disabled={pauseDisabled}
+          loading={busy === "pause"}
+          onClick={() => setConfirmPause(true)}
+        >
+          {t("pause")}
+        </Button>
+      )}
+      {!only && menu}
       <AlertModal
         open={confirmPause}
         onOpenChange={setConfirmPause}
@@ -234,21 +246,19 @@ export function JudgingHeaderActions({
   );
 }
 
-/**
- * H39/H40 live figures: only the ones with data, the pace as a quiet editable
- * value, one warning when the time per team does not fit, and the feed state.
- */
+/** H39, H40 */
 export function JudgingLiveBar({
   trailing,
   connected,
+  hasConnected = true,
   progress,
   pace,
   challengeId,
   onTimingSaved,
 }: {
-  /** Replaces the feed state at the line's end, such as the demo's controls. */
   trailing?: React.ReactNode;
   connected: boolean;
+  hasConnected?: boolean;
   progress: ChallengeProgress | null;
   pace: RoomPace | null;
   challengeId: number | null | undefined;
@@ -256,7 +266,7 @@ export function JudgingLiveBar({
 }) {
   const { t } = useLocale();
   const { api } = useJudgingSource();
-  // H29: refresh only the legacy ETA fallback; authoritative projections come from pace.
+  // H29: only the ETA fallback; authoritative projections come from pace.
   const now = useNow(30_000);
   const total = progress
     ? progress.waiting +
@@ -282,12 +292,11 @@ export function JudgingLiveBar({
       ? Math.max(0, Math.round(pace.requiredMinutes - pace.remainingMinutes))
       : 0;
   return (
-    // The room's progress as one bar with its figures; no band of its own (T6).
     <LiveBar
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
       className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
         {progress && total > 0 && (
           <span className="font-semibold tabular-nums">
             {t("judgingEvaluatedOf", { done: progress.evaluated, total })}
@@ -328,16 +337,16 @@ export function JudgingLiveBar({
           </span>
         )}
         {shortfall > 0 && (
-          <span className="text-warning inline-flex items-center gap-1.5 font-medium">
+          <span className="text-warning inline-flex items-center gap-(--space-related) font-medium">
             <WarningIcon aria-hidden="true" className="size-4" />
             {t("judgingTimeShortfall", { count: shortfall })}
           </span>
         )}
         <span className="ml-auto inline-flex flex-wrap items-center gap-x-4 gap-y-1">
-          {trailing ?? <ConnectionIndicator connected={connected} />}
+          {trailing ?? <ConnectionIndicator connected={connected} hasConnected={hasConnected} />}
         </span>
       </div>
-      {/* The track is always mounted so figures arriving later do not grow the bar (H72). */}
+      {/* Always mounted so late figures do not grow the bar (H72). */}
       <span aria-hidden="true" className="bg-border block h-1 w-full overflow-hidden rounded-full">
         {progress && total > 0 && (
           <span
@@ -362,7 +371,10 @@ function Figure({
   children: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap" title={title}>
+    <span
+      className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap"
+      title={title}
+    >
       <span className="text-muted-foreground">{label}</span>
       <span className={cn("font-semibold tabular-nums", className)}>{children}</span>
     </span>

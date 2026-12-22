@@ -4,11 +4,16 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool } from "../../db/pool.js";
-import { requireAuth, requireCapability } from "../../lib/capabilities.js";
+import {
+  getRequestAuthorizationContext,
+  requireAuth,
+  requireCapability,
+} from "../../lib/capabilities.js";
 import { assertFixtureSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
+import { withPhotoUrls } from "../directory/photo-links.js";
 import { groups } from "./people.routes.js";
 import { getRsvps, submitRsvps, toRsvpItem } from "./service.js";
 import { getRsvpSettings, putRsvpSettings } from "./settings.js";
@@ -266,7 +271,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
           "food intolerances or dietary notes, with kind, publicly visible roles, enterprises, intolerance labels and the free-text notes, plus " +
           "totals, everyone considered per kind (`peopleByKind`) and the count for every catalog intolerance, including " +
           "those nobody declared (`byIntolerance`, n = 0). Carries per-person dietary data, so it needs the meal-plans:export " +
-          "capability. This read-only view does not create audit entries. A synthetic review operator only sees test accounts. " +
+          "capability; `photoUrl` is null unless the caller may also read that photo. This read-only view does not create audit entries. A synthetic review operator only sees test accounts. " +
           "The totals always cover everyone; without `limit` every entry is returned, with `limit` (1..200) and `offset` `entries` is one page ordered by surname then id, plus `total` (the number of entries).",
         response: {
           200: z.object({
@@ -283,6 +288,7 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
                 userId: z.number(),
                 name: z.string().nullable(),
                 surname: z.string().nullable(),
+                photoUrl: z.string().nullable(),
                 kind: z.enum(ATTENDANCE_KINDS),
                 roles: groups,
                 enterprises: groups,
@@ -296,6 +302,12 @@ export function registerRsvpRoutes(app: FastifyInstance): void {
         },
       },
     },
-    async (req) => dietaryOverview(req.userId as number, req.query),
+    async (req) => {
+      const overview = await dietaryOverview(req.userId as number, req.query);
+      return {
+        ...overview,
+        entries: await withPhotoUrls(getRequestAuthorizationContext(req), overview.entries),
+      };
+    },
   );
 }

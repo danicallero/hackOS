@@ -25,12 +25,17 @@ async function renderMark(fetchImpl: () => Promise<unknown>) {
 }
 
 describe("BrandMark", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
-  it("stays blank when the fetch rejects", async () => {
+  it("stays blank when the fetch rejects, and reports it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { html, unhandled } = await renderMark(() => Promise.reject(new Error("offline")));
     expect(unhandled).not.toHaveBeenCalled();
     expect(html).not.toContain("<svg");
+    expect(warn).toHaveBeenCalledWith("[brand] mark not loaded", expect.any(Error));
   });
 
   it("stays blank on a non-OK response", async () => {

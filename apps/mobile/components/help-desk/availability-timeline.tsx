@@ -23,13 +23,7 @@ const TRACK_HEIGHT = 40;
 const OVERVIEW_TRACK_HEIGHT = 10;
 const percent = (minutes: number) => `${(minutes / DAY_MINUTES) * 100}%` as const;
 
-/**
- * Planned availability (H62) as the web shows it: one 24-hour line per event
- * day with the stated stretches marked, the time before hacking dimmed, and
- * the hours beneath the last line. A touch on a free spot starts a stretch
- * there, a touch on a stretch opens it; each day's plus adds one at the usual
- * hour. A stretch crossing midnight continues on the next day's line.
- */
+/** H62. */
 export function AvailabilityTimeline({
   days,
   intervals,
@@ -41,7 +35,6 @@ export function AvailabilityTimeline({
   intervals: AvailabilityInterval[];
   /** Instant before which nobody can be available (the start of hacking). */
   notBefore?: string | null;
-  /** `minute` is the touched time of the day, or null from the day's plus. */
   onAdd: (day: PlanDay, minute: number | null) => void;
   onEdit: (index: number) => void;
 }) {
@@ -81,7 +74,6 @@ export function AvailabilityTimeline({
   );
 }
 
-/** Each stretch is named once, on the day it starts. */
 function stretchSummary(pieces: DayPiece[], language: string): string {
   return pieces
     .filter((piece) => !piece.fromPrev)
@@ -116,7 +108,6 @@ function DayHeading({
   );
 }
 
-/** One day's 24-hour line: stretches marked, the time before hacking dimmed; touchable only when handlers are given. */
 export function DayTrack({
   dayLabel,
   pieces,
@@ -129,7 +120,6 @@ export function DayTrack({
   dayLabel: string;
   pieces: DayPiece[];
   dimmed: number;
-  /** The current time on this line; null on any other day. */
   nowMinute: number | null;
   language: string;
   onTouch?: (minute: number) => void;
@@ -237,7 +227,6 @@ export function DayTrack({
   );
 }
 
-/** The hours beneath the last line. */
 export function HourScale() {
   return (
     <View
@@ -254,10 +243,7 @@ export function HourScale() {
   );
 }
 
-/**
- * Planned availability read-only (H62, H63): the same day lines as the editor,
- * with each stretch named once, on the day it starts.
- */
+/** H62, H63. */
 export function AvailabilityOverview({
   days,
   intervals,

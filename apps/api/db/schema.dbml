@@ -246,6 +246,7 @@ Table application_duplicate_cases {
   application_id integer [not null]
   created_at "timestamp with time zone" [not null, default: `now()`]
   created_by integer
+  discarded_user_id integer
   expires_at "timestamp with time zone"
   first_response_id integer
   first_token_hash text [unique]
@@ -769,6 +770,7 @@ Table event_config {
   shirt_sizes "text[]" [not null, default: `'{XS,S,M,L,XL,XXL}'::text[]`]
   show_start_countdown boolean [not null, default: `false`]
   tagline text
+  tagline_i18n jsonb [note: 'H49: {"en","es","gl"} tagline; tagline mirrors the first non-empty one.']
   timezone text [not null, default: `'Europe/Madrid'::text`]
   tv_language text
   updated_at "timestamp with time zone" [not null, default: `now()`]
@@ -1294,6 +1296,7 @@ Table queue_groups {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   judging_panel_criteria jsonb [note: 'Merged judging form for a shared queue (H46): the de-duplicated union of the member challenges\' judging_panel_criteria, admin-reviewed. NULL = resolve the member challenge\'s own criteria (every 1:1 group).']
+  max_in_waiting_area integer [note: 'Optional per-room called-team buffer for this queue; NULL uses each room\'s existing limit.']
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
 
@@ -1452,7 +1455,9 @@ Table rooms {
   event_key text [not null, default: `current_edition()`]
   id integer [pk, increment, not null]
   location text
+  location_i18n jsonb [note: 'H29: {"en","es","gl"} location; location mirrors the first non-empty one.']
   name text [not null]
+  name_i18n jsonb [note: 'H29: {"en","es","gl"} name; name mirrors the first non-empty one.']
   status text [not null, default: `'paused'::text`]
   updated_at "timestamp with time zone" [not null, default: `now()`]
 }
@@ -1494,6 +1499,7 @@ Table schedule {
   id integer [pk, increment, not null]
   live_activity_audience boolean [not null, default: `false`]
   location text
+  location_i18n jsonb [note: 'H48: {"en","es","gl"} location; location mirrors the first non-empty one.']
   notes text
   primary_language text [not null, default: `'es'::text`]
   publish_at "timestamp with time zone"
@@ -1689,6 +1695,21 @@ Table time_logs {
   scanned_at "timestamp with time zone" [not null, default: `now()`]
   scanned_by integer
   user_id integer
+}
+
+Table translation_memory {
+  is_whole boolean [not null]
+  origin text [not null]
+  source_hash bytea [not null]
+  source_language text [not null]
+  target_hash bytea [not null]
+  target_language text [not null]
+  target_text text [not null]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+  (source_language, target_language, source_hash, target_hash) [pk]
+  }
 }
 
 Table universities {
@@ -1985,6 +2006,7 @@ Ref: applicant_reviews.author_id > users.id
 Ref: applicant_reviews.response_id > application_responses.id
 Ref: application_duplicate_cases.application_id > applications.id
 Ref: application_duplicate_cases.created_by > users.id
+Ref: application_duplicate_cases.discarded_user_id > users.id
 Ref: application_duplicate_cases.first_response_id > application_responses.id
 Ref: application_duplicate_cases.kept_response_id > application_responses.id
 Ref: application_duplicate_cases.resolved_by > users.id

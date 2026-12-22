@@ -10,11 +10,7 @@ import { fetchChallengeCatalogue, type NativeProject, projectMutation } from "@/
 
 type Chosen = NativeProject["challenges"];
 
-/**
- * H21: pick the challenges a project competes in, in a sheet like Invite
- * teammate. Each tap saves at once, so the sheet only needs Done. Mandatory
- * challenges are pinned first and locked; the rest scale with native search.
- */
+/** H21: each tap saves at once. */
 export function ProjectChallengesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, language } = useLocale();
@@ -60,7 +56,6 @@ export function ProjectChallengesScreen() {
         `/api/me/projects/${id}/challenges/${challenge.id}`,
         selected ? "DELETE" : "PUT",
       );
-      // The server's project is the truth: reflect exactly what it stored.
       const fresh = await apiFetch<NativeProject>(`/api/me/projects/${id}`);
       setChosen(fresh.challenges);
     } catch (cause) {
@@ -81,7 +76,7 @@ export function ProjectChallengesScreen() {
     section: required.length > 0 ? t(locked ? "projectRequired" : "projectChallenges") : undefined,
   });
   const isRequired = (id: number) => required.some((item) => item.id === id);
-  // Required ones are pinned first; the rest keep the catalogue's order, never selection order.
+  // Never selection order.
   const options = [
     ...required.map((item) => entity(item, true)),
     ...(all ?? []).filter((item) => !isRequired(item.id)).map((item) => entity(item)),

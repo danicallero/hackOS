@@ -7,7 +7,7 @@ export const BATCH_MAX = 100;
 
 export interface BatchSkip {
   id: number;
-  /** Stable reason; rendered as `apiError_<code>`. */
+  /** Rendered as `apiError_<code>`. */
   code?: string;
   reason: string;
 }
@@ -21,17 +21,13 @@ export interface BatchResponse {
 export interface ChunkedBatchResult {
   processed: number | undefined;
   skipped: BatchSkip[];
-  /** Ids no request reached because an earlier chunk failed. */
   unsent: number[];
-  /** The failure that stopped the run; earlier chunks are already applied. */
   error: unknown;
 }
 
 /**
- * The response batch routes accept at most BATCH_MAX ids per request (H14),
- * while "select all" can pick every response. Send sequential chunks and merge
- * their results. A failing chunk stops the run but never discards what the
- * earlier, already-committed chunks did.
+ * H14: the batch routes cap ids per request while "select all" does not. A failing
+ * chunk must not discard what earlier, already-committed chunks did.
  */
 export async function runChunkedBatch(
   ids: number[],
@@ -52,7 +48,7 @@ export async function runChunkedBatch(
   return { processed, skipped, unsent: [], error: null };
 }
 
-/** Localized reason for a skipped row; never the English server message. */
+/** Never shows the English server message. */
 export function skipReasonText(code: string | undefined, t: Translate): string {
   if (code) {
     const key = errorReasonCopyKey(code);
@@ -61,7 +57,6 @@ export function skipReasonText(code: string | undefined, t: Translate): string {
   return t("batchSkipFailed");
 }
 
-/** Group skipped rows by reason, so 150 "form is full" rows read as one line. */
 export function groupSkips(
   skipped: Array<{ reason: string; applicant: string }>,
 ): Array<{ reason: string; applicants: string[] }> {

@@ -8,10 +8,9 @@ export const UnsavedChangesContext = createContext({
   navigate: (_href: string) => {},
 });
 
-/** Window event the provider answers with its discard alert. */
 export const DISCARD_CONFIRMATION_EVENT = "hackos:confirm-discard";
 
-/** In-page decisions use the same asynchronous alert as navigation (#1180). */
+/** #1180. */
 function requestDiscardConfirmation(): Promise<boolean> {
   return new Promise((resolve) => {
     window.dispatchEvent(new CustomEvent(DISCARD_CONFIRMATION_EVENT, { detail: resolve }));
@@ -19,24 +18,14 @@ function requestDiscardConfirmation(): Promise<boolean> {
 }
 
 /**
- * Warns before losing unsaved edits (settings audit: "warn before navigating
- * away with unsaved changes"). Covers both real navigation — tab close, reload,
- * an in-app link to another route — and in-page category switches, which don't
- * trigger `beforeunload` and must call `confirmDiscard()` themselves before
- * switching away from a dirty category.
+ * In-page category switches fire no `beforeunload`, so they call `confirmDiscard()`.
  *
- * Browser Back / swipe-back is covered only when `guardBrowserBack` is set
- * (off by default; event settings opts in): a sentinel history entry is pushed
- * while dirty, Back first pops it (same URL, nothing unmounts), and the popstate
- * handler re-arms it before opening the alert, so repeated Back stays safe;
- * accepting skips both current-page entries. It
- * is pushed once per dirty period, never on rerender (R003); after a save the
- * spent entry stays, so one extra Back lands on the same URL. Without the
- * option no history entry is pushed and no popstate listener is registered.
+ * `guardBrowserBack` pushes a sentinel history entry while dirty, once per dirty
+ * period (R003). Back pops it without unmounting and it is re-armed before the alert.
+ * After a save the spent entry stays, so one extra Back lands on the same URL.
  *
- * Internal links intercepted at the document's capture phase: stopping
- * propagation there keeps the event from ever reaching the link's own click
- * handler (Next.js `Link`), so a canceled confirm leaves navigation as a no-op.
+ * Links are intercepted in the capture phase so Next.js `Link` never sees a
+ * cancelled click.
  */
 export function useUnsavedChangesGuard(
   dirty: boolean,
@@ -126,7 +115,6 @@ export function useUnsavedChangesGuard(
   }, [dirty, guardBrowserBack, register]);
 }
 
-/** Category-switch guard: returns false (and blocks the switch) when the user cancels. */
 export async function confirmDiscardUnsavedChanges(dirty: boolean) {
   if (!dirty) return true;
   return requestDiscardConfirmation();

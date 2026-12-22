@@ -43,9 +43,11 @@ This document summarizes ERS rules to keep as development guardrails.
 
 `accepted -> confirmed|declined|expired`
 
+`draft|review -> waitlist -> accepted|rejected|declined`
+
 - Internal decision until batch send.
 - Confirmation/decline via 3 paths: link, authenticated web, admin override.
-- No functional waitlist.
+- The waitlist is switched on by hand per form and holds no place (H75).
 
 ## 4) Queue state machine (reference)
 

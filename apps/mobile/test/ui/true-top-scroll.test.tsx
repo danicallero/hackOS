@@ -1,14 +1,9 @@
+/// <reference types="node" />
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderHook } from "@testing-library/react-native";
 import { Platform } from "react-native";
 import { trueTopScrollStep, useTrueTopScroll } from "@/lib/use-true-top-scroll";
-
-// The mobile tsconfig has no Node types; jest runs under Node.
-const { readdirSync, readFileSync } = require("node:fs") as {
-  readdirSync: (path: string) => string[];
-  readFileSync: (path: string, encoding: "utf8") => string;
-};
-const { join } = require("node:path") as { join: (...parts: string[]) => string };
-declare const __dirname: string;
 
 const mockUseScrollToTop = jest.fn();
 jest.mock("expo-router", () => ({

@@ -1,4 +1,5 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
@@ -7,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,8 +15,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AdaptiveBackButton } from "@/components/native-ui";
+import { safeBack } from "@/components/navigation";
 import { NfcReader } from "@/components/nfc-reader";
 import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
 import { PeopleDirectoryScreen } from "@/components/people-directory-screen";
@@ -25,6 +26,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
@@ -33,11 +35,12 @@ import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
 import { resultCardMaxHeight } from "@/lib/activity-pane";
 import { apiFetch } from "@/lib/api";
+import { scanFailureText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
+import { liveActivityDeviceId } from "@/lib/live-activities/store";
 import { bumpActivityScanned } from "@/lib/live-activities/sync";
 import { subscribeToManualActivityScan } from "@/lib/manual-activity-scan";
 import { useMeContext } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
 import { queueStatusBarItem, statusShowsLabel } from "@/lib/pane-header-items";
 import { useRouterTabBarBottomInset } from "@/lib/router-tabs-inset";
 import { scanOutcomeHaptic } from "@/lib/scan-haptics";
@@ -56,6 +59,7 @@ import { resolveActivityText, type ScannerActivity, type ScannerPerson } from "@
 import { fixedScrollHeaderOptions, screenTitleElement } from "@/lib/screen-header-options";
 import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { useNfcSupportStatus } from "@/lib/use-nfc-supported";
+import { useRead } from "@/lib/use-read";
 import { useScannerSync } from "@/lib/use-scanner";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -72,6 +76,7 @@ import {
 } from "@/theme/layout-activity-pane";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
 import { SCREEN_TITLE } from "@/theme/screen-title";
+import { zIndex } from "@/theme/tokens";
 
 interface ActivityScanResult {
   scanId?: string;
@@ -84,11 +89,7 @@ interface ActivityScanResult {
   wasRepeat?: boolean;
 }
 
-/**
- * One activity's scanner. As a route it owns the native header; `embedded` (the scanner pane of
- * the two-pane Activities window) takes the activity from `activityId`, draws its own title band
- * of height `topInset` and keeps the result overlay inside the pane, like the Schedule detail.
- */
+/** `embedded` is the scanner pane of the two-pane Activities window. */
 /** Window width kept free for Back, the queue button and the bar's gutters beside the title. */
 const TOOLBAR_TITLE_RESERVE = 180;
 
@@ -124,7 +125,7 @@ export function ActivityScannerScreen({
   const { me } = useMeContext();
   const ownerUserId = me?.id;
   const syncState = useScannerSync();
-  const { sync: runSync, refreshLocal, lastSync } = syncState;
+  const { sync: runSync, refreshLocal, lastSync, discardScan } = syncState;
   const [localActivity, setLocalActivity] = useState<ScannerActivity | null>(null);
   const [result, setResult] = useState<ActivityScanResult | null>(null);
   const focused = useIsFocused();
@@ -191,12 +192,8 @@ export function ActivityScannerScreen({
     setNfcVisible(true);
   }, [focused, activity, nfcSupport]);
 
-  const loadPeople = useCallback(() => {
-    void listScannerPeople()
-      .then(setPeople)
-      .catch(() => {});
-  }, []);
-  useEffect(() => loadPeople(), [loadPeople]);
+  const peopleRead = useRead(listScannerPeople, setPeople);
+  const loadPeople = peopleRead.retry;
   useEffect(() => {
     if (lastSync) loadPeople();
   }, [lastSync, loadPeople]);
@@ -294,6 +291,7 @@ export function ActivityScannerScreen({
             ...(ticketToken ? { ticketToken } : { badgeId }),
             ...(expectedUserId ? { expectedUserId } : {}),
             allowRepeat,
+            deviceId: await liveActivityDeviceId(),
             scannedAt: new Date().toISOString(),
           },
           ownerUserId,
@@ -321,17 +319,35 @@ export function ActivityScannerScreen({
     [activityId, loadStats, ownerUserId, refreshLocal, runSync],
   );
 
+  const registerAnother = useCallback(
+    async (repeat: ActivityScanResult) => {
+      await store(repeat.person, repeat.badgeId, true, repeat.count, repeat.ticketToken);
+      if (repeat.scanId) await discardScan(repeat.scanId);
+    },
+    [discardScan, store],
+  );
+
   useEffect(() => {
     if (!result?.scanId || result.state !== "saved") return;
     const scan = syncState.queue.find((item) => item.id === result.scanId);
-    if (scan?.status === "failed") {
+    if (scan?.status === "failed" && scan.lastError === ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED) {
+      // H25: another scanner served this person since the last sync; the operator decides.
+      void scanOutcomeHaptic("duplicate");
+      setResult((current) =>
+        current?.scanId === scan.id
+          ? { ...current, state: "repeat_pending", wasRepeat: true }
+          : current,
+      );
+    } else if (scan?.status === "failed") {
       void scanOutcomeHaptic("rejected");
       setResult((current) =>
         current?.scanId === scan.id
           ? {
               ...current,
               state: "attention",
-              error: scan.lastError ?? t("presenceScanRejectedBody"),
+              error: scan.lastError
+                ? scanFailureText(scan.lastError, t)
+                : t("presenceScanRejectedBody"),
             }
           : current,
       );
@@ -471,7 +487,6 @@ export function ActivityScannerScreen({
             onPress: () => setStatusOpen(true),
             showLabel: statusShowsLabel(paneWidth ?? 0, isAccessibilityTextSize(fontScale)),
           }),
-          // Busy while a sync runs.
           selected: syncState.syncing,
         },
       ],
@@ -575,7 +590,7 @@ export function ActivityScannerScreen({
             position: "absolute",
             right: 0,
             top: PANE_CONTROL_TOP,
-            zIndex: 30,
+            zIndex: zIndex.scannerControl,
           }}
         >
           {peopleOpen ? (
@@ -601,7 +616,12 @@ export function ActivityScannerScreen({
       ) : (
         <View
           pointerEvents="box-none"
-          style={{ position: "absolute", top: insets.top, right: gutter, zIndex: 30 }}
+          style={{
+            position: "absolute",
+            top: insets.top,
+            right: gutter,
+            zIndex: zIndex.scannerControl,
+          }}
         >
           {queueStatus}
         </View>
@@ -639,7 +659,7 @@ export function ActivityScannerScreen({
       {glassAvailable || embedded ? null : (
         <View
           testID={UI_TEST_IDS.scanner.result}
-          // H55: the bold leading title every Android bar uses, beside the back circle.
+          // H55.
           style={{
             height: 44,
             justifyContent: "center",
@@ -675,6 +695,9 @@ export function ActivityScannerScreen({
                   onRetry={() => void runSync()}
                 />
               ) : null}
+              {peopleRead.error ? (
+                <RequestFeedback error={peopleRead.error} onRetry={peopleRead.retry} />
+              ) : null}
               {/* Offline is not a failure: scans are queued, only the live figures are missing. */}
               {insideError || statsError ? (
                 <OfflineNotice
@@ -690,54 +713,7 @@ export function ActivityScannerScreen({
                 offline={Boolean(insideError || statsError)}
                 layout={layout.stats}
               />
-              {error ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  style={{
-                    borderRadius: radius.container,
-                    marginTop: 12,
-                    minHeight: 60,
-                    overflow: "hidden",
-                  }}
-                >
-                  <Pressable
-                    accessibilityLabel={error}
-                    accessibilityHint={t("close")}
-                    accessibilityRole="button"
-                    accessibilityLiveRegion="assertive"
-                    onPress={() => setError(null)}
-                    style={{
-                      minHeight: 60,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexDirection: "row",
-                      gap: 9,
-                      padding: 14,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name="xmark.circle.fill"
-                      tintColor={colors.destructive}
-                      size={20}
-                    />
-                    <Text
-                      selectable
-                      style={{
-                        ...type.compact,
-                        color: colors.label,
-                        flexShrink: 1,
-
-                        fontWeight: "600",
-                        textAlign: "center",
-                      }}
-                    >
-                      {error}
-                    </Text>
-                  </Pressable>
-                </GlassView>
-              ) : null}
+              {error ? <ScannerErrorCard message={error} onDismiss={() => setError(null)} /> : null}
             </>
           )}
           onOpenPeople={() =>
@@ -793,15 +769,14 @@ export function ActivityScannerScreen({
           tabBarBottomInset={tabBarBottomInset}
           pane={embedded ? { height: paneHeight, band: nativePane ? 0 : topInset } : null}
           onCancel={() => {
+            if (result.scanId) void discardScan(result.scanId);
             setResult(null);
             setRegistering(false);
           }}
           onContinue={() => {
             setResult(null);
           }}
-          onRegisterAnother={() =>
-            void store(result.person, result.badgeId, true, result.count, result.ticketToken)
-          }
+          onRegisterAnother={() => void registerAnother(result)}
         />
       ) : null}
     </View>
@@ -851,7 +826,6 @@ function ActivityResultPanel({
   registering: boolean;
   result: ActivityScanResult;
   tabBarBottomInset: number;
-  /** Set when the result sits inside a pane below its title band instead of over the window. */
   pane: { height: number | null; band: number } | null;
   onCancel: () => void;
   onContinue: () => void;
@@ -864,7 +838,6 @@ function ActivityResultPanel({
   const repeatPending = result.state === "repeat_pending";
   const fullName =
     [result.person.name, result.person.surname].filter(Boolean).join(" ") || result.person.email;
-  // One tone per outcome, shared by the avatar badge and the status strip.
   const tone = repeatPending
     ? {
         symbol: "clock.badge.exclamationmark" as const,
@@ -1246,7 +1219,7 @@ function ActivityStatistics({
 }) {
   const { t } = useLocale();
   const meal = isMealActivityKind(activity?.category);
-  const pending = offline ? "–" : "…";
+  const pending = offline ? "" : "…";
   return (
     <ScannerStatBlock
       capped={false}

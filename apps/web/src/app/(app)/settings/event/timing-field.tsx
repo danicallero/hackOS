@@ -1,8 +1,6 @@
 "use client";
 
-// One event-set timing row: a minutes input with inline range validation and,
-// when there is one, a "Default (N min)" reset. The draft value is `null` while the field is empty
-// or out of range, which the owning section treats as unsaveable (H34, H38, H45).
+// H34, H38, H45: the value is null while empty or out of range, which makes the section unsaveable.
 
 import { useState } from "react";
 import { FieldRow } from "@/components/common/form-rows";
@@ -28,7 +26,6 @@ export function TimingField({
 }: {
   id: string;
   label: string;
-  /** Only for a consequence that the label does not make obvious. */
   hint?: string;
   value: number | null;
   defaultValue?: number;
@@ -38,9 +35,7 @@ export function TimingField({
 }) {
   const { t } = useLocale();
   const invalid = value === null;
-  // The typed text is kept as typed, so an out-of-range entry stays visible
-  // beside its error instead of vanishing; a value set from outside (reset,
-  // reload) replaces it.
+  // Keeps the typed text so an out-of-range entry stays visible beside its error.
   const [text, setText] = useState(String(value ?? ""));
   const [seen, setSeen] = useState(value);
   if (value !== seen) {

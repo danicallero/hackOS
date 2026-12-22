@@ -54,7 +54,7 @@ import {
   sessionJoinBody,
 } from "./schemas.js";
 
-/** Judging surface (H36, H37, H40): collaborative review, versions, presence, search, CSV. */
+/** H36, H37, H40 */
 export function registerJudgingRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
@@ -111,8 +111,8 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       subscribe(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${req.params.entryId}`, req, reply),
   );
 
-  // Issue #850: text answers and notes need a short-lived, server-enforced
-  // editing lease; numeric/select answers retain H36's field-level merge.
+  // #850: text answers and notes need a server-enforced editing lease; other answers keep
+  // H36's field-level merge.
   typed.patch(
     "/api/queue/entries/:entryId/review",
     {
@@ -241,7 +241,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
     async (req) => listAttemptReviewVersions(req.params.entryId),
   );
 
-  // H36: judge presence on a ficha.
+  // H36
   typed.post(
     "/api/queue/entries/:entryId/session",
     {
@@ -313,9 +313,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
     async (req) => listActiveJudgingSessions(req.params.entryId),
   );
 
-  // H37: search a challenge's queue by repo name / repo id / entry id.
-  // Includes review existence so the UI opens the evaluation instead of
-  // creating a second one (structurally impossible anyway).
+  // H37: review existence lets the UI open the evaluation instead of creating a second one.
   typed.get(
     "/api/queue/challenges/:challengeId/search",
     {
@@ -343,7 +341,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // H40: CSV exports.
+  // H40
   typed.get(
     "/api/queue/challenges/:challengeId/export/queue.csv",
     {
@@ -401,10 +399,8 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Reviews overview: an admin sees every challenge in the caller's fixture
-  // boundary, while a sponsor rep only ever sees their own enterprise's —
-  // enforced inside resolveReviewScope/listReviews, not by a capability flag
-  // (see reviews.ts for why).
+  // Scoping is enforced by resolveReviewScope/listReviews, not a capability flag (see
+  // reviews.ts).
   typed.get(
     "/api/queue/reviews",
     {
@@ -454,9 +450,6 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
     },
   );
 
-  // The ficha behind a reviews-overview row: project + team, the challenge's
-  // judging panel questions, the answers given, and the edit history. Same
-  // scoping as the list (admin: any entry; sponsor: own challenges only).
   typed.get(
     "/api/queue/reviews/:entryId",
     {
@@ -484,9 +477,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Correcting an evaluation from the overview: same validation and versioning
-  // as the judging panel's own save, plus an audit_log row (H53) because this
-  // happens outside the room, after the fact.
+  // H53: audited because this correction happens outside the room.
   typed.patch(
     "/api/queue/reviews/:entryId",
     {
@@ -513,8 +504,7 @@ export function registerJudgingRoutes(app: FastifyInstance): void {
     },
   );
 
-  // H46: reach the team behind an evaluation (e.g. call them back for a
-  // question). Needs the comms capability on top of review visibility.
+  // H46: needs the comms capability on top of review visibility.
   typed.post(
     "/api/queue/reviews/:entryId/message",
     {

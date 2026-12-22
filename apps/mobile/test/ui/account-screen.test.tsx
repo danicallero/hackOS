@@ -1,6 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { act, fireEvent, screen, userEvent, waitFor, within } from "@testing-library/react-native";
-import { Alert, Dimensions, ScrollView, StyleSheet } from "react-native";
+import { Alert, Dimensions, Linking, ScrollView, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -88,63 +88,7 @@ jest.mock("expo-router/stack", () => {
     Stack: { Screen: () => null },
   };
 });
-jest.mock("@/components/native-ui", () => {
-  const ReactLib = require("react");
-  const Native = require("react-native");
-  return {
-    ROW_ICON_INSET: 58,
-    RowIcon: () => null,
-    ActionButton: ({
-      busy,
-      disabled,
-      label,
-      onPress,
-    }: {
-      busy?: boolean;
-      disabled?: boolean;
-      label: string;
-      onPress: () => void;
-    }) =>
-      ReactLib.createElement(
-        Native.Pressable,
-        {
-          accessibilityLabel: label,
-          accessibilityRole: "button",
-          accessibilityState: { busy, disabled: busy || disabled },
-          disabled: busy || disabled,
-          onPress,
-        },
-        ReactLib.createElement(Native.Text, null, label),
-      ),
-    AndroidStatusBarScrim: () => null,
-    InfoRow: ({ label, value }: { label: string; value: string }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        ReactLib.createElement(Native.Text, null, label),
-        ReactLib.createElement(Native.Text, null, value),
-      ),
-    Section: ({
-      title,
-      footer,
-      children,
-    }: {
-      title?: string;
-      footer?: string;
-      children: unknown;
-    }) =>
-      ReactLib.createElement(
-        Native.View,
-        null,
-        title ? ReactLib.createElement(Native.Text, null, title) : null,
-        children,
-        footer ? ReactLib.createElement(Native.Text, null, footer) : null,
-      ),
-    Separator: () => ReactLib.createElement(Native.View),
-    StatusPill: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.Text, null, children),
-  };
-});
+jest.mock("@/components/native-ui", () => require("./native-ui-mocks").nativeUi);
 jest.mock("@/components/RequestFeedback", () => {
   const ReactLib = require("react");
   const Native = require("react-native");
@@ -269,6 +213,7 @@ jest.mock("@/lib/i18n", () => {
       accountNoneDeclared: "None declared",
       accountNotAccredited: "Not accredited",
       accountNotSet: "Not set",
+      accountMyApplications: "My applications",
       accountPrivacyPolicy: "Privacy policy",
       accountRemovalLoadError: "Couldn't load the account-deletion options.",
       accountRemovalPinExpired: "This security code expired.",
@@ -357,7 +302,6 @@ import { SideRegionProvider } from "@/lib/side-region";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
-/** Lays the page out: a 600 pt viewport, long content, and the Notifications row at y 900. */
 async function layOutAccount(rowY = 900) {
   await act(async () => {
     fireEvent(screen.getByTestId("account-scroll"), "layout", {
@@ -372,7 +316,6 @@ async function layOutAccount(rowY = 900) {
   });
 }
 
-/** Where the highlight leaves the row: a third of the way down the viewport. */
 function highlightTarget(rowY = 900) {
   const { paddingTop } = StyleSheet.flatten(
     screen.getByTestId("account-scroll-content").props.style,
@@ -723,6 +666,17 @@ describe("account removal UI flow", () => {
     expect(screen.getByText("Staff")).toBeTruthy();
     await user.press(screen.getByRole("button", { name: "Statistics" }));
     expect(mockPush).toHaveBeenCalledWith("/others/statistics");
+  });
+
+  it("opens the user's applications on the website (H12)", async () => {
+    const user = userEvent.setup();
+    const open = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
+    await renderMobile(<AccountScreen />);
+
+    await user.press(screen.getByRole("link", { name: "My applications" }));
+
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/\/my-applications$/));
+    open.mockRestore();
   });
 
   it("offers a local route back to sign in when sign-out fails", async () => {

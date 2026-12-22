@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, shellUser, test } from "./fixtures";
 
-// H12/H36: the design system shows each v2 template (docs/ui-standard.md §1) with synthetic data.
+// H12/H36, docs/ui-standard.md §1
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/me", (route) =>
@@ -14,6 +14,13 @@ test.beforeEach(async ({ page }) => {
 });
 
 const views = (page: Page) => page.getByRole("navigation", { name: "Design system" });
+
+/** Below lg the entries fold behind "Browse" and close on every pick. */
+async function browse(page: Page) {
+  const toggle = page.getByRole("button", { name: "Browse" });
+  if ((await toggle.isVisible()) && (await toggle.getAttribute("aria-expanded")) !== "true")
+    await toggle.click();
+}
 
 test("every template view is a link and none overflows the viewport", async ({ page }) => {
   for (const name of [
@@ -28,7 +35,9 @@ test("every template view is a link and none overflows the viewport", async ({ p
     "Modal",
     "Toast",
   ]) {
+    await browse(page);
     await views(page).getByRole("link", { name, exact: true }).click();
+    await browse(page);
     await expect(views(page).getByRole("link", { name, exact: true })).toHaveAttribute(
       "aria-current",
       "page",
@@ -41,9 +50,12 @@ test("every template view is a link and none overflows the viewport", async ({ p
 
 test("the sidebar filters entries and the open page lists its sections", async ({ page }) => {
   await page.goto("/design-system?view=button");
-  await expect(
-    page.getByRole("navigation", { name: "On this page" }).getByRole("link"),
-  ).not.toHaveCount(0);
+  // The section list only exists from xl.
+  if ((page.viewportSize()?.width ?? 0) >= 1280)
+    await expect(
+      page.getByRole("navigation", { name: "On this page" }).getByRole("link"),
+    ).not.toHaveCount(0);
+  await browse(page);
   await page.getByRole("searchbox", { name: "Search" }).fill("switch");
   await expect(views(page).getByRole("link")).toHaveText(["Switch"]);
 });

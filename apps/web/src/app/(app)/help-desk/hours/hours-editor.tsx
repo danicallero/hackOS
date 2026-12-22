@@ -10,24 +10,20 @@ import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { SwitchRow } from "@/components/common/form-rows";
+import { AvailabilityTimeline } from "@/components/help-desk/availability-timeline";
+import { IntervalDialog } from "@/components/help-desk/interval-dialog";
+import { daysFrom, eventDay, intervalFrom, mergeInterval } from "@/components/help-desk/schedule";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { AvailabilityTimeline } from "../availability-timeline";
-import { IntervalDialog } from "../interval-dialog";
-import { daysFrom, eventDay, intervalFrom, mergeInterval } from "../schedule";
 
 const overlaps = (a: AvailabilityInterval, b: AvailabilityInterval) =>
   Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(b.startsAt) < Date.parse(a.endsAt);
 
-/**
- * H64: the windows in which new help requests are accepted. No windows means
- * always open. Each change saves the complete replacement immediately, like
- * planned availability (H62), so there is no draft to lose.
- */
+/** H64, H62: no windows means always open. */
 export function HoursEditor({
   schedule,
   onSaved,
@@ -79,8 +75,8 @@ export function HoursEditor({
       })
     : null;
   return (
-    <div className="space-y-6">
-      {/* A single setting: it applies at once (docs/ui-standard.md §4). */}
+    <div className="space-y-(--page-section-gap)">
+      {/* Applies at once (docs/ui-standard.md §4). */}
       <div>
         <SwitchRow
           id="helpdesk-event-access-only"
@@ -90,7 +86,7 @@ export function HoursEditor({
           onCheckedChange={(only) => void replace(schedule.windows, only)}
         />
       </div>
-      <div className="space-y-3 border-t pt-6">
+      <div className="space-y-3 border-t pt-(--page-section-gap)">
         <div className="flex min-h-control items-center justify-between gap-3">
           <p className="text-sm">
             <span className="block font-medium">{status}</span>
@@ -218,11 +214,7 @@ function WindowDialog({
   );
 }
 
-/**
- * The prefill of a new window: the hacking window when nothing is set, else the
- * stretch after the last window (until the hacking window's end when that is
- * later, else eight hours), so it never opens already overlapping.
- */
+/** Never opens overlapping an existing window. */
 function nextFreeWindow(schedule: {
   windows: AvailabilityInterval[];
   suggestedInterval: AvailabilityInterval | null;

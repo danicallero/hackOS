@@ -16,7 +16,7 @@ type JudgingAction =
   | "cancel"
   | "disqualify";
 
-/** Mirrors the API state machine; this module only drives affordance visibility. */
+/** Mirrors the API state machine; only drives what is offered. */
 export const LEGAL_ACTIONS: Record<string, readonly JudgingAction[]> = {
   waiting: ["skip", "move-top", "cancel", "disqualify"],
   called: [
@@ -41,12 +41,8 @@ export function canTransition(status: QueueStatus | string, action: JudgingActio
 }
 
 /**
- * How long a team may sit in `called` before the operator is warned (H34/#203).
- *
- * The operator-configured value (`queue_settings.called_too_long_threshold_minutes`,
- * served on `GET /api/queue/rooms/:id/pace`) wins. The `max(10, 2x desired)`
- * expression is only the fallback for a room view that carries no setting —
- * it used to be the whole rule, before the setting existed.
+ * H34/#203: `queue_settings.called_too_long_threshold_minutes` wins; the
+ * `max(10, 2x desired)` fallback covers a room view without it.
  */
 export function calledTooLongThresholdMinutes(
   desiredMinutesPerTeam: number | null,
@@ -72,9 +68,8 @@ export function hasWaitedTooLong(
 type CollaborationState = "saving" | "saved" | "offline" | "conflict" | "unsaved";
 
 /**
- * Judge access is association-based (`enterprise_judges`), not capability-based
- * (H40): a judge added by a sponsor rep can hold zero capabilities and still
- * needs the panel, matching the API's `requireRoomJudgeOrCapability` fallback.
+ * H40: judge access comes from `enterprise_judges`, so a judge may hold no
+ * capabilities; matches the API's `requireRoomJudgeOrCapability`.
  */
 export function workspaceAccess({
   operate,
@@ -88,7 +83,7 @@ export function workspaceAccess({
   judge: boolean;
   admin: boolean;
   exportData: boolean;
-  /** sponsors:manage or challenges:manage, which list every challenge with queue:admin. */
+  /** These list every challenge with queue:admin. */
   manageChallenges?: boolean;
   isEnterpriseJudge?: boolean;
 }) {
@@ -101,7 +96,7 @@ export function workspaceAccess({
     // Mirrors the pause/resume route guard (H35, #1675).
     canPause: operate || canJudge || admin,
     canExport: exportData,
-    // Mirrors GET /api/challenges: a judge with neither gets a 403 there (H44).
+    // Mirrors GET /api/challenges: others get a 403 (H44).
     canListChallenges: admin || manageChallenges || isEnterpriseJudge,
   };
 }
@@ -124,27 +119,20 @@ export function collaborationState({
   return "saved";
 }
 
-// ── presentation timer (H39) ────────────────────────────────────────────────
+// H39.
 
 type TimerTone = "default" | "warning" | "danger";
 
 interface PresentationTimerState {
   elapsedSeconds: number;
-  /** Null when the presentation has no capped total to count against. */
   totalSeconds: number | null;
-  /** Negative once over time; null without a total. */
+  /** Negative once over time. */
   remainingSeconds: number | null;
-  /** 0-100, clamped. 0 without a usable total. */
   progressValue: number;
   tone: TimerTone;
 }
 
-/**
- * The stopwatch is not a countdown: elapsed always counts up from 0 and never
- * resets or jumps. Only the tone changes as it crosses thresholds — amber for
- * the last stretch (the greater of 60s and 10% of the total, so short slots
- * still get a usable warning), red once over.
- */
+/** Elapsed only counts up; only the tone changes. */
 export function presentationTimerState(
   startedAt: string | null,
   totalMinutes: number | null,
@@ -178,7 +166,7 @@ export function presentationTimerState(
   };
 }
 
-/** #927: setup keeps counting in_room, then freezes at the original start. */
+/** #927: freezes at the original start. */
 export function preparationElapsedSeconds(
   enteredAt: string | null,
   startedAt: string | null,

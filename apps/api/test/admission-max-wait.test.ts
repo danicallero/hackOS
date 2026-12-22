@@ -4,10 +4,7 @@ import { config } from "../src/config.js";
 import { POOL_CONNECT_TIMEOUT_MESSAGE } from "../src/db/pool.js";
 import { useTestApp } from "./helpers.js";
 
-// #1367: a request that waits too long for admission is answered 503 with a
-// retry hint instead of being held until the client gives up. Two slots,
-// one reserved for P0/P1, leave a single best-effort slot. Set before the
-// app (and its gate) is built.
+// #1367: two slots, one reserved for P0/P1; set before the app and its gate are built.
 config.REQUEST_ADMISSION_MAX_WAIT_MS = 150;
 config.requestAdmissionMaxConcurrent = 2;
 

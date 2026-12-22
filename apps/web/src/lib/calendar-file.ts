@@ -1,4 +1,6 @@
-/** H45: an activity as an iCalendar file, for "add to calendar". */
+import { plainText } from "@hackos/shared/markdown-edit";
+
+/** H45. */
 export function calendarFile(event: {
   id: number;
   title: string;
@@ -24,7 +26,7 @@ export function calendarFile(event: {
     `DTEND:${stamp(event.endsAt)}`,
     `SUMMARY:${text(event.title)}`,
     ...(event.location ? [`LOCATION:${text(event.location)}`] : []),
-    ...(event.description ? [`DESCRIPTION:${text(event.description)}`] : []),
+    ...(event.description ? [`DESCRIPTION:${text(plainText(event.description))}`] : []),
     "END:VEVENT",
     "END:VCALENDAR",
     "",

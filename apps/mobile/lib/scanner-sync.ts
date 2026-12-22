@@ -6,8 +6,8 @@ import { authClient } from "./auth-client";
 import { createIdempotencyKey } from "./idempotency-key";
 import {
   acknowledgeScan,
+  amendRejectedScan,
   applyScannerSnapshot,
-  correctScanTimestamp,
   deleteScan,
   enqueueLocalScan,
   failScan,
@@ -31,9 +31,8 @@ interface SyncState {
   sessionCookie: string;
 }
 
-// The roster is disposable cache data. A native SQLite problem must not hold
-// the online directory hostage, so only wait briefly for the best-effort
-// write. The write keeps its error handler attached and may finish later.
+// A native SQLite problem must not hold the online directory hostage. The write keeps its error
+// handler attached and may finish later.
 const LOCAL_CACHE_TIMEOUT_MS = 1_500;
 const activeLocalSnapshotWrites = new Map<number, Promise<void>>();
 
@@ -91,9 +90,7 @@ export async function submitScannerMutation(
 function startLocalSnapshotWrite(snapshot: ScannerSnapshot, ownerUserId: number): Promise<void> {
   const activeWrite = activeLocalSnapshotWrites.get(ownerUserId);
   if (activeWrite) return activeWrite;
-  // Promise.resolve also keeps this helper tolerant of a no-op web adapter or
-  // a test double that returns void; the native implementation is async.
-  const write = Promise.resolve(applyScannerSnapshot(snapshot, ownerUserId));
+  const write = applyScannerSnapshot(snapshot, ownerUserId);
   const tracked = write.finally(() => {
     if (activeLocalSnapshotWrites.get(ownerUserId) === tracked) {
       activeLocalSnapshotWrites.delete(ownerUserId);
@@ -174,47 +171,95 @@ async function replay(scan: PendingScan, sessionCookie: string): Promise<void> {
   });
 }
 
+/** An API from before the reason existed refuses a repeat with a bare 409, the only one without a code. */
+function isRepeatRefusal(scan: PendingScan, error: unknown): boolean {
+  return (
+    apiErrorReason(error) === ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED ||
+    (scan.kind === "activity" &&
+      error instanceof ApiError &&
+      error.status === 409 &&
+      error.code === undefined)
+  );
+}
+
 /**
- * A scan rejected for having a "future" timestamp because the device clock
- * runs ahead of the server's would otherwise be stuck forever: the queue
- * only ever resubmits the same stored payload, so a plain retry reproduces
- * the identical rejection. Rather than discarding the originally logged
- * time, shift it by the measured clock skew and retry once — a scan that
- * still fails after that correction is a genuine business rejection (e.g. a
- * deliberately backdated entry) and is failed permanently as before.
+ * H25: while the person is still at the counter a repeat is the operator's decision. A scan already
+ * sent once, or older than one sync interval, was served without anyone to ask.
  */
-async function attemptClockSkewCorrection(
+const REPEAT_DECISION_WINDOW_MS = 15_000;
+
+function operatorCanStillDecide(scan: PendingScan): boolean {
+  return scan.attempts === 0 && Date.now() - Date.parse(scan.createdAt) < REPEAT_DECISION_WINDOW_MS;
+}
+
+/**
+ * What a rejected scan is resent with, or null when the rejection is final. A device clock ahead of
+ * the server's shifts the logged time by the measured skew instead of discarding it. Each amendment
+ * applies at most once per scan.
+ */
+function amendedScan(
   scan: PendingScan,
+  error: unknown,
+): Pick<PendingScan, "payload" | "clockCorrected"> | null {
+  const { payload, clockCorrected } = scan;
+  if (isRepeatRefusal(scan, error)) {
+    if (payload.kind !== "activity" || payload.takenOffline || operatorCanStillDecide(scan)) {
+      return null;
+    }
+    // allowRepeat is what an older API understands; takenOffline tells a current one nobody confirmed.
+    return { payload: { ...payload, allowRepeat: true, takenOffline: true }, clockCorrected };
+  }
+  if (apiErrorReason(error) !== ERROR_REASONS.SCAN_TIMESTAMP_IN_FUTURE) return null;
+  if (clockCorrected || !("scannedAt" in payload)) return null;
+  const skewMs = getClockSkewMs();
+  if (skewMs === null || Math.abs(skewMs) <= CLOCK_SKEW_TOLERANCE_MS) return null;
+  return {
+    payload: {
+      ...payload,
+      scannedAt: new Date(Date.parse(payload.scannedAt) + skewMs).toISOString(),
+    },
+    clockCorrected: true,
+  };
+}
+
+/** Sends one scan until the server's answer is final. False stops the queue: it must be retried later. */
+async function deliverScan(
+  queued: PendingScan,
   ownerUserId: number,
   sessionCookie: string,
-): Promise<"not_attempted" | "acknowledged" | "retryable" | "terminal"> {
-  if (scan.clockCorrected || !("scannedAt" in scan.payload)) return "not_attempted";
-  const skewMs = getClockSkewMs();
-  if (skewMs === null || Math.abs(skewMs) <= CLOCK_SKEW_TOLERANCE_MS) return "not_attempted";
-  const corrected = {
-    ...scan.payload,
-    scannedAt: new Date(Date.parse(scan.payload.scannedAt) + skewMs).toISOString(),
-  };
-  await correctScanTimestamp(scan.id, ownerUserId, corrected);
-  try {
-    await replay({ ...scan, payload: corrected }, sessionCookie);
-    await acknowledgeScan(scan.id, corrected, ownerUserId);
-    return "acknowledged";
-  } catch (error) {
-    // The corrected retry is a real replay attempt and must use the same
-    // terminal/retryable contract as the original attempt. Previously every
-    // corrected failure returned `true`, which silently left the scan pending
-    // on terminal errors and allowed transient failures to advance the queue.
-    if (classifyReplayFailure(error) === "retryable") {
-      await noteRetryableError(scan.id, scanFailureCode(error), ownerUserId);
-      return "retryable";
+): Promise<boolean> {
+  let scan = queued;
+  for (;;) {
+    try {
+      await replay(scan, sessionCookie);
+      await acknowledgeScan(scan.id, scan.payload, ownerUserId);
+      return true;
+    } catch (error) {
+      // Auth hiccups (expired session) and throttling are NOT verdicts on the
+      // scan: failing them permanently silently loses every queued meal,
+      // activity and presence log until someone finds the retry button. Only
+      // genuine business rejections (400/404/409…) are final.
+      if (classifyReplayFailure(error) === "retryable") {
+        await noteRetryableError(scan.id, scanFailureCode(error), ownerUserId);
+        return false;
+      }
+      // The participant or the badge is gone (H54): drop the encrypted payload
+      // instead of retaining it forever in a failed queue entry.
+      if (isStaleCredentialRejection(error)) {
+        await deleteScan(scan.id, ownerUserId);
+        return true;
+      }
+      const amended = amendedScan(scan, error);
+      if (!amended) {
+        const code = isRepeatRefusal(scan, error)
+          ? ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED
+          : scanFailureCode(error);
+        await failScan(scan.id, code, ownerUserId);
+        return true;
+      }
+      await amendRejectedScan(scan.id, ownerUserId, amended);
+      scan = { ...scan, ...amended, rejections: scan.rejections + 1 };
     }
-    if (isStaleCredentialRejection(error)) {
-      await deleteScan(scan.id, ownerUserId);
-      return "terminal";
-    }
-    await failScan(scan.id, scanFailureCode(error), ownerUserId);
-    return "terminal";
   }
 }
 
@@ -235,45 +280,7 @@ export async function replayPendingScans(
       continue;
     }
     await markScanAttempt(scan.id, ownerUserId);
-    try {
-      await replay(scan, sessionCookie);
-      await acknowledgeScan(scan.id, scan.payload, ownerUserId);
-    } catch (error) {
-      const failure = classifyReplayFailure(error);
-      // Auth hiccups (expired session) and throttling are NOT verdicts on the
-      // scan: failing them permanently silently loses every queued meal,
-      // activity and presence log until someone finds the retry button. Only
-      // genuine business rejections (400/404/409…) are final.
-      if (failure === "retryable") {
-        await noteRetryableError(scan.id, scanFailureCode(error), ownerUserId);
-        break;
-      }
-      // A 404 is terminal for a queued identity-bearing scan: the participant
-      // or operation was removed before this device came back online. A
-      // revoked/unknown badge is the explicit 409 variant of the same
-      // condition, including the tombstone response after anonymization.
-      // Delete the encrypted local payload instead of retaining it forever in
-      // a failed queue entry.
-      if (isStaleCredentialRejection(error)) {
-        await deleteScan(scan.id, ownerUserId);
-        continue;
-      }
-      if (
-        error instanceof ApiError &&
-        error.status === 400 &&
-        apiErrorReason(error) === ERROR_REASONS.SCAN_TIMESTAMP_IN_FUTURE
-      ) {
-        const correction = await attemptClockSkewCorrection(scan, ownerUserId, sessionCookie);
-        if (correction === "acknowledged" || correction === "terminal") continue;
-        if (correction === "retryable") break;
-      }
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        await failScan(scan.id, scanFailureCode(error), ownerUserId);
-        continue;
-      }
-      await noteRetryableError(scan.id, scanFailureCode(error), ownerUserId);
-      break;
-    }
+    if (!(await deliverScan(scan, ownerUserId, sessionCookie))) break;
   }
 }
 

@@ -1,25 +1,21 @@
 "use client";
 
+import { resolveMirroredText, resolveRoom } from "@hackos/shared/localized-text";
 import Link from "next/link";
-import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { listQueueGroups } from "@/lib/queue";
 import { queueReviewsApi, type ReviewRow } from "@/lib/queue-reviews";
 
-/**
- * The challenge record gathers its queue and its reviews (object-first IA,
- * H40, H46): the queue's own record and the global Reviews list stay one
- * click away.
- */
+/** H40, H46 */
 export function ChallengeQueueSection({ challengeId }: { challengeId: number }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const groups = useServerResource(["challenge", challengeId, "queue-groups"], () =>
     listQueueGroups(),
   );
@@ -29,8 +25,9 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
 
   if (groups.error) {
     return (
-      <ContextualError
-        message={apiErrorText(groups.error, t, t("couldNotLoadQueues"))}
+      <LoadFailure
+        title={t("couldNotLoadQueues")}
+        error={groups.error}
         onRetry={() => void groups.reload()}
       />
     );
@@ -44,7 +41,6 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
       />
     );
   }
-  // The tab already names the queue: no section heading repeats it.
   return (
     <RowList>
       {queues.map((queue) => (
@@ -52,7 +48,7 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
           key={queue.id}
           href={`/queue/queues/${queue.id}`}
           title={queue.displayName}
-          subtitle={queue.rooms.map((room) => room.name).join(", ") || null}
+          subtitle={queue.rooms.map((room) => resolveRoom(room, language).name).join(", ") || null}
           trailing={t("queueTeamsInQueue", { count: queue.teams })}
         />
       ))}
@@ -63,7 +59,7 @@ export function ChallengeQueueSection({ challengeId }: { challengeId: number }) 
 const PREVIEW_SIZE = 25;
 
 export function ChallengeReviewsSection({ challengeId }: { challengeId: number }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const list = useServerResource(["challenge", challengeId, "reviews"], (signal) =>
     queueReviewsApi.list(
       { challengeId: String(challengeId) },
@@ -73,7 +69,11 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
   );
   const columns: Column<ReviewRow>[] = [
     { id: "project", header: t("colProject"), cell: (row) => row.repoName },
-    { id: "room", header: t("colRoom"), cell: (row) => row.roomName },
+    {
+      id: "room",
+      header: t("colRoom"),
+      cell: (row) => resolveMirroredText(row.roomName, row.roomNameI18n, language),
+    },
     {
       id: "status",
       header: t("statusColumn"),
@@ -108,12 +108,13 @@ export function ChallengeReviewsSection({ challengeId }: { challengeId: number }
         error={
           list.error
             ? {
-                message: apiErrorText(list.error, t, t("couldNotLoadReviews")),
+                title: t("couldNotLoadReviews"),
+                cause: list.error,
                 onRetry: list.reload,
               }
             : undefined
         }
-        empty={{ title: t("noReviewsYet"), art: "list" }}
+        empty={{ title: t("noReviewsYet"), art: "star" }}
       />
     </PageSection>
   );

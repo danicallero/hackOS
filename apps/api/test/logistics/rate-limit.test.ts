@@ -1,34 +1,17 @@
 import "./env.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
+import { asUser, createUser, useTestApp } from "../helpers.js";
 
 /**
- * #538: operational rate limits on scanner mutations, keyed per authenticated
- * staff user (not IP — see docs/rate-limiting.md) and backed by Valkey so
- * they're shared across API replicas. The limiter runs as the FIRST
- * preHandler on every guarded route (before the capability check), so these
- * tests don't need real capabilities or valid fixtures — only that the
- * request is authenticated is required to key the bucket.
+ * #538: the limiter runs before the capability check, so authentication alone keys the bucket.
  */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 describe("#538 operational rate limits", () => {
@@ -61,7 +44,6 @@ describe("#538 operational rate limits", () => {
       });
       expect(res.statusCode).not.toBe(429);
     }
-    // staffA is now at its limit; a different staff user is untouched.
     const stillOk = await app.inject({
       method: "POST",
       url: "/api/presence/scan",
@@ -108,7 +90,7 @@ describe("#538 operational rate limits", () => {
   it("fails open when Valkey is unreachable, and counts the degraded-store metric", async () => {
     const staff = await createUser();
     const { valkey } = await import("../../src/lib/valkey.js");
-    const { register } = await import("../../src/lib/metrics.js");
+    const { register } = await import("../../src/runtime/metrics.js");
 
     const before = (
       await register.getSingleMetricAsString("hackos_rate_limit_store_errors_total")

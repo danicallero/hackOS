@@ -33,8 +33,8 @@ export function createPersistedPrefs<T extends object>({
       try {
         const stored = await SecureStore.getItemAsync(key);
         if (stored && !session) session = parse(JSON.parse(stored));
-      } catch {
-        // An unreadable saved choice falls back to the defaults.
+      } catch (error) {
+        console.warn("Could not read saved preferences", error);
       }
       for (const listener of listeners) listener();
     })();

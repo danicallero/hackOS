@@ -19,11 +19,8 @@ export const NATIVE_PANE_STACK = true;
 const Stack = createNativeStackNavigator();
 
 /**
- * H22-H26, H55: on iOS the pane is a real native navigation stack inside the pane's own view
- * (an independent tree, so the app's router is untouched). Its root draws the pane's title and
- * trailing items in a native bar; "people" is pushed over it with the native large title,
- * integrated search, back item and filter, exactly like the standalone People screen. The route's
- * own header is hidden by the host while this is active, so every bar button belongs to the pane.
+ * H22-H26, H55: an independent tree, so the app's router is untouched. The host hides the route's
+ * header so every bar button belongs to the pane.
  */
 export function PanePeopleStack(props: PanePeopleStackProps) {
   if (!props.enabled) return <>{props.children}</>;

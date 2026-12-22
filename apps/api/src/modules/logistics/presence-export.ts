@@ -2,16 +2,12 @@ import { pool } from "../../db/pool.js";
 import { recordsToCsv, toCsv } from "../../lib/csv.js";
 import { allHours, hoursWithBreakdown } from "./presence.js";
 
-/** H24/H54: reduced hours export — one row per participant, no breakdown. */
+/** H24/H54 */
 const REDUCED_HEADER = ["user_id", "name", "surname", "email", "dni", "hours"];
 
 /**
- * H24/H54: full hours export — one `summary` row per participant (mirrors
- * the reduced shape) followed by one `detail` row per presence window,
- * including ones that expired with no confirming signal (`expired=true`,
- * `time_aggregated=0`). Kept as a single flat table (rather than nested
- * sections) so it stays valid, tool-openable CSV; `row_type` and the blank
- * summary/detail-only columns tell the two kinds of row apart.
+ * H24/H54: one flat table so the CSV opens in any tool; `row_type` tells summary and window
+ * rows apart. Expired windows are included with zero time.
  */
 const FULL_HEADER = [
   "row_type",
@@ -51,7 +47,7 @@ export interface HoursExportOptions {
   actorId?: number;
 }
 
-/** Bulk hours CSV for the presence Hours tab (H24/H54). */
+/** H24/H54 */
 export async function exportHoursCsv(options: HoursExportOptions): Promise<string> {
   const { format, minHours, userIds, actorId } = options;
 

@@ -2,27 +2,33 @@ import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 
-/** A company's logo at the size of a row's picture; initials without one (H44). */
+/** H44 */
 export function CompanyMark({
   name,
   logoUrl,
   logoNegativeUrl,
   compact = false,
+  size = "default",
 }: {
   name: string;
   logoUrl: string | null | undefined;
   logoNegativeUrl?: string | null;
   compact?: boolean;
+  size?: "default" | "large";
 }) {
   const initialsMark = (
-    <span className="text-xs font-medium text-muted-foreground">{initials(name)}</span>
+    <span
+      className={cn("font-medium text-muted-foreground", size === "large" ? "text-2xl" : "text-xs")}
+    >
+      {initials(name)}
+    </span>
   );
   return (
     <span
       aria-hidden="true"
       className={cn(
         "flex shrink-0 items-center justify-center overflow-hidden rounded-surface bg-print p-1 dark:bg-card",
-        compact ? "size-7" : "size-10",
+        size === "large" ? "size-20 p-2 sm:size-24" : compact ? "size-7" : "size-10",
       )}
     >
       {logoUrl ? (

@@ -17,6 +17,7 @@ import { useOwnCompanies } from "@/hooks/use-own-company-id";
 import { useLocale } from "@/lib/i18n";
 import {
   isOwnCompanyMoved,
+  personalProjectsNavItem,
   projectsNavItem,
   visibleNavGroups,
   visibleSubDestinations,
@@ -37,9 +38,8 @@ import {
 } from "@/lib/shortcuts";
 
 /**
- * Title-first ranking (#1182): cmdk's default fuzzy match scatters letters
- * across the href and group labels, so "stats" matched unrelated pages and
- * outranked the real one. Keywords[0] is always the item title.
+ * #1182: cmdk's default fuzzy match scatters letters across href and group labels, so unrelated
+ * pages outrank the real one. Keywords[0] is always the item title.
  */
 export function rankDestination(_value: string, search: string, keywords: string[] = []): number {
   const query = normalizeSearchText(search);
@@ -52,10 +52,7 @@ export function rankDestination(_value: string, search: string, keywords: string
   return 0;
 }
 
-/**
- * Global keyboard shortcuts (#1182, docs/DESIGN.md §9) and the quick-search
- * palette over the caller's sidebar destinations. Mounted once by AppShell.
- */
+/** #1182, docs/design-web.md § Keyboard shortcuts. Mounted once by AppShell. */
 export function CommandPalette() {
   const open = useCommandPaletteOpen();
   const { t } = useLocale();
@@ -63,7 +60,7 @@ export function CommandPalette() {
   const pathname = usePathname();
   const isVisible = useNavVisibility();
   const ownCompanies = useOwnCompanies();
-  const { canAny } = useSessionContext();
+  const { canAny, isPureApplicant } = useSessionContext();
   const managesProjects = canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT);
 
   useEffect(() => {
@@ -109,7 +106,10 @@ export function CommandPalette() {
           visibleNavGroups(isVisible).map((group) => (
             <CommandGroup key={group.id} heading={t(group.label)}>
               {(group.id === "personal"
-                ? withOwnCompany(group.items, ownCompanies)
+                ? withOwnCompany(
+                    group.items.map((entry) => personalProjectsNavItem(entry, isPureApplicant)),
+                    ownCompanies,
+                  )
                 : group.items
                     .filter((entry) => !isOwnCompanyMoved(entry, ownCompanies))
                     .map((entry) => projectsNavItem(entry, managesProjects))
@@ -159,7 +159,7 @@ export function CommandPalette() {
         className="flex flex-wrap gap-x-4 gap-y-1 border-t px-3 py-2 text-xs text-muted-foreground"
       >
         {HINTED_SHORTCUTS.map((id) => (
-          <li key={id} className="flex items-center gap-1.5">
+          <li key={id} className="flex items-center gap-(--space-related)">
             <ShortcutKbd shortcut={id} />
             {t(SHORTCUTS[id].label)}
           </li>

@@ -4,16 +4,13 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
-import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import {
@@ -35,6 +32,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -44,12 +42,13 @@ import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { apiAssetUrl } from "@/lib/directory";
 import { LANGS, languageName, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { type AccreditationLookup, personName } from "@/lib/logistics";
-import { useCan } from "@/lib/session";
+import { useCan, useSessionContext } from "@/lib/session";
 import { showErrorToast } from "@/lib/toast";
 import type { UserCard, UserDetail } from "@/lib/types";
 import { useUrlTab } from "@/lib/url-tab";
 import { ApplicationTab } from "./application-tab";
 import { useBadgeActions, usePersonAccreditation } from "./badge-actions";
+import { CertificateEvidence, useCertificateEvidence } from "./certificate-evidence";
 import { useChangeEmail } from "./change-email";
 import { LogsTab } from "./logs-tab";
 import { MealPlanSection } from "./meal-plan-section";
@@ -70,18 +69,21 @@ const USER_TABS = [
   "activity",
 ] as const;
 
-/**
- * H7-H10, H22-H24: the one person record. People with only an accreditation
- * or presence capability get the same record reduced to what they may read.
- */
+/** H7-H10, H22-H24 */
 export default function UserProfilePage() {
   const { t } = useLocale();
   const userId = Number(useParams<{ id: string }>().id);
   const canRead = useCan(CAPABILITIES.USERS_READ);
   const canScanActivity = useCan(CAPABILITIES.ACTIVITY_SCAN);
+  const canCertificates = useCan(CAPABILITIES.PRESENCE_MANAGE);
   const accreditation = usePersonAccreditation(userId);
   if (canRead) return <FullRecord userId={userId} accreditation={accreditation} />;
-  if (accreditation.canAccredit || canScanActivity || accreditation.canReadPresence)
+  if (
+    accreditation.canAccredit ||
+    canScanActivity ||
+    accreditation.canReadPresence ||
+    canCertificates
+  )
     return (
       <DeskRecord
         userId={userId}
@@ -104,7 +106,7 @@ function PresenceState({ inside }: { inside: boolean | null }) {
   );
 }
 
-/** H22: what the desk checks before handing over a badge, as separate panel rows. */
+/** H22 */
 function accreditationProperties(card: AccreditationLookup | null, t: Translate) {
   return [
     <Property key="access" label={t("eventAccessProperty")}>
@@ -121,7 +123,7 @@ function accreditationProperties(card: AccreditationLookup | null, t: Translate)
   ];
 }
 
-/** The person's photo behind their record, else their mascot's color (H48). */
+/** H48 */
 function personBackdrop(userId: number, image: string | null | undefined) {
   const photo = image ? apiAssetUrl(image) : null;
   return {
@@ -130,20 +132,27 @@ function personBackdrop(userId: number, image: string | null | undefined) {
   };
 }
 
+/** #1083: the certificates view links here. */
 function AttendanceView({ userId, user }: { userId: number; user?: UserDetail }) {
   const { t } = useLocale();
+  const { canAny } = useSessionContext();
   const canCertificates = useCan(CAPABILITIES.PRESENCE_MANAGE);
+  const canReadPresence = canAny(CAPABILITIES.PRESENCE_SCAN, CAPABILITIES.LOGISTICS_STATS);
   return (
     <>
       {user && <QrTab user={user} />}
       {user?.isSponsorRep && <MealPlanSection userId={userId} />}
-      <PresenceSection userId={userId} />
+      {canCertificates && !canReadPresence ? (
+        <CertificateEvidence userId={userId} />
+      ) : (
+        <PresenceSection userId={userId} />
+      )}
       {user && (
         <PageSection prominent title={t("activityPasses")}>
           <PhysicalActivity userId={userId} embedded />
         </PageSection>
       )}
-      {user && canCertificates ? <CertificatesPanel staffUserId={userId} /> : null}
+      {canCertificates && <CertificatesPanel staffUserId={userId} />}
     </>
   );
 }
@@ -151,7 +160,7 @@ function AttendanceView({ userId, user }: { userId: number; user?: UserDetail })
 function FullRecord({ userId, accreditation }: { userId: number; accreditation: Accreditation }) {
   const { t, language } = useLocale();
   const canWrite = useCan(CAPABILITIES.USERS_WRITE);
-  const { tab, hrefFor } = useUrlTab({
+  const { tab, navItem } = useUrlTab({
     values: USER_TABS,
     defaultValue: "attendance",
     aliases: {
@@ -176,7 +185,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   );
   const { intolerances, error: dictionaryError, reload: reloadDictionary } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
-  // A toast, not a block above the header: the dictionary read settles after first paint (H72).
+  // A toast, not a block above the header, because this read settles after first paint (H72).
   useEffect(() => {
     if (!dictionaryError) return;
     showErrorToast(dictionaryError, t("couldNotLoadDictionary"), {
@@ -191,25 +200,14 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   if (validId && loading && !error) return <SkeletonRecord />;
 
   if (!validId || !user || (error && isNotFoundError(error))) {
-    if (validId && error && !isNotFoundError(error)) {
-      return (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadUserProfile"))}
-          onRetry={() => refetch()}
-        />
-      );
-    }
+    const failed = Boolean(validId && error && !isNotFoundError(error));
     return (
-      <PageLayout>
-        <BackLink href="/users" label={t("users")} />
-        <EmptyState
-          art="warning"
-          title={t("userNotFoundTitle")}
-          description={
-            error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")
-          }
-        />
-      </PageLayout>
+      <PageState
+        art={failed ? "warning" : "lost"}
+        title={failed ? t("couldNotLoadUserProfile") : t("userNotFoundTitle")}
+        description={error ? apiErrorText(error, t, t("profileNotLoaded")) : t("profileNotLoaded")}
+        onRetry={failed ? () => void refetch() : undefined}
+      />
     );
   }
 
@@ -230,7 +228,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             state={<PresenceState inside={accreditation.inside} />}
             facts={
               <KeyFacts>
-                <span key="email" className="flex items-center gap-1.5">
+                <span key="email" className="flex items-center gap-(--space-related)">
                   {user.email}
                   {!user.emailVerified && (
                     <StatusBadge tone="warning">{t("unverified")}</StatusBadge>
@@ -247,7 +245,10 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             primaryAction={
               badge.primary ??
               (accreditation.canAccredit && !card && !accreditation.card.error ? (
-                <Button disabled>{t("assignBadgeAction")}</Button>
+                <Button disabled>
+                  <IdentificationBadgeIcon aria-hidden="true" />
+                  {t("assignBadgeAction")}
+                </Button>
               ) : null)
             }
             menuItems={
@@ -268,16 +269,14 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       views={
         <UnderlineNav
           label={t("profileSections")}
-          items={(
-            [
-              ["attendance", t("attendanceTab")],
-              ["application", t("tabApplication")],
-              ["projects", t("projects")],
-              ["public-profile", t("publicProfileTitle")],
-              ["access", t("accessTab")],
-              ["activity", t("tabLogs")],
-            ] as const
-          ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+          items={[
+            navItem("attendance", t("attendanceTab")),
+            navItem("application", t("tabApplication")),
+            navItem("projects", t("projects")),
+            navItem("public-profile", t("publicProfileTitle")),
+            navItem("access", t("accessTab")),
+            navItem("activity", t("tabLogs")),
+          ]}
         />
       }
       aside={
@@ -319,8 +318,10 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
           <div className="col-span-full border-t my-2" />
-          {accreditation.canAccredit && accreditationProperties(card, t)}
-          <div className="col-span-full border-t my-2" />
+          {accreditation.canAccredit && [
+            ...accreditationProperties(card, t),
+            <div key="divider" className="col-span-full border-t my-2" />,
+          ]}
           <MultiSelectProperty
             label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}
@@ -335,6 +336,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             label={t("dietaryNotesLabel")}
             value={user.foodIntoleranceNotes}
             maxLength={2000}
+            multiline
             disabled={!canWrite}
             onSave={(foodIntoleranceNotes) => patch({ foodIntoleranceNotes })}
           />
@@ -359,11 +361,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
   );
 }
 
-/**
- * H8, H22-H25: the record as a desk reads it. Scanning volunteers get the
- * desk card (name, photo, badge, role); the accreditation desk adds what it
- * checks before handing over a badge and the badge actions.
- */
+/** H8, H22-H25 */
 function DeskRecord({
   userId,
   accreditation,
@@ -375,6 +373,12 @@ function DeskRecord({
 }) {
   const { t } = useLocale();
   const { card: lookup, timeline } = accreditation;
+  const canCertificates = useCan(CAPABILITIES.PRESENCE_MANAGE);
+  const readsAttendance = accreditation.canReadPresence || canCertificates;
+  const evidence = useCertificateEvidence(
+    userId,
+    canCertificates && !accreditation.canReadPresence,
+  );
   const desk = useServerResource(
     ["users", "card", userId],
     (signal) => api.get<UserCard>(`/api/users/${userId}/card`, { signal }),
@@ -388,7 +392,7 @@ function DeskRecord({
   const lookupError = lookup.error;
   const reloadDesk = desk.reload;
   const reloadLookup = lookup.reload;
-  // Toasts, not blocks above the record: both reads settle after first paint (H72).
+  // Toasts, not blocks above the record, because these reads settle after first paint (H72).
   useEffect(() => {
     if (!deskError) return;
     showErrorToast(deskError, t("couldNotLoadUserProfile"), {
@@ -401,12 +405,13 @@ function DeskRecord({
       action: { label: t("retry"), onClick: reloadLookup },
     });
   }, [lookupError, reloadLookup, t]);
-  const person = desk.data ?? lookup.data ?? timeline.data?.person;
+  const person = desk.data ?? lookup.data ?? timeline.data?.person ?? evidence.data?.person;
   const name = person ? personName({ ...person, userId }) : t("userNumberFallback", { id: userId });
 
   if (desk.error && isNotFoundError(desk.error))
     return (
       <PageState
+        art="lost"
         title={t("userNotFoundTitle")}
         description={t("profileNotLoaded")}
         back={{ href: "/users", label: t("peopleTab") }}
@@ -489,10 +494,9 @@ function DeskRecord({
           }
         />
       }
-      // Without presence there is nothing else to read, so the properties take the main column.
-      aside={accreditation.canReadPresence ? properties : undefined}
+      aside={readsAttendance ? properties : undefined}
     >
-      {accreditation.canReadPresence ? <AttendanceView userId={userId} /> : properties}
+      {readsAttendance ? <AttendanceView userId={userId} /> : properties}
       {badge.dialogs}
     </RecordLayout>
   );

@@ -7,7 +7,7 @@ import { type DietaryDraft, setNoRestrictions, toggleIntolerance } from "@/lib/p
 import type { Intolerance } from "@/lib/use-food-intolerances";
 import { type } from "@/theme";
 
-/** H7: the dietary answer editor shared by the profile-tasks sheet and the onboarding journey. */
+/** H7. */
 export function DietaryFields({
   dietary,
   setDietary,

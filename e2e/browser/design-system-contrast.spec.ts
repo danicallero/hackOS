@@ -1,9 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
-import { DESIGN_SYSTEM_ENTRIES } from "../../apps/web/src/app/(public)/design-system/registry";
+import { DESIGN_SYSTEM_ENTRIES } from "../../apps/web/src/lib/design-system-registry";
 import { expect, shellUser, test } from "./fixtures";
 
-// H72, H55: every design-system view keeps text contrast in both themes, so a token or a
-// component fixed for one theme cannot silently break the other.
+// H72, H55
 for (const theme of ["light", "dark"] as const) {
   test.describe(`design-system contrast, ${theme}`, () => {
     test.beforeEach(async ({ page }) => {

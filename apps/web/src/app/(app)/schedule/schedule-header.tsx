@@ -3,23 +3,23 @@
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { ClaimLimitDialog } from "./claim-limit-dialog";
+import { ClaimLimitPanel } from "./claim-limit-panel";
 import { ScheduleExportDialog } from "./schedule-export-dialog";
 import type { TableConfig } from "./schedule-table-config";
 
-/** Title and page actions on one row, so the programme starts higher (H59, H70). */
+/** H59, H70 */
 export function ScheduleHeader({
   canEdit,
   onCreate,
@@ -30,12 +30,10 @@ export function ScheduleHeader({
   nav: React.ReactNode;
   canEdit: boolean;
   onCreate: () => void;
-  /** The rows currently shown, which is what the export holds. */
   items: PublicScheduleItem[];
   config: TableConfig;
 }) {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
   const [dialog, setDialog] = useState<"claimLimit" | "export" | null>(null);
   const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
@@ -59,10 +57,10 @@ export function ScheduleHeader({
     </DropdownMenu>
   );
   const create = canEdit && (
-    <IconButton size={isMobile ? "icon" : "default"} label={t("newItem")} onClick={onCreate}>
-      <PlusIcon aria-hidden="true" className="size-4" />
-      {!isMobile && t("newItem")}
-    </IconButton>
+    <Button onClick={onCreate}>
+      <PlusIcon aria-hidden="true" />
+      {t("newItem")}
+    </Button>
   );
 
   return (
@@ -70,17 +68,11 @@ export function ScheduleHeader({
       <PageHeader
         title={t("workspaceProgramme")}
         nav={nav}
-        mobileAction={
-          <div className="flex gap-2">
-            {create}
-            {overflow}
-          </div>
-        }
-        primaryAction={!isMobile && create}
-        secondaryActions={!isMobile && overflow}
+        primaryAction={create}
+        secondaryActions={overflow}
       />
       {displayedDialog === "claimLimit" && (
-        <ClaimLimitDialog key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
+        <ClaimLimitPanel key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
       )}
       {displayedDialog === "export" && (
         <ScheduleExportDialog

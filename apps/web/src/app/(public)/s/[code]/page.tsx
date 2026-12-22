@@ -1,9 +1,6 @@
 "use client";
 
-// Company tag link fallback (#935): `https://<web host>/s/<code>` is what NFC
-// tags and printed QR codes carry. Phones with the app open it there; any
-// other browser lands here. Signed in, the tag is collected through the same
-// diary scan as the app; signed out, the page offers sign-in and returns here.
+// #935: NFC tags and printed QR codes carry this URL; phones without the app land here.
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -43,7 +40,6 @@ export default function CompanyTagPage() {
         invalidateDiary();
         if (started.current !== code) return;
         setState({ status: "collected", result });
-        // A scanned stand opens the company's own page; it already says who they are.
         if (result.kind !== "person" && result.sponsor) {
           router.replace(`/companies/${result.sponsor.enterpriseId}`);
         }

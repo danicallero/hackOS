@@ -92,7 +92,7 @@ function Note({ text }: { text: MessageKey }) {
   return <Text style={[type.footnote, { color: colors.onBackdropSecondary }]}>{t(text)}</Text>;
 }
 
-/** #935: what Contacts is for: meeting people, reading what they share and collecting companies. */
+/** #935. */
 export function ContactsTutorial({
   visible,
   onDismiss,

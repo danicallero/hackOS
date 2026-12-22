@@ -1,9 +1,8 @@
-/** Path component of a request URL (no query string). */
 export function pathOf(url: string): string {
   return url.split("?", 1)[0] ?? url;
 }
 
-/** Infrastructure probe endpoints that bypass admission, maintenance and version gates. */
+/** Probes bypass admission, maintenance and version gates. */
 export const PROBE_PATHS = ["/healthz", "/readyz", "/metrics"] as const;
 
 export function isProbePath(path: string): boolean {

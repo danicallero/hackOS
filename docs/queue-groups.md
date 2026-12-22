@@ -24,7 +24,11 @@ from which queue it serves.
 > enterprise may hold more rooms than it currently needs.
 
 The Rooms admin page uses the room name and optional location as its human-facing
-fields. The numeric room id is only the stable internal identifier; rooms do not
+fields, both written per language (`name_i18n`, `location_i18n`; H29, H50). Every
+read sends the plain text plus its translations and each surface shows its own
+language with `resolveRoom`; "you're up" notifications name the room in each
+recipient's language. The rules are in
+[translations.md § Places](./translations.md#places). The numeric room id is only the stable internal identifier; rooms do not
 carry a separate public slug. The enterprise column is a searchable dropdown:
 selecting an enterprise immediately saves the pool assignment, and selecting
 "No enterprise assigned" removes it without opening the room editor.
@@ -65,13 +69,17 @@ room_enterprises >── rooms ──< room_queue_groups >── queue_groups
 ```
 
 - **`queue_groups`** — `enterprise_id`, `display_name`, `created_by`,
-  timestamps (with the standard `set_updated_at` trigger).
+  optional `max_in_waiting_area`, timestamps (with the standard
+  `set_updated_at` trigger). A shared queue override applies to each serving
+  room; `NULL` keeps each room's own limit.
 - **`queue_group_challenges`** — `(queue_group_id, challenge_id)`, primary key
   on the pair, **`UNIQUE` on `challenge_id` alone**. That unique is the hard
   invariant: a challenge belongs to at most one group, ever — either its own
   1:1 group or a shared one, never both. `ON DELETE CASCADE` on both FKs, so
   deleting a group releases its challenges and deleting a challenge leaves no
-  orphan membership.
+  orphan membership. `queue_group_challenges_drop_empty_group` then deletes
+  the group once its last membership is gone, so deleting a challenge also
+  removes the queue only it fed.
 - **`room_enterprises`** — `room_id` (PK), `enterprise_id`,
   `assigned_at`, `assigned_by`. A room belongs to at most one enterprise at a
   time. This is the room-pool/ownership fact, set from the Rooms admin page
@@ -304,7 +312,8 @@ punctuation normalization, or (for a question with no label) when their keys
 match. Keys are preserved wherever possible, since `attempt_review.scores` is
 keyed by them; only a key claimed by two genuinely different questions is
 renamed (`nota` → `nota-2`). Nothing semantic is attempted — the admin's
-review step is what catches near-misses, and the merge is refused after
+review of the merged form, shown in the same side panel as the challenge
+choice, is what catches near-misses, and the merge is refused after
 the first evaluation is submitted precisely so no existing answer can be
 orphaned by a rename.
 
