@@ -78,6 +78,8 @@ async function run(args: string[], signal: AbortSignal): Promise<void> {
     env: {
       ...process.env,
       HYPERFRAMES_NO_TELEMETRY: "1",
+      // Otherwise every still leaves a detached process of about 100 MB waiting for the next one.
+      HYPERFRAMES_NO_WARM_CHECK: "1",
     },
     stdio: ["ignore", process.stderr, process.stderr],
     signal,
