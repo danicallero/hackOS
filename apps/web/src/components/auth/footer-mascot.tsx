@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { BRAND_ARTWORK } from "@/lib/brand-artwork";
 
-/** The deployment's mascot standing on the footer's top line; not on small screens. */
 export function FooterMascot() {
   if (!BRAND_ARTWORK) return null;
   return (

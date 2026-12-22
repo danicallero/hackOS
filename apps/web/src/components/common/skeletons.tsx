@@ -15,18 +15,13 @@ import { Surface } from "@/components/ui/surface";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-// Loading placeholders (docs/DESIGN.md §4b "Stable page height"). Every box takes its height from
-// the constant the real component uses, so a placeholder cannot drift from the layout it stands
-// for; the bar inside a box is decorative.
+// docs/design-web.md § "Stable page height": every box takes its height from the constant the real
+// component uses, so placeholders cannot drift.
 
 const keys = (prefix: string, count: number) =>
   Array.from({ length: count }, (_, index) => `${prefix}-${index}`);
 
-/**
- * The one owner of a placeholder's announcement and delay: a polite busy
- * region, one spoken "loading", and a fade-in after 300 ms so a fast load
- * never flashes. Opacity keeps the layout, so the delay costs no height.
- */
+/** The 300ms fade-in keeps fast loads from flashing; opacity keeps the layout. */
 export function SkeletonRegion({
   delayed = true,
   className,
@@ -47,14 +42,13 @@ export function SkeletonRegion({
   );
 }
 
-/** A section title line, as `PageSection` draws it (`title={false}` for a section with none). */
+/** `title={false}` for a section with none. */
 export function SkeletonSection({
   title = true,
   prominent = false,
   children,
 }: {
   title?: boolean;
-  /** The ruled heading of `PageSection prominent`. */
   prominent?: boolean;
   children?: React.ReactNode;
 }) {
@@ -77,11 +71,6 @@ export function SkeletonSection({
   );
 }
 
-/**
- * Rows as `PageRow` lays them out; `meta` adds the line under the title,
- * `trailing` the button a row ends with, `framed` the hairlines above and
- * below that a standalone list draws.
- */
 export function SkeletonRows({
   rows = 3,
   meta = false,
@@ -113,7 +102,7 @@ export function SkeletonRows({
               className={cn("shrink-0", leading === "avatar" ? "size-8 rounded-full" : "size-5")}
             />
           )}
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 space-y-(--space-related)">
             <Skeleton className="h-4 w-1/2" />
             {meta && <Skeleton className="h-3 w-3/4" />}
           </div>
@@ -124,7 +113,6 @@ export function SkeletonRows({
   );
 }
 
-/** Label and value pairs on `PropertyList`'s grid. */
 export function SkeletonProperties({ rows = 5 }: { rows?: number }) {
   return (
     <div className="grid grid-cols-[fit-content(160px)_minmax(0,1fr)] gap-x-4">
@@ -142,12 +130,11 @@ export function SkeletonProperties({ rows = 5 }: { rows?: number }) {
   );
 }
 
-/** A label above a control, as the settings forms stack them. */
 export function SkeletonForm({ fields = 3 }: { fields?: number }) {
   return (
     <div className="space-y-4">
       {keys("field", fields).map((key) => (
-        <div key={key} className="space-y-1.5">
+        <div key={key} className="space-y-(--space-related)">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-control w-full" />
         </div>
@@ -156,7 +143,6 @@ export function SkeletonForm({ fields = 3 }: { fields?: number }) {
   );
 }
 
-/** A title row (and optionally the back link above it), as `PageHeader` reserves them. */
 export function SkeletonPageHeader({ context = false }: { context?: boolean }) {
   return (
     <div className="space-y-(--space-within-section)">
@@ -172,7 +158,6 @@ export function SkeletonPageHeader({ context = false }: { context?: boolean }) {
   );
 }
 
-/** A record page: header, then the main column beside the properties panel (`RecordLayout`). */
 export function SkeletonRecord({
   aside = true,
   sections = 2,
@@ -206,7 +191,6 @@ export function SkeletonRecord({
   );
 }
 
-/** The search field and filter buttons of `ListToolbar`, at the controls' height. */
 export function SkeletonToolbar({ filters = 1 }: { filters?: number }) {
   return (
     <div className="@container">
@@ -221,9 +205,8 @@ export function SkeletonToolbar({ filters = 1 }: { filters?: number }) {
 }
 
 /**
- * A whole page whose title is not known yet (a route fallback, a redirect):
- * title row, optional toolbar and rows. Pages that know their title draw the
- * real `PageHeader` and put a `SkeletonRegion` under it instead.
+ * For when the title is unknown; pages that know it draw the real `PageHeader` with a
+ * `SkeletonRegion`.
  */
 export function SkeletonPage({
   width = "content",
@@ -249,7 +232,6 @@ export function SkeletonPage({
   );
 }
 
-/** The dashboard figures of `KpiStrip`: label, value and context line per cell. */
 export function SkeletonKpiStrip({ items = 5 }: { items?: number }) {
   return (
     <div className={KPI_STRIP}>
@@ -269,10 +251,8 @@ export function SkeletonKpiStrip({ items = 5 }: { items?: number }) {
 }
 
 /**
- * A `ChartPanel` at its default size: the title row, then the plot area. A
- * grid item of its own, so it is hidden from assistive technology directly
- * and the strip beside it makes the one announcement; pass `loading-delayed`
- * to fade in with that region.
+ * Hidden from assistive technology so the strip beside it makes the one announcement; pass
+ * `loading-delayed` to fade in with it.
  */
 export function SkeletonChartPanel({ className }: { className?: string }) {
   return (
@@ -292,7 +272,6 @@ export function SkeletonChartPanel({ className }: { className?: string }) {
   );
 }
 
-/** A project card as the gallery draws it, in the gallery's grid. */
 export function SkeletonCardGrid({ cards = 6, className }: { cards?: number; className?: string }) {
   return (
     <div className={className}>
@@ -321,12 +300,11 @@ export function SkeletonCardGrid({ cards = 6, className }: { cards?: number; cla
   );
 }
 
-/** An avatar beside a short stack of lines: a person's or a company's identity header. */
 export function SkeletonIdentity({
   avatar = "size-16",
   lines = 3,
 }: {
-  /** The avatar's size classes: pass the real avatar's. */
+  /** Pass the real avatar's size classes. */
   avatar?: string;
   lines?: 2 | 3;
 }) {
@@ -342,7 +320,6 @@ export function SkeletonIdentity({
   );
 }
 
-/** A round mark with a caption under it, repeated in a grid by the caller. */
 export function SkeletonTile({ avatar }: { avatar: string }) {
   return (
     <div className="flex flex-col items-center gap-2">
@@ -352,7 +329,7 @@ export function SkeletonTile({ avatar }: { avatar: string }) {
   );
 }
 
-/** A table cell's content while its row loads; the cell keeps the real row height (`ROW_CELL`). */
+/** The cell keeps the real row height (`ROW_CELL`). */
 export function SkeletonCell({ meta = false }: { meta?: boolean }) {
   return (
     <>
@@ -362,7 +339,7 @@ export function SkeletonCell({ meta = false }: { meta?: boolean }) {
   );
 }
 
-/** A name that is still arriving, inside a line of text; a span, so it is valid inside a paragraph. */
+/** A span, so it is valid inside a paragraph. */
 export function SkeletonInline({ className }: { className?: string }) {
   return (
     <span

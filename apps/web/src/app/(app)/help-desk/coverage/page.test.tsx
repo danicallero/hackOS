@@ -24,9 +24,9 @@ vi.mock("@/lib/event-time", () => ({
   useEventTimeZone: () => "UTC",
   useEventZoneHint: () => null,
 }));
-vi.mock("@/components/common/section-navigation", () => ({ HelpDeskSectionHeader: () => null }));
-vi.mock("../schedule-view", () => ({ useDayLabel: () => () => "" }));
-vi.mock("../shared", () => ({
+vi.mock("@/app/(app)/help-desk/section-header", () => ({ HelpDeskSectionHeader: () => null }));
+vi.mock("@/components/help-desk/schedule-view", () => ({ useDayLabel: () => () => "" }));
+vi.mock("@/components/help-desk/shared", () => ({
   useHelpdesk: () => resource,
   HelpdeskError: ({ retry }: { retry?: () => void }) => (
     <p data-retry={retry ? "yes" : "no"}>load error</p>

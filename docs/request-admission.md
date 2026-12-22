@@ -63,7 +63,7 @@ or another application response after it receives a slot.
 The classifier is intentionally path-based and conservative. It is evaluated
 before route authorization, so adding a capability does not silently change a
 request's lane. The source of truth for the exact matcher is
-`apps/api/src/lib/request-lanes.ts`.
+`apps/api/src/runtime/request-lanes.ts`.
 
 ## Capacity, reservation, and shedding
 

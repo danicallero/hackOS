@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
-import { type TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { TextInput } from "react-native";
+import { AuthFormScreen } from "@/components/auth-form-screen";
 import {
   AuthAlert,
   AuthButton,
@@ -11,10 +11,9 @@ import {
   AuthLink,
   AuthScreen,
 } from "@/components/auth-ui";
-import { ErrorToast, type FormError } from "@/components/error-toast";
+import type { FormError } from "@/components/error-toast";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { space } from "@/theme";
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -31,7 +30,6 @@ export default function ResetPasswordScreen() {
   const [updated, setUpdated] = useState(false);
   const [error, setError] = useState<FormError | null>(null);
   const dismissError = useCallback(() => setError(null), []);
-  const safe = useSafeAreaInsets();
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
@@ -77,94 +75,85 @@ export default function ResetPasswordScreen() {
   }
 
   return (
-    <AuthScreen
-      backdrop
-      onSwipeBack={back}
-      toast={
-        error ? (
-          <ErrorToast error={error} onDismiss={dismissError} top={safe.top + space.sm} />
-        ) : null
-      }
+    <AuthFormScreen
+      title={t("setNewPassword")}
+      description={t("newPasswordDescription")}
+      error={error}
+      onDismissError={dismissError}
+      onBack={back}
     >
-      <AuthHeader
-        align="leading"
-        title={t("setNewPassword")}
-        description={t("newPasswordDescription")}
-      />
-      <View style={{ gap: 16 }}>
-        {invalidLink ? <AuthAlert message={t("resetTokenMissing")} /> : null}
-        {!invalidLink ? (
-          <>
-            <AuthFieldGroup>
-              <AuthField
-                key="password"
-                icon="lock"
-                inputRef={passwordRef}
-                label={t("newPassword")}
-                error={passwordError}
-                autoCapitalize="none"
-                autoComplete="new-password"
-                autoCorrect={false}
-                importantForAutofill="yes"
-                returnKeyType="next"
-                secureTextEntry
-                showPasswordLabel={t("showPassword")}
-                hidePasswordLabel={t("hidePassword")}
-                spellCheck={false}
-                textContentType="newPassword"
-                passwordRules="minlength: 8;"
-                onChangeText={(value) => {
-                  password.current = value;
-                  setPasswordError(null);
-                }}
-                onEndEditing={(event) => {
-                  password.current = event.nativeEvent.text;
-                }}
-                onSubmitEditing={() => confirmRef.current?.focus()}
-              />
-              <AuthField
-                key="confirm"
-                icon="lock"
-                inputRef={confirmRef}
-                label={t("confirmPassword")}
-                error={confirmError}
-                autoCapitalize="none"
-                autoComplete="new-password"
-                autoCorrect={false}
-                enablesReturnKeyAutomatically
-                importantForAutofill="yes"
-                returnKeyType="done"
-                secureTextEntry
-                showPasswordLabel={t("showPassword")}
-                hidePasswordLabel={t("hidePassword")}
-                spellCheck={false}
-                textContentType="newPassword"
-                passwordRules="minlength: 8;"
-                onChangeText={(value) => {
-                  confirm.current = value;
-                  setConfirmError(null);
-                }}
-                onEndEditing={(event) => {
-                  confirm.current = event.nativeEvent.text;
-                }}
-                onSubmitEditing={() => void onSubmit()}
-              />
-            </AuthFieldGroup>
-            <AuthButton
-              label={t("updatePassword")}
-              busy={submitting}
-              disabled={submitting}
-              onPress={() => void onSubmit()}
+      {invalidLink ? <AuthAlert message={t("resetTokenMissing")} /> : null}
+      {!invalidLink ? (
+        <>
+          <AuthFieldGroup>
+            <AuthField
+              key="password"
+              icon="lock"
+              inputRef={passwordRef}
+              label={t("newPassword")}
+              error={passwordError}
+              autoCapitalize="none"
+              autoComplete="new-password"
+              autoCorrect={false}
+              importantForAutofill="yes"
+              returnKeyType="next"
+              secureTextEntry
+              showPasswordLabel={t("showPassword")}
+              hidePasswordLabel={t("hidePassword")}
+              spellCheck={false}
+              textContentType="newPassword"
+              passwordRules="minlength: 8;"
+              onChangeText={(value) => {
+                password.current = value;
+                setPasswordError(null);
+              }}
+              onEndEditing={(event) => {
+                password.current = event.nativeEvent.text;
+              }}
+              onSubmitEditing={() => confirmRef.current?.focus()}
             />
-          </>
-        ) : (
+            <AuthField
+              key="confirm"
+              icon="lock"
+              inputRef={confirmRef}
+              label={t("confirmPassword")}
+              error={confirmError}
+              autoCapitalize="none"
+              autoComplete="new-password"
+              autoCorrect={false}
+              enablesReturnKeyAutomatically
+              importantForAutofill="yes"
+              returnKeyType="done"
+              secureTextEntry
+              showPasswordLabel={t("showPassword")}
+              hidePasswordLabel={t("hidePassword")}
+              spellCheck={false}
+              textContentType="newPassword"
+              passwordRules="minlength: 8;"
+              onChangeText={(value) => {
+                confirm.current = value;
+                setConfirmError(null);
+              }}
+              onEndEditing={(event) => {
+                confirm.current = event.nativeEvent.text;
+              }}
+              onSubmitEditing={() => void onSubmit()}
+            />
+          </AuthFieldGroup>
           <AuthButton
-            label={t("requestAnotherLink")}
-            onPress={() => router.replace("/(auth)/forgot-password")}
+            label={t("updatePassword")}
+            busy={submitting}
+            disabled={submitting}
+            onPress={() => void onSubmit()}
           />
-        )}
-        <AuthLink label={t("backToSignIn")} onPress={back} />
-      </View>
-    </AuthScreen>
+        </>
+      ) : (
+        <AuthButton
+          label={t("requestAnotherLink")}
+          onPress={() => router.replace("/(auth)/forgot-password")}
+        />
+      )}
+      <AuthLink label={t("backToSignIn")} onPress={back} />
+    </AuthFormScreen>
   );
 }

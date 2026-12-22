@@ -11,7 +11,6 @@ import { startNfcRead } from "@/lib/nfc-reader";
 import { type StandSummary, type StandTag, standLinkErrorKey } from "@/lib/stands";
 import { colors, radius, type } from "@/theme";
 
-/** The result line after a tap, for the company the tag was linked to. */
 export interface StandLinkOutcome {
   stand: Pick<StandSummary, "enterpriseId" | "name">;
   tone: "success" | "warning";
@@ -23,12 +22,7 @@ type LinkTarget = Pick<StandSummary, "enterpriseId" | "name">;
 
 const NFC_ERRORS = new Set(["scannerNfcUnavailable", "scannerNfcDisabled", "scannerNfcInvalidTag"]);
 
-/**
- * #935: links an NFC tag or wristband to a company by its serial number, the
- * same read-and-claim tap as accrediting a badge (`startNfcRead` with
- * `claimBadge`). Shared by the Company tags list and the company detail, so
- * both start reading on the first tap (R008).
- */
+/** #935, R008: the same read-and-claim tap as badge accreditation. */
 export function useStandTagLink(onLinked: (stand: LinkTarget, tag: StandTag) => void) {
   const { t } = useLocale();
   const [active, setActive] = useState<LinkTarget | null>(null);
@@ -168,7 +162,6 @@ export function StandNfcModal({
   );
 }
 
-/** The tinted result line after a link; `action` is e.g. the list's "Link another". */
 export function StandLinkResult({
   outcome,
   action,
@@ -214,7 +207,7 @@ export function StandLinkResult({
   );
 }
 
-/** A company's logo on white (logos are drawn for light backgrounds), or its initial. */
+/** Logos are drawn for light backgrounds. */
 export function StandLogo({ stand, size }: { stand: StandSummary; size: number }) {
   return (
     <View

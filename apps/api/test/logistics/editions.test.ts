@@ -1,16 +1,11 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
-import { scannerCredentialDigest } from "../../src/modules/logistics/credential-tombstones.js";
+import { scannerCredentialDigest } from "../../src/lib/credential-tombstones.js";
 import { asUser, createRole, createUser, grantAttendeeRole, useTestApp } from "../helpers.js";
 import { assignBadge, issueTicket } from "./fixtures.js";
 
-/**
- * Multi-edition logistics (H22, H23, H24, H48): tickets are per edition,
- * logs and schedule lists follow the viewed edition, a badge code has one
- * holder at a time and may be reassigned once its holder's edition is over,
- * and scanners of a closed edition answer edition_closed.
- */
+/** H22, H23, H24, H48 */
 
 const getApp = useTestApp();
 
@@ -28,7 +23,6 @@ async function createEdition(key: string, status: "active" | "closed" = "active"
   );
 }
 
-/** A user holding `capabilities` in the current edition and in each of `editions`. */
 async function staffIn(capabilities: string[], editions: string[] = []): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole(capabilities);
@@ -44,7 +38,6 @@ async function staffIn(capabilities: string[], editions: string[] = []): Promise
   return userId;
 }
 
-/** An attendee with the Participant role and a ticket in `eventKey`. */
 async function attendeeIn(eventKey: string, token: string): Promise<number> {
   const pool = await db();
   const userId = await createUser();
@@ -165,7 +158,7 @@ describe("logs per edition (H24)", () => {
     const pool = await db();
     const staff = await staffIn([CAPABILITIES.PRESENCE_SCAN], ["e2"]);
     const user = await createUser();
-    await assignBadge(user, "P-ED"); // current edition
+    await assignBadge(user, "P-ED");
     const app = await getApp();
     const res = await app.inject({
       method: "POST",
@@ -177,7 +170,6 @@ describe("logs per edition (H24)", () => {
     expect(
       (await pool.query(`SELECT event_key FROM time_logs WHERE user_id = $1`, [user])).rows,
     ).toEqual([{ event_key: "default" }]);
-    // The badge belongs to the default edition, so e2's scanner does not know it.
     const other = await app.inject({
       method: "POST",
       url: "/api/presence/scan",
@@ -210,7 +202,7 @@ describe("badge reassignment across editions (H22, H23, H53)", () => {
     const pool = await db();
     const staff = await staffIn([CAPABILITIES.ACCREDIT_SCAN], ["e2"]);
     const previous = await attendeeIn("e2", "t-prev");
-    // Assigned while viewing e2 (the trigger stamps e2), then e2 stops being current.
+    // Assigned while viewing e2, so the trigger stamps e2.
     expect((await checkInUser(staff, previous, "CODE-2", "e2")).statusCode).toBe(200);
     expect(
       (await pool.query(`SELECT badge_event_key FROM users WHERE id = $1`, [previous])).rows[0]
@@ -259,7 +251,6 @@ describe("badge reassignment across editions (H22, H23, H53)", () => {
         payload: { badgeId: "CODE-3" },
       });
     expect((await scan()).statusCode).toBe(200);
-    // Within e2 the tombstone still stands.
     expect((await scan("e2")).json().error.code).toBe("badge_revoked");
   });
 
@@ -380,14 +371,12 @@ describe("schedule companies and speakers' companies per edition (H48, H44)", ()
         payload: { title: "Talk", ...window, speakerUserIds: [speaker], enterpriseIds },
       });
 
-    // A company of another edition is an unknown company, and nothing is written.
     const foreign = await write(undefined, [previous]);
     expect(foreign.statusCode).toBe(400);
     expect((await pool.query(`SELECT 1 FROM schedule`)).rowCount).toBe(0);
 
     const own = await write(undefined, [current]);
     expect(own.statusCode).toBe(201);
-    // The speaker's companies are those of the item's edition only.
     expect(own.json().speakers[0].enterprises).toEqual([{ id: current, name: "Acme now" }]);
 
     const previousItem = await write("e2", [previous]);

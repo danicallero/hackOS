@@ -2,8 +2,8 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isImplausiblyFuture } from "../../lib/clock.js";
-import { AppError, ConflictError } from "../../lib/errors.js";
-import { scannerCredentialDigest } from "./credential-tombstones.js";
+import { scannerCredentialDigest } from "../../lib/credential-tombstones.js";
+import { AppError, ConflictError } from "../../runtime/errors.js";
 
 /**
  * H23/H54: an offline scan is evidence from the physical credential that was
@@ -25,23 +25,14 @@ export function assertBadgeScanTimestamp(
   }
 }
 
-/**
- * Resolve a scanned badge to its CURRENT owner (H23). Only `users.badge_id`
- * matches — a badge that was rotated away lives in `badge_id_history` and is
- * explicitly revoked; an unknown badge is unknown. Neither error names any
- * personal data (plan/07: rotated-away scan returns a bare "badge revoked").
- */
+/** H23/plan/07: neither the revoked nor the unknown error names personal data. */
 export async function resolveByBadge(
   db: Queryable,
   badgeId: string,
   options: { allowPendingExit?: boolean } = {},
 ): Promise<number> {
-  // Reject the permanent, unlinked retirement tombstone before resolving the
-  // current owner so a disconnected scanner cannot replay an old
-  // identity-bearing scan against the replacement participant (H54). The
-  // central table stores only a keyed digest. Ordinary physical badge reuse
-  // is governed by the server-side assignment timestamp fence; a credential
-  // retired with an account is never reused.
+  // H54: retired credentials are rejected before resolving an owner, so an offline scanner
+  // cannot replay an old identity's scan against the replacement participant.
   const tombstone = await db.query(
     `SELECT 1 FROM scanner_revoked_badges
       WHERE credential_digest = $1 AND event_key = current_edition()
@@ -87,11 +78,8 @@ export async function resolveByBadge(
 }
 
 /**
- * Set-based `resolveByBadge` (H23/H54) for offline batches: three queries
- * regardless of batch size, same tombstone -> current owner -> revoked ->
- * unknown precedence per badge. Returns each badge's owner id, or the
- * AppError `resolveByBadge` would have thrown, so callers can keep their own
- * per-badge error precedence across later validation stages.
+ * H23/H54: resolveByBadge for offline batches in a fixed number of queries. Errors are
+ * returned, not thrown, so callers keep their own per-badge precedence.
  */
 export async function resolveByBadges(
   db: Queryable,
@@ -146,18 +134,14 @@ export async function resolveByBadges(
   return out;
 }
 
-/** How far back an offline accreditation may claim it happened (a long offline stretch). */
+/** H54 */
 const MAX_OFFLINE_ASSIGNMENT_AGE_MS = 72 * 60 * 60 * 1000;
 
 /**
- * H54 (DELTA): an accreditation recorded offline carries the time the operator
- * assigned the badge. Pins `users.badge_assigned_at` to it for the current
- * transaction (read by `h54_set_badge_assigned_at`) so scans taken with the badge
- * in between are not rejected as predating the assignment. Never in the future,
- * never before the previous assignment boundary, and bounded in age; anything
- * else is rejected so a client cannot backdate a badge to legitimize old scans.
- * The boundary also never precedes the code's last release in this edition, so
- * the previous holder's unsynced scans are not credited to the new one (H23).
+ * H54 (DELTA): pins `users.badge_assigned_at` (read by `h54_set_badge_assigned_at`) to the
+ * offline assignment time, so scans taken in between are accepted. Bounded so a client cannot
+ * backdate a badge to legitimize old scans, and never before the code's last release, so the
+ * previous holder's unsynced scans are not credited to the new one (H23).
  */
 export async function pinBadgeAssignmentTime(
   client: Queryable,
@@ -185,10 +169,8 @@ export async function pinBadgeAssignmentTime(
 }
 
 /**
- * Releases a rotated-away or removed badge into the edition-scoped history
- * (H23, multi-edition plan §9). The history row carries the edition of the
- * assignment being released, which may be a closed edition, so the insert
- * runs with closed-edition writes allowed and the previous setting restored.
+ * H23, multi-edition plan §9: the released assignment may belong to a closed edition, hence
+ * closed-edition writes are allowed for this insert.
  */
 export async function recordReleasedBadge(
   client: Queryable,
@@ -215,13 +197,8 @@ export async function recordReleasedBadge(
 }
 
 /**
- * A physical code has one holder at a time (H22/H23, multi-edition plan §9).
- * Before assigning `badgeId` to `userId`: a holder of the CURRENT edition
- * blocks the assignment; a holder from a previous edition is released (the
- * code moves to the new person, the old edition keeps its history row) and
- * the current edition's retired-credential row for the code is lifted, all in
- * the caller's transaction and audited (H53). Call with the target user row
- * already locked.
+ * H22/H23/H53: a code has one holder at a time; only a holder from a previous edition is
+ * released. The target user row must already be locked.
  */
 export async function claimBadgeCode(
   client: Queryable,

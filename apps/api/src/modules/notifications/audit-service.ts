@@ -2,21 +2,9 @@ import type { Queryable } from "../../db/pool.js";
 import { presentAuditRow } from "../../lib/audit-payload.js";
 import { likeContains } from "../../lib/like.js";
 
-/**
- * H53 audit surface: read-only filtered query over audit_log. Every sensitive
- * mutation across the codebase (badge rotation, queue disqualify, application
- * decisions, announcement CRUD, mail settings changes, ...) writes there via
- * `src/lib/audit.ts`; this is just the admin-facing read view (capability
- * AUDIT_READ), filtered + paginated so it stays usable once the table is
- * large.
- */
+/** H53: admin read view over audit_log (AUDIT_READ). */
 
-/**
- * H53: the current display name of a catalog entity, resolved at read time
- * so the trail shows "University · UDC" instead of "University #12". Most
- * subjects never record their name in the payload; a deleted one falls back
- * to its id.
- */
+/** H53: names resolve at read time because most payloads never record one. */
 const ENTITY_LABEL_SQL = `CASE al.entity_type
     WHEN 'university' THEN (SELECT name FROM universities WHERE id::text = al.entity_id)
     WHEN 'university_degree' THEN (SELECT name FROM university_degrees WHERE id::text = al.entity_id)
@@ -153,7 +141,6 @@ async function restoreWalletBroadcasts(db: Queryable, rows: Record<string, unkno
   );
 }
 
-/** Single audit_log row by id, same shape as the list query, for the detail route. */
 export async function queryAuditLogById(db: Queryable, id: number): Promise<unknown | null> {
   const { rows } = await db.query(
     `SELECT al.*, u.name AS actor_name, u.surname AS actor_surname, u.email AS actor_email, NULLIF(concat_ws(' ', i.name, i.surname), '') AS initiator_name, ${ENTITY_LABEL_SQL}
@@ -169,10 +156,7 @@ export async function queryAuditLogById(db: Queryable, id: number): Promise<unkn
   return row ? presentAuditRow(row) : null;
 }
 
-/**
- * Distinct {action, entity_type} pairs actually present in the table, for
- * populating filter dropdowns without maintaining a separate static registry.
- */
+/** Read from the table itself, so there is no registry to maintain. */
 export async function queryAuditActionVocabulary(db: Queryable): Promise<AuditVocabularyEntry[]> {
   const { rows } = await db.query(
     `SELECT DISTINCT action, entity_type FROM audit_log ORDER BY action, entity_type`,

@@ -1,6 +1,6 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 
-import { type AppError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { type AppError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /**
  * Stable, translatable code for one row a decision batch could not process

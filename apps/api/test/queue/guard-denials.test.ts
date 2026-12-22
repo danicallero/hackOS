@@ -1,15 +1,9 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   addChallengeJudge,
   assignChallengeToRoom,
@@ -20,27 +14,15 @@ import {
 } from "./fixtures.js";
 
 /**
- * Guard round-trip reductions (memoized actor marker, merged scope reads,
- * parallel capability loads, merged relationship reads) must never turn a
- * denial into an allow. One denial per guard path (H8, H29-H46, H54).
+ * H8, H29-H46, H54: memoized and merged guard reads must never turn a denial into an
+ * allow.
  */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 async function status(

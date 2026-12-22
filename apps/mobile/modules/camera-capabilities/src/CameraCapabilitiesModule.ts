@@ -4,7 +4,7 @@ export type DisplayCutoutRect = { left: number; top: number; width: number; heig
 
 declare class CameraCapabilitiesModule extends NativeModule<Record<string, never>> {
   hasBackCameraTorch(): boolean;
-  /** Android API 28+: display-cutout bounding rects in dp, window coordinates. */
+  /** dp in window coordinates; empty below Android API 28. */
   getDisplayCutoutRects(): DisplayCutoutRect[];
 }
 

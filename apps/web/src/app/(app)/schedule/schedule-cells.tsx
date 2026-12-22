@@ -5,7 +5,6 @@ import { useEffect, useId, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
@@ -18,10 +17,12 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
+import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useInlineEditState } from "@/hooks/use-inline-edit-state";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -29,7 +30,7 @@ import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datet
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
-import { commitAndNavigate, handleScheduleGridKeyDown, refocusScheduleCell } from "./schedule-grid";
+import { commitAndNavigate, handleScheduleGridKeyDown, scheduleCellFocus } from "./schedule-grid";
 import {
   editingNavigationDirection,
   ownerDisplayName,
@@ -42,10 +43,7 @@ import {
   scheduleStatusLabel,
 } from "./schedule-model";
 
-// The inline editors of the Manage Schedule table (H59): one cell per column,
-// each owning its own open/saving state and committing through the row's
-// `save*` callbacks. Extracted from page.tsx, which the page-size ratchet
-// keeps to the page itself.
+// H59
 
 export function StatusPill({
   item,
@@ -65,12 +63,8 @@ export function StatusPill({
 }
 
 /**
- * Status cell (H59): reads as the plain state badge (Hidden / Scheduled /
- * Shown) and opens a two-option menu so staff can flip an item
- * between shown and hidden without opening the editor. Deliberately a bare
- * badge rather than a bordered `<Select>` — a pill nested inside a second box
- * with its own chevron reads as two controls, and this column is scanned far
- * more often than it's edited (docs/DESIGN.md § container hierarchy).
+ * H59: a bare badge, as a bordered select inside the cell reads as two controls
+ * (docs/ui-standard.md §3).
  */
 export function EditableStatusCell({
   item,
@@ -159,12 +153,8 @@ export function EditableTextCell(props: {
 }
 
 /**
- * Plain HH:MM text field, not the native `<input type="time">` — that
- * control's AM/PM-vs-24h rendering follows the OS locale, not this app's
- * locale, so it can't guarantee a 24-hour clock across browsers/systems.
- * What's typed is read leniently (parseTimeOfDay: "9", "9:0", "930" all mean
- * 09:00/09:30) and committed canonical, so a run-of-show can be typed at
- * speed without four digits and a colon every time.
+ * Not `<input type="time">`: its 12/24h rendering follows the OS locale, so it cannot guarantee
+ * a 24-hour clock.
  */
 export function EditableTimeCell({
   value,
@@ -178,6 +168,7 @@ export function EditableTimeCell({
   const { t } = useLocale();
   const { editing, setEditing, draft, setDraft, saving, setSaving, inputRef } =
     useInlineEditState(value);
+  const focusWhenSettled = useFocusWhenSettled(saving);
 
   async function commit(nextDraft = draft): Promise<boolean> {
     if (saving) return false;
@@ -241,11 +232,11 @@ export function EditableTimeCell({
           const input = e.currentTarget;
           if (e.key === "Enter") {
             e.preventDefault();
-            void commit(input.value).then(() => refocusScheduleCell(input));
+            void commit(input.value).then(() => focusWhenSettled(scheduleCellFocus(input)));
           } else if (e.key === "Escape") {
             setDraft(value);
             setEditing(false);
-            refocusScheduleCell(input);
+            focusWhenSettled(scheduleCellFocus(input));
           }
         }}
         className="w-full border-0 bg-transparent font-mono text-sm tabular-nums shadow-none"
@@ -341,7 +332,7 @@ export function EditableAudienceCell({
         </PlainButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3">
-        <div className="max-h-64 space-y-1 overflow-y-auto">
+        <div className="-mx-1 -mt-1 max-h-64 space-y-1 overflow-y-auto p-1">
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
             .map(({ value, label }) => (
@@ -381,7 +372,6 @@ export function EditableScannableCell({
   disabled?: boolean;
   disabledHint?: string;
   fieldLabel: string;
-  /** Toast heading naming the edited field; defaults to the scanning one. */
   errorTitle?: string;
   onSave: (next: boolean) => Promise<CellSaveResult>;
 }) {
@@ -435,9 +425,10 @@ export function EditablePublishDateCell({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => toDatetimeLocal(value));
   const [saving, setSaving] = useState(false);
+  const focusWhenSettled = useFocusWhenSettled(saving);
 
   useEffect(() => {
-    if (!editing) setDraft(toDatetimeLocal(value)); // Resync local draft to latest server value while not mid-edit.
+    if (!editing) setDraft(toDatetimeLocal(value));
   }, [value, editing]);
 
   async function commit(nextDraft = draft): Promise<boolean> {
@@ -500,11 +491,11 @@ export function EditablePublishDateCell({
           const input = event.currentTarget;
           if (event.key === "Enter") {
             event.preventDefault();
-            void commit(input.value).then(() => refocusScheduleCell(input));
+            void commit(input.value).then(() => focusWhenSettled(scheduleCellFocus(input)));
           } else if (event.key === "Escape") {
             setDraft(toDatetimeLocal(value));
             setEditing(false);
-            refocusScheduleCell(input);
+            focusWhenSettled(scheduleCellFocus(input));
           }
         }}
         disabled={saving}
@@ -516,7 +507,7 @@ export function EditablePublishDateCell({
   );
 }
 
-/** Responsible-person editor (H59), a compact popover version of the schedule editor's OwnersField. */
+/** H59 */
 export function EditableOwnersCell({
   item,
   onUpdate,
@@ -557,7 +548,7 @@ export function EditableOwnersCell({
       setFreeTextName("");
       await refresh();
     } catch (err) {
-      // #1118: surface failures instead of an unhandled rejection.
+      // #1118
       toast.error(apiErrorText(err, t, t("couldNotAddUser")), t("toastAddOwner"));
     } finally {
       setBusy(false);

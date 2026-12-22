@@ -7,10 +7,8 @@ import { audit } from "../../lib/audit.js";
 import { getQueue } from "../../lib/queues.js";
 
 /**
- * Organizer switch and timing of the automatic notification jobs (H45, H51,
- * H52). Only an intentional lead override is stored (R018): NULL means the
- * built-in default. A missing row reads as enabled with the default, so a
- * cleaned table never silences reminders.
+ * H45, H51, H52. Only an intentional override is stored (R018): NULL means the built-in default, and
+ * a missing row reads as enabled, so a cleaned table never silences reminders.
  */
 
 const SCHEDULE_REMINDERS_QUEUE = "schedule-reminders";
@@ -36,11 +34,11 @@ export async function readNotificationAutomationSettings(
 
 export interface NotificationAutomationInput {
   scheduleRemindersEnabled?: boolean;
-  /** `undefined` keeps it; `null` (or the default itself) clears the override. */
+  /** `undefined` keeps it; `null` or the default itself clears the override. */
   scheduleReminderLeadMinutes?: number | null;
 }
 
-/** Saves the switch and lead in one audited transaction (H53). */
+/** H53 */
 export async function saveNotificationAutomationSettings(
   actorId: number,
   input: NotificationAutomationInput,
@@ -83,8 +81,8 @@ export async function saveNotificationAutomationSettings(
 const KICK_DEBOUNCE_MS = 2_000;
 
 /**
- * Best effort early run of the schedule-reminder job after a save, so a new
- * lead or switch applies without waiting for the next 15 s tick.
+ * Applies a new lead or switch without waiting for the next tick. The settings are already committed,
+ * so a failed kick is logged and left to the repeatable tick.
  */
 export async function requestScheduleRemindersRun(): Promise<void> {
   try {
@@ -98,7 +96,7 @@ export async function requestScheduleRemindersRun(): Promise<void> {
         removeOnFail: true,
       },
     );
-  } catch {
-    // The repeatable tick converges anyway.
+  } catch (err) {
+    console.warn("[notifications] schedule reminder run could not be queued", err);
   }
 }

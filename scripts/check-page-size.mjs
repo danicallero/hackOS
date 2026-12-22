@@ -1,27 +1,10 @@
 #!/usr/bin/env node
 /**
- * Page-size ratchet for the web app (see apps/web/README.md § "Page structure").
- *
- * Three `page.tsx` files reached 1900-2500 lines before anyone noticed, because
- * nothing measured it. This is the cheap net that keeps that from recurring.
- *
- * Two tiers, on purpose:
- *
- *   HARD  (fails)  no page may exceed HARD_LIMIT. This is a ratchet, not a
- *                  target: it sits just above today's largest page, so nothing
- *                  can get worse than the worst thing currently in the tree.
- *                  Lower it as pages shrink.
- *
- *   SOFT  (prints) pages past SOFT_LIMIT are listed but do not fail. The
- *                  convention's trigger is *meaning*, not length — a route
- *                  whose sections only make sense together is allowed to be
- *                  long, and mechanically shredding it into eight files that
- *                  each need six props threaded in is worse than leaving it.
- *                  So this tier informs; a human decides.
- *
- * Deliberately no allowlist. A file that "has to" be exempt means the limit is
- * wrong — change the number, don't special-case the file, or the list becomes
- * a dumping ground and the guard stops meaning anything.
+ * Page-size ratchet for the web app (apps/web/README.md § "Page structure").
+ * HARD_LIMIT fails; lower it as pages shrink. SOFT_LIMIT only lists, because the
+ * convention's trigger is meaning, not length: a route whose sections only make
+ * sense together may be long. No allowlist on purpose: if a file "has to" be
+ * exempt, the limit is wrong.
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -30,7 +13,6 @@ const ROOT = "apps/web/src/app";
 const HARD_LIMIT = 680;
 const SOFT_LIMIT = 600;
 
-/** Every `page.tsx` under the app router, depth-first. */
 function pageFiles(dir) {
   const out = [];
   for (const entry of readdirSync(dir)) {

@@ -3,7 +3,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-/** Shared application and response data for review (H13) and Outbox (H14) checks. */
+// H13, H14
 export async function installApplicationReviewFixture(
   context: BrowserContext,
   {
@@ -167,7 +167,7 @@ export async function installApplicationReviewFixture(
   return state;
 }
 
-/** H13: enter the shared seeded review and verify its initial composer. */
+/** H13 */
 export async function openApplicationReview(page: Page, width: number) {
   await page.setViewportSize({ width, height: 1000 });
   await page.goto("/applications/1?tab=review");

@@ -26,7 +26,6 @@ function inline(line: string, key: number) {
   );
 }
 
-/** A request's text with its bold lead-ins, headings and bullets, as one clampable Text. */
 export function MarkdownText({
   text,
   numberOfLines,

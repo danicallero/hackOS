@@ -1,6 +1,6 @@
 import { pool } from "../../src/db/pool.js";
 
-/** challenges.author needs a sponsor -> enterprise chain owned by `ownerUserId`. */
+/** challenges.author needs a sponsor -> enterprise chain. */
 export async function createSponsor(ownerUserId: number): Promise<number> {
   const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     `ent-${crypto.randomUUID()}`,
@@ -20,7 +20,6 @@ export async function createOwnedChallenge(ownerUserId: number, title: string): 
   return rows[0].id;
 }
 
-/** A repo with a completed queue entry for `challengeId`. */
 export async function createEntrant(challengeId: number, repoName: string): Promise<number> {
   const repo = await pool.query(`INSERT INTO repos (name) VALUES ($1) RETURNING id`, [repoName]);
   await pool.query(

@@ -1,11 +1,12 @@
 import "./env.js";
+import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, createResponse, sampleTemplate } from "./fixtures.js";
 
-/** H11, H12, H53: a form update writes only what it was given and audits what changed. */
+/** H11, H12, H53 */
 
 const getApp = useTestApp();
 
@@ -33,6 +34,39 @@ const text = (key: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe("updating a form", () => {
+  it("keeps where Logistics is placed and marks its questions as part of it", async () => {
+    const { app, applicationId, patch } = await setup();
+    const title = { en: "Title", es: "Título", gl: "Título" };
+    const sections = [LOGISTICS_SECTION_KEY, "legal"].map((key) => ({ key, title }));
+    const saved = await patch({
+      ask_shirt_size: true,
+      ask_food_intolerances: true,
+      sections,
+      template: [text("motivation"), text("terms", { section_key: "legal" })],
+    });
+    expect(saved.statusCode, saved.body).toBe(200);
+
+    const applicant = await createUser();
+    await createResponse(applicant, applicationId, { status: "draft" });
+    const response = await app.inject({
+      method: "GET",
+      url: `/api/applications/${applicationId}/response`,
+      headers: asUser(applicant),
+    });
+    expect(response.json().sections.map((section: { key: string }) => section.key)).toEqual([
+      LOGISTICS_SECTION_KEY,
+      "legal",
+    ]);
+    expect(
+      response
+        .json()
+        .template.filter(
+          (field: { section_key?: string }) => field.section_key === LOGISTICS_SECTION_KEY,
+        )
+        .map((field: { key: string }) => field.key),
+    ).toEqual(["shirt_size", "food_intolerances", "food_intolerance_notes"]);
+  });
+
   it("writes every scalar setting it is given and leaves the rest alone", async () => {
     const { applicationId, patch } = await setup();
     const before = (await pool.query(`SELECT * FROM applications WHERE id=$1`, [applicationId]))
@@ -207,7 +241,7 @@ describe("updating a form", () => {
       `SELECT after FROM audit_log WHERE entity_type='application' AND entity_id=$1 AND action='updated'`,
       [String(applicationId)],
     );
-    // Rename pairs are redacted in the audit trail (H56).
+    // H56: rename pairs are redacted.
     expect(rows[0].after.fieldRenames).toEqual([{ from: "[private]", to: "[private]" }]);
   });
 

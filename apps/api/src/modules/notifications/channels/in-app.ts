@@ -1,13 +1,7 @@
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { broadcast } from "../../../lib/sse.js";
 
-/**
- * in_app "channel" (H50, H51). There's no separate inbox table: the outbox
- * row itself IS the inbox item, `read_at` doubling as the read marker. This
- * function just fans the row out over SSE so an open client updates live;
- * the generic dispatcher loop marks the row `sent` right after (in_app never
- * legitimately fails — no external system involved).
- */
+/** H50, H51: the outbox row is the inbox item, so this only fans it out over SSE. */
 export async function dispatchInApp(row: {
   id: number;
   user_id: number;

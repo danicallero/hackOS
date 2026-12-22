@@ -8,6 +8,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       radius: ["mark", "button", "control", "surface", "overlay", "frame"],
+      spacing: ["control-xs", "control", "control-lg"],
       text: ["meta"],
       shadow: ["floating", "overlay"],
     },
@@ -17,7 +18,12 @@ const twMerge = extendTailwindMerge({
   },
 });
 
-/** Merge Tailwind class lists, letting later classes win conflicts. */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+/** One line of metadata: the parts that exist, comma separated, starting with a capital. */
+export function metaLine(parts: readonly (string | null | undefined | false)[]) {
+  const line = parts.filter(Boolean).join(", ");
+  return line.charAt(0).toLocaleUpperCase() + line.slice(1);
 }

@@ -7,7 +7,7 @@ useTestApp();
 describe("removal venue state batches (H24, H54)", () => {
   it("keeps independent closed, recent and expired states with a bounded query count", async () => {
     const { pool } = await import("../../src/db/pool.js");
-    const { removalVenueStates } = await import("../../src/modules/identity/eligibility.js");
+    const { removalVenueStates } = await import("../../src/modules/account-removal/eligibility.js");
     const closed = await createUser();
     const recent = await createUser();
     const expired = await createUser();

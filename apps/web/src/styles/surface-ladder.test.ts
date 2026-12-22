@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// H72, H55: the elevation ladder in docs/DESIGN.md §2. Light layers step darker
+// H72, H55: the elevation ladder in docs/design-web.md § Elevation ladder. Light layers step darker
 // and dark layers step lighter, and text and field outlines stay legible on every rung.
 type Rgb = readonly [number, number, number];
 

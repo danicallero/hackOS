@@ -1,12 +1,11 @@
 "use client";
 
-// #933: a sponsor representative's meal plan on the staff profile. Readable
-// with users:read, editable with meal-plans:manage (audited server-side).
+// #933. The API audits edits.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +28,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
     data: plan,
     error,
     reload,
+    refresh,
     mutate,
   } = useServerResource(["users", userId, "meal-plan"], (signal) =>
     api.get<MealPlan>(`/api/users/${userId}/meal-plan`, { signal }),
@@ -36,10 +36,9 @@ export function MealPlanSection({ userId }: { userId: number }) {
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED, EVENTS.DOMAIN_CHANGED],
-    reload,
+    refresh,
   );
-  // Only explicit answers: an unanswered meal stays absent until staff tick
-  // it, so saving never turns "no answer" into "not attending".
+  // Only explicit answers are sent, so saving never turns "no answer" into "not attending".
   const [edits, setEdits] = useState<{ userId: number; meals: Record<number, boolean> }>();
   const draft = edits?.userId === userId ? edits.meals : {};
   const [saving, setSaving] = useState(false);
@@ -47,7 +46,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
   if (error && !plan && apiErrorReason(error) !== "meal_plan_not_eligible") {
     return (
       <PageSection prominent title={t("meals")}>
-        <ContextualError message={t("couldNotLoadUserMealPlan")} onRetry={reload} />
+        <LoadFailure title={t("couldNotLoadUserMealPlan")} error={error} onRetry={reload} />
       </PageSection>
     );
   }
@@ -107,7 +106,12 @@ export function MealPlanSection({ userId }: { userId: number }) {
       </ul>
       {canManage && (
         <div className="flex justify-end pt-3">
-          <Button onClick={() => void save()} disabled={!dirty || saving} loading={saving}>
+          <Button
+            variant="outline"
+            onClick={() => void save()}
+            disabled={!dirty || saving}
+            loading={saving}
+          >
             {t("saveChanges")}
           </Button>
         </div>

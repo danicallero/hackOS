@@ -1,6 +1,5 @@
 import { readCachedValue, writeCachedValue } from "./offline-cache";
 
-/** A badge code scanned without a connection, waiting to become a contact. */
 export interface PendingDiaryScan {
   code: string;
   scannedAt: string;
@@ -30,9 +29,7 @@ export async function enqueuePendingScan(
 }
 
 /**
- * Submits queued scans in order. A scan the server answers (accepted or
- * refused, for example a hidden profile) leaves the queue; the first transport
- * failure stops the run and keeps the rest for the next reconnect.
+ * A refusal (e.g. hidden profile) also leaves the queue; only a transport failure stops the run.
  */
 export async function flushPendingScans(
   userId: number,

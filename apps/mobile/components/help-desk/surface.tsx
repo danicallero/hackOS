@@ -13,10 +13,7 @@ import { SideBleed } from "@/components/side-bleed";
 import { useColorScheme } from "@/components/useColorScheme";
 import { colors } from "@/theme";
 
-/**
- * The help desk's own hue family: the shared mesh of the talk category (blue through indigo),
- * which the semantic warning and success marks of a request read against.
- */
+/** Semantic warning and success marks of a request must read against this hue. */
 export const HELP_DESK_TINT = "talk";
 
 /**
@@ -27,11 +24,9 @@ export const HelpScrollContext = createContext<{
   scrolled: boolean;
   titleShown: boolean;
   progress: SharedValue<number> | null;
-  /** The large title's text, measured on screen to time the bar's title. */
   nameRef: RefObject<(Text & View) | null> | null;
 }>({ scrolled: false, titleShown: false, progress: null, nameRef: null });
 
-/** Which hue an opened request takes: live ones the help desk's, closed ones their own. */
 export type HelpTone = "live" | "resolved" | "cancelled";
 
 /** A calm red, strong enough to read as an alert state without competing with the text. */
@@ -57,7 +52,6 @@ export function cancelledHeroGradient(dark: boolean): string {
   return `linear-gradient(to bottom, ${stop(1, 0)}, ${stop(0.75, 25)}, ${stop(0.4, 50)}, ${stop(0.15, 75)}, rgba(${CANCELLED_RGB}, 0) 100%)`;
 }
 
-/** The page-wide wash, running under the system's side column like Schedule's detail. */
 export function HelpBackdrop({ tone = "live" }: { tone?: HelpTone }) {
   const dark = useColorScheme() === "dark";
   return (
@@ -79,9 +73,7 @@ export function HelpBackdrop({ tone = "live" }: { tone?: HelpTone }) {
   );
 }
 
-/**
- * The mesh at the top of an opened item, dimmed so text keeps its contrast, The hue follows the request's state.
- */
+/** Dimmed so text keeps its contrast. */
 export function HelpHero({ tone = "live" }: { tone?: HelpTone }) {
   const dark = useColorScheme() === "dark";
   const mesh =

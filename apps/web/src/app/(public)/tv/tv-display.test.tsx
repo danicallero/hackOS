@@ -2,23 +2,18 @@ import { EVENTS } from "@hackos/shared/events";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { announcementContent } from "./announcement-content";
-import {
-  activeAnnouncement,
-  connectedGroupPath,
-  jointGroupGrid,
-  packedGroupLayout,
-  roomGridColumns,
-  TvDisplay,
-} from "./tv-display";
+import { announcementContent } from "@/components/public/announcement-content";
+import type { RoomView } from "@/lib/queue";
+import { balancedRows, groupRoomsByQueue, paginateGroups, roomColumns } from "./rooms-view";
+import { activeAnnouncement, TvDisplay } from "./tv-display";
 
 const { pending, useEventSource } = vi.hoisted(() => ({
   pending: new Promise<never>(() => undefined),
   useEventSource: vi.fn(() => ({ connected: true })),
 }));
 
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource }));
-vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource }));
+vi.mock("@/components/ui/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 vi.mock("@/lib/api", () => ({ api: { get: () => pending } }));
 vi.mock("@/lib/queue", () => ({ getAllRoomViews: () => pending }));
@@ -179,56 +174,53 @@ describe("TV announcement layers", () => {
   });
 });
 
-describe("TV room-grid packing", () => {
-  it("fills every outer row instead of stranding blank columns", () => {
-    const layout = packedGroupLayout([1, 1, 1], 5);
-    expect(layout.map((segments) => segments[0].span)).toEqual([2, 2, 1]);
+const room = (id: number, queueGroupId: number | null) =>
+  ({
+    room: { id, name: `Room ${id}` },
+    challenge: queueGroupId === null ? null : { queue_group_id: queueGroupId },
+  }) as unknown as RoomView;
+
+describe("TV rooms wall layout", () => {
+  it("keeps rooms of one shared queue in a single group, in feed order", () => {
+    const groups = groupRoomsByQueue([room(1, 7), room(2, null), room(3, 7)]);
+    expect(groups.map((group) => group.rooms.map((r) => r.room.id))).toEqual([[1, 3], [2]]);
   });
 
-  it("gives three rooms three equal columns on a screen that fits four", () => {
-    const columns = roomGridColumns(1440, [1, 1, 1]);
-    expect(columns).toBe(3);
-    expect(packedGroupLayout([1, 1, 1], columns).map((segments) => segments[0].span)).toEqual([
-      1, 1, 1,
+  it("chooses a fixed column count by rooms on the page", () => {
+    expect([1, 3, 4, 6, 7, 12, 13, 15].map((n) => roomColumns(n, false))).toEqual([
+      1, 3, 3, 3, 4, 5, 5, 5,
     ]);
+    expect([4, 9].map((n) => roomColumns(n, true))).toEqual([2, 3]);
+    expect(roomColumns(8, false, 5)).toBe(5);
   });
 
-  it("keeps the screen's column count when the rooms fill it", () => {
-    expect(roomGridColumns(1440, [2, 1, 5])).toBe(4);
-    expect(roomGridColumns(390, [1, 1, 1])).toBe(1);
+  it("fills every row evenly, without a hole at the end", () => {
+    const sizes = (rooms: RoomView[], columns: number) =>
+      balancedRows(groupRoomsByQueue(rooms), columns).map((row) =>
+        row.reduce((sum, group) => sum + group.rooms.length, 0),
+      );
+    const singles = (count: number) =>
+      Array.from({ length: count }, (_, index) => room(index + 1, null));
+    expect(sizes(singles(9), 5)).toEqual([5, 4]);
+    expect(sizes(singles(6), 4)).toEqual([3, 3]);
+    const shared = Array.from({ length: 5 }, (_, index) => room(index + 20, 7));
+    expect(sizes([...shared, ...singles(4)], 5)).toEqual([5, 4]);
+    // A queue wider than the page keeps a row to itself.
+    expect(sizes([...shared, ...singles(4)], 3)).toEqual([5, 2, 2]);
+    expect(sizes([], 3)).toEqual([]);
   });
 
-  it("adapts the same groups to narrower screens", () => {
-    expect(packedGroupLayout([2, 1], 3).map((segments) => segments[0].span)).toEqual([2, 1]);
-  });
-
-  it("interlocks a large shared queue with the groups before it", () => {
-    const layout = packedGroupLayout([2, 1, 5], 5);
-    expect(layout[0]).toEqual([
-      { span: 2, roomOffset: 0, roomCount: 2, showSummary: true, inlineSummary: false },
+  it("pages after 15 rooms without splitting a shared queue", () => {
+    const rooms = [
+      ...Array.from({ length: 12 }, (_, index) => room(index + 1, null)),
+      room(13, 9),
+      room(14, 9),
+      room(15, 9),
+      room(16, 9),
+    ];
+    const pages = paginateGroups(groupRoomsByQueue(rooms));
+    expect(pages.map((page) => page.reduce((sum, group) => sum + group.rooms.length, 0))).toEqual([
+      12, 4,
     ]);
-    expect(layout[1][0].span).toBe(1);
-    expect(layout[2]).toEqual([
-      { span: 2, roomOffset: 0, roomCount: 1, showSummary: true, inlineSummary: true },
-      { span: 5, roomOffset: 1, roomCount: 4, showSummary: false, inlineSummary: false },
-    ]);
-  });
-
-  it("wraps six shared rooms around a two-cell summary", () => {
-    expect(jointGroupGrid(6, 6)).toEqual({ roomColumns: 4, metaSpan: 2 });
-  });
-
-  it("keeps the shared summary above groups that fit on one row", () => {
-    expect(jointGroupGrid(2, 3)).toEqual({ roomColumns: 2, metaSpan: 2 });
-  });
-
-  it("builds one closed L-shaped outline across the row gap", () => {
-    const path = connectedGroupPath([
-      { x: 300, y: 100, width: 200, height: 180 },
-      { x: 0, y: 304, width: 500, height: 180 },
-    ]);
-    expect(path).toContain("M 316 100");
-    expect(path).toContain("H 284 Q 300 304 300 288");
-    expect(path.endsWith("Z")).toBe(true);
   });
 });

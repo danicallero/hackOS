@@ -1,8 +1,8 @@
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 
-vi.mock("../hooks/use-event-source", () => ({ useEventSource: vi.fn() }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: vi.fn() }));
 
 vi.mock("./api", () => ({
   ApiError: class ApiError extends Error {
@@ -17,7 +17,7 @@ vi.mock("./api", () => ({
 }));
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { useEventSource } from "../hooks/use-event-source";
+import { useEventSource } from "@/lib/use-event-source";
 import { ApiError, api } from "./api";
 import { SessionProvider, useSessionContext } from "./session";
 import { notifySignOut } from "./sign-out-events";
@@ -50,63 +50,59 @@ function Probe() {
 }
 
 describe("web session refresh", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+  const dom = setupReactRoot();
 
   beforeEach(() => {
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
     vi.mocked(api.get).mockReset().mockResolvedValue(profile);
   });
 
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  it("keeps a pending-removal session mounted when profile refresh is transiently unavailable", async () => {
+  async function mountSession({ ticks = 1 } = {}) {
     await act(async () => {
-      root.render(
+      dom.root.render(
         <SessionProvider>
           <Probe />
         </SessionProvider>,
       );
-      await Promise.resolve();
+      for (let tick = 0; tick < ticks; tick++) await Promise.resolve();
     });
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("authenticated");
-    expect(container.querySelector('[data-testid="owner"]')?.textContent).toBe("7");
+  }
 
-    vi.mocked(api.get).mockRejectedValueOnce(new Error("temporary outage"));
-    await act(async () => {
-      (container.querySelector("button") as HTMLButtonElement).click();
-      await Promise.resolve();
-    });
-
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("authenticated");
-    expect(container.querySelector('[data-testid="owner"]')?.textContent).toBe("7");
-    expect(container.querySelector('[data-testid="error"]')?.textContent).toBe("temporary outage");
-  });
-
-  it("coalesces concurrent refreshes into one profile request", async () => {
+  function deferProfile() {
     let resolveRequest!: (value: Me) => void;
     vi.mocked(api.get).mockReturnValueOnce(
       new Promise<Me>((resolve) => {
         resolveRequest = resolve;
       }),
     );
+    return resolveRequest;
+  }
 
+  const shown = (field: "status" | "owner" | "error") =>
+    dom.container.querySelector(`[data-testid="${field}"]`)?.textContent;
+
+  it("keeps a pending-removal session mounted when profile refresh is transiently unavailable", async () => {
+    await mountSession();
+    expect(shown("status")).toBe("authenticated");
+    expect(shown("owner")).toBe("7");
+
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("temporary outage"));
     await act(async () => {
-      root.render(
-        <SessionProvider>
-          <Probe />
-        </SessionProvider>,
-      );
+      (dom.container.querySelector("button") as HTMLButtonElement).click();
       await Promise.resolve();
     });
 
+    expect(shown("status")).toBe("authenticated");
+    expect(shown("owner")).toBe("7");
+    expect(shown("error")).toBe("temporary outage");
+  });
+
+  it("coalesces concurrent refreshes into one profile request", async () => {
+    const resolveRequest = deferProfile();
+
+    await mountSession();
+
     await act(async () => {
-      (container.querySelector("button") as HTMLButtonElement).click();
+      (dom.container.querySelector("button") as HTMLButtonElement).click();
       await Promise.resolve();
     });
     expect(api.get).toHaveBeenCalledTimes(1);
@@ -115,37 +111,25 @@ describe("web session refresh", () => {
       resolveRequest(profile);
       await Promise.resolve();
     });
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("authenticated");
+    expect(shown("status")).toBe("authenticated");
   });
 
   it("does not restore account A when sign-out wins a delayed profile request", async () => {
-    let resolveRequest!: (value: Me) => void;
-    vi.mocked(api.get).mockReturnValueOnce(
-      new Promise<Me>((resolve) => {
-        resolveRequest = resolve;
-      }),
-    );
+    const resolveRequest = deferProfile();
 
-    await act(async () => {
-      root.render(
-        <SessionProvider>
-          <Probe />
-        </SessionProvider>,
-      );
-      await Promise.resolve();
-    });
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("loading");
+    await mountSession();
+    expect(shown("status")).toBe("loading");
 
     act(() => notifySignOut());
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("unauthenticated");
-    expect(container.querySelector('[data-testid="owner"]')?.textContent).toBe("none");
+    expect(shown("status")).toBe("unauthenticated");
+    expect(shown("owner")).toBe("none");
 
     await act(async () => {
       resolveRequest(profile);
       await Promise.resolve();
     });
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("unauthenticated");
-    expect(container.querySelector('[data-testid="owner"]')?.textContent).toBe("none");
+    expect(shown("status")).toBe("unauthenticated");
+    expect(shown("owner")).toBe("none");
   });
 
   it.each([
@@ -159,19 +143,11 @@ describe("web session refresh", () => {
       )
       .mockResolvedValueOnce(profile);
 
-    await act(async () => {
-      root.render(
-        <SessionProvider>
-          <Probe />
-        </SessionProvider>,
-      );
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await mountSession({ ticks: 2 });
 
     expect(api.get).toHaveBeenCalledTimes(2);
     expect(getViewedEdition()).toBeNull();
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("authenticated");
+    expect(shown("status")).toBe("authenticated");
   });
 
   it("does not retry a 403 when no edition is remembered", async () => {
@@ -185,29 +161,14 @@ describe("web session refresh", () => {
         ),
       );
 
-    await act(async () => {
-      root.render(
-        <SessionProvider>
-          <Probe />
-        </SessionProvider>,
-      );
-      await Promise.resolve();
-      await Promise.resolve();
-    });
+    await mountSession({ ticks: 2 });
 
     expect(api.get).toHaveBeenCalledTimes(1);
-    expect(container.querySelector('[data-testid="status"]')?.textContent).toBe("unauthenticated");
+    expect(shown("status")).toBe("unauthenticated");
   });
 
   it("refreshes /api/me when an edition changes", async () => {
-    await act(async () => {
-      root.render(
-        <SessionProvider>
-          <Probe />
-        </SessionProvider>,
-      );
-      await Promise.resolve();
-    });
+    await mountSession();
     const call = vi
       .mocked(useEventSource)
       .mock.calls.filter(([scope]) => scope === domainScope(SSE_TOPICS.IDENTITY))

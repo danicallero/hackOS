@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H12/H25: catalogue managers share a separate, single-row search/add toolbar.
+// H12/H25
 for (const tab of ["universities", "degrees", "intolerances"] as const) {
   test(`library ${tab} keeps search and add together`, async ({ page }) => {
     await page.route("**/api/**", async (route) => {

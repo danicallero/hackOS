@@ -18,7 +18,7 @@ vi.mock("@/lib/certificates", () => ({
   certificatesApi: {},
   certificateTypesApi: { issued },
 }));
-vi.mock("./issue-certificate-dialog", () => ({ IssueCertificateDialog: () => null }));
+vi.mock("./issue-certificate-panel", () => ({ IssueCertificatePanel: () => null }));
 vi.mock("@/components/common/modal", () => ({ Modal: () => null }));
 vi.mock("@/components/common/page-section", () => ({
   PageSection: ({ children }: { children: React.ReactNode }) => <section>{children}</section>,
@@ -83,7 +83,7 @@ describe("IssuedCertificates server paging", () => {
   };
 
   it("requests one page at a time and sends the debounced search from the first page", async () => {
-    await act(async () => root.render(<IssuedCertificates />));
+    await act(async () => root.render(<IssuedCertificates header={() => null} />));
     await settle();
     expect(issued.mock.calls[0]?.[0]).toMatchObject({ limit: 15, offset: 0 });
     expect(container.textContent).toContain("1-15 of 40");

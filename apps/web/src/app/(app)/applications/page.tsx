@@ -1,8 +1,6 @@
 "use client";
 
-// Application forms directory (H11-H14): manage, review, and decision holders
-// share the protected list. Only applications:manage can create a form or
-// reach the builder controls on its detail page.
+// H11-H14: access to this list does not imply builder permission.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -11,12 +9,12 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import Link from "next/link";
 import { ApplicationExportPanel } from "@/components/applications/application-export-panel";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { isNotFoundError } from "@/lib/api";
@@ -32,10 +30,7 @@ export default function ApplicationsPage() {
   const isMobile = useIsMobile();
   const canManage = useCan(CAPABILITIES.APPLICATIONS_MANAGE);
   const canExport = useCan(CAPABILITIES.EXPORTS_RUN);
-  // Soft, in-place refresh when another admin creates/edits a form elsewhere.
-  // The API admits manage, review, and decide holders; it never infers builder
-  // permission merely from access to this directory. A failed background
-  // refetch keeps the list (#1012).
+  // A failed background refetch keeps the list (#1012).
   const { data, error, loading, stale, refetch } = useLiveQuery(
     (signal) =>
       fetchListResource<{ applications: ApplicationForm[] }>(applicationsResource, signal),
@@ -157,14 +152,18 @@ export default function ApplicationsPage() {
           stateKey="applications-list"
           skeletonMeta
           loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
+          error={
+            loadError
+              ? { title: t("couldNotLoadApplicationForms"), cause: error, onRetry: () => refetch() }
+              : undefined
+          }
           getRowHref={(f) => `/applications/${f.id}`}
           renderMobileRow={(form) => {
             const status = windowState(form, t);
             return (
               <Link
                 href={`/applications/${form.id}`}
-                className="button-interaction block min-w-0 space-y-1.5 rounded-control px-2 py-3"
+                className="button-interaction block min-w-0 space-y-(--space-related) rounded-control px-2 py-3"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="font-semibold wrap-anywhere">{form.name}</span>

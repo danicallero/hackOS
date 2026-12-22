@@ -166,8 +166,9 @@ export function LibraryManager({
         ))}
         {!filtered.length && (
           <EmptyState
-            art="filters"
-            title={t("noResultsLabel")}
+            inline
+            art={query ? "search" : "list"}
+            title={t(query ? "noResultsLabel" : "libraryNoValues")}
             action={
               query ? (
                 <Button variant="outline" onClick={() => setQuery("")}>

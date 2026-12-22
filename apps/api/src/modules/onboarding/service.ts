@@ -9,8 +9,8 @@ import {
 } from "@hackos/shared/onboarding";
 import { pool, type Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { currentEventKey } from "../event/context.js";
-import { attendanceKind, hasAcceptedApplication } from "../identity/attendance.js";
+import { currentEventKey } from "../../lib/event-context.js";
+import { attendanceKind, hasAcceptedApplication } from "../access/attendance.js";
 import { offeredRsvps } from "../rsvps/service.js";
 
 function onboardingFacts({
@@ -79,8 +79,7 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
     onboarding_revision: number;
     onboarding_config: OnboardingConfig;
   }>("SELECT event_key,onboarding_revision,onboarding_config FROM event_config WHERE id=1");
-  // The viewed edition: `event_config` holds the current edition's live
-  // settings, the step states below are per edition.
+  // `event_config` holds the current edition's settings; step states are per viewed edition.
   const event = {
     onboarding_revision: 1,
     onboarding_config: {} as OnboardingConfig,
@@ -115,7 +114,7 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
     "SELECT published FROM mentor_profiles WHERE user_id=$1 AND event_key=$2",
     [userId, event.event_key],
   );
-  // H59: onboarding uses exactly the same offers as the profile RSVP editor.
+  // H59: same offers as the profile RSVP editor.
   const offered = await offeredRsvps(db, userId, kind, event.event_key, "en");
   const open = offered.filter((item) => !item.locked);
   const pending = open.filter((item) => !item.answered);
@@ -142,7 +141,6 @@ export async function readOnboarding(db: Queryable = pool, userId: number) {
     eventKey: event.event_key,
     revision: event.onboarding_revision,
     steps: resolveOnboarding(config, event.onboarding_revision, states, facts),
-    // The organizer's localized welcome text, for the welcome step only.
     welcomeMessage: event.onboarding_config.welcome?.message ?? null,
     facts,
     pendingRsvps: pending.length > 0,

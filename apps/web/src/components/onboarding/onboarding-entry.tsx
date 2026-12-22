@@ -13,13 +13,7 @@ import {
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * Offers the onboarding journey on the first page of each sign-in session,
- * wherever the person lands (the page they came for is carried as `next`, so
- * Later returns there). It is a redirect, never a gate: pages render
- * immediately, a failed read is ignored, and /onboarding stays reachable
- * (My profile, the completion step) whenever steps are still open.
- */
+/** A redirect, never a gate: pages render immediately. */
 export function OnboardingEntry({ children }: { children: React.ReactNode }) {
   const { me } = useSessionContext();
   const profileLocked = Boolean(me?.profileLocked);
@@ -47,7 +41,9 @@ export function OnboardingEntry({ children }: { children: React.ReactNode }) {
         )
           router.replace(withReturnPath(ONBOARDING_PATH, pathname));
       })
-      .catch(() => undefined);
+      .catch((error) => {
+        if (!controller.signal.aborted) console.warn("[onboarding] state not read", error);
+      });
     return () => controller.abort();
   }, [eligible, userId, pathname, router, profileLocked, dietaryLocked]);
 

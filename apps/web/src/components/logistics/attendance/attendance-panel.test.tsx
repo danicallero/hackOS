@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetServerStateForTests } from "@/lib/server-state";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), canReadUsers: true }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({}),
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -13,10 +13,16 @@ vi.mock("next/link", () => ({
   default: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
-vi.mock("@/lib/session", () => ({ useMe: () => ({ id: 2 }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/session", () => ({
+  useMe: () => ({ id: 2 }),
+  useCan: () => mocks.canReadUsers,
+}));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
-vi.mock("@/lib/api-error-text", () => ({ apiErrorText: (error: Error) => error.message }));
+vi.mock("@/lib/api-error-text", async (original) => ({
+  ...(await original<typeof import("@/lib/api-error-text")>()),
+  apiErrorText: (error: Error) => error.message,
+}));
 vi.mock("@/lib/api", () => ({
   ApiError: class extends Error {
     constructor(
@@ -56,6 +62,7 @@ const people: AskedPerson[] = [
     userId: 1,
     name: "Ada",
     surname: null,
+    photoUrl: null,
     roles: [SPONSOR],
     kind: "sponsor",
     enterprises: [ACME],
@@ -65,6 +72,7 @@ const people: AskedPerson[] = [
     userId: 2,
     name: "Bea",
     surname: null,
+    photoUrl: null,
     roles: [],
     kind: "staff",
     enterprises: [],
@@ -74,6 +82,7 @@ const people: AskedPerson[] = [
     userId: 3,
     name: "José",
     surname: "Núñez",
+    photoUrl: null,
     roles: [MENTOR],
     kind: "mentor",
     enterprises: [],
@@ -153,6 +162,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  mocks.canReadUsers = true;
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/logistics/rsvps");
   resetServerStateForTests();
@@ -208,14 +218,13 @@ const listed = () =>
 
 describe("everyone's RSVPs (H43, H55)", () => {
   it("shows people of every role with their role and company, read-only", async () => {
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     expect(names()).toEqual(["Bea", "Ada", "José Núñez"]);
     const rows = [...container.querySelectorAll("tbody tr")].map((row) => row.textContent);
     expect(rows[0]).toContain("rsvpKindStaff");
     expect(rows[0]).toContain("sponsorRsvpNotAsked");
     expect(rows[1]).toContain("Sponsor, Acme");
     expect(container.querySelector("tbody button, tbody select, tbody input")).toBeNull();
-    expect(container.querySelector('[role="tab"]')).toBeNull();
   });
 
   it.each([
@@ -224,13 +233,13 @@ describe("everyone's RSVPs (H43, H55)", () => {
     ["colEnterprise", "Acme", ["Ada"]],
     ["rsvpAnswerFilter", "rsvpNo", ["José Núñez"]],
   ])("filters by %s", async (category, option, expected) => {
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     await choose(category, option);
     expect(names()).toEqual(expected);
   });
 
   it("finds who gave one answer to one activity, the old per-activity list", async () => {
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     await choose("activity", "a2");
     expect(headers()).toEqual([expect.stringContaining("a2")]);
     await choose("rsvpAnswerFilter", "rsvpYes");
@@ -239,14 +248,14 @@ describe("everyone's RSVPs (H43, H55)", () => {
   });
 
   it("keeps an activity that reaches nobody, until a filter narrows the sheet", async () => {
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     expect(headers().map((text) => text?.slice(0, 2))).toEqual(["a1", "a2", "a3"]);
     await choose("colRole", "Mentor");
     expect(headers().map((text) => text?.slice(0, 2))).toEqual(["a2"]);
   });
 
   it("counts the diets of those attending an activity, without asking for anybody's", async () => {
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     const triggers = [...container.querySelectorAll("thead button")];
     expect(triggers.map((button) => button.getAttribute("aria-label"))).toEqual([
       "rsvpTabDietary, a2",
@@ -260,7 +269,7 @@ describe("everyone's RSVPs (H43, H55)", () => {
   });
 
   it("searches without case or accents, and clears an empty result", async () => {
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     const search = container.querySelector<HTMLInputElement>('input[type="search"]');
     await act(async () => userEvent.setup().type(search as HTMLInputElement, "JOSE nunez"));
     expect(names()).toEqual(["José Núñez"]);
@@ -278,7 +287,7 @@ describe("everyone's RSVPs (H43, H55)", () => {
       userId: 100 + index,
     }));
     mocks.get.mockResolvedValue({ people: many, total: many.length, activities: [] });
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     expect(names()).toHaveLength(50);
     expect(container.querySelector("tfoot")?.textContent).toContain("60 rsvpNo");
     await click([...container.querySelectorAll("button")].find((b) => b.textContent === "next"));
@@ -291,27 +300,30 @@ describe("everyone's RSVPs (H43, H55)", () => {
         new (ApiError as unknown as new (status: number, message: string) => Error)(status, "why"),
       );
     fail(403);
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     expect(container.textContent).toContain("why");
     expect(container.textContent).not.toContain("retry");
     act(() => root.unmount());
     root = createRoot(container);
     resetServerStateForTests();
     fail(503);
-    await mount({ views: ["rsvp"] });
+    await mount({ view: "rsvp" });
     expect(container.textContent).toContain("retry");
   });
 });
 
 describe("diets (H27)", () => {
-  it("opens from the link the page used before", async () => {
-    window.history.replaceState(null, "", "/logistics/rsvps?tab=dietary");
-    await mount({ views: ["rsvp", "diets"] });
-    expect(tile("Gluten")).toBeDefined();
+  it("opens each person's profile from their row, only for who can read users", async () => {
+    const profile = () => container.querySelector('tbody a[href="/users/1"]');
+    await mount({ view: "diets" });
+    expect(profile()?.textContent).toContain("Ada");
+    mocks.canReadUsers = false;
+    await mount({ view: "diets" });
+    expect(container.querySelector("tbody a")).toBeNull();
   });
 
   it("counts each diet, and a tile filters the people below", async () => {
-    await mount({ views: ["diets"] });
+    await mount({ view: "diets" });
     expect(tile("Gluten")?.textContent).toBe("Gluten2");
     expect(tile("dietaryWithNotes")?.textContent).toBe("dietaryWithNotes2");
     expect(tile("Halal")).toBeUndefined();
@@ -325,7 +337,7 @@ describe("diets (H27)", () => {
   });
 
   it("recounts the tiles under the role filter without moving them", async () => {
-    await mount({ views: ["diets"] });
+    await mount({ view: "diets" });
     const order = () =>
       [...container.querySelectorAll("button[aria-pressed]")].map((b) =>
         b.textContent?.replace(/\d+$/, ""),
@@ -338,15 +350,11 @@ describe("diets (H27)", () => {
     expect(listed()).toEqual(["Ada"]);
   });
 
-  it("keeps the search and people filters, and the toolbar, when changing view", async () => {
-    await mount({ views: ["rsvp", "diets"] });
+  it("keeps the people filters when changing view", async () => {
+    await mount({ view: "rsvp" });
     expect(mocks.get).not.toHaveBeenCalledWith("/api/logistics/dietary", expect.anything());
     await choose("colEnterprise", "Acme");
-    const search = container.querySelector('input[type="search"]');
-    await click([...container.querySelectorAll('[role="tab"]')][1]);
-    await act(async () => undefined);
-    expect(container.querySelector('input[type="search"]')).toBe(search);
+    await mount({ view: "diets" });
     expect(listed()).toEqual(["Ada"]);
-    expect(window.location.search).toBe("?tab=diets");
   });
 });

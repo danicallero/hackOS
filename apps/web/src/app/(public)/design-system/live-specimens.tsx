@@ -23,7 +23,6 @@ import {
 
 type Phase = "before" | "during" | "after";
 
-/** T5 Dashboard: one band of figures under the views, each linking to its list, then charts. */
 export function DashboardSpecimen() {
   const { t } = useLocale();
   const [phase, setPhase] = useState<Phase>("before");
@@ -88,7 +87,6 @@ export function DashboardSpecimen() {
   );
 }
 
-/** T6 Live console: the pinned live bar (scope, figures, connection, state action), then lanes. */
 export function ConsoleSpecimen() {
   const { t } = useLocale();
   const [paused, setPaused] = useState(false);
@@ -130,7 +128,7 @@ export function ConsoleSpecimen() {
         <Lane className="pt-6 lg:grid lg:grid-cols-2 lg:gap-10">
           <LaneSection title={t("designSystemSampleAtDoor")} count={door.length}>
             {door.length === 0 && (
-              <EmptyState inline title={t("designSystemSampleDoorEmpty")} className="pt-3" />
+              <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />
             )}
             <RowList>
               {door.map((entry) => (
@@ -150,7 +148,7 @@ export function ConsoleSpecimen() {
           </LaneSection>
           <LaneSection title={t("judgingQueue")} count={queue.length}>
             {queue.length === 0 && (
-              <EmptyState inline title={t("designSystemSampleQueueEmpty")} className="pt-3" />
+              <EmptyState art="people" title={t("designSystemSampleQueueEmpty")} />
             )}
             <RowList>
               {queue.map((entry) => (

@@ -8,7 +8,7 @@ import { createApplication, createResponse } from "../applications/fixtures.js";
 import { asUser, createUser, useTestApp } from "../helpers.js";
 import { admitParticipant, setHackingWindow } from "./fixtures.js";
 
-/** Form file fields refuse an oversize file with the limit that applied (H12, H16). */
+/** H12, H16 */
 
 const getApp = useTestApp();
 const MB = 1024 * 1024;

@@ -1,35 +1,12 @@
 "use client";
 
-import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { StatusDot } from "@/components/common/status-dot";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import type { SponsorActivity, SponsorSlot, SponsorWorkspace } from "@/lib/sponsor-slots";
+import type { SponsorTalk } from "@/lib/sponsor-talks";
 import { cn } from "@/lib/utils";
 import { hourRange } from "./sponsor-hours";
-
-/** What a company gives: a booked hour, the talk written for it, or both (H68, H69). */
-export interface SponsorTalk {
-  /** Named where talks of several companies are listed together. */
-  company?: string;
-  slot: SponsorSlot | null;
-  activity: SponsorActivity | null;
-}
-
-/** A company's booked hours, then the talks still without one. */
-export function companyTalks({ enterpriseId, slots, activities }: SponsorWorkspace): SponsorTalk[] {
-  return [
-    ...slots
-      .filter((slot) => slot.claimedBy?.id === enterpriseId)
-      .map((slot) => ({
-        slot,
-        activity: activities.find((activity) => activity.scheduleId === slot.id) ?? null,
-      })),
-    ...activities
-      .filter((activity) => activity.scheduleId === null)
-      .map((activity) => ({ slot: null, activity })),
-  ];
-}
 
 export function SponsorTalks({
   talks,
@@ -50,7 +27,7 @@ export function SponsorTalks({
         return (
           <li
             key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
-            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-(--page-section-gap)"
           >
             <div className="min-w-0 space-y-3">
               <div className="space-y-0.5">
@@ -79,7 +56,9 @@ export function SponsorTalks({
                       {formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")},{" "}
                       {hourRange(slot, language)}
                     </Fact>
-                    <Fact label={t("roomLabel")}>{slot.location ?? t("sponsorRoomPending")}</Fact>
+                    <Fact label={t("roomLabel")}>
+                      {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
+                    </Fact>
                   </>
                 ) : (
                   <Fact label={t("sponsorHour")}>

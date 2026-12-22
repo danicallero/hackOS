@@ -88,8 +88,7 @@ describe("staff scan stats and scan-log (extends H22-H27)", () => {
     );
     const subjects = [await checkIn(operatorA, "S-H1"), await checkIn(operatorA, "S-H2")];
     subjects.push(await checkIn(operatorA, "S-H3"), await checkIn(operatorA, "S-H4"));
-    // Madrid is UTC+1 in winter: 23:10Z and 23:50Z are night there (00:10, 00:50), 05:15Z is
-    // not (06:15) although it would be in UTC.
+    // Madrid is UTC+1 in winter, so night differs from UTC.
     const times = [
       "2026-02-26T23:10:00Z",
       "2026-02-26T23:50:00Z",
@@ -197,7 +196,6 @@ describe("staff scan stats and scan-log (extends H22-H27)", () => {
     const b = items.find((i) => i.staffId === operatorB);
     expect(a?.total).toBe(2);
     expect(b?.total).toBe(1);
-    // busiest first
     expect(items[0]?.staffId).toBe(operatorA);
   });
 
@@ -228,8 +226,7 @@ describe("staff scan stats and scan-log (extends H22-H27)", () => {
     expect(body.items[0].method).toBe("qr");
     expect(body.items[0].activityId).toBeNull();
     expect(body.items[0].doorKind).toBeNull();
-    // createUser() never sets a surname (NULL in the DB) — must come back as
-    // "", never the literal string "null" (a past bug: String(null) === "null").
+    // A NULL surname must serialize as "", not "null".
     expect(body.items[0].subjectSurname).toBe("");
   });
 

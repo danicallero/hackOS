@@ -1,0 +1,82 @@
+# API: errors
+
+Part of the [API reference](../api-reference.md).
+
+## Errors
+
+Route handlers throw `AppError` subclasses from `runtime/errors.ts` — never
+return silent success or swallow a failure. The global error handler
+(`lib/error-handler.ts`) maps them to one stable shape. Form-answer validation
+(`validateResponses`, `details.fields`/`details.fieldReasons`) lives in
+`lib/form-validation.ts` and is shared by applications and projects:
+
+```json
+{ "error": { "code": "conflict", "message": "...", "details": {} } }
+```
+
+| Class | Status | `code` |
+|---|---|---|
+| `BadRequestError` | 400 | `bad_request` |
+| `UnauthorizedError` | 401 | `unauthorized` |
+| `ForbiddenError` | 403 | `forbidden` |
+| `NotFoundError` | 404 | `not_found` |
+| `FileTooLargeError` | 413 | `payload_too_large` — `details.code` `file_too_large`, `details.maxMb` |
+| `UpgradeRequiredError` | 426 | `upgrade_required` — installed mobile build below the minimum (#999) |
+| `MaintenanceError` | `MAINTENANCE_STATUS` (`@hackos/shared/maintenance`) | `MAINTENANCE_CODE` — a restore holds the maintenance lock (#539) |
+| `ConflictError` | 409 | `conflict` — capacity full, a double transition, a stale badge, an already-used token |
+| `EditionClosedError` | 409 | `edition_closed` — a write into a closed (read-only) edition |
+| `TooManyRequestsError` | 429 | `too_many_requests` — carries `retryAfterSeconds` |
+| `ServiceUnavailableError` | 503 | `service_unavailable` — a dependent provider/credential isn't configured (e.g. unset Wallet signing keys) |
+
+A request Fastify itself rejects before the handler (a malformed JSON body, an
+unsupported media type, an oversized payload) keeps its 4xx status with
+`code: "bad_request"`; it is never a 500. An empty body declared as
+`application/json` is read as no body (`app.ts`), so body-less actions such as
+`POST /api/helpdesk/requests/:id/cancel` work either way; a route that requires
+a body still answers 400 `validation`.
+
+### Machine-readable reasons (#996)
+
+`error.code` stays the generic class code above. When a client has to tell
+two failures of the same class apart (retry vs. delete a scan, which form
+message to show), the error carries a stable reason in **`details.code`**.
+Clients branch on `details.code` — never on `message`, which is English copy
+and may be reworded. Reason names live in `packages/shared/src/error-reasons.ts`
+(`ERROR_REASONS`), imported by API, web and mobile; add new ones there. Web and
+mobile read it with `apiErrorReason(err)`, which falls back to the top-level
+code when there is no reason.
+
+| Reason (`details.code`) | Status | Meaning |
+|---|---|---|
+| `idempotency_in_flight` | 409 | Same `Idempotency-Key` still being processed; retry shortly |
+| `idempotency_payload_mismatch` | 409 | `Idempotency-Key` reused with a different request |
+| `scan_timestamp_in_future` | 400 | Offline scan `scannedAt` is ahead of the server clock |
+| `scan_repeat_unconfirmed` | 409 | The person already has a scan of this activity; nothing was recorded (H25, H26) |
+| `badge_revoked` / `ticket_revoked` | 409 | Also the top-level `code`, kept for installed clients |
+| `team_member_busy` | 409 | A team member is busy in another judging room (H30) |
+| `schedule_ends_before_starts` | 400 | Schedule item ends at or before it starts |
+
+| `schedule_item_not_found` | 404 | Schedule item does not exist |
+| `file_too_large` | 413 | An upload is over its limit; `details.maxMb` is the limit that applied, which the copy shows. Every upload is capped at 5 MB; a form file field's `max_file_size_mb` can only lower it (blank or above 5 counts as 5) |
+| `helper_not_eligible`, `helpdesk_closed`, `help_request_*`, `topic_*`, `availability_*` | 400/403/409 | Help desk reasons (H61-H66); full table in [`help-desk-contract.md`](../help-desk-contract.md) |
+
+Application response validation (`400`, "Response fails template validation")
+returns `details.fieldReasons` (field key → `FIELD_ERROR_REASONS` value such as
+`required`, `must_be_number`, `too_short`) next to the legacy `details.fields`
+message map, which is kept unchanged for installed clients.
+
+**Clients never show `message` (#1013).** Each reason a user can trigger has
+copy in all three locales under `apiError_<reason>` in
+`packages/shared/locales/*/common.json`. Web resolves it with
+`apiErrorText(err, t, fallback)` (`apps/web/src/lib/api-error-text.ts`) and
+mobile with the same helper in `apps/mobile/lib/api-error-reason.ts`: reason
+copy first, then localized generic copy by status (401/403/429/5xx), then the
+caller's own localized fallback. `showErrorToast` does the same for
+`ApiError`s. `pnpm check:api-error-messages` (part of `pnpm lint`) rejects
+`instanceof ApiError ? x.message` in UI code. When adding a reason a user can
+trigger, add the `apiError_<reason>` entry in es/gl/en; the web test
+`api-error-text.test.ts` fails if a shared reason lacks copy. The offline
+scanner queue stores a failure code (`<reason>` or `http_<status>`/`network`)
+rather than text and localizes it on display.
+
+Existing English messages stay unchanged until the minimum supported mobile build reads reasons.

@@ -1,10 +1,11 @@
 "use client";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ClipboardTextIcon } from "@phosphor-icons/react/dist/csr/ClipboardText";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectEditor } from "@/components/projects/project-editor";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,8 @@ export default function StaffProjectPage() {
   );
   const reviewsError = reviews.error;
   const reloadReviews = reviews.reload;
-  // A toast, not an inline block: the error arrives after first paint and must not push the editor down (H72).
+  // A toast, not an inline block: the error arrives after first paint and must not push the editor
+  // down (H72).
   useEffect(() => {
     if (!reviewsError) return;
     showErrorToast(reviewsError, t("couldNotLoadReviews"), {
@@ -58,8 +60,9 @@ export default function StaffProjectPage() {
   if (!allowed) return <AccessDenied ask={t("projectAccessDeniedDesc")} />;
   if (resource.error)
     return (
-      <ContextualError
-        message={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
+      <PageState
+        title={t("couldNotLoadProject")}
+        description={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
         onRetry={canRetry(resource.error) ? resource.reload : undefined}
       />
     );
@@ -68,16 +71,23 @@ export default function StaffProjectPage() {
   const reviewsPending = canReviews && !reviews.data && !reviews.error;
   const reviewAction = reviewsPending ? (
     <Button variant="outline" disabled>
+      <ClipboardTextIcon aria-hidden="true" />
       {t("review")}
     </Button>
   ) : matchingReviews.length === 1 ? (
     <Button asChild variant="outline">
-      <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>{t("review")}</Link>
+      <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>
+        <ClipboardTextIcon aria-hidden="true" />
+        {t("review")}
+      </Link>
     </Button>
   ) : matchingReviews.length > 1 ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline">{t("review")}</Button>
+        <Button variant="outline">
+          <ClipboardTextIcon aria-hidden="true" />
+          {t("review")}
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {matchingReviews.map((row) => (

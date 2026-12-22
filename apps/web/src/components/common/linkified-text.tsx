@@ -1,8 +1,4 @@
-// Renders plain text with links turned into <a> tags — for short helper/hint
-// strings (e.g. a template field's help text or a required checkbox's
-// consent label) where authors paste a raw URL or a markdown-style
-// `[label](url)` link. No other markdown or HTML is ever parsed from the
-// input — this is intentionally not a full markdown renderer.
+// Only bare URLs and `[label](url)` links are parsed; no other markdown or HTML is interpreted.
 
 const LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+)/g;
 

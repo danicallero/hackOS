@@ -1,3 +1,4 @@
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo } from "react";
 import { Text, View } from "react-native";
@@ -35,11 +36,7 @@ import {
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { type } from "@/theme";
 
-/**
- * Reminder rows reserve a leading column for the start time, wide enough for
- * the locale's longest time ("10:00 PM" in 12-hour locales, "22:00" in 24-hour
- * ones) so it never wraps and every row's title starts at the same edge.
- */
+/** Wide enough for the longest time ("10:00 PM") so it never wraps. */
 function useTimeColumnWidth() {
   const { language } = useLocale();
   return useMemo(() => {
@@ -55,11 +52,7 @@ function rowSeparatorInset(timeColumnWidth: number) {
   return 16 + timeColumnWidth + 12;
 }
 
-/**
- * H59: the schedule plus the person's reminder preferences, sharing the
- * Schedule tab's cache so both surfaces show the same activities and every
- * toggle propagates through the preference-change channel.
- */
+/** H59: shares the Schedule tab's cache, so toggles propagate to both. */
 export function useScheduleReminders() {
   const { language } = useLocale();
   const { data, loading, error, staleSince, load } = useCachedApi("schedule", fetchPublicSchedule);
@@ -92,12 +85,7 @@ export function useScheduleReminders() {
   return { items, kinds, notifications, loading, error, staleSince, reload };
 }
 
-/**
- * H59: the reminder part of Account → Notifications → Activity reminders,
- * below the channel switches: a bulk switch per activity type. A search query
- * replaces them with the matching activities, each with its own reminder
- * switch. Rendered inside the caller's ScrollView.
- */
+/** H59 */
 export function ScheduleReminderSections({
   reminders,
   query = "",
@@ -194,10 +182,7 @@ export function ScheduleReminderSections({
   );
 }
 
-/**
- * H59: every activity of one kind grouped by day, each with its own reminder
- * toggle, searchable from the header.
- */
+/** H59 */
 export function ReminderPickerScreen({ kind }: { kind: string }) {
   const { t, language } = useLocale();
   const { items, notifications, loading, error, staleSince, reload } = useScheduleReminders();
@@ -292,9 +277,7 @@ function ReminderRow({
   useEventTimeZone();
   const time = formatEventTime(startsAt, language, { hour: "2-digit", minute: "2-digit" });
   const day = formatEventTime(startsAt, language, { weekday: "short" });
-  const meta = [item.type ? scheduleTypeLabel(item.type, t) : null, item.location]
-    .filter(Boolean)
-    .join(", ");
+  const meta = [scheduleTypeMeta(item.type, t), item.location].filter(Boolean).join(", ");
 
   return (
     <View

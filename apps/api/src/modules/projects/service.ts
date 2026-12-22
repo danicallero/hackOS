@@ -3,12 +3,6 @@ import { projectDescriptionField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
-import {
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  TooManyRequestsError,
-} from "../../lib/errors.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
@@ -17,11 +11,16 @@ import { consumeRateLimit } from "../../lib/rate-limit.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { broadcast } from "../../lib/sse.js";
 import { deletePrefix } from "../../lib/storage.js";
-import { translationsOf } from "../challenges/translations.js";
-import { visibleWinnerRows } from "../challenges/winner-publication.js";
+import { translationsOf } from "../../lib/translations.js";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  TooManyRequestsError,
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { validateLibraryAnswers } from "../form-libraries/service.js";
 import { activityWindow, windowFilter } from "../github/service.js";
-import { hasEventAccess } from "../identity/role.js";
 import { notify } from "../notifications/service.js";
 import {
   broadcastQueueEvent,
@@ -42,6 +41,7 @@ import {
 import { type RepositoryAccessScope, repositoryIdsForScope } from "./access.js";
 import { nativeEditable, nativeForm, nativeProjects, snapshotProjectSubmission } from "./native.js";
 import { assertProjectWindow, canViewGallery, projectPhase } from "./policy.js";
+import { visibleWinnerRows } from "./winner-publication.js";
 
 const TERMINAL_QUEUE_STATUSES = ["cancelled", "disqualified", "completed"];
 
@@ -52,19 +52,10 @@ interface EnqueueOutcome {
 }
 
 /**
- * Core of H21's "apuntar un equipo a un reto": appends the repo at the
- * BOTTOM of the challenge's queue, reviving a terminal (canceled /
- * disqualified / completed) entry instead of duplicating it. Writes exactly
- * one queue_history row + one audit row per mutation (plan/07 invariant 5).
- * Returns null when the repo is already actively queued (no-op). The caller
- * owns the transaction and must broadcast QUEUE_ENTRY_CHANGED + notify the
- * challenge AFTER commit for every non-null outcome.
- *
- * `challengeMarker`/`allocatePosition` let a bulk caller (H21 "enroll ALL
- * projects") hoist the challenge-scope check and the queue's bottom-position
- * lock out of the per-repo loop instead of re-running both once per repo —
- * see `bulkAddRepoChallenge`. Single-repo callers omit them and get the
- * original per-call behavior unchanged.
+ * H21, plan/07 invariant 5: one history and one audit row per mutation. Returns null if already
+ * actively queued. The caller owns the transaction and must broadcast and notify after commit. Bulk
+ * callers pass `challengeMarker`/`allocatePosition` to avoid repeating the lookup and the position
+ * lock per repo.
  */
 export async function enqueueRepoOnChallenge(
   client: Queryable,
@@ -152,7 +143,7 @@ export async function enqueueRepoOnChallenge(
 
 export async function announceQueueOutcomes(
   outcomes: EnqueueOutcome[],
-  /** Fixture marker the caller already resolved; skips one marker lookup per entry. */
+  /** Skips one marker lookup per entry. */
   marker?: boolean,
 ): Promise<void> {
   await Promise.all(
@@ -175,12 +166,8 @@ export async function announceQueueOutcomes(
 }
 
 /**
- * Set-based form of `enqueueRepoOnChallenge` for one challenge (H21 bulk
- * enroll). Callers have already validated fixture scope and hold the repo row
- * locks. Locks the existing entries in id order, skips actively queued repos,
- * revives terminal entries and inserts the rest at the BOTTOM in `repoIds`
- * order, with one queue_history row + one audit row per entry (plan/07
- * invariant 5) written by multi-row statements. Outcomes follow `repoIds`.
+ * H21, plan/07 invariant 5: set-based `enqueueRepoOnChallenge`. Callers have validated fixture
+ * scope and hold the repo row locks. Outcomes follow `repoIds`.
  */
 async function enqueueReposOnChallenge(
   client: Queryable,
@@ -205,7 +192,7 @@ async function enqueueReposOnChallenge(
   const { revive, create } = planEnqueue(existing, repoIds);
   if (revive.length === 0 && create.length === 0) return [];
 
-  // Bottom positions in repo order: revivals and inserts share one sequence.
+  // Revivals and inserts share one position sequence.
   const start = await nextBottomPosition(client, challengeId);
   const order = new Map<number, number>();
   for (const [i, repoId] of repoIds.entries()) order.set(repoId, i);
@@ -246,7 +233,6 @@ interface EnqueueStep {
   audits: AuditEntry[];
 }
 
-/** Repos without an entry get one; repos whose entry already ended are revived; actively queued ones are skipped. */
 function planEnqueue(existing: Map<number, { id: number; status: string }>, repoIds: number[]) {
   const revive: Array<{ repoId: number; entryId: number; previous: string }> = [];
   const create: number[] = [];
@@ -426,7 +412,7 @@ export interface PublicChallenge {
 export async function listPublicChallenges(
   userId: number | null = null,
 ): Promise<PublicChallenge[]> {
-  // Identical for every viewer except whether published winners are shown (H45, H60).
+  // H45, H60: only winner visibility differs between viewers.
   const winnersVisible = await canViewGallery(pool, userId);
   return sharedCache("public-content", `challenges:${winnersVisible}`, 15, () =>
     computePublicChallenges(winnersVisible),
@@ -480,9 +466,6 @@ async function computePublicChallenges(winnersVisible: boolean): Promise<PublicC
   }));
 }
 
-// Public sponsors moved to the sponsors module (enterprise-driven reveal,
-// H45). See apps/api/src/modules/sponsors/service.ts#listPublicSponsors.
-
 export { createNativeDraft as createMyProject } from "./native.js";
 
 async function isActiveProjectMember(db: Queryable, repoId: number, userId: number) {
@@ -531,11 +514,10 @@ export interface RepoListOptions extends OptionalPage {
   memberIds?: number[] | undefined;
   sort?: "id" | "name" | "commits" | "pullRequests" | "evaluation" | "score" | undefined;
   dir?: "asc" | "desc" | undefined;
-  /** evaluated = some review submitted; in_progress = only drafts; none = no review. */
   evaluation?: "evaluated" | "in_progress" | "none" | undefined;
 }
 
-/** Evaluation state and nota of `repo_eval`; projects without entries have no row. */
+/** Projects without entries have no row. */
 const EVALUATION_CONDITION_SQL = {
   evaluated: "COALESCE(ev.submitted, 0) > 0",
   in_progress: "COALESCE(ev.submitted, 0) = 0 AND COALESCE(ev.draft, 0) > 0",
@@ -546,7 +528,7 @@ const EVALUATION_SORT_SQL = {
   score: "ev.nota",
 } as const;
 
-/** `commits`/`pullRequests` of the activity window; -1 for projects without a linked repository so they sort last. */
+/** -1 for projects without a linked repository so they sort last. */
 function activitySortSql(kind: "commits" | "pullRequests", from: number, to: number) {
   const [table, column] =
     kind === "commits" ? ["github_commits", "committed_at"] : ["github_pull_requests", "opened_at"];
@@ -555,11 +537,7 @@ function activitySortSql(kind: "commits" | "pullRequests", from: number, to: num
       ELSE -1 END`;
 }
 
-/**
- * `reviewScope` is the caller's review visibility (null = no review access):
- * only then is each project annotated with its `evaluation` and may the list
- * be filtered or sorted by it (H46, H55).
- */
+/** H46, H55: a null `reviewScope` means no review access. */
 export async function listReposForScope(
   scope: RepositoryAccessScope,
   options: RepoListOptions,
@@ -768,7 +746,9 @@ async function assertTimingPreferenceUnlocked(
   )
     throw new ConflictError("Judging preference is locked after queue generation");
 }
-/** A repository entered by hand replaces the App link: its tracked activity belongs to another repo. */
+/**
+ * A repository entered by hand replaces the App link: its tracked activity belongs to another repo.
+ */
 async function dropReplacedGithubLink(
   db: Queryable,
   actorId: number,
@@ -808,8 +788,7 @@ export async function inviteProjectMember(
 ) {
   return withTransaction(async (db) => {
     await nativeEditable(db, actorId, id);
-    // H19: a user id is only accepted for the inviter's own diary contacts, so
-    // ids cannot be used to reach people the inviter never met.
+    // H19: ids cannot be used to reach people the inviter never met.
     const { rows } =
       invitee.userId !== undefined
         ? await db.query(
@@ -945,7 +924,7 @@ async function assertChallengeAddable(
   const marker = await assertQueueRepoScope(db, actorId, id);
   if (marker !== challenge.rows[0].is_test_account)
     throw new ForbiddenError("Project and challenge scope differ");
-  // Challenges are per edition (H44): a project only enters its own edition's challenges.
+  // H44: challenges are per edition.
   const sameEdition = await db.query(
     `SELECT 1 FROM repos r JOIN challenges c ON c.event_key=r.event_key WHERE r.id=$1 AND c.id=$2`,
     [id, challengeId],
@@ -1318,7 +1297,6 @@ async function assertChallengesExist(db: Queryable, challengeIds: number[], mark
   );
   if (challenges.rowCount !== challengeIds.length) throw new NotFoundError("Challenge not found");
 }
-/** The requested challenges plus every mandatory one of the edition. */
 async function enrollNewRepo(
   db: Queryable,
   actorId: number,
@@ -1402,7 +1380,6 @@ export async function deleteRepo(actorId: number, id: number, participant = fals
         challengeId: entry.challenge_id,
       });
   }
-  // Several entries on one challenge need a single refresh.
   for (const challengeId of new Set(deleted.entries.map((entry) => entry.challenge_id)))
     await notifyChallengeQueueChanged(pool, challengeId);
   return { deleted: true };

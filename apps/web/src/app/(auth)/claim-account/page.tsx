@@ -12,7 +12,7 @@ import type { InviteLookup } from "@/lib/types";
 import { CreateAccount } from "./create-account";
 import { LinkInvite } from "./link-invite";
 
-/** H9/H10: opening an invite either links it to the signed-in account or creates the account it is for. */
+/** H9/H10 */
 function ClaimInner() {
   const { t } = useLocale();
   const token = useSearchParams().get("token");

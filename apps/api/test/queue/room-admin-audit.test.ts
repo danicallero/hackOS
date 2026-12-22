@@ -6,7 +6,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createRoom } from "./fixtures.js";
 
-/** H53: every room administration mutation leaves exactly one audit row. */
+/** H53 */
 
 const getApp = useTestApp();
 let app: App;

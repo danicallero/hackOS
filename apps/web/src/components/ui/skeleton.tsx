@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils"
 
-/** A decorative placeholder; the region that holds it announces the loading (`SkeletonRegion`). */
+/** Decorative: the holding region announces loading (`SkeletonRegion`). */
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div

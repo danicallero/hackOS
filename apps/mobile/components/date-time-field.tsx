@@ -31,7 +31,6 @@ export interface DateTimeFieldProps {
   maximumDate?: Date;
   dateAccessibilityLabel: string;
   timeAccessibilityLabel: string;
-  /** Only the clock: the date stays the value's own (a range edited within its day). */
   timeOnly?: boolean;
 }
 
@@ -52,14 +51,9 @@ function withTimePart(base: Date, patch: Date, timeZone: string): Date {
 }
 
 /**
- * Unlike iOS's inline `<DateTimePicker>`, Android's isn't a widget you can
- * leave mounted — mounting it launches a system dialog as a side effect.
- * Rendering a date picker and a time picker as permanent siblings (as this
- * app assumes on iOS) pops the date dialog unprompted on Android and drops
- * the time dialog's open request, since only one native dialog can be
- * active at a time. The library's own docs recommend the imperative
- * `DateTimePickerAndroid.open()` API for Android instead — this wraps that
- * behind two tappable chips so date and time each open on demand, in turn.
+ * Mounting Android's DateTimePicker launches a system dialog and only one can be active, so the
+ * library recommends the imperative `DateTimePickerAndroid.open()` over mounted pickers: chips open
+ * each on demand.
  */
 export function DateTimeField({
   value,
@@ -163,9 +157,8 @@ function clampDate(date: Date, min?: Date, max?: Date) {
 }
 
 /**
- * Android: two chips, each opening an iOS-style wheel sheet instead of the
- * Material date/time dialogs (H55, H59). Wheels edit the picker date (the
- * event's wall clock in device-local fields) live, like iOS's inline picker.
+ * H55, H59: wheel sheets instead of Material dialogs. Wheels edit the picker date (event wall clock
+ * in device-local fields).
  */
 function AndroidDateTimeField({
   value,
@@ -376,7 +369,6 @@ function WheelSheet({
 /** UIKit's wheels have one height. */
 const WHEEL_HEIGHT = 216;
 
-/** Grows and shrinks to `height`, so the rows below slide; unmounts once closed. */
 function Collapsible({
   open,
   height,
@@ -411,9 +403,7 @@ function Collapsible({
 }
 
 /**
- * A start or end row: the label, then one tappable value ("Tue, 8 Dec at 14:00") whose wheels open
- * under the row, so the other cards stay put. `timeOnly` shortens the text to the clock, for an end
- * on the start's own day; the wheels still change the day.
+ * `timeOnly` shortens the text for an end on the start's own day; the wheels still change the day.
  */
 export function DateTimeValueRow({
   label,
@@ -431,7 +421,6 @@ export function DateTimeValueRow({
   minimumDate?: Date;
   timeOnly?: boolean;
   leadingInset: number;
-  /** Owned by the form, so opening one row closes the other. */
   open: boolean;
   onToggle: () => void;
 }) {

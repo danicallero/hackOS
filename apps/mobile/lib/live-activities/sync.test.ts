@@ -4,33 +4,12 @@
  * and APIs that predate the module.
  */
 import type { MyLiveActivities, QueueLiveProps } from "@hackos/shared/live-activities";
-import { queueLiveLabels } from "@hackos/shared/live-activities";
+import { queueProps, response } from "@/test/live-activity-sync-mocks";
 
-jest.mock("@/lib/api", () => {
-  class ApiError extends Error {
-    status: number;
-    constructor(message: string, code: number) {
-      super(message);
-      this.status = code;
-    }
-  }
-  return {
-    ApiError,
-    apiFetch: jest.fn(),
-    getCurrentSessionCookie: jest.fn(() => "session=a"),
-  };
-});
-
-jest.mock("expo-secure-store", () => ({
-  AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 0,
-  getItemAsync: jest.fn(async () => null),
-  setItemAsync: jest.fn(async () => undefined),
-}));
 jest.mock("expo-notifications", () => ({
   getPermissionsAsync: jest.fn(),
   getExpoPushTokenAsync: jest.fn(),
 }));
-jest.mock("expo-crypto", () => ({ randomUUID: () => "device-1" }));
 
 jest.mock("./host", () => {
   const surfaces: { id: string; kind: "queue" | "activity"; subject: string | null }[] = [];
@@ -61,29 +40,6 @@ jest.mock("./host", () => {
 });
 
 type Sync = typeof import("./sync");
-
-function queueProps(overrides: Partial<QueueLiveProps> = {}): QueueLiveProps {
-  return {
-    v: 1,
-    kind: "queue",
-    phase: "waiting",
-    entryId: 3,
-    challengeTitle: "Open data",
-    position: 4,
-    etaMinutes: 12,
-    roomName: null,
-    roomLocation: null,
-    otherQueues: 0,
-    url: "hackos://queue",
-    labels: queueLiveLabels("en", 0),
-    updatedAt: "2026-02-20T10:00:00.000Z",
-    ...overrides,
-  };
-}
-
-function response(queue: QueueLiveProps | null): MyLiveActivities {
-  return { judgingWindowOpen: true, queue, activities: [] };
-}
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

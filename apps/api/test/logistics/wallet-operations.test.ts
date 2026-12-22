@@ -5,16 +5,11 @@ import { createUser, truncateAll } from "../helpers.js";
 import { issueTicket } from "./fixtures.js";
 import { googleProviderFetch, stubGoogleProvider } from "./google-provider-fixtures.js";
 
-/**
- * H28. Wallet operation delivery: eligibility is rechecked per pass, Apple
- * devices are pushed and pruned, Google alerts and refreshes go through the
- * provider API, and failures retry with backoff. Only Apple's and Google's
- * network edges are stubbed; the database is real.
- */
+/** H28 */
 
 const applePush = vi.hoisted(() => ({ outcomes: new Map<string, "gone" | "fail">() }));
-vi.mock("../../src/modules/logistics/apple-push.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/modules/logistics/apple-push.js")>();
+vi.mock("../../src/modules/wallet/apple-push.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/modules/wallet/apple-push.js")>();
   return {
     ...actual,
     sendApplePush: vi.fn(async (token: string) => {
@@ -97,7 +92,7 @@ async function delivery(passId: number) {
 }
 
 async function operations() {
-  return import("../../src/modules/logistics/wallet-operations.js");
+  return import("../../src/modules/wallet/wallet-operations.js");
 }
 
 describe("creating wallet operations (H28)", () => {

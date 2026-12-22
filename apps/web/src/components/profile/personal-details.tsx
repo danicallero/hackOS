@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
-import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
+import { JourneyDock } from "@/components/journey/journey-dock";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import {
@@ -57,7 +57,7 @@ function valuesFromMe(me: Me): Values {
   return {
     name: me.name ?? "",
     surname: me.surname ?? "",
-    // Coerce to a known locale — stray/empty values would leave the select blank.
+    // Stray or empty values would leave the select blank.
     language: (LANGS.includes(me.language as Language) ? me.language : "es") as Language,
     shirtSize: me.shirtSize ?? NONE,
     foodIntolerances: (me.foodIntolerances ?? []).map(String),
@@ -68,16 +68,12 @@ function valuesFromMe(me: Me): Values {
 }
 
 /**
- * Personal details and the dietary answer, saved together through one Save.
- * Keyed by user id so the form (and its Radix Selects) mounts fresh with the
- * right defaultValues instead of flipping value post-mount via reset() — a
- * post-mount value change on a Select whose options were never rendered gets
- * silently clobbered back to "" by Radix's hidden native-select sync.
+ * Keyed by user id so the form mounts with the right defaultValues: a post-mount reset() of a
+ * Select whose options were never rendered is clobbered back to "" by Radix's hidden native-select
+ * sync.
  */
-/** Onboarding shows the identity fields and the dietary answer as separate steps. */
 export type PersonalDetailsPart = "all" | "identity" | "dietary";
 
-/** Which blocks a part shows: the photo and names, language and shirt size, the dietary answer. */
 const SHOWS = {
   all: { who: true, prefs: true, dietary: true },
   identity: { who: true, prefs: true, dietary: false },
@@ -96,7 +92,6 @@ export function PersonalDetails({
   part?: PersonalDetailsPart;
   /** Inside onboarding the actions sit in its dock and the primary one saves any edits, then moves on. */
   submitLabel?: string;
-  /** Onboarding: drop the edits and go back to reading the stored answer. */
   onCancel?: () => void;
 }) {
   const { me } = useSessionContext();
@@ -143,8 +138,8 @@ function PersonalDetailsForm({
     resolver: zodResolver(schema),
     defaultValues: valuesFromMe(me),
   });
-  // H7: name and logistics data (shirt size, dietary info) are locked once
-  // an application is accepted — staff can still fix them via the user detail page.
+  // H7: name, shirt size and dietary info lock once an application is accepted; staff can still fix
+  // them from the user detail page.
   const locked = me.profileLocked;
   // Dietary data takes one late write, then only staff change it.
   const dietaryLocked = me.dietaryLocked;
@@ -222,11 +217,11 @@ function PersonalDetailsForm({
   return (
     <Form {...form}>
       <form id={formId} className="@container min-w-0" onSubmit={form.handleSubmit(onSubmit)}>
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           {saveError && <ContextualError message={saveError} />}
           {SHOWS[part].who && (
             <>
-              {/* The account photo saves on its own and leads the details it belongs to (#934). */}
+              {/* #934 */}
               <div className="flex min-w-0 items-center gap-4">
                 <ProfilePhoto />
                 <div className="min-w-0">
@@ -235,7 +230,7 @@ function PersonalDetailsForm({
                   </p>
                   <p className="text-muted-foreground truncate text-sm">{me.email}</p>
                   {locked && (
-                    <p className="text-muted-foreground mt-1 flex items-start gap-1.5 text-pretty text-sm">
+                    <p className="text-muted-foreground mt-1 flex items-start gap-(--space-related) text-pretty text-sm">
                       <LockSimpleIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                       {t("profileLockedNotice")}
                     </p>

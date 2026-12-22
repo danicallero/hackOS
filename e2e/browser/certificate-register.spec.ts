@@ -2,29 +2,45 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// #1083: guests stay manageable in the issued register after the issuance dialog closes.
+const tr = (text: string) => ({ en: text, es: text, gl: text });
+
+const speakerType = {
+  id: 4,
+  revision: 1,
+  legacyVariant: null,
+  name: tr("Speaker"),
+  title: tr("Speaker certificate"),
+  body: tr("{recipient} gave {activity} at {event}."),
+  enabled: true,
+  attendancePolicy: false,
+  selfService: false,
+  audienceRoleIds: null,
+  allowGuests: false,
+  identityPolicy: "optional",
+  requiresActivity: false,
+  requiresEventEnd: false,
+  demoRequirement: "none",
+  demoChallengeId: null,
+  exemptRoleIds: null,
+};
+
+function certificateAdminBody(path: string): unknown {
+  if (path === "/api/me") return { ...shellUser, capabilities: [CAPABILITIES.PRESENCE_MANAGE] };
+  if (path === "/api/event") return { name: "HackUDC", timezone: "Europe/Madrid" };
+  if (path === "/api/certificates/settings")
+    return { minHours: null, minReviewHours: null, awardHours: null, issuerName: "GPUL" };
+  return { items: [], total: 0 };
+}
+
+// #1083
 test("issues a guest talk certificate and searches, downloads and revokes it in the register", async ({
   page,
 }) => {
-  const tr = (text: string) => ({ en: text, es: text, gl: text });
   const type = {
-    id: 4,
-    revision: 1,
-    legacyVariant: null,
-    name: tr("Speaker"),
-    title: tr("Speaker certificate"),
-    body: tr("{recipient} gave {activity} at {event}."),
-    enabled: true,
-    attendancePolicy: false,
-    selfService: false,
+    ...speakerType,
     audienceRoleIds: [],
     allowGuests: true,
-    identityPolicy: "optional",
     requiresActivity: true,
-    requiresEventEnd: false,
-    demoRequirement: "none",
-    demoChallengeId: null,
-    exemptRoleIds: null,
   };
   const records: Record<string, unknown>[] = [];
   let issueBody: Record<string, unknown> | undefined;
@@ -33,16 +49,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/me/public-profile") return route.fallback();
-    let body: unknown = { items: [], total: 0 };
-    if (path === "/api/me") body = { ...shellUser, capabilities: [CAPABILITIES.PRESENCE_MANAGE] };
-    if (path === "/api/event") body = { name: "HackUDC", timezone: "Europe/Madrid" };
-    if (path === "/api/certificates/settings")
-      body = {
-        minHours: null,
-        minReviewHours: null,
-        awardHours: null,
-        issuerName: "GPUL",
-      };
+    let body = certificateAdminBody(path);
     if (path === "/api/certificates/types") body = { items: [type], roles: [], challenges: [] };
     if (path === "/api/certificates/issued") {
       const q = new URL(route.request().url()).searchParams.get("q")?.toLowerCase() ?? "";
@@ -125,7 +132,7 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
     fullPage: true,
     animations: "disabled",
   });
-  // Revoke is destructive, so it lives in the row menu (docs/ui-standard.md §3).
+  // docs/ui-standard.md §3
   const narrowMenu = page.getByRole("button", { name: "Actions for Grace Hopper", exact: true });
   const menu = (await narrowMenu.isVisible())
     ? narrowMenu
@@ -158,42 +165,14 @@ test("issues a guest talk certificate and searches, downloads and revokes it in 
   });
 });
 
-// #1083: type content and recipient rules are editable without fixed recipient groups or hours.
+// #1083
 test("edits trilingual wording and recipient rules for a certificate type", async ({ page }) => {
-  const tr = (text: string) => ({ en: text, es: text, gl: text });
-  const type = {
-    id: 4,
-    revision: 1,
-    legacyVariant: null,
-    name: tr("Speaker"),
-    title: tr("Speaker certificate"),
-    body: tr("{recipient} gave {activity} at {event}."),
-    enabled: true,
-    attendancePolicy: false,
-    selfService: false,
-    audienceRoleIds: null,
-    allowGuests: false,
-    identityPolicy: "optional",
-    requiresActivity: false,
-    requiresEventEnd: false,
-    demoRequirement: "none",
-    demoChallengeId: null,
-    exemptRoleIds: null,
-  };
+  const type = speakerType;
   let saved: Record<string, unknown> | undefined;
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/me/public-profile") return route.fallback();
-    let body: unknown = { items: [], total: 0 };
-    if (path === "/api/me") body = { ...shellUser, capabilities: [CAPABILITIES.PRESENCE_MANAGE] };
-    if (path === "/api/event") body = { name: "HackUDC", timezone: "Europe/Madrid" };
-    if (path === "/api/certificates/settings")
-      body = {
-        minHours: null,
-        minReviewHours: null,
-        awardHours: null,
-        issuerName: "GPUL",
-      };
+    let body = certificateAdminBody(path);
     if (path === "/api/certificates/types")
       body = { items: [type], roles: [{ id: 7, name: "Mentor" }], challenges: [] };
     if (path === "/api/certificates/types/4") {
@@ -246,11 +225,10 @@ test("edits trilingual wording and recipient rules for a certificate type", asyn
   });
 });
 
-// #1083: accepted spot follows event access, not attendance eligibility.
+// #1083: the accepted spot follows event access, not attendance.
 test("downloads the predefined accepted spot certificate without any attendance hours", async ({
   page,
 }) => {
-  const tr = (text: string) => ({ en: text, es: text, gl: text });
   const types = [
     {
       id: 1,

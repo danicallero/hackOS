@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-// #934: free text is trimmed, empty becomes null, control characters are refused.
 const CONTROL_CHARACTERS = /\p{Cc}/u;
 function publicText(max: number) {
   return z
@@ -14,7 +13,6 @@ function publicText(max: number) {
     .nullable();
 }
 
-// #935: a bio keeps its line breaks; every other control character is refused.
 export const bioText = z
   .string()
   .transform((value) => value.replace(/\r\n?/g, "\n").trim())
@@ -28,10 +26,6 @@ export const bioText = z
 export const SOCIAL_KINDS = ["linkedin", "github", "x", "instagram", "website", "other"] as const;
 export const SOCIALS_MAX = 6;
 
-/**
- * #935: links are https only. A bare host gets `https://`; the stored value
- * is the parsed URL's canonical form, so duplicates compare equal.
- */
 const socialUrl = z
   .string()
   .trim()
@@ -61,8 +55,8 @@ const socialUrl = z
 export const socialLink = z.object({ kind: z.enum(SOCIAL_KINDS), url: socialUrl });
 export type SocialLink = z.infer<typeof socialLink>;
 
-// The GitHub link comes from the linked GitHub account (POST /api/me/github/authorize),
-// so a typed `github` entry is dropped instead of stored.
+// The GitHub link comes only from the linked account (POST /api/me/github/authorize), so it cannot
+// be typed in.
 const socials = z
   .array(socialLink)
   .max(SOCIALS_MAX)
@@ -76,7 +70,7 @@ export const publicProfileBody = z.object({
   showSurname: z.boolean(),
   showPhoto: z.boolean(),
   showProject: z.boolean(),
-  // Omitted by older clients: keep the stored setting. New profiles default to visible.
+  // #935: older clients omit it; the stored setting is kept (new profiles default to visible).
   showGithub: z.boolean().optional(),
   headline: publicText(80),
   locationNote: publicText(60),
@@ -95,5 +89,5 @@ export const userParams = z.object({ userId: z.coerce.number().int().positive() 
 export const moderationParams = z.object({ id: z.coerce.number().int().positive() });
 export const moderationBody = z.object({ reason: z.string().trim().min(1).max(500) });
 
-// `expertiseIds` of the retired mentor library is ignored: the areas are the help desk topics.
+// `expertiseIds` sent by older clients is ignored: the areas are the help desk topics.
 export const mentorProfileBody = z.object({ published: z.boolean() });

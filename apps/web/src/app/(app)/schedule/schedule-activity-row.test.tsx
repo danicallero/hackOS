@@ -4,8 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
 import { ActivityRow } from "./schedule-activity-row";
 
-// #966: the roster shows whether an entry displays a Live Activity, and
-// schedule:manage holders toggle it inline like the scannable column.
+// #966
 
 vi.mock("@/lib/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/i18n")>()),

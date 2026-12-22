@@ -7,12 +7,9 @@ import android.content.Intent
 import org.json.JSONObject
 
 /**
- * Real user dismissals of Live Updates (#966, H38, H25). The notification's
- * delete intent is the only signal: the system sends it when the person swipes
- * the notification away, never when the app cancels it or when a force-stop,
- * reboot or update removes it. Dismissals are persisted here (id → phase at
- * dismissal) until JS consumes them, so one that happens while no JS runs is
- * not lost.
+ * #966, H38, H25: the delete intent is the only signal of a real dismissal; app
+ * cancels, force-stop, reboot and update never send it. Persisted until JS
+ * consumes it, because one can happen while no JS runs.
  */
 object LiveUpdateDismissals {
   private const val ACTION = "expo.modules.liveupdates.DISMISSED"
@@ -39,11 +36,9 @@ object LiveUpdateDismissals {
     if (intent.action != ACTION) return
     val id = intent.getStringExtra(EXTRA_ID) ?: return
     val all = read(context).put(id, intent.getStringExtra(EXTRA_PHASE) ?: "")
-    // commit(): the receiver's process may be killed right after onReceive.
     prefs(context).edit().putString(KEY, all.toString()).commit()
   }
 
-  /** Returns every recorded dismissal (id → phase) and forgets them. */
   @Synchronized
   fun consume(context: Context): Map<String, String> {
     val all = read(context)

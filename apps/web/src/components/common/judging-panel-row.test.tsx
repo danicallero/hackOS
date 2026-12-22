@@ -2,7 +2,7 @@ import type { Question } from "@hackos/shared/questions";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
-import { JudgingPanelBuilder } from "./questionnaire-builder";
+import { JudgingPanelBuilder } from "@/components/forms/questionnaire-builder";
 
 vi.mock("@/lib/i18n", () => {
   const value = { t: (key: string) => key, language: "es" };

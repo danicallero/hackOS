@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H59: fixed columns must retain finite widths in every browser engine.
+// H59
 test("schedule columns remain readable and resize inside the horizontal scroller", async ({
   page,
 }) => {

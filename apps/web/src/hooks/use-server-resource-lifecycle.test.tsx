@@ -94,6 +94,23 @@ describe("useServerResource lifecycle", () => {
     expect(latest.loading).toBe(false);
   });
 
+  it("finishes a first read while reloads keep arriving (H55)", async () => {
+    const first = deferred<string>();
+    const fetcher = vi
+      .fn<(_: AbortSignal) => Promise<string>>()
+      .mockImplementationOnce(() => first.promise)
+      .mockResolvedValue("second");
+    await render({ id: "steady", fetcher });
+    await act(async () => latest.reload());
+    await act(async () => latest.reload());
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(fetcher.mock.calls[0]?.[0].aborted).toBe(false);
+
+    await act(async () => first.resolve("first"));
+    expect(latest.data).toBe("second");
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it("returns to loading when retrying a failed first read", async () => {
     const retry = deferred<string>();
     const fetcher = vi
@@ -110,6 +127,21 @@ describe("useServerResource lifecycle", () => {
     await act(async () => retry.resolve("recovered"));
     expect(latest.data).toBe("recovered");
     expect(latest.loading).toBe(false);
+  });
+
+  it("keeps a failure on screen while a realtime refresh runs (H55)", async () => {
+    const next = deferred<string>();
+    const fetcher = vi
+      .fn<(_: AbortSignal) => Promise<string>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockImplementationOnce(() => next.promise);
+    await render({ id: "live-error", fetcher });
+    await act(async () => latest.refresh());
+    expect(latest.loading).toBe(false);
+    expect(latest.error).toBeInstanceOf(Error);
+    await act(async () => next.resolve("recovered"));
+    expect(latest.data).toBe("recovered");
+    expect(latest.error).toBeNull();
   });
 
   it("ignores a slower response after the resource key changes", async () => {

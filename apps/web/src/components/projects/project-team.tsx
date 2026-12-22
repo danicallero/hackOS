@@ -23,17 +23,17 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
   const forbidden = diary.error instanceof ApiError && diary.error.status === 403;
   return (
     <>
-      <ul className="min-w-0 flex-1 space-y-1.5">
+      <ul className="min-w-0 flex-1 space-y-3 text-sm">
         {members.map((member) => {
           const name = `${member.name ?? ""} ${member.surname ?? ""}`.trim();
           const href = contacts.has(member.userId) ? `/people/${member.userId}` : null;
           return (
-            <li key={member.userId} className="flex min-w-0 items-center gap-2">
+            <li key={member.userId} className="flex min-w-0 items-center gap-3">
               <UserAvatar
                 userId={member.userId}
                 name={name}
                 image={member.photoUrl ? projectAssetUrl(member.photoUrl) : null}
-                className="size-6"
+                className="size-8"
                 decorative
               />
               {href ? (
@@ -44,7 +44,9 @@ export function ProjectTeam({ members }: { members: NativeProject["members"] }) 
                 <span className="min-w-0 wrap-anywhere">{name}</span>
               )}
               {member.status === "invited" && (
-                <span className="text-muted-foreground text-meta">{t("pendingInvitesTitle")}</span>
+                <span className="ml-auto shrink-0 text-meta text-muted-foreground">
+                  {t("projectMemberInvited")}
+                </span>
               )}
             </li>
           );

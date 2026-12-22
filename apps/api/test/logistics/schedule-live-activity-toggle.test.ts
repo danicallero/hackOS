@@ -1,32 +1,17 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
+import { asUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/**
- * H48/H59, #966: the roster toggles `liveActivityAudience` through the same
- * PATCH as every other inline schedule edit - audited, manage-only, and it
- * schedules an early Live Activity worker tick.
- */
+/** H48, H59, #966 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 async function seedItem(): Promise<number> {
@@ -51,7 +36,7 @@ function patch(userId: number, id: number, payload: Record<string, unknown>) {
 describe("schedule Live Activity toggle (H48, H59, #966)", () => {
   it("turns it on and off, audits each change and kicks the worker", async () => {
     const { getQueue } = await import("../../src/lib/queues.js");
-    const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/modules/live-activities/kick.js");
+    const { LIVE_ACTIVITIES_QUEUE } = await import("../../src/lib/live-activities-kick.js");
     const manager = await createUserWithCapabilities([CAPABILITIES.SCHEDULE_MANAGE]);
     const id = await seedItem();
     await getQueue(LIVE_ACTIVITIES_QUEUE).obliterate({ force: true });

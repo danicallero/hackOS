@@ -4,6 +4,7 @@ import { CopyLinkButton } from "@/components/copy-link-button";
 import { renderMobile } from "./render";
 
 const mockCopy = jest.fn();
+jest.mock("@/lib/api", () => ({ ApiError: class ApiError extends Error {} }));
 jest.mock("@/lib/clipboard", () => ({ clipboardModule: () => ({ setStringAsync: mockCopy }) }));
 jest.mock("@/lib/env", () => ({
   API_URL: "https://api.example",
@@ -58,4 +59,14 @@ it("reports a failed clipboard write", async () => {
   await renderMobile(<CopyLinkButton projectId={42} submitted />);
   await fireEvent.press(await screen.findByRole("button", { name: "copyLink" }));
   await waitFor(() => expect(alert).toHaveBeenCalledWith("copyLinkError"));
+});
+
+it("shows a failed visibility read and retries it (H59)", async () => {
+  global.fetch = jest
+    .fn()
+    .mockResolvedValueOnce({ ok: false, status: 500 })
+    .mockResolvedValue({ ok: true });
+  await renderMobile(<CopyLinkButton projectId={42} submitted />);
+  await fireEvent.press(await screen.findByRole("button", { name: "retry" }));
+  expect(await screen.findByRole("button", { name: "copyLink" })).toBeTruthy();
 });

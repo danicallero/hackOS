@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 
-/** H13: response identity belongs in the URL; answers remain local. */
+/** H13 */
 export function useResponseSelection() {
   const responseParam = useSearchParams().get("response");
   const selectedId =

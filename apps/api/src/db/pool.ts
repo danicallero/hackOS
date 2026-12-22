@@ -1,10 +1,9 @@
 import client from "@prometheus-io/client";
 import pg from "pg";
 import { config } from "../config.js";
-import { editionSessionSettings } from "../lib/edition.js";
-import { dbGateMetrics, register } from "../lib/metrics.js";
-import { RequestAdmission } from "../lib/request-admission.js";
-import { getRequestContext } from "../lib/request-context.js";
+import { dbGateMetrics, register } from "../runtime/metrics.js";
+import { RequestAdmission } from "../runtime/request-admission.js";
+import { editionSessionSettings, getRequestContext } from "../runtime/request-context.js";
 
 export const pool = new pg.Pool({
   connectionString: config.DATABASE_URL,
@@ -17,7 +16,7 @@ export const pool = new pg.Pool({
 
 export type Queryable = pg.Pool | pg.PoolClient;
 
-/** pg-pool's own checkout-timeout message; the error handler answers it with 503. */
+/** Matches pg-pool's own checkout-timeout message; the error handler answers it with 503. */
 export const POOL_CONNECT_TIMEOUT_MESSAGE = "timeout exceeded when trying to connect";
 
 /**
@@ -87,7 +86,6 @@ pool.connect = ((callback?: ConnectCallback) => {
   return undefined;
 }) as typeof pool.connect;
 
-/** Live checkout-gate state, for readiness output (#1367). */
 export function checkoutGateHealth() {
   return checkoutGate.health();
 }

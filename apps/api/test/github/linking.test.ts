@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, useTestApp } from "../helpers.js";
 
-/** H18: linking, history backfill, installation listing and removal of GitHub data. */
+/** H18 */
 
 const getApp = useTestApp();
 
@@ -15,7 +15,7 @@ const idem = (userId: number) => ({ ...asUser(userId), "idempotency-key": crypto
 
 type Route = (url: URL) => Response | undefined;
 
-/** Installation tokens, already expired so the client never caches them across tests. */
+/** Already expired so the client never caches tokens across tests. */
 function installationTokenResponse(url: URL): Response | undefined {
   const token = url.pathname.match(/^\/app\/installations\/(\d+)\/access_tokens$/);
   if (!token) return undefined;
@@ -25,7 +25,6 @@ function installationTokenResponse(url: URL): Response | undefined {
   });
 }
 
-/** Fake GitHub: every installation gets a token; `route` answers the rest. */
 function stubGithub(route: Route) {
   vi.stubGlobal("fetch", async (input: string) => {
     const url = new URL(input);
@@ -35,7 +34,6 @@ function stubGithub(route: Route) {
   });
 }
 
-/** Installation repositories chosen by the token the request carries. */
 function stubRepos(byInstallation: Record<number, number[] | "fail">) {
   vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
     const url = new URL(input);

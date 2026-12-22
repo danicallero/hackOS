@@ -1,16 +1,7 @@
 "use client";
 
-// T-shirt size catalog (H12), rendered inside the Libraries page's tab.
-// Same shared-reference-list shape as food intolerances and universities —
-// the options every shirt-size picker in the app renders (applications,
-// invite claim, profile self-edit, staff user-edit) — stored as a single
-// event_config column, edited via GET/PUT /api/event (capability
-// INTOLERANCES_MANAGE, same as the rest of this page).
-//
-// Sizes are stored as plain text on each person, so the list order is only
-// presentation: rows are drag-reorderable, but a saved size is not editable
-// in place (renaming would orphan everyone holding it). To rename, add the new
-// size and remove the old one — the API refuses to drop a size still in use.
+// H12: people store the size as text, so renaming one would orphan its holders; the API refuses to
+// drop a size in use.
 
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -19,13 +10,13 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
-import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -108,12 +99,7 @@ export function ShirtSizesManager() {
     );
   }
   if (error || !config) {
-    return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadEventSettings"))}
-        onRetry={reload}
-      />
-    );
+    return <LoadFailure title={t("couldNotLoadEventSettings")} error={error} onRetry={reload} />;
   }
 
   return (
@@ -134,7 +120,7 @@ export function ShirtSizesManager() {
                       render={({ field }) => (
                         <FormItem className="group/size gap-0">
                           <div className="flex min-h-10 items-center gap-2">
-                            {/* The handle shows on hover; touch keeps it visible. */}
+                            {/* Touch keeps the handle visible. */}
                             <span className="opacity-0 transition-opacity group-focus-within/size:opacity-100 group-hover/size:opacity-100 pointer-coarse:opacity-100">
                               <DragHandle
                                 attributes={attributes}

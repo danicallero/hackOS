@@ -39,7 +39,7 @@ const tagOf = async (id: number) =>
 
 describe("voiding wallet passes (H28)", () => {
   it("moves the tag past every Apple device cursor and the pass's own tag", async () => {
-    const { voidBadgePasses } = await import("../../src/modules/logistics/wallet-passes.js");
+    const { voidBadgePasses } = await import("../../src/modules/wallet/wallet-passes.js");
     const user = await createUser();
     const other = await createUser();
     const farFuture = String(Date.now() + 10 * 60_000);
@@ -57,7 +57,7 @@ describe("voiding wallet passes (H28)", () => {
 
   it("leaves other purposes, users, editions and voided passes alone", async () => {
     const { voidBadgePasses, voidTicketPasses } = await import(
-      "../../src/modules/logistics/wallet-passes.js"
+      "../../src/modules/wallet/wallet-passes.js"
     );
     await pool.query(
       `INSERT INTO editions (event_key, name, status) VALUES ('past', 'P', 'active')`,

@@ -1,20 +1,18 @@
+import { expect } from "vitest";
+import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import { truncateAll } from "../helpers.js";
+import { asUser, createUser, truncateAll } from "../helpers.js";
 
-/** Suite-local helpers for WS-F tests (H50-H53). */
+/** H50-H53 */
 
-/**
- * Per-test reset: truncate the DB and flush this suite's OWN Valkey logical db
- * (isolated to index 10 by test/notifications/env.ts, so the flush can't wipe
- * a sibling suite's cache and a sibling's cache can't poison ours).
- */
+/** Flushes only this suite's logical Valkey db (env.ts). */
 export async function resetNotificationsState(): Promise<void> {
   await truncateAll();
   const { valkey } = await import("../../src/lib/valkey.js");
   await valkey.flushdb();
 }
 
-/** Raw INSERT into notification_outbox — the "siblings insert directly" compatibility path. */
+/** The path for siblings that insert outbox rows directly. */
 export async function enqueueOutbox(
   userId: number,
   channel: string,
@@ -45,7 +43,12 @@ export async function setUserLanguage(userId: number, language: string): Promise
   await pool.query(`UPDATE users SET language = $2 WHERE id = $1`, [userId, language]);
 }
 
-/** Marks a queued row as due immediately so a drain picks it up without waiting out the backoff. */
 export async function makeDueNow(id: number): Promise<void> {
   await pool.query(`UPDATE notification_outbox SET next_attempt_at = now() WHERE id = $1`, [id]);
+}
+
+export async function expectDeniedWithoutCapability(app: App, url: string): Promise<void> {
+  expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
+  const forbidden = await app.inject({ method: "GET", url, headers: asUser(await createUser()) });
+  expect(forbidden.statusCode).toBe(403);
 }

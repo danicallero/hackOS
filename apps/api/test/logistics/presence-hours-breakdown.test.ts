@@ -3,10 +3,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { createUser, truncateAll } from "../helpers.js";
 
-/**
- * H24/H54. hoursWithBreakdown feeds the presence CSV export: per-person hours
- * plus every certainty window, scoped to the caller's account partition.
- */
+/** H24/H54 */
 
 const H = 3_600_000;
 const base = Date.UTC(2026, 6, 4, 8, 0, 0);
@@ -62,7 +59,6 @@ describe("hoursWithBreakdown (H24)", () => {
         contributedHours: 3,
       },
     ]);
-    // Twenty hours on, the unconfirmed entry has lapsed: shown, worth nothing.
     const zed = people.find((p) => p.userId === second)!;
     expect(zed).toMatchObject({ name: "Zed", hours: 0 });
     expect(zed.intervals).toEqual([

@@ -1,160 +1,19 @@
+import "./alerts-screen-mocks";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { AppState, Platform, StyleSheet } from "react-native";
 
-jest.mock("expo-router", () => ({
-  useNavigation: () => ({ setOptions: () => {} }),
-  useRouter: () => ({ push: () => {} }),
-  useScrollToTop: () => {},
-}));
-
-const mockApiFetch = jest.fn();
-const mockSwipeable = jest.fn(({ children }: { children: unknown }) => children);
-let resolveNextPage: ((value: { items: unknown[]; total: number }) => void) | null = null;
-
-jest.mock("react-native-reanimated", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    __esModule: true,
-    default: {
-      ScrollView: Native.ScrollView,
-      View: Native.View,
-      createAnimatedComponent: (component: unknown) => component,
-    },
-    createAnimatedComponent: (component: unknown) => component,
-    runOnJS: (fn: (...args: never[]) => unknown) => fn,
-    useAnimatedProps: (factory: () => unknown) => factory(),
-    useReducedMotion: () => false,
-    useAnimatedScrollHandler: (handlers: unknown) => handlers,
-    useAnimatedStyle: (factory: () => unknown) => factory(),
-    useSharedValue: (value: unknown) => ReactLib.useRef({ value }).current,
-  };
-});
-jest.mock("react-native-svg", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    __esModule: true,
-    default: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-    Circle: Native.View,
-  };
-});
-jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => ({
-  __esModule: true,
-  default: (props: { children: unknown }) => mockSwipeable(props),
-}));
-jest.mock("@/components/glass-view", () => ({
-  GlassView: ({ children }: { children: unknown }) => children,
-  isRealLiquidGlassAvailable: () => false,
-}));
-jest.mock("expo-router/stack", () => ({ __esModule: true, default: { Toolbar: () => null } }));
-jest.mock("@/components/reminders-view", () => ({ RemindersView: () => null }));
-jest.mock("@/components/native-ui", () => {
-  const ReactLib = require("react");
-  const Native = jest.requireActual("react-native");
-  return {
-    EmptyState: ({ title }: { title: string }) => ReactLib.createElement(Native.Text, null, title),
-    Section: ({ children }: { children: unknown }) =>
-      ReactLib.createElement(Native.View, null, children),
-    Separator: () => ReactLib.createElement(Native.View),
-    LegacyHeaderIconButton: () => null,
-  };
-});
-jest.mock("@/components/RequestFeedback", () => ({
-  RequestFeedback: () => null,
-}));
-jest.mock("@/components/segmented-control", () => ({
-  SegmentedControl: () => null,
-}));
-jest.mock("@/components/stale-data-banner", () => ({
-  StaleDataBanner: () => null,
-}));
-jest.mock("@/components/symbol", () => ({
-  SymbolView: () => null,
-}));
-// Indirect call: the factory runs while the screen module is being
-// required, which can precede this file's own `const` initialization.
-jest.mock("@/lib/api", () => ({
-  apiFetch: (...args: unknown[]) => mockApiFetch(...args),
-}));
-jest.mock("@/lib/haptics", () => ({ haptic: jest.fn() }));
-jest.mock("@/lib/i18n", () => ({
-  useLocale: () => ({
-    language: "en",
-    t: (key: string, values?: { count?: string; total?: string }) => {
-      if (key === "notificationsShowingLatest") {
-        return `Showing ${values?.count} of ${values?.total}`;
-      }
-      return (
-        (
-          {
-            notificationsPullToLoadMore: "Load more messages",
-            notificationsMessages: "Messages",
-            notificationsPreferences: "Preferences",
-            notificationsUnreadOnly: "Unread only",
-            tabNotifications: "Notifications",
-          } as Record<string, string>
-        )[key] ?? key
-      );
-    },
-  }),
-}));
-jest.mock("@/lib/me-context", () => ({
-  useMeContext: () => ({ me: { id: 1, capabilities: [] } }),
-}));
-jest.mock("@/lib/notification-events", () => ({
-  emitNotificationChange: jest.fn(),
-  emitNotificationPreferenceChange: jest.fn(),
-  subscribeToCategory: () => () => {},
-  subscribeToNotificationPreferenceChanges: () => () => {},
-  subscribeToNotificationChanges: () => () => {},
-}));
-jest.mock("@/lib/server-events", () => ({ subscribeToServerEvent: () => () => {} }));
-jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
-jest.mock("@/lib/use-cached-api", () => {
-  const ReactLib = require("react");
-  return {
-    useCachedApi: (_key: string, fetcher: () => Promise<unknown>) => {
-      const [data, setData] = ReactLib.useState(null);
-      const [loading, setLoading] = ReactLib.useState(false);
-      const load = ReactLib.useCallback(async () => {
-        setLoading(true);
-        setData(await fetcher());
-        setLoading(false);
-      }, [fetcher]);
-      return { data, error: null, loading, load, setData, staleSince: null };
-    },
-  };
-});
-jest.mock("@/theme/colors", () => ({
-  colors: {
-    accent: "#007aff",
-    background: "#f5f5f7",
-    destructive: "#d00",
-    elevatedSurface: "#fff",
-    label: "#171717",
-    secondaryLabel: "#5f6368",
-    separator: "#d1d1d6",
-    surface: "#fff",
-    tertiaryLabel: "#7c7c80",
-    transparent: "transparent",
-  },
-}));
+jest.mock("@/lib/use-cached-api", () => require("./alerts-screen-mocks").uncachedApi());
 
 import NotificationsScreen from "@/components/alerts-screen";
+import { mockApiFetch, mockSwipeable, notification } from "./alerts-screen-mocks";
 import { renderMobile } from "./render";
 
+let resolveNextPage: ((value: { items: unknown[]; total: number }) => void) | null = null;
+
 const page = (start: number) => ({
-  items: Array.from({ length: 20 }, (_, index) => ({
-    id: start + index,
-    category: "announcements",
-    payload: { subject: `Notification ${start + index}` },
-    status: "sent",
-    sent_at: null,
-    read_at: null,
-    created_at: "2026-08-22T12:00:00.000Z",
-  })),
+  items: Array.from({ length: 20 }, (_, index) =>
+    notification(start + index, `Notification ${start + index}`),
+  ),
   total: 40,
 });
 
@@ -184,7 +43,7 @@ describe("Android notification pagination (H51)", () => {
     await renderMobile(<NotificationsScreen />);
 
     expect(mockSwipeable).toHaveBeenCalledWith(
-      expect.objectContaining({ simultaneousWith: expect.anything() }),
+      expect.objectContaining({ dragOffsetFromRight: -48 }),
     );
 
     const loadMore = await screen.findByRole("button", { name: "Load more messages" });
@@ -216,24 +75,8 @@ describe("Android notification unread indicators (issue #625)", () => {
       if (path.startsWith("/api/me/notifications?")) {
         return Promise.resolve({
           items: [
-            {
-              id: 1,
-              category: "announcements",
-              payload: { subject: "Unread announcement" },
-              status: "sent",
-              sent_at: null,
-              read_at: null,
-              created_at: "2026-08-22T12:00:00.000Z",
-            },
-            {
-              id: 2,
-              category: "announcements",
-              payload: { subject: "Read announcement" },
-              status: "sent",
-              sent_at: null,
-              read_at: "2026-08-22T12:05:00.000Z",
-              created_at: "2026-08-22T12:00:00.000Z",
-            },
+            notification(1, "Unread announcement"),
+            notification(2, "Read announcement", { read_at: "2026-08-22T12:05:00.000Z" }),
           ],
           total: 2,
         });

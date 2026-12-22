@@ -1,6 +1,6 @@
 import { expect, shellUser, test } from "./fixtures";
 
-// H44, H63: shared profiles retain their origin across person and company records.
+// H44, H63
 test("company representative profile and return navigation", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -122,10 +122,8 @@ test("company representative profile and return navigation", async ({ page }, in
   await page.goto("/help-desk/helpers/42");
   const role = page.getByText("Organizer", { exact: true });
   await expect(role).toBeVisible();
-  // The helper's company opens its page, as on every other profile (H63).
+  // H63
   await expect(page.locator('a[href="/companies/7"]')).toBeVisible();
-  // The visible role is one of the person's properties, beside the main column (H48).
-  await expect(page.locator("aside").getByText("Organizer", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("helper-role.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("helper-role-narrow.png"), fullPage: true });

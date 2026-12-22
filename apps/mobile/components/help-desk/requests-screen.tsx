@@ -19,11 +19,11 @@ import {
   type HelpTopic,
   helpMutation,
   type RequestFilters,
-  type RequestSort,
   sortRequests,
   validHelpRequest,
 } from "@/lib/help-desk";
 import { useHelpListPrefs } from "@/lib/help-list-prefs";
+import type { RequestSort } from "@/lib/help-list-prefs-types";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { has } from "@/lib/tabs";
@@ -36,11 +36,7 @@ import { HelpRowsSkeleton } from "./row-skeleton";
 import { HELP_STATUS, HelpGroup, RequestRow } from "./rows";
 import { HELP_DESK_TINT, HelpGlassInk } from "./surface";
 
-/**
- * Server-backed request list: the caller's own requests (Active, Closed), or the helper view
- * split into Claimed by you, Claimed, Available (open) and Closed.
- * The owner loads the resource so its pull-to-refresh and the list share one request.
- */
+/** The owner loads the resource so its pull-to-refresh and the list share one request. */
 export function HelpRequestList({
   own,
   resource,
@@ -56,7 +52,6 @@ export function HelpRequestList({
   filters?: RequestFilters;
   sort?: RequestSort | null;
   groupBy?: "status" | "challenge";
-  /** Server counts of sections whose pages are not all loaded yet. */
   totals?: { available: number; closed: number };
   /** More pages exist: an empty filtered list is not yet "no results". */
   hasMore?: boolean;
@@ -162,7 +157,7 @@ export function HelpRequestList({
   );
 }
 
-/** H64: the creator card (Close / Send) for the caller's own request, with categories or Other. */
+/** H64. */
 export function NewHelpRequestScreen() {
   const { t, language } = useLocale();
   const router = useRouter();
@@ -398,7 +393,6 @@ export function NewHelpRequestScreen() {
   );
 }
 
-/** A borderless field of the creator's grouped card, painted for the backdrop. */
 function FormField({
   label,
   value,

@@ -35,7 +35,6 @@ function render(node: React.ReactNode) {
   return container.querySelector("button") as HTMLButtonElement;
 }
 
-/** Keyboard focus opens the tooltip, like hover does. */
 function focusTooltip(trigger: HTMLElement) {
   act(() => trigger.focus());
   return document.querySelector<HTMLElement>('[data-slot="tooltip-content"]');

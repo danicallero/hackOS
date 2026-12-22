@@ -2,37 +2,20 @@ import type { Queryable } from "../../db/pool.js";
 import { REPO_MEMBER_RELATION_SQL } from "./membership.js";
 
 /**
- * H30 hard invariant: never call a team if any of its members is already
- * `called`, `in_room` or `presenting` in any room, including the destination.
- * Membership includes the
- * authoritative submission row and primary-email fallback used by the
- * project/queue roster.
- * This includes another entry for the same repo when that project competes in
- * more than one challenge: a team cannot physically wait at two room doors at
- * once.
+ * H30 invariant: never call a team if any member is already `called`, `in_room` or
+ * `presenting` in any room, including through another entry of the same repo.
  *
- * Race note (plan/07 §2): row locks on the candidate entry are NOT enough —
- * two rooms calling two different repos that share a member would each lock
- * their own row, pass this check under read committed, and both commit.
- * `pg_advisory_xact_lock` on every member's user id (ascending, so lock
- * acquisition order is globally consistent and deadlock-free) serializes the
- * check across transactions: the second transaction blocks until the first
- * commits its transition, then sees the member as busy.
+ * plan/07 §2: locking the candidate entry is not enough, since two rooms calling two repos
+ * that share a member would both pass under read committed. Advisory locks on every member
+ * id (ascending, so acquisition order is deadlock-free) serialize the check.
  *
- * The member-id lock alone is not sufficient on its own: if a repo has no
- * resolvable members at check time (e.g. its active submission was withdrawn
- * after the queue entry was created, or an email match briefly fails
- * to resolve), the member query returns zero rows, no lock is acquired, and
- * two rooms calling the SAME repo's two different challenge entries could
- * both pass. We additionally lock on the repo id itself (separate
- * namespace) and check the repo's own active entries directly, independent
- * of member resolution, so the guard can never be bypassed by an empty
- * membership set.
+ * A repo with no resolvable members would take no member lock, so the repo id is locked
+ * too (separate namespace) and its own entries are checked directly.
  */
 const H30_LOCK_NAMESPACE = 815_030;
 const H30_REPO_LOCK_NAMESPACE = 815_031;
 
-/** H30/H38: an ineligible project is never called, but it is not "busy" (#931). */
+/** H30, H38, #931: an ineligible project is never called, but it is not "busy". */
 export async function isRepoIneligibleForJudging(
   client: Queryable,
   repoId: number,
@@ -43,7 +26,7 @@ export async function isRepoIneligibleForJudging(
   return rows[0]?.eligible === false;
 }
 
-/** The live entry that occupies one of the team's members elsewhere (H30). */
+/** H30 */
 export interface BusyMemberEntry {
   entryId: number;
   roomId: number | null;
@@ -52,9 +35,8 @@ export interface BusyMemberEntry {
 }
 
 /**
- * Occupancy only: eligibility is a separate call-time rule
- * (`isRepoIneligibleForJudging`), so a move never reports an ineligible team
- * as busy (#931). Returns the blocking row so callers can name the room.
+ * #931: occupancy only; eligibility is a call-time rule, so a move never reports an
+ * ineligible team as busy.
  */
 export async function findBusyMemberEntry(
   client: Queryable,
@@ -132,11 +114,8 @@ export async function findBusyMemberEntry(
 }
 
 /**
- * Batch form of {@link findBusyMemberEntry} for the pre-call pump (H30/H38):
- * returns the subset of `repoIds` that have a member (or the repo itself)
- * occupying a live entry. Every repo lock is taken first (ascending), then every
- * member lock (ascending), the same global order as the single-repo guard, so
- * holding many repos in one transaction cannot form a lock cycle with it.
+ * H30, H38: all repo locks (ascending) before all member locks (ascending), the same
+ * global order as the single-repo guard, so no lock cycle can form.
  */
 export async function findBusyMemberRepoIds(
   client: Queryable,

@@ -2,7 +2,7 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H10: native radio grouping and explicit invitation field names.
+// H10
 test("invitation settings support radio arrow keys and named fields", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.route("**/api/**", async (route) => {

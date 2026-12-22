@@ -34,10 +34,8 @@ describe("judging workspace H29-H40", () => {
   });
 
   it("H34/#203 prefers the operator-configured called-too-long threshold", () => {
-    // Configured value wins over the derived fallback, in both directions.
     expect(calledTooLongThresholdMinutes(8, 5)).toBe(5);
     expect(calledTooLongThresholdMinutes(4, 45)).toBe(45);
-    // Absent or nonsensical settings fall back to max(10, 2x desired).
     expect(calledTooLongThresholdMinutes(null)).toBe(10);
     expect(calledTooLongThresholdMinutes(4)).toBe(10);
     expect(calledTooLongThresholdMinutes(8)).toBe(16);
@@ -49,15 +47,10 @@ describe("judging workspace H29-H40", () => {
     const now = new Date("2026-07-22T12:00:00Z").getTime();
     const calledAt = new Date("2026-07-22T11:48:00Z").toISOString(); // 12 minutes ago
 
-    // Fallback rule: 10-minute threshold, so 12 minutes is too long.
     expect(hasWaitedTooLong(calledAt, null, null, now)).toBe(true);
-    // A configured 20-minute threshold means the same wait is still fine —
-    // this is the case that silently did nothing before the setting was wired.
     expect(hasWaitedTooLong(calledAt, null, 20, now)).toBe(false);
-    // A configured 5-minute threshold flags a wait the fallback would allow.
     expect(hasWaitedTooLong(calledAt, 30, 5, now)).toBe(true);
 
-    // Never warns without a called_at, or on an unparseable one.
     expect(hasWaitedTooLong(null, null, 1, now)).toBe(false);
     expect(hasWaitedTooLong("not-a-date", null, 1, now)).toBe(false);
   });
@@ -149,7 +142,6 @@ describe("judging workspace H29-H40", () => {
     const startedAt = "2026-07-22T12:00:00Z";
     const at = (seconds: number) => new Date("2026-07-22T12:00:00Z").getTime() + seconds * 1000;
 
-    // 10-minute slot: counts up, on time, progress tracks elapsed.
     const early = presentationTimerState(startedAt, 10, at(120));
     expect(early).toMatchObject({
       elapsedSeconds: 120,
@@ -159,20 +151,16 @@ describe("judging workspace H29-H40", () => {
     });
     expect(early.progressValue).toBeCloseTo(20);
 
-    // Wrap-up starts at max(60s, 10% of total) = 60s remaining, inclusive.
     expect(presentationTimerState(startedAt, 10, at(539)).tone).toBe("default");
     expect(presentationTimerState(startedAt, 10, at(540)).tone).toBe("warning");
 
-    // A long slot uses the 10% arm instead of the 60s floor: 30min -> 180s.
     expect(presentationTimerState(startedAt, 30, at(1619)).tone).toBe("default");
     expect(presentationTimerState(startedAt, 30, at(1620)).tone).toBe("warning");
 
-    // Over time is red, keeps counting up, and progress clamps at 100.
     const over = presentationTimerState(startedAt, 10, at(700));
     expect(over).toMatchObject({ elapsedSeconds: 700, remainingSeconds: -100, tone: "danger" });
     expect(over.progressValue).toBe(100);
 
-    // No total to count against: still counts up, never tones, no progress.
     expect(presentationTimerState(startedAt, null, at(90))).toEqual({
       elapsedSeconds: 90,
       totalSeconds: null,
@@ -181,20 +169,15 @@ describe("judging workspace H29-H40", () => {
       tone: "default",
     });
 
-    // Not started, or an unparseable start, reads as zero rather than NaN.
     expect(presentationTimerState(null, 10, at(90)).elapsedSeconds).toBe(0);
     expect(presentationTimerState("not-a-date", 10, at(90)).elapsedSeconds).toBe(0);
-    // A clock skewed behind the start never shows negative elapsed.
     expect(presentationTimerState(startedAt, 10, at(-30)).elapsedSeconds).toBe(0);
 
-    // Exactly on the limit is still amber, not red: red means *over*, and a
-    // team that lands on the second shouldn't be shown as having run over.
+    // Exactly on the limit is not yet over.
     const onTheLine = presentationTimerState(startedAt, 10, at(600));
     expect(onTheLine).toMatchObject({ remainingSeconds: 0, tone: "warning" });
     expect(presentationTimerState(startedAt, 10, at(601)).tone).toBe("danger");
 
-    // A zero-length slot has no wrap-up window to warn in, so any elapsed time
-    // is already over — and progress stays 0 rather than dividing by zero.
     const zero = presentationTimerState(startedAt, 0, at(30));
     expect(zero).toMatchObject({ totalSeconds: 0, progressValue: 0, tone: "danger" });
   });

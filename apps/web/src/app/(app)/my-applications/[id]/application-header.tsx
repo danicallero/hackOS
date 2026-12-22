@@ -1,9 +1,7 @@
 "use client";
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
-import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
@@ -16,9 +14,9 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { applicationStatusTone } from "@/lib/application-workflow";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { statusLabel } from "../lib";
+import { statusLabel } from "@/lib/my-applications";
 
-/** H12: actionable drafts use a discard control in place of a duplicate state badge. */
+/** H12 */
 export function ApplicationHeader({
   title,
   description,
@@ -37,16 +35,16 @@ export function ApplicationHeader({
   title: string;
   description?: string;
   status?: string;
-  /** H12: a draft that can no longer be submitted. */
+  /** H12 */
   closed?: boolean;
-  /** H11: the form is a waitlist, so say so next to the title. */
+  /** H11 */
   waitlist?: boolean;
   canDiscard: boolean;
   discarding: boolean;
   disabled: boolean;
   onDiscard: () => Promise<void>;
   submittedAt: string | null;
-  /** H15: a confirmed place leads with its ticket; releasing it asks first. */
+  /** H15 */
   confirmed: boolean;
   releasing: boolean;
   onRelease: () => void;
@@ -76,16 +74,6 @@ export function ApplicationHeader({
                 date: formatEventDate(submittedAt, language, "dateTime"),
               })}
             </KeyFacts>
-          ) : undefined
-        }
-        primaryAction={
-          confirmed ? (
-            <Button asChild>
-              <Link href="/settings/profile?tab=wallet">
-                <WalletIcon aria-hidden="true" />
-                {t("viewTicket")}
-              </Link>
-            </Button>
           ) : undefined
         }
         secondaryActions={
@@ -121,8 +109,8 @@ export function ApplicationHeader({
       <AlertModal
         open={open}
         onOpenChange={setOpen}
-        title={t("discardApplicationDraft")}
-        description={t("deleteApplicationDraftDescription", { name: title })}
+        title={t("deleteApplicationDraftQuestion", { name: title })}
+        description={t("deleteApplicationDraftDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("discardApplicationDraft")}
         destructive

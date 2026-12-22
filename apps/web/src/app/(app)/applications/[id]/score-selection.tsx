@@ -2,8 +2,8 @@
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useEffect, useId, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -18,7 +18,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLocale } from "@/lib/i18n";
 import type { ScoreComparison } from "./response-filters";
 
-/** H13/H14: matches span the whole filtered set, so the API finds them, not the loaded page. */
+/** H13, H14: matches span the whole filtered set, not the loaded page. */
 export function ScoreSelection({
   findMatches,
   onSelect,
@@ -82,7 +82,7 @@ export function ScoreSelection({
               <SelectTrigger id={`${id}-comparison`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent position="popper">
+              <SelectContent>
                 <SelectItem value="gt">{t("scoreGreaterThan")}</SelectItem>
                 <SelectItem value="lt">{t("scoreLessThan")}</SelectItem>
                 <SelectItem value="eq">{t("scoreEqualTo")}</SelectItem>

@@ -15,15 +15,9 @@ import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import { type LiveActivityKit, withLiveActivityKit } from "./live-activity-kit";
 
 /**
- * H22/H24/H27 accreditation desk Live Activity (#966), for `accredit:scan`
- * holders during the arrival rush. It answers "how far along is check-in?":
- * accredited out of eligible is the hero, with a bar of that share; people
- * inside and the arrivals in the last 10 minutes (desk pace) are secondary.
- * The single Scan action opens the accreditation scanner; the window's end
- * shows as a clock time.
+ * H22/H24/H27, #966: accreditation desk Live Activity for `accredit:scan` holders.
  *
- * See `queue-activity.tsx` for the `'widget'` runtime constraints: everything
- * the layout needs is declared inside the function or arrives in props.
+ * See `queue-activity.tsx` for the `'widget'` runtime constraints.
  */
 export const AccreditationActivityLayout = withLiveActivityKit(
   (props: AccreditationLiveProps, environment: LiveActivityEnvironment, kit: LiveActivityKit) => {
@@ -41,7 +35,6 @@ export const AccreditationActivityLayout = withLiveActivityKit(
       );
     }
     const labels = props.labels;
-    // Same color logic as the staff activity.
     const { islandAccent } = kit;
     const { neutral } = kit;
     const bannerAccent = kit.bannerAccent(environment.isLuminanceReduced);
@@ -82,10 +75,9 @@ export const AccreditationActivityLayout = withLiveActivityKit(
     const bar = (color: string | null) =>
       share !== null ? <ProgressView value={share} modifiers={[tint(color ?? neutral)]} /> : null;
 
-    // #966: one 44 pt circular action, named for VoiceOver, separate from progress.
+    // #966
     const scanButton = (color: string | null) => kit.scanButton(props.scanUrl, labels.scan, color);
 
-    // The window's end as a clock time beside a clock symbol.
     const closesAt = (size: number) =>
       validEnd ? (
         <HStack spacing={3} modifiers={[fixedSize({ horizontal: true }), secondary]}>
@@ -106,7 +98,6 @@ export const AccreditationActivityLayout = withLiveActivityKit(
     );
     const compactTrailing = number(String(accredited), 12, islandAccent, "semibold", false);
 
-    // Minimal: the accredited share as a ring.
     const minimal =
       share !== null ? (
         <Gauge

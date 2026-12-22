@@ -15,7 +15,6 @@ interface Status {
   login: string | null;
 }
 
-/** Links the member's GitHub login so their commits and pull requests are ranked under their name. */
 export function GithubRow() {
   const { t } = useLocale();
   const status = useServerResource(["me-github"], (signal) =>

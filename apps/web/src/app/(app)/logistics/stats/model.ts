@@ -17,11 +17,7 @@ export const FRESHNESS_LABEL_KEYS: Record<FreshnessKind, MessageKey> = {
   incomplete: "dataFreshnessIncomplete",
 };
 
-/**
- * Select the operational dashboard without hiding the other phases. The event
- * configuration remains the source of truth; this does not invent a second
- * event lifecycle or change any statistical formula.
- */
+/** Picks a default only; other phases stay available. */
 export function defaultDataPhase(event: PublicEvent | null, now = Date.now()): DataPhase {
   if (!event) return "before";
   const startsAt = event.hackingStartsAt ? Date.parse(event.hackingStartsAt) : null;
@@ -36,7 +32,6 @@ export function defaultDataPhase(event: PublicEvent | null, now = Date.now()): D
   return startsAt !== null || endsAt !== null ? "during" : "before";
 }
 
-/** Localize an application status code to its display label. */
 export function applicationStatusLabel(status: string, t: Translate): string {
   const key: Record<string, MessageKey> = {
     draft: "dataStatusDraft",
@@ -54,12 +49,11 @@ export function applicationStatusLabel(status: string, t: Translate): string {
   return t(key[status] ?? "dataStatusOther");
 }
 
-/** Turn an unknown thrown value into a message, preferring ApiError copy. */
 export function errorMessage(err: unknown, t: Translate, fallback: string): string {
   return apiErrorText(err, t, fallback);
 }
 
-/** Use one normalized query for both the visible dataset and its export. */
+/** Keeps the visible dataset and its export on one query. */
 export function normalizedFilters(
   filters: Record<string, string | number | null | undefined>,
 ): Record<string, string> {

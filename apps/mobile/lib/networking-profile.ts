@@ -12,14 +12,12 @@ export interface NetworkingProfile {
   showSurname: boolean;
   showPhoto: boolean;
   showProject: boolean;
-  /** Whether the linked GitHub account appears on the card. */
   showGithub: boolean;
   socials: DirectoryEntry["socials"];
   headline: string | null;
   locationNote: string | null;
   bio: string | null;
   shareCv: boolean;
-  /** The CV on file, from the application or an upload; null when there is none. */
   cv: { filename: string; source: "application" | "upload" } | null;
   /** Stamped the first time the person shares; null means never created. */
   consentedAt: string | null;
@@ -66,7 +64,6 @@ export function fetchNetworkingProfile(): Promise<NetworkingProfile> {
   return apiFetch<NetworkingProfile>("/api/me/public-profile");
 }
 
-/** Nobody has shared a profile yet, so the confirmation flow invites them to. */
 export function needsNetworkingInvite(profile: NetworkingProfile | null): boolean {
   return profile !== null && profile.consentedAt === null;
 }

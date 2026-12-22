@@ -21,7 +21,9 @@ CLASSIFY
        │
        ├── task-specific ──────► don't persist (it only applies to the change at hand)
        │
-       ├── module-specific ────► lessons.md, Scope: module:<name>
+       ├── web or mobile ──────► lessons-web.md / lessons-mobile.md
+       │
+       ├── other module ───────► lessons.md, Scope: module:<name>
        │
        ├── skill-specific ─────► lessons.md, Scope: skill:<name>
        │
@@ -32,7 +34,7 @@ A one-off ("don't touch that file in this PR") is task-specific — it doesn't
 belong here at all. Only write a reflection when the lesson should change
 behavior in a *future*, unrelated task.
 
-Before writing, check `lessons.md` for an existing entry on the same topic.
+Before writing, check `lessons*.md` for an existing entry on the same topic.
 Update it (bump `Date`, tighten the `Trigger`/`Exceptions`) instead of adding a
 near-duplicate. If a new correction contradicts an existing lesson, resolve
 the conflict in the entry itself — don't leave two contradictory active
@@ -40,7 +42,7 @@ lessons.
 
 ## Format
 
-Each entry in `lessons.md` follows:
+Each entry follows:
 
 ```markdown
 ## [ID] Short title
@@ -81,15 +83,15 @@ the entry `Status: promoted` with `Promoted-To: <path>`:
 
 ```text
 operational convention  → CLAUDE.md
-architecture decision   → docs/DESIGN.md or docs/architecture.md (or a new ADR if it needs history)
+architecture decision   → docs/DESIGN.md (or design-web/mobile/tv.md), docs/architecture.md (or a new ADR if it needs history)
 specialized workflow    → .claude/skills/<name>/SKILL.md
 reusable policy         → .claude/rules/
 ```
 
 On promotion, cut the entry down to a stub (heading, `Status: promoted`,
 `Date`, `Promoted-To`) so the ID stays resolvable but the rule is not read
-twice: `lessons.md` is read in full before every change, so every line in it
-costs every task. The same applies when growing an entry: fold a new
+twice: lesson files are read in full before a change in their area, so every line
+costs every such task. The same applies when growing an entry: fold a new
 correction into the existing Lesson/Action wording instead of appending
 another paragraph, and split an entry that has come to cover several
 unrelated triggers.

@@ -1,5 +1,3 @@
-// Plain-text rendering and CSV download of one application response.
-
 import { getFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { api } from "@/lib/api";
 import type { ResponseRow, TemplateField } from "@/lib/applications";
@@ -13,8 +11,6 @@ export interface LibraryNames {
   intolerances: Map<number, string>;
 }
 
-/** Renders one field's value as plain text for the answers export — mirrors
- *  TemplateFieldControl's read-only display for kinds with an option lookup. */
 export function fieldValueText(
   field: TemplateField,
   value: unknown,
@@ -65,8 +61,7 @@ export function fieldValueText(
   }
 }
 
-/** Public-directory names for the ids in `ids`; an unreachable directory leaves
- *  the raw ids in the export rather than blocking the download. */
+/** A directory outage leaves raw ids instead of blocking the download. */
 async function loadNames(
   path: string,
   key: "universities" | "degrees",
@@ -94,7 +89,6 @@ async function loadIntoleranceNames(lang: Language): Promise<Map<number, string>
   }
 }
 
-/** Display names for the university, degree and intolerance ids in these answers. */
 export async function loadLibraryNames(
   fields: TemplateField[],
   answers: Record<string, unknown>[],
@@ -119,8 +113,7 @@ export async function loadLibraryNames(
   return { universities, degrees, intolerances };
 }
 
-/** Downloads one response as a single wide CSV row, matching the application
- * export and user-roster convention: fields are columns and people are rows. */
+/** One wide row, matching the application and user exports. */
 export async function exportAnswers(
   response: ResponseRow,
   answerFields: TemplateField[],

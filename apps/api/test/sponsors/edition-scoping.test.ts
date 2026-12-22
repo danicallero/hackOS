@@ -5,11 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { scoped, setup } from "../edition-fixtures.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/**
- * H43-H45/H8: by-id enterprise routes act on the viewed edition only (404 for
- * another edition's enterprise); batch visibility/reorder skip or reject its
- * ids; a capability unrelated to sponsors reveals no hidden company content.
- */
+/** H43-H45/H8 */
 const getApp = useTestApp();
 
 function headers(userId: number, edition?: string): Record<string, string> {

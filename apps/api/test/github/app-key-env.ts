@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from "node:crypto";
 
-/** A signable App key, for suites that exercise installation tokens. */
+/** Installation tokens need a signable App key. */
 process.env.GITHUB_APP_PRIVATE_KEY_PEM = generateKeyPairSync("rsa", {
   modulusLength: 2048,
   publicKeyEncoding: { type: "spki", format: "pem" },

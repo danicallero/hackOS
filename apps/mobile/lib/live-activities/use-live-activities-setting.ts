@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { liveActivityHost } from "./host";
 import { liveActivitiesEnabled, setLiveActivitiesEnabled } from "./sync";
 
-/** The in-app Live Activity opt-out (#966) behind Notifications settings. */
+/** #966. */
 export function useLiveActivitiesSetting() {
   const available = liveActivityHost.platform !== null && liveActivityHost.supported();
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -38,8 +38,8 @@ export function useLiveActivitiesSetting() {
       await setLiveActivitiesEnabled(next);
     } catch (cause) {
       setError(cause instanceof Error ? cause : new Error(String(cause)));
-      // The local choice is saved and local surfaces already follow it; the
-      // device registration is re-sent on the next sign-in or foreground.
+      // Local surfaces already follow the saved choice; the registration is retried on the next
+      // sign-in or foreground.
     } finally {
       setBusy(false);
     }

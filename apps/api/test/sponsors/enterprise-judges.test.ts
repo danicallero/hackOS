@@ -5,14 +5,12 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
 /**
- * The judge roster is enterprise-scoped (`enterprise_judges`): whoever is on
- * it judges every challenge that enterprise authors and every room currently
- * serving one, replacing the room-scoped `room_judges` grant.
+ * H46: whoever is on `enterprise_judges` judges every challenge the enterprise authors and every room
+ * serving one.
  */
 
 const getApp = useTestApp();
 
-/** Enterprise + a rep + a challenge authored by that rep's sponsor row. */
 async function createEnterpriseWithChallenge(name: string) {
   const enterprise = await pool.query(`INSERT INTO enterprises (name) VALUES ($1) RETURNING id`, [
     name,
@@ -337,8 +335,7 @@ describe("enterprise judge roster", () => {
     expect(assigned.json().challenges.map((c: { id: number }) => c.id)).toContain(challengeId);
     const me = await a.inject({ method: "GET", url: "/api/me", headers: asUser(judge) });
     expect(me.json().isEnterpriseJudge).toBe(true);
-    // H8 full-replacement: no visible role of their own -> no display label
-    // (isEnterpriseJudge is the fact to check, not a retired "judge" bucket).
+    // H8: no visible role of their own means no display label.
     expect(me.json().visibleRoleName).toBeNull();
 
     await a.inject({

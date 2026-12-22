@@ -22,10 +22,7 @@ import { useFoodIntolerances } from "@/lib/use-food-intolerances";
 import { colors, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/**
- * H59 / #933: next-entry sheet for dietary answers and activity RSVPs.
- * Account also opens it to edit the dietary answer.
- */
+/** H59, #933 */
 export default function ProfileTasksScreen() {
   const readable = useParticipantLayout("form", true);
   const router = useRouter();

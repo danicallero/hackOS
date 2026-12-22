@@ -1,7 +1,7 @@
 // Design-token ratchet for apps/mobile (H55, H59): raw hex colors, font sizes
 // and radii may not grow past the per-file baseline in
 // scripts/mobile-token-baseline.json. Migrating a file to `@/theme` lowers its
-// count; run with --update to record the lower numbers. docs/DESIGN.md §12.
+// count; run with --update to record the lower numbers. docs/design-mobile.md.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
@@ -12,6 +12,7 @@ const rules = {
   hex: /["']#[0-9a-fA-F]{3,8}["']/g,
   fontWeight: /fontWeight:\s*["'](?:800|900)["']/g,
   radius: /[rR]adius: \d/g,
+  zIndex: /zIndex:\s*-?\d/g,
 };
 
 function* walk(dir) {
@@ -78,7 +79,7 @@ for (const [file, entry] of Object.entries(counts)) {
 }
 if (failures.length) {
   console.error(
-    `Raw design values in apps/mobile; use @/theme tokens (docs/DESIGN.md §12):\n${failures.join("\n")}`,
+    `Raw design values in apps/mobile; use @/theme tokens (docs/design-mobile.md):\n${failures.join("\n")}`,
   );
   process.exit(1);
 }

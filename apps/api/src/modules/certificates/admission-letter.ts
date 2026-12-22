@@ -1,4 +1,4 @@
-import type { CertificateLocale } from "./pdf.js";
+export type CertificateLocale = "es" | "gl" | "en";
 
 export const ADMISSION_LETTER = {
   gl: {

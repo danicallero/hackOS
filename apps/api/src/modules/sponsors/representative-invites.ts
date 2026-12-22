@@ -4,15 +4,15 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
-import { enterpriseAccessFor, requireEnterpriseAccess } from "./access.js";
+import { NotFoundError } from "../../runtime/errors.js";
+import { enterpriseAccessFor, requireEnterpriseAccess } from "../sponsor-access/access.js";
 import {
   atRepresentativeLimit,
   representativeLimitError,
   representativeSeats,
-} from "./representative-limit.js";
+} from "../sponsor-access/representative-limit.js";
 
 const enterpriseParam = { source: "params", field: "enterpriseId" } as const;
 const params = z.object({ enterpriseId: z.coerce.number().int().positive() });

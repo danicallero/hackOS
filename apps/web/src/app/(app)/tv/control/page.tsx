@@ -2,15 +2,20 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
+import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/csr/TelevisionSimple";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import {
   Select,
   SelectContent,
@@ -18,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useEventSource } from "@/hooks/use-event-source";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { isLanguage, languageName, useLocale } from "@/lib/i18n";
@@ -40,18 +45,19 @@ import {
   type TvState,
 } from "@/lib/tv";
 import type { Language } from "@/lib/types";
+import { useEventSource } from "@/lib/use-event-source";
 import { LiveModePreview } from "./live-preview";
 import { LiveSettings } from "./live-settings";
 
 function buildModes(
   t: ReturnType<typeof useLocale>["t"],
-): Array<{ value: TvControlMode; label: string; detail: string }> {
+): Array<{ value: TvControlMode; label: string; detail?: string }> {
   return [
-    { value: "live", label: t("modeLive"), detail: t("modeLiveDetail") },
-    { value: "rooms", label: t("modeRooms"), detail: t("modeRoomsDetail") },
-    { value: "schedule", label: t("schedule"), detail: t("modeScheduleDetail") },
-    { value: "sponsors", label: t("sponsors"), detail: t("modeSponsorsDetail") },
-    { value: "wifi", label: t("modeWifi"), detail: t("modeWifiDetail") },
+    { value: "live", label: t("modeLive") },
+    { value: "rooms", label: t("modeRooms") },
+    { value: "schedule", label: t("schedule") },
+    { value: "sponsors", label: t("sponsors") },
+    { value: "wifi", label: t("modeWifi") },
     { value: "github", label: t("modeGithub"), detail: t("modeGithubDetail") },
     { value: "connections", label: t("modeConnections"), detail: t("modeConnectionsDetail") },
   ];
@@ -85,8 +91,7 @@ export default function TvControlPage() {
         setCurrent(next);
         setTvLanguageState(venue.language);
         setLoadError(null);
-        // Only seed the draft from reality on first load — later operator updates
-        // must not clobber an in-progress edit.
+        // Seed the draft only once, so later operator updates do not clobber an edit in progress.
         if (!initializedRef.current) {
           initializedRef.current = true;
           if (isTvControlMode(next.mode)) setMode(next.mode);
@@ -94,10 +99,8 @@ export default function TvControlPage() {
         }
       } catch (err) {
         const message = apiErrorText(err, t, t("couldNotLoadTvMode"));
-        // A background refresh failure (SSE hiccup) still has data on screen and
-        // just toasts; only a failed *initial* load blocks the region. Checking
-        // the ref (not `current`, which would make `load` itself unstable and
-        // re-trigger the effect that calls it) keeps this a one-shot decision.
+        // Only a failed first load blocks the region. Read from the ref: depending on `current`
+        // would change `load` and re-run its effect.
         if (!initializedRef.current) setLoadError(message);
         else toast.error(message, t("toastTvScreens"));
       }
@@ -109,9 +112,8 @@ export default function TvControlPage() {
     if (canControl) void load(false);
   }, [canControl, load]);
 
-  // Authenticated TV stream keeps every operator's control page in sync. The
-  // public wall gets the same invalidation through its payload-free mirror.
-  const { connected } = useEventSource(domainScope(SSE_TOPICS.TV), {
+  const _isMobile = useIsMobile();
+  const { connected, hasConnected } = useEventSource(domainScope(SSE_TOPICS.TV), {
     events: [EVENTS.TV_MODE_CHANGED, EVENTS.TV_CONFIG_CHANGED],
     onEvent: () => {
       void load();
@@ -166,10 +168,7 @@ export default function TvControlPage() {
 
   if (!canControl) return <AccessDenied ask={t("tvControlDeniedDesc")} />;
 
-  // A "live" draft can drift from the broadcast payload without the mode
-  // itself changing (an operator hides a block, retargets the timer, …) — the
-  // comparison has to reach into the payload, not just the mode name, or the
-  // page silently looks up to date while an edited draft sits unpublished.
+  // The payload can drift without the mode changing, so compare both.
   const isDraftUnbroadcast = current
     ? current.mode !== mode ||
       (mode === "live" &&
@@ -179,35 +178,32 @@ export default function TvControlPage() {
 
   const broadcastLabel = current && MODES.find((item) => item.value === current.mode)?.label;
 
+  const showOnTvs = (
+    <SubmitButton pending={busy} onClick={requestBroadcast}>
+      <TelevisionSimpleIcon aria-hidden="true" />
+      {t("showOnTvs")}
+    </SubmitButton>
+  );
+
   return (
     <PageLayout width="workspace">
       <PageHeader
         title={t("tvControl")}
-        primaryAction={
-          <SubmitButton pending={busy} onClick={requestBroadcast}>
-            {t("showOnTvs")}
-          </SubmitButton>
-        }
+        primaryAction={showOnTvs}
         secondaryActions={
-          <>
-            <Button variant="outline" asChild>
-              <a href="/tv" target="_blank" rel="noreferrer">
-                {t("openTvDisplay")}
-              </a>
+          isManuallySelected && (
+            <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
+              {t("resetTvDisplay")}
             </Button>
-            {isManuallySelected && (
-              <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
-                {t("resetTvDisplay")}
-              </Button>
-            )}
-          </>
+          )
         }
       />
 
-      <div className="flex flex-col gap-6">
-        <LiveBar className="flex-wrap" connected={connected}>
+      <div className="flex flex-col gap-(--page-section-gap)">
+        <LiveBar className="flex-wrap" connected={connected} hasConnected={hasConnected}>
           {current && (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
               <span className="text-muted-foreground">
                 {t(isManuallySelected ? "sourceManual" : "sourceDefault")}
@@ -226,34 +222,25 @@ export default function TvControlPage() {
           )}
         </LiveBar>
 
-        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[320px_minmax(0,1fr)]">
           <Lane>
             <LaneSection title={t("displayMode")}>
-              <fieldset>
-                <legend className="sr-only">{t("displayMode")}</legend>
-                <ul className="divide-y divide-border/60">
-                  {MODES.map((item) => (
-                    <li key={item.value}>
-                      <label className="flex min-h-14 cursor-pointer items-start gap-3 py-2.5">
-                        <input
-                          className="accent-primary mt-1 size-4 shrink-0"
-                          type="radio"
-                          name="tv-mode"
-                          value={item.value}
-                          checked={current !== null && mode === item.value}
-                          onChange={() => setMode(item.value)}
-                        />
-                        <span className="min-w-0">
-                          <span className="block text-sm leading-5 font-medium">{item.label}</span>
-                          <span className="text-muted-foreground block text-meta leading-[1.125rem] text-pretty">
-                            {item.detail}
-                          </span>
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
+              <RadioGroup
+                label={t("displayMode")}
+                name="tv-mode"
+                value={current === null ? null : mode}
+                onValueChange={setMode}
+                variant="list"
+              >
+                {MODES.map((item) => (
+                  <RadioOption
+                    key={item.value}
+                    value={item.value}
+                    label={item.label}
+                    description={item.detail}
+                  />
+                ))}
+              </RadioGroup>
             </LaneSection>
             <LaneSection title={t("tvDisplayLanguage")}>
               <div className="grid gap-2 pt-3">
@@ -286,27 +273,39 @@ export default function TvControlPage() {
           </Lane>
 
           <Lane className="max-lg:order-first">
-            <LaneSection title={t("currentBroadcast")}>
+            <LaneSection
+              title={t("currentBroadcast")}
+              action={
+                <IconButton asChild variant="ghost" size="icon-xs" label={t("openTvDisplay")}>
+                  <a href="/tv" target="_blank" rel="noreferrer">
+                    <EyeIcon aria-hidden="true" />
+                  </a>
+                </IconButton>
+              }
+            >
               <div className="pt-3">
                 {loadError && !current ? (
-                  <ContextualError message={loadError} onRetry={() => void load()} />
+                  <LoadFailure
+                    title={t("couldNotLoadTvMode")}
+                    error={loadError}
+                    onRetry={() => void load()}
+                  />
                 ) : (
                   <div className="aspect-video w-full overflow-hidden rounded-surface border bg-print-dark">
                     <iframe
                       src="/tv"
                       title={t("liveTvPreview")}
                       className="h-full w-full"
-                      // The public TV page has no interactive controls; this is a read-only mirror.
                       sandbox="allow-scripts allow-same-origin"
                     />
                   </div>
                 )}
               </div>
             </LaneSection>
-            {/* "live" is only a placeholder until the stored mode arrives, so its settings wait for it (H72). */}
+            {/* "live" is a placeholder until the stored mode arrives (H72). */}
             {current !== null && mode === "live" && (
               <LaneSection title={t("modeLive")}>
-                <div className="grid gap-6 pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="grid gap-(--page-section-gap) pt-1 xl:grid-cols-[minmax(0,1fr)_320px]">
                   <LiveSettings value={liveConfig} onChange={setLiveConfig} />
                   <div className="xl:pt-3">
                     <LiveModePreview config={liveConfig} />

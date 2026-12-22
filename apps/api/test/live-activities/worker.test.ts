@@ -33,7 +33,7 @@ import {
   sessionsOf,
 } from "./fixtures.js";
 
-/** #966 push worker: start once, update on change, throttle, end, idempotency, token cleanup. */
+/** #966 */
 
 class StubApns implements ApnsTransport {
   sent: ApnsRequest[] = [];
@@ -60,13 +60,11 @@ class StubAndroid implements AndroidLiveUpdateTransport {
 let apns: StubApns;
 let android: StubAndroid;
 
-/** A tick with the permissive test configuration (every kind, every user). */
 async function tick() {
   await allowLiveActivities();
   return rawTick();
 }
 
-/** A tick with whatever configuration the test set up itself. */
 async function rawTick() {
   const { runLiveActivitiesTick } = await import("../../src/modules/live-activities/worker.js");
   return runLiveActivitiesTick({ apns, android });
@@ -122,16 +120,13 @@ describe("queue Live Activity (H38)", () => {
     expect(JSON.parse(state.props)).toMatchObject({ kind: "queue", phase: "waiting", position: 2 });
     expect((aps.alert as { body: string }).body).toContain("Posición #2");
 
-    // Re-running with nothing changed sends nothing (idempotent).
     expect(await tick()).toMatchObject({ started: 0, updated: 0 });
     expect(apns.sent).toHaveLength(1);
 
-    // Called: no per-activity token yet, so nothing can be sent…
     await callEntry(entryId, roomId);
     await tick();
     expect(apns.sent).toHaveLength(1);
 
-    // …until the app registers it; then one alerting, immediate update.
     await setActivityToken(device.id, "activity-token");
     expect(await tick()).toMatchObject({ updated: 1 });
     const update = apns.sent[1]!;
@@ -165,7 +160,6 @@ describe("queue Live Activity (H38)", () => {
     expect(session).toMatchObject({ end_reason: "finished" });
     expect(session.ended_at).not.toBeNull();
 
-    // Ended stays ended.
     await tick();
     expect(apns.events()).toEqual(["start", "end"]);
   });
@@ -176,7 +170,6 @@ describe("queue Live Activity (H38)", () => {
     const device = await registerDevice(userId);
     await tick();
     const { pool } = await import("../../src/db/pool.js");
-    // The user swipes it away while waiting (as DELETE …/sessions records it).
     await pool.query(
       `UPDATE live_activity_sessions
           SET ended_at = now(), end_reason = 'dismissed', dismissed_phase = props->>'phase'
@@ -186,7 +179,6 @@ describe("queue Live Activity (H38)", () => {
     await tick();
     expect(apns.events()).toEqual(["start"]);
 
-    // Being called is new, essential information: start it again.
     await callEntry(entryId, roomId);
     expect(await tick()).toMatchObject({ started: 1 });
     expect(apns.events()).toEqual(["start", "start"]);
@@ -235,7 +227,6 @@ describe("queue Live Activity (H38)", () => {
         WHERE device_id = $1`,
       [device.id],
     );
-    // The team is done with that queue: nothing is live any more.
     await pool.query(`UPDATE queue_entries SET status = 'completed' WHERE id = $1`, [entryId]);
     await tick();
     expect((await sessionsOf(device.id))[0]).toMatchObject({
@@ -243,7 +234,6 @@ describe("queue Live Activity (H38)", () => {
       dismissed_phase: null,
     });
 
-    // Waiting again, in another queue: a new run, so it starts.
     await participantInQueue({ userId, title: "Fintech", roomName: "Room C" });
     expect(await tick()).toMatchObject({ started: 1 });
     expect(apns.events()).toEqual(["start", "start"]);
@@ -280,7 +270,6 @@ describe("queue Live Activity (H38)", () => {
     await tick();
     await setActivityToken(device.id, "activity-token");
 
-    // The user removed the waiting activity while the app was not running.
     await callEntry(entryId, roomId);
     apns.respond = (request) =>
       request.token === "activity-token"
@@ -294,7 +283,6 @@ describe("queue Live Activity (H38)", () => {
       activity_push_token: null,
     });
 
-    // Being called differs from what was dismissed: push-to-start it again.
     expect(await tick()).toMatchObject({ started: 1 });
     expect(apns.events()).toEqual(["start", "update", "start"]);
     const restart = apns.sent.at(-1)!;
@@ -379,7 +367,6 @@ describe("queue Live Activity (H38)", () => {
     expect(await runLiveActivitiesTick({ apns: null, android })).toMatchObject({ ended: 0 });
     expect((await sessionsOf(device.id))[0]).toMatchObject({ ended_at: null });
 
-    // Once APNs is available, the end is actually delivered.
     expect(await tick()).toMatchObject({ ended: 1 });
     expect(apns.events()).toEqual(["start", "end"]);
   });
@@ -409,20 +396,17 @@ describe("queue Live Activity (H38)", () => {
     const device = await registerDevice(userId);
     await tick();
 
-    // Push-started; the app has not reported the activity's token: an end
-    // could not reach it, so the session is not marked ended.
+    // No token reported yet, so no end can reach it.
     await closeJudgingWindow();
     expect(await tick()).toMatchObject({ ended: 0 });
     expect((await sessionsOf(device.id))[0]).toMatchObject({ ended_at: null });
 
-    // The subject returns: still one activity, so no second push-to-start.
     await openJudgingWindow();
     await callEntry(entryId, roomId);
     expect(await tick()).toMatchObject({ started: 0 });
     await closeJudgingWindow();
     await tick();
 
-    // The app reports the token (PUT …/sessions): the next tick ends it.
     await setActivityToken(device.id, "activity-token");
     expect(await tick()).toMatchObject({ ended: 1 });
     expect(apns.events()).toEqual(["start", "end"]);
@@ -495,7 +479,6 @@ describe("staff activity Live Activity (H25, H26)", () => {
       },
     });
 
-    // A new scan within 30 s of the last push waits for the throttle.
     await logScan(activityId, await createUser());
     expect(await tick()).toMatchObject({ updated: 0 });
     await pool.query(
@@ -509,7 +492,6 @@ describe("staff activity Live Activity (H25, H26)", () => {
       props: { scanned: 1 },
     });
 
-    // The activity is over: end it.
     await pool.query(
       `UPDATE schedule SET ends_at = now() - interval '1 minute'
         WHERE id = (SELECT schedule_id FROM activities WHERE id = $1)`,
@@ -552,7 +534,6 @@ describe("staff activity Live Activity (H25, H26)", () => {
     await setActivityToken(phone.id, "activity-token");
     const { pool } = await import("../../src/db/pool.js");
 
-    // An organizer moves it 5 minutes later, right after the start push.
     const { rows } = await pool.query<{ starts_at: Date; ends_at: Date }>(
       `UPDATE schedule SET starts_at = starts_at + interval '5 minutes',
               ends_at = ends_at + interval '5 minutes'
@@ -573,8 +554,6 @@ describe("staff activity Live Activity (H25, H26)", () => {
       startsAt,
       endsAt,
     });
-    // Still upcoming: stale at the new start (minus iOS's leeway), when the
-    // widget turns live.
     expect(aps["stale-date"]).toBe(
       Math.floor((rows[0]!.starts_at.getTime() - LIVE_ACTIVITY_STALE_LEEWAY_MS) / 1000),
     );
@@ -602,13 +581,11 @@ describe("staff activity Live Activity (H25, H26)", () => {
     const end = apns.sent[1]!;
     expect(end.token).toBe("old-token");
     const aps = end.payload.aps as Record<string, number>;
-    // Gone from the Lock Screen at once: the replacement takes its place.
     expect(aps["dismissal-date"]).toBe(aps.timestamp);
     expect(apns.sent[2]!.token).toBe(`pts-${device.deviceId}`);
     const [session] = await sessionsOf(device.id);
     expect(session).toMatchObject({ ended_at: null, activity_push_token: null });
 
-    // The fresh one is not replaced again.
     await setActivityToken(device.id, "new-token");
     expect(await tick()).toMatchObject({ ended: 0, started: 0 });
   });
@@ -682,15 +659,12 @@ describe("configurable kinds in the worker (#966)", () => {
     });
     expect((apsOf(0)["content-state"] as { name: string }).name).toBe("DeadlineActivity");
     expect(propsOf(0)).toMatchObject({ kind: "deadline", phase: "open", submission: "draft" });
-    // stale-date is the deadline itself.
     const ends = Math.floor(new Date(propsOf(0).endsAt).getTime() / 1000);
     expect(apsOf(0)["stale-date"]).toBe(ends);
-    // A tick is scheduled at the deadline itself: the activity is removed at
-    // 0:00, not on the next 20 s repetition.
     {
       const { getQueue } = await import("../../src/lib/queues.js");
       const { LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } = await import(
-        "../../src/modules/live-activities/kick.js"
+        "../../src/lib/live-activities-kick.js"
       );
       const atEnd = await getQueue(LIVE_ACTIVITIES_QUEUE).getJob(
         liveActivityBoundaryJobId(new Date(propsOf(0).endsAt)),
@@ -703,7 +677,7 @@ describe("configurable kinds in the worker (#966)", () => {
     expect(await tick()).toMatchObject({ updated: 1 });
     expect(apns.sent[1]!.priority).toBe(10);
     expect(apsOf(1).alert).toMatchObject({ title: "Submissions close" });
-    expect((apsOf(1).alert as { body: string }).body).toContain("Not submitted · Rocket");
+    expect((apsOf(1).alert as { body: string }).body).toContain("Not submitted, Rocket");
     expect(propsOf(1).phase).toBe("closing");
 
     await db.query(`UPDATE event_config SET hacking_ends_at = now() - interval '1 second'`);
@@ -778,7 +752,7 @@ describe("configurable kinds in the worker (#966)", () => {
     const db = await pool();
     const { getQueue } = await import("../../src/lib/queues.js");
     const { LIVE_ACTIVITIES_BOUNDARY_MARGIN_MS, LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } =
-      await import("../../src/modules/live-activities/kick.js");
+      await import("../../src/lib/live-activities-kick.js");
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
     const attendee = await createUser();
     const { rows } = await db.query<{ id: number; starts_at: Date; ends_at: Date }>(
@@ -792,8 +766,6 @@ describe("configurable kinds in the worker (#966)", () => {
 
     const before = Date.now();
     expect(await tick()).toMatchObject({ started: 1 });
-    // iOS marks the upcoming state stale at the start and re-renders it as
-    // live then, without the push below.
     expect(apsOf(0)["stale-date"]).toBe(
       Math.floor((startsAt.getTime() - LIVE_ACTIVITY_STALE_LEEWAY_MS) / 1000),
     );
@@ -808,13 +780,11 @@ describe("configurable kinds in the worker (#966)", () => {
       startsAt.getTime() - before + LIVE_ACTIVITIES_BOUNDARY_MARGIN_MS,
     );
     expect(delay).toBeGreaterThan(startsAt.getTime() - Date.now());
-    // Requested again by the next tick, still one job for the instant.
     await tick();
     const pending = await queue.getJobs(["delayed"]);
     expect(pending.filter((job) => job.id === atStart!.id)).toHaveLength(1);
     await setActivityToken(device.id, "keynote-token");
 
-    // The boundary tick: the start has passed.
     await db.query(`UPDATE schedule SET starts_at = now() - interval '1 second' WHERE id = $1`, [
       scheduleId,
     ]);
@@ -830,11 +800,11 @@ describe("configurable kinds in the worker (#966)", () => {
     const db = await pool();
     const { getQueue } = await import("../../src/lib/queues.js");
     const { LIVE_ACTIVITIES_QUEUE, liveActivityBoundaryJobId } = await import(
-      "../../src/modules/live-activities/kick.js"
+      "../../src/lib/live-activities-kick.js"
     );
     const queue = getQueue(LIVE_ACTIVITIES_QUEUE);
     const attendee = await createUser();
-    // H59: the first tick must still have two-digit minutes even on a busy runner.
+    // H59: the first tick must still see two-digit minutes on a slow runner.
     const { rows } = await db.query<{ id: number; starts_at: Date }>(
       `INSERT INTO schedule (title, type, starts_at, ends_at, visibility, audiences,
                              live_activity_audience)
@@ -849,12 +819,10 @@ describe("configurable kinds in the worker (#966)", () => {
       countdownUnderTenMinutes: false,
       countdownLastFiveMinutes: false,
     });
-    // The next width change, ten minutes before the start, has its own tick.
     const tenMinutes = new Date(startsAt.getTime() - 600_000);
     expect((await queue.getJob(liveActivityBoundaryJobId(tenMinutes)))?.name).toBe("boundary");
 
-    // The session last saw the other side of the flag, right after its previous
-    // send: the flag change is not held by the 30 s counter throttle.
+    // The 30 s throttle must not hold the flag change.
     await db.query(
       `UPDATE live_activity_sessions
           SET state_hash = 'stale', props = jsonb_set(props, '{countdownUnderTenMinutes}', 'true')`,
@@ -876,7 +844,6 @@ describe("configurable kinds in the worker (#966)", () => {
     expect(apsOf(0)["relevance-score"]).toBe(100);
     await setActivityToken(device.id, "queue-token");
 
-    // An opted-in talk for the participant outranks the queue by default.
     await db.query(
       `INSERT INTO schedule (title, starts_at, ends_at, visibility, audiences, live_activity_audience)
        VALUES ('Keynote', now() + interval '5 minutes', now() + interval '1 hour', 'shown',
@@ -888,7 +855,6 @@ describe("configurable kinds in the worker (#966)", () => {
     const sessions = await sessionsOf(device.id);
     expect(sessions.find((s) => s.kind === "queue")).toMatchObject({ end_reason: "finished" });
 
-    // Within a kind nothing flaps: a re-run changes nothing.
     await allowLiveActivities({ maxConcurrent: 1 });
     expect(await rawTick()).toMatchObject({ started: 0, ended: 0, updated: 0 });
   });

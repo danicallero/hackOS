@@ -15,6 +15,7 @@ import {
   sponsorLayout,
   sponsorTemplate,
 } from "../src/templates/sponsor.js";
+import { fontWeights, inside, overlap } from "./layout-checks.js";
 
 const fields = {
   headline: "Benvido, <patrocinador>!",
@@ -88,18 +89,6 @@ function compose(
   });
   return { html, brand };
 }
-
-const inside = (box: Box, area: Box) =>
-  box.left >= area.left - 0.5 &&
-  box.top >= area.top - 0.5 &&
-  box.left + box.width <= area.left + area.width + 0.5 &&
-  box.top + box.height <= area.top + area.height + 0.5;
-
-const overlap = (a: Box, b: Box) =>
-  a.left < b.left + b.width &&
-  b.left < a.left + a.width &&
-  a.top < b.top + b.height &&
-  b.top < a.top + a.height;
 
 /** The blocks that are drawn with these fields and must not touch each other. */
 function blocks(layout: SponsorLayout, input: Record<string, string>): Record<string, Box> {
@@ -282,11 +271,7 @@ describe("sponsor template", () => {
   });
 
   it("asks only for the font weights the library loads", () => {
-    const { html } = compose();
-    const loaded = new Set(
-      [...html.matchAll(/font-weight: (\d00); src/g)].map((match) => match[1]),
-    );
-    const asked = [...html.matchAll(/font(?:: |-weight: )(\d00)[ ;]/g)].map((match) => match[1]);
+    const { loaded, asked } = fontWeights(compose().html);
     expect(asked.length).toBeGreaterThan(8);
     for (const weight of asked) expect(loaded).toContain(weight);
   });

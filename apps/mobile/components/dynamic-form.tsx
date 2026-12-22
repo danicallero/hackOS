@@ -51,7 +51,6 @@ export function DynamicForm({
   onChange?: (key: string, value: unknown) => void;
   onUpload?: (field: TemplateField) => void;
   files?: ProjectFile[];
-  /** The field whose upload is running, shown in place of its add control. */
   uploading?: string | null;
 }) {
   const { t, language } = useLocale();
@@ -369,7 +368,6 @@ export function DynamicForm({
       </Section>
     );
   };
-  /** Consecutive plain fields share one inset group; a choice field is its own group. */
   const group = (items: TemplateField[], title?: string) => {
     const blocks: ReactNode[] = [];
     let run: TemplateField[] = [];
@@ -391,7 +389,6 @@ export function DynamicForm({
       );
       run = [];
     };
-    // A read-only page shows what was answered, never an empty field.
     for (const item of readOnly ? items.filter(answered) : items) {
       if (isChoice(item) && !readOnly) {
         flush();
@@ -436,13 +433,13 @@ function hostOf(url: string) {
 }
 
 function displayAnswer(field: TemplateField, value: unknown, language: "en" | "es" | "gl"): string {
-  if (value == null) return "—";
+  if (value == null) return "";
   if (Array.isArray(value)) return value.map((v) => displayAnswer(field, v, language)).join(", ");
   if (typeof value === "object")
     return String(
       (value as { filename?: string; name?: string }).filename ??
         (value as { name?: string }).name ??
-        "—",
+        "",
     );
   const option = field.options?.find((item) => item.value === value);
   return option ? localizedFormText(option.label, language) : String(value);
@@ -460,7 +457,6 @@ const tileStyle = {
   width: PHOTO_WIDTH,
 } as const;
 
-/** "PDF · 1.2 MB": the file's own type and size, as Files and Mail show them. */
 export function fileSummary(file: Pick<ProjectFile, "mimeType" | "size" | "fileName">) {
   const subtype = file.mimeType.split("/")[1] ?? "";
   const type = (subtype === "jpeg" ? "JPEG" : subtype || file.fileName.split(".").pop() || "")
@@ -471,7 +467,7 @@ export function fileSummary(file: Pick<ProjectFile, "mimeType" | "size" | "fileN
     file.size < 1024 * 1024
       ? `${Math.max(1, Math.round(file.size / 1024))} KB`
       : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-  return type ? `${type} · ${size}` : size;
+  return type ? `${type}, ${size}` : size;
 }
 
 function Thumbnail({
@@ -528,7 +524,6 @@ function Thumbnail({
   );
 }
 
-/** A file answer as one attachment row: preview, name, type and size; tap to view. */
 function Attachment({
   file,
   opening,
@@ -537,7 +532,6 @@ function Attachment({
   removeLabel,
 }: {
   file: ProjectFile;
-  /** The file is downloading before it opens. */
   opening: boolean;
   onOpen: () => void;
   onRemove?: () => void;
@@ -588,7 +582,6 @@ function Attachment({
   );
 }
 
-/** One photo of a photo-list answer: a square thumbnail with a corner remove button. */
 function PhotoTile({
   file,
   label,

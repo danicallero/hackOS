@@ -11,7 +11,6 @@ export interface StackPerson {
 const SIZE = 24;
 const OVERLAP = 8;
 
-/** Several people at a glance: overlapped avatars, then how many more there are. */
 export function AvatarStack({ people, max = 4 }: { people: StackPerson[]; max?: number }) {
   if (people.length < 2) return null;
   const shown = people.slice(0, max);

@@ -1,12 +1,13 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { findDuplicateCandidates } from "../../src/modules/applications/duplicate-detection.js";
+import { resumeDuplicateRemovals } from "../../src/modules/applications/duplicates.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, sampleTemplate } from "./fixtures.js";
 
-/** H13/H54: duplicate applications — detection, reviewer decisions and the applicant's answer. */
+/** H13/H54 */
 
 const getApp = useTestApp();
 let reviewer: number;
@@ -78,6 +79,23 @@ async function duplicatePair(appId: number) {
   return { first, second };
 }
 
+/** A pair ready to merge whose losing account the database refuses to remove. */
+async function pairWithBlockedRemoval() {
+  const appId = await createApplication({ template: templateWithDni() });
+  const { first, second } = await duplicatePair(appId);
+  await propose(appId, [first.responseId, second.responseId], first.responseId);
+  const token = (await mergeTokens()).get(first.userId) as string;
+  await pool.query(`
+    CREATE FUNCTION refuse_removal() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'removal refused'; END $$;
+    CREATE TRIGGER refuse_removal BEFORE UPDATE OF account_state ON users
+      FOR EACH ROW EXECUTE FUNCTION refuse_removal();
+  `);
+  const unblockRemoval = () => pool.query(`DROP FUNCTION IF EXISTS refuse_removal() CASCADE`);
+  const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+  return { second, token, log, unblockRemoval };
+}
+
 async function overview(appId: number, userId = reviewer) {
   const a = await getApp();
   const res = await a.inject({
@@ -108,7 +126,6 @@ async function propose(
   });
 }
 
-/** The raw token of each emailed link, keyed by recipient user id. */
 async function mergeTokens(template = "application.duplicate"): Promise<Map<number, string>> {
   const { rows } = await pool.query(
     `SELECT user_id, payload FROM notification_outbox
@@ -312,6 +329,46 @@ describe("duplicate applications (H13, H54)", () => {
     const late = await decide(tokens.get(second.userId) as string, { decision: "keep_separate" });
     expect(late.statusCode).toBe(409);
     expect(late.json().error.details.code).toBe("duplicate_merge_closed");
+  });
+
+  it("removes the other account later when its removal could not start", async () => {
+    const { second, token, log, unblockRemoval } = await pairWithBlockedRemoval();
+    try {
+      expect((await decide(token, { decision: "merge", keep: "first" })).statusCode).toBe(200);
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+      await unblockRemoval();
+    }
+    const accounts = async () =>
+      (await pool.query(`SELECT id FROM users WHERE id = $1`, [second.userId])).rowCount;
+    expect(await accounts()).toBe(1);
+
+    await resumeDuplicateRemovals();
+
+    expect(await accounts()).toBe(0);
+  });
+
+  it("stops resuming a removal the account rules refuse and audits it (H54)", async () => {
+    const { second, token, log, unblockRemoval } = await pairWithBlockedRemoval();
+    try {
+      await decide(token, { decision: "merge", keep: "first" });
+      await unblockRemoval();
+      // Attendance history turns the requested deletion into a refused one (anonymize only).
+      await pool.query(`INSERT INTO check_in_logs (user_id, badge_id) VALUES ($1, 'B-DUP')`, [
+        second.userId,
+      ]);
+      await resumeDuplicateRemovals();
+      await resumeDuplicateRemovals();
+      expect(log).toHaveBeenCalledTimes(2);
+    } finally {
+      log.mockRestore();
+      await unblockRemoval();
+    }
+    const { rows } = await pool.query(
+      `SELECT count(*)::int AS n FROM audit_log WHERE action = 'removal_refused'`,
+    );
+    expect(rows[0].n).toBe(1);
   });
 
   it("keeps both applications when the applicant says they are different people", async () => {
@@ -556,7 +613,6 @@ describe("duplicate applications (H13, H54)", () => {
         payload: { response_ids: [first.responseId, second.responseId] },
       });
 
-    // Without a shared DNI two accepted applications are left alone.
     await pool.query(
       `UPDATE application_responses SET responses = responses || '{"dni":"99999999R"}' WHERE id = $1`,
       [second.responseId],

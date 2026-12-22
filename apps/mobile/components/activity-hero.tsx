@@ -6,13 +6,12 @@ import {
 import MaskedView from "@react-native-masked-view/masked-view";
 import { type ColorValue, DynamicColorIOS, Platform, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
-import { useDrift } from "@/components/auth-backdrop";
 import { SymbolView } from "@/components/symbol";
+import { useDrift } from "@/components/use-drift";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 
 type Mesh = readonly [string, string, string];
 
-/** Three neighbouring hues per category, as "r, g, b". */
 const MESH: Record<ActivityKind, Mesh> = {
   activity: ["46, 188, 184", "78, 122, 240", "148, 104, 232"],
   meal: ["255, 138, 101", "255, 188, 76", "234, 98, 142"],
@@ -24,10 +23,7 @@ const MESH: Record<ActivityKind, Mesh> = {
   other: ["46, 188, 184", "78, 122, 240", "148, 104, 232"],
 };
 
-/**
- * Washes that are not a category: an Account page whose action cannot be undone reads as such
- * (deleting the account) without borrowing a category's meaning.
- */
+/** An irreversible account action must not borrow a category's meaning. */
 const PAGE_MESH: Record<string, Mesh> = {
   destructive: ["236, 64, 60", "220, 48, 84", "176, 32, 52"],
 };
@@ -51,7 +47,6 @@ function mix(rgb: string, base: number, amount: number) {
   return `rgb(${channels.join(", ")})`;
 }
 
-/** The wash's colours at the top, at 55 % and at the bottom edge. */
 export function backdropStops(type: string | null, dark: boolean, rich = false, vivid = false) {
   const [a, , c] = meshFor(type);
   const base = dark ? 0 : 255;
@@ -65,7 +60,7 @@ export function backdropStops(type: string | null, dark: boolean, rich = false, 
   return [mix(a, base, strengths[0]), mix(c, base, strengths[1]), mix(c, base, strengths[2])];
 }
 
-/** H45: the whole page takes the category's colour, so its surfaces stand out from it. */
+/** H45. */
 export function ActivityBackdrop({
   type,
   dark,
@@ -93,13 +88,11 @@ export function ActivityBackdrop({
   );
 }
 
-/** The category's hue as a darkening wash, thin enough for a sheet's glass to show through. */
 export function activityTint(type: string | null, opacity: number) {
   const [a] = meshFor(type);
   return mix(a, 0, 0.3).replace("rgb(", "rgba(").replace(")", `, ${opacity})`);
 }
 
-/** The category's two leading hues, for marks drawn on the page. */
 export function activityColors(type: string | null): [string, string] {
   const [a, b] = meshFor(type);
   return [`rgb(${a})`, `rgb(${b})`];
@@ -109,7 +102,7 @@ export function activityColors(type: string | null): [string, string] {
 const TOP = -300;
 const HEIGHT = 640;
 
-/** H45: the wash behind an activity's detail, a colour mesh with the category's own mark. */
+/** H45. */
 export function ActivityHero({
   type,
   dark,

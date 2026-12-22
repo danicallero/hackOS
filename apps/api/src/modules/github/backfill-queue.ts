@@ -1,7 +1,7 @@
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { backfill } from "./service.js";
 
-/** H18: history backfill of a newly linked repository, retried until GitHub answers. */
+/** H18 */
 export const GITHUB_BACKFILL_QUEUE = "github.backfill";
 
 export async function processGithubBackfill(job: { data: { repoId: number } }): Promise<void> {

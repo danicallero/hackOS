@@ -32,7 +32,7 @@ export interface RoleFilterOption {
   icon: RoleFilterIcon;
 }
 
-/** Cosmetic best-effort icon hint for the well-known default-seeded role names; any other (custom) role name gets a generic icon. */
+/** Icons for the default-seeded role names; custom names get the generic one. */
 const KNOWN_ROLE_ICONS: Partial<Record<string, RoleFilterIcon>> = {
   sponsor: "briefcase",
   organizer: "list.clipboard",
@@ -53,7 +53,6 @@ export function iconForRole(role: string | null): RoleFilterIcon {
  */
 export { roleDisplayName } from "@hackos/shared/display-labels";
 
-/** Icon for the "no filter, show everyone" sentinel row, shared by both screens' UIs (label comes from `t("roleAll")`). */
 export const ROLE_FILTER_ALL_ICON: "person.2" = "person.2";
 
 /**

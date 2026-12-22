@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
-import { Property, PropertyList } from "@/components/common/property-list";
+import { PageSection, RowList } from "@/components/common/page-section";
 import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,15 +12,14 @@ import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectAssetUrl } from "@/lib/project-assets";
+import { MyQueue } from "./my-queue";
 import { PresentationStatus } from "./presentation-status";
 import { ProjectAnswers } from "./project-answers";
-import { projectGallery } from "./project-carousel";
+import { ProjectCarousel, projectGallery } from "./project-carousel";
+import { ProjectLinks, projectLinkAnswers } from "./project-links";
 import { ProjectTeam } from "./project-team";
 
-/**
- * T2 header of a project record (docs/ui-standard.md §1; H18, H20, H21): the
- * way back, the name and one state, the edition as a key fact.
- */
+/** docs/ui-standard.md §1; H18, H20, H21 */
 export function ProjectRecordHeader({
   name,
   back,
@@ -60,14 +58,13 @@ export function ProjectRecordHeader({
 }
 
 /**
- * H18/H20/H21: one reading record for gallery, team, staff and the judging
- * demo. The answers fill the main column; team, challenges and links are the
- * record's properties. `asideExtra` follows the properties; `footer` closes the
- * main column, so a destructive action never sits above the answers on mobile.
+ * H18/H20/H21. `footer` closes the main column, so a destructive action never sits above the
+ * answers on mobile.
  */
 export function ProjectRecord({
   project,
   header,
+  status,
   review,
   showQueue = false,
   asideExtra,
@@ -75,25 +72,41 @@ export function ProjectRecord({
 }: {
   project: NativeProject;
   header: React.ReactNode;
+  /** Opens the side column, and the page on a phone. */
+  status?: React.ReactNode;
   review?: React.ReactNode;
   showQueue?: boolean;
   asideExtra?: React.ReactNode;
   footer?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
-  const cover = projectGallery(project.files)?.images[0];
+  const gallery = projectGallery(project.files);
+  const cover = gallery?.images[0];
   const coverUrl = cover && projectAssetUrl(cover.thumbnailUrl ?? cover.url);
   const ambient = coverUrl
     ? { urls: [coverUrl], active: coverUrl, crossOrigin: "use-credentials" as const }
     : undefined;
+  const links = projectLinkAnswers(project, language);
+  const omitted = links.map((link) => link.key);
+  if (gallery) omitted.push(gallery.fieldKey);
   return (
     <RecordLayout
       wide
       backdrop={{ ambient }}
       header={header}
       aside={
-        <div className="space-y-6">
-          <ProjectProperties project={project} showQueue={showQueue} />
+        // Levels the panel with the main column: RecordLayout pulls property rows up.
+        <div className="space-y-(--page-section-gap) lg:ps-6 lg:pt-1.5">
+          {showQueue && project.isMember ? (
+            <MyQueue projectId={project.id}>{status}</MyQueue>
+          ) : (
+            status
+          )}
+          <ProjectFacts
+            project={project}
+            links={links}
+            showQueue={showQueue && !project.isMember}
+          />
           {asideExtra}
         </div>
       }
@@ -112,36 +125,56 @@ export function ProjectRecord({
           ))}
         </div>
       ) : null}
+      {gallery && <ProjectCarousel fit="contain" images={gallery.images} />}
       <ProjectAnswers
         project={project}
         language={language}
         descriptionLabel={t("projectDescriptionFieldLabel")}
+        omitFieldKeys={omitted}
       />
       {footer}
     </RecordLayout>
   );
 }
 
-function ProjectProperties({ project, showQueue }: { project: NativeProject; showQueue: boolean }) {
+function ProjectFacts({
+  project,
+  links: answered,
+  showQueue,
+}: {
+  project: NativeProject;
+  links: { label: string; href: string }[];
+  showQueue: boolean;
+}) {
   const { t, language } = useLocale();
   const members = project.members.filter((member) => member.status !== "declined" && member.name);
   const links = [
+    ...answered,
     { label: t("demoUrlLabel"), href: project.demoUrl },
     { label: t("githubUrlLabel"), href: project.githubUrl },
-  ].filter((link): link is { label: string; href: string } => Boolean(link.href));
+  ]
+    .filter((link): link is { label: string; href: string } => Boolean(link.href))
+    .filter((link, index, all) => all.findIndex((other) => other.href === link.href) === index);
   return (
-    <PropertyList title={t("projectDetailsTitle")} stacked>
-      <Property label={t("surfaceTeam")}>
-        {members.length > 0 && <ProjectTeam members={members} />}
-      </Property>
-      <Property label={t(project.challenges.length === 1 ? "challenge" : "challenges")}>
-        {project.challenges.length > 0 && (
-          <ul className="min-w-0 flex-1 space-y-2">
+    <>
+      {members.length > 0 && (
+        <PageSection prominent title={t("surfaceTeam")}>
+          <div className="py-1">
+            <ProjectTeam members={members} />
+          </div>
+        </PageSection>
+      )}
+      {project.challenges.length > 0 && (
+        <PageSection
+          prominent
+          title={t(project.challenges.length === 1 ? "challenge" : "challenges")}
+        >
+          <RowList>
             {project.challenges.map((challenge) => (
-              <li key={challenge.id} className="space-y-1">
+              <div key={challenge.id} className="space-y-2 py-3 text-sm">
                 <Link
                   href={`/challenge/${challenge.id}`}
-                  className="font-medium wrap-anywhere hover:underline"
+                  className="block font-medium wrap-anywhere hover:underline"
                 >
                   {textForDisplay(challenge.title, language)}
                 </Link>
@@ -149,34 +182,20 @@ function ProjectProperties({ project, showQueue }: { project: NativeProject; sho
                   <PresentationStatus
                     status={challenge.status ?? null}
                     position={challenge.position ?? null}
-                    etaMinutes={challenge.etaMinutes ?? null}
                     assignedRoomName={challenge.assignedRoomName}
+                    assignedRoomNameI18n={challenge.assignedRoomNameI18n}
                   />
                 )}
-              </li>
+              </div>
             ))}
-          </ul>
-        )}
-      </Property>
-      {links.length > 0 && (
-        <Property label={t("linksLabel")}>
-          <ul className="space-y-1">
-            {links.map((link) => (
-              <li key={link.label}>
-                <a
-                  href={link.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 hover:underline"
-                >
-                  {link.label}
-                  <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Property>
+          </RowList>
+        </PageSection>
       )}
-    </PropertyList>
+      {links.length > 0 && (
+        <PageSection prominent title={t("linksLabel")}>
+          <ProjectLinks links={links} />
+        </PageSection>
+      )}
+    </>
   );
 }

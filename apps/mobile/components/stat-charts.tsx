@@ -7,11 +7,7 @@ import { space } from "@/theme";
 const COLUMNS_HEIGHT = 96;
 const BAR_HEIGHT = 8;
 
-/**
- * Columns over time, one per bucket (H27 arrivals by hour). The busiest column is drawn in the
- * full label ink and the rest one step back, so the peak reads without an axis. The chart is one
- * image to assistive technology; `accessibilityLabel` carries its exact values.
- */
+/** H27: one image to assistive technology; `accessibilityLabel` carries the values. */
 export function ColumnChart({
   values,
   accessibilityLabel,
@@ -63,11 +59,7 @@ export function ColumnChart({
   );
 }
 
-/**
- * A part of a whole as one horizontal bar: the track is the whole, `parts` are nested shares
- * drawn from the start, largest first (accredited, then inside, out of expected); the last part
- * is the solid one. Decorative: the row beside it states the numbers.
- */
+/** `parts` are nested shares, largest first. Decorative: the row beside it states the numbers. */
 export function ShareBar({ whole, parts }: { whole: number; parts: number[] }) {
   const ink = useInk();
   const [width, setWidth] = useState(0);
