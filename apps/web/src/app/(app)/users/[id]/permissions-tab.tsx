@@ -1,9 +1,9 @@
 "use client";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 
-// Assigned roles and effective capabilities (H8), plus sponsor/enterprise
-// memberships (H43).
+// H8, H43
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -13,11 +13,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
-import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useRoles } from "@/hooks/use-roles";
@@ -82,7 +82,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <PageSection
         prominent
         title={t("rolesTitle")}
@@ -101,6 +101,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
                 />
               </div>
               <Button
+                variant="outline"
                 onClick={addRoles}
                 disabled={busy || roleIdsToAdd.length === 0}
                 loading={busy}
@@ -126,7 +127,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
               <li key={r.id} className="flex items-center justify-between gap-3 py-2">
                 <Link
                   href={`/permissions/${r.id}`}
-                  className="inline-flex min-h-(--target-min) items-center gap-1.5 text-sm hover:underline"
+                  className="inline-flex min-h-(--target-min) items-center gap-(--space-related) text-sm hover:underline"
                 >
                   <ShieldIcon aria-hidden="true" className="size-3" />
                   {r.name}
@@ -154,7 +155,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
         {user.capabilities.length === 0 ? (
           <EmptyState art="shield" inline title={t("noCapabilities")} />
         ) : (
-          <ul className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <ul className="grid gap-x-(--page-section-gap) gap-y-2 text-sm sm:grid-cols-2">
             {user.capabilities.map((c) => (
               <li key={c}>{capabilityTitle(c, t)}</li>
             ))}
@@ -188,7 +189,7 @@ function EnterpriseMemberships({
     [EVENTS.DOMAIN_CHANGED],
     { enabled: canManage, resourceKey: enterprisesResource.key },
   );
-  useLiveReload(sponsorScope, [EVENTS.DOMAIN_CHANGED], memberships.reload, { enabled: canManage });
+  useLiveReload(sponsorScope, [EVENTS.DOMAIN_CHANGED], memberships.refresh, { enabled: canManage });
   const enterprises = memberships.data?.enterprises ?? null;
   const allEnterprises = directory.data?.enterprises ?? [];
   const { error: membershipsFailed, reload: loadMemberships } = memberships;
@@ -254,8 +255,9 @@ function EnterpriseMemberships({
         />
       )}
       {membershipsFailed ? (
-        <ContextualError
-          message={apiErrorText(membershipsFailed, t, t("couldNotLoadEnterprises"))}
+        <LoadFailure
+          title={t("couldNotLoadEnterprises")}
+          error={membershipsFailed}
           onRetry={loadMemberships}
         />
       ) : enterprises === null ? (

@@ -1,3 +1,5 @@
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
+
 /**
  * H29-H31 queue operations search: one result per queue entry, not per room.
  *
@@ -21,10 +23,8 @@ export interface QueueEntry {
   status: string;
 }
 
-export interface QueueRoom {
+export interface QueueRoom extends LocalizedRoom {
   id: number;
-  name: string;
-  location: string | null;
 }
 
 export interface RoomView {
@@ -38,12 +38,10 @@ export interface RoomView {
 
 export interface QueueSearchResult {
   entry: QueueEntry;
-  /** Every room this entry can be judged in, ordered by room name. */
   rooms: QueueRoom[];
   challengeTitle: string | null;
 }
 
-/** Every matching entry across every room, folded to one result per entry. */
 export function findQueueEntries(rooms: RoomView[], query: string): QueueSearchResult[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   if (!normalizedQuery) return [];

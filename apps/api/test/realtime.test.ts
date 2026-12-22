@@ -5,9 +5,9 @@ import type { FastifyRequest } from "fastify";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../src/app.js";
 import { pool } from "../src/db/pool.js";
-import { register } from "../src/lib/metrics.js";
 import { broadcast } from "../src/lib/sse.js";
 import { authorizeRealtimeScopes } from "../src/modules/realtime/routes.js";
+import { register } from "../src/runtime/metrics.js";
 import {
   asUser,
   buildTestApp,
@@ -308,7 +308,6 @@ describe("multiplexed authorization and wire contract (#892)", () => {
 
   it("wakes directory views from card-changing writes, skipping no-op profile saves (#934)", async () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.ADMIN_ALL]);
-    // Any event attendee may subscribe; no capability is needed.
     const owner = await createUser();
     const role = await createRole([], { eventAccess: true });
     await pool.query(`INSERT INTO user_roles (user_id, role_id) VALUES ($1, $2)`, [owner, role]);

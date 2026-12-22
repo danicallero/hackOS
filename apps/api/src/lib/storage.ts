@@ -9,14 +9,9 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { config } from "../config.js";
-import { ServiceUnavailableError } from "./errors.js";
+import { ServiceUnavailableError } from "../runtime/errors.js";
 
-/**
- * Object storage (H44 sponsor logos). MinIO in dev/prod is S3-compatible;
- * `forcePathStyle` keeps URLs as endpoint/bucket/key rather than the
- * virtual-host form MinIO doesn't do by default. Uploads are multipart POSTs
- * proxied through the API, which then persists the resulting object key.
- */
+/** `forcePathStyle` because MinIO does not serve virtual-host URLs by default (H44). */
 
 const s3 = new S3Client({
   region: config.S3_REGION,
@@ -28,7 +23,6 @@ const s3 = new S3Client({
   },
 });
 
-/** Bounded reachability check for the operational metrics (#539). Throws when it fails. */
 export async function assertStorageReachable(timeoutMs = 2_000): Promise<void> {
   await s3.send(new HeadBucketCommand({ Bucket: config.S3_BUCKET }), {
     abortSignal: AbortSignal.timeout(timeoutMs),
@@ -85,11 +79,9 @@ export async function objectExists(key: string): Promise<boolean> {
 }
 
 /**
- * Upload bytes to storage server-side and return the public URL. Used when the
- * browser can't reach the object store directly (private MinIO behind the app
- * network / a tunnel) — the client POSTs the file to the API, the API stores
- * it here. `publicUrl` still governs where it's *served* from, so set
- * S3_PUBLIC_URL to a browser-reachable host for the object to display.
+ * For clients that cannot reach the object store directly (private MinIO behind
+ * the app network). `publicUrl` governs where it is served from, so S3_PUBLIC_URL
+ * must be browser-reachable.
  */
 export async function putObject(
   key: string,
@@ -174,12 +166,11 @@ export async function deleteSubjectUploadObjects(userId: number): Promise<void> 
   } while (continuationToken);
 }
 
-/** Delete one known private object. Missing objects are already idempotent in S3. */
+/** A missing object is not an error in S3. */
 export async function deleteObject(key: string): Promise<void> {
   await deleteKeys([key]);
 }
 
-/** Public URL an object is served from once uploaded. */
 function publicUrl(key: string): string {
   const base = config.S3_PUBLIC_URL ?? `${config.S3_ENDPOINT}/${config.S3_BUCKET}`;
   return `${base.replace(/\/$/, "")}/${key}`;

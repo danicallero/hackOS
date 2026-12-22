@@ -13,7 +13,7 @@ import {
 } from "../../src/modules/queue/tv-connections.js";
 import { asUser, createUserWithCapabilities, grantAttendeeRole, useTestApp } from "../helpers.js";
 
-/** Public TV connections graph (#934, #935). */
+/** #934, #935 */
 
 let app: App;
 const getApp = useTestApp();
@@ -80,7 +80,6 @@ async function graphRaw(): Promise<{ raw: string; body: TvConnectionsResponse }>
 const names = (g: TvConnectionsResponse) =>
   g.nodes.flatMap((n) => (n.kind === "person" && n.label !== null ? [n.label] : [])).sort();
 
-/** Everybody meets everybody: one section of the graph. */
 async function meetAll(people: number[]) {
   for (const [i, owner] of people.entries())
     for (const user of people.slice(i + 1)) await meet(owner, { user });
@@ -145,7 +144,7 @@ describe("GET /api/tv/connections eligibility", () => {
     await meetAll(core);
     for (let i = 0; i < 3; i++) {
       const quiet = await person({ name: `Quiet${i}` });
-      for (const user of core.slice(0, 4)) await meet(quiet, { user });
+      for (const user of core) await meet(quiet, { user });
     }
     const { body, raw } = await graphRaw();
     expect(body.totals.people).toBe(12);

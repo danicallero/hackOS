@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { truncateAll } from "../helpers.js";
 
-/** #966: 0610 moves queue to second only while organizers still have the seeded order. */
+/** #966 */
 
 const migration = readFileSync(
   new URL("../../db/migrations/0610_live_activity_queue_second.sql", import.meta.url),

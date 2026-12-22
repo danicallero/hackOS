@@ -9,7 +9,7 @@ import { isLanguage, translateMessage } from "./i18n";
 import type { Language } from "./types";
 
 interface ToastOptions {
-  /** Localized action/event heading used when the feedback message cannot fit. */
+  /** Used when the message cannot fit. */
   compactTitle?: string;
   autopilot?: SileoOptions["autopilot"];
   description?: SileoOptions["description"];
@@ -119,8 +119,7 @@ function scheduleTrackedCleanup(id: string, duration: number | null) {
 }
 
 function dedupeKey(method: ToastState, options: SileoOptions): string | undefined {
-  // Repeated plain feedback is one piece of information. Rich/action toasts
-  // stay independent so an Undo or contextual explanation is never hidden.
+  // Rich and action toasts stay independent so an Undo or explanation is never hidden.
   if (
     (options.duration === null && method !== "error") ||
     options.button ||
@@ -207,8 +206,7 @@ let toastSequence = 0;
 
 function nextToastId() {
   toastSequence += 1;
-  // Sileo keys each dismissal timer by id + instanceId. Never reuse the
-  // library's default id: a fresh notification must get its own timeline.
+  // Sileo keys dismissal timers by id + instanceId; reusing the default id would share a timeline.
   return `hackos-toast-${Date.now()}-${toastSequence}`;
 }
 
@@ -492,11 +490,7 @@ function errorDescription(error: unknown, title: string): string | undefined {
   return error instanceof Error && error.message !== title ? error.message : undefined;
 }
 
-/**
- * Give API errors a useful title without losing the server's recovery detail.
- * Keep this at the adapter boundary so feature code can choose a concise,
- * localized context while Sileo handles the expandable description.
- */
+/** Keeps the server's recovery detail under a localized title. */
 export function showErrorToast(error: unknown, title: string, options?: ToastOptions) {
   const description = options?.description ?? errorDescription(error, title);
   if (options?.description !== undefined) {

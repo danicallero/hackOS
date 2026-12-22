@@ -12,7 +12,7 @@ import {
   scheduleDuplicateForm,
 } from "./schedule-form-modal";
 
-// #966: any activity can show its audience a Live Activity, with or without audience roles.
+// #966
 
 vi.mock("@/lib/logistics", () => ({
   logisticsApi: {
@@ -193,7 +193,14 @@ describe("ScheduleFormModal Live Activity audience switch", () => {
       await user.type(title as HTMLTextAreaElement, "Local title");
     });
 
-    await render({ ...base, title: "Server title", location: "Main hall" }, 1);
+    await render(
+      {
+        ...base,
+        title: "Server title",
+        locationI18n: { en: "Main hall", es: "Main hall", gl: "" },
+      },
+      1,
+    );
 
     expect(title?.value).toBe("Local title");
     expect(location?.value).toBe("Main hall");
@@ -448,13 +455,15 @@ describe("ScheduleFormModal sponsorship (H68)", () => {
   it.each([
     ["slotUnclaimed", "slotRelease", { enterpriseId: null, activityId: null }],
     ["Globex", "slotReassign", { enterpriseId: 8, activityId: null }],
-  ])("confirms before taking the slot away (%s)", async (option, confirm, expected) => {
+  ])("names the consequence and saves with the verb when taking the slot away (%s)", async (option, verb, expected) => {
     await render({ ...base, sponsorSlot: true }, 3, [], { id: 7, name: "Acme" });
     await choose("#schedule-slot-company", option);
-    await click(button("save"));
-    expect(onSubmit).not.toHaveBeenCalled();
-    await click(button(confirm));
+    expect(document.body.textContent).toMatch(/slotReleaseConsequence|slotReassignConsequence/);
+    expect(button("save")).toBeUndefined();
+    await click(button(verb));
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
     expect(slotMocks.assignAsStaff).toHaveBeenCalledWith(3, expected);
+    expect(onSubmit).toHaveBeenCalled();
   });
 
   it("asks to save a new slot before assigning it", async () => {

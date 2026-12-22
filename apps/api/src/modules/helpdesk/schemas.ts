@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { optionalPageQuery } from "../../lib/pagination.js";
 
-// H61-H67 help desk request schemas. Free text is trimmed; control
-// characters are refused (descriptions keep line breaks).
+// H61-H67: control characters are refused.
 const CONTROL = /\p{Cc}/u;
 function line(max: number) {
   return z
@@ -29,7 +28,6 @@ export const userParams = z.object({ userId: id });
 export const topicQuery = z.object({
   q: z.string().trim().max(60).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
-  /** Request forms: only topics offered by published helpers who are in the venue now. */
   available: z.enum(["1", "true"]).optional(),
 });
 export const topicBody = z.object({ name: line(60) });
@@ -92,24 +90,8 @@ export const createRequestBody = z
   });
 export type CreateRequestInput = z.infer<typeof createRequestBody>;
 
-/** H64: editing an open request replaces its content with the creation rules. */
-export const editRequestBody = z
-  .object({
-    description: multiline(500),
-    location: line(120),
-    topicIds: z.array(id).max(5),
-    other: z.boolean(),
-    challengeId: id.nullable().optional(),
-    preferSponsor: z.boolean().default(false),
-  })
-  .refine((v) => v.other || v.topicIds.length > 0, {
-    message: "Choose at least one topic or Other",
-    path: ["topicIds"],
-  })
-  .refine((v) => !v.preferSponsor || v.challengeId != null, {
-    message: "Choose a challenge before preferring its sponsor",
-    path: ["challengeId"],
-  });
+/** H64: an edit resends the whole request, so it answers to the same rules. */
+export const editRequestBody = createRequestBody;
 export type EditRequestInput = z.infer<typeof editRequestBody>;
 
 export const claimBody = z.discriminatedUnion("mode", [

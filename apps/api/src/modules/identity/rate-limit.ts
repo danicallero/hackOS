@@ -1,14 +1,7 @@
 import { consumeRateLimit, type RateLimitResult } from "../../lib/rate-limit.js";
 import { valkey } from "../../lib/valkey.js";
 
-/**
- * H3: resend verification is capped at 3/hour AND 60s between attempts,
- * enforced in Valkey (not the DB) so it's cheap and shared across API
- * instances. Two independent gates:
- *  - a 60s cooldown key, acquired atomically (SET ... EX 60 NX)
- *  - an hourly counter (`lib/rate-limit.ts`'s shared primitive), capped at 3
- * Whichever gate is hit first reports how long until the caller may retry.
- */
+/** H3 */
 
 const COOLDOWN_SECONDS = 60;
 const WINDOW_SECONDS = 3600;

@@ -4,7 +4,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { Spinner } from "@/components/common/spinner";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { usePhotoUpload } from "@/components/profile/use-photo-upload";
 import {
@@ -13,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { UserDetail } from "@/lib/types";
@@ -21,11 +21,7 @@ import { fullName } from "./shared";
 
 const AVATAR = "size-14 ring-1 ring-border sm:size-16";
 
-/**
- * The person's account photo in the user-detail header (#934). User staff
- * (`users:write`, H8) open a menu on the photo itself to upload, replace or
- * remove it; everyone else sees the photo only.
- */
+/** #934. Editing needs `users:write` (H8). */
 export function UserPhoto({ user, onChanged }: { user: UserDetail; onChanged: () => unknown }) {
   const { t } = useLocale();
   const canWrite = useCan(CAPABILITIES.USERS_WRITE);

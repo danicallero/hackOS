@@ -1,8 +1,6 @@
 "use client";
 
-// Application form creation (H11): a focused full page rather than a modal.
-// Authors start with the name and availability window; optional policy lives
-// in the application's advanced form settings after creation.
+// H11
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -31,8 +29,6 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
-// Runtime validator is built inside the component with useMemo so its error
-// message can be localized via t("required"). Type is defined separately.
 type CreateValues = {
   name: string;
   open_at: string;
@@ -68,9 +64,7 @@ export default function NewApplicationFormPage() {
 
   async function onCreate(values: CreateValues) {
     try {
-      // POST /api/applications (APPLICATIONS_MANAGE). The creation step asks
-      // only what is needed to begin; optional form policy lives in the
-      // builder's advanced form settings (H11).
+      // H11: optional form policy is set later in the builder.
       const created = await api.post<ApplicationForm>("/api/applications", {
         name: values.name.trim(),
         template: [],

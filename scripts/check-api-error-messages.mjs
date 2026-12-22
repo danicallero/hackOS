@@ -9,7 +9,9 @@ import { join, relative, resolve } from "node:path";
 const repoRoot = resolve(import.meta.dirname, "..");
 const roots = ["apps/web/src", "apps/mobile"].map((path) => resolve(repoRoot, path));
 const exts = new Set([".ts", ".tsx"]);
-const forbidden = /instanceof ApiError\s*\?\s*[\w.]+\.message\b/;
+// The second shape is Better Auth's `{ error: { message } }`, also English server copy.
+const forbidden =
+  /instanceof ApiError\s*\?\s*[\w.]+\.message\b|new Error\(\s*\w+\.error\.message\b|\.message \|\| `HTTP /;
 const skipDirs = new Set(["node_modules", "test", "assets", ".expo", "ios", "android"]);
 const violations = [];
 

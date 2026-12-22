@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pool } from "../src/db/pool.js";
-import { runRsvpRemindersOnce } from "../src/modules/notifications/rsvp-reminders.js";
 import { renderEmailTemplate } from "../src/modules/notifications/templates.js";
+import { runRsvpRemindersOnce } from "../src/modules/reminders/rsvp-reminders.js";
 import { assignRole, createRole, createUser, useTestApp } from "./helpers.js";
 
 const getApp = useTestApp();

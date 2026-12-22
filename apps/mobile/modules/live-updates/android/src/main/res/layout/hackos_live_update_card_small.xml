@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- #966: collapsed custom card (non-promoted path): the header and the
-     hero metric, like the iOS compact presentation. -->
+<!-- #966: non-promoted path. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
   android:layout_width="match_parent"
   android:layout_height="wrap_content"

@@ -18,11 +18,7 @@ import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/**
- * Fallback screen for a direct `/others` link. Normal selections use the
- * custom tab bar's native menu on every platform; this screen still lists
- * the same destinations when a regular-width device lands on the hub route.
- */
+/** Only for a direct `/others` link; normal selections use the tab bar's menu. */
 export function OthersHubScreen() {
   const readable = useParticipantLayout("list");
   useColorScheme();

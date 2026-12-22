@@ -1,17 +1,15 @@
 "use client";
 
-// The planner grid (T7, H55): resources against time, shared by the schedule
-// calendar (H47, H70), sponsor talks (H68) and help desk hours (H62).
+// T7, H55; also the calendar of H47, H70, sponsor talks (H68) and help desk hours (H62).
 
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
+import { Dot } from "@/components/common/status-dot";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const DAY_MINUTES = 24 * 60;
-/** Size, in the axis's units, a collapsed stretch of hours keeps. */
 export const GAP_SIZE = 28;
 
-/** A stretch of the day, in minutes from midnight, drawn at full scale. */
 export interface TimeWindow {
   from: number;
   to: number;
@@ -22,13 +20,11 @@ export interface TimeSpan {
   end: number;
 }
 
-/** Hours with nothing in any resource, folded into one thin band. */
 export interface TimeGap extends TimeWindow {
   offset: number;
 }
 
 export interface TimeAxis {
-  /** Length of the whole axis, in px (vertical) or abstract units (horizontal). */
   size: number;
   windows: TimeWindow[];
   gaps: TimeGap[];
@@ -36,18 +32,13 @@ export interface TimeAxis {
   offset: (minute: number) => number;
   /** The minute under an offset; inside a gap, the gap's start. */
   minuteAt: (offset: number) => number;
-  /** Top and height (vertical) or left and width (horizontal, in %) of a span. */
   place: (start: number, end: number) => React.CSSProperties;
 }
 
 const clockLabel = (minute: number) =>
   `${String(Math.floor(minute / 60) % 24).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
-/**
- * The hours worth drawing: every hour a span touches, with `pad` minutes of air
- * either side, and gaps shorter than `minGap` kept so the grid only folds real
- * empty stretches. With nothing to draw it falls back to `fallback`.
- */
+/** `minGap` keeps short gaps at full scale so the grid only folds real empty stretches. */
 export function timeWindows(
   spans: TimeSpan[],
   {
@@ -73,7 +64,6 @@ export function timeWindows(
   return merged;
 }
 
-/** Maps minutes to positions along `windows`, `hourSize` units an hour. */
 export function timeAxis(
   windows: TimeWindow[],
   hourSize: number,
@@ -136,7 +126,6 @@ export interface TimeGridResource {
 interface Shared {
   resources: TimeGridResource[];
   axis: TimeAxis;
-  /** Where the current time sits, on the resource it belongs to. */
   now?: { resource: string; minute: number; label?: string; iso?: string } | null;
   renderResource: (resource: TimeGridResource, index: number) => React.ReactNode;
   resourceProps?: (
@@ -146,10 +135,7 @@ interface Shared {
   className?: string;
 }
 
-/**
- * Resources across, hours down; empty hours fold into one band (T7). The
- * viewport scrolls on its own and grows to the window's bottom edge.
- */
+/** T7 */
 export function TimeGrid({
   resources,
   axis,
@@ -167,12 +153,11 @@ export function TimeGrid({
 }: Shared & {
   renderHeader?: (resource: TimeGridResource, index: number) => React.ReactNode;
   scrollerRef?: React.RefObject<HTMLDivElement | null>;
-  /** The minute the viewport opens at, applied again whenever `scrollKey` changes. */
+  /** The minute the viewport opens at, applied once per `scrollKey` and never again while it holds. */
   scrollTo?: number;
   scrollKey?: string;
-  /** Rendered inside the viewport, above the grid. */
   above?: React.ReactNode;
-  /** Always reaches the window's bottom edge, not only when the hours need the room. */
+  /** The bottom edge is reached even when the hours alone would not need the room. */
   fill?: boolean;
   gridClassName?: string;
 }) {
@@ -187,15 +172,15 @@ export function TimeGrid({
     Array.from({ length: (window.to - window.from) / 30 }, (_, i) => window.from + i * 30),
   );
 
-  const open = useCallback(
-    (minute: number) => {
-      if (scroller.current) scroller.current.scrollTop = axis.offset(minute);
-    },
-    [scroller, axis],
-  );
+  // An axis is rebuilt on every render; reading it through a ref keeps a refetch from moving a
+  // viewport the person has scrolled.
+  const latest = useRef({ axis, scrollTo });
+  latest.current = { axis, scrollTo };
   useEffect(() => {
-    if (scrollKey !== undefined && scrollTo !== undefined) open(scrollTo);
-  }, [scrollKey, scrollTo, open]);
+    const { axis: current, scrollTo: minute } = latest.current;
+    if (scrollKey !== undefined && minute !== undefined && scroller.current)
+      scroller.current.scrollTop = current.offset(minute);
+  }, [scrollKey, scroller]);
 
   useEffect(() => {
     const element = scroller.current;
@@ -225,7 +210,6 @@ export function TimeGrid({
       {above}
       <div
         data-time-grid-body=""
-        // docs/ui-standard.md T7: from 1280 px the columns share the width; only narrower screens scroll.
         className={cn(
           "grid min-w-(--time-grid-min) [--time-grid-column:10rem] xl:min-w-0 xl:[--time-grid-column:0px]",
           gridClassName,
@@ -327,7 +311,7 @@ export function TimeGrid({
                   style={{ top: axis.offset(now.minute) }}
                 >
                   {resource.key === now.resource && (
-                    <span className="absolute -top-1.5 -left-1 size-2.5 rounded-full bg-destructive" />
+                    <Dot tone="danger" className="absolute -top-1.5 -left-1 size-2.5" />
                   )}
                 </div>
               )}
@@ -339,10 +323,7 @@ export function TimeGrid({
   );
 }
 
-/**
- * The same grid turned on its side: one line per resource, time running
- * across, for resources that are few and long (help desk hours, H62).
- */
+/** H62 */
 export function TimeGridRows({
   resources,
   axis,
@@ -368,7 +349,7 @@ export function TimeGridRows({
         return (
           <section
             key={resource.key}
-            className="grid min-w-0 items-center gap-x-6 gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+            className="grid min-w-0 items-center gap-x-(--page-section-gap) gap-y-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
           >
             <div className="flex items-center justify-between gap-2">{resource.label}</div>
             <div className="min-w-0 space-y-1">
@@ -440,26 +421,21 @@ export function TimeGridRows({
   );
 }
 
-/** Block chrome shared by every vertical grid; a short block gives up its padding. */
 export const timeBlockClass = (height: number) =>
   cn(
     "absolute z-1 flex flex-col items-start justify-start overflow-hidden rounded-control border border-l-[3px] px-2 text-left",
     height < 42 ? "py-0.5" : height < 60 ? "py-1" : "py-2",
   );
 
-/** The line or lines a block of this height has room for under its title. */
 export const timeBlockTitleClass = (height: number) =>
   cn("block min-w-0 truncate font-semibold", height < 60 ? "text-xs leading-4" : "text-sm");
 
-/** A day's heading in a grid of days, dotted when it is today. */
 export function DayHeading({ label, isToday }: { label: string; isToday: boolean }) {
   const { t } = useLocale();
   return (
     <div className="flex h-11 items-center justify-center gap-2 type-label capitalize">
       <span>{label}</span>
-      {isToday && (
-        <span className="size-2 rounded-full bg-primary" role="img" aria-label={t("today")} />
-      )}
+      {isToday && <Dot className="size-2" role="img" aria-label={t("today")} />}
     </div>
   );
 }

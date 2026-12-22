@@ -2,13 +2,13 @@ import { i18nTextSchema } from "@hackos/shared/questions";
 import { z } from "zod";
 import { publicActivitySchema } from "../logistics/schemas.js";
 
-/** Schemas for enterprise (sponsor) management (H43-H45). */
+/** H43-H45 */
 
 export const enterpriseIdParam = z.object({ id: z.coerce.number().int().positive() });
 
 export const visibilityEnum = z.enum(["visible", "hidden"]);
 
-/** H45: public label of a company; `priority` tiers span both kinds. */
+/** H45: `priority` tiers span both kinds. */
 export const enterpriseKindEnum = z.enum(["sponsor", "collaborator"]);
 
 export const publicSponsorsQuery = z.object({ kind: enterpriseKindEnum.optional() });
@@ -28,11 +28,7 @@ export const createEnterpriseBody = z
   })
   .strict();
 
-/**
- * Superset patch. Admins may set every field; owners are limited to their
- * profile (website/logos/description and its translations) — enforced in the route by rejecting
- * the admin-only keys below.
- */
+/** Owner-forbidden keys are rejected in the route. */
 export const updateEnterpriseBody = z
   .object({
     name: z.string().min(1).optional(),
@@ -59,7 +55,7 @@ export const OWNER_EDITABLE_KEYS = [
   "descriptionI18n",
 ] as const;
 
-/** Admin bulk visibility flip from the enterprises list (H45). */
+/** H45 */
 export const bulkVisibilityBody = z
   .object({
     ids: z.array(z.number().int().positive()).min(1),
@@ -69,11 +65,7 @@ export const bulkVisibilityBody = z
 
 export type BulkVisibilityBody = z.infer<typeof bulkVisibilityBody>;
 
-/**
- * H45: manual order of one priority tier, first id shown first. With `priority`
- * the ids are the target tier's final order and any enterprise from another
- * tier is moved into it (drag and drop between tiers).
- */
+/** H45: with `priority`, ids from another tier move into it. */
 export const reorderEnterprisesBody = z
   .object({
     ids: z.array(z.number().int().positive()).min(1).max(200),
@@ -87,7 +79,7 @@ export const reorderEnterprisesBody = z
     message: "ids needs at least two entries without a target priority",
   });
 
-/** M4: affiliate a user with an enterprise. */
+/** H44 */
 export const addMemberBody = z.object({ userId: z.number().int().positive() }).strict();
 
 export const memberParams = z.object({
@@ -95,7 +87,7 @@ export const memberParams = z.object({
   userId: z.coerce.number().int().positive(),
 });
 
-/** DELTA(Hxx): add a user to an enterprise's judge roster (`enterprise_judges`). */
+/** H46 */
 export const addJudgeBody = z.object({ userId: z.number().int().positive() }).strict();
 
 export const judgeParams = z.object({
@@ -123,12 +115,7 @@ export type EnterpriseKind = z.infer<typeof enterpriseKindEnum>;
 export type CreateEnterpriseBody = z.infer<typeof createEnterpriseBody>;
 export type UpdateEnterpriseBody = z.infer<typeof updateEnterpriseBody>;
 
-/**
- * H58: sponsor-only FAQ — an ordered list of admin-authored items, each
- * either a question/answer pair (`kind: 'qa'`) or a free-form text block
- * (`kind: 'text'`), trilingual like challenge text. Saved wholesale, same
- * shape as `challenges.prizes`/`judging_panel_criteria`.
- */
+/** H58 */
 const i18nText = z.object({ en: z.string(), es: z.string(), gl: z.string() });
 
 export const faqItem = z.object({
@@ -145,12 +132,8 @@ export const sponsorFaqBody = z
 
 export type FaqItem = z.infer<typeof faqItem>;
 
-/**
- * #935 sponsor stand tags. NFC UIDs use the badge encoding (docs/mobile.md):
- * separators are dropped and hex is uppercased before the 7-byte check. A QR
- * tag carries no input; the server generates its printable token.
- */
-/** Optional staff label: trimmed, empty clears it, ≤40 characters, no control characters. */
+/** #935: NFC UIDs use the badge encoding (docs/mobile/nfc.md). */
+/** Trimmed; empty clears it. */
 export const standTagLabel = z
   .string()
   .max(80)
@@ -187,10 +170,10 @@ export const standTagParams = z.object({
   tagId: z.coerce.number().int().positive(),
 });
 
-/** #935: staff turn an enterprise's stand scanning on or off. */
+/** #935 */
 export const standScannableBody = z.object({ scannable: z.boolean() }).strict();
 
-/** H44: a company's page for signed-in attendees (mobile company screen). */
+/** H44 */
 export const enterpriseProfileResponse = z.object({
   id: z.number().int(),
   name: z.string(),
@@ -198,7 +181,7 @@ export const enterpriseProfileResponse = z.object({
   logoNegativeUrl: z.string().nullable(),
   website: z.string().nullable(),
   description: z.string().nullable(),
-  /** H44: per-language description (es/gl/en, non-empty only); empty when only `description` is set. */
+  /** H44: empty when only `description` is set. */
   descriptionTranslations: z.record(z.string(), z.string()),
   representatives: z.array(
     z.object({

@@ -13,7 +13,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 vi.mock("@/lib/api", () => ({ api: { delete: remove } }));
 vi.mock("@/lib/api-error-text", () => ({ apiErrorText: () => "Deletion failed" }));
 vi.mock("@/lib/native-projects", () => ({ invalidateProjectReads: invalidate }));
-vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+vi.mock("@/lib/i18n", () => ({
+  useLocale: () => ({
+    t: (key: string, values?: { name?: string }) => (values?.name ? `${key} ${values.name}` : key),
+  }),
+}));
 const member = { userId: 1, name: "Ada", status: "active" as const, photoUrl: null };
 const project = { id: 42, name: "Tidepool", canEdit: true, canWithdraw: false, members: [member] };
 let root: Root;

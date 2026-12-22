@@ -1,14 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   addChallengeJudge,
   assignChallengeToRoom,
@@ -20,31 +14,19 @@ import {
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
-/** Judging (H36, H37, H40): collaborative review, versioning, search, CSV export. */
+/** H36, H37, H40 */
 
+const getApp = useTestApp();
 let app: App;
 let judgeA: number;
 let judgeB: number;
 let exporterId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   judgeA = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
   judgeB = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
   exporterId = await createUserWithCapabilities([CAPABILITIES.JUDGING_EXPORT]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 const CRITERIA = [
@@ -62,6 +44,27 @@ async function setupEntry() {
   return { challengeId, repoId, entryId };
 }
 
+/** Submits a complete review for an entry the SQL assignments put in a room. */
+async function submitReviewFrom(entryState: string) {
+  const { challengeId, entryId } = await setupEntry();
+  const roomId = await createRoom();
+  await assignChallengeToRoom(roomId, challengeId);
+  const { pool } = await import("../../src/db/pool.js");
+  await pool.query(`UPDATE queue_entries SET ${entryState}, assigned_room_id = $2 WHERE id = $1`, [
+    entryId,
+    roomId,
+  ]);
+  const submitted = await app.inject({
+    method: "PATCH",
+    url: `/api/queue/entries/${entryId}/review`,
+    headers: asUser(judgeA),
+    payload: { scores: { innovation: 7, execution: 6 }, submit: true },
+  });
+  expect(submitted.statusCode).toBe(200);
+  const { rows } = await pool.query(`SELECT * FROM queue_entries WHERE id = $1`, [entryId]);
+  return rows[0];
+}
+
 describe("collaborative review (H36)", () => {
   it("saves a draft, versions every change with author + changed_fields + previous/new", async () => {
     const { entryId } = await setupEntry();
@@ -75,7 +78,7 @@ describe("collaborative review (H36)", () => {
     expect(first.statusCode).toBe(200);
     expect(first.json().status).toBe("draft");
 
-    // judge B raises the same score: field-level last-write-wins
+    // H36: field-level last-write-wins.
     await app.inject({
       method: "PUT",
       url: `/api/queue/entries/${entryId}/review/leases`,
@@ -99,7 +102,6 @@ describe("collaborative review (H36)", () => {
     });
     const rows = versions.json();
     expect(rows).toHaveLength(2);
-    // "Innovación pasó de 7 a 9, lo cambió la jueza B"
     expect(rows[1].author_id).toBe(judgeB);
     expect(rows[1].changed_fields).toContain("scores.innovation");
     expect(rows[1].previous["scores.innovation"]).toBe(7);
@@ -150,7 +152,7 @@ describe("collaborative review (H36)", () => {
     });
     expect(review.json().status).toBe("submitted");
 
-    // correction after submit (H36): allowed, versioned, still submitted
+    // H36
     const fix = await app.inject({
       method: "PATCH",
       url: `/api/queue/entries/${entryId}/review`,
@@ -170,58 +172,18 @@ describe("collaborative review (H36)", () => {
   });
 
   it("folds an open presentation timer pause into the total on review submit (#926)", async () => {
-    const { challengeId, entryId } = await setupEntry();
-    const roomId = await createRoom();
-    await assignChallengeToRoom(roomId, challengeId);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE queue_entries
-          SET status = 'presenting', assigned_room_id = $2, presentation_started_at = now(),
-              presentation_paused_at = now() - interval '30 seconds'
-        WHERE id = $1`,
-      [entryId, roomId],
+    const entry = await submitReviewFrom(
+      `status = 'presenting', presentation_started_at = now(),
+       presentation_paused_at = now() - interval '30 seconds'`,
     );
-    const submitted = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { innovation: 7, execution: 6 }, submit: true },
-    });
-    expect(submitted.statusCode).toBe(200);
-    const { rows } = await pool.query(
-      `SELECT status, presentation_paused_at, presentation_paused_seconds FROM queue_entries WHERE id = $1`,
-      [entryId],
-    );
-    expect(rows[0].status).toBe("completed");
-    expect(rows[0].presentation_paused_at).toBeNull();
-    expect(rows[0].presentation_paused_seconds).toBeGreaterThanOrEqual(30);
+    expect(entry.status).toBe("completed");
+    expect(entry.presentation_paused_at).toBeNull();
+    expect(entry.presentation_paused_seconds).toBeGreaterThanOrEqual(30);
   });
 
   it("clears a stale pre-call marker when review submission completes a team", async () => {
-    const { challengeId, entryId } = await setupEntry();
-    const roomId = await createRoom();
-    await assignChallengeToRoom(roomId, challengeId);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE queue_entries
-          SET status = 'in_room', assigned_room_id = $2, precalled_at = now()
-        WHERE id = $1`,
-      [entryId, roomId],
-    );
-
-    const submitted = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { innovation: 7, execution: 6 }, submit: true },
-    });
-    expect(submitted.statusCode).toBe(200);
-
-    const { rows } = await pool.query(
-      `SELECT status, precalled_at FROM queue_entries WHERE id = $1`,
-      [entryId],
-    );
-    expect(rows[0]).toMatchObject({ status: "completed", precalled_at: null });
+    const entry = await submitReviewFrom(`status = 'in_room', precalled_at = now()`);
+    expect(entry).toMatchObject({ status: "completed", precalled_at: null });
   });
 
   it("a no-op save writes no version row", async () => {
@@ -302,10 +264,8 @@ describe("collaborative review (H36)", () => {
       url: "/api/me",
       headers: asUser(assignedJudge),
     });
-    // H8 full-replacement: a roster judge with no visible role of their own
-    // (no role_grant_rules wires enterprise_judges to a role) has no
-    // badge/wallet/scanner display label — isEnterpriseJudge is the fact to
-    // check, not a retired "judge" bucket.
+    // H8: no role_grant_rules wires enterprise_judges to a role, so isEnterpriseJudge is the
+    // fact to check.
     expect(me.json().isEnterpriseJudge).toBe(true);
     expect(me.json().visibleRoleName).toBeNull();
     expect(me.json().capabilities).toEqual([]);
@@ -483,7 +443,7 @@ describe("judging sessions (H36 presence)", () => {
         payload: {},
       });
     await join();
-    await join(); // reconnect: no duplicate open session
+    await join(); // Reconnect.
 
     const sessions = await app.inject({
       method: "GET",
@@ -530,7 +490,7 @@ describe("manual search (H37)", () => {
     const hits = res.json();
     expect(hits).toHaveLength(1);
     expect(hits[0].id).toBe(e1);
-    expect(hits[0].has_review).toBe(true); // UI opens the existing one — never a second evaluation
+    expect(hits[0].has_review).toBe(true); // H37
     expect(hits[0].review_status).toBe("submitted");
 
     const byId = await app.inject({
@@ -737,7 +697,7 @@ describe("CSV export (H40)", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("text/csv");
     expect(res.body).toContain("repo_name,status");
-    expect(res.body).toContain('"Comma, ""Quote"" Team"'); // proper CSV escaping
+    expect(res.body).toContain('"Comma, ""Quote"" Team"');
   });
 
   it("blocks an exporter from extracting another challenge's CSV", async () => {

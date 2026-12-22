@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-/** External Google calls only; database and cryptographic signing stay real (H28). */
+/** H28: only Google's HTTP is faked. */
 export const googleProviderFetch = vi.fn(async (url: string, _init?: RequestInit) => {
   if (url === "https://oauth2.googleapis.com/token")
     return new Response(JSON.stringify({ access_token: "test-token", expires_in: 3600 }), {

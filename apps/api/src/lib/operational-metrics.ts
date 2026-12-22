@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { pool } from "../db/pool.js";
-import { refreshServiceMemory } from "./container-memory.js";
 import {
   containerMemoryCurrentBytes,
   containerMemoryLimitBytes,
@@ -22,7 +21,8 @@ import {
   valkeyKeyspaceMissesTotal,
   valkeyMaxmemoryBytes,
   valkeyUsedMemoryBytes,
-} from "./metrics.js";
+} from "../runtime/metrics.js";
+import { refreshServiceMemory } from "./container-memory.js";
 import { getQueue, registeredQueueNames } from "./queues.js";
 import { assertStorageReachable } from "./storage.js";
 import { valkey } from "./valkey.js";

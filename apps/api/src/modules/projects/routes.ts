@@ -8,11 +8,11 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ForbiddenError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { idListQuery, optionalPageQuery } from "../../lib/pagination.js";
 import { keyByUser, rateLimitGuard } from "../../lib/rate-limit.js";
 import type { RouteAccessPolicy } from "../../lib/route-policy.js";
+import { ForbiddenError } from "../../runtime/errors.js";
 import { optionalReviewScope } from "../queue/reviews.js";
 import {
   repositoryScopeFor,
@@ -59,12 +59,7 @@ import {
   updateRepo,
 } from "./service.js";
 
-/**
- * Projects routes: native intake (H16-H17), the PROJECTS_READ views the
- * queue workstream consumes, hot edits (H21), and the native lifecycle —
- * org-side creation/metadata edits (H18) plus policy-gated participant
- * self-creation (H19) and the participant self-view (H20).
- */
+/** H16-H21 */
 const access = (routeAccessPolicy: RouteAccessPolicy) => ({ config: { routeAccessPolicy } });
 const repoParam = { source: "params", field: "id" } as const;
 
@@ -112,9 +107,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (q) => ({ items: await listPublicChallenges(q.userId) }),
   );
 
-  // Public sponsors live in the sponsors module now: GET /api/public/sponsors
-  // reveals enterprises by their OWN visibility window (H45), no longer derived
-  // from published challenges.
+  // H45: public sponsors are served by the sponsors module.
 
   r.delete(
     "/api/me/projects/:repoId/challenges/:challengeId",
@@ -132,10 +125,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       removeMyProjectChallenge(q.userId as number, q.params.repoId, q.params.challengeId),
   );
 
-  // ── PROJECTS_READ views ───────────────────────────────────────────────────
-
-  // H8/H44/H46: full-access sees all repos; judges/sponsors see only the
-  // projects of participants in THEIR challenges (empty list if they have none).
+  // H8/H44/H46: judges and sponsors only see projects in their challenges.
   r.get(
     "/api/repos",
     {
@@ -223,7 +213,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     }),
   );
 
-  // ── H18: native creation + metadata edits ────────────────────────────────
+  // H18
 
   r.post(
     "/api/repos",
@@ -256,7 +246,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (req) => updateRepo(req.userId as number, req.params.id, req.body),
   );
 
-  // H21: hot-edit team membership and queue membership for a repo.
+  // H21
   r.post(
     "/api/repos/:repoId/members",
     {
@@ -333,8 +323,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
       removeRepoChallenge(req.userId as number, req.params.repoId, req.params.challengeId),
   );
 
-  // H21 "apuntar/dar de baja TODOS los proyectos": bulk enrollment, admin-only
-  // (an operational tool, distinct from a sponsor's per-challenge content edit).
+  // H21: admin-only operational tool, unlike a sponsor's per-challenge edit.
   r.post(
     "/api/challenges/:challengeId/repos/bulk-add",
     {
@@ -365,7 +354,7 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (req) => bulkRemoveRepoChallenge(req.userId as number, req.params.challengeId),
   );
 
-  // ── H19-H20: participant self-view + policy-gated self-creation ──────────
+  // H19-H20
 
   r.get(
     "/api/me/projects",
@@ -399,12 +388,8 @@ export function registerProjectRoutes(app: FastifyInstance): void {
     async (req) => createMyProject(req.userId as number, req.body),
   );
 
-  // ── H19/H20: policy-gated participant self-service (edit, invites, leave,
-  // delete) — product decision superseding H20's literal read-only text
-  // while the event's H19 policy is on; recorded in docs/projects.md.
-  // Edits require active membership and the editing window (nativeEditable,
-  // skipped for reopened projects). "Admitted participant" eligibility
-  // (hasEventAccess) is checked only on create, invite and invite accept.
+  // H19/H20: supersedes H20's literal read-only text while the H19 policy is on (docs/projects.md).
+  // "Admitted participant" is checked only on create, invite and invite accept.
 
   r.patch(
     "/api/me/projects/:id",

@@ -3,22 +3,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
-import { FieldError } from "@/components/common/form-rows";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Spinner } from "@/components/common/spinner";
 import { type FieldValue, TemplateFieldControl } from "@/components/common/template-field-control";
 import { type UserOption, UserPicker, userOptionLabel } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import { validateFieldOnBlur } from "@/lib/application-validation";
+import { textForDisplay } from "@/lib/challenges";
 import { pickText, useLocale } from "@/lib/i18n";
 import {
   invalidateProjectReads,
@@ -60,10 +61,7 @@ export function CreateProjectPanel({
     (signal) => api.get<Challenge[]>("/api/projects/estimates", { signal }),
     { enabled: open },
   );
-  const challengeTitle = (challenge: Challenge) =>
-    typeof challenge.title === "string"
-      ? challenge.title
-      : challenge.title[language] || challenge.title.en;
+  const challengeTitle = (challenge: Challenge) => textForDisplay(challenge.title, language);
   const memberIds = members.map((member) => member.id);
   const existing = useServerResource(
     ["projects", "management", "members", memberIds.join(",")],
@@ -180,10 +178,10 @@ export function CreateProjectPanel({
       <form
         id="staff-create-project"
         onSubmit={create}
-        className="grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
+        className="grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
         noValidate
       >
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           <div className="space-y-2">
             <Label htmlFor="staff-project-name">{t("projectNameLabel")}</Label>
             <Input
@@ -211,7 +209,7 @@ export function CreateProjectPanel({
           {groupApplicationFields(fields, definition.data?.sections ?? []).map((group, index) => (
             <section
               key={group.section?.key ?? index}
-              className="space-y-5 border-t border-border/60 pt-6"
+              className="space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap)"
             >
               {group.section && (
                 <h2 className="type-section-title text-balance">
@@ -249,7 +247,7 @@ export function CreateProjectPanel({
             (field) => field.kind === "file" || field.kind === "images",
           ) && <p className="text-sm text-muted-foreground">{t("projectFilesAfterCreation")}</p>}
         </div>
-        <div className="min-w-0 space-y-8">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           <section className="space-y-3">
             <Label htmlFor="staff-project-member">{t("surfaceTeam")}</Label>
             <ul className="divide-y divide-border/60">
@@ -335,7 +333,7 @@ export function CreateProjectPanel({
               .filter((challenge) => challenge.mandatory)
               .map((challenge) => (
                 <p key={challenge.challengeId} className="text-sm text-muted-foreground">
-                  {challengeTitle(challenge)} · {t("required")}
+                  {challengeTitle(challenge)}, {t("required")}
                 </p>
               ))}
           </div>

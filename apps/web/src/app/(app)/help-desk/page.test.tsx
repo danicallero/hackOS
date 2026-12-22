@@ -36,7 +36,7 @@ vi.mock("@/hooks/use-own-helper-profile", () => ({
     reload: env.reload,
   }),
 }));
-vi.mock("@/components/common/section-navigation", () => ({
+vi.mock("@/app/(app)/help-desk/section-header", () => ({
   HelpDeskSectionHeader: ({ actions }: { actions?: React.ReactNode }) => (
     <>
       <h1>Help desk</h1>
@@ -44,7 +44,7 @@ vi.mock("@/components/common/section-navigation", () => ({
     </>
   ),
 }));
-vi.mock("./shared", () => ({
+vi.mock("@/components/help-desk/shared", () => ({
   HelpdeskError: ({ retry }: { retry: () => void }) => (
     <button type="button" onClick={retry}>
       Retry profile

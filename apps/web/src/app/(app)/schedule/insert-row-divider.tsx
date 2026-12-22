@@ -5,10 +5,7 @@ import { PlainButton } from "@/components/common/plain-button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-/**
- * The hairline between two rows, which reveals a "+" on hover or focus and
- * opens a draft row exactly there (H59, H72).
- */
+/** H59, H72 */
 export function InsertRowDivider({
   colSpan,
   label,

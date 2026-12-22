@@ -1,7 +1,7 @@
 "use client";
 
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLocale } from "@/lib/i18n";
 import type { RsvpSummary } from "@/lib/rsvp";

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { resolveAuditActor } from "../src/lib/audit-actor.js";
-import { runWithRequestContext } from "../src/lib/request-context.js";
+import { runWithRequestContext } from "../src/runtime/request-context.js";
 
 const entry = { actorId: 42, entityType: "user", entityId: 42, action: "updated" };
 // H53: a subject id is never stronger evidence than the authenticated operator.

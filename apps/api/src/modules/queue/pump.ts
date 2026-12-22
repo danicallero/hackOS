@@ -1,10 +1,9 @@
 import type { PoolClient } from "pg";
-import { config } from "../../config.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { queueFixtureMarker } from "./broadcast.js";
 import { queueGroupFixtureMarkers } from "./fixture-scope.js";
 import { findBusyMemberRepoIds } from "./guard.js";
@@ -12,28 +11,14 @@ import { prepareTeamPreCalls } from "./notify.js";
 import { callNextForRoom } from "./service.js";
 
 /**
- * Queue pump (plan/07 §5.1). For every non-paused room, top up `called`
- * entries up to room_queue_state.max_in_waiting_area from the shared
- * challenge queue, honoring position/priority and the H30 member-busy
- * guard (all inside callNextForRoom). Challenges whose sponsor opted out of
- * the live queue never block anything here because they were never `enqueue`d
- * in the first place (queue_entries only exist for challenges an admin
- * explicitly enqueued).
- *
- * H29/H35 (#544): automatic work is derived from the active room state and
- * judging schedule. Manual queue actions remain available outside the window.
+ * plan/07 §5.1, H29, H35, H38. Automatic calls only run inside the judging schedule;
+ * manual actions remain available outside it.
  */
 const QUEUE_PUMP_QUEUE_NAME = "queue-pump";
 
 /**
- * Top up a SINGLE room's `called` buffer to `max_in_waiting_area` from its
- * shared challenge queue — the same fill loop as pumpTick, scoped to one room
- * so a freed slot refills instantly instead of waiting for the 5s tick
- * (H29/H30/H35, plan/07 §5.1). Only non-paused rooms auto-fill (mirrors the
- * pump's room filter); an H35-paused room is a no-op.
- *
- * MUST run AFTER any surrounding transaction has committed: callNextForRoom
- * opens its own withTransaction, so never call this inside an open one.
+ * H29, H30, H35. MUST run after any surrounding transaction commits, because
+ * callNextForRoom opens its own.
  */
 export async function topUpRoom(roomId: number): Promise<void> {
   const { rows } = await pool.query(
@@ -47,24 +32,19 @@ export async function topUpRoom(roomId: number): Promise<void> {
         AND (qs.schedule_end_at IS NULL OR qs.schedule_end_at > now())`,
     [roomId],
   );
-  if (rows.length === 0) return; // inactive, paused, unknown, or outside judging window
+  if (rows.length === 0) return;
   await fillRoom(roomId);
 }
 
-/** Drain a room's slack; the caller has already checked the room is active. */
+/** The caller has already checked the room is active. */
 async function fillRoom(roomId: number): Promise<void> {
-  // callNextForRoom is the atomic, race-safe unit — looping here just drains
-  // the room's slack until full or nobody eligible.
   for (let i = 0; i < 50; i++) {
     let entry: Awaited<ReturnType<typeof callNextForRoom>>;
     try {
       entry = await callNextForRoom(null, roomId, { force: false, automatic: true });
     } catch (err) {
-      if (err instanceof ConflictError) break; // full or paused mid-loop
-      // A fire-and-forget refill can start just before its room is removed.
-      // That is normal lifecycle cleanup, not an operator-visible failure; in
-      // particular, it must not leave a rejected task behind during test
-      // fixture teardown.
+      if (err instanceof ConflictError) break;
+      // The room can be deleted while a detached refill is starting; nothing is left to fill.
       if (err instanceof NotFoundError) return;
       throw err;
     }
@@ -72,43 +52,30 @@ async function fillRoom(roomId: number): Promise<void> {
   }
 }
 
-/**
- * Top up a room right after a slot-freeing transition commits (H29/H35). Any
- * error is swallowed and logged so it can never fail the user's original
- * action; the periodic pump remains the backstop.
- *
- * In production this is fire-and-forget — the caller's `await` resolves
- * immediately and the fill runs in the background, so the HTTP request never
- * waits on it. Under test we await the fill so integration assertions observe
- * the settled queue deterministically (no dangling cross-test work).
- */
-export async function scheduleTopUp(roomId: number): Promise<void> {
-  const done = topUpRoom(roomId).catch((err) => {
-    console.error(`[queue] topUpRoom(${roomId}) failed`, err);
-  });
-  if (config.isTest) await done;
+/** H29, H35: detached from the response; the periodic pump is the backstop. */
+export function scheduleTopUp(roomId: number): Promise<void> {
+  return afterCommit(`topUpRoom(${roomId})`, () => topUpRoom(roomId));
 }
 
 export async function pumpTick(): Promise<void> {
-  // Multi-edition: a closed current edition has nothing left to call.
+  // Multi-edition: a closed edition has nothing to call.
   if (await isScopedEditionClosed(pool)) return;
-  // Only rooms that can actually take a call this tick: not paused, inside the
-  // judging window, below their waiting-area cap and with a waiting team in the
-  // queue they serve. Full or idle rooms used to cost a `callNextForRoom`
-  // transaction each, every tick, just to learn there was nothing to do. The
-  // check is a lock-free hint; `callNextForRoom` re-verifies under lock.
+  // A lock-free hint that skips full or idle rooms; `callNextForRoom` re-verifies under
+  // lock.
   const { rows: rooms } = await pool.query(
     `SELECT rqs.room_id AS id
        FROM room_queue_state rqs
        JOIN rooms r ON r.id = rqs.room_id
        JOIN queue_settings qs ON qs.id = 1
+       LEFT JOIN room_queue_groups rqg ON rqg.room_id = rqs.room_id
+       LEFT JOIN queue_groups qg ON qg.id = rqg.queue_group_id
       WHERE rqs.is_paused = false
         AND r.event_key = current_edition()
         AND (qs.schedule_start_at IS NULL OR qs.schedule_start_at <= now())
         AND (qs.schedule_end_at IS NULL OR qs.schedule_end_at > now())
         AND (SELECT count(*) FROM queue_entries called
               WHERE called.assigned_room_id = rqs.room_id AND called.status = 'called'
-            ) < rqs.max_in_waiting_area
+            ) < COALESCE(qg.max_in_waiting_area, rqs.max_in_waiting_area)
         AND EXISTS (
           SELECT 1
             FROM room_queue_groups rqg
@@ -136,7 +103,6 @@ type PreCallClaim = {
   eta_minutes: number;
 };
 
-/** Minutes-ahead threshold, or null while the judging window is closed. */
 async function openWindowPreCallThreshold(client: PoolClient): Promise<number | null> {
   const { rows } = await client.query(
     `SELECT pre_call_notification_eta_minutes,
@@ -151,9 +117,8 @@ async function openWindowPreCallThreshold(client: PoolClient): Promise<number | 
   return Number(settings.pre_call_notification_eta_minutes ?? 10);
 }
 
-// Lock every currently serving room state before checking the gate so
-// pauseRoom cannot commit between this read and the claim. The group lock
-// already keeps setQueueGroupRooms from changing the serving set.
+// Lock serving room states before the gate check so pauseRoom cannot commit between it
+// and the claim.
 async function lockServingRoomsAnyRunning(
   client: PoolClient,
   queueGroupId: number,
@@ -171,20 +136,9 @@ async function lockServingRoomsAnyRunning(
 }
 
 /**
- * H38: claim every due logical team's pre-call cycle in ONE queue group, in a
- * single lock-holding transaction (previously one transaction per team).
- *
- * The group row serializes all pump workers for a merged queue, so two
- * overlapping ticks cannot both claim: the loser waits, then finds the teams
- * already warned. Under that lock the room states and every entry are locked
- * once in id order, the fixture marker is re-verified, and the due set (rank
- * x minutes-per-slot <= threshold, not yet warned) is recomputed. H30
- * eligibility/occupancy is then checked for all due repos with the locks
- * taken in a global order, and one set-based UPDATE claims every waiting
- * sibling of the survivors, returning only each team's canonical row (the
- * only row allowed to drive the notification). Notifications go through one
- * `notifyMany`; the member SSE push runs after commit so a slow Valkey never
- * holds the group/entry locks.
+ * H38: one transaction per queue group. The group row serializes pump workers, so of two
+ * overlapping ticks the loser finds the teams already warned. The SSE push runs after
+ * commit so a slow Valkey never holds locks.
  */
 async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim[]> {
   let publish: (() => Promise<void>) | null = null;
@@ -198,16 +152,13 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
     const threshold = await openWindowPreCallThreshold(client);
     if (threshold === null) return [];
 
-    // Resolve the complete graph after the group lock. A mixed or markerless
-    // graph must never fall back to the real notification path.
+    // Resolved after the group lock; a mixed or markerless graph fails closed.
     const groupMarker = await queueFixtureMarker(client, "queueGroup", queueGroupId);
     if (groupMarker === null) return [];
 
     if (!(await lockServingRoomsAnyRunning(client, queueGroupId))) return [];
 
-    // Lock every entry in the group (id order, matching queue ordering and
-    // call_next) so a concurrent call/requeue cannot change the line between
-    // the due computation and the claim.
+    // Id order, matching queue ordering and call_next.
     await client.query(
       `SELECT qe.id
          FROM queue_group_challenges qgc
@@ -218,14 +169,10 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
       [queueGroupId],
     );
 
-    // An entry can be inserted while the first marker inspection runs.
-    // Re-resolve after taking the entry locks so a newly mixed graph fails
-    // closed before any state or notification is produced.
+    // An entry inserted during the first inspection could have mixed the graph.
     if ((await queueFixtureMarker(client, "queueGroup", queueGroupId)) !== groupMarker) return [];
 
-    // Canonical line item per team, true rank (warned teams keep their slot)
-    // and ETA, all computed once under lock. Pace is a property of the shared
-    // queue (#997: queue_group_pace) read through the locked client.
+    // #997: pace is a property of the shared queue (queue_group_pace).
     const { rows: due } = await client.query<DueTeam>(
       `WITH group_waiting AS (
          SELECT qe.id, qe.repo_id, qe.position, qe.precalled_at,
@@ -269,8 +216,7 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
     );
     if (due.length === 0) return [];
 
-    // H30/H38: ineligible projects are skipped, and a team already busy
-    // elsewhere is not warned as if it were approaching this queue.
+    // H30, H38: ineligible or busy-elsewhere teams are not warned.
     const dueRepoIds = due.map((team) => Number(team.repo_id));
     const { rows: ineligibleRows } = await client.query<{ repo_id: number }>(
       `SELECT repo_id FROM project_eligibility WHERE repo_id = ANY($1::int[]) AND eligible = false`,
@@ -285,9 +231,7 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
     if (claimRepoIds.length === 0) return [];
     const etaByRepo = new Map(due.map((team) => [Number(team.repo_id), Number(team.eta_minutes)]));
 
-    // Claim every still-waiting sibling of each surviving team, returning only
-    // its best row. The status + NULL predicates keep this atomic against any
-    // transition that raced the scan.
+    // The status and NULL predicates keep the claim atomic against a racing transition.
     const { rows: claimedRows } = await client.query<{
       id: number;
       challenge_id: number;
@@ -344,13 +288,8 @@ async function claimPreCallsForGroup(queueGroupId: number): Promise<PreCallClaim
 }
 
 /**
- * H38 pre-aviso: notify once per call cycle when ETA <= queue_settings.pre_call_notification_eta_minutes.
- *
- * Discovery is a lock-free, set-based pre-filter per queue group: it ranks the
- * group's waiting teams like `claimPreCallsForGroup` and only groups with at
- * least one team inside the threshold and not yet warned pay for the locking
- * claim transaction. That transaction is one per group (not per team), and it
- * re-verifies everything under lock, so a stale snapshot is harmless.
+ * H38: once per call cycle. A lock-free pre-filter, so only groups with a due team pay
+ * for the locking claim, which re-verifies everything.
  */
 async function emitPreCallWarnings(): Promise<void> {
   const settings = (
@@ -364,8 +303,6 @@ async function emitPreCallWarnings(): Promise<void> {
   if (!settings?.window_open) return;
   const threshold = Number(settings.pre_call_notification_eta_minutes ?? 10);
 
-  // Groups with at least one team that has not been warned this cycle and a
-  // serving room that is not paused.
   const { rows: groups } = await pool.query<{ queue_group_id: number }>(
     `SELECT DISTINCT qgc.queue_group_id
        FROM queue_group_challenges qgc
@@ -390,12 +327,9 @@ async function emitPreCallWarnings(): Promise<void> {
     console.error("[queue] unable to resolve pre-call group markers", err);
     return;
   }
-  // A mixed or markerless graph never reaches the real notification path.
   const scoped = groupIds.filter((id) => markers.get(id) != null);
   if (scoped.length === 0) return;
 
-  // One set-based pass ranks every group like `claimPreCallsForGroup`; only
-  // groups with a team inside the threshold pay for the locking claim.
   const { rows: dueGroups } = await pool.query<{ queue_group_id: number }>(
     `WITH g AS (
        SELECT * FROM unnest($1::int[], $2::boolean[]) AS t(id, marker)
@@ -451,7 +385,7 @@ registerWorker(QUEUE_PUMP_QUEUE_NAME, async () => {
   await pumpTick();
 });
 
-/** Schedules the repeatable BullMQ job. Skipped in tests — pumpTick() is called/asserted directly there. */
+/** Not scheduled in tests, which call pumpTick() directly. */
 export async function scheduleQueuePump(intervalMs = 5000): Promise<void> {
   await getQueue(QUEUE_PUMP_QUEUE_NAME).add(
     "tick",

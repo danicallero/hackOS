@@ -18,7 +18,6 @@ function hsl(hue: number, saturation: number, lightness: number) {
   return `${channel(0)}, ${channel(8)}, ${channel(4)}`;
 }
 
-/** A colour mesh derived from the project's name, so a project without a photo still has a face. */
 function meshOf(seed: string) {
   const base = hash(seed) % 360;
   const [a, b, c] = [base, (base + 50) % 360, (base + 140) % 360].map((hue) => hsl(hue, 0.7, 0.55));
@@ -29,7 +28,6 @@ function meshOf(seed: string) {
   ].join(", ");
 }
 
-/** The face of a project: its photo over a name-seeded mesh and initial, so it is never a blank square. */
 export function ProjectCover({
   name,
   seed = name,

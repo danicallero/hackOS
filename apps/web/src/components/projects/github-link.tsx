@@ -25,14 +25,12 @@ interface Candidate {
   isPrivate: boolean;
 }
 
-/** Links a project to one GitHub repository (private included) through the GitHub App. */
 export function GithubLink({
   projectId,
   variant,
   locked = false,
 }: {
   projectId: number;
-  /** `aside` matches the project page's side facts; `plain` is the open editor section. */
   variant?: "plain" | "aside";
   /** A submitted project keeps its repository until it is withdrawn or returned. */
   locked?: boolean;

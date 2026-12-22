@@ -34,7 +34,7 @@ vi.mock("@/lib/session", () => ({
   }),
 }));
 vi.mock("@/hooks/use-editions", () => ({ useViewedEditionKey: () => null }));
-vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
+vi.mock("@/lib/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/api", () => ({
   ApiError: class ApiError extends Error {},
@@ -95,7 +95,6 @@ beforeEach(() => {
     return { challenges: rows };
   }) as typeof api.get);
   container = document.createElement("div");
-  // The desktop table, not the phone list.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   document.body.append(container);
   root = createRoot(container);

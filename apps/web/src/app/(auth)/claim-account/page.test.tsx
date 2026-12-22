@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ClaimAccountPage from "./page";
 
-// H9/H10: an invitee may add the invitation to an existing account instead of creating one.
+// H9/H10
 const state = vi.hoisted(() => ({
   MockApiError: class MockApiError extends Error {
     code = "FORBIDDEN";

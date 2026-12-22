@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import type { PublicSponsor } from "@/components/public/public-types";
+import { useInkLogo } from "@/lib/ink-logo";
 import { cn } from "@/lib/utils";
+import { TV_OUTLINE, TV_TONE } from "./tv-blocks";
 
-/** Sponsor files are commonly exported with a small transparent vertical pad. */
 const SQUARE_ASPECT_TOLERANCE = 0.12;
 
 function isSquareMark(width: number, height: number) {
@@ -13,10 +14,8 @@ function isSquareMark(width: number, height: number) {
 }
 
 /**
- * A sponsor's mark on a venue screen, with the one thing an unattended kiosk
- * needs that an admin page doesn't: if the logo fails to load — a dead URL, a
- * venue with no uplink, a sponsor who changed their CDN — the screen shows the
- * name instead of a broken-image icon on the wall for the rest of the event.
+ * A logo that fails to load (dead URL, no venue uplink) shows the sponsor's name, not a
+ * broken-image icon.
  */
 export function SponsorMark({
   sponsor,
@@ -48,5 +47,44 @@ export function SponsorMark({
         setIsSquare(isSquareMark(naturalWidth, naturalHeight));
       }}
     />
+  );
+}
+
+/** One colour on ink; artwork that cannot be converted goes in greys on a cream plate. */
+export function SponsorInkMark({ sponsor }: { sponsor: PublicSponsor }) {
+  const ink = useInkLogo([sponsor.logoNegativeUrl, sponsor.logoUrl]);
+  if (ink === undefined) return null;
+  const plate = !ink && Boolean(sponsor.logoUrl);
+  return (
+    <span
+      className={cn(
+        "flex size-full items-center justify-center",
+        plate && [TV_TONE.cream, "p-[0.3em]"],
+      )}
+    >
+      <SponsorMark
+        sponsor={{ ...sponsor, logoUrl: ink?.src ?? sponsor.logoUrl, logoNegativeUrl: null }}
+        className={cn("max-h-full max-w-full object-contain", plate && "grayscale")}
+      />
+    </span>
+  );
+}
+
+/** The plate is cream in both themes, so it takes the plain logo and turns to ink for a white one. */
+export function SponsorPlate({ sponsor }: { sponsor: PublicSponsor }) {
+  const light = useInkLogo([sponsor.logoUrl])?.light;
+  return (
+    <div
+      className={cn(
+        light ? TV_TONE.ink : TV_TONE.cream,
+        TV_OUTLINE,
+        "flex size-full items-center justify-center overflow-hidden p-[2em]",
+      )}
+    >
+      <SponsorMark
+        sponsor={{ ...sponsor, logoNegativeUrl: null }}
+        className="max-h-full max-w-full object-contain"
+      />
+    </div>
   );
 }

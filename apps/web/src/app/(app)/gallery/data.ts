@@ -31,13 +31,13 @@ export async function galleryContext() {
       credentials: "include" as const,
       headers: {
         cookie: jar.toString(),
-        // The viewed edition (docs/multi-edition-plan.md), mirrored by the client store.
+        // Edition viewed (docs/multi-edition-plan.md), mirrored from the client store.
         ...(edition ? { [EDITION_HEADER]: edition } : {}),
       },
     },
   };
 }
-/** H17/H60: every render and metadata read re-evaluates the API audience/reveal policy. */
+/** H17, H60: the API re-evaluates audience and reveal policy on every read. */
 export async function galleryProject(id: string) {
   const context = await galleryContext();
   const project = await api.get<NativeProject>(

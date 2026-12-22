@@ -1,8 +1,4 @@
-/**
- * Name of the application form's highest-position granted role (H8), derived
- * from `application_grants_roles` so it cannot drift from what the form
- * actually grants. `applicationRef` is the SQL alias/table of the application row.
- */
+/** H8: derived from `application_grants_roles` so it cannot drift from what the form grants. */
 export function grantedRoleNameSql(applicationRef: string, as: string): string {
   return `(SELECT r.name
           FROM application_grants_roles agr

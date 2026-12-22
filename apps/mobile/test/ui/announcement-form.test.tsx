@@ -40,7 +40,12 @@ jest.mock("@/lib/announcements-admin", () => ({
   ANNOUNCEMENT_SCREEN_PLACEMENTS: ["none"],
   fetchAnnouncementTargetingOptions: jest.fn().mockResolvedValue({ roles: [] }),
   fetchFoodIntolerances: jest.fn().mockResolvedValue([]),
-  fetchTranslateAvailability: jest.fn().mockResolvedValue(false),
+}));
+jest.mock("@/components/translation-review-sheet", () => ({ TranslationReviewSheet: () => null }));
+jest.mock("@/lib/api", () => ({ apiFetch: jest.fn() }));
+jest.mock("@/lib/translations", () => ({
+  ...jest.requireActual("@/lib/translations"),
+  fetchTranslationAvailability: jest.fn().mockResolvedValue(false),
 }));
 
 import { AnnouncementFormModal } from "@/components/announcement-form-modal";

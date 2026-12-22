@@ -1,9 +1,5 @@
 "use client";
 
-// A row of score buttons, plus a clear button — the judging panel's 0-10
-// scale UI (question-field.tsx), extracted so other scorers can reuse the
-// same interaction without pulling in judging's own dependency chain.
-
 import { ActionGroup } from "@/components/common/action-group";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
@@ -58,9 +54,8 @@ export function ScaleButtons({
         variant="ghost"
         disabled={disabled || value === null}
         onClick={(event) => {
-          // Keep the composer focus on a permanent score control before
-          // disabling Clear. Its DOM node remains stable for outside-event
-          // detection in a dialog's detached composer.
+          // Focus moves to a score before Clear disables: its stable DOM node keeps outside-event
+          // detection working in a dialog's detached composer.
           const selected = event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
             'button[aria-pressed="true"]',
           );

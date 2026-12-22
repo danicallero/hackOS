@@ -81,7 +81,7 @@ export function targetingModeOf(values: AnnouncementInput): TargetingMode {
 
 export type AnnouncementDestinationProblem = "destination" | "channel" | "audience";
 
-/** H50: blocks saving. The API reads an empty role or person selection as everyone. */
+/** H50: the API reads an empty role or person selection as everyone, so it blocks saving. */
 export function announcementDestinationProblem(
   values: AnnouncementInput,
   mode: TargetingMode,

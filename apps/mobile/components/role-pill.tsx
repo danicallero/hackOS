@@ -9,10 +9,10 @@ import { radius, type } from "@/theme/tokens";
 const ROLE_PILL_SYMBOL = 15;
 const ROLE_PILL_GAP = 6;
 const ROLE_PILL_PADDING = 16;
-/** Average advance of a semibold subhead character, rounded up, as a share of the font size. */
+/** Average semibold subhead character advance, as a share of the font size. */
 const CHARACTER_WIDTH = 0.56;
 
-/** The capsule's width before it is laid out, for what has to keep clear of it from frame one. */
+/** Estimate before layout, for what has to keep clear from the first frame. */
 export function rolePillWidth(label: string, fontScale: number) {
   const fontSize = type.subhead.fontSize * Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
   return (
@@ -23,11 +23,7 @@ export function rolePillWidth(label: string, fontScale: number) {
   );
 }
 
-/**
- * A person's role as a liquid-glass capsule: the role's symbol and its name. Shared by the profile
- * and the wallet stage; `warning` tints it for a person without event access. With `onPress` the
- * same capsule is a button: Account's ticket opens from the shape its role takes on the stage (H28).
- */
+/** H28: with `onPress` it is Account's ticket button, in the shape the role takes on the stage. */
 export function RolePill({
   accessibilityLabel,
   colorScheme = "auto",

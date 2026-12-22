@@ -15,13 +15,7 @@ import { HelpGlassInk } from "./surface";
 
 const PAGE = 50;
 
-/**
- * H61/H64: the shared category catalog in the same searchable sheet as the
- * project challenge picker. Tapping a row toggles it in the draft the form
- * that opened the sheet is holding; a name that is not in the catalog yet
- * can be added (it becomes a real topic everyone can pick). A request with
- * no topic chosen is unspecified.
- */
+/** H61/H64. A name not in the catalog becomes a real topic everyone can pick. */
 export function HelpTopicPickerScreen() {
   return (
     <HelpGlassInk>

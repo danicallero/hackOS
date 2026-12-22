@@ -4,16 +4,17 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
+import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
+import { RangePager } from "@/components/common/range-pager";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -26,10 +27,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
+import type { SortKey } from "@/lib/data-table";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -60,7 +63,7 @@ export default function ProjectsPage() {
   const { t, language } = useLocale();
   const { can, canAny, me } = useSessionContext();
   const canEdit = can(CAPABILITIES.PROJECTS_EDIT);
-  // Same audience as the reviews API: queue admins and sponsor representatives (H46).
+  // Same audience as the reviews API (H46).
   const canReviews = can(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep);
   const allowed =
     canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
@@ -68,7 +71,7 @@ export default function ProjectsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [submission, setSubmission] = useState("");
-  // A challenge record links here already filtered to that challenge (H40).
+  // H40
   const linkedChallenge = useSearchParams()?.get("challenge");
   const [challengeId, setChallengeId] = useState(linkedChallenge ?? "");
   const [evaluationFilter, setEvaluationFilter] = useState("");
@@ -117,8 +120,6 @@ export default function ProjectsPage() {
   );
   const activityOf = activity.data ?? new Map();
   const hasFilters = Boolean(debouncedSearch || submission || challengeId || evaluationFilter);
-  const rangeStart = total === 0 ? 0 : query.offset + 1;
-  const rangeEnd = Math.min(query.offset + STAFF_PROJECT_PAGE_SIZE, total);
   const exportHref = queueReviewsApi.exportHref({
     challengeId: challengeId || undefined,
     q: debouncedSearch,
@@ -144,7 +145,7 @@ export default function ProjectsPage() {
       header: t("inviteStatus"),
       cell: (project) => (
         <StatusBadge tone={project.submissionStatus === "submitted" ? "success" : "neutral"}>
-          {t(project.submissionStatus === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
+          {t(project.submissionStatus === "submitted" ? "projectShipped" : "dataStatusDraft")}
         </StatusBadge>
       ),
     },
@@ -242,7 +243,12 @@ export default function ProjectsPage() {
           </>
         }
         primaryAction={
-          canEdit && <Button onClick={() => setCreateOpen(true)}>{t("staffCreateProject")}</Button>
+          canEdit && (
+            <Button onClick={() => setCreateOpen(true)}>
+              <PlusIcon aria-hidden="true" />
+              {t("staffCreateProject")}
+            </Button>
+          )
         }
       />
       <ListToolbar
@@ -264,7 +270,7 @@ export default function ProjectsPage() {
             options: [
               {
                 value: "submitted",
-                label: t("dataStatusSubmitted"),
+                label: t("projectShipped"),
                 tone: "success",
                 count: counts?.submitted,
               },
@@ -309,10 +315,7 @@ export default function ProjectsPage() {
                   options: [
                     ...(challenges.data ?? []).map((challenge) => ({
                       value: String(challenge.challengeId),
-                      label:
-                        typeof challenge.title === "string"
-                          ? challenge.title
-                          : challenge.title[language] || challenge.title.en || "",
+                      label: textForDisplay(challenge.title, language),
                     })),
                     { value: "all", label: t("allChallenges") },
                   ],
@@ -332,7 +335,8 @@ export default function ProjectsPage() {
         error={
           resource.error
             ? {
-                message: apiErrorText(resource.error, t, t("couldNotLoadProjects")),
+                title: t("couldNotLoadProjects"),
+                cause: resource.error,
                 onRetry: resource.reload,
               }
             : undefined
@@ -367,45 +371,32 @@ export default function ProjectsPage() {
             )}
             {can(CAPABILITIES.PROJECTS_READ) && (
               <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubCommits")}</dt>
-                  <dd className="tabular-nums">{activityOf.get(project.id)?.commits ?? "–"}</dd>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubPullRequests")}</dt>
-                  <dd className="tabular-nums">
-                    {activityOf.get(project.id)?.pullRequests ?? "–"}
-                  </dd>
-                </div>
+                {(
+                  [
+                    ["githubCommits", activityOf.get(project.id)?.commits],
+                    ["githubPullRequests", activityOf.get(project.id)?.pullRequests],
+                  ] as const
+                ).map(
+                  ([label, value]) =>
+                    value != null && (
+                      <div key={label} className="flex items-baseline gap-2">
+                        <dt className="text-muted-foreground">{t(label)}</dt>
+                        <dd className="tabular-nums">{value}</dd>
+                      </div>
+                    ),
+                )}
               </dl>
             )}
           </>
         )}
         getRowHref={(project) => `/projects/${project.id}`}
       />
-      {total > STAFF_PROJECT_PAGE_SIZE && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={offset === 0}
-              onClick={() => setOffset((current) => Math.max(0, current - STAFF_PROJECT_PAGE_SIZE))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={rangeEnd >= total}
-              onClick={() => setOffset((current) => current + STAFF_PROJECT_PAGE_SIZE)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager
+        offset={offset}
+        pageSize={STAFF_PROJECT_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setOffset}
+      />
       <CreateProjectPanel open={createOpen} onOpenChange={setCreateOpen} />
     </PageLayout>
   );

@@ -17,7 +17,6 @@ const CANONICAL_LANGUAGE = "es";
 /** Languages a stored or suggested country name may be written in. */
 const COUNTRY_NAME_LANGUAGES = ["es", "gl", "en", "pt", "ca", "eu", "fr", "it", "de"];
 
-/** Accent-, case- and punctuation-insensitive comparison key. */
 export function placeKey(text: string): string {
   return text
     .normalize("NFD")
@@ -27,7 +26,6 @@ export function placeKey(text: string): string {
     .trim();
 }
 
-/** A country's name in its own main language, from CLDR likely subtags. */
 function endonym(code: string): string | null {
   try {
     const { language } = new Intl.Locale(`und-${code}`).maximize();
@@ -40,7 +38,6 @@ function endonym(code: string): string | null {
 }
 
 let countryCodes: Map<string, string> | null = null;
-/** ISO 3166-1 alpha-2 code of a country name in any supported language. */
 export function countryCode(name: string): string | null {
   if (!countryCodes) {
     countryCodes = new Map();
@@ -81,7 +78,6 @@ export function countryCode(name: string): string | null {
 }
 
 let canonicalNames: Intl.DisplayNames | null = null;
-/** The canonical name of an ISO country code ("ES" → "España"). */
 export function countryName(code: string): string {
   canonicalNames ??= new Intl.DisplayNames([CANONICAL_LANGUAGE], { type: "region" });
   try {
@@ -91,7 +87,6 @@ export function countryName(code: string): string {
   }
 }
 
-/** A recognized country in its canonical name; anything else trimmed as given. */
 export function canonicalCountry(name: string): string {
   const code = countryCode(name);
   return code ? countryName(code) : name.trim();
@@ -226,7 +221,6 @@ export function canonicalRegion(province: string, country: string): string {
   return spanishRegion.get(key) ?? spanishProvince.get(key) ?? province.trim();
 }
 
-/** The Spanish community a province or community answer belongs to. */
 export function spanishCommunity(province: string, country: string): string | null {
   if (countryCode(country) !== "ES") return null;
   const key = placeKey(province);

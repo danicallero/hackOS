@@ -64,8 +64,7 @@ public class FoldRegionModule: Module {
     if Thread.isMainThread { stop() } else { DispatchQueue.main.async(execute: stop) }
   }
 
-  /// The window frame of a native navigation-bar item, found by its accessibility label: React
-  /// cannot measure a toolbar item, and the card of the wallet grows from, and returns to, it.
+  /// React cannot measure a native toolbar item.
   private static func barItemFrame(label: String) -> [String: Double]? {
     guard let window = keyWindow() else { return nil }
     func inNavigationBar(_ view: UIView) -> Bool {
@@ -106,8 +105,6 @@ public class FoldRegionModule: Module {
     return ["region": divisionRegion, "barEdge": edge, "occlusion": occlusionRegion]
   }
 
-  /// Pose changes reach an app as trait and geometry changes, so the window's traits are
-  /// watched and the region is re-read on each.
   @MainActor
   private func watchTraits() {
     guard !didRegisterTraits, #available(iOS 17.0, *), let window = Self.keyWindow() else { return }

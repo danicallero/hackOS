@@ -3,9 +3,9 @@
 import { useState } from "react";
 import {
   commitAndNavigateEditableTableCell,
+  editableTableCellFocus,
   editableTableEditingNavigationDirection,
   handleEditableTableGridKeyDown,
-  refocusEditableTableCell,
 } from "@/components/common/editable-table-grid";
 import { PlainButton } from "@/components/common/plain-button";
 import { Input } from "@/components/ui/input";
@@ -17,14 +17,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useInlineEditState } from "@/hooks/use-inline-edit-state";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-// Inline editors shared by the spreadsheet-like tables (H59, H72). `grid` is the
-// data-attribute prefix that keeps one table's keyboard navigation to itself.
+// H59, H72: `grid` is the data-attribute prefix that keeps one table's keyboard navigation to
+// itself.
 
 interface CellProps {
   grid: string;
@@ -33,14 +34,9 @@ interface CellProps {
   errorTitle: string;
 }
 
-/** `false` keeps the editor open. */
 type SaveResult = boolean | undefined;
 
-/**
- * Click (mouse or keyboard Enter/Space on the focused trigger) to edit; Enter or
- * blur commits, Escape reverts. `multiline` shows the whole value, and leaves
- * the vertical arrows and Shift+Enter to the text field.
- */
+/** `multiline` leaves the vertical arrows and Shift+Enter to the text field. */
 export function InlineTextCell({
   grid,
   value,
@@ -63,6 +59,7 @@ export function InlineTextCell({
   const { t } = useLocale();
   const { editing, setEditing, draft, setDraft, saving, setSaving, inputRef } =
     useInlineEditState(value);
+  const focusWhenSettled = useFocusWhenSettled(saving);
 
   async function commit(nextDraft = draft): Promise<boolean> {
     if (saving) return false;
@@ -86,24 +83,23 @@ export function InlineTextCell({
       <PlainButton
         type="button"
         onClick={() => setEditing(true)}
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || placeholder || "—"}`}
+        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || placeholder || t("notSet")}`}
         onKeyDown={(event) => handleEditableTableGridKeyDown(event, grid)}
         {...focusable}
         {...{ [`data-${grid}-activate`]: "true" }}
         title={multiline ? undefined : value || undefined}
         className={cn(
-          "button-interaction hover:bg-muted -mx-1 block w-full rounded-control px-1 py-0.5 text-left",
-          multiline ? "min-h-6 whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
+          "button-interaction hover:bg-muted -mx-1 block min-h-6 w-full rounded-control px-1 py-0.5 text-left",
+          multiline ? "whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
           className,
         )}
       >
-        {value || <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
+        {value || <span className="text-muted-foreground">{placeholder}</span>}
       </PlainButton>
     );
   }
 
   const fieldProps = {
-    // The hook types its ref for inputs; a textarea takes the same ref.
     ref: inputRef as React.RefObject<(HTMLInputElement & HTMLTextAreaElement) | null>,
     "aria-label": fieldLabel,
     value: draft,
@@ -123,11 +119,11 @@ export function InlineTextCell({
       }
       if (event.key === "Enter" && !(multiline && event.shiftKey)) {
         event.preventDefault();
-        void commit(field.value).then(() => refocusEditableTableCell(field, grid));
+        void commit(field.value).then(() => focusWhenSettled(editableTableCellFocus(field, grid)));
       } else if (event.key === "Escape") {
         setDraft(value);
         setEditing(false);
-        refocusEditableTableCell(field, grid);
+        focusWhenSettled(editableTableCellFocus(field, grid));
       }
     },
   };
@@ -144,8 +140,7 @@ export function InlineTextCell({
       />
     );
   }
-  // Pops out over neighboring cells instead of clipping when the column is
-  // narrower than the content being edited (H59).
+  // H59: pops over neighbouring cells instead of clipping in a narrow column.
   return (
     <div
       className="bg-popover border-border absolute inset-y-0 left-0 z-sticky flex items-center rounded-control border shadow-floating"
@@ -169,18 +164,19 @@ export function InlineSelectCell({
   errorMessage,
   errorTitle,
   wrap = false,
+  framed = false,
   className,
   onSave,
 }: CellProps & {
-  /** Shows the whole value on as many lines as it needs. */
   wrap?: boolean;
+  /** For a form-like panel rather than a table cell. */
+  framed?: boolean;
   className?: string;
   value: string | null | undefined;
   options: string[];
   labelForOption: (value: string) => string;
-  /** Replaces the plain label in the closed cell. */
   renderValue?: (value: string) => React.ReactNode;
-  /** Offers an empty choice, saved as `null`. */
+  /** The empty choice saves `null`. */
   emptyLabel?: string;
   onSave: (next: string | null) => Promise<SaveResult>;
 }) {
@@ -212,16 +208,17 @@ export function InlineSelectCell({
         size={wrap ? "content" : "default"}
         disabled={saving}
         // A combobox takes no name from its content, so the label repeats the visible value.
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? "—")}`}
+        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? t("notSet"))}`}
         onKeyDown={(event) => {
-          // An open menu owns its keys; the grid arrows apply to the closed trigger.
+          // An open menu owns its keys.
           if (open && event.key !== "Tab") return;
           handleEditableTableGridKeyDown(event, grid);
         }}
-        // Not activated on arrival: an open menu swallows Tab, which would end the navigation here.
+        // Not activated on arrival: an open menu swallows Tab and would end the navigation here.
         {...{ [`data-${grid}-focusable`]: "true" }}
         className={cn(
-          "w-full border-0 bg-transparent px-1 shadow-none",
+          "w-full",
+          !framed && "border-0 bg-transparent px-1 shadow-none",
           wrap && "min-h-control py-1 text-left",
           className,
         )}

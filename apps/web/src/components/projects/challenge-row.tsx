@@ -8,7 +8,7 @@ import { getPublicChallenges } from "@/lib/public-content";
 
 type Company = { name: string; logoUrl: string | null; logoNegativeUrl?: string | null };
 
-/** H45: a challenge as a row, under the logo of the company that sets it. */
+/** H45 */
 export function ChallengeRow({
   id,
   title,
@@ -33,7 +33,7 @@ export function ChallengeRow({
   );
 }
 
-/** The public challenge catalogue by id (H45): localized titles and the company behind each. */
+/** H45 */
 export function useChallengeCatalogue() {
   const [catalogue, setCatalogue] = useState<ReadonlyMap<number, PublicChallenge>>(new Map());
   const [error, setError] = useState<unknown>(null);

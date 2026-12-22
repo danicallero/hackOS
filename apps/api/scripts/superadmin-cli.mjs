@@ -33,7 +33,7 @@ export async function withClient(fn) {
   }
 }
 
-/** Same key as lockRoleGraph in src/modules/identity/role-authority.ts (H8). */
+/** Same key as lockRoleGraph in src/modules/access/role-authority.ts (H8). */
 export async function lockRoleGraph(client) {
   await client.query("SELECT pg_advisory_xact_lock($1)", [0x484f5339]);
 }

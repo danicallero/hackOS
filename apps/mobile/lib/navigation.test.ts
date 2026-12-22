@@ -1,4 +1,8 @@
-import { glassSheetOptions, safeBack, transparentDetailHeaderOptions } from "./navigation";
+import {
+  glassSheetOptions,
+  safeBack,
+  transparentDetailHeaderOptions,
+} from "@/components/navigation";
 
 describe("safeBack", () => {
   it("pops an existing stack entry", () => {
@@ -37,7 +41,9 @@ describe("minimal native back labels", () => {
 
 describe("sheet size", () => {
   it("keeps content sheets compact and makes creators and editors whole-screen", () => {
-    const { SHEET_SIZE } = jest.requireActual("./navigation") as typeof import("./navigation");
+    const { SHEET_SIZE } = jest.requireActual(
+      "@/components/navigation",
+    ) as typeof import("@/components/navigation");
     expect(SHEET_SIZE["/glass-sheet"]).toBe("compact");
     expect(SHEET_SIZE["/form-sheet"]).toBe("compact");
     expect(SHEET_SIZE["/form-screen"]).toBe("full");

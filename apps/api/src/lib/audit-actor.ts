@@ -1,7 +1,5 @@
-import type { AuditEntry } from "./audit.js";
-import { getRequestContext } from "./request-context.js";
-
-export type AuditActorKind = "user" | "system" | "token" | "device" | "anonymous" | "unknown";
+import { getRequestContext } from "../runtime/request-context.js";
+import type { AuditActorKind, AuditEntry } from "./audit-types.js";
 
 /** H53: only action/entity pairs whose executor is unambiguously automatic. */
 export function intrinsicAuditExecutor(

@@ -36,13 +36,7 @@ import { HelpScrollContext } from "./surface";
 
 type Action = "claim" | "release" | "resolve" | "cancel";
 
-/**
- * H64-H66: one request, laid out like a Calendar event: what was asked and its
- * state, then where and by whom, then the helper who claimed it (their row
- * opens the same profile as the directory) and how they will meet. The one
- * likely action (Claim, Mark resolved) is the prominent trailing bar item;
- * Release and Cancel are rows at the end, Cancel confirmed by an action sheet.
- */
+/** H64-H66. */
 export function HelpRequestScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, language } = useLocale();
@@ -467,7 +461,6 @@ function ActionTile({ icon, label, onPress, disabled, destructive, primary }: Ti
   );
 }
 
-/** Placeholder in the detail's geometry: title, status line and the facts block. */
 function DetailSkeleton() {
   return (
     <SkeletonGroup>
@@ -485,7 +478,6 @@ function DetailSkeleton() {
   );
 }
 
-/** A titled stretch of the page as on the activity page: heading, hairline-parted rows, no card. */
 function DetailSection({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.xs }}>
@@ -497,7 +489,6 @@ function DetailSection({ title, children }: { title?: string; children: ReactNod
   );
 }
 
-/** The one detail row: caption left, value right, stacked only when the value is too long to sit beside it. */
 function FactRow({
   label,
   value,
@@ -542,14 +533,12 @@ function FactRow({
   );
 }
 
-/** The title block: fades out by the same scroll value the bar's title fades in by, never both. */
 function HelpHeadFade({ children }: { children: ReactNode }) {
   const { progress } = useContext(HelpScrollContext);
   const fade = useLargeTitleFade(progress);
   return <Animated.View style={[{ gap: space.sm }, fade]}>{children}</Animated.View>;
 }
 
-/** The large title's text: the page measures it on screen to time the bar's title. */
 function HelpTitleText({ children }: { children: ReactNode }) {
   const { nameRef } = useContext(HelpScrollContext);
   return (
@@ -559,7 +548,6 @@ function HelpTitleText({ children }: { children: ReactNode }) {
   );
 }
 
-/** A person in a detail: their avatar and name, opening their profile when there is one to open. */
 function PersonLine({
   userId,
   name,
@@ -602,7 +590,6 @@ function PersonLine({
     minHeight: 64,
     paddingVertical: space.row,
   } as const;
-  // Without a profile to open the row is plain content: a disabled button would grey the name.
   return onPress ? (
     <PressableFeedback
       feedback="opacity"
@@ -622,7 +609,6 @@ function PersonLine({
 
 const CLAMPED_LINES = 10;
 
-/** The full request text: long ones start clamped, with More to read all of it. */
 function ExpandableText({ text }: { text: string }) {
   const { t } = useLocale();
   const [open, setOpen] = useState(false);

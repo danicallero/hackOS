@@ -5,22 +5,24 @@ import { useEffect } from "react";
 const mountedTitles: { title: string }[] = [];
 let fallbackTitle = "";
 
-/** H49/H55: reuse localized screen copy while retaining Next's single metadata title tag. */
+/** H49/H55: keeps Next's single metadata title tag. */
 export function PageTitle({ title }: { title: string }) {
   useEffect(() => {
     if (mountedTitles.length === 0) fallbackTitle = document.title;
-    const label = title.trim();
+    // Reading document.title collapses whitespace; an uncollapsed label never compares equal, so
+    // the observer below would rewrite the title forever and freeze the tab.
+    const label = title.replace(/\s+/g, " ").trim();
     const current = label && label !== "hackOS" ? `${label} | hackOS` : "hackOS";
     const entry = { title: current };
     mountedTitles.push(entry);
     const applyTitle = () => {
-      // Writing document.title before Next streams its metadata <title> would create a
-      // second <title> in <head>; wait for the observer to report the real one (#1479).
+      // #1479: writing document.title before Next streams its metadata would create a second
+      // <title>.
       if (!document.querySelector("title")) return;
       if (mountedTitles.at(-1) === entry && document.title !== current) document.title = current;
     };
     applyTitle();
-    // H49/H55: streamed route metadata can arrive after this screen's effect.
+    // H49/H55: streamed route metadata can arrive after this effect.
     const observer = new MutationObserver((records) => {
       const touchesTitle = records.some((record) => {
         const target = record.target;

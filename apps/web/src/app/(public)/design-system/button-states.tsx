@@ -4,9 +4,9 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
 import { ActionGroup } from "@/components/common/action-group";
-import { IconButton } from "@/components/common/icon-button";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -30,7 +30,7 @@ const STATES = [
   ["disabled", "designSystemDisabledState"],
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 
-/** Every button variant in each state, with the pseudo-states pinned so a reviewer sees them without interacting. */
+/** Pseudo-states are pinned so they show without interaction. */
 export function ButtonStateMatrix() {
   const { t } = useLocale();
   return (

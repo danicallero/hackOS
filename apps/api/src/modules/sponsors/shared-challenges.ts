@@ -3,12 +3,12 @@ import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
 import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { ForbiddenError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
-import { translationsOf } from "../challenges/translations.js";
-import { requireSponsorPortalAccess } from "./access.js";
-import { isSponsorPageShared } from "./pages.js";
+import { translationsOf } from "../../lib/translations.js";
+import { ForbiddenError } from "../../runtime/errors.js";
+import { requireSponsorPortalAccess } from "../sponsor-access/access.js";
+import { isSponsorPageShared } from "../sponsor-access/pages.js";
 
 const requireSharedChallenges: preHandlerHookHandler = async (request) => {
   const manager = await userHasCapability(
@@ -20,7 +20,7 @@ const requireSharedChallenges: preHandlerHookHandler = async (request) => {
   }
 };
 
-/** H71: an explicit projection, so criteria, judging and operational columns can never leak through it. */
+/** H71: explicit projection so criteria, judging and operational columns cannot leak. */
 async function listOtherCompanyChallenges(userId: number) {
   const { rows } = await pool.query(
     `SELECT c.id, ent.id AS "enterpriseId", ent.name AS "enterpriseName", c.title, c.title_i18n,

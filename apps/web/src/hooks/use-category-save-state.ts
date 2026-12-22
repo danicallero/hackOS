@@ -4,11 +4,8 @@ import { useEffect, useState } from "react";
 import type { SaveState } from "@/lib/save-state";
 
 /**
- * Derives a category's persistent Unsaved/Saving/Saved/Error indicator from
- * its form's dirty flag, and reports dirtiness up to the settings shell so it
- * can warn before navigating away. Submit handlers still call the returned
- * setter directly for the "saving"/"saved"/"error" transitions around the
- * actual request — this hook only owns the "first edit → unsaved" step.
+ * Owns only the first edit -> unsaved step; submit handlers set saving, saved and
+ * error themselves.
  */
 export function useCategorySaveState(
   isDirty: boolean,

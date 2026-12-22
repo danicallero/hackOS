@@ -44,7 +44,6 @@ export function subscribeToLiveActivityPushes(listener: Listener): () => void {
   return () => listeners.delete(listener);
 }
 
-/** Called for every received or tapped notification; ignores unrelated ones. */
 export function notifyLiveActivityPush(data: unknown): void {
   if (!isLiveActivityPush(data)) return;
   for (const listener of listeners) listener();

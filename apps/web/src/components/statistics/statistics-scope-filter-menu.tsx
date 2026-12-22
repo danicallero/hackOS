@@ -12,7 +12,6 @@ import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
-import { IconButton } from "@/components/common/icon-button";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,6 +25,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/icon-button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -243,6 +243,26 @@ export function StatisticsScopeFilterMenu({
     );
   }
 
+  function roleItems() {
+    return (
+      <>
+        <DropdownMenuLabel>{t("rolesTitle")}</DropdownMenuLabel>
+        {allKindCheckbox("role")}
+        <DropdownMenuSeparator />
+        {roles.map((scope) => (
+          <DropdownMenuCheckboxItem
+            key={scope.key}
+            checked={selected.has(scope.key)}
+            onSelect={(event) => event.preventDefault()}
+            onCheckedChange={(checked) => toggleRole(scope.key, Boolean(checked))}
+          >
+            <span className="wrap-break-word">{scope.name}</span>
+          </DropdownMenuCheckboxItem>
+        ))}
+      </>
+    );
+  }
+
   const mobileCategoryView = isMobile && mobileView.kind !== "root";
 
   return (
@@ -328,21 +348,7 @@ export function StatisticsScopeFilterMenu({
                   ))}
                 </>
               ) : mobileView.kind === "roles" ? (
-                <>
-                  <DropdownMenuLabel>{t("rolesTitle")}</DropdownMenuLabel>
-                  {allKindCheckbox("role")}
-                  <DropdownMenuSeparator />
-                  {roles.map((scope) => (
-                    <DropdownMenuCheckboxItem
-                      key={scope.key}
-                      checked={selected.has(scope.key)}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={(checked) => toggleRole(scope.key, Boolean(checked))}
-                    >
-                      <span className="wrap-break-word">{scope.name}</span>
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </>
+                roleItems()
               ) : (
                 mobileApplication && (
                   <>
@@ -454,19 +460,7 @@ export function StatisticsScopeFilterMenu({
                       "max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto",
                     )}
                   >
-                    <DropdownMenuLabel>{t("rolesTitle")}</DropdownMenuLabel>
-                    {allKindCheckbox("role")}
-                    <DropdownMenuSeparator />
-                    {roles.map((scope) => (
-                      <DropdownMenuCheckboxItem
-                        key={scope.key}
-                        checked={selected.has(scope.key)}
-                        onSelect={(event) => event.preventDefault()}
-                        onCheckedChange={(checked) => toggleRole(scope.key, Boolean(checked))}
-                      >
-                        <span className="wrap-break-word">{scope.name}</span>
-                      </DropdownMenuCheckboxItem>
-                    ))}
+                    {roleItems()}
                   </DropdownMenuSubContent>
                 </DropdownMenuSub>
               )}

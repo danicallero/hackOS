@@ -1,20 +1,19 @@
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
 import { QRCodeSVG } from "qrcode.react";
+import type { EmptyArtKind } from "@/components/common/empty-art";
+import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** Shared with the loading placeholder of the screens that show a code. */
 export const QR_SIZE = 220;
 
-/** A code's placeholder at the size the real one draws. */
 export function SkeletonQrCode() {
   return <Skeleton style={{ width: QR_SIZE }} className="aspect-square max-w-full" />;
 }
 
-/** QR code card with the encoded value shown as text and a copy button. */
 export function QrCode({
   value,
   label,
@@ -22,25 +21,28 @@ export function QrCode({
   variant = "card",
   showValue = true,
   showLabel = true,
+  emptyArt = "ticket",
 }: {
-  /** Encoded content; renders a "not available" placeholder card when null/undefined. */
   value: string | null | undefined;
-  /** Caption under the code and title on the SVG, e.g. the ticket/badge id. */
   label: string;
   className?: string;
   variant?: "card" | "plain";
   showValue?: boolean;
-  /** Hide the caption when a heading next to the code already names it. */
   showLabel?: boolean;
+  emptyArt?: EmptyArtKind;
 }) {
   const { t } = useLocale();
   const copyToClipboard = useCopyToClipboard();
   if (!value) {
     return (
       <div
-        className={cn(variant === "card" && "rounded-surface border p-4 text-center", className)}
+        className={cn(
+          "flex min-w-0 items-center justify-center",
+          variant === "card" && "rounded-surface border",
+          className,
+        )}
       >
-        <p className="text-muted-foreground text-sm">{t("qrNotAvailable", { item: label })}</p>
+        <EmptyState inline art={emptyArt} title={t("qrNotAvailable", { item: label })} />
       </div>
     );
   }
@@ -53,8 +55,8 @@ export function QrCode({
           title={`${label} QR`}
           level="Q"
           marginSize={2}
-          bgColor="#ffffff"
-          fgColor="#000000"
+          bgColor="var(--print)"
+          fgColor="var(--print-ink)"
           size={QR_SIZE}
           className="h-auto max-w-full rounded-control border bg-print p-2"
         />

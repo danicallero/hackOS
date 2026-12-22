@@ -22,7 +22,7 @@ import {
   sessionsOf,
 } from "./fixtures.js";
 
-/** #966 per-kind Live Activity preferences (H38, H25, H59, H19, H22). */
+/** #966, H38, H25, H59, H19, H22 */
 
 let app: App;
 
@@ -91,7 +91,6 @@ describe("GET /api/me/live-activities/preferences", () => {
     await allowLiveActivities({
       kinds: ["queue", "activity", "attendee_activity", "accreditation", "deadline"],
     });
-    // Not in the audience role: nothing, whatever the capabilities.
     const outsiderId = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
 
     expect((await getPreferences(staffId)).json()).toEqual({
@@ -102,7 +101,6 @@ describe("GET /api/me/live-activities/preferences", () => {
       ],
       customOrder: false,
     });
-    // No activity:scan, no accredit:scan, no queue:status with event access.
     expect(
       (await getPreferences(plainId)).json().kinds.map((k: { kind: string }) => k.kind),
     ).toEqual(["queue", "attendee_activity"]);
@@ -130,7 +128,6 @@ describe("PUT /api/me/live-activities/preferences", () => {
     expect(again.json()).toEqual(off.json());
     expect((await getPreferences(userId)).json()).toEqual(off.json());
 
-    // A kind the caller does not receive is kept for later, not shown.
     await putPreferences(userId, { kinds: [{ kind: "accreditation", enabled: false }] });
     const { pool } = await import("../../src/db/pool.js");
     const { rows } = await pool.query(
@@ -199,7 +196,6 @@ describe("opting out in the read model and the worker", () => {
     expect(read.json().activities).toEqual([]);
     expect(await tick(android)).toMatchObject({ ended: 1 });
     expect(android.sent.at(-1)).toMatchObject({ hackosLiveUpdate: { event: "end" } });
-    // Turned off: never started again.
     expect(await tick(android)).toMatchObject({ started: 0, ended: 0 });
     expect((await sessionsOf(device.id))[0]).toMatchObject({ end_reason: "finished" });
 
@@ -222,12 +218,10 @@ describe("opting out in the read model and the worker", () => {
 });
 
 describe("kind order (per user)", () => {
-  /** A scanner with a running activity and a queue entry: two kinds, one slot. */
   async function staffInQueue() {
     await openJudgingWindow();
     const staffId = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
     await participantInQueue({ userId: staffId });
-    // Organizer default: activity before queue.
     await allowLiveActivities({ maxConcurrent: 1 });
     await createScannableActivity({ startsInMinutes: 5 });
     return staffId;
@@ -257,14 +251,12 @@ describe("kind order (per user)", () => {
 
     const res = await putPreferences(staffId, { order: ["queue", "activity"] });
     expect(res.statusCode).toBe(200);
-    // Unlisted kinds follow in the organizer order.
     expect(res.json()).toMatchObject({ customOrder: true });
     expect(await kinds()).toEqual(["queue", "activity", "attendee_activity"]);
     const after = (await myLiveActivities(staffId)).json();
     expect(after.queue).toMatchObject({ rank: 0 });
     expect(after.activities).toEqual([]);
 
-    // Only this user: another scanner keeps the organizer order.
     const otherId = await createUserWithCapabilities([CAPABILITIES.ACTIVITY_SCAN]);
     await participantInQueue({ userId: otherId, title: "Fintech", roomName: "Room C" });
     await allowLiveActivities({ maxConcurrent: 1 });
@@ -297,8 +289,7 @@ describe("kind order (per user)", () => {
     expect(await storedOrder(staffId)).toBeNull();
     expect((await myLiveActivities(staffId)).json().activities).toHaveLength(1);
 
-    // The organizer order sent back as the user's: nothing stored, so a later
-    // organizer reorder still applies.
+    // Matching the organizer order stores nothing, so later organizer reorders apply.
     const same = await putPreferences(staffId, { order: ["activity", "attendee_activity"] });
     expect(same.json()).toMatchObject({ customOrder: false });
     expect(await storedOrder(staffId)).toBeNull();
@@ -311,7 +302,6 @@ describe("kind order (per user)", () => {
 
   it("ignores kinds the user does not receive, and saves order with kinds at once", async () => {
     const staffId = await staffInQueue();
-    // accreditation needs accredit:scan, deadline event access: dropped.
     const res = await putPreferences(staffId, {
       order: ["accreditation", "deadline", "queue"],
       kinds: [{ kind: "attendee_activity", enabled: false }],
@@ -326,7 +316,6 @@ describe("kind order (per user)", () => {
       customOrder: true,
     });
     expect(await storedOrder(staffId)).toEqual(["queue"]);
-    // Only unreceived kinds: the same as the organizer order.
     await putPreferences(staffId, { order: ["accreditation"] });
     expect(await storedOrder(staffId)).toBeNull();
   });

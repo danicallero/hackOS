@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { groupOf } from "./fixtures.js";
 
-/** H43-H45: admin-created challenge templates, sponsor ownership, public reveal. */
+/** H43-H45 */
 
 const getApp = useTestApp();
 
@@ -161,7 +161,7 @@ describe("challenge lifecycle (H43-H45)", () => {
     const { rows } = await pool.query(`SELECT mandatory FROM challenges WHERE id = $1`, [id]);
     expect(rows[0].mandatory).toBe(false);
 
-    // H44: the single read names the owning company for the editor preview.
+    // H44
     const read = await server.inject({
       method: "GET",
       url: `/api/challenges/${id}`,
@@ -599,7 +599,6 @@ describe("challenge lifecycle (H43-H45)", () => {
       expect(created.statusCode).toBe(201);
       const id = created.json().id;
 
-      // Also reaches a challenge it doesn't own, unlike a plain sponsor rep.
       const otherId = await createOwnedChallenge(await createUser());
       const list = await server.inject({
         method: "GET",
@@ -726,7 +725,7 @@ describe("challenge patch field rules (H44)", () => {
     expect(after.available_from).toBeNull();
   });
 
-  it("derives title, description and criteria from the English translation, keeping the title when it is blank", async () => {
+  it("derives title, description and criteria from the first written language, English first, keeping the title when all are blank", async () => {
     const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);
     const id = await createOwnedChallenge(await createUser());
     const i18n = (en: string) => ({ en, es: "es", gl: "gl" });
@@ -737,11 +736,15 @@ describe("challenge patch field rules (H44)", () => {
     });
     expect(blank.statusCode, blank.body).toBe(200);
     expect(await row(id)).toMatchObject({
-      title: "Owned Challenge",
+      title: "es",
       description: "Described",
-      criteria: null,
+      criteria: "es",
       title_i18n: i18n("  "),
     });
+
+    const untitled = await patch(admin, id, { titleI18n: { en: "", es: " ", gl: "" } });
+    expect(untitled.statusCode, untitled.body).toBe(200);
+    expect((await row(id)).title).toBe("es");
 
     const cleared = await patch(admin, id, {
       descriptionI18n: null,
@@ -749,7 +752,7 @@ describe("challenge patch field rules (H44)", () => {
     });
     expect(cleared.statusCode, cleared.body).toBe(200);
     expect(await row(id)).toMatchObject({
-      title: "Owned Challenge",
+      title: "es",
       description: "",
       criteria: null,
       description_i18n: null,

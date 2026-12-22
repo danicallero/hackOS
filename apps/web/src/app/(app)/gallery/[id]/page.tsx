@@ -21,7 +21,6 @@ export async function generateMetadata({
     const url = new URL(`/gallery/${project.id}`, SITE_URL).toString();
     const description = project.description ?? undefined;
     const card = await shareMetadata({ kind: "project", id: Number(project.id) });
-    // A project screenshot says more than the card; without one the card names the project.
     const images = image
       ? [projectAssetUrl(image.thumbnailUrl ?? image.url)]
       : card.openGraph?.images;

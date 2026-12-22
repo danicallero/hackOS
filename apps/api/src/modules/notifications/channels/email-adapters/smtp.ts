@@ -1,20 +1,14 @@
 import nodemailer from "nodemailer";
 import { PermanentDispatchError } from "../../errors.js";
-import type { MailConfig, MailMessage } from "../email.js";
+import type { MailConfig, MailMessage } from "../email-types.js";
 
-/**
- * SMTP adapter (H52) — Nodemailer against SMTP_HOST/PORT (+ optional
- * SMTP_USER/PASS). Port 587 starts clear then requires a STARTTLS upgrade;
- * SMTP_SECURE=true selects implicit TLS for SMTPS/465. In dev/test Mailpit
- * runs on localhost:1025 without TLS.
- */
+/** H52: port 587 requires a STARTTLS upgrade; SMTP_SECURE=true selects implicit TLS (465). */
 export function smtpTransportOptions(mail: MailConfig) {
   return {
     host: mail.smtpHost,
     port: mail.smtpPort,
     secure: mail.smtpSecure,
-    // `requireTLS` only applies to STARTTLS. Supplying it for SMTPS is
-    // harmless, but omitting it keeps the selected protocol unambiguous.
+    // `requireTLS` only applies to STARTTLS.
     ...(mail.smtpSecure ? {} : { requireTLS: mail.smtpRequireTls }),
     // Keep certificate validation tied to the public mail hostname when the
     // TCP connection must target a private relay address.
@@ -62,8 +56,8 @@ export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promi
     html: message.html,
     text: message.text,
     attachments: message.attachments,
-    // Marks the message as machine-generated: gateways such as Exchange Online
-    // treat it as transactional and mail loops/auto-replies are suppressed.
+    // Gateways such as Exchange Online treat auto-generated mail as transactional and suppress
+    // auto-replies.
     headers: {
       "Auto-Submitted": "auto-generated",
       "X-Auto-Response-Suppress": "All",
@@ -80,7 +74,7 @@ export async function sendViaSmtp(mail: MailConfig, message: MailMessage): Promi
   }
 }
 
-/** Nodemailer rejects with EENVELOPE when no recipient is accepted; 4xx stays retryable. */
+/** 4xx stays retryable. */
 function isPermanentRecipientRejection(err: unknown): err is Error {
   const { code, rejectedErrors } = err as {
     code?: string;

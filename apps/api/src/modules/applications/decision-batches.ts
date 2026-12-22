@@ -2,7 +2,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
 import { pool } from "../../db/pool.js";
 
-import { AppError, NotFoundError } from "../../lib/errors.js";
+import { AppError, NotFoundError } from "../../runtime/errors.js";
 
 import { batchSkipCode } from "./batch-skip.js";
 
@@ -18,7 +18,7 @@ import {
 import { returnToDraft } from "./review.js";
 import { moveToWaitlist } from "./waitlist.js";
 
-// ── decision pool (review dashboard) ─────────────────────────────────────────
+// H14
 
 interface DecisionPoolRow {
   id: number;
@@ -100,15 +100,11 @@ export async function getDecisionPool(applicationId: number): Promise<DecisionPo
   };
 }
 
-// ── batch operations ─────────────────────────────────────────────────────────
+// H14
 
 export interface BatchResult {
   processed: number;
-  // Per-id failures with their reason. Previously batches silently swallowed
-  // these (the "flaky batch" symptom): callers saw a count and couldn't tell
-  // which rows were skipped or why. Surfacing them makes batches observable.
-  // `code` is the stable, translatable reason; `reason` keeps the English
-  // server message for API consumers and logs.
+  // `code` is the translatable reason; `reason` is the English message for API consumers and logs.
   skipped: BatchSkip[];
 }
 
@@ -119,10 +115,8 @@ export interface BatchSkip {
 }
 
 /**
- * Run a per-response operation over a batch in the caller's order (staff send
- * their ranked order, so capacity goes to the rows they put first), one row's
- * business failure never aborts the rest, and every skip carries a stable code.
- * Each row runs in its own transaction, so input order cannot deadlock.
+ * Staff send their ranked order, so capacity goes to the rows they put first. Each row has its own
+ * transaction, so input order cannot deadlock.
  */
 async function runBatch(
   responseIds: number[],
@@ -154,7 +148,7 @@ export async function batchDecide(
   return runBatch(responseIds, (id) => decide(actorId, id, decision, returnToDraft, wave));
 }
 
-/** Batch move reviewed responses to the unsent waitlist decision (H13, H14). */
+/** H13, H14 */
 export async function batchMoveToWaitlist(
   actorId: number,
   responseIds: number[],
@@ -163,12 +157,10 @@ export async function batchMoveToWaitlist(
   return runBatch(responseIds, (id) => moveToWaitlist(actorId, id, wave));
 }
 
-/** Batch re-accept declined/rejected/expired responses (M2). */
 export async function batchReAccept(actorId: number, responseIds: number[]): Promise<BatchResult> {
   return runBatch(responseIds, (id) => reAccept(actorId, id));
 }
 
-/** Batch revoke accepted/confirmed spots → rejected (M2). */
 export async function batchRevokeSpots(
   actorId: number,
   responseIds: number[],
@@ -222,11 +214,8 @@ async function sendBatchEntry(
 }
 
 /**
- * Send every still-unsent internal decision in the batch (outbox → sent).
- * Only ever acts on `accepted_internal`/`rejected_internal`/`waitlist_internal` rows — any other
- * status (already sent, already final) is skipped rather than resent, so this
- * can never double-send an email. Explicit re-sends go through
- * `batchResendDecisions` instead (H14).
+ * H14: only unsent internal decisions are sent, so this can never email twice; re-sends go through
+ * `batchResendDecisions`.
  */
 export async function batchSendDecisions(
   actorId: number,
@@ -254,7 +243,7 @@ export async function batchSendDecisions(
   return { sent: tokens.length, tokens, skipped };
 }
 
-/** Explicitly re-send an already-sent decision (accepted/rejected/expired) for each id in the batch (H14/H15). */
+/** H14/H15 */
 export async function batchResendDecisions(
   actorId: number,
   responseIds: number[],
@@ -271,7 +260,7 @@ export async function batchRevertDecisions(
   return runBatch(responseIds, (id) => revertDecision(actorId, id, newDecision, returnToDraft));
 }
 
-// ── confirm link retrieval (H15) ────────────────────────────────────────────
+// H15
 
 export async function getConfirmLink(
   responseId: number,
@@ -296,7 +285,7 @@ export async function getConfirmLink(
   return { token: rows[0].token, expiresAt: rows[0].expires_at };
 }
 
-/** Batch return responses to their owners as drafts (H12, H14). */
+/** H12, H14 */
 export async function batchReturnToDraft(
   actorId: number,
   responseIds: number[],

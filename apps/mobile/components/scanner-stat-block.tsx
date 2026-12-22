@@ -12,15 +12,10 @@ import {
 export interface ScannerStat {
   label: string;
   value: ReactNode;
-  /** A hairline before the stat (occupancy sits apart from the counts). */
   divider?: boolean;
 }
 
-/**
- * The primary count and its supporting counts. A wide column shows one row of equal columns
- * with the primary first; a narrow one puts the primary above a row; accessibility text sizes
- * give each count its own line. Same tree in every layout, so resizing never remounts it.
- */
+/** Same tree in every layout, so resizing never remounts it. */
 export function ScannerStatBlock({
   primary,
   secondary,
@@ -30,7 +25,6 @@ export function ScannerStatBlock({
   primary: ScannerStat;
   secondary: ScannerStat[];
   layout: StatBlockLayout;
-  /** Cap Dynamic Type on the counts (the general scanner caps them; the activity one wraps). */
   capped?: boolean;
 }) {
   const compact = layout === "compact";

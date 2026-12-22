@@ -1,5 +1,4 @@
 import {
-  formatEtaMinutes,
   ProjectDraftWriter,
   pickProjectFace,
   projectDraftWriter,
@@ -147,22 +146,6 @@ describe("project state and queue status (H19-H21)", () => {
       label: "queueStatusCalled",
       tone: "warning",
     });
-  });
-});
-
-describe("formatEtaMinutes (H29)", () => {
-  const t = (key: string, vars?: Record<string, string>) =>
-    `${key}${vars ? JSON.stringify(vars) : ""}`;
-  // biome-ignore lint/suspicious/noExplicitAny: a key-echoing translator
-  const eta = (minutes: number | null) => formatEtaMinutes(minutes, t as any);
-  it("reads minutes under an hour, hours and minutes up to three hours, then +3 h", () => {
-    expect(eta(null)).toBeNull();
-    expect(eta(0)).toBe("queueAnyMoment");
-    expect(eta(10)).toBe('queueEtaMinutes{"minutes":"10"}');
-    expect(eta(60)).toBe('queueEtaHours{"hours":"1"}');
-    expect(eta(80)).toBe('queueEtaHoursMinutes{"hours":"1","minutes":"20"}');
-    expect(eta(180)).toBe('queueEtaHours{"hours":"3"}');
-    expect(eta(181)).toBe('queueEtaHours{"hours":"+3"}');
   });
 });
 

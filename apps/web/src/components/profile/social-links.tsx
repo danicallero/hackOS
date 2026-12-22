@@ -20,15 +20,12 @@ export const SOCIAL_ICON: Record<SocialKind, PhosphorIcon> = {
   other: LinkSimpleIcon,
 };
 
-/**
- * A person's public links (#935). The address stays visible next to the
- * icon, so readers can see where a link goes before following it.
- */
+/** #935. The address stays visible so readers see where a link goes before following it. */
 export function SocialLinks({ links, className }: { links: SocialLink[]; className?: string }) {
   const { t } = useLocale();
   if (links.length === 0) return null;
   return (
-    <ul aria-label={t("publicProfileLinks")} className={cn("space-y-1.5", className)}>
+    <ul aria-label={t("publicProfileLinks")} className={cn("space-y-(--space-related)", className)}>
       {links.map((link) => {
         const Icon = SOCIAL_ICON[link.kind];
         return (
@@ -37,7 +34,7 @@ export function SocialLinks({ links, className }: { links: SocialLink[]; classNa
               href={link.url}
               target="_blank"
               rel="noopener noreferrer nofollow ugc"
-              className="inline-flex max-w-full items-center gap-2 text-sm underline-offset-4 hover:underline"
+              className="inline-flex min-h-(--target-min) max-w-full items-center gap-2 text-sm underline-offset-4 hover:underline"
             >
               <Icon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
               <span className="sr-only">{t(SOCIAL_LABEL[link.kind])}: </span>

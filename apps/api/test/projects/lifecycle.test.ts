@@ -1,23 +1,17 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { admitParticipant, setHackingWindow } from "./fixtures.js";
 
+const getApp = useTestApp();
 let app: App;
 let owner: number;
 let admin: number;
 beforeEach(async () => {
-  await truncateAll();
-  app ??= await buildTestApp();
+  app = await getApp();
   owner = await createUser();
   await admitParticipant(owner);
   admin = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
@@ -25,14 +19,6 @@ beforeEach(async () => {
   await pool.query(
     `INSERT INTO project_form_versions(template) VALUES('[{"key":"description","kind":"textarea","label":{"en":"Description","es":"Descripción","gl":"Descrición"},"required":true}]')`,
   );
-});
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 async function create() {
   const r = await app.inject({
@@ -95,7 +81,6 @@ describe("Native lifecycle (#1006,#1007,H20)", () => {
     const refused = await submit();
     expect(refused.statusCode).toBe(400);
     expect(refused.json().error.details.code).toBe("project_github_required");
-    // Staff can enter the repository by hand.
     const patch = await app.inject({
       method: "PATCH",
       url: `/api/repos/${id}`,

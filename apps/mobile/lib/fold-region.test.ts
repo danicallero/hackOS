@@ -1,4 +1,4 @@
-import { bookCrease, bookPageInsets, sameRegion } from "./fold-region";
+import { bookCrease, bookPageInsets, sameRegion } from "@/theme/fold-region";
 
 describe("sameRegion", () => {
   it("treats equal rectangles as unchanged so polling does not rerender", () => {

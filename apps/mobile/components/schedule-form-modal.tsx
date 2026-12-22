@@ -6,6 +6,7 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { plainPreview } from "@hackos/shared/markdown-edit";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
+import { filledLanguages } from "@hackos/shared/translation";
 import {
   type ComponentProps,
   type ReactNode,
@@ -25,6 +26,7 @@ import { BACKDROP_INK, useInk } from "@/components/form-ink";
 import { FormModalShell } from "@/components/form-modal-sections";
 import { Separator } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
+import { RequestFeedback } from "@/components/RequestFeedback";
 import {
   ChoiceGroup,
   ChoiceRow,
@@ -47,6 +49,7 @@ import {
   useCompanies,
 } from "@/components/schedule-links-fields";
 import { SymbolView } from "@/components/symbol";
+import { TranslationReviewSheet } from "@/components/translation-review-sheet";
 import { alert } from "@/lib/alert";
 import { showError as toastFailure } from "@/lib/error-toast";
 import { eventDayKey } from "@/lib/event-time";
@@ -58,7 +61,6 @@ import {
   fetchScheduleAudienceRoles,
   fetchScheduleOwnerCandidates,
   fetchScheduleRsvp,
-  fetchScheduleTranslateAvailability,
   removeScheduleOwner,
   type ScheduleInput,
   type ScheduleOwner,
@@ -67,25 +69,28 @@ import {
   saveScheduleRsvp,
   saveScheduleTranslations,
   scheduleTypeLabel,
-  translateScheduleContent,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
+import { fetchTranslationAvailability, useTextEdits } from "@/lib/translations";
+import { useRead } from "@/lib/use-read";
 import { colors, radius, space, type } from "@/theme";
-
-const LANGUAGES: Language[] = ["es", "gl", "en"];
 
 type OptionSheetKind = "audience" | "publishing" | "attendance" | "people" | "staff";
 
-/** What a row shows of a chosen list: the first, and how many more. */
 const firstAndMore = (names: string[]) =>
   names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
 
-/** Width reserved at the leading edge of the Start/End card for the timeline dots. */
-/** The one column every leading icon and timeline mark is centred in, as wide as a row's glyph. */
+const CONTENT_FIELD_LABELS = {
+  title: "scheduleTitleLabel",
+  description: "scheduleDescriptionLabel",
+  location: "scheduleLocationLabel",
+} as const;
+type ContentField = keyof typeof CONTENT_FIELD_LABELS;
+const CONTENT_FIELDS = Object.keys(CONTENT_FIELD_LABELS) as ContentField[];
+
 const ICON_COLUMN = 20;
 const TIMELINE_RAIL = ICON_COLUMN + space.md;
 
-/** A label with its control at the trailing edge, as Calendar lays out Starts, Ends and Repeat. */
 function InlineRow({ label, children }: { label: string; children: ReactNode }) {
   const ink = useInk();
   return (
@@ -114,7 +119,6 @@ function InlineRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
-/** The timeline mark in a Start/End row's rail: a filled dot with a dotted tail, then a ring. */
 function TimelineMarker({ kind }: { kind: "start" | "end" }) {
   const ink = useInk();
   const center = 28;
@@ -165,7 +169,6 @@ function TimelineMarker({ kind }: { kind: "start" | "end" }) {
   );
 }
 
-/** A Start/End row: a single value with wheels under it on iOS, the date and time chips on Android. */
 function DateRow({
   label,
   value,
@@ -217,14 +220,8 @@ function DateRow({
   );
 }
 
-/** Width of the leading icon column of a form row, so separators start at the text. */
 const FIELD_ICON_SLOT = ICON_COLUMN + space.md;
 
-/**
- * One labelled row of a grouped form card: a leading symbol, then the field. `stacked` puts the
- * label above a wide control (date and time); `top` aligns the symbol with the first line of a
- * multiline field.
- */
 function FieldRow({
   icon,
   label,
@@ -284,7 +281,7 @@ function emptyForm(): ScheduleInput {
   return {
     title: "",
     description: null,
-    location: null,
+    locationI18n: { en: "", es: "", gl: "" },
     type: "activity",
     requiresScan: false,
     startsAt: startsAt.toISOString(),
@@ -299,20 +296,13 @@ function emptyForm(): ScheduleInput {
 }
 
 /**
- * H50 extension: `title`/`description` always resolve into the *viewer's*
- * own language, not the item's stored primary — editing an item authored in
- * another language shows/edits that viewer's translation (blank if none
- * exists yet), never a foreign-language value under a mismatched label.
- * Saving re-anchors primary_language to the editor's language server-side
- * (see the API's updateScheduleItem/reanchorPrimaryLanguage).
+ * H50: title/description are in the viewer's language, blank when untranslated, never another
+ * language under the wrong label. Saving re-anchors primary_language server-side.
  */
-/** The non-viewer locales' hand-edited/machine-translated title+description, including the item's original primary language if it isn't the viewer's own (H50 extension). */
+/** H50 */
 export { scheduleItemToForm, scheduleItemToTranslations } from "@hackos/shared/schedule-form";
 
-/**
- * Admin create/edit form (H59 3c) — same field set and validation as the
- * web app's ScheduleFormModal, not a reduced mobile form.
- */
+/** H59 3c: same fields and validation as the web app's ScheduleFormModal. */
 export function ScheduleFormModal({
   visible,
   onClose,
@@ -330,13 +320,10 @@ export function ScheduleFormModal({
   visible: boolean;
   onClose: () => void;
   placeholder?: ReactNode;
-  /** Present when editing; omit for create. */
   initial?: ScheduleInput;
   /**
-   * Present only when editing — same reason as scheduleId below. Already
-   * resolved into the *viewer's* language by scheduleItemToTranslations
-   * (H50 extension): editing an item authored in another language, this
-   * includes that original language as a normal translation entry.
+   * H50: already resolved to the viewer's language, so the original language arrives as a
+   * translation.
    */
   initialTranslations?: ScheduleTranslations;
   scheduleId?: number;
@@ -347,9 +334,7 @@ export function ScheduleFormModal({
     values: ScheduleInput,
     pendingOwners: ({ userId: number } | { freeTextName: string })[],
   ) => Promise<AdminScheduleItem>;
-  /** Called after the item and its translations have both been persisted. */
   onSaved?: (item: AdminScheduleItem) => void | Promise<void>;
-  /** Editing only: offers deleting the entry, and is told once it is gone. */
   onDeleted?: (id: number) => void;
 }) {
   const { t, language: accountLanguage } = useLocale();
@@ -365,14 +350,13 @@ export function ScheduleFormModal({
   // the item even exists — persisted right after create/update below.
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
   const [translateAvailable, setTranslateAvailable] = useState(false);
-  const [translating, setTranslating] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [editLanguage, setEditLanguage] = useState<Language>(accountLanguage);
   const [sheet, setSheet] = useState<OptionSheetKind | null>(null);
   const companies = useCompanies();
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const [openDateRow, setOpenDateRow] = useState<"start" | "end" | "publish" | null>(null);
 
-  /** One wheel at a time, eased open and closed. */
   function toggleDateRow(row: "start" | "end" | "publish") {
     setOpenDateRow((current) => (current === row ? null : row));
   }
@@ -413,102 +397,69 @@ export function ScheduleFormModal({
     setTranslations(start.initialTranslations ?? {});
     setEditLanguage(accountLanguage);
     setSheet(null);
+    setReviewing(false);
     setDescriptionOpen(false);
     setError(null);
   }, [ready, accountLanguage]);
 
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    void fetchScheduleAudienceRoles()
-      .then((list) => {
-        if (!cancelled) setRoles(list);
-      })
-      .catch(() => {
-        if (!cancelled) setRoles([]);
-      });
-    if (scheduleId) {
-      void fetchScheduleRsvp(scheduleId)
-        .then((settings) => {
-          if (cancelled) return;
-          setRsvpStored(settings);
-          setRsvpEnabled(settings.enabled);
-          setRsvpRoleIds(settings.roleIds);
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [ready, scheduleId]);
+  const roleRead = useRead(ready ? fetchScheduleAudienceRoles : null, setRoles);
+  const readRsvp = useCallback(() => fetchScheduleRsvp(scheduleId as number), [scheduleId]);
+  const rsvpRead = useRead(ready && scheduleId ? readRsvp : null, (settings) => {
+    setRsvpStored(settings);
+    setRsvpEnabled(settings.enabled);
+    setRsvpRoleIds(settings.roleIds);
+  });
+  const translateRead = useRead(
+    visible ? fetchTranslationAvailability : null,
+    setTranslateAvailable,
+  );
+  const failedRead = [roleRead, rsvpRead, translateRead].find((read) => read.error);
 
-  useEffect(() => {
-    if (!visible) return;
-    let cancelled = false;
-    void fetchScheduleTranslateAvailability()
-      .then((available) => {
-        if (!cancelled) setTranslateAvailable(available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [visible]);
-
-  const targetLanguages = LANGUAGES.filter((language) => language !== accountLanguage);
-  // Automatic translation only ever fills a blank locale — once one has
-  // translated text, redoing it means clearing it by hand first (mirrors
-  // announcements' "only fill languages that are still empty" rule).
-  const blankTargetLanguages = targetLanguages.filter((language) => !translations[language]?.title);
-
-  async function autoTranslate() {
-    if (blankTargetLanguages.length === 0) return;
-    if (!values.title.trim()) {
-      showError(t("scheduleTitleRequired"));
-      return;
-    }
-    setTranslating(true);
-    setError(null);
-    try {
-      const result = await translateScheduleContent({
-        title: values.title,
-        description: values.description,
-        targetLanguages: blankTargetLanguages,
-      });
-      setTranslations((current) => ({ ...current, ...result }));
-    } catch {
-      showError(t("couldNotTranslate"));
-    } finally {
-      setTranslating(false);
-    }
-  }
-
-  // The primary value lives on the item; every other language in the staged translations.
-  const editingPrimary = editLanguage === accountLanguage;
-  const titleValue = editingPrimary ? values.title : (translations[editLanguage]?.title ?? "");
-  const descriptionValue = editingPrimary
-    ? (values.description ?? "")
-    : (translations[editLanguage]?.description ?? "");
-
-  function setTitle(title: string) {
-    if (editingPrimary) setValues((current) => ({ ...current, title }));
+  const read = (language: Language, field: ContentField) =>
+    (field === "location"
+      ? values.locationI18n[language]
+      : language === accountLanguage
+        ? values[field]
+        : translations[language]?.[field]) ?? "";
+  function write(language: Language, field: ContentField, text: string) {
+    if (field === "location")
+      setValues((current) => ({
+        ...current,
+        locationI18n: { ...current.locationI18n, [language]: text },
+      }));
+    else if (language === accountLanguage)
+      setValues((current) => ({
+        ...current,
+        [field]: field === "description" ? text || null : text,
+      }));
     else
       setTranslations((current) => ({
         ...current,
-        [editLanguage]: { ...current[editLanguage], title },
+        [language]: { ...current[language], [field]: text },
       }));
   }
-
-  function setDescription(description: string) {
-    if (editingPrimary) setValues((current) => ({ ...current, description: description || null }));
-    else
-      setTranslations((current) => ({
-        ...current,
-        [editLanguage]: { ...current[editLanguage], description },
-      }));
-  }
+  const titleValue = read(editLanguage, "title");
+  const descriptionValue = read(editLanguage, "description");
+  const edits = useTextEdits();
+  const setTitle = (title: string) => {
+    edits.mark("title", editLanguage, titleValue, title);
+    write(editLanguage, "title", title);
+  };
+  const setDescription = (description: string) => {
+    edits.mark("description", editLanguage, descriptionValue, description);
+    write(editLanguage, "description", description);
+  };
+  const locationValue = read(editLanguage, "location");
+  const setLocation = (location: string) => {
+    edits.mark("location", editLanguage, locationValue, location);
+    write(editLanguage, "location", location);
+  };
+  const reviewTexts = CONTENT_FIELDS.map((field) => ({
+    key: field,
+    label: t(CONTENT_FIELD_LABELS[field]),
+    values: { es: read("es", field), gl: read("gl", field), en: read("en", field) },
+    detectSource: true,
+  }));
 
   const publishingState =
     values.visibility === "shown" ? "shown" : scheduledPublish ? "scheduled" : "draft";
@@ -523,15 +474,15 @@ export function ScheduleFormModal({
   const languageMenu = (
     <LanguageMenu
       current={editLanguage}
+      modified={reviewTexts.some(edits.isEdited)}
       onSelect={setEditLanguage}
-      onTranslate={translateAvailable ? () => void autoTranslate() : undefined}
+      onTranslate={translateAvailable ? () => setReviewing(true) : undefined}
       tag={(language) => languageTag(language, t)}
-      translateEnabled={!translating && blankTargetLanguages.length > 0}
-      translateLabel={t("translateAutomatically")}
+      translateEnabled={reviewTexts.some((text) => filledLanguages(text.values).length > 0)}
+      translateLabel={t("toastTranslate")}
     />
   );
 
-  /** Moving the start carries the end along, so the duration is kept. */
   function changeStart(date: Date) {
     setValues((current) => {
       const shift = date.getTime() - new Date(current.startsAt).getTime();
@@ -662,6 +613,18 @@ export function ScheduleFormModal({
 
   const sheets = (
     <>
+      {reviewing ? (
+        <TranslationReviewSheet
+          texts={edits.plan(reviewTexts)}
+          drafts={edits.drafts}
+          tint={sheetTint}
+          onApply={(approved) => {
+            for (const { key, target, text } of approved) write(target, key as ContentField, text);
+            edits.approved(approved);
+          }}
+          onClose={() => setReviewing(false)}
+        />
+      ) : null}
       {descriptionOpen ? (
         <EditorScreen ambient={ambient} onClose={() => setDescriptionOpen(false)}>
           <DescriptionEditor
@@ -894,6 +857,9 @@ export function ScheduleFormModal({
         sheetTint={sheetTint}
         title={scheduleId ? t("scheduleEdit") : t("scheduleAdd")}
       >
+        {failedRead?.error ? (
+          <RequestFeedback error={failedRead.error} onRetry={failedRead.retry} />
+        ) : null}
         <GlassSection>
           <View style={{ alignItems: "flex-start", flexDirection: "row", paddingRight: space.sm }}>
             <TextInput
@@ -946,9 +912,8 @@ export function ScheduleFormModal({
           <FieldRow icon="location" label={t("scheduleLocationLabel")}>
             <TextInput
               accessibilityLabel={t("scheduleLocationLabel")}
-              onChangeText={(location) =>
-                setValues((current) => ({ ...current, location: location || null }))
-              }
+              maxLength={300}
+              onChangeText={setLocation}
               placeholder={t("scheduleLocationLabel")}
               placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
@@ -957,7 +922,7 @@ export function ScheduleFormModal({
                 fontSize: type.body.fontSize,
                 paddingVertical: space.md,
               }}
-              value={values.location ?? ""}
+              value={locationValue}
             />
           </FieldRow>
           <Separator inset={space.lg + FIELD_ICON_SLOT} />
@@ -1067,14 +1032,13 @@ export function ScheduleFormModal({
   );
 }
 
-/** Every publicly visible role as a checkable row; `roles` is null while they load. */
+/** `roles` is null while loading. */
 function RoleChoices({
   roles,
   selectedIds,
   onChange,
   follows,
 }: {
-  /** The rows continue a card, under the control that revealed them. */
   follows?: boolean;
   roles: { id: number; name: string }[] | null;
   selectedIds: number[];
@@ -1102,7 +1066,7 @@ function RoleChoices({
   );
 }
 
-/** Negative, decrementing — real owner ids from the API are always positive. */
+/** Negative: real owner ids are positive. */
 let nextLocalOwnerId = -1;
 
 const ownerName = (owner: ScheduleOwner) =>
@@ -1110,10 +1074,8 @@ const ownerName = (owner: ScheduleOwner) =>
   ([owner.name, owner.surname].filter(Boolean).join(" ").trim() || owner.email || "");
 
 /**
- * Responsible-person picker. In create mode there's no `scheduleId` yet, so additions/removals
- * just mutate local state; the caller assigns the owners after the item is created. In edit mode
- * each change hits the owner endpoints immediately (mirrors the web admin table's picker). A
- * person without an account is added by typing the name.
+ * Without a `scheduleId` (create), owners stay local until the item exists; on edit each change
+ * hits the endpoints at once.
  */
 function OwnersField({
   owners,

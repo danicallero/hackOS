@@ -29,7 +29,6 @@ export function isOperator(capabilities: string[]): boolean {
   return STAFF_SCAN_CAPABILITIES.some((cap) => has(capabilities, cap));
 }
 
-/** Staff members with access to their personal logistics statistics. */
 export function canViewStaffStatistics(capabilities: string[]): boolean {
   return isOperator(capabilities) || has(capabilities, CAPABILITIES.LOGISTICS_STATS);
 }
@@ -117,7 +116,6 @@ export function primaryTabs(
   return ["schedule", "scan"];
 }
 
-/** Tabs represented inside the Others selector rather than the main bar. */
 export function overflowTabs(
   capabilities: string[],
   context: PersonalTabContext = NO_PERSONAL_QUEUE,

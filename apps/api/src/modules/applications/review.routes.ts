@@ -73,11 +73,7 @@ import {
   upsertReview,
 } from "./service.js";
 
-/**
- * H13 (APPLICATIONS_REVIEW): list + score responses, shared staff notes.
- * H14 (APPLICATIONS_DECIDE): internal accept/reject, batch/individual send,
- * resend.
- */
+/** H13 (APPLICATIONS_REVIEW), H14 (APPLICATIONS_DECIDE). */
 export function registerReviewRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const capability = (value: Capability) => routeAccess({ kind: "capability", capability: value });
@@ -92,7 +88,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     CAPABILITIES.APPLICATIONS_DECIDE,
   );
 
-  // ── H13: list responses for a form, with filters ───────────────────────────
+  // H13
   r.get(
     "/api/applications/:id/responses",
     {
@@ -198,7 +194,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     };
   }
 
-  // ── H13/H14: option counts for the review tables, independent of paging ────
+  // H13/H14
   r.get(
     "/api/applications/:id/responses/counts",
     {
@@ -270,7 +266,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H13/H14: every id of the filtered set (select-all, export, prev/next) ───
+  // H13/H14
   r.get(
     "/api/applications/:id/responses/ids",
     {
@@ -300,7 +296,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H13: per-reviewer score/notes (own row) ─────────────────────────────────
+  // H13
   r.put(
     "/api/responses/:responseId/my-review",
     {
@@ -326,7 +322,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H13: shared staff notes ─────────────────────────────────────────────────
+  // H13
   r.patch(
     "/api/responses/:responseId/staff-notes",
     {
@@ -350,7 +346,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── H14: internal decision ──────────────────────────────────────────────────
+  // H14
   r.post(
     "/api/responses/:responseId/decide",
     {
@@ -374,7 +370,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // ── H14: optional rejection reason ──────────────────────────────────────────
+  // H14
   r.patch(
     "/api/responses/:responseId/rejection-reason",
     {
@@ -392,7 +388,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       setRejectionReason(req.userId as number, req.params.responseId, req.body.reason ?? null),
   );
 
-  // ── H14: send an individual decision ────────────────────────────────────────
+  // H14
   r.post(
     "/api/responses/:responseId/send-decision",
     {
@@ -486,7 +482,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // ── H14: batch send one decision wave ─────────────────────────
+  // H14
   r.post(
     "/api/applications/:id/send-decisions",
     {
@@ -509,7 +505,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       }),
   );
 
-  // ── H13/H14: record an unsent waitlist decision ──────────────
+  // H13/H14
   r.post(
     "/api/responses/:responseId/waitlist",
     {
@@ -526,7 +522,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => moveToWaitlist(req.userId as number, req.params.responseId, req.body.wave),
   );
 
-  // ── H15: resend (second chance for the expired) ─────────────────────────────
+  // H15
   r.post(
     "/api/responses/:responseId/resend-decision",
     {
@@ -542,7 +538,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => resendDecision(req.userId as number, req.params.responseId),
   );
 
-  // ── re-accept a declined/rejected/expired response ───────────────────────────
   r.post(
     "/api/responses/:responseId/re-accept",
     {
@@ -558,7 +553,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => reAccept(req.userId as number, req.params.responseId),
   );
 
-  // ── revoke an accepted/confirmed spot → rejected (works post-confirmation) ────
   r.post(
     "/api/responses/:responseId/revoke-spot",
     {
@@ -574,7 +568,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => revokeSpot(req.userId as number, req.params.responseId),
   );
 
-  // ── M3.3: one user's responses for their profile Application tab ─────────────
   r.get(
     "/api/users/:id/applications",
     {
@@ -590,7 +583,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => ({ responses: await listUserResponsesForStaff(req.params.id) }),
   );
 
-  // ── decision pool (accepted/rejected/declined grouped for the review UI) ─────
   r.get(
     "/api/applications/:id/decision-pool",
     {
@@ -606,7 +598,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => getDecisionPool(req.params.id),
   );
 
-  // ── H14: revert a decision to review, or flip an unsent internal decision ────
+  // H14
   r.post(
     "/api/responses/:responseId/return-to-draft",
     {
@@ -645,7 +637,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // ── H15: get confirm link with token ─────────────────────────────────────────
+  // H15
   r.get(
     "/api/responses/:responseId/confirm-link",
     {
@@ -668,7 +660,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── single response detail with available actions ────────────────────────────
   r.get(
     "/api/responses/:responseId",
     {
@@ -690,7 +681,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── staff edit response form data ────────────────────────────────────────────
   r.put(
     "/api/responses/:responseId",
     {
@@ -707,7 +697,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => editResponse(req.userId as number, req.params.responseId, req.body.responses),
   );
 
-  // ── batch operations ─────────────────────────────────────────────────────────
   r.post(
     "/api/responses/batch/decide",
     {
@@ -760,7 +749,7 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => batchSendDecisions(req.userId as number, req.body.response_ids, req.body.wave),
   );
 
-  // ── H14/H15: batch re-send already-sent decisions (accepted/rejected/expired) ─
+  // H14/H15
   r.post(
     "/api/responses/batch/resend-decision",
     {
@@ -820,7 +809,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // ── batch re-accept (declined/rejected/expired → accepted) ───────────────────
   r.post(
     "/api/responses/batch/re-accept",
     {
@@ -836,7 +824,6 @@ export function registerReviewRoutes(app: FastifyInstance): void {
     async (req) => batchReAccept(req.userId as number, req.body.response_ids),
   );
 
-  // ── batch revoke spots (accepted/confirmed → rejected) ───────────────────────
   r.post(
     "/api/responses/batch/revoke-spot",
     {

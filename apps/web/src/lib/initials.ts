@@ -1,4 +1,3 @@
-/** Avatar fallback letters: first and last word, or two letters of one word; "?" when empty. */
 export function initials(name: string): string {
   const parts = name
     .trim()

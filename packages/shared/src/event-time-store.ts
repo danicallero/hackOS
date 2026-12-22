@@ -1,5 +1,5 @@
 import { deviceTimeZone, isValidTimeZone } from "@hackos/shared/event-time";
-/** H45/H47: each client owns a store, shared validation/fallback and notifications. */
+/** H45, H47 */
 export function createEventTimeZoneStore() {
   let eventZone: string | null = null;
   const listeners = new Set<() => void>();

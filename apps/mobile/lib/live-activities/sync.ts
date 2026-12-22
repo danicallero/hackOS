@@ -13,12 +13,8 @@ import {
 import { liveActivityDeviceId, readLiveActivityState, updateLiveActivityState } from "./store";
 
 /**
- * Foreground Live Activity orchestration (#966; H38 queue, H25/H26 staff
- * activities, H59 attendee activities, H19 deadline, H22 accreditation
- * desk). The API computes every state (see docs/live-activities.md);
- * this module registers the device and its tokens, then mirrors
- * `GET /api/me/live-activities` onto the system surfaces through the platform
- * host. Everything is best effort: a failure never blocks the app.
+ * Foreground Live Activity orchestration (#966; H38, H25/H26, H59, H19, H22). The API computes
+ * every state (docs/live-activities.md); this mirrors it onto the system surfaces.
  */
 
 const JSON_HEADERS = { "content-type": "application/json" };
@@ -198,7 +194,6 @@ async function apply(
   return desired;
 }
 
-/** App opened: asks the API to release this device's dismissals. True when it did. */
 async function reopenDismissed(): Promise<boolean> {
   if (!deviceSynced) return false;
   try {

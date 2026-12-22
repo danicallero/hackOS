@@ -10,12 +10,12 @@ import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { AppRefreshControl } from "@/components/app-refresh-control";
 import { HeaderBackButton } from "@/components/header-back-button";
 import { ActionButton, Section, Separator } from "@/components/native-ui";
+import { nativeStackScreenOptions, safeBack } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
-import { nativeStackScreenOptions, safeBack } from "@/lib/navigation";
 import { useRouterTabBarScrollBottomInset } from "@/lib/router-tabs-inset";
 import { fetchScanLog, type ScanLogEntry } from "@/lib/scan-log";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
@@ -382,7 +382,7 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
         numberOfLines={1}
         style={{ ...type.compact, color: colors.secondaryLabel, paddingLeft: 32 }}
       >
-        {sourceLabel} · {context}
+        {sourceLabel}, {context}
       </Text>
       {method ? (
         <Text
@@ -408,11 +408,11 @@ function ScanLogRow({ entry, onPress }: { entry: ScanLogEntry; onPress: () => vo
 function contextLabel(entry: ScanLogEntry, t: ReturnType<typeof useLocale>["t"]): string {
   if (entry.source === "activity") {
     const activity = entry.activityName ?? entry.detail ?? t("scanLogUnknownActivity");
-    return entry.activityCategory ? `${activity} · ${entry.activityCategory}` : activity;
+    return entry.activityCategory ? `${activity}, ${entry.activityCategory}` : activity;
   }
   if (entry.source === "door") {
     const direction = entry.doorKind === "out" ? t("scannerOut") : t("scannerIn");
-    return entry.doorLocation ? `${direction} · ${entry.doorLocation}` : direction;
+    return entry.doorLocation ? `${direction}, ${entry.doorLocation}` : direction;
   }
   return entry.badgeId ? `${t("scanLogBadge")} ${entry.badgeId}` : t("scanLogAccreditation");
 }
@@ -425,12 +425,12 @@ function methodLabel(entry: ScanLogEntry, t: ReturnType<typeof useLocale>["t"]):
       : entry.method === "nfc"
         ? t("scanLogMethodNfc")
         : t("scanLogMethodManual");
-  return entry.badgeId ? `${method} · ${t("scanLogBadge")} ${entry.badgeId}` : method;
+  return entry.badgeId ? `${method}, ${t("scanLogBadge")} ${entry.badgeId}` : method;
 }
 
 function formatTime(iso: string): string {
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "";
   return formatDeviceClock(date, undefined, {
     hour: "numeric",
     minute: "2-digit",

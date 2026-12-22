@@ -12,7 +12,7 @@ import {
 } from "../helpers.js";
 import { admitParticipant } from "../projects/fixtures.js";
 
-/** H61-H67 help desk: helper profiles, topics, routing, claims and coverage. */
+/** H61-H67 */
 
 let app: App;
 const getApp = useTestApp();
@@ -40,7 +40,7 @@ function call(
 const helperCaps = [CAPABILITIES.HELPDESK_OFFER];
 const participantCaps = [CAPABILITIES.HELPDESK_REQUEST];
 
-/** Only eligible helpers (or managers) add topics, so seed through a fresh helper. */
+/** Only eligible helpers or managers add topics. */
 async function topic(name: string, _as?: number): Promise<number> {
   const seeder = await createUserWithCapabilities(helperCaps);
   const res = await call("POST", "/api/helpdesk/topics", seeder, { name });
@@ -68,7 +68,6 @@ const aroundNow = () => ({
   endsAt: new Date(Date.now() + hour).toISOString(),
 });
 
-/** A published helper with topics; `available` adds a current interval and presence. */
 async function helper(topicIds: number[], opts: { scheduled?: boolean; present?: boolean } = {}) {
   const id = await createUserWithCapabilities(helperCaps);
   const res = await call("PUT", "/api/me/helper-profile", id, {
@@ -154,7 +153,6 @@ describe("H61 category catalog", () => {
         .json()
         .topics.map((t: { name: string }) => t.name);
     expect(await names(asker)).toEqual(["InVenue"]);
-    // A helper preparing a profile sees the whole catalog, unless a request form asks.
     const preparing = await createUserWithCapabilities(helperCaps);
     expect(await names(preparing)).toEqual(expect.arrayContaining(["InVenue", "Away"]));
     expect(await names(preparing, "?available=1")).toEqual(["InVenue"]);
@@ -189,7 +187,7 @@ describe("H61 helper profile", () => {
   it("leaves the bio to the public profile, stays separate from sharing consent and shows categories on the public card", async () => {
     const h = await createUserWithCapabilities(helperCaps);
     const t = await topic("Angular", h);
-    // A helper can publish without naming any categories: a generalist (H61, H65).
+    // H61, H65
     const generalist = await call("PUT", "/api/me/helper-profile", h, {
       published: true,
       topicIds: [],
@@ -223,7 +221,7 @@ describe("H61 helper profile", () => {
       `SELECT count(*)::int AS n FROM audit_log WHERE entity_type = 'helper_profile' AND actor_id = $1`,
       [h],
     );
-    // H53: only the publication (consent) is audited; the helper's own topic edits are not.
+    // H53: only the publication (consent) is audited.
     expect(rows[0].n).toBe(1);
   });
 
@@ -487,7 +485,7 @@ describe("H64-H65 requests and routing", () => {
     const teams = await call("GET", "/api/helpdesk/projects", p);
     expect(teams.statusCode).toBe(200);
     expect(teams.json()).toEqual({ projects: [] });
-    // An older client may still send the retired team field; it is ignored.
+    // Older clients still send the retired team field.
     const created = await call("POST", "/api/helpdesk/requests", p, {
       description: "I am stuck",
       location: "Table 12",
@@ -508,7 +506,6 @@ describe("H64-H65 requests and routing", () => {
     expect((await call("GET", `/api/helpdesk/requests/${id}`, mate)).statusCode).toBe(404);
     expect((await call("POST", `/api/helpdesk/requests/${id}/cancel`, mate)).statusCode).toBe(404);
 
-    // The teammate's own request is independent of their teammate's active one.
     const own = await call("POST", "/api/helpdesk/requests", mate, {
       description: "Me too",
       location: "Table 12",
@@ -670,7 +667,6 @@ describe("H66 claiming", () => {
       mode: "on_my_way",
     });
     expect(claim.statusCode).toBe(200);
-    // Unpublish: the list and ordinary readers lose the helper, the claim keeps them.
     const topics = (await call("GET", "/api/me/helper-profile", h))
       .json()
       .topics.map((x: { id: number }) => x.id);
@@ -679,10 +675,8 @@ describe("H66 claiming", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().profile.userId).toBe(h);
     expect((await call("GET", `/api/helpdesk/helpers/${h}`, unrelated)).statusCode).toBe(404);
-    // A different, unclaimed and unpublished helper stays hidden from the requester.
     await call("PUT", "/api/me/helper-profile", other, { published: false, topicIds: topics });
     expect((await call("GET", `/api/helpdesk/helpers/${other}`, p)).statusCode).toBe(404);
-    // Released: the claim no longer grants access.
     await call("POST", `/api/helpdesk/requests/${id}/release`, h);
     expect((await call("GET", `/api/helpdesk/helpers/${h}`, p)).statusCode).toBe(404);
   });
@@ -785,7 +779,7 @@ describe("H66 claiming", () => {
     expect(cancel.json().error.details.code).toBe("help_request_closed");
     const inbox = await call("GET", "/api/helpdesk/inbox?scope=mine", h2);
     expect(inbox.json().requests.map((r: { id: number }) => r.id)).toEqual([id]);
-    // H65: every helper sees what another one claimed or closed, not only their own.
+    // H65
     const team = await call("GET", "/api/helpdesk/inbox?scope=team", h1);
     expect(team.json().requests.map((r: { id: number }) => r.id)).toEqual([id]);
     const { rows } = await pool.query(
@@ -801,7 +795,7 @@ describe("H66 claiming", () => {
     const h = helpers[0] as number;
     await call("POST", `/api/helpdesk/requests/${id}/claim`, h, { mode: "on_my_way" });
     await pool.query(`UPDATE users SET account_state = 'removal_pending' WHERE id = $1`, [h]);
-    // The H54 trigger normally blocks writes to a row that still references the pending user.
+    // The H54 trigger normally blocks writes to a row that references the pending user.
     await pool.query(`ALTER TABLE help_requests DISABLE TRIGGER h54_active_user_claimed_by`);
     let resolved: Awaited<ReturnType<typeof call>>;
     try {
@@ -901,9 +895,8 @@ describe("H67 coverage", () => {
   });
 });
 
-/** H64-H65 challenge-specific help and sponsor preference. */
+/** H64-H65 */
 describe("H64-H65 challenge help and sponsor preference", () => {
-  /** A sponsor helper (published, available, present) of a fresh enterprise. */
   async function sponsorHelper(
     enterpriseId: number,
     topicIds: number[],
@@ -934,7 +927,7 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     enterpriseId: number,
     opts: { visibility?: string; test?: boolean } = {},
   ): Promise<number> {
-    // The author is any sponsor row of the enterprise; create a throwaway one.
+    // The author may be any sponsor row of the enterprise.
     const owner = await createUser();
     const { rows: sp } = await pool.query(
       `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
@@ -1055,7 +1048,6 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     });
     expect(claim.statusCode).toBe(200);
 
-    // Turning the limit off restores the full inbox.
     const off = await call("PUT", "/api/me/helper-profile", limited, {
       published: true,
       topicIds: [t],
@@ -1075,7 +1067,7 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     const t = await topic("Mobile", p1);
     const mentor = await helper([t]);
 
-    // No sponsor available: normal routing, no `sponsor` outcome.
+    // H65
     const invalid = await ask(p1, { other: false, topicIds: [t], preferSponsor: true });
     expect(invalid.statusCode).toBe(400);
     const without = await ask(p1, {
@@ -1088,7 +1080,6 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(await outbox(mentor)).toHaveLength(1);
 
     const sponsor = await sponsorHelper(e, [t]);
-    // A sponsor of another company must not win the chosen challenge preference.
     const unrelated = await sponsorHelper(await enterprise(), [t]);
     const byTopic = await ask(p2, {
       challengeId: c,
@@ -1097,14 +1088,12 @@ describe("H64-H65 challenge help and sponsor preference", () => {
       preferSponsor: true,
     });
     expect(byTopic.json()).toMatchObject({ routing: "sponsor", notifiedCount: 1 });
-    // Sponsor matched by challenge, with Other.
     const byChallenge = await ask(p3, { challengeId: c, preferSponsor: true });
     expect(byChallenge.json()).toMatchObject({ routing: "sponsor", notifiedCount: 1 });
     expect(await outbox(sponsor)).toHaveLength(2);
     expect(await outbox(unrelated)).toHaveLength(0);
     expect(await outbox(mentor)).toHaveLength(1);
 
-    // An unavailable sponsor does not count.
     const p4 = await createUserWithCapabilities(participantCaps);
     await exit(sponsor);
     const away = await ask(p4, {
@@ -1130,7 +1119,6 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(set.statusCode, set.body).toBe(200);
     expect(set.json()).toMatchObject({ ownChallengesOnly: true, company: expect.any(String) });
 
-    // No challenge of their own yet: they are asked about nothing.
     const foreign = await ask(p1, { other: false, topicIds: [t], challengeId: theirs });
     const general = await ask(p2, { other: true });
     expect(foreign.json().routing).toBe("none");
@@ -1149,7 +1137,6 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     expect(added.json().notifiedCount).toBe(1);
     expect(await open()).toEqual([added.json().id]);
 
-    // Omitting it keeps the choice; leaving the company ends its effect.
     expect((await put(rep, {})).json().ownChallengesOnly).toBe(true);
     await pool.query("DELETE FROM sponsors WHERE user_id = $1", [rep]);
     expect(await open()).toHaveLength(3);
@@ -1217,7 +1204,6 @@ describe("H64-H65 challenge help and sponsor preference", () => {
     const detail = await call("GET", `/api/helpdesk/helpers/${mentor}`, mentor);
     expect(detail.json().challenges).toHaveLength(2);
 
-    // Omitting the field keeps the stored set; [] clears it.
     const keep = await call("PUT", "/api/me/helper-profile", mentor, {
       published: true,
       topicIds: [t],
@@ -1292,7 +1278,7 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
     expect(rows[0].after.changedFields).toContain("directoryVisible");
     await call("PUT", "/api/me/helper-profile", id, { published: false, topicIds: [t] });
     expect(await visible()).toBe(true);
-    // The person unshares later; a topic edit while published does not reshare.
+    // A topic edit while published must not reshare.
     await call("PUT", "/api/me/helper-profile", id, { published: true, topicIds: [t] });
     await pool.query(
       `UPDATE user_public_profiles SET directory_visible = false WHERE user_id = $1`,
@@ -1320,13 +1306,11 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
     // Madrid: the final hacking day remains available through local midnight.
     expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:00:00Z")).statusCode).toBe(200);
     expect((await put("2030-01-02T18:00:00Z", "2030-01-02T23:01:00Z")).statusCode).toBe(400);
-    // Without hacking bounds the event start is the limit.
     await pool.query(
       `UPDATE event_config SET hacking_starts_at = NULL, hacking_ends_at = NULL WHERE id = 1`,
     );
     expect((await put("2030-01-01T07:00:00Z", "2030-01-01T09:00:00Z")).statusCode).toBe(400);
     expect((await put("2030-01-01T08:00:00Z", "2030-01-01T09:00:00Z")).statusCode).toBe(200);
-    // No window, no restriction.
     await pool.query(
       `UPDATE event_config SET event_starts_at = NULL, event_ends_at = NULL WHERE id = 1`,
     );
@@ -1395,7 +1379,7 @@ describe("H61-H62 publishing shares the profile and suggests an interval", () =>
   });
 });
 
-/** H64, H66: helpers see the public profile of whoever asks them for help. */
+/** H64, H66 */
 describe("H64-H66 requester profile for helpers", () => {
   async function share(userId: number, opts: { photo?: boolean } = {}) {
     await admitParticipant(userId);
@@ -1427,7 +1411,6 @@ describe("H64-H66 requester profile for helpers", () => {
     const coverage = await createUserWithCapabilities([CAPABILITIES.HELPDESK_COVERAGE]);
     const id = await ask(p, t);
 
-    // Requester does not share yet: name only, no profile.
     const hidden = await call("GET", `/api/helpdesk/requests/${id}`, routed);
     expect(hidden.json().requesterProfile).toBeNull();
     expect(hidden.json().requester.userId).toBe(p);
@@ -1442,14 +1425,12 @@ describe("H64-H66 requester profile for helpers", () => {
     expect(
       (await call("GET", `/api/helpdesk/requests/${id}`, manager)).json().requesterProfile,
     ).toMatchObject({ userId: p });
-    // Coverage readers see the request but not the profile; the requester needs none.
     expect(
       (await call("GET", `/api/helpdesk/requests/${id}`, coverage)).json().requesterProfile,
     ).toBeNull();
     expect(
       (await call("GET", `/api/helpdesk/requests/${id}`, p)).json().requesterProfile,
     ).toBeNull();
-    // A helper who was not routed (eligible, but not notified) gets none.
     const other = (await call("GET", `/api/helpdesk/requests/${id}`, unrouted)).json();
     expect(other.requesterProfile).toBeNull();
 
@@ -1458,7 +1439,6 @@ describe("H64-H66 requester profile for helpers", () => {
     expect(
       (await call("GET", `/api/helpdesk/requests/${id}`, routed)).json().requesterProfile,
     ).toMatchObject({ userId: p });
-    // The read creates no diary contact.
     const { rows } = await pool.query(`SELECT 1 FROM diary_entries WHERE owner_id = $1`, [routed]);
     expect(rows).toHaveLength(0);
   });
@@ -1470,21 +1450,15 @@ describe("H64-H66 requester profile for helpers", () => {
     const unrelated = await helper([await topic("Other2")], { scheduled: false, present: false });
     await share(p, { photo: true });
     await ask(p, t);
-    // Neither has a stored file, so allowed viewers get 404 from the missing
-    // object while unrelated ones are refused earlier with the same status;
-    // the CV route is the observable difference: shared flag off → 404 for all.
+    // Both answers are 404 with nothing stored, so only storing a CV tells allowed viewers apart.
     const cvRouted = await call("GET", `/api/directory/${p}/cv`, routed);
     const cvUnrelated = await call("GET", `/api/directory/${p}/cv`, unrelated);
     expect(cvRouted.statusCode).toBe(404);
     expect(cvUnrelated.statusCode).toBe(404);
     const pdf = Buffer.from("%PDF-1.4\n%%EOF\n");
     const stored = `profiles/${p}/cv/${crypto.randomUUID().replaceAll("-", "")}.pdf`;
-    try {
-      const { putObject } = await import("../../src/lib/storage.js");
-      await putObject(stored, pdf, "application/pdf");
-    } catch {
-      return; // no object store (bucket) in this environment: nothing more to observe
-    }
+    const { putObject } = await import("../../src/lib/storage.js");
+    await putObject(stored, pdf, "application/pdf");
     await pool.query(
       `UPDATE user_public_profiles SET share_cv = true, cv_key = $2, cv_filename = 'cv.pdf', cv_uploaded_at = now()
         WHERE user_id = $1`,
@@ -1494,7 +1468,6 @@ describe("H64-H66 requester profile for helpers", () => {
     expect(ok.statusCode).toBe(200);
     expect(ok.rawPayload.equals(pdf)).toBe(true);
     expect((await call("GET", `/api/directory/${p}/cv`, unrelated)).statusCode).toBe(404);
-    // Requester stops sharing: the same viewer loses the CV.
     await pool.query(
       `UPDATE user_public_profiles SET directory_visible = false WHERE user_id = $1`,
       [p],
@@ -1563,7 +1536,7 @@ describe("H64-H66 requester profile for helpers", () => {
     });
     expect(limited.statusCode).toBe(200);
     await share(p);
-    const id = await ask(p, t); // no challenge: never routed to the limited sponsor
+    const id = await ask(p, t);
     expect((await call("GET", `/api/helpdesk/requests/${id}`, sponsor)).statusCode).toBe(404);
     expect((await call("GET", `/api/directory/${p}/cv`, sponsor)).statusCode).toBe(404);
   });
@@ -1604,7 +1577,6 @@ describe("H66 resolved request as presence checkpoint", () => {
     expect(tl.signals[1]).toMatchObject({ kind: "help", category: "helpdesk", activityName: null });
     expect(tl.windows[0]).toMatchObject({ status: "secured", closedBy: "help" });
     expect(tl.conflicts).toHaveLength(0);
-    // The helper has no door entry: the signal is listed but opens nothing.
     const other = await timeline(h);
     expect(other.signals.map((s) => s.source)).toEqual(["help"]);
   });
@@ -1646,7 +1618,7 @@ describe("H63 own preview equals the public helper view", () => {
   });
 });
 
-/** H64-H65: first come, first served queue and editing an open request. */
+/** H64-H65 */
 describe("H64-H65 queue order and request edits", () => {
   async function ask(requester: number, topicIds: number[], extra: Record<string, unknown> = {}) {
     const res = await call("POST", "/api/helpdesk/requests", requester, {
@@ -1778,8 +1750,7 @@ describe("H64-H65 queue order and request edits", () => {
       [r.id],
     );
     expect(rows[0].status).toBe("claimed");
-    // Either the edit won the lock (and the claim took the edited request)
-    // or the claim won and the edit was refused: never an edit on a claim.
+    // Either race order is legal, but never an edit on a claim.
     if (editRes.statusCode === 200) expect(rows[0].description).toBe("Edited");
     else {
       expect(editRes.statusCode).toBe(409);
@@ -1816,12 +1787,13 @@ describe("H8, H63 support public roles", () => {
   });
 });
 
-/** H64: opening hours gate only the creation of new requests. */
+/** H64 */
 describe("H64 opening hours", () => {
   const manageCaps = [CAPABILITIES.HELPDESK_MANAGE];
+  const base = Date.now();
   const win = (fromH: number, toH: number) => ({
-    startsAt: new Date(Date.now() + fromH * hour).toISOString(),
-    endsAt: new Date(Date.now() + toH * hour).toISOString(),
+    startsAt: new Date(base + fromH * hour).toISOString(),
+    endsAt: new Date(base + toH * hour).toISOString(),
   });
   const body = { description: "Stuck", location: "Table 4", topicIds: [], other: true };
 
@@ -1930,7 +1902,6 @@ describe("H64 opening hours", () => {
     expect(refused.statusCode).toBe(409);
     expect(refused.json()).toMatchObject({ error: { details: { code: "helpdesk_closed" } } });
 
-    // Everything else keeps working: the existing request can be canceled.
     const cancel = await call("POST", `/api/helpdesk/requests/${created.json().id}/cancel`, p);
     expect(cancel.statusCode).toBe(200);
 
@@ -2032,7 +2003,6 @@ describe("category catalog management (H61)", () => {
 describe("who may request help (H64)", () => {
   it("limits requests to people with event access unless the organizer opens them", async () => {
     const manager = await createUserWithCapabilities([CAPABILITIES.HELPDESK_MANAGE]);
-    // helpdesk:request alone, without a role that grants event access.
     const outsider = await createUserWithCapabilities(participantCaps);
     await pool.query(
       "UPDATE roles SET event_access = false WHERE id IN (SELECT role_id FROM user_roles WHERE user_id = $1)",
@@ -2051,7 +2021,6 @@ describe("who may request help (H64)", () => {
     expect(opened.json().eventAccessOnly).toBe(false);
     expect((await call("POST", "/api/helpdesk/requests", outsider, body)).statusCode).toBe(201);
 
-    // Leaving the flag out keeps it; turning it back on closes the door again.
     const kept = await call("PUT", "/api/helpdesk/schedule", manager, { windows: [] });
     expect(kept.json().eventAccessOnly).toBe(false);
     await call("PUT", "/api/helpdesk/schedule", manager, { windows: [], eventAccessOnly: true });

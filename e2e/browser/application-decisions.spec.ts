@@ -3,7 +3,7 @@ import { installApplicationReviewFixture } from "./application-review-fixture";
 import { expect, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H14 covers sending selected pending decisions in a batch.
+// H14
 test("outbox sends only the selected decision types with a stubbed API", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await installApplicationReviewFixture(page.context(), { decide: true, stats: true });
@@ -129,7 +129,6 @@ test("outbox sends only the selected decision types with a stubbed API", async (
 
 type StubRow = [id: number, status: string, wave: number | null];
 
-/** Stubs the responses list and the batch decide call; returns the posted decide bodies. */
 async function stubWaveResponses(page: Page, rows: StubRow[]) {
   await page.route(/\/api\/applications\/1\/responses(\/(counts|ids))?(\?.*)?$/, (route) =>
     route.fulfill({
@@ -159,7 +158,7 @@ async function stubWaveResponses(page: Page, rows: StubRow[]) {
   return bodies;
 }
 
-// H14: a decision lands in the active wave on click and in an earlier one from the hover menu.
+// H14
 test("review decisions default to the active wave and can target an earlier one", async ({
   page,
 }) => {
@@ -194,7 +193,6 @@ test("review decisions default to the active wave and can target an earlier one"
   expect(bodies[1]).toMatchObject({ decision: "accepted", wave: 1, response_ids: [31] });
 });
 
-// Screenshot tour of the wave UI, written to /tmp when HACKOS_WAVE_SCREENSHOTS is set.
 test("wave screens with statistics", async ({ page }) => {
   test.skip(!process.env.HACKOS_WAVE_SCREENSHOTS, "screenshots only");
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -245,7 +243,7 @@ test("wave screens with statistics", async ({ page }) => {
   await shot("9-send-modal-wave-picker");
 });
 
-// H14: only the empty active wave offers deletion.
+// H14
 test("an empty active wave can be deleted from the wave menu", async ({ page }) => {
   await installApplicationReviewFixture(page.context(), { decide: true });
   await page.route(/\/api\/applications\/1\/responses(\/(counts|ids))?(\?.*)?$/, (route) =>

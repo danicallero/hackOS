@@ -7,11 +7,8 @@ import { useLocale } from "@/lib/i18n";
 import { maintenanceStore } from "@/lib/maintenance";
 
 /**
- * Replaces the whole app with a waiting screen while a database restore holds
- * the maintenance lock (#539). It is armed by the first `503
- * maintenance_in_progress` any request sees, polls the lock-free status
- * endpoint, and reloads once the lock is gone so no stale state survives the
- * restore.
+ * #539: armed by the first `503 maintenance_in_progress`; reloads once the lock is gone so no stale
+ * state survives the restore.
  */
 export function MaintenanceGate({ children }: { children: React.ReactNode }) {
   const phase = useSyncExternalStore(maintenanceStore.subscribe, maintenanceStore.get, () => null);

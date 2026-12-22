@@ -2,7 +2,7 @@ import type { AnswerValue, Question } from "@hackos/shared/questions";
 
 export type Answers = Record<string, AnswerValue>;
 
-/** A number is unanswered until a judge gives one: no score may be assumed (H36). */
+/** A number stays unanswered until a judge gives one: no score may be assumed (H36). */
 function defaultValue(question: Question): AnswerValue {
   switch (question.kind) {
     case "boolean":
@@ -20,7 +20,6 @@ export function answerHasValue(value: AnswerValue | undefined): boolean {
   return true;
 }
 
-/** Coerce stored answers to the shape each question kind's control expects. */
 export function normalizeAnswers(
   panel: Question[],
   raw: Record<string, unknown> | undefined,

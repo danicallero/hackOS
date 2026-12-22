@@ -11,11 +11,7 @@ import {
   getEntry,
 } from "./fixtures.js";
 
-/**
- * Multi-edition queue (H29, H38, H40, H41): lists, boards, exports and the
- * participant status are scoped to the viewed edition; by-id endpoints answer
- * 404 for another edition's rows; a closed edition rejects queue mutations.
- */
+/** H29, H38, H40, H41: multi-edition queue scoping. */
 
 const getApp = useTestApp();
 
@@ -31,7 +27,6 @@ async function createEdition(key: string, status: "draft" | "active" | "closed" 
   );
 }
 
-/** A staff user holding `capabilities` in the current edition and in `editions`. */
 async function staffIn(capabilities: string[], editions: string[]): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole(capabilities);
@@ -45,25 +40,6 @@ async function staffIn(capabilities: string[], editions: string[]): Promise<numb
     ]);
   }
   return userId;
-}
-
-/** Challenge (+ its queue group) authored by an enterprise of `eventKey`. */
-async function challengeIn(eventKey: string): Promise<number> {
-  const pool = await db();
-  const ownerId = await createUser();
-  const enterprise = await pool.query(
-    `INSERT INTO enterprises (name, event_key) VALUES ($1, $2) RETURNING id`,
-    [`ent-${crypto.randomUUID()}`, eventKey],
-  );
-  const sponsor = await pool.query(
-    `INSERT INTO sponsors (enterprise_id, user_id) VALUES ($1, $2) RETURNING id`,
-    [enterprise.rows[0].id, ownerId],
-  );
-  const { rows } = await pool.query(
-    `INSERT INTO challenges (author, title) VALUES ($1, $2) RETURNING id`,
-    [sponsor.rows[0].id, `Challenge ${eventKey} ${crypto.randomUUID().slice(0, 6)}`],
-  );
-  return rows[0].id;
 }
 
 async function roomIn(eventKey: string, name: string): Promise<number> {
@@ -101,8 +77,8 @@ describe("queue lists are scoped to the viewed edition", () => {
     const staff = await staffIn([CAPABILITIES.QUEUE_ADMIN, CAPABILITIES.QUEUE_OPERATE], ["e2"]);
     const roomE1 = await createRoom({ name: "Room E1" });
     const roomE2 = await roomIn("e2", "Room E2");
-    await challengeIn("default");
-    await challengeIn("e2");
+    await createChallenge({ eventKey: "default" });
+    await createChallenge({ eventKey: "e2" });
     const app = await getApp();
 
     const current = await app.inject({
@@ -171,8 +147,8 @@ describe("queue lists are scoped to the viewed edition", () => {
   it("scopes the reviews list and its CSV export", async () => {
     await createEdition("e2");
     const admin = await staffIn([CAPABILITIES.QUEUE_ADMIN], ["e2"]);
-    const c1 = await challengeIn("default");
-    const c2 = await challengeIn("e2");
+    const c1 = await createChallenge({ eventKey: "default" });
+    const c2 = await createChallenge({ eventKey: "e2" });
     const repo1 = await repoIn("default");
     const repo2 = await repoIn("e2");
     const e1Entry = await enqueueRepo(c1, repo1, 1);
@@ -224,7 +200,7 @@ describe("queue lists are scoped to the viewed edition", () => {
       roleId,
     ]);
     const c1 = await createChallenge();
-    const c2 = await challengeIn("e2");
+    const c2 = await createChallenge({ eventKey: "e2" });
     await assignChallengeToRoom(await createRoom(), c1);
     const repo1 = await repoIn("default", [me]);
     const repo2 = await repoIn("e2", [me]);
@@ -250,7 +226,7 @@ describe("queue by-id endpoints, mutations and ticks", () => {
   it("reads an entry's history only from the entry's own edition", async () => {
     await createEdition("e2");
     const staff = await staffIn([CAPABILITIES.QUEUE_OPERATE, CAPABILITIES.QUEUE_ADMIN], ["e2"]);
-    const c2 = await challengeIn("e2");
+    const c2 = await createChallenge({ eventKey: "e2" });
     const entryId = await enqueueRepo(c2, await repoIn("e2"), 1);
     const app = await getApp();
 
@@ -270,7 +246,7 @@ describe("queue by-id endpoints, mutations and ticks", () => {
   it("rejects a queue mutation in a closed edition with edition_closed", async () => {
     await createEdition("e3");
     const pool = await db();
-    const c3 = await challengeIn("e3");
+    const c3 = await createChallenge({ eventKey: "e3" });
     const entryId = await enqueueRepo(c3, await repoIn("e3"), 1);
     const staff = await staffIn([CAPABILITIES.QUEUE_OPERATE], ["e3"]);
     await pool.query(
@@ -299,7 +275,7 @@ describe("queue by-id endpoints, mutations and ticks", () => {
     const c1 = await createChallenge();
     await assignChallengeToRoom(roomE1, c1);
     const e1Entry = await enqueueRepo(c1, (await createRepoWithTeam()).repoId, 1);
-    const c2 = await challengeIn("e2");
+    const c2 = await createChallenge({ eventKey: "e2" });
     const e2Entry = await enqueueRepo(c2, await repoIn("e2"), 1);
 
     const { pumpTick } = await import("../../src/modules/queue/pump.js");

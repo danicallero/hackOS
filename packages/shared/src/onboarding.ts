@@ -1,6 +1,5 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 
-/** HackUDC 2027 onboarding: event-scoped attendance and resumable steps. */
 export const MENTOR_PROFILE_CAPABILITY = CAPABILITIES.HELPDESK_OFFER;
 export const ATTENDANCE_KINDS = ["participant", "mentor", "sponsor", "staff"] as const;
 export type AttendanceKind = (typeof ATTENDANCE_KINDS)[number];

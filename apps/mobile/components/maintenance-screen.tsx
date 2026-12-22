@@ -6,11 +6,7 @@ import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import { maintenanceStore } from "@/lib/maintenance";
 
-/**
- * Blocking screen shown while a database restore holds the maintenance lock
- * (#539). It polls the lock-free status endpoint and hands control back to the
- * app as soon as the lock is gone.
- */
+/** #539: shown while a database restore holds the maintenance lock. */
 export function MaintenanceScreen({ phase }: { phase: string }) {
   const { t } = useLocale();
 

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { formatDateRangeInZone } from "@hackos/shared/event-time";
 import type { Language } from "@hackos/shared/locale";
 import en from "@hackos/shared/locales/en/web.json";
 import es from "@hackos/shared/locales/es/web.json";
@@ -6,18 +7,16 @@ import gl from "@hackos/shared/locales/gl/web.json";
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { ApiError, api } from "@/lib/api";
+import { textForDisplay } from "@/lib/challenges";
+import { DESIGN_SYSTEM_GROUPS, type DesignSystemEntry } from "@/lib/design-system-registry";
 import { isLanguage, LANGUAGE_PREFERENCE_KEY, LOCALE_CODES } from "@/lib/locale";
 import { SOCIAL_IMAGE_PATH } from "@/lib/metadata";
 import { type Destination, destinationOf, encodeDestination } from "@/lib/share-destination";
-import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER } from "@/lib/share-headers";
+import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER, SHARE_VIEW_HEADER } from "@/lib/share-headers";
 
-/**
- * H11/H45: what a shared link previews. Everything here comes from anonymous
- * public reads, so a crawler and a signed-in sharer get the same card and
- * nothing private can leak into it.
- */
+/** H11/H45: built from anonymous public reads only, so nothing private can reach a preview. */
 export interface ShareCard {
-  /** Names the link in its tags; the image draws the event lockup instead. */
+  /** For the link tags only; the image draws the event lockup. */
   event: string;
   headline: string;
   detail: string | null;
@@ -59,18 +58,17 @@ export async function shareLanguage(): Promise<Language> {
 }
 
 function eventDates(event: PublicEvent, language: Language): string | null {
-  if (!event.eventStartsAt) return null;
-  const format = new Intl.DateTimeFormat(LOCALE_CODES[language], {
-    dateStyle: "long",
-    timeZone: event.timezone,
-  });
-  const start = new Date(event.eventStartsAt);
-  return event.eventEndsAt
-    ? format.formatRange(start, new Date(event.eventEndsAt))
-    : format.format(start);
+  return (
+    formatDateRangeInZone(
+      event.eventStartsAt,
+      event.eventEndsAt,
+      event.timezone,
+      LOCALE_CODES[language],
+    ) || null
+  );
 }
 
-/** Closed, unpublished, restricted and unknown records answer 403 or 404 to anonymous readers. */
+/** Anonymous readers get 403 or 404 for anything not public. */
 async function publicRead<T>(path: string): Promise<T | null> {
   try {
     return await api.get<T>(path, PUBLIC_READ);
@@ -80,7 +78,17 @@ async function publicRead<T>(path: string): Promise<T | null> {
   }
 }
 
-/** The headline and detail of one record, or of its section when the public cannot see it. */
+/** The section a link opens, or the names of all of them. */
+function designSystemContent(entry: DesignSystemEntry | null, copy: Record<string, string>) {
+  const title = copy.designSystemTitle as string;
+  return entry
+    ? { headline: (entry.label && copy[entry.label]) ?? entry.name ?? entry.id, detail: title }
+    : {
+        headline: title,
+        detail: DESIGN_SYSTEM_GROUPS.map((group) => copy[group.title]).join(", "),
+      };
+}
+
 async function recordContent(
   destination: Extract<Destination, { id: number }>,
   event: PublicEvent,
@@ -106,7 +114,7 @@ async function recordContent(
   if (destination.kind === "challenge") {
     const list = await publicRead<{ items: PublicChallenge[] }>("/api/public/challenges");
     const challenge = list?.items.find((item) => item.id === destination.id);
-    const title = challenge?.title[language] || challenge?.title.es || challenge?.title.en;
+    const title = textForDisplay(challenge?.title, language);
     if (!title) return { headline: copy.challenge as string, detail: dates };
     return { headline: title, detail: challenge?.enterprise?.name ?? dates };
   }
@@ -117,19 +125,20 @@ async function recordContent(
     : { headline: gallery, detail: dates };
 }
 
-/**
- * `available: false` means the API could not be read: the generic card is
- * served so the page still renders, and callers must not cache it.
- */
+/** `available: false` means the API could not be read; callers must not cache that card. */
 export async function getShareCard(
   language: Language,
   destination: Destination,
 ): Promise<{ card: ShareCard; available: boolean }> {
+  if (destination.kind === "designSystem") {
+    const content = designSystemContent(destination.entry, COPY[language]);
+    return { card: { event: PRODUCT, ...content }, available: true };
+  }
   try {
     const event = await api.get<PublicEvent>("/api/public/event", PUBLIC_READ);
     const name = event.name?.trim() || PRODUCT;
     if (destination.kind === "home") {
-      // The lockup already names the event, so its own card leads with the dates.
+      // The lockup already names the event, so its card leads with the dates.
       const dates = eventDates(event, language);
       return {
         card: { event: name, headline: dates ?? name, detail: event.venueName },
@@ -164,12 +173,15 @@ export function shareImagePath(
   return `${SOCIAL_IMAGE_PATH}?${query}`;
 }
 
-/** Preview tags for the requested link, or for `destination` when a page names its own. */
 export async function shareMetadata(destination?: Destination): Promise<Metadata> {
   const request = await headers();
   const target =
     destination ??
-    destinationOf(request.get(SHARE_PATH_HEADER) ?? "/", request.get(SHARE_NEXT_HEADER));
+    destinationOf(
+      request.get(SHARE_PATH_HEADER) ?? "/",
+      request.get(SHARE_NEXT_HEADER),
+      request.get(SHARE_VIEW_HEADER),
+    );
   const language = await shareLanguage();
   const { card } = await getShareCard(language, target);
   const isEvent = target.kind === "home" || card.headline === card.event;

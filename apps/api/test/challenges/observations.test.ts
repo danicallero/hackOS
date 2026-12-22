@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createOwnedChallenge } from "./fixtures.js";
 
-/** H44/H71: a sponsor's notes on a challenge. */
+/** H44/H71 */
 
 const getApp = useTestApp();
 

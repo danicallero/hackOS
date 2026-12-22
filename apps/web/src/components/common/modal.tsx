@@ -1,6 +1,7 @@
 "use client";
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { InlineEmptyScope } from "@/components/common/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -22,12 +23,6 @@ const SIZES = {
   xl: "sm:max-w-(--modal-width-xl)",
 } as const;
 
-/**
- * One modal for the whole app (View Logs, confirmations, forms…). Controlled
- * via `open`/`onOpenChange`, or uncontrolled with a `trigger`. Header (icon +
- * title + description), body (children) and an optional footer are all props;
- * `size` picks the width.
- */
 export function Modal({
   open,
   onOpenChange,
@@ -56,16 +51,12 @@ export function Modal({
   icon?: PhosphorIcon;
   size?: keyof typeof SIZES;
   footer?: React.ReactNode;
-  /** Rendered in the top-right control row on desktop and in normal header
-   *  flow on small screens — for controls (e.g. prev/next paging) that must
-   *  stay put while the body scrolls (H13). */
+  /** H13: controls that must stay put while the body scrolls; in header flow on small screens. */
   headerActions?: React.ReactNode;
-  /** Compact mobile navigation beside the close button. */
   headerNavigation?: React.ReactNode;
-  /** Visually floating content rendered in the dialog portal, outside the
-   *  scrollable dialog surface (e.g. an attached file viewer). */
+  /** Rendered in the dialog portal, outside the scrollable surface. */
   floatingContent?: React.ReactNode;
-  /** Allow detached content to receive focus without Radix's modal trap. */
+  /** Lets detached content take focus without Radix's modal trap. */
   floatingFocus?: boolean;
   className?: string;
   children?: React.ReactNode;
@@ -83,7 +74,7 @@ export function Modal({
         <DialogHeader className="shrink-0 text-left">
           <div
             className={cn(
-              "min-w-0 space-y-1.5 pr-10",
+              "min-w-0 space-y-(--space-related) pr-10",
               headerActions && "sm:pr-64",
               headerNavigation && "max-sm:pr-0 max-[360px]:pt-10",
             )}
@@ -117,14 +108,14 @@ export function Modal({
             </div>
           )}
           {headerActions && (
-            // Desktop controls share the close row; narrow screens keep them in header flow.
             <div className="flex flex-wrap items-center gap-1 pt-1 sm:absolute sm:top-3 sm:right-12 sm:max-w-[calc(100%-3.75rem)] sm:justify-end sm:gap-1 sm:pt-0">
               {headerActions}
             </div>
           )}
         </DialogHeader>
-        <div className="-mx-6 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6">
-          {children}
+        {/* The vertical bleed keeps a field's focus ring inside the scroll clip. */}
+        <div className="-mx-6 -my-1 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6 py-1">
+          <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}
       </DialogContent>

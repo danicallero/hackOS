@@ -1,5 +1,5 @@
-// The event's dates as one editable calendar (H11, H17, H24, H39, H47, H52).
-// Values are the event's wall clock, "yyyy-MM-ddTHH:mm", "" while unset.
+// H11, H17, H24, H39, H47, H52: values are the event's wall clock, "yyyy-MM-ddTHH:mm", "" while
+// unset.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import {
@@ -13,7 +13,6 @@ import { fromLocalInputValue, toLocalInputValue } from "@/lib/datetime";
 import type { MessageKey } from "@/lib/i18n";
 import type { EventDatesConfig } from "@/lib/types";
 
-/** Stored in place of a date that happens whenever another one does. */
 export const FOLLOW = "follow";
 
 type WindowEdge = "openAt" | "closeAt";
@@ -23,11 +22,9 @@ export type Values = Record<MomentKey, string>;
 export interface Moment {
   key: MomentKey;
   label: MessageKey;
-  /** What the date belongs to when its label is shared by several. */
   context?: string;
   description?: MessageKey;
   follows?: { key: EventDateField; label: MessageKey };
-  /** What leaving it without a date means, when that is a choice. */
   unset?: MessageKey;
 }
 
@@ -92,7 +89,6 @@ const EVENT_MOMENTS: readonly (Moment & { key: EventDateField; access: keyof Acc
   { key: "eventEndsAt", access: "event", label: "eventEndsLabel", description: "eventEndsDesc" },
 ];
 
-/** The dates this person may change, in the order an event runs. */
 export function editableMoments(saved: EventDatesConfig, access: Access): Moment[] {
   const windows = saved.applications.flatMap<Moment>(({ id, name }) => [
     {
@@ -140,12 +136,11 @@ export function savedValues(saved: EventDatesConfig, access: Access): Values {
   return values as Values;
 }
 
-/** Whether the moment has no date of its own and takes the one it follows. */
 export function isFollowing(moment: Moment, values: Values): boolean {
   return moment.follows !== undefined && values[moment.key] === FOLLOW;
 }
 
-/** A date left blank goes back to what it follows, unless blank is a choice of its own. */
+/** A blank date goes back to what it follows, unless blank is a choice of its own. */
 export function withoutBlanks(moments: Moment[], values: Partial<Values>): Partial<Values> {
   const filled = { ...values };
   for (const { key, follows, unset } of moments) {
@@ -154,19 +149,17 @@ export function withoutBlanks(moments: Moment[], values: Partial<Values>): Parti
   return filled;
 }
 
-/** When the moment happens, "" while it has no date. */
 export function resolvedValue(moment: Moment, values: Values): string {
   if (isFollowing(moment, values) && moment.follows) return values[moment.follows.key];
   return values[moment.key];
 }
 
 export interface DayGroup {
-  /** "yyyy-MM-dd", "" for the moments without a date. */
   day: string;
   moments: Moment[];
 }
 
-/** Chronological days; moments at the same time keep the order an event runs in. */
+/** Moments at the same time keep the order an event runs in. */
 export function groupByDay(moments: Moment[], values: Values): DayGroup[] {
   const dated = moments
     .map((moment) => ({ moment, at: resolvedValue(moment, values) }))
@@ -181,7 +174,7 @@ export function groupByDay(moments: Moment[], values: Values): DayGroup[] {
   return groups;
 }
 
-/** The day an undated moment proposes: the closest one set before it (H47). */
+/** H47 */
 export function suggestedDay(moments: Moment[], values: Values, key: MomentKey): string {
   let day = "";
   for (const moment of moments) {
@@ -233,7 +226,7 @@ export function dateIssues(
   return found;
 }
 
-/** Queues are generated from what is already submitted, so later projects miss them (H17, H39). */
+/** H17, H39: queues are generated from what is already submitted, so later projects miss them. */
 export function closesAfterJudgingStarts(moment: Moment, values: Values): boolean {
   return (
     moment.key === "projectSubmissionsCloseAt" &&
@@ -242,7 +235,6 @@ export function closesAfterJudgingStarts(moment: Moment, values: Values): boolea
   );
 }
 
-/** Only what differs from the saved dates, as the API takes it. */
 export function changedDates(
   moments: Moment[],
   saved: EventDatesConfig,

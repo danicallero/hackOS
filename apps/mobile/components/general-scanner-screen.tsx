@@ -2,35 +2,26 @@ import { EVENTS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  BackHandler,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FilterMenu } from "@/components/filter-menu";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { safeBack } from "@/components/navigation";
 import { NATIVE_PANE_STACK, PanePeopleStack } from "@/components/pane-people-stack";
 import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
+import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
-import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
-import { useBookCrease } from "@/lib/fold-region";
+import { errorText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { safeBack } from "@/lib/navigation";
 import { filterMenuBarItem, queueStatusBarItem, statusShowsLabel } from "@/lib/pane-header-items";
-import { resolveListPaneWidth } from "@/lib/pane-width";
 import {
   ROLE_FILTER_ALL_ICON,
   type RoleFilterOption,
@@ -61,12 +52,14 @@ import { startLogisticsEventStream, subscribeToServerEvent } from "@/lib/server-
 import { useTabReselect } from "@/lib/tab-reselect";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { useScannerSync } from "@/lib/use-scanner";
-import { listDetailLayout } from "@/lib/window-size";
-import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
+import { useBookCrease } from "@/theme/fold-region";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
+import { resolveListPaneWidth } from "@/theme/pane-width";
 import { SCREEN_TITLE, twoPaneBandHeight } from "@/theme/screen-title";
+import { zIndex } from "@/theme/tokens";
+import { listDetailLayout } from "@/theme/window-size";
 
 interface ScannerRoleStat {
   role: ScannerPerson["role"];
@@ -84,9 +77,8 @@ export function GeneralScannerScreen() {
   const glassAvailable = isRealLiquidGlassAvailable();
   const { gutter } = useOperatorLayout(null);
   const [barHeight, setBarHeight] = useState(48);
-  // A window with room for a list beside a detail keeps the reader on the left and opens the
-  // scanned person on the right, like Schedule; narrower windows push the person route. The
-  // reader sits at the same place in the tree either way, so a fold or rotation never remounts it.
+  // The reader sits at the same place in the tree at every width, so a fold or rotation never
+  // remounts it.
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
   const crease = useBookCrease();
   const paneLayout = listDetailLayout(windowWidth, windowHeight, Platform.OS, crease);
@@ -157,25 +149,21 @@ export function GeneralScannerScreen() {
   );
 
   useEffect(() => {
-    void loadScannerRoleFilter()
-      .then(setGroups)
-      .catch(() => setGroups([]));
+    void loadScannerRoleFilter().then(setGroups);
   }, []);
 
   const loadPeople = useCallback(() => {
     void listScannerPeople()
       .then(setPeople)
-      .catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
-  }, []);
+      .catch((cause) => setError(errorText(cause, t, t("requestError"))));
+  }, [t]);
 
   useEffect(() => loadPeople(), [loadPeople]);
   useEffect(() => {
     if (sync.lastSync) loadPeople();
   }, [loadPeople, sync.lastSync]);
 
-  // Server-side per-role counts are refreshed by scoped logistics events,
-  // rather than a global cache version. Falls back to the local roster below
-  // when offline.
+  // Refreshed by scoped logistics events rather than a global cache version.
   const loadRoleStats = useCallback(
     () =>
       apiFetch<{ byRole: ScannerRoleStat[] }>("/api/scanner/role-stats")
@@ -187,9 +175,8 @@ export function GeneralScannerScreen() {
         .catch((cause) => {
           setStatsError(cause instanceof Error ? cause : new Error(String(cause)));
           return false;
-          // Preserve the latest server counts; retry keeps the scanner usable.
-          // Offline or request failed — the local-roster fallback in `stats`
-          // below keeps the tiles usable, just without cross-device accuracy.
+          // The last server counts are kept; the local-roster fallback in `stats` covers only when
+          // there are none.
         }),
     [],
   );
@@ -313,7 +300,6 @@ export function GeneralScannerScreen() {
       fillWidth={false}
       nativeToolbar={glassAvailable && !nativePane}
       toolbarAccessory={glassAvailable && !nativePane ? roleFilter.menu : undefined}
-      // In the pane's native bar the status is a real bar item; this only holds the queue sheet.
       triggerless={nativePane}
       open={nativePane ? queueOpen : undefined}
       onOpenChange={nativePane ? setQueueOpen : undefined}
@@ -360,7 +346,7 @@ export function GeneralScannerScreen() {
             alignItems: "center",
             flexDirection: "row",
             justifyContent: "space-between",
-            zIndex: 30,
+            zIndex: zIndex.scannerControl,
           }}
         >
           {finderCovering ? <View /> : title}
@@ -405,52 +391,7 @@ export function GeneralScannerScreen() {
                     {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
                     <ScannerGroupStatistics stats={stats} layout={layout.stats} />
                     {error ? (
-                      <GlassView
-                        colorScheme="auto"
-                        glassEffectStyle="regular"
-                        style={{
-                          borderRadius: radius.container,
-                          marginTop: 12,
-                          minHeight: 60,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <Pressable
-                          accessibilityLabel={error}
-                          accessibilityHint={t("close")}
-                          accessibilityRole="button"
-                          onPress={() => setError(null)}
-                          accessibilityLiveRegion="assertive"
-                          style={{
-                            minHeight: 60,
-                            justifyContent: "center",
-                            alignItems: "center",
-                            flexDirection: "row",
-                            gap: 9,
-                            padding: 14,
-                          }}
-                        >
-                          <SymbolView
-                            accessible={false}
-                            name="xmark.circle.fill"
-                            tintColor={colors.destructive}
-                            size={20}
-                          />
-                          <Text
-                            selectable
-                            style={{
-                              ...type.compact,
-                              color: colors.label,
-                              flexShrink: 1,
-
-                              fontWeight: "600",
-                              textAlign: "center",
-                            }}
-                          >
-                            {error}
-                          </Text>
-                        </Pressable>
-                      </GlassView>
+                      <ScannerErrorCard message={error} onDismiss={() => setError(null)} />
                     ) : null}
                   </>
                 )}
@@ -500,7 +441,7 @@ export function GeneralScannerScreen() {
   );
 }
 
-/** H22–H26: labeled filter and People Finder controls stay directly reachable. */
+/** H22–H26. */
 function useScannerRoleFilterMenu({
   options,
   groups,
@@ -538,7 +479,6 @@ function useScannerRoleFilterMenu({
         onSelect={select}
       />
     ),
-    // The same filter as a real bar item, for the pane's native stack.
     barItem: filterMenuBarItem({
       accessibilityLabel: t("scannerFilterGroups"),
       active: groups.length > 0,

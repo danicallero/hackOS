@@ -69,7 +69,7 @@ for (const theme of ["light", "dark"]) {
           expect(result.fits, `${variant}/${state} should fit its column`).toBe(true);
         }
       }
-      // A valid text contrast alone does not prove the primary hover is perceptible.
+      // Passing text contrast does not prove the hover is perceptible.
       const difference = await page.locator('[data-button-specimen="default"]').evaluate((row) => {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = 1;

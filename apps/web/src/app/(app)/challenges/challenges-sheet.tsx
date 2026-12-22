@@ -5,12 +5,13 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageInstructions } from "@/components/common/page-instructions";
-import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
 import { SponsorSheet } from "@/components/common/sponsor-sheet/sponsor-sheet";
 import type { SheetCompany } from "@/components/common/sponsor-sheet/types";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -27,6 +28,7 @@ import { useLocale } from "@/lib/i18n";
 import { challengesResource, enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { writeServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
+import type { SponsorPage } from "@/lib/sponsor-page";
 import {
   type ChallengeDraft,
   type ChallengeRow,
@@ -34,7 +36,7 @@ import {
   challengeTitle,
 } from "./challenge-columns";
 
-/** H44/H71: challenges and prizes as an embeddable sheet; the host supplies layout and heading. */
+/** H44, H71 */
 export function ChallengesSheet({
   scope,
   companyId,
@@ -109,7 +111,7 @@ export function ChallengesSheet({
     const byId = new Map<number, string>();
     for (const company of enterprises.data?.enterprises ?? []) byId.set(company.id, company.name);
     for (const row of rows) byId.set(row.enterpriseId, row.enterpriseName ?? "");
-    // H71: with sharing on, a representative reads their own companies before the others'.
+    // H71
     const own = new Set(readsOthers ? challenges.map((c) => c.enterprise_id) : []);
     return scopeFirst(
       scope,
@@ -165,9 +167,10 @@ export function ChallengesSheet({
       }
       failure={
         loadError ? (
-          <ContextualError
-            message={apiErrorText(loadError, t, t("couldNotLoadChallenges"))}
-            onRetry={transient(loadError) ? () => load() : undefined}
+          <LoadFailure
+            title={t("couldNotLoadChallenges")}
+            error={loadError}
+            onRetry={() => load()}
           />
         ) : undefined
       }
@@ -202,7 +205,7 @@ export function ChallengesSheet({
       companies={companies}
       rows={rows}
       loading={loading}
-      emptyTitle={t("noChallengesYetTitle")}
+      empty={{ title: t("noChallengesYetTitle"), art: "challenges" }}
       writable={writable}
       rowName={(row) => challengeTitle(row, language) || textForDisplay(row.title, language)}
       add={
@@ -217,7 +220,7 @@ export function ChallengesSheet({
                 title: "",
                 observations: "",
               }),
-              // An untitled challenge is named after its company (H44).
+              // H44
               ready: () => true,
               dirty: (draft) => Boolean(draft.title || draft.observations),
               create: async ({ title, ...draft }) => {

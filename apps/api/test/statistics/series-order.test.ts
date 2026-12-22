@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-/** Merged time series keep numeric buckets in numeric order (H27). */
+/** H27 */
 describe("compareSeriesKeys", () => {
   it("orders numeric keys by value, not text", async () => {
     const { compareSeriesKeys } = await import("../../src/modules/statistics/service.js");

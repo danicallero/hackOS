@@ -1,17 +1,11 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { SSE_TOPICS } from "@hackos/shared/events";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { notifyTeamCalled, prepareTeamPreCalls } from "../../src/modules/queue/notify.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   addChallengeJudge,
   assignChallengeToRoom,
@@ -22,25 +16,13 @@ import {
   enqueueRepo,
 } from "./fixtures.js";
 
-/** AC-2C: relationship scope and public/operational SSE boundaries (H29-H46). */
+/** H29-H46 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 describe("queue contextual isolation", () => {
@@ -125,9 +107,7 @@ describe("queue contextual isolation", () => {
         })
       ).statusCode,
     ).toBe(200);
-    // The grant is the enterprise roster, not the room: rostering the same
-    // person on challenge B's enterprise — and nothing room-scoped — is what
-    // opens room B to them.
+    // The grant is the enterprise roster, not the room.
     const enterpriseB = await addChallengeJudge(challengeB, judge);
     expect(enterpriseB).toBeDefined();
     expect(
@@ -142,9 +122,7 @@ describe("queue contextual isolation", () => {
   });
 
   it("reaches every room serving the judge's own enterprise, never another enterprise's room", async () => {
-    // The roster is enterprise-scoped: a judge is no longer pinned to one
-    // room, so two rooms serving the same challenge are both theirs — while
-    // a room serving a different enterprise's challenge stays closed.
+    // Judge rosters are enterprise-scoped, not pinned to one room.
     const judge = await createUser();
     const challengeId = await createChallenge();
     const foreignChallengeId = await createChallenge();
@@ -383,7 +361,7 @@ describe("queue contextual isolation", () => {
       challengeId: fixtureChallengeId,
       repoId: fixtureRepoId,
       roomId: fixtureRoomId,
-      roomName: "Synthetic room",
+      room: { name: "Synthetic room" },
     });
     expect(await broadcastCount(SSE_TOPICS.QUEUE)).toBe(queueBeforeFixture);
     expect(await broadcastCount(SSE_TOPICS.QUEUE_FIXTURE)).toBe(fixtureQueueBefore + 2);
@@ -401,10 +379,7 @@ describe("queue contextual isolation", () => {
     );
     expect(staffAlerts.rows.map((row) => row.user_id)).toEqual([fixtureStaff]);
 
-    // Notification helpers must not trust a stale transition payload. A
-    // called notification is no longer valid after the row returns to the
-    // queue, and a pre-call notification is no longer valid while it is
-    // called; neither path may create another personal SSE event.
+    // H29, H38: notification helpers must not trust a stale transition payload.
     const fixtureUserAfterCalled = await broadcastCount(
       `${SSE_TOPICS.USER_PREFIX}${fixtureMember}`,
     );
@@ -434,7 +409,7 @@ describe("queue contextual isolation", () => {
       challengeId: fixtureChallengeId,
       repoId: fixtureRepoId,
       roomId: fixtureRoomId,
-      roomName: "Synthetic room",
+      room: { name: "Synthetic room" },
     });
     expect(await broadcastCount(`${SSE_TOPICS.USER_PREFIX}${fixtureMember}`)).toBe(
       fixtureUserAfterCalled,

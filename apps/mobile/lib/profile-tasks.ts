@@ -55,7 +55,6 @@ export function shouldPresentProfileTasks({
   me: Me | null;
   offline: boolean;
   navigationReady: boolean;
-  /** The root layout is still resolving the initial session. */
   sessionPending: boolean;
   pathname: string;
 }): boolean {

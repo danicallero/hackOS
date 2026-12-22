@@ -1,6 +1,5 @@
 import { create } from "qrcode";
 
-/** How long the modules take to spread from the center to the corners. */
 export const QR_REVEAL_MS = 600;
 /** Diameter of the clear circle in the middle, as a share of the code's side. */
 export const QR_BADGE_SHARE = 0.24;

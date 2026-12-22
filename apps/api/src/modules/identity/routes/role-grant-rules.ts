@@ -6,30 +6,20 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { requireCapability } from "../../../lib/capabilities.js";
-import { BadRequestError, NotFoundError } from "../../../lib/errors.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { BadRequestError, NotFoundError } from "../../../runtime/errors.js";
 import {
   assertNotProtectedRole,
   lockRoleGraph,
   type RoleGraphClient,
   requireCapabilityPossessionForAssignment,
   requireRoleMutationAuthority,
-} from "../role-authority.js";
+} from "../../access/role-authority.js";
 
 /**
- * A rule keyed off `source_role_id` fires when THAT role is assigned/removed
- * (H8, role-assignment-as-trigger) — a parallel matching key to
- * `trigger_event`, mutually exclusive with it (enforced by a CHECK constraint).
- * Detects a longer cycle (A implies B implies ... implies A) that the CHECK
- * constraint can't express on its own: walks OUTWARD from `targetRoleId`
- * (the role the candidate rule would grant) along existing
- * `action = 'grant'` edges — if that walk ever reaches `sourceRoleId` (the
- * role the candidate rule would fire on), granting `sourceRoleId` would
- * eventually re-imply itself. Disabled rows still count: a disabled rule can
- * be re-enabled later, so a structurally-cyclic graph is rejected even while
- * dormant. `excludeRuleId` skips a rule's own row so PATCHing a rule against
- * itself doesn't trivially "detect" its own existing edge.
+ * H8: disabled rules count because they can be re-enabled. `excludeRuleId` keeps an edited rule
+ * from detecting its own edge.
  */
 async function wouldCreateRoleImplicationCycle(
   client: RoleGraphClient,
@@ -54,31 +44,8 @@ async function wouldCreateRoleImplicationCycle(
 }
 
 /**
- * Admin CRUD for `role_grant_rules` (H8, H43-H46): configurable automatic
- * role grant/revoke rules, decoupled from any one domain trigger. A rule
- * fires off either of two mutually-exclusive keys: a fixed, developer-
- * defined `trigger_event` (packages/shared/src/role-grant-triggers.ts — the
- * vocabulary of "what can happen") OR `source_role_id`, an admin-chosen role
- * whose own assignment/removal fires the rule (for example, assigning role X
- * also grants role Y). Either way the rule maps
- * onto an admin-chosen role and action ("what results"), optionally scoped
- * to one enterprise (trigger_event rules only). `identity/role-grants.ts`'s
- * applyRoleGrantRule/applyRoleAssignmentGrantRules/
- * applyRoleAssignmentRevokeRules are the runtime side that reads this table;
- * this file is the only way to write to it via HTTP.
- *
- * This is the SAME privilege-escalation surface as directly assigning a
- * role, or configuring `applications.grants_role_ids` (applications/
- * admin.routes.ts): an admin-configured "grant role X automatically" rule
- * hands X to anyone who trips the trigger, so creating/editing a rule that
- * grants (or revokes — revoking is also an authority-bearing act, see
- * below) a role goes through the exact same guards as role assignment:
- * `requireRoleMutationAuthority` (position hierarchy — the target role must
- * sit strictly below the actor's own highest role) and
- * `requireCapabilityPossessionForAssignment` (the actor must already
- * possess every capability the role's own rows explicitly ALLOW, unless
- * they hold the wildcard). A protected role (`is_protected`) can never be
- * targeted by a rule, mirroring every other role-mutation route.
+ * H8: a grant or revoke rule is a deferred role assignment, so writing one passes the same
+ * position and possession guards; protected roles can never be targeted.
  */
 
 const manage = requireCapability(CAPABILITIES.PERMISSIONS_MANAGE);
@@ -89,9 +56,7 @@ const ruleResponse = z.object({
   id: z.number(),
   roleId: z.number(),
   roleName: z.string(),
-  /** Null when this rule's trigger is `sourceRoleId` instead (mutually exclusive, H8). */
   triggerEvent: z.string().nullable(),
-  /** Null when this rule's trigger is `triggerEvent` instead. Set = "fires on this role's assign/removal" (H8). */
   sourceRoleId: z.number().nullable(),
   sourceRoleName: z.string().nullable(),
   action: ruleAction,
@@ -150,14 +115,6 @@ async function assertEnterpriseExists(
   if (!rows[0]) throw new NotFoundError("Enterprise not found", { enterpriseId });
 }
 
-/**
- * Validates a candidate (sourceRoleId, roleId) pair for a role-assignment-
- * triggered rule (H8): the source role must exist, can't equal the target
- * role (also a DB CHECK, but this gives a clean 400 instead of a constraint
- * violation), and can't create a longer implication cycle through existing
- * rules. `excludeRuleId` is the rule being edited, so it doesn't collide
- * with its own current edge.
- */
 async function assertValidSourceRole(
   client: RoleGraphClient,
   sourceRoleId: number,
@@ -180,11 +137,6 @@ async function assertValidSourceRole(
   }
 }
 
-/**
- * Validates a create/update request body's trigger fields (H8): exactly one
- * of triggerEvent/sourceRoleId must resolve to non-null. Returns the
- * resolved pair so callers write a single source of truth to the DB.
- */
 function resolveTrigger(
   triggerEvent: string | null,
   sourceRoleId: number | null,
@@ -203,7 +155,7 @@ function resolveTrigger(
   return { triggerEvent, sourceRoleId };
 }
 
-/** A PATCH field that is absent keeps the stored value; an explicit null clears it. */
+/** An absent PATCH field keeps the stored value; explicit null clears it. */
 function patched<P extends object, K extends keyof P>(
   patch: P,
   key: K,
@@ -212,10 +164,6 @@ function patched<P extends object, K extends keyof P>(
   return key in patch ? (patch[key] ?? null) : current;
 }
 
-/**
- * Setting either trigger field to a non-null value clears the other — see
- * resolveTrigger's doc comment for the mutual-exclusivity rule (H8).
- */
 function mergeTriggerPatch(
   patch: { triggerEvent?: string | null; sourceRoleId?: number | null },
   current: { triggerEvent: string | null; sourceRoleId: number | null },
@@ -228,11 +176,6 @@ function mergeTriggerPatch(
   return resolveTrigger(triggerEvent, sourceRoleId, enterpriseId);
 }
 
-/**
- * The same authority pair role assignment and `applications.grants_role_ids`
- * use, applied to the role a rule would grant/revoke — independent of and in
- * addition to `manage`'s capability gate on the route itself.
- */
 async function assertActorCanConfigureRule(
   client: RoleGraphClient,
   actorId: number,
@@ -283,7 +226,6 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
     "/api/role-grant-rules",
     {
       preHandler: [manage, idempotencyGuard],
-      // Global catalog data: authority is resolved in the current edition (H8).
       config: routeAccess({
         kind: "capability",
         capability: CAPABILITIES.PERMISSIONS_MANAGE,
@@ -342,7 +284,6 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
     "/api/role-grant-rules/:ruleId",
     {
       preHandler: [manage, idempotencyGuard],
-      // Global catalog data: authority is resolved in the current edition (H8).
       config: routeAccess({
         kind: "capability",
         capability: CAPABILITIES.PERMISSIONS_MANAGE,
@@ -370,10 +311,7 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
       return withTransaction(async (client) => {
         await lockRoleGraph(client);
         const before = await loadRule(client, ruleId);
-        // Re-check authority against BOTH the current role (before any
-        // change is applied) and the new role if roleId is being changed —
-        // an actor must be allowed to touch what the rule already does as
-        // well as what it would newly do.
+        // The actor must be allowed both what the rule does now and what it would do.
         await assertActorCanConfigureRule(client, actorId, before.roleId);
         const roleId = req.body.roleId ?? before.roleId;
         if (roleId !== before.roleId) await assertActorCanConfigureRule(client, actorId, roleId);
@@ -412,7 +350,6 @@ export function registerRoleGrantRuleRoutes(app: FastifyInstance): void {
     "/api/role-grant-rules/:ruleId",
     {
       preHandler: manage,
-      // Global catalog data: authority is resolved in the current edition (H8).
       config: routeAccess({
         kind: "capability",
         capability: CAPABILITIES.PERMISSIONS_MANAGE,

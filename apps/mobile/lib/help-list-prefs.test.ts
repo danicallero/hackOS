@@ -1,14 +1,8 @@
 const mockStore = new Map<string, string>();
 
-jest.mock("expo-secure-store", () => ({
-  getItemAsync: jest.fn(async (key: string) => mockStore.get(key) ?? null),
-  setItemAsync: jest.fn(async (key: string, value: string) => {
-    mockStore.set(key, value);
-  }),
-  deleteItemAsync: jest.fn(async (key: string) => {
-    mockStore.delete(key);
-  }),
-}));
+jest.mock("expo-secure-store", () =>
+  require("../test/secure-store-mock").secureStoreMock(() => mockStore),
+);
 
 import {
   defaultHelpListPrefs,

@@ -1,12 +1,11 @@
 "use client";
 
-// Every event date as one calendar, grouped by day and saved together
-// (H11, H17, H24, H39, H47-H49, H52).
+// H11, H17, H24, H39, H47-H49, H52
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
@@ -53,9 +52,9 @@ const withEdits = (stored: Values, edits: Edits) => ({ ...stored, ...edits }) as
 
 interface Editing {
   edits: Edits;
-  /** Edits the reader has finished typing: what errors are checked against. */
+  /** Errors are checked against finished typing only. */
   settled: Edits;
-  /** Edits that decide each row's place, so an open row never moves away. */
+  /** Rows are placed from these so an open row never moves away. */
   placed: Edits;
   open: MomentKey | null;
   custom: boolean;
@@ -71,7 +70,6 @@ const formatWall = (
   preset: "clock" | "dayMonthTime" | "weekdayLong" | "dateLong",
 ) => formatEventDate(`${value.length === 10 ? `${value}T00:00` : value}Z`, language, preset, "UTC");
 
-/** Rows in each section of the dates form, in order, for the loading placeholder. */
 const DATE_SECTION_ROWS = [1, 4, 4];
 
 export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
@@ -86,16 +84,15 @@ export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
     data: saved,
     error,
     reload,
+    refresh,
     mutate,
   } = useServerResource(["event", "dates"], (signal) =>
     api.get<EventDatesConfig>("/api/event/dates", { signal }),
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], refresh);
 
   if (error) {
-    return (
-      <ContextualError message={apiErrorText(error, t, t("couldNotLoadDates"))} onRetry={reload} />
-    );
+    return <LoadFailure title={t("couldNotLoadDates")} error={error} onRetry={reload} />;
   }
   if (!saved) {
     return (
@@ -206,7 +203,6 @@ function DatesForm({
       edits: { ...current.edits, [key]: value },
     }));
 
-  /** A date to start editing from: the one it had, or a likely one. */
   function proposedValue(moment: Moment): string {
     const own = stored[moment.key];
     if (own && own !== FOLLOW) return own;

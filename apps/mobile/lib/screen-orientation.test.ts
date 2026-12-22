@@ -2,7 +2,7 @@ import {
   applyOrientationPolicy,
   LARGE_SCREEN_MIN_SIDE,
   orientationPolicy,
-} from "./screen-orientation";
+} from "@/theme/screen-orientation";
 
 describe("orientation policy", () => {
   it("keeps phones and cover displays portrait and frees large displays", () => {

@@ -78,7 +78,6 @@ const render = (visibility: "visible" | "hidden", canAdmin = false) =>
       />,
     ),
   );
-/** The save bar only exists while something is unsaved. */
 const saveBar = () => container.querySelector("[data-contextual-save-bar]");
 
 describe("a company's published challenge (H44)", () => {
@@ -90,7 +89,6 @@ describe("a company's published challenge (H44)", () => {
     expect(container.textContent).toContain("Construye un robot");
     expect(container.textContent).toContain("Kit");
     expect(container.querySelector("fieldset")).toBeNull();
-    // The notes to the organisation are the only field left in this view.
     expect([...container.querySelectorAll("input, textarea")].map((f) => f.id)).toEqual([
       "challenge-observations",
     ]);
