@@ -150,9 +150,7 @@ describe("Winner publication H60", () => {
       `UPDATE challenges SET winners_publish_at=now()-interval '1 second' WHERE id=$1`,
       [challengeId],
     );
-    const { publishDueWinners } = await import(
-      "../../src/modules/challenges/winner-publication.js"
-    );
+    const { publishDueWinners } = await import("../../src/modules/projects/winner-publication.js");
     const results = await Promise.all([publishDueWinners(), publishDueWinners()]);
     expect(results.flat()).toEqual([challengeId]);
     expect(
@@ -205,9 +203,7 @@ describe("Winner publication H60", () => {
       payload: { publishAt: new Date(Date.now() + 60000).toISOString() },
     });
     expect(future.statusCode, future.body).toBe(200);
-    const { publishDueWinners } = await import(
-      "../../src/modules/challenges/winner-publication.js"
-    );
+    const { publishDueWinners } = await import("../../src/modules/projects/winner-publication.js");
     expect(await publishDueWinners()).toEqual([]);
     expect(
       (

@@ -7,23 +7,22 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { recordsToCsv, toCsv } from "../../lib/csv.js";
 import { withClosedEditionWrites } from "../../lib/edition.js";
+import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
+import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { type OptionalPage, pageClause, pageSlice } from "../../lib/pagination.js";
+import { stampCopyFooter } from "../../lib/pdf-copy-footer.js";
+import { userUniversityIdSql } from "../../lib/user-university.js";
 import {
   AppError,
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from "../../lib/errors.js";
-import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
-import { likeTokens, matchesAllTokens } from "../../lib/like.js";
-import { type OptionalPage, pageClause, pageSlice } from "../../lib/pagination.js";
-import { stampCopyFooter } from "../../lib/pdf-copy-footer.js";
-import { userUniversityIdSql } from "../../lib/user-university.js";
-import { hasEventAccess } from "../identity/role.js";
+} from "../../runtime/errors.js";
+import { hasEventAccess } from "../access/role.js";
 import { allHours, userHours } from "../logistics/presence.js";
-import { ADMISSION_LETTER } from "./admission-letter.js";
+import { ADMISSION_LETTER, type CertificateLocale } from "./admission-letter.js";
 import {
-  type CertificateLocale,
   type CertificateSnapshot,
   type CertificateVariant,
   renderCertificatePdf,

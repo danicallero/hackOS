@@ -2,8 +2,8 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { isImplausiblyFuture } from "../../lib/clock.js";
-import { AppError, ConflictError } from "../../lib/errors.js";
-import { scannerCredentialDigest } from "./credential-tombstones.js";
+import { scannerCredentialDigest } from "../../lib/credential-tombstones.js";
+import { AppError, ConflictError } from "../../runtime/errors.js";
 
 /**
  * H23/H54: an offline scan is evidence from the physical credential that was

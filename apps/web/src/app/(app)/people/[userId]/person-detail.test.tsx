@@ -30,7 +30,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/people/42",
   useRouter: () => ({ back: vi.fn() }),
 }));
-vi.mock("@/hooks/use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (...args: unknown[]) => {
     env.eventSource(...args);
     return { connected: true };

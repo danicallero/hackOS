@@ -38,7 +38,7 @@ record. CSV exports require `logistics:stats`.
 Every navigation decision is a function of **effective capabilities,
 role-derived event access, and association facts** (is this account on an
 enterprise judge roster? a linked sponsor rep?),
-never of the illustrative `role` string (`apps/api/src/modules/identity/role.ts`
+never of the illustrative `role` string (`apps/api/src/modules/access/role.ts`
 computes a single-priority `role` for *display* only — admin > judge > sponsor
 > staff > participant — and explicitly says it must never gate a permission
 check). A multi-capability account keeps every relevant destination
@@ -513,7 +513,7 @@ layouts retain their own Stack because overflow destinations are header-less
 pseudo-tabs and still need local navigation chrome.
 
 Every native Stack, including the root one that hosts `schedule/[id]` and
-`people/[id]`, spreads `nativeStackScreenOptions` from `lib/navigation.ts`
+`people/[id]`, spreads `nativeStackScreenOptions` from `components/navigation.ts`
 (`headerBackButtonDisplayMode: "minimal"`). On iOS 26 a chevron-only back item
 is a circular Liquid Glass button; a back title widens it into a capsule.
 The previous route keeps its localized title so pointer hover can reveal where

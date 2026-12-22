@@ -7,10 +7,10 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { BadRequestError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { keyByIp, rateLimitGuard } from "../../lib/rate-limit.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
+import { BadRequestError } from "../../runtime/errors.js";
 import {
   cancelDuplicateCase,
   decideDuplicateMerge,

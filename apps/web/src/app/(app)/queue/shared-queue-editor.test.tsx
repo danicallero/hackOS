@@ -11,7 +11,7 @@ const queue = vi.hoisted(() => ({
   updateQueueGroup: vi.fn(),
 }));
 vi.mock("@/lib/queue", () => queue);
-vi.mock("@/components/common/questionnaire-builder", () => ({
+vi.mock("@/components/forms/questionnaire-builder", () => ({
   JudgingPanelBuilder: ({
     value,
     onChange,

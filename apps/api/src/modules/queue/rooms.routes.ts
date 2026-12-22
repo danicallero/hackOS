@@ -11,13 +11,13 @@ import {
   requireCapability,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureQueueScope,
   assertFixtureRoomEnterpriseScope,
 } from "../../lib/fixture-queue-scope.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { actor, auditRequest } from "./actor.js";
 import {
   broadcastQueueEvent,

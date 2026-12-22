@@ -1,5 +1,4 @@
 import type { Queryable } from "../../db/pool.js";
-import { ConflictError, NotFoundError } from "../../lib/errors.js";
 import {
   assertActorSide,
   assertFixtureQueueScope,
@@ -8,6 +7,7 @@ import {
   inspectFixtureRoomScopesOfQueueGroup,
 } from "../../lib/fixture-queue-scope.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /**
  * H8: a row of another edition answers 404 exactly like a missing row, which is left to

@@ -6,7 +6,6 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
@@ -14,8 +13,8 @@ import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
 import { RoomManagement } from "@/components/queue/room-management";
+import { IconButton } from "@/components/ui/icon-button";
 import { Switch } from "@/components/ui/switch";
-import type { SseEnvelope } from "@/hooks/use-event-source";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -25,6 +24,7 @@ import { enqueueAllChallengeQueues, getAllRoomViews, type RoomView } from "@/lib
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
+import type { SseEnvelope } from "@/lib/use-event-source";
 import { GenerateQueuesAction } from "./generate-queues-action";
 import { QueueOperatorConsole } from "./operator-console";
 import { queueOperationsAccess } from "./queue-access";

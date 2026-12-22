@@ -1,5 +1,5 @@
 import type { I18nText, Question } from "@hackos/shared/questions";
-import { JudgingPanelBuilder, TryJudgingForm } from "@/components/common/questionnaire-builder";
+import { JudgingPanelBuilder, TryJudgingForm } from "@/components/forms/questionnaire-builder";
 import { useLocale } from "@/lib/i18n";
 import { EditorSection } from "./editor-section";
 

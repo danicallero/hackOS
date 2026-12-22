@@ -1,8 +1,8 @@
 import type { PoolClient } from "pg";
 import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
-import { notificationDispatchTotal } from "../../lib/metrics.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
+import { notificationDispatchTotal } from "../../runtime/metrics.js";
 import { dispatchChannel, type OutboxRow } from "./channels/index.js";
 import { PermanentDispatchError, SupersededDispatchError } from "./errors.js";
 

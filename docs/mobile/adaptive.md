@@ -1,7 +1,7 @@
 # Foldables and large screens
 
 One app that resizes, not a layout per device: nothing branches on a device model
-or a fold posture, only on the window the app has right now (`lib/window-size.ts`).
+or a fold posture, only on the window the app has right now (`theme/window-size.ts`).
 
 ### Size classes
 
@@ -12,7 +12,7 @@ re-renders on every resize and keeps nothing between renders.
 
 ### Other breakpoints
 
- All live in `lib/window-size.ts`, named, each with the verified
+ All live in `theme/window-size.ts`, named, each with the verified
 layout that keeps it off 600/840: `TABLET_TAB_BAR_MIN_WIDTH` (700, so the portrait Fold
 inner display at ~673 dp keeps the phone tab bar), `TABLET_LANDSCAPE_MIN_*` (1100 × 800,
 the navigator takes the whole window; a Duo book at 951 dp does not) and
@@ -32,7 +32,7 @@ view controller): it needs a native rebuild and is a no-op in older development 
 
  `app.json` no longer locks portrait: the lock made Android
 12L+ letterbox the app on an unfolded display and Android 16 ignores it there.
-`lib/screen-orientation.ts` (`expo-screen-orientation`) locks portrait while the
+`theme/screen-orientation.ts` (`expo-screen-orientation`) locks portrait while the
 *physical display's* smallest side is under 600 dp and its long side is at least 1.6
 times the short one (an iPhone Duo panel is squarish), and unlocks it otherwise, and
 re-evaluates when the display changes (fold, unfold). It is decided on the
@@ -100,7 +100,7 @@ remount the navigator or lose a draft; `test/ui/adaptive-layout.test.tsx` covers
 the Dynamic Island run down one side and the horizontal insets differ by pose, and
 a plain `ScrollView` never insets for them. Foreground content is padded per edge:
 root screens through `contentStyle` in `app/_layout.tsx`, each tab's Stack through
-`useTabStackScreenOptions` (`lib/navigation.ts`; the foldable `TabSlot` stays
+`useTabStackScreenOptions` (`components/navigation.ts`; the foldable `TabSlot` stays
 unpadded so the system can move its native bars into the column; Android pads
 `TabSlot` itself), sheets through `SheetFrame` (which measures the
 sheet's own safe area). Backgrounds still fill the display. The DEV badge clears the
@@ -192,11 +192,11 @@ left app gets the column on its left edge while its safe-area insets stay 0, so 
 collapse uses the island region as its morph target; when that sits in the side column, off the
 page's axis, it drains into the top edge instead (see [the profile page](./profiles.md#the-profile-page-h7-h55-935)). Schedule mounts its
 `ScrollViewMarker` only with its list: the native marker aborts the app when it finds no scroll
-view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `lib/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
+view below it, which crashed the Duo's two-pane Schedule while the bar was being measured. `theme/fold-region.ts` has `useDivisionRegion()` and `AdaptiveFrame` spans both pages of a vertical fold (book pose) and Schedule and Gallery put the list before the crease and the detail after it (`bookCrease()`, `listDetailLayout(..., crease)`). The list pane's width glides to the crease with `useAnimatedPaneWidth` (`lib/use-animated-pane-width.ts`, `motion.duration.base`, no animation on first render, a snap under reduced motion) in Schedule, Activities, Scanner and Gallery, instead of jumping. In every two-pane screen the detail pane starts after the crease (`marginLeft: gutter`, then the divider hairline), so the crease reads as the hinge in page colour and the activity wash begins exactly at the hairline; without a crease the gutter is 0 and the panes touch. A horizontal
 
 ### Full-bleed backdrops and sheets
 
-Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `lib/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
+Full-bleed backdrops (sign-in, update required, onboarding) draw through `SideBleed`, which runs the wash under the system's side column (a folded Duo's hinge bar) and overshoots so the window clips it; `AdaptiveFrame` and `withSheetFrame` take `fill` so those screens skip the readable-width cap and the wash reaches every edge. The Schedule detail pane's wash and category mark span the whole pane while its text stays in a 760 dp column, and its scrolled title sits on the soft `TopEdgeBlur`. Sheet routes (`/form-sheet`, `/glass-sheet`) inset their content from the side column in `NativeFormSheetScreen` and mark it with `SideInsetsAppliedContext`, so floating controls inside do not offset twice; content sheets stay compact cards on every window (`SHEET_SIZE` in `components/navigation.ts`: only creators and editors are whole-screen), so a wide window never stretches a few options; the whole-screen form card (`FormCard` in `components/form-card.tsx`: the `/form-screen` route, and the `RisingFormCard` routes `help-desk/new-request`, `networking-profile` and `helper-profile`) bleeds under the column, drops its own top radius once it rests (the display's corners clip it), centres its grabber on the area the column leaves (`immersiveHeaderFrame`) and its forms pad by `useSideInsets`, with floating controls placed at `useCardChromeTop` (status bar plus a corner allowance beside a side column). `StepNavigationRow` keeps each button independent and centers the primary label inside its pressable area, including while busy; the primary button fills the row when there is no back button.
 fold (laptop or tabletop) is not avoided: the whole display stays available so lists scroll to the real bottom edge. Schedule and Gallery
 show list and detail side by side on expanded windows (840 dp and up). The module is a native dependency: it needs a
 rebuilt development client, and without it every call reports "no region".

@@ -1,7 +1,6 @@
 import type { Language } from "@hackos/shared/locale";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { apiFetch } from "./api";
-import type { CompanyRef, ScheduleSpeaker } from "./company";
 import type { useLocale } from "./i18n";
 import { writeCachedValue } from "./offline-cache";
 import { durationMinutes } from "./presence-timeline";
@@ -80,6 +79,23 @@ export type {
 } from "@hackos/shared/schedule-form";
 
 import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
+
+/** H48. */
+export interface ScheduleSpeaker {
+  userId: number;
+  name: string;
+  firstName: string;
+  surname: string | null;
+  avatarUrl: string | null;
+  /** Every company the speaker belongs to, oldest membership first. */
+  enterprises: { id: number; name: string }[];
+}
+
+export interface CompanyRef {
+  id: number;
+  name: string;
+  logoUrl: string | null;
+}
 
 export function upsertScheduleItem(
   current: ScheduleItem[] | null,

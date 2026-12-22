@@ -4,16 +4,17 @@ import type { Queryable } from "../../db/pool.js";
 import { withTransaction } from "../../db/pool.js";
 
 import { audit } from "../../lib/audit.js";
-
-import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-
 import { canonicalCityAnswers, validateResponses } from "../../lib/form-validation.js";
-
+import {
+  BadRequestError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+} from "../../runtime/errors.js";
+import { lockRoleGraph } from "../access/role-authority.js";
 import { activeLibraryFields, validateLibraryAnswers } from "../form-libraries/service.js";
 
-import { lockRoleGraph } from "../identity/role-authority.js";
-
-import { reconcileTicketAccess } from "../logistics/tickets.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
 
 import { loadUserComms, notifyWaitlisted, sendOne } from "./decision-delivery.js";
 

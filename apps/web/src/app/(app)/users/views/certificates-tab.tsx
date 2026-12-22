@@ -7,7 +7,7 @@ import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { useState } from "react";
 import { IssueCertificatePanel } from "@/components/certificates/issue-certificate-panel";
 import { ContextualError } from "@/components/common/contextual-error";
-import { type Column, DataTable, type SortKey } from "@/components/common/data-table";
+import { type Column, DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
@@ -33,6 +33,7 @@ import {
   defaultParticipantStatus,
   type ParticipantStatus,
 } from "@/lib/certificates";
+import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
 import { personAttendanceHref } from "@/lib/logistics";
 import { useCan } from "@/lib/session";

@@ -11,6 +11,7 @@ import {
   sortableRowStyle,
 } from "@/components/common/drag-handle";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -19,7 +20,6 @@ import {
   enterpriseHref,
   enterpriseRowActions,
 } from "./enterprise-columns";
-import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "./shared";
 
 type DragBindings = Pick<ReturnType<typeof useSortable>, "attributes" | "listeners">;
 const DragBindingsContext = createContext<DragBindings | null>(null);

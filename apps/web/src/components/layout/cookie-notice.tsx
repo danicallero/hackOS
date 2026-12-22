@@ -4,7 +4,7 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 
 const STORAGE_KEY = "hackos.cookie-notice.dismissed";

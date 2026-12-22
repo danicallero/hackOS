@@ -25,6 +25,7 @@ import {
   useNameReveal,
 } from "@/components/floating-title";
 import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { safeBack, useBackMenuTitle } from "@/components/navigation";
 import { PageSection } from "@/components/page-section";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { QuietAction, RoundAction } from "@/components/profile-facts";
@@ -47,7 +48,6 @@ import { type CompanyProfile, companyDescription, fetchCompanyProfile } from "@/
 import type { SponsorCollection, SponsorCollectionEntry } from "@/lib/diary-sponsors";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
-import { safeBack, useBackMenuTitle } from "@/lib/navigation";
 import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";

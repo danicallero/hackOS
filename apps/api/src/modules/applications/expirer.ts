@@ -1,7 +1,7 @@
 import { config } from "../../config.js";
 import { purgeExpiredIdempotencyKeys } from "../../lib/idempotency.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
-import { purgeExpiredWalletAccessTokens } from "../logistics/wallet-access.js";
+import { purgeExpiredWalletAccessTokens } from "../wallet/wallet-access.js";
 import { sendDueConfirmationReminders } from "./confirmation-reminders.js";
 import { resumeDuplicateRemovals } from "./duplicates.js";
 import { expireDueConfirmations } from "./service.js";

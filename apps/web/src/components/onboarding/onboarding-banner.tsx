@@ -3,7 +3,7 @@
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShellBanner } from "@/components/layout/shell-banner";
+import { ShellBanner } from "@/components/common/shell-banner";
 import { Button } from "@/components/ui/button";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";

@@ -5,13 +5,13 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { requireAuth, requireCapability } from "../../lib/capabilities.js";
-import { NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { routeAccessOption as routeAccess } from "../../lib/route-policy.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import { myLiveActivities } from "./candidates.js";
 import { markDeviceForeground } from "./foreground.js";
-import { requestLiveActivitySync } from "./kick.js";
 import { readLiveActivityPreferences, saveLiveActivityPreferences } from "./preferences.js";
 import {
   deviceResponseSchema,

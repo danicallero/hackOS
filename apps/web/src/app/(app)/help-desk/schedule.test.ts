@@ -1,6 +1,11 @@
 import { endOfEventDay } from "@hackos/shared/event-time";
 import { describe, expect, it } from "vitest";
-import { intervalFrom, intervalProblem, mergeInterval, scheduleDays } from "./schedule";
+import {
+  intervalFrom,
+  intervalProblem,
+  mergeInterval,
+  scheduleDays,
+} from "@/components/help-desk/schedule";
 
 const zone = "Europe/Madrid";
 

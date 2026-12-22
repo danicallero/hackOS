@@ -1,6 +1,6 @@
 import type pg from "pg";
 import { withTransaction } from "../db/pool.js";
-import { observeUploadPhase, type UploadOperation, type UploadPhase } from "./metrics.js";
+import { observeUploadPhase, type UploadOperation, type UploadPhase } from "../runtime/metrics.js";
 
 /**
  * H12, H54, #934. Instrumentation only observes: the original result or error

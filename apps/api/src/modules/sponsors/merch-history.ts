@@ -4,11 +4,11 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { ConflictError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import { MAX_PAGE_SIZE } from "../../lib/pagination.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
-import { requireEnterpriseAccess, requireSponsorPortalAccess } from "./access.js";
+import { ConflictError, NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
+import { requireEnterpriseAccess, requireSponsorPortalAccess } from "../sponsor-access/access.js";
 import {
   enterpriseParam,
   merchColumns,

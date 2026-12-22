@@ -3,7 +3,15 @@ import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
 import { pool, type Queryable } from "../../db/pool.js";
 import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { CSV_BOM, csvCell } from "../../lib/csv.js";
-import { ForbiddenError } from "../../lib/errors.js";
+import {
+  isCompatibleStatisticsPanel,
+  panelDefinition,
+  ROLE_SCOPE_PANEL_KEYS,
+  STATISTICS_PANEL_CATALOG,
+  type StatisticsPanelDefinition,
+  type StatisticsScopeKind,
+} from "../../lib/statistics-catalog.js";
+import { ForbiddenError } from "../../runtime/errors.js";
 import type { StatisticsConfig } from "../applications/schemas.js";
 import type { ApplicationRow } from "../applications/service.js";
 import {
@@ -14,14 +22,6 @@ import {
   type StatisticsParticipantFilter,
   statisticsPanelKeys,
 } from "../applications/stats.js";
-import {
-  isCompatibleStatisticsPanel,
-  panelDefinition,
-  ROLE_SCOPE_PANEL_KEYS,
-  STATISTICS_PANEL_CATALOG,
-  type StatisticsPanelDefinition,
-  type StatisticsScopeKind,
-} from "./catalog.js";
 
 export interface StatisticsScope {
   key: string;

@@ -7,11 +7,11 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageInstructions } from "@/components/common/page-instructions";
-import { type SponsorPage, SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { inScope, type SheetScope, scopeFirst } from "@/components/common/sponsor-sheet/scope";
 import { SponsorSheet } from "@/components/common/sponsor-sheet/sponsor-sheet";
 import type { SheetCompany } from "@/components/common/sponsor-sheet/types";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
+import { SponsorPageSettings } from "@/components/forms/sponsor-page-settings";
 import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -28,6 +28,7 @@ import { useLocale } from "@/lib/i18n";
 import { challengesResource, enterprisesResource, fetchListResource } from "@/lib/list-resources";
 import { writeServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
+import type { SponsorPage } from "@/lib/sponsor-page";
 import {
   type ChallengeDraft,
   type ChallengeRow,

@@ -949,7 +949,7 @@ colors and are never recolored because they overlap the current time.
 ### Web onboarding
 
 The web onboarding takes the [mobile composition](./design-mobile.md#tokens-and-layout-rules) and keeps the web's look
-  (`components/onboarding/journey/`, `styles/journey.css`): one question per
+  (`components/journey/`, `styles/journey.css`): one question per
   screen, the large drifting symbol, progress segments and the docked actions come
   from mobile; canvas, cards, fields and buttons are the web's own in both themes.
   It speaks for the event, so its header carries the edition lockup

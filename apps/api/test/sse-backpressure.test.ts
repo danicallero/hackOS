@@ -11,7 +11,7 @@ process.env.SSE_MAX_CONNECTIONS_PER_CLIENT = "2";
 process.env.SSE_MAX_CONNECTIONS_PER_TOPIC = "2";
 
 const { subscribe, subscribeMany, broadcast } = await import("../src/lib/sse.js");
-const { TooManyRequestsError } = await import("../src/lib/errors.js");
+const { TooManyRequestsError } = await import("../src/runtime/errors.js");
 const { closeValkey, valkeySub } = await import("../src/lib/valkey.js");
 
 afterAll(async () => {

@@ -32,6 +32,7 @@ import {
   LegacyScreenHeader,
   Separator,
 } from "@/components/native-ui";
+import { safeBack, transparentDetailHeaderOptions } from "@/components/navigation";
 import { PersonAvatar } from "@/components/person-avatar";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
@@ -41,7 +42,6 @@ import { SymbolView } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { prefetchImageTint } from "@/lib/image-tint";
 import { emitManualActivityScan } from "@/lib/manual-activity-scan";
-import { safeBack, transparentDetailHeaderOptions } from "@/lib/navigation";
 import { filterMenuBarItem, withBarGaps } from "@/lib/pane-header-items";
 import { type PeopleSort, usePeopleListPrefs } from "@/lib/people-list-prefs";
 import { seedPeople } from "@/lib/profile-seed";

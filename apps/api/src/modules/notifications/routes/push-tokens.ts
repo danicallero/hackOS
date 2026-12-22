@@ -4,8 +4,8 @@ import { z } from "zod";
 import { config } from "../../../config.js";
 import { pool, withTransaction } from "../../../db/pool.js";
 import { requireAuth } from "../../../lib/capabilities.js";
-import { NotFoundError } from "../../../lib/errors.js";
 import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
+import { NotFoundError } from "../../../runtime/errors.js";
 import { registerPushTokenBodySchema } from "../schemas.js";
 
 function pushTokenHint(token: string): string {

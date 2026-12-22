@@ -27,14 +27,17 @@ listener.
 
 ## Modules
 
-Each domain is `apps/api/src/modules/<domain>/` exporting
+Each domain is `apps/api/src/modules/<domain>/`; domains with routes or workers export
 `register<Domain>Module(app)`, registered with one alphabetical line in
-`src/modules/index.ts`. A module owns its routes and DB access (no cross-module
+`src/modules/index.ts`. Shared domain functions need no registration. A module owns its routes and DB access (no cross-module
 raw SQL: call the other module's exported function) and registers any background
 work with `registerWorker(name, processor)` at import time (`lib/queues.ts`).
 
 | Module | Stories | Page |
 |---|---|---|
+| access | | Role authority and audience helpers |
+| account | H1-H10 | [identity](./api/identity.md#identity-h1h10) |
+| account-removal | H54 | [account deletion](./account-deletion.md) |
 | applications | H11-H15, H27 | [applications](./api/applications.md) |
 | certificates | #1083 | [reporting](./api/reporting.md#certificates-1083) |
 | challenges | H44, H74 | [sponsors](./api/sponsors.md#challenges-h44-h74) |
@@ -54,11 +57,14 @@ work with `registerWorker(name, processor)` at import time (`lib/queues.ts`).
 | projects | H16-H21, H60 | [projects and queue](./api/projects-and-queue.md#projects-h16h21-h60) |
 | queue | H29-H42 | [projects and queue](./api/projects-and-queue.md#queue-h29h42) |
 | realtime | #892 | [realtime](./api/realtime.md) |
+| reminders | | [background workers](./background-workers.md) |
 | reports | H18 | [projects and queue](./api/projects-and-queue.md#reports-h18) |
 | rsvps | | [logistics](./api/logistics.md#rsvps) |
+| sponsor-access | | [sponsors](./api/sponsors.md) |
 | sponsors | H43-H46, H58, H68-H74 | [sponsors](./api/sponsors.md) |
 | statistics | H27 | [reporting](./api/reporting.md#statistics-h27) |
 | telemetry | #544 | [reporting](./api/reporting.md#telemetry-544) |
+| wallet | H28 | [logistics](./api/logistics.md#logistics-h22h28-h59) |
 
 ## Cross-cutting conventions
 
@@ -88,7 +94,7 @@ mutations require a verified primary email by default
 
 ### Errors
 
-Throw `AppError` subclasses (`lib/errors.ts`); never swallow a failure or return
+Throw `AppError` subclasses (`runtime/errors.ts`); never swallow a failure or return
 silent success. Clients branch on `details.code` (names in
 `packages/shared/src/error-reasons.ts`) and never show `message`. Classes, shape
 and reason copy: [errors](./api/errors.md).

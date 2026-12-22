@@ -9,7 +9,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { config } from "../config.js";
-import { ServiceUnavailableError } from "./errors.js";
+import { ServiceUnavailableError } from "../runtime/errors.js";
 
 /** `forcePathStyle` because MinIO does not serve virtual-host URLs by default (H44). */
 

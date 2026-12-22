@@ -6,11 +6,11 @@ import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { api, apiUpload } from "@/lib/api";
 import { apiErrorText, errorText } from "@/lib/api-error-text";
+import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import type { EnterpriseFormValues } from "../enterprise-form-fields";
 import { LogoSlot } from "../logo-slot";
-import type { Enterprise } from "../shared";
 
 type Variant = "default" | "negative";
 

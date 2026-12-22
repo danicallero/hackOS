@@ -2,8 +2,8 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useEventZoneHint } from "@/lib/event-time";

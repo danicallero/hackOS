@@ -10,7 +10,7 @@ const stream = vi.hoisted(() => ({
   connected: true,
   hasConnected: true,
 }));
-vi.mock("./use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (_scope: string, opts: { onEvent: (e: unknown) => void }) => {
     stream.onEvent = opts.onEvent;
     return { connected: stream.connected, hasConnected: stream.hasConnected };

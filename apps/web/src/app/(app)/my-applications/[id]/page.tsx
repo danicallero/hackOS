@@ -25,11 +25,6 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { enrichTemplate, withLogisticsSection } from "@/lib/application-form";
 import { fieldErrorsFromApi, validationErrorSummary } from "@/lib/application-validation";
 import { useLocale } from "@/lib/i18n";
-import { onboardingAfterConfirm } from "@/lib/onboarding";
-import type { SaveState } from "@/lib/save-state";
-import { useSessionContext } from "@/lib/session";
-import { showErrorToast, toast } from "@/lib/toast";
-import type { Language } from "@/lib/types";
 import {
   type ActionError,
   type FieldValue,
@@ -38,7 +33,12 @@ import {
   type MyResponseDetail,
   type PublicForm,
   seedApplicationValues,
-} from "../lib";
+} from "@/lib/my-applications";
+import { onboardingAfterConfirm } from "@/lib/onboarding";
+import type { SaveState } from "@/lib/save-state";
+import { useSessionContext } from "@/lib/session";
+import { showErrorToast, toast } from "@/lib/toast";
+import type { Language } from "@/lib/types";
 import { ApplicationHeader } from "./application-header";
 import { ApplicationLoading } from "./application-loading";
 import {

@@ -25,6 +25,7 @@ import { DriftingSymbol } from "@/components/drifting-symbol";
 import { ErrorToast, type FormError } from "@/components/error-toast";
 import { BACKDROP_INK, InkContext } from "@/components/form-ink";
 import { InfoRow, Section, Separator } from "@/components/native-ui";
+import { useBackMenuTitle } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
@@ -36,7 +37,6 @@ import { ApiError } from "@/lib/api";
 import { signOut } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { useBackMenuTitle } from "@/lib/navigation";
 import {
   type AccountRemovalProgress,
   clearAccountRemovalProgress,

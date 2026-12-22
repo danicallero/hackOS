@@ -1,6 +1,5 @@
 import type { Queryable } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureSubjectScope,
   fixtureSubjectScopeErrors,
@@ -8,8 +7,10 @@ import {
 } from "../../lib/fixture-subject-scope.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
+import { BadRequestError, NotFoundError } from "../../runtime/errors.js";
 import { type NotificationChannel, notifyMany } from "./service.js";
 import type { Language } from "./translate/index.js";
+import type { AnnouncementTranslation } from "./translate/types.js";
 
 /**
  * H50 announcements: `fanned_out_at` marks the one-time notification fan-out.
@@ -35,7 +36,6 @@ export interface AnnouncementInput {
 const SCREEN_PLACEMENTS = ["none", "embedded", "fullscreen"] as const;
 export type ScreenPlacement = (typeof SCREEN_PLACEMENTS)[number];
 export type AnnouncementLanguage = Language;
-export type AnnouncementTranslation = { title: string; body: string };
 export type AnnouncementTranslations = Partial<
   Record<AnnouncementLanguage, AnnouncementTranslation>
 >;

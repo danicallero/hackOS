@@ -1,9 +1,9 @@
 import type { Language } from "@hackos/shared/locale";
 import { config } from "../../../config.js";
-import { ServiceUnavailableError } from "../../../lib/errors.js";
-import type { AnnouncementTranslation } from "../announcements-service.js";
+import { ServiceUnavailableError } from "../../../runtime/errors.js";
 import { translateViaGoogle } from "./google.js";
 import { translateViaLibreTranslate } from "./libretranslate.js";
+import type { AnnouncementTranslation } from "./types.js";
 
 /**
  * H50: translation is optional, so callers must keep working with manual entry and this reports

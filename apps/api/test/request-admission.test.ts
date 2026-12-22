@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { requestAdmissionOldestLeaseSeconds } from "../src/lib/metrics.js";
-import { RequestAdmission } from "../src/lib/request-admission.js";
+import { requestAdmissionOldestLeaseSeconds } from "../src/runtime/metrics.js";
+import { RequestAdmission } from "../src/runtime/request-admission.js";
 import {
   classifyRequestLane,
   laneForSseTopic,
   metricTopicForSse,
   type RequestLane,
-} from "../src/lib/request-lanes.js";
+} from "../src/runtime/request-lanes.js";
 
 describe("event-day request lanes (#544)", () => {
   // #1113

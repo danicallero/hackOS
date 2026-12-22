@@ -5,10 +5,10 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { LoadFailure } from "@/components/common/load-failure";
 import { dialogIconButtonClass, Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";

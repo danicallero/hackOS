@@ -3,9 +3,9 @@ import { EVENTS, REALTIME_LIMITS, SSE_TOPICS, type SseEnvelope } from "@hackos/s
 import client from "@prometheus-io/client";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { config } from "../config.js";
-import { ServiceUnavailableError, TooManyRequestsError } from "./errors.js";
-import { register } from "./metrics.js";
-import { laneForSseTopic, metricTopicForSse, type RequestLane } from "./request-lanes.js";
+import { ServiceUnavailableError, TooManyRequestsError } from "../runtime/errors.js";
+import { register } from "../runtime/metrics.js";
+import { laneForSseTopic, metricTopicForSse, type RequestLane } from "../runtime/request-lanes.js";
 import { invalidateSharedCache } from "./shared-cache.js";
 import { valkey, valkeySub } from "./valkey.js";
 

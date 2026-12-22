@@ -7,7 +7,6 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/csr/TelevisionSimple";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { IconButton } from "@/components/common/icon-button";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
@@ -15,6 +14,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import {
   Select,
@@ -23,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useEventSource } from "@/hooks/use-event-source";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -46,6 +45,7 @@ import {
   type TvState,
 } from "@/lib/tv";
 import type { Language } from "@/lib/types";
+import { useEventSource } from "@/lib/use-event-source";
 import { LiveModePreview } from "./live-preview";
 import { LiveSettings } from "./live-settings";
 

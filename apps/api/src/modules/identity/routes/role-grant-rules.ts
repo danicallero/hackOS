@@ -6,16 +6,16 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../../db/pool.js";
 import { audit } from "../../../lib/audit.js";
 import { requireCapability } from "../../../lib/capabilities.js";
-import { BadRequestError, NotFoundError } from "../../../lib/errors.js";
 import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
+import { BadRequestError, NotFoundError } from "../../../runtime/errors.js";
 import {
   assertNotProtectedRole,
   lockRoleGraph,
   type RoleGraphClient,
   requireCapabilityPossessionForAssignment,
   requireRoleMutationAuthority,
-} from "../role-authority.js";
+} from "../../access/role-authority.js";
 
 /**
  * H8: disabled rules count because they can be re-enabled. `excludeRuleId` keeps an edited rule

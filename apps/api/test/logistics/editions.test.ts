@@ -1,7 +1,7 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it } from "vitest";
-import { scannerCredentialDigest } from "../../src/modules/logistics/credential-tombstones.js";
+import { scannerCredentialDigest } from "../../src/lib/credential-tombstones.js";
 import { asUser, createRole, createUser, grantAttendeeRole, useTestApp } from "../helpers.js";
 import { assignBadge, issueTicket } from "./fixtures.js";
 

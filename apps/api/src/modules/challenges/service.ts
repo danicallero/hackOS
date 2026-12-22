@@ -4,13 +4,14 @@ import type { Question } from "@hackos/shared/questions";
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureEnterpriseScope,
   assertFixtureQueueScope,
   assertFixtureQueueScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { translationsOf } from "../../lib/translations.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
 import { notifyMany } from "../notifications/service.js";
 import { announceQueueOutcomes, enrollReposInMandatoryChallenges } from "../projects/service.js";
 import {
@@ -28,7 +29,6 @@ import {
   type PublishChallengeBody,
   type UpdateChallengeBody,
 } from "./schemas.js";
-import { translationsOf } from "./translations.js";
 
 /** Sponsor owners cannot edit these on a publicly visible challenge; admins can. */
 function isFrozenForOwner(visibility: string): boolean {

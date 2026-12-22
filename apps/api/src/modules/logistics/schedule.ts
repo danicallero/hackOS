@@ -8,19 +8,19 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasAnyCapability } from "../../lib/capabilities.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { currentEventKey } from "../../lib/event-context.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
-import { currentEventKey } from "../event/context.js";
-import { REVIEW_FIXTURE_ROLES } from "../identity/review-fixture-roles.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
+import { REVIEW_FIXTURE_ROLES } from "../access/review-fixture-roles.js";
+import { roleAudienceTagsForUsers } from "../access/role-audiences.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import type { Language } from "../notifications/translate/index.js";
 import { isTranslationAvailable, translateFields } from "../notifications/translate/index.js";
 import { assertRsvpRoles, validateRsvpSettings } from "../rsvps/settings.js";
-import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
-import { roleAudienceTagsForUsers } from "./role-audiences.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 import { copySlotToActivity, unplaceActivity } from "./sponsor-activity-sync.js";
 
 const SCHEDULE_COLUMNS =

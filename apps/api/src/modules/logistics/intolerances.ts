@@ -6,11 +6,11 @@ import { z } from "zod";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
-import { NotFoundError } from "../../lib/errors.js";
 import {
   type RouteAccessPolicy,
   routeAccessOption as routeAccess,
 } from "../../lib/route-policy.js";
+import { NotFoundError } from "../../runtime/errors.js";
 import { idParamSchema, PUBLIC_CATALOG_CACHE } from "./schemas.js";
 
 /**

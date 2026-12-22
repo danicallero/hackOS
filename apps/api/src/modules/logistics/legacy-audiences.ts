@@ -1,8 +1,8 @@
 import { LEGACY_SCHEDULE_AUDIENCES, ROLE_AUDIENCES_HEADER } from "@hackos/shared/schedule-form";
 import type { FastifyRequest } from "fastify";
 import { pool } from "../../db/pool.js";
-import { BadRequestError } from "../../lib/errors.js";
 import { mobileBuildOf } from "../../plugins/client-floor.js";
+import { BadRequestError } from "../../runtime/errors.js";
 
 /**
  * H59: apps already installed know three audiences, read an empty list as

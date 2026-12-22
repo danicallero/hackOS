@@ -3,7 +3,7 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CloudArrowUpIcon } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { Spinner } from "@/components/common/spinner";
+import { Spinner } from "@/components/ui/spinner";
 import { useSaveMade } from "@/hooks/use-save-made";
 import { useLocale } from "@/lib/i18n";
 import { type SaveState, saveStateLabel } from "@/lib/save-state";

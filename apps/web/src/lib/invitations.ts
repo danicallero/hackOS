@@ -1,5 +1,5 @@
-import type { SortKey } from "@/components/common/data-table";
 import { api } from "@/lib/api";
+import type { SortKey } from "@/lib/data-table";
 import type { InviteKind } from "@/lib/types";
 
 export type InvitationSource = "email" | "user-link" | "enterprise-link";

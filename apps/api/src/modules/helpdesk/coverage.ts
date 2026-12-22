@@ -1,5 +1,5 @@
 import { pool } from "../../db/pool.js";
-import { BadRequestError } from "../../lib/errors.js";
+import { BadRequestError } from "../../runtime/errors.js";
 import {
   type HelperKind,
   type HelpTopic,

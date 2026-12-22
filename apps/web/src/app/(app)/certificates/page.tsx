@@ -8,9 +8,9 @@ import Link from "next/link";
 import { IssuedCertificates } from "@/components/certificates/issued-certificates";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { IconButton } from "@/components/ui/icon-button";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 

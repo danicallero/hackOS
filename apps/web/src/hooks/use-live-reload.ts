@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
-import { useEventSource } from "./use-event-source";
+import { useEventSource } from "@/lib/use-event-source";
 
 const LIVE_RELOAD_DEBOUNCE_MS = 200;
 

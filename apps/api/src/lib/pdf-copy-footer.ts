@@ -4,7 +4,7 @@ import { deflateSync } from "node:zlib";
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, type PDFFont, rgb } from "pdf-lib";
 import QRCode from "qrcode";
-import { ConflictError } from "./errors.js";
+import { ConflictError } from "../runtime/errors.js";
 
 type CopyLocale = "es" | "gl" | "en";
 

@@ -3,13 +3,13 @@
 import type { TvConnectionsResponse } from "@hackos/shared/tv-connections";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Spinner } from "@/components/common/spinner";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
+import { Spinner } from "@/components/ui/spinner";
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 import { useLocale } from "@/lib/i18n";
 import { DEFAULT_LIVE_CONFIG, getTvConnections } from "@/lib/tv";
 import { ConnectionsGraph, STEP_MS } from "./connections-graph";
-import { CountdownHeader } from "./live-screen";
+import { CountdownHeader } from "./countdown-header";
 import { RotationProgress } from "./rotation-progress";
 import { compactNumber, TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";

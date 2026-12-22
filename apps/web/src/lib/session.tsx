@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useEventSource } from "../hooks/use-event-source";
+import { useEventSource } from "@/lib/use-event-source";
 import { ApiError, api } from "./api";
 import { API_URL } from "./env";
 import { setEventTimeZone } from "./event-time";

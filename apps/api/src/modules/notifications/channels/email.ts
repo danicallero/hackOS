@@ -1,38 +1,10 @@
 import { config } from "../../../config.js";
 import type { Queryable } from "../../../db/pool.js";
-import { prepareEventReminder } from "../../event/reminder-email.js";
+import { prepareEventReminder } from "../reminder-email.js";
 import type { EmailPayload } from "../templates.js";
 import { normalizeLanguage, renderEmailFooter, renderEmailTemplate } from "../templates.js";
 import { sendViaSmtp } from "./email-adapters/smtp.js";
-
-export interface MailMessage {
-  to: string;
-  /** Overrides MailConfig.fromAddress/fromName for this message (account emails). */
-  from?: { address: string; name: string };
-  subject: string;
-  html: string;
-  text: string;
-  attachments?: { filename: string; content: Buffer; cid: string; contentType: string }[];
-}
-
-/** H52: the relay is fixed at deploy time by env vars; there is no runtime mail settings table. */
-export interface MailConfig {
-  provider: "smtp";
-  fromAddress: string;
-  fromName: string;
-  /** Sender of `auth.*` emails; falls back to fromAddress/fromName. */
-  authFromAddress?: string;
-  authFromName?: string;
-  replyTo?: string;
-  sesConfigurationSet?: string;
-  smtpHost: string;
-  smtpTlsServername?: string;
-  smtpPort: number;
-  smtpUser?: string;
-  smtpPass?: string;
-  smtpSecure: boolean;
-  smtpRequireTls: boolean;
-}
+import type { MailConfig, MailMessage } from "./email-types.js";
 
 function mailConfigFromEnv(): MailConfig {
   // H52: only the worker receives the mail env, so this is checked when mail is built, not at boot.

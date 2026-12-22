@@ -3,9 +3,9 @@
 Per-activity RSVPs generalize the sponsor meal plans (#933): an organizer asks
 selected publicly visible roles to answer yes / no / not sure for an activity, and
 logistics reads truthful headcounts.
-Code: `apps/api/src/modules/rsvps/` (service, settings, summary, routes); the
-meal-plan routes are facades over it (`identity/meal-plan.ts`,
-`logistics/meal-plans.ts`). Web: `apps/web/src/components/onboarding/catering-rsvp.tsx`
+Code: `apps/api/src/modules/rsvps/` (service, settings, summary, routes,
+meal-plan summaries in `meal-plans.ts`); the attendee's meal-plan routes are a
+facade over it (`account/meal-plan.ts`). Web: `apps/web/src/components/onboarding/catering-rsvp.tsx`
 (attendee editor) and `catering-settings.tsx` (organizer panel).
 
 ## Data

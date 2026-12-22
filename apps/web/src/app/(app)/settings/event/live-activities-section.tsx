@@ -23,12 +23,12 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
 import {
   Select,

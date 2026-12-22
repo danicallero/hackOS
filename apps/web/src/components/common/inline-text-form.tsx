@@ -3,7 +3,7 @@
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRef, useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";

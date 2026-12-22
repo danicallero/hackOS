@@ -3,11 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import type { Root } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
+import { AvailabilityEditor } from "@/components/help-desk/availability-editor";
 import { api } from "@/lib/api";
 import { setEventTimeZone } from "@/lib/event-time";
-import { AvailabilityEditor } from "./availability-editor";
+import type { MyHelperProfile } from "@/lib/help-desk";
 import { dialog, first, second, setupMountedRoot, typeInto } from "./dialog-test-utils";
-import type { MyHelperProfile } from "./model";
 
 vi.mock("@/lib/api", async () => (await import("./dialog-test-utils")).apiMock);
 vi.mock("@/lib/i18n", async () => (await import("./dialog-test-utils")).i18nMock);

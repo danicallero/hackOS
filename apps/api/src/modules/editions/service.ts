@@ -5,22 +5,22 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { afterCommit } from "../../lib/after-commit.js";
 import { audit } from "../../lib/audit.js";
 import { GLOBAL_ADMIN_SQL } from "../../lib/edition.js";
+import { requestLiveActivitySync } from "../../lib/live-activities-kick.js";
+import { broadcast } from "../../lib/sse.js";
 import {
   BadRequestError,
   ConflictError,
   EditionClosedError,
   NotFoundError,
-} from "../../lib/errors.js";
-import { broadcast } from "../../lib/sse.js";
-import { propagateEventConfigChange } from "../event/propagate.js";
-import { cancelPendingEventReminder } from "../event/reminders.js";
-import { requestLiveActivitySync } from "../live-activities/kick.js";
+} from "../../runtime/errors.js";
 import {
   broadcastQueueEventWithMarker,
   queueEntryFixtureMarkers,
   queueRoomFixtureMarkers,
 } from "../queue/broadcast.js";
 import type { QueueEntryRow } from "../queue/types.js";
+import { cancelPendingEventReminder } from "../reminders/event-reminders.js";
+import { propagateEventConfigChange } from "./propagate.js";
 
 /**
  * docs/multi-edition-plan.md §3-§4, H53. `event_config` holds the current edition's live settings,

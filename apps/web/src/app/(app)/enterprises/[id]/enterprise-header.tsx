@@ -13,9 +13,9 @@ import { Button } from "@/components/ui/button";
 import { useOwnCompanyId } from "@/hooks/use-own-company-id";
 import { isScheduled, textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
+import type { Enterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
-import type { Enterprise } from "../shared";
 import type { EnterpriseDialogKind } from "./enterprise-dialogs";
 
 /** H43, H44, H73: publication is staff's to set, so representatives don't see it (H45). */

@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
-import { JudgingPanelBuilder } from "./questionnaire-builder";
+import { JudgingPanelBuilder } from "@/components/forms/questionnaire-builder";
 
 const t = (key: string) => key;
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t, language: "en" }) }));
@@ -50,7 +50,7 @@ it("adds criteria as required and leaves the existing ones alone (H44)", async (
 });
 
 it("opens multilingual content in a language containing text (H44)", async () => {
-  const { MultilingualInput } = await import("./questionnaire-builder");
+  const { MultilingualInput } = await import("@/components/forms/questionnaire-builder");
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);

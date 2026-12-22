@@ -1,6 +1,6 @@
 import { createHmac, createSign, timingSafeEqual } from "node:crypto";
 import { config } from "../../config.js";
-import { BadRequestError, ServiceUnavailableError } from "../../lib/errors.js";
+import { BadRequestError, ServiceUnavailableError } from "../../runtime/errors.js";
 
 const API = "https://api.github.com";
 const STATE_TTL_MS = 15 * 60 * 1000;

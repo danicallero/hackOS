@@ -2,7 +2,7 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Queryable } from "../../db/pool.js";
 import { pool } from "../../db/pool.js";
 
-import { AppError, NotFoundError } from "../../lib/errors.js";
+import { AppError, NotFoundError } from "../../runtime/errors.js";
 
 import { batchSkipCode } from "./batch-skip.js";
 

@@ -1,16 +1,16 @@
 import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import { photoUrl, safePdfFilename } from "../../lib/profile-files.js";
 import {
   AppError,
   BadRequestError,
   ConflictError,
   ForbiddenError,
   NotFoundError,
-} from "../../lib/errors.js";
-import { photoUrl, safePdfFilename } from "../../lib/profile-files.js";
-import { hasEventAccess, highestVisibleRoleNameSql } from "../identity/role.js";
-import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
+} from "../../runtime/errors.js";
+import { hasEventAccess, highestVisibleRoleNameSql } from "../access/role.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 import { readPublishedMentor } from "./mentor.js";
 import type { PublicProfileInput, SocialLink } from "./schemas.js";
 

@@ -7,12 +7,12 @@ import {
   getRequestAuthorizationContext,
   userHasCapability,
 } from "../../lib/capabilities.js";
-import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import type {
   ContextualPolicyResolver,
   ContextualResourceLocator,
 } from "../../lib/route-policy.js";
+import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../runtime/errors.js";
 
 export interface RepositoryResource {
   id: number;

@@ -14,7 +14,7 @@ import {
 } from "react-hook-form"
 
 import { cn } from "@/lib/utils"
-import { FieldError } from "@/components/common/form-rows"
+import { FieldError } from "@/components/ui/field-error"
 import { Label } from "@/components/ui/label"
 
 const Form = FormProvider

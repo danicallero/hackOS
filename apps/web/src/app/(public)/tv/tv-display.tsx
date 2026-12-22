@@ -4,16 +4,15 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
 import { WifiHighIcon } from "@phosphor-icons/react/dist/csr/WifiHigh";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Spinner } from "@/components/common/spinner";
 import { announcementContent } from "@/components/public/announcement-content";
 import type {
   PublicAnnouncement,
   PublicEvent,
   PublicSponsor,
 } from "@/components/public/public-types";
+import { Spinner } from "@/components/ui/spinner";
 import { TV_REFRESH_JITTER_MS } from "@/hooks/refresh-jitter";
 import { useElementSize } from "@/hooks/use-element-size";
-import { useEventSource } from "@/hooks/use-event-source";
 import { useJitteredCallback } from "@/hooks/use-jittered-callback";
 import { useNow } from "@/hooks/use-now";
 import { api } from "@/lib/api";
@@ -30,10 +29,12 @@ import {
   type TvState,
   type TvVenueConfig,
 } from "@/lib/tv";
+import { useEventSource } from "@/lib/use-event-source";
 import { cn } from "@/lib/utils";
 import { ConnectionsView } from "./connections-view";
+import { CountdownHeader } from "./countdown-header";
 import { GithubView } from "./github-view";
-import { CountdownHeader, LiveScreen } from "./live-screen";
+import { LiveScreen } from "./live-screen";
 import { RoomsView } from "./rooms-view";
 import { ScheduleView } from "./schedule-view";
 import { SponsorPlate } from "./sponsor-mark";

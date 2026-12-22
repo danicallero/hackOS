@@ -1,11 +1,11 @@
 "use client";
 import { useRef } from "react";
 import { PlainButton } from "@/components/common/plain-button";
+import { DAY_MINUTES } from "@/components/help-desk/schedule";
+import { HourAxis, useDayLabel } from "@/components/help-desk/schedule-view";
 import { formatEventClock } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { DAY_MINUTES } from "../schedule";
-import { HourAxis, useDayLabel } from "../schedule-view";
 import type { CoverageDay, PlacedSlot } from "./coverage-model";
 
 const BAR_AREA = "h-16";

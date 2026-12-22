@@ -26,9 +26,9 @@ import { useHeldList } from "@/hooks/use-held-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
+import { type HelpRequest, REQUEST_STATUS } from "@/lib/help-desk";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
-import { type HelpRequest, REQUEST_STATUS } from "./model";
 import { RequestEditor } from "./requests/request-editor";
 
 const STATUS_ICON = {

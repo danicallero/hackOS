@@ -9,8 +9,8 @@ import {
 } from "@hackos/shared/onboarding";
 import { pool, type Queryable } from "../../db/pool.js";
 import { createAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { currentEventKey } from "../event/context.js";
-import { attendanceKind, hasAcceptedApplication } from "../identity/attendance.js";
+import { currentEventKey } from "../../lib/event-context.js";
+import { attendanceKind, hasAcceptedApplication } from "../access/attendance.js";
 import { offeredRsvps } from "../rsvps/service.js";
 
 function onboardingFacts({

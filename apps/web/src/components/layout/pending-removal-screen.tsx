@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
-import { FieldError } from "@/components/common/form-rows";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { FieldError } from "@/components/ui/field-error";
 import { useNow } from "@/hooks/use-now";
 import { ApiError, api } from "@/lib/api";
 import { errorText } from "@/lib/api-error-text";

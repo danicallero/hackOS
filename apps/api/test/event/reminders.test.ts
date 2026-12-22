@@ -3,10 +3,10 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool, withTransaction } from "../../src/db/pool.js";
-import { prepareEventReminder } from "../../src/modules/event/reminder-email.js";
-import { runEventRemindersOnce } from "../../src/modules/event/reminders.js";
 import { SupersededDispatchError } from "../../src/modules/notifications/errors.js";
+import { prepareEventReminder } from "../../src/modules/notifications/reminder-email.js";
 import { renderEmailTemplate } from "../../src/modules/notifications/templates.js";
+import { runEventRemindersOnce } from "../../src/modules/reminders/event-reminders.js";
 import {
   assignRole,
   asUser,

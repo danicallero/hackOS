@@ -3,12 +3,12 @@ import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { pool } from "../../db/pool.js";
 import { getRequestAuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
-import { ForbiddenError } from "../../lib/errors.js";
 import { isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
 import { routeAccessOption as access } from "../../lib/route-policy.js";
-import { translationsOf } from "../challenges/translations.js";
-import { requireSponsorPortalAccess } from "./access.js";
-import { isSponsorPageShared } from "./pages.js";
+import { translationsOf } from "../../lib/translations.js";
+import { ForbiddenError } from "../../runtime/errors.js";
+import { requireSponsorPortalAccess } from "../sponsor-access/access.js";
+import { isSponsorPageShared } from "../sponsor-access/pages.js";
 
 const requireSharedChallenges: preHandlerHookHandler = async (request) => {
   const manager = await userHasCapability(

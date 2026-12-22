@@ -1,7 +1,7 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import type { Question } from "@hackos/shared/questions";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
 
 const LEASE_SECONDS = 30;

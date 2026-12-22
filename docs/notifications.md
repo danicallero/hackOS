@@ -514,7 +514,7 @@ this is deliberately separate from the web's ink/blue primary control pairing.
 ### Lifecycle reminders (H1, H12, H52)
 
 Two independent series nudge people who stalled, at most three emails each, five
-days apart, run by the `lifecycle-reminders` worker (`notifications/lifecycle-reminders.ts`).
+days apart, run by the `lifecycle-reminders` worker (`reminders/lifecycle-reminders.ts`).
 Each email is the next level of its template (`…1` first, `…2` firmer, `…3` says
 it is the last); the counter and `*_reminded_at` columns (migration `0609`) make
 a tick that overlaps another, or a failed one, send nothing twice.

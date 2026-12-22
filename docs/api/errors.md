@@ -4,7 +4,7 @@ Part of the [API reference](../api-reference.md).
 
 ## Errors
 
-Route handlers throw `AppError` subclasses from `lib/errors.ts` — never
+Route handlers throw `AppError` subclasses from `runtime/errors.ts` — never
 return silent success or swallow a failure. The global error handler
 (`lib/error-handler.ts`) maps them to one stable shape. Form-answer validation
 (`validateResponses`, `details.fields`/`details.fieldReasons`) lives in

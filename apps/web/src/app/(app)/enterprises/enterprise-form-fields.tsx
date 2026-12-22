@@ -4,7 +4,7 @@
 
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
-import { MultilingualInput } from "@/components/common/questionnaire-builder";
+import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import {
   FormControl,
   FormDescription,

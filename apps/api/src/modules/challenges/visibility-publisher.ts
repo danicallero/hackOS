@@ -2,9 +2,9 @@ import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
 import { auditMany } from "../../lib/audit.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
+import { publishDueWinners } from "../projects/winner-publication.js";
 import { revealDueEnterprises } from "../sponsors/service.js";
 import { revealDueChallenges } from "./service.js";
-import { publishDueWinners } from "./winner-publication.js";
 
 /**
  * H45: public routes read only the visible/hidden flag; this job flips it when the trigger matures.

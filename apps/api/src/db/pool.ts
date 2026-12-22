@@ -1,10 +1,9 @@
 import client from "@prometheus-io/client";
 import pg from "pg";
 import { config } from "../config.js";
-import { editionSessionSettings } from "../lib/edition.js";
-import { dbGateMetrics, register } from "../lib/metrics.js";
-import { RequestAdmission } from "../lib/request-admission.js";
-import { getRequestContext } from "../lib/request-context.js";
+import { dbGateMetrics, register } from "../runtime/metrics.js";
+import { RequestAdmission } from "../runtime/request-admission.js";
+import { editionSessionSettings, getRequestContext } from "../runtime/request-context.js";
 
 export const pool = new pg.Pool({
   connectionString: config.DATABASE_URL,

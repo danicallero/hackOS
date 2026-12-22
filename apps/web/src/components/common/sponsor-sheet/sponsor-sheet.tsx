@@ -6,13 +6,13 @@ import { useEffect, useState } from "react";
 import { type Column, DataTable, type DataTableProps } from "@/components/common/data-table";
 import { InlineSelectCell } from "@/components/common/editable-cells";
 import type { FilterDefinition } from "@/components/common/filter-menu";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import type { RowAction } from "@/components/common/row-actions";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { TableAddRow, TableDraftCell, TableDraftRow } from "@/components/common/table-add-row";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,

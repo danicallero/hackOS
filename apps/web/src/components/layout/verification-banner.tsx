@@ -2,7 +2,7 @@
 
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { usePathname } from "next/navigation";
-import { ShellBanner } from "@/components/layout/shell-banner";
+import { ShellBanner } from "@/components/common/shell-banner";
 import { Button } from "@/components/ui/button";
 import { useVerificationResend } from "@/hooks/use-verification-resend";
 import { useLocale } from "@/lib/i18n";

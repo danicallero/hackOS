@@ -1,8 +1,8 @@
 import { config } from "../../config.js";
 import { withTransaction } from "../../db/pool.js";
 import { isScopedEditionClosed } from "../../lib/edition.js";
+import { getEventName, getEventTimezone } from "../../lib/event-info.js";
 import { translateEmail } from "../../lib/i18n.js";
-import { getEventName, getEventTimezone } from "../event/service.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import { formatConfirmationDeadline } from "./decision-delivery.js";
 

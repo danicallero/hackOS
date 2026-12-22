@@ -11,6 +11,13 @@ import {
 import type { Language } from "@hackos/shared/locale";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
+import {
+  LIVE_ACTIVITIES_BOUNDARY_JOB,
+  LIVE_ACTIVITIES_KICK_JOB,
+  LIVE_ACTIVITIES_QUEUE,
+  requestLiveActivitySync,
+  scheduleLiveActivityBoundaries,
+} from "../../lib/live-activities-kick.js";
 import { getQueue, registerWorker } from "../../lib/queues.js";
 import { normalizeLanguage } from "../notifications/templates.js";
 import { type AndroidLiveUpdateTransport, expoAndroidTransport } from "./android.js";
@@ -30,13 +37,6 @@ import {
   selectForDevice,
 } from "./candidates.js";
 import { foregroundDevices } from "./foreground.js";
-import {
-  LIVE_ACTIVITIES_BOUNDARY_JOB,
-  LIVE_ACTIVITIES_KICK_JOB,
-  LIVE_ACTIVITIES_QUEUE,
-  requestLiveActivitySync,
-  scheduleLiveActivityBoundaries,
-} from "./kick.js";
 import { liveStateHash } from "./state.js";
 
 /**

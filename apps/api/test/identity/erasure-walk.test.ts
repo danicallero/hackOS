@@ -224,7 +224,7 @@ async function seedPerson(withCheckIn: boolean) {
 }
 
 async function removePerson(admin: number, person: number) {
-  const { runAccountRemoval } = await import("../../src/modules/identity/removal.js");
+  const { runAccountRemoval } = await import("../../src/modules/account-removal/removal.js");
   const result = await runAccountRemoval({ targetId: person, actorId: admin, source: "admin" });
   expect(result.status).toBe("completed");
 }

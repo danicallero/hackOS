@@ -12,6 +12,24 @@ for per-container env vars see [`env-vars.md`](./env-vars.md).
 
 ---
 
+## API dependency order
+
+A file imports only from its own layer or a lower one. Modules in the same layer
+may use each other, never in a circle.
+
+| Layer, highest first | Folders | Owns |
+|---|---|---|
+| Administration | `editions`, `event` | Configuring and resetting everything else |
+| Journeys | `account`, `certificates`, `diary`, `exports`, `live-activities`, `onboarding`, `reminders`, `reports`, `statistics` | One screen, job or file built from several domains |
+| Domains | `account-removal`, `applications`, `challenges`, `directory`, `helpdesk`, `logistics`, `projects`, `queue`, `realtime`, `rsvps`, `sponsors` | The hackathon's rules |
+| Services | `identity`, `notifications`, `wallet` | Sign-in, messages and passes |
+| Foundations | `access`, `form-libraries`, `github`, `sponsor-access`, `telemetry` | Permissions and self-contained building blocks |
+| Platform | `src/db`, `src/lib` | No domain rules, no module imports |
+| Runtime | `src/runtime` | Process primitives the database layer needs |
+
+`pnpm check:architecture` enforces this, and fails for a new module until it is
+placed in a layer in `scripts/check-architecture.mjs`.
+
 ## 1. The big picture
 
 hackOS is a monorepo (pnpm workspaces) that replaces four legacy hackathon tools

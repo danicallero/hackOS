@@ -11,9 +11,9 @@ import {
   AuthScreen,
 } from "@/components/auth-ui";
 import type { FormError } from "@/components/error-toast";
+import { safeBack } from "@/components/navigation";
 import { authClient } from "@/lib/auth-client";
 import { useLocale } from "@/lib/i18n";
-import { safeBack } from "@/lib/navigation";
 import { passwordResetRedirect } from "@/lib/password-reset";
 
 export default function ForgotPasswordScreen() {

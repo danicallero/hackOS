@@ -3,7 +3,7 @@
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { InlineEmptyScope } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import {
   Sheet,
   SheetContent,

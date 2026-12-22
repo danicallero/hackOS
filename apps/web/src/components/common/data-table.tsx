@@ -16,7 +16,6 @@ import {
 } from "@/components/common/editable-table-grid";
 import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
-import { IconButton } from "@/components/common/icon-button";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
@@ -24,6 +23,7 @@ import { SkeletonCell, SkeletonRows } from "@/components/common/skeletons";
 import { useToolbarSortHost } from "@/components/common/toolbar-sort-slot";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
   Select,
@@ -44,16 +44,12 @@ import {
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
+import type { SortKey } from "@/lib/data-table";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_SORT = "__default";
 const SHORT_LIST = 10;
-
-export interface SortKey {
-  id: string;
-  dir: "asc" | "desc";
-}
 
 /** H55: narrow lists have no column headers to click. */
 function SortMenu<T>({

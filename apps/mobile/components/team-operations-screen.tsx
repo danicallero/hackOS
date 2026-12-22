@@ -26,6 +26,7 @@ import {
   Separator,
   StatusPill,
 } from "@/components/native-ui";
+import { nativeStackScreenOptions } from "@/components/navigation";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
@@ -35,7 +36,6 @@ import { apiFetch } from "@/lib/api";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
-import { nativeStackScreenOptions } from "@/lib/navigation";
 import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";

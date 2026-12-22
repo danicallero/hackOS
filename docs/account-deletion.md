@@ -40,7 +40,7 @@ it is reconciled.  `POST
 equivalents are capability-gated under `/api/users/:id`.
 
 The authoritative eligibility check is `getAccountRemovalEligibility()` in
-`apps/api/src/modules/identity/eligibility.ts`; the locked preflight is in
+`apps/api/src/modules/account-removal/eligibility.ts`; the locked preflight is in
 `preparation.ts`, and the public `removal.ts` entry point re-exports the
 removal workflow. Orchestration, relation scrubbing, finalization and retry
 processing live in `orchestrator.ts`, `scrub.ts`, `finalization.ts` and
@@ -82,7 +82,7 @@ staff member receives an app-capable account; acceptance itself is not a
 mobile login grant.  Better Auth credentials live in `accounts`, server
 sessions in `sessions`, and the identity/profile in `users`.  The illustrative
 display role is derived from assigned roles and event relationships in
-`apps/api/src/modules/identity/role.ts`; there is no role column to preserve
+`apps/api/src/modules/access/role.ts`; there is no role column to preserve
 or anonymize (the actual permission truth — `user_roles`/`role_capabilities` —
 is a grant table, handled below like any other access relationship).
 
@@ -483,10 +483,12 @@ Under `apps/api/test/identity/`: `profile.test.ts`, `anonymization.test.ts`,
 
 ## 16. Code map
 
-- `apps/api/src/modules/identity/`: `removal.ts` (public entry), `eligibility.ts`,
-  `preparation.ts` and `artifacts.ts` (external cleanup), `sanitize.ts` (retained
-  values), `scrub.ts`, `finalization.ts`, `orchestrator.ts`, `worker.ts`
-  (retries); routes in `routes/profile.ts`; fixtures in `review-fixture*.ts`.
+- `apps/api/src/modules/account-removal/`: `removal.ts` (public entry),
+  `eligibility.ts`, `preparation.ts` and `artifacts.ts` (external cleanup),
+  `sanitize.ts` (retained values), `scrub.ts`, `finalization.ts`,
+  `orchestrator.ts`, `worker.ts` (retries); fixture queues in
+  `review-fixture-queues.ts` and fixture roles in `../access/review-fixture-roles.ts`.
+- `apps/api/src/modules/account/routes/profile.ts`: the person's own routes.
 - Schema: `0001_hackos_baseline.sql` plus later migrations.
 - Clients: `apps/mobile/components/delete-account-screen.tsx`,
   `apps/web/src/app/(app)/settings/profile/danger-zone.tsx`,

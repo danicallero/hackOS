@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { HelpDeskSectionHeader } from "./section-navigation";
+import { HelpDeskSectionHeader } from "@/app/(app)/help-desk/section-header";
 
 const env = vi.hoisted(() => ({
   caps: [] as string[],
@@ -38,7 +38,7 @@ vi.mock("@/hooks/use-helpdesk-schedule", () => ({
 vi.mock("@/app/(app)/help-desk/requests/request-help-action", () => ({
   RequestHelpAction: () => null,
 }));
-vi.mock("@/app/(app)/help-desk/shared", () => ({
+vi.mock("@/components/help-desk/shared", () => ({
   loadHelpers: vi.fn(),
   useHelpdesk: () => ({
     data: {

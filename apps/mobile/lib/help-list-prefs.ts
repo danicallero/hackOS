@@ -1,6 +1,7 @@
+import type { HelpRequest } from "@hackos/shared/help-desk";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useReducer } from "react";
-import type { HelpRequest, RequestSort } from "./help-desk";
+import type { RequestSort } from "./help-list-prefs-types";
 
 export type HelpListView = "mine" | "help";
 

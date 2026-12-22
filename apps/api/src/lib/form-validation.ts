@@ -8,7 +8,7 @@ import {
 } from "@hackos/shared/forms";
 import { normalizePhone } from "@hackos/shared/phone";
 import { canonicalCityAnswer } from "@hackos/shared/places";
-import { BadRequestError } from "./errors.js";
+import { BadRequestError } from "../runtime/errors.js";
 
 /**
  * H11, H12, H19, H56. Pure (no database, workflow or worker imports), so any

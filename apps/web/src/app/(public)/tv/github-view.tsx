@@ -16,8 +16,9 @@ import type { PublicScheduleItem } from "@/lib/logistics";
 import { DEFAULT_LIVE_CONFIG, type TvVenueConfig } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./count-up";
+import { CountdownHeader } from "./countdown-header";
 import { useFlipList } from "./flip-list";
-import { CountdownHeader, ScheduleColumn, SponsorStrip, WifiBlock } from "./live-screen";
+import { ScheduleColumn, SponsorStrip, WifiBlock } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import {

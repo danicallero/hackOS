@@ -1,7 +1,7 @@
 "use client";
-import type { MyHelperProfile } from "@/app/(app)/help-desk/model";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import type { MyHelperProfile } from "@/lib/help-desk";
 
 /** H61. One key per person, so a save in My profile reaches every reader. */
 export function useHelperProfileOf(subjectId?: number, enabled = true) {

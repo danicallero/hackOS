@@ -1,7 +1,7 @@
 "use client";
 
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
-import { IconButton } from "@/components/common/icon-button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export function InfoHint({ label, children }: { label: string; children: React.ReactNode }) {

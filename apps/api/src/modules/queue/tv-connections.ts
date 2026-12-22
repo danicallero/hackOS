@@ -8,7 +8,7 @@ import {
 } from "@hackos/shared/tv-connections";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
-import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsors/service.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
 
 /**
  * #934, #935: public, so nothing from notes, stars, timestamps or user ids leaves here.

@@ -8,7 +8,7 @@ describe("role ticket reconciliation (H8, H28)", () => {
   it("reconciles multiple holders with bounded queries and preserves existing tickets", async () => {
     await getApp();
     const { pool, withTransaction } = await import("../../src/db/pool.js");
-    const { reconcileTicketAccessMany } = await import("../../src/modules/logistics/tickets.js");
+    const { reconcileTicketAccessMany } = await import("../../src/modules/wallet/tickets.js");
     const [entitled, entitledWithTicket, revoked] = await Promise.all([
       createUser(),
       createUser(),

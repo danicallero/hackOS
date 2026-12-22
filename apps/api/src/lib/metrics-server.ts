@@ -1,7 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { config } from "../config.js";
+import { register } from "../runtime/metrics.js";
 import { refreshServiceMemory } from "./container-memory.js";
-import { register } from "./metrics.js";
 
 export async function startMetricsServer(): Promise<Server> {
   const { METRICS_PORT: port, METRICS_HOST: host } = config;

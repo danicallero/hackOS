@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
-import { attendanceKind } from "../../src/modules/identity/attendance.js";
+import { attendanceKind } from "../../src/modules/access/attendance.js";
 import { createApplication, createResponse, sampleTemplate } from "../applications/fixtures.js";
 import {
   assignRole,

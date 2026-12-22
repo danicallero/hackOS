@@ -1,7 +1,7 @@
 "use client";
 
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
-import { ShellBanner } from "@/components/layout/shell-banner";
+import { ShellBanner } from "@/components/common/shell-banner";
 import { useViewedEditionKey } from "@/hooks/use-editions";
 import { useLocale } from "@/lib/i18n";
 import { useMe } from "@/lib/session";

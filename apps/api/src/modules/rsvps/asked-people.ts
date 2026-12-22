@@ -1,9 +1,9 @@
 import type { Language } from "@hackos/shared/locale";
 import type { AttendanceKind } from "@hackos/shared/onboarding";
 import { pool } from "../../db/pool.js";
+import { currentEventKey } from "../../lib/event-context.js";
 import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { type OptionalPage, pageSlice } from "../../lib/pagination.js";
-import { currentEventKey } from "../event/context.js";
 import { offeredRsvpsByUser } from "./service.js";
 
 export interface PersonGroup {

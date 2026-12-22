@@ -1,7 +1,7 @@
 # Sponsor planning (H68, H69)
 
 Companies place their own talks and activities in slots the organisation
-defines. Code: `apps/api/src/modules/logistics/sponsor-*.ts`, web
+defines. Code: `apps/api/src/modules/sponsors/sponsor-*.ts`, web
 `apps/web/src/app/(app)/schedule/`.
 
 ## Model

@@ -1,8 +1,8 @@
 import { MAINTENANCE_STATUS_PATH } from "@hackos/shared/maintenance";
 import type { FastifyInstance } from "fastify";
 import { checkoutGateHealth, pool } from "../db/pool.js";
+import { register } from "../runtime/metrics.js";
 import { getMaintenanceStatus } from "./maintenance.js";
-import { register } from "./metrics.js";
 import { refreshOperationalMetrics } from "./operational-metrics.js";
 import { isDraining } from "./shutdown.js";
 import { valkey } from "./valkey.js";

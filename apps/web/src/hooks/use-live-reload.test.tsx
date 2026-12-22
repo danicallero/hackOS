@@ -8,7 +8,7 @@ const stream = vi.hoisted(() => ({
   options: null as null | { enabled?: boolean; events?: readonly string[] },
 }));
 
-vi.mock("./use-event-source", () => ({
+vi.mock("@/lib/use-event-source", () => ({
   useEventSource: (
     _scope: string,
     options: { onEvent: () => void; enabled?: boolean; events?: readonly string[] },

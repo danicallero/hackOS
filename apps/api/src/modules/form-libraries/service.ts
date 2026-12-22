@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { TemplateField } from "@hackos/shared/forms";
 import type { Queryable } from "../../db/pool.js";
-import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
+import { BadRequestError, ConflictError, NotFoundError } from "../../runtime/errors.js";
 
 /** H11/H16: call inside the form's save transaction, after locking its owner. */
 export async function syncFieldLibraries(

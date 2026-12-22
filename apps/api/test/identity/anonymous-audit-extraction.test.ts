@@ -108,7 +108,9 @@ describe("extractAnonymousAuditFields", () => {
   it("keeps only retained, identity-free answers in their audit shape", async () => {
     await getApp();
     const { pool } = await import("../../src/db/pool.js");
-    const { extractAnonymousAuditFields } = await import("../../src/modules/identity/sanitize.js");
+    const { extractAnonymousAuditFields } = await import(
+      "../../src/modules/account-removal/sanitize.js"
+    );
     const userId = await createUser({ name: "Ana", email: "ana.subject@files.test" });
     await pool.query(`UPDATE users SET surname = 'Subject', dni = '12345678Z' WHERE id = $1`, [
       userId,
@@ -195,7 +197,9 @@ describe("extractAnonymousAuditFields", () => {
   it("drops an answer containing an address from the account's earlier email history", async () => {
     await getApp();
     const { pool } = await import("../../src/db/pool.js");
-    const { extractAnonymousAuditFields } = await import("../../src/modules/identity/sanitize.js");
+    const { extractAnonymousAuditFields } = await import(
+      "../../src/modules/account-removal/sanitize.js"
+    );
     const userId = await createUser({ name: "Bea", email: "bea.current@files.test" });
     await pool.query(`INSERT INTO user_email_history (user_id, email) VALUES ($1, $2)`, [
       userId,

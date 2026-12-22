@@ -61,7 +61,7 @@ vi.mock("@/hooks/use-server-resource", () => ({
     return { data, error: null, loading: !data, reload: () => undefined, mutate: setData };
   },
 }));
-vi.mock("@/app/(app)/help-desk/shared", () => ({
+vi.mock("@/components/help-desk/shared", () => ({
   TopicsPicker: ({
     value,
     onChange,

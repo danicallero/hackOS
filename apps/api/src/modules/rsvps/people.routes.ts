@@ -7,7 +7,7 @@ import { requireCapability } from "../../lib/capabilities.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { askedPeople } from "./asked-people.js";
-import { rsvpMember } from "./enterprise.routes.js";
+import { rsvpMember } from "./member-schema.js";
 
 export const groups = z.array(z.object({ id: z.number(), name: z.string() }));
 

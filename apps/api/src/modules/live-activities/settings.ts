@@ -11,7 +11,7 @@ import {
 import { config } from "../../config.js";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
-import { BadRequestError } from "../../lib/errors.js";
+import { BadRequestError } from "../../runtime/errors.js";
 
 /** H8, H53: the role list narrows the audience and never replaces a kind's capability gate. */
 

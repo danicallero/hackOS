@@ -13,7 +13,6 @@ const primitives = new Set([
   "form-rows.tsx",
   "status-badge.tsx",
   "empty-state.tsx",
-  "icon-button.tsx",
   "search-field.tsx",
   "segmented-control.tsx",
   "underline-nav.tsx",
@@ -71,7 +70,6 @@ const tokenRules = [
 // Native elements that have a shared component. Only the shared component itself (components/ui,
 // the primitives above, these files) and the design-system docs may render them directly.
 const nativeAllowed = new Set([
-  "apps/web/src/components/common/spinner.tsx",
   "apps/web/src/components/common/shortcut-hint.tsx",
   "apps/web/src/components/common/plain-button.tsx",
 ]);
@@ -97,6 +95,7 @@ const switcherDefinitions = new Set([
   "apps/web/src/components/common/underline-nav.tsx",
   "apps/web/src/components/common/object-views-nav.tsx",
   "apps/web/src/components/common/section-navigation.tsx",
+  "apps/web/src/app/(app)/help-desk/section-header.tsx",
 ]);
 const appRoot = "apps/web/src/app";
 const listTag = /^(?:DataTable|SplitView|ListToolbar)$/;

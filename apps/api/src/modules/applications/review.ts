@@ -4,9 +4,9 @@ import { withTransaction } from "../../db/pool.js";
 
 import { audit } from "../../lib/audit.js";
 
-import { lockRoleGraph } from "../identity/role-authority.js";
+import { lockRoleGraph } from "../access/role-authority.js";
 
-import { reconcileTicketAccess } from "../logistics/tickets.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
 
 import {
   invalidateConfirmationToken,

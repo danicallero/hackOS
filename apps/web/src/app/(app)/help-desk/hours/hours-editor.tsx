@@ -10,15 +10,15 @@ import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { SwitchRow } from "@/components/common/form-rows";
+import { AvailabilityTimeline } from "@/components/help-desk/availability-timeline";
+import { IntervalDialog } from "@/components/help-desk/interval-dialog";
+import { daysFrom, eventDay, intervalFrom, mergeInterval } from "@/components/help-desk/schedule";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
-import { AvailabilityTimeline } from "../availability-timeline";
-import { IntervalDialog } from "../interval-dialog";
-import { daysFrom, eventDay, intervalFrom, mergeInterval } from "../schedule";
 
 const overlaps = (a: AvailabilityInterval, b: AvailabilityInterval) =>
   Date.parse(a.startsAt) < Date.parse(b.endsAt) && Date.parse(b.startsAt) < Date.parse(a.endsAt);

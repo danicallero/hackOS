@@ -3,10 +3,10 @@ import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import type { I18nText } from "@hackos/shared/questions";
 import { TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
+import { broadcastForActiveUser } from "../../lib/active-broadcast.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
 import { isUniqueViolation } from "../../lib/db-errors.js";
-import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
 import {
   assertFixtureEnterpriseScope,
   assertFixtureEnterpriseScopes,
@@ -17,12 +17,13 @@ import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { photoUrl } from "../../lib/profile-files.js";
 import { broadcast } from "../../lib/sse.js";
-import { lockRoleGraph } from "../identity/role-authority.js";
-import { applyRoleGrantRule } from "../identity/role-grants.js";
-import { broadcastForActiveUser } from "../logistics/active-broadcast.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
+import { lockRoleGraph } from "../access/role-authority.js";
+import { applyRoleGrantRule } from "../access/role-grants.js";
 import { type CallerScheduleAudience, listScheduleForAudiences } from "../logistics/schedule.js";
-import { reconcileTicketAccess } from "../logistics/tickets.js";
-import { enqueueWalletSync } from "../logistics/wallet-sync.js";
+import { ENTERPRISE_HAS_SYNTHETIC } from "../sponsor-access/fixture-scope.js";
+import { reconcileTicketAccess } from "../wallet/tickets.js";
+import { enqueueWalletSync } from "../wallet/wallet-sync-queue.js";
 import type {
   CreateEnterpriseBody,
   EnterpriseKind,
@@ -47,22 +48,6 @@ const COLUMN_FOR: Record<string, string> = {
   availableFrom: "available_from",
   representativeLimit: "representative_limit",
 };
-
-// Enterprises have no fixture marker of their own; it is inherited from sponsor users or authored
-// challenges. List and public queries share this boundary so a global operator cannot discover a
-// fixture.
-export const ENTERPRISE_HAS_SYNTHETIC = `(
-  EXISTS (
-    SELECT 1 FROM sponsors marker_sponsor
-    JOIN users marker_user ON marker_user.id = marker_sponsor.user_id
-    WHERE marker_sponsor.enterprise_id = e.id AND marker_user.is_test_account = true
-  )
-  OR EXISTS (
-    SELECT 1 FROM sponsors marker_author
-    JOIN challenges marker_challenge ON marker_challenge.author = marker_author.id
-    WHERE marker_author.enterprise_id = e.id AND marker_challenge.is_test_account = true
-  )
-)`;
 
 export const ENTERPRISE_HAS_REAL = `(
   EXISTS (
