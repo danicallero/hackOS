@@ -137,7 +137,7 @@ details use `/my-project/:id` for drafts, submitted content, the team and queues
 The server-rendered `/gallery` and `/gallery/:id` use the API’s event phase and
 audience policy; navigation does not grant gallery access. Both gallery routes
 retain the application shell when signed in and public navigation otherwise.
-The public landing also exposes a gallery section. The Home `/event` view
+The public landing links to the gallery once it is open to the public. The Home `/event` view
 links to the pending item or current activity in Applications, Projects and
 Schedule, and never lists their full contents. Challenge records retain the same
 Home navigation for signed-in viewers and return to `/event`; anonymous visitors

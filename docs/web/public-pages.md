@@ -30,6 +30,21 @@ sponsors; schedule, applications and gallery remain in their own destinations.
 Challenge records also retain the authenticated Home shell and navigation. `/gallery` and its records choose the same shell for signed-in viewers
 and public chrome for anonymous visitors.
 
+The landing (`/`, H49) leads with `LandingHero`: name, tagline, up to two actions and
+a row of facts (countdown, dates, venue, duration, application deadline). Actions are
+the ones that work now, in this order: apply (or join the reserve list), the gallery
+once it is open to the public, the schedule. The session button stays in the top bar only.
+A single open form is the hero action, with its deadline among the facts; two or more
+get their own section. The next five activities are grouped by day (`LandingSchedule`).
+Looks follow the HackUDC site inside this design system: full-width flat blocks from the
+`--band*` tokens (`theme.css`), shared buttons, cards, bar and footer. The hero draws
+the event lockup when the event name matches it, and the name in the display face
+otherwise. The schedule sits on the deep block, which carries `dark` so every token
+inside switches, and names companies instead of drawing their logos.
+A section with nothing published is left out, heading and jump link included;
+visitors cannot act on what is missing. Schedule and announcement text follow the
+viewer's language.
+
 Home and landing sponsors use the shared `SponsorGrid`: ascending enterprise priority,
 theme-aware logos; a logo opens the company page (`/companies/:id`) for signed-in
 viewers and the external website in a new tab for anonymous visitors. The public sponsor grid gives every mark padding regardless of the file’s built-in whitespace. `SponsorLogo`

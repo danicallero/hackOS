@@ -308,7 +308,13 @@ test.describe("server-rendered gallery", () => {
       const path = new URL(route.request().url()).pathname;
       if (path === "/api/public/event")
         return route.fulfill({
-          json: { name: "Hackathon", timezone: "Europe/Madrid", showStartCountdown: false },
+          json: {
+            name: "Hackathon",
+            timezone: "Europe/Madrid",
+            showStartCountdown: false,
+            projectGalleryAudience: "public",
+            projectGalleryOpensAt: "2026-01-01T00:00:00Z",
+          },
         });
       if (path === "/api/public/applications") return route.fulfill({ json: { applications: [] } });
       if (path === "/api/public/sponsors")
@@ -404,9 +410,6 @@ test.describe("server-rendered gallery", () => {
       route.fulfill({ status: 401, json: { error: { code: "unauthenticated" } } }),
     );
     await page.goto("/");
-    await expect(
-      page.getByRole("heading", { name: "Galería de proyectos", exact: true }),
-    ).toBeVisible();
     await expect(
       page.getByRole("link", { name: "Galería de proyectos", exact: true }),
     ).toHaveAttribute("href", "/gallery");

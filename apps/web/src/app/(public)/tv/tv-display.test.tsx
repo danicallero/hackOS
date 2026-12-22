@@ -2,8 +2,8 @@ import { EVENTS } from "@hackos/shared/events";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { announcementContent } from "@/components/public/announcement-content";
 import type { RoomView } from "@/lib/queue";
-import { announcementContent } from "./announcement-content";
 import { balancedRows, groupRoomsByQueue, paginateGroups, roomColumns } from "./rooms-view";
 import { activeAnnouncement, TvDisplay } from "./tv-display";
 

@@ -1,17 +1,19 @@
 "use client";
 
-import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { EmptyState } from "@/components/common/empty-state";
-import { Spinner } from "@/components/common/spinner";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { FooterMascot } from "@/components/auth/footer-mascot";
+import { LoadFailure } from "@/components/common/load-failure";
 import { mayNeedPlace } from "@/components/home/next-steps";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicTopBar, syncPublicHeaderHeight } from "@/components/layout/public-top-bar";
+import { announcementContent } from "@/components/public/announcement-content";
 import { AppStoreNotice } from "@/components/public/app-store-notice";
 import { ChallengeCard } from "@/components/public/challenge-card";
 import { HomeOverview } from "@/components/public/home-overview";
+import { LANDING_WRAP, LandingHero, LandingSkeleton } from "@/components/public/landing-hero";
+import { LandingSchedule } from "@/components/public/landing-schedule";
 import type {
   PublicAnnouncement,
   PublicApplicationForm,
@@ -19,9 +21,7 @@ import type {
   PublicEvent,
   PublicSponsor,
 } from "@/components/public/public-types";
-import { ScheduleLinks } from "@/components/public/schedule-links";
 import { SponsorGrid } from "@/components/public/sponsor-grid";
-import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { formatEventDate } from "@/lib/datetime";
@@ -38,6 +38,7 @@ import {
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import type { Language } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type Content = {
   event: PublicEvent;
@@ -49,23 +50,14 @@ type Content = {
   openApplications: PublicApplicationForm[];
 };
 
-const dateTime = (value: string, timezone: string, language: Language) =>
-  formatEventDate(value, language, "dateTime", timezone);
-
 export function PublicPage({ embedded = false }: { embedded?: boolean }) {
   const { language, t } = useLocale();
   const { status, me } = useSessionContext();
   // Someone who already attends is not invited to apply (H12, H55).
   const offerApply = status !== "authenticated" || mayNeedPlace(me);
-  const appHref = status === "authenticated" ? "/event" : "/login";
-  const appLabel = status === "authenticated" ? t("goToApp") : t("logIn");
-  const [content, setContent] = useState<Content | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<Content | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const now = useNow(60_000);
-  const tRef = useRef(t);
-  useEffect(() => {
-    tRef.current = t;
-  }, [t]);
   const load = useCallback(async () => {
     try {
       const [
@@ -85,7 +77,7 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
           ? Promise.resolve({ applications: [] })
           : getPublicApplications<PublicApplicationForm>(),
       ]);
-      setContent({
+      setLoaded({
         event,
         schedule: schedule.items,
         sponsors: sponsorResult.items.filter((item) => item.kind !== "collaborator"),
@@ -99,44 +91,48 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
         openApplications: applicationResult.applications,
       });
       setError(null);
-    } catch {
-      setError(tRef.current("publicEventUnavailable"));
+    } catch (reason) {
+      setError(reason);
     }
-    // `t` is read through a ref: a locale change must not refetch the whole page (#1227).
   }, [embedded]);
   useEffect(() => {
     void load();
   }, [load]);
+  const content = useMemo(
+    () =>
+      loaded && {
+        ...loaded,
+        // H50: resolved here so the landing and Home both read plain text.
+        screenAnnouncements: loaded.screenAnnouncements.map((item) => ({
+          ...item,
+          ...announcementContent(item, language),
+        })),
+      },
+    [loaded, language],
+  );
   useEffect(() => {
     if (!embedded && content?.event.name) document.title = content.event.name;
   }, [content, embedded]);
   const Landmark = embedded ? "div" : "main";
   return (
-    <div className="relative min-w-0">
+    <div className={embedded ? "min-w-0" : "relative flex min-h-dvh min-w-0 flex-col"}>
       {!embedded && <PublicTopBar />}
       {!embedded && <AppStoreNotice />}
       {/* The app shell already provides the page's only <main> (#1172). */}
       <Landmark
         id={embedded ? undefined : "main-content"}
         tabIndex={embedded ? undefined : -1}
-        className={embedded ? undefined : "mx-auto max-w-7xl px-4 outline-none sm:px-6"}
+        className={embedded ? undefined : "flex flex-1 flex-col outline-none"}
       >
-        {!content && !error && (
-          <div className="grid py-24" role="status" aria-busy="true">
-            <div className="mx-auto">
-              <Spinner className="size-7" />
-              <span className="sr-only">{t("loadingPublicEventInfo")}</span>
-            </div>
-          </div>
-        )}
+        {!content && error === null && <LandingSkeleton />}
 
-        {!content && error && (
-          <div className="border-t py-16 text-center">
-            <p className="text-muted-foreground font-medium">{error}</p>
-            <Button type="button" variant="outline" onClick={() => void load()} className="mt-4">
-              {t("tryAgain")}
-            </Button>
-          </div>
+        {!content && error !== null && (
+          <LoadFailure
+            title={t("publicEventUnavailable")}
+            error={error}
+            onRetry={() => void load()}
+            className={embedded ? "py-16" : cn(LANDING_WRAP, "py-16")}
+          />
         )}
 
         {content &&
@@ -147,14 +143,21 @@ export function PublicPage({ embedded = false }: { embedded?: boolean }) {
               content={offerApply ? content : { ...content, openApplications: [] }}
               language={language}
               t={t}
-              appHref={appHref}
-              appLabel={appLabel}
               now={now}
             />
           ))}
       </Landmark>
-      {!embedded && <PublicFooter />}
+      {!embedded && <PublicFooter mascot={<FooterMascot />} />}
     </div>
+  );
+}
+
+/** The gallery also enforces this; the link only avoids sending visitors to a refusal (H18). */
+function isGalleryPublic(event: PublicEvent, now: number) {
+  return (
+    event.projectGalleryAudience === "public" &&
+    Boolean(event.projectGalleryOpensAt) &&
+    Date.parse(event.projectGalleryOpensAt as string) <= now
   );
 }
 
@@ -162,15 +165,11 @@ function PublicPageContent({
   content,
   language,
   t,
-  appHref,
-  appLabel,
   now,
 }: {
   content: Content;
-  language: "es" | "gl" | "en";
+  language: Language;
   t: Translate;
-  appHref: string;
-  appLabel: string;
   now: number;
 }) {
   const {
@@ -182,218 +181,173 @@ function PublicPageContent({
     screenAnnouncements,
     openApplications,
   } = content;
-  const upcomingSchedule = schedule.filter((item) => Date.parse(item.endsAt) >= now).slice(0, 4);
-  const eventPhase = useEventPhase(event);
+  const upcomingSchedule = schedule.filter((item) => Date.parse(item.endsAt) >= now).slice(0, 5);
+  const onlyForm = openApplications.length === 1 ? openApplications[0] : undefined;
+  const actions = [
+    openApplications.length > 0 && {
+      href: withReturnPath(
+        "/signup",
+        onlyForm ? `/my-applications/${onlyForm.id}` : "/my-applications",
+      ),
+      label: onlyForm?.waitlist_enabled ? t("joinWaitlist") : t("applyNow"),
+    },
+    isGalleryPublic(event, now) && { href: "/gallery", label: t("projectGallery") },
+    schedule.length > 0 && { href: "/timetable", label: t("viewSchedule") },
+  ]
+    .filter((action) => action !== false)
+    .slice(0, 2);
+  // A section with nothing published is left out: a visitor cannot act on what is missing (H49).
+  const sections = [
+    openApplications.length > 1 && {
+      id: "applications-title",
+      title: t("openApplications"),
+      band: null,
+      body: (
+        <div className={cardGrid(openApplications.length)}>
+          {openApplications.map((form) => (
+            // #188
+            <Link
+              key={form.id}
+              href={withReturnPath("/signup", `/my-applications/${form.id}`)}
+              className="bg-card hover:border-primary/30 hover:bg-muted/50 focus-visible:outline-ring flex min-w-0 items-center justify-between gap-4 rounded-surface border p-5 transition-colors focus-visible:outline-2"
+            >
+              <div className="min-w-0">
+                <h3 className="type-section-title wrap-anywhere">{form.name}</h3>
+                <p className="text-muted-foreground mt-1 text-sm">
+                  {[
+                    form.waitlist_enabled ? t("waitlistFull") : null,
+                    form.granted_role_name,
+                    form.close_at
+                      ? `${t("closes")} ${formatEventDate(form.close_at, language, "dateTime", event.timezone)}`
+                      : null,
+                  ]
+                    .filter((part) => part && part.toLowerCase() !== form.name.toLowerCase())
+                    .join(", ")}
+                </p>
+              </div>
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="text-muted-foreground size-5 shrink-0"
+              />
+            </Link>
+          ))}
+        </div>
+      ),
+    },
+    screenAnnouncements.length > 0 && {
+      id: "announcements-title",
+      title: t("publicAnnouncements"),
+      band: null,
+      body: (
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {screenAnnouncements.map((item) => (
+            <article key={item.id} className="bg-card rounded-surface border p-5">
+              <h3 className="type-section-title">{item.title}</h3>
+              <p className="text-muted-foreground text-pretty mt-1 wrap-anywhere whitespace-pre-wrap text-sm">
+                {item.body}
+              </p>
+            </article>
+          ))}
+        </div>
+      ),
+    },
+    upcomingSchedule.length > 0 && {
+      id: "schedule-title",
+      title: t("publicSchedule"),
+      band: "deep" as const,
+      body: <LandingSchedule items={upcomingSchedule} timezone={event.timezone} now={now} />,
+    },
+    challenges.length > 0 && {
+      id: "challenges-title",
+      title: t("challengesAndPrizes"),
+      band: null,
+      body: (
+        <div className={cardGrid(challenges.length)}>
+          {challenges.map((challenge) => (
+            <ChallengeCard key={challenge.id} challenge={challenge} />
+          ))}
+        </div>
+      ),
+    },
+    sponsors.length > 0 && {
+      id: "sponsors-title",
+      title: t("sponsors"),
+      band: "plain" as const,
+      body: <SponsorGrid boxed sponsors={sponsors} className="mt-6" />,
+    },
+    collaborators.length > 0 && {
+      id: "collaborators-title",
+      title: t("collaborators"),
+      band: "plain" as const,
+      body: <SponsorGrid boxed sponsors={collaborators} className="mt-6" />,
+    },
+  ].filter((section) => section !== false);
   return (
     <>
-      <section className="pt-12 pb-4 sm:pt-24">
-        <h1 className="text-balance wrap-break-word font-display text-4xl font-normal sm:text-6xl">
-          {event.name ?? "hackOS"}
-        </h1>
-        {event.tagline && (
-          <p className="text-muted-foreground text-pretty mt-4 max-w-2xl text-lg">
-            {event.tagline}
-          </p>
-        )}
-        <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
-          {openApplications.length > 0 && (
-            <Button size="lg" asChild>
-              <Link href={withReturnPath("/signup", "/my-applications")}>
-                {t("applyNow")}
-                <ArrowRightIcon aria-hidden="true" className="size-4" />
-              </Link>
-            </Button>
-          )}
-          {openApplications.length === 0 && (
-            <Button size="lg" asChild>
-              <Link href={appHref}>{appLabel}</Link>
-            </Button>
-          )}
-        </div>
-        {eventPhase.kind !== "none" && (
-          <div className="border-border bg-card mt-10 inline-flex max-w-full flex-col rounded-surface border p-4 sm:p-5">
-            <EventPhaseDisplay
-              phase={eventPhase}
-              className="mt-1 block font-mono text-3xl font-semibold tabular-nums sm:text-5xl"
-            />
-          </div>
-        )}
-      </section>
+      <LandingHero
+        event={event}
+        actions={actions}
+        applicationsCloseAt={onlyForm?.close_at ?? null}
+      />
 
-      <nav aria-label={t("onThisPage")} className="flex flex-wrap gap-2 focus-within:pb-6">
-        {[
-          ...(openApplications.length
-            ? [{ id: "applications-title", label: t("openApplications") }]
-            : []),
-          ...(screenAnnouncements.length
-            ? [{ id: "announcements-title", label: t("publicAnnouncements") }]
-            : []),
-          { id: "schedule-title", label: t("publicSchedule") },
-          { id: "challenges-title", label: t("challengesAndPrizes") },
-          { id: "sponsors-title", label: t("sponsors") },
-          ...(collaborators.length
-            ? [{ id: "collaborators-title", label: t("collaborators") }]
-            : []),
-        ].map(({ id, label }) => (
-          <Button
-            key={id}
-            variant="ghost"
-            className="sr-only max-w-full whitespace-normal text-left focus-visible:not-sr-only"
-            asChild
-          >
-            <a href={`#${id}`} onClick={(event) => jumpToSection(event, id)}>
-              {label}
-            </a>
-          </Button>
-        ))}
-      </nav>
-
-      {openApplications.length > 0 && (
-        <section aria-labelledby="applications-title" className="py-12">
-          <SectionHeading id="applications-title">{t("openApplications")}</SectionHeading>
-          <div className="mt-6 grid gap-3 md:grid-cols-2">
-            {openApplications.map((form) => (
-              // #188
-              <Link
-                key={form.id}
-                href={withReturnPath("/signup", `/my-applications/${form.id}`)}
-                className="hover:border-primary/30 focus-visible:outline-ring flex min-w-0 items-center justify-between gap-4 rounded-surface border p-5 transition-colors focus-visible:outline-2"
-              >
-                <div className="min-w-0">
-                  <h3 className="type-subheading wrap-anywhere">{form.name}</h3>
-                  <p className="text-muted-foreground mt-1 text-sm">
-                    {[
-                      form.waitlist_enabled ? t("waitlistFull") : null,
-                      form.granted_role_name,
-                      form.close_at
-                        ? `${t("closes")} ${dateTime(form.close_at, event.timezone, language)}`
-                        : null,
-                    ]
-                      .filter((part) => part && part.toLowerCase() !== form.name.toLowerCase())
-                      .join(", ")}
-                  </p>
-                </div>
-                <ArrowRightIcon
-                  aria-hidden="true"
-                  className="text-muted-foreground size-5 shrink-0"
-                />
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {screenAnnouncements.length > 0 && (
-        <section aria-labelledby="announcements-title" className="py-12">
-          <SectionHeading id="announcements-title">{t("publicAnnouncements")}</SectionHeading>
-          <div className="mt-6 grid gap-3 md:grid-cols-2">
-            {screenAnnouncements.map((item) => (
-              <article key={item.id} className="rounded-surface border p-5">
-                <h3 className="type-subheading">{item.title}</h3>
-                <p className="text-muted-foreground text-pretty mt-2 wrap-anywhere whitespace-pre-wrap text-sm">
-                  {item.body}
-                </p>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section aria-labelledby="schedule-title" className="py-12">
-        <SectionHeading id="schedule-title">{t("publicSchedule")}</SectionHeading>
-        {upcomingSchedule.length ? (
-          <ol className="mt-6 divide-y">
-            {upcomingSchedule.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={`/timetable?activity=${item.id}`}
-                  className="grid gap-1 rounded-control py-4 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:grid-cols-[12rem_1fr_auto] sm:gap-4"
-                >
-                  <time className="text-muted-foreground text-sm tabular-nums">
-                    {dateTime(item.startsAt, event.timezone, language)}
-                  </time>
-                  <div className="min-w-0">
-                    <h3 className="type-subheading wrap-anywhere">{item.title}</h3>
-                    <ScheduleLinks item={item} className="mt-2" />
-                  </div>
-                  <p className="text-muted-foreground text-sm">
-                    {[scheduleTypeMeta(item.type, t), item.location].filter(Boolean).join(", ")}
-                  </p>
-                </Link>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <EmptyState
-            inline
-            className="mt-6"
-            art="calendar"
-            title={schedule.length ? t("scheduleNoUpcoming") : t("schedulePending")}
-          />
-        )}
-        {schedule.length > 0 && (
-          <Button asChild variant="outline" className="mt-4 max-w-full whitespace-normal">
-            <Link href="/timetable">
-              {t("viewSchedule")}
-              <ArrowRightIcon className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
-        )}
-      </section>
-
-      <section aria-labelledby="challenges-title" className="py-12">
-        <SectionHeading id="challenges-title">{t("challengesAndPrizes")}</SectionHeading>
-        {challenges.length ? (
-          <div className="mt-6 grid auto-rows-fr gap-4 md:grid-cols-2">
-            {challenges.map((challenge) => (
-              <ChallengeCard key={challenge.id} challenge={challenge} />
-            ))}
-          </div>
-        ) : (
-          <EmptyState art="trophy" inline className="mt-6" title={t("challengesPending")} />
-        )}
-        <Button asChild variant="outline" className="mt-4 max-w-full whitespace-normal">
-          <Link href="/gallery">
-            {t("projectGallery")}
-            <ArrowRightIcon className="size-4" aria-hidden="true" />
-          </Link>
-        </Button>
-      </section>
-
-      <section aria-labelledby="sponsors-title" className="py-12">
-        <h2
-          id="sponsors-title"
-          tabIndex={-1}
-          className="landing-section-heading min-w-0 wrap-anywhere text-balance font-display text-2xl font-normal"
+      {sections.length > 0 && (
+        <nav
+          aria-label={t("onThisPage")}
+          className={cn(LANDING_WRAP, "flex flex-wrap gap-2 focus-within:py-4")}
         >
-          {t("sponsors")}
-        </h2>
-        {sponsors.length ? (
-          <SponsorGrid
-            sponsors={sponsors}
-            className="mt-6 h-auto min-h-control max-w-full whitespace-normal"
-          />
-        ) : (
-          <EmptyState art="shop" inline className="mt-6" title={t("sponsorsPending")} />
-        )}
-      </section>
-
-      {collaborators.length > 0 && (
-        <section aria-labelledby="collaborators-title" className="py-12">
-          <h2
-            id="collaborators-title"
-            tabIndex={-1}
-            className="landing-section-heading min-w-0 wrap-anywhere text-balance font-display text-2xl font-normal"
-          >
-            {t("collaborators")}
-          </h2>
-          <SponsorGrid
-            sponsors={collaborators}
-            className="mt-6 h-auto min-h-control max-w-full whitespace-normal"
-          />
-        </section>
+          {sections.map(({ id, title }) => (
+            <Button
+              key={id}
+              variant="ghost"
+              className="sr-only max-w-full whitespace-normal text-left focus-visible:not-sr-only"
+              asChild
+            >
+              <a href={`#${id}`} onClick={(event) => jumpToSection(event, id)}>
+                {title}
+              </a>
+            </Button>
+          ))}
+        </nav>
       )}
+
+      {sections.map(({ id, title, band, body }, index) => (
+        <section key={id} aria-labelledby={id} className={band ? BAND[band] : undefined}>
+          <div
+            className={cn(
+              LANDING_WRAP,
+              "py-12 sm:py-16",
+              // Neighbours on one colour read as one block.
+              band && sections[index - 1]?.band === band && "pt-0 sm:pt-0",
+              // Room for the mascot standing on the footer, clear of the last row.
+              index === sections.length - 1 && "md:pb-48",
+            )}
+          >
+            <h2
+              id={id}
+              tabIndex={-1}
+              className="landing-section-heading min-w-0 wrap-anywhere text-balance font-display text-3xl font-normal sm:text-4xl"
+            >
+              {title}
+            </h2>
+            {body}
+          </div>
+        </section>
+      ))}
     </>
+  );
+}
+
+const BAND = {
+  plain: "bg-band text-band-foreground",
+  // `dark` switches every token inside, so shared components stay readable on it.
+  deep: "dark bg-band-deep text-foreground",
+};
+
+/** Three across, except where that would leave one card alone on its row. */
+function cardGrid(count: number) {
+  return cn(
+    "mt-6 grid grid-cols-1 auto-rows-fr gap-4 md:grid-cols-2",
+    count > 2 && count !== 4 && "lg:grid-cols-3",
   );
 }
 
@@ -407,16 +361,4 @@ function jumpToSection(event: React.MouseEvent<HTMLAnchorElement>, id: string) {
   heading.focus({ preventScroll: true });
   syncPublicHeaderHeight();
   heading.scrollIntoView({ block: "start" });
-}
-
-function SectionHeading({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <h2
-      id={id}
-      tabIndex={-1}
-      className="landing-section-heading min-w-0 wrap-anywhere text-balance font-display text-2xl font-normal"
-    >
-      {children}
-    </h2>
-  );
 }

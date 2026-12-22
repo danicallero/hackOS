@@ -38,8 +38,48 @@ async function fixture(page: Page, authenticated = true) {
         json: {
           applications: [
             { id: 1, name: "Hacker application", granted_role_name: "Participant", close_at: null },
+            { id: 2, name: "Mentor application", granted_role_name: "Mentor", close_at: null },
           ],
         },
+      });
+    if (path === "/api/public/activities")
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: 1,
+              title: "Opening ceremony",
+              description: null,
+              location: "Main hall",
+              type: "ceremony",
+              startsAt: "2099-02-20T17:00:00Z",
+              endsAt: "2099-02-20T18:00:00Z",
+              publishAt: null,
+              primaryLanguage: "en",
+              titleI18n: {},
+              descriptionI18n: {},
+            },
+          ],
+        },
+      });
+    if (path === "/api/public/challenges")
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              id: 1,
+              title: { en: "Best hack" },
+              description: { en: "Build something useful." },
+              criteria: {},
+              prizes: [{ name: "Mechanical keyboard" }],
+              enterprise: { id: 1, name: "Community", logoUrl: null, logoNegativeUrl: null },
+            },
+          ],
+        },
+      });
+    if (path === "/api/public/sponsors")
+      return route.fulfill({
+        json: { items: [{ enterpriseId: 1, name: "Community", logoUrl: null, website: null }] },
       });
     if (path === "/api/me/applications") return route.fulfill({ json: { responses: [] } });
     if (path === "/api/me/notifications/preferences")

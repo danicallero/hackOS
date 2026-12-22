@@ -412,6 +412,11 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   and the same content without personal-area navigation
   (`PublicContentShell`). Never fork a public copy of an app page.
 
+- **Landing blocks.** Only the landing uses full-width color: `bg-band` with
+  `text-band-foreground` (hero, sponsors) and `bg-band-deep` with the `dark` class
+  (schedule), between sections on the canvas. Flat, never a gradient; forks change the
+  tokens in `theme.css`. Its section headings use the display face at 30/36 px.
+
 ## Page layout
 
 Containers are defined in [`ui-standard.md` §3](./ui-standard.md#3-components):
@@ -730,8 +735,8 @@ The `EmptyState` and `PageState` contract is in
   started or is waiting, `scanQr`/`scanNfc` for missing scans or tags, `shield` for roles and permissions, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
-  dashed outline. A section that is empty under its own heading (landing and
-  Home: challenges, sponsors) uses the small size, centred like the rest: never
+  dashed outline. A section that is empty under its own heading (Home:
+  challenges, sponsors) uses the small size, centred like the rest: never
   a drawing or a line of text at the left edge.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle

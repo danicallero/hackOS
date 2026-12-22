@@ -1,10 +1,10 @@
 "use client";
 
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
+import { announcementContent } from "@/components/public/announcement-content";
 import type { PublicAnnouncement } from "@/components/public/public-types";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { announcementContent } from "./announcement-content";
 import { MarqueeText } from "./marquee-text";
 import { TV_TONE } from "./tv-blocks";
 

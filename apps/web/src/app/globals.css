@@ -78,6 +78,9 @@
   --color-surface-2: var(--surface-2);
   --color-surface-overlay: var(--surface-overlay);
   --color-surface-inset: var(--surface-inset);
+  --color-band: var(--band);
+  --color-band-foreground: var(--band-foreground);
+  --color-band-deep: var(--band-deep);
   --color-print: var(--print);
   --color-print-dark: var(--print-dark);
   --color-print-ink: var(--print-ink);

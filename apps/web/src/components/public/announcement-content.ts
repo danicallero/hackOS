@@ -1,7 +1,7 @@
-import type { PublicAnnouncement } from "@/components/public/public-types";
 import type { Language } from "@/lib/types";
+import type { PublicAnnouncement } from "./public-types";
 
-/** Base fields fill gaps per field, so an incomplete translation never blanks the TV. */
+/** Base fields fill gaps per field, so an incomplete translation never blanks a screen or the site. */
 export function announcementContent(
   announcement: PublicAnnouncement,
   language: Language,

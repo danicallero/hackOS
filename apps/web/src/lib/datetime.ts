@@ -1,4 +1,5 @@
 import {
+  dateLocales,
   formatInZone,
   instantToWallClock,
   wallClockToInstant,
@@ -88,7 +89,10 @@ export function eventDateFormat(
   preset: DatePreset,
   timeZone: string = getEventTimeZone(),
 ): Intl.DateTimeFormat {
-  return new Intl.DateTimeFormat(LOCALE_CODES[language], { ...DATE_PRESETS[preset], timeZone });
+  return new Intl.DateTimeFormat(dateLocales(LOCALE_CODES[language]), {
+    ...DATE_PRESETS[preset],
+    timeZone,
+  });
 }
 
 /** "" when missing or not a date. */

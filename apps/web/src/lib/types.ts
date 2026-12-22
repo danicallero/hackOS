@@ -343,6 +343,9 @@ export interface PublicEvent {
   timezone: string;
   eventStartsAt?: string | null;
   eventEndsAt?: string | null;
+  venueName?: string | null;
+  venueLatitude?: number | null;
+  venueLongitude?: number | null;
   hackingStartsAt: string | null;
   hackingEndsAt: string | null;
   showStartCountdown: boolean;
