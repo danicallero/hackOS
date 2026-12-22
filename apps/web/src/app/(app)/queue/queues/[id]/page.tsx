@@ -2,15 +2,17 @@
 
 // H46: a route, not a dialog: operators link to it and keep it open beside the judging panel.
 
+import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
-import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { type DragEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
+import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageHeader } from "@/components/common/page-header";
@@ -25,6 +27,7 @@ import {
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRecord } from "@/components/common/skeletons";
+import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -79,10 +82,8 @@ export default function QueueDetailPage() {
   const [search, setSearch] = useState("");
   const [movePositions, setMovePositions] = useState<Record<number, string>>({});
   const [editingPosition, setEditingPosition] = useState<number | null>(null);
-  const [draggingEntryId, setDraggingEntryId] = useState<number | null>(null);
-  const [dragOver, setDragOver] = useState<{ entryId: number; side: "before" | "after" } | null>(
-    null,
-  );
+  const [droppedOrder, setDroppedOrder] = useState<number[] | null>(null);
+  const sensors = useSortableSensors();
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [name, setName] = useState("");
   const [doorBuffer, setDoorBuffer] = useState("");
@@ -125,16 +126,17 @@ export default function QueueDetailPage() {
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
     [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
-    () => {
-      void load();
-    },
+    load,
     { enabled: Number.isFinite(queueGroupId) },
   );
 
-  const filteredEntries = useMemo(
-    () => filterQueueEntriesBySearch(queue?.entries ?? [], search),
-    [queue?.entries, search],
-  );
+  const filteredEntries = useMemo(() => {
+    const entries = queue?.entries ?? [];
+    const ordered = droppedOrder
+      ? [...entries].sort((a, b) => droppedOrder.indexOf(a.id) - droppedOrder.indexOf(b.id))
+      : entries;
+    return filterQueueEntriesBySearch(ordered, search);
+  }, [queue?.entries, search, droppedOrder]);
 
   if (!canManage) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
@@ -265,35 +267,19 @@ export default function QueueDetailPage() {
     void moveTeam(entryId, position);
   };
 
-  const clearDrag = () => {
-    setDraggingEntryId(null);
-    setDragOver(null);
-  };
-
-  const dropEntry = (event: DragEvent<HTMLLIElement>, targetEntryId: number) => {
-    event.preventDefault();
-    const sourceEntryId = draggingEntryId ?? Number(event.dataTransfer.getData("text/plain"));
-    const target = queue.entries.find((entry) => entry.id === targetEntryId);
-    if (
-      !Number.isFinite(sourceEntryId) ||
-      sourceEntryId === targetEntryId ||
-      !target ||
-      (target.status !== "waiting" && target.status !== "called")
-    ) {
-      clearDrag();
-      return;
-    }
-
-    // A called team has no rank; dropping onto one means the front of the waiting line.
-    const targetPosition = target.position ?? 1;
-    const side =
-      event.clientY >
-      event.currentTarget.getBoundingClientRect().top + event.currentTarget.offsetHeight / 2
-        ? "after"
-        : "before";
-    const position = targetPosition + (side === "after" ? 1 : 0);
-    clearDrag();
-    void moveTeam(sourceEntryId, position);
+  const onDragEnd = async ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    const ids = queue.entries.map((entry) => entry.id);
+    const from = ids.indexOf(Number(active.id));
+    const to = ids.indexOf(Number(over.id));
+    if (from === -1 || to === -1) return;
+    const order = arrayMove(queue.entries, from, to);
+    // The API takes the final rank among waiting teams; called ones have none.
+    const rank = order.slice(0, to).filter((entry) => entry.status === "waiting").length + 1;
+    // The new order stays on screen while it saves; otherwise the row would jump back.
+    setDroppedOrder(order.map((entry) => entry.id));
+    await moveTeam(Number(active.id), rank);
+    setDroppedOrder(null);
   };
 
   return (
@@ -329,140 +315,122 @@ export default function QueueDetailPage() {
               }
             />
           ) : (
-            <ol className="divide-border divide-y">
-              {filteredEntries.map((entry) => {
-                const movable = entry.status === "waiting" || entry.status === "called";
-                // A called team has no rank: keep the control editable without showing a made-up
-                // one.
-                const displayPosition = entry.position;
-                const fallbackPosition = displayPosition ?? 1;
-                const requestedPosition = movePositions[entry.id] ?? String(fallbackPosition);
-                const parsedPosition = Number(requestedPosition);
-                const canMove = Number.isInteger(parsedPosition) && parsedPosition > 0;
-                const isDropTarget = dragOver?.entryId === entry.id;
-                return (
-                  <li
-                    key={entry.id}
-                    className={`flex flex-wrap items-center gap-3 py-3 ${
-                      isDropTarget
-                        ? dragOver.side === "before"
-                          ? "border-primary border-t-2"
-                          : "border-primary border-b-2"
-                        : ""
-                    } ${draggingEntryId === entry.id ? "opacity-50" : ""}`}
-                    onDragOver={(event) => {
-                      if (!draggingEntryId || !movable || draggingEntryId === entry.id) return;
-                      event.preventDefault();
-                      event.dataTransfer.dropEffect = "move";
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      setDragOver({
-                        entryId: entry.id,
-                        side: event.clientY > rect.top + rect.height / 2 ? "after" : "before",
-                      });
-                    }}
-                    onDragLeave={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-                        setDragOver(null);
-                      }
-                    }}
-                    onDrop={(event) => dropEntry(event, entry.id)}
-                  >
-                    {movable && (
-                      <span
-                        role="img"
-                        aria-label={t("dragTeamToReorder", { team: entry.repo_name })}
-                        draggable
-                        onDragStart={(event) => {
-                          event.dataTransfer.effectAllowed = "move";
-                          event.dataTransfer.setData("text/plain", String(entry.id));
-                          setDraggingEntryId(entry.id);
-                        }}
-                        onDragEnd={clearDrag}
-                        className="text-muted-foreground hover:text-foreground cursor-grab touch-none active:cursor-grabbing"
-                      >
-                        <DotsSixVerticalIcon className="size-4" aria-hidden="true" />
-                      </span>
-                    )}
-                    {editingPosition === entry.id ? (
-                      <Input
-                        autoFocus
-                        type="number"
-                        min={1}
-                        inputMode="numeric"
-                        aria-label={t("moveTeamToPosition", { team: entry.repo_name })}
-                        value={requestedPosition}
-                        onChange={(event) =>
-                          setMovePositions((current) => ({
-                            ...current,
-                            [entry.id]: event.target.value,
-                          }))
-                        }
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            if (canMove) commitPosition(entry.id, fallbackPosition);
-                          }
-                          if (event.key === "Escape") setEditingPosition(null);
-                        }}
-                        onBlur={() => setEditingPosition(null)}
-                        className="w-14 text-center tabular-nums"
-                      />
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={!movable || busy}
-                        onClick={() => {
-                          setMovePositions((current) => ({
-                            ...current,
-                            [entry.id]: String(fallbackPosition),
-                          }));
-                          setEditingPosition(entry.id);
-                        }}
-                        className="text-foreground hover:bg-muted/60 w-10 shrink-0 px-1.5 text-sm font-semibold tabular-nums disabled:pointer-events-none disabled:opacity-100"
-                      >
-                        {displayPosition == null ? (
-                          <span className="sr-only">
-                            {t("moveTeamToPosition", { team: entry.repo_name })}
-                          </span>
-                        ) : (
-                          <>
-                            <span className="sr-only">
-                              {t("positionHash", { position: displayPosition })}
-                            </span>
-                            <span aria-hidden="true">#{displayPosition}</span>
-                          </>
-                        )}
-                      </Button>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/projects/${entry.repo_id}`}
-                        className="block truncate type-label hover:underline"
-                      >
-                        {entry.repo_name}
-                      </Link>
-                    </div>
-                    {entry.room_name && (
-                      <span className="text-muted-foreground shrink-0 text-xs">
-                        {entry.room_name}
-                      </span>
-                    )}
-                    <QueueStatusBadge status={entry.status} />
-                    {movable && (
-                      <Button
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => void sendTeamToEnd(entry.id)}
-                        loading={busy}
-                      >
-                        {t("sendToEnd")}
-                      </Button>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={(event) => void onDragEnd(event)}
+            >
+              <SortableContext
+                items={filteredEntries.map((entry) => String(entry.id))}
+                strategy={verticalListSortingStrategy}
+              >
+                <ol className="divide-border divide-y">
+                  {filteredEntries.map((entry) => {
+                    const movable = entry.status === "waiting" || entry.status === "called";
+                    // A called team has no rank: keep the control editable without showing a made-up
+                    // one.
+                    const displayPosition = entry.position;
+                    const fallbackPosition = displayPosition ?? 1;
+                    const requestedPosition = movePositions[entry.id] ?? String(fallbackPosition);
+                    const parsedPosition = Number(requestedPosition);
+                    const canMove = Number.isInteger(parsedPosition) && parsedPosition > 0;
+                    return (
+                      <li key={entry.id}>
+                        <SortableItem id={String(entry.id)} disabled={!movable || busy}>
+                          {(drag) => (
+                            <div className="flex flex-wrap items-center gap-3 py-3">
+                              {movable && (
+                                <DragHandle
+                                  {...drag}
+                                  disabled={busy}
+                                  label={t("dragTeamToReorder", { team: entry.repo_name })}
+                                />
+                              )}
+                              {editingPosition === entry.id ? (
+                                <Input
+                                  autoFocus
+                                  type="number"
+                                  min={1}
+                                  inputMode="numeric"
+                                  aria-label={t("moveTeamToPosition", { team: entry.repo_name })}
+                                  value={requestedPosition}
+                                  onChange={(event) =>
+                                    setMovePositions((current) => ({
+                                      ...current,
+                                      [entry.id]: event.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.preventDefault();
+                                      if (canMove) commitPosition(entry.id, fallbackPosition);
+                                    }
+                                    if (event.key === "Escape") setEditingPosition(null);
+                                  }}
+                                  onBlur={() => setEditingPosition(null)}
+                                  className="w-14 text-center tabular-nums"
+                                />
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  disabled={!movable || busy}
+                                  onClick={() => {
+                                    setMovePositions((current) => ({
+                                      ...current,
+                                      [entry.id]: String(fallbackPosition),
+                                    }));
+                                    setEditingPosition(entry.id);
+                                  }}
+                                  className="text-foreground hover:bg-muted/60 w-10 shrink-0 px-1.5 text-sm font-semibold tabular-nums disabled:pointer-events-none disabled:opacity-100"
+                                >
+                                  {displayPosition == null ? (
+                                    <span className="sr-only">
+                                      {t("moveTeamToPosition", { team: entry.repo_name })}
+                                    </span>
+                                  ) : (
+                                    <>
+                                      <span className="sr-only">
+                                        {t("positionHash", { position: displayPosition })}
+                                      </span>
+                                      <span aria-hidden="true">#{displayPosition}</span>
+                                    </>
+                                  )}
+                                </Button>
+                              )}
+                              <div className="min-w-0 flex-1">
+                                <Link
+                                  href={`/projects/${entry.repo_id}`}
+                                  className="block truncate type-label hover:underline"
+                                >
+                                  {entry.repo_name}
+                                </Link>
+                              </div>
+                              {entry.room_name && (
+                                <span className="text-muted-foreground shrink-0 text-xs">
+                                  {entry.room_name}
+                                </span>
+                              )}
+                              <QueueStatusBadge status={entry.status} />
+                              {movable && (
+                                <Button
+                                  variant="ghost"
+                                  disabled={busy}
+                                  onClick={() => void sendTeamToEnd(entry.id)}
+                                  loading={busy}
+                                >
+                                  {t("sendToEnd")}
+                                </Button>
+                              )}
+                            </div>
+                          )}
+                        </SortableItem>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </SortableContext>
+            </DndContext>
           )}
         </PageSection>
 

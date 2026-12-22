@@ -180,12 +180,12 @@ export function GrantRulesPanel({
   }, [rulesError, t]);
 
   useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
-    rolesResource.reload();
-    rulesResource.reload();
+    rolesResource.refresh();
+    rulesResource.refresh();
   });
   useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => {
-    enterpriseOptions.reload();
-    rulesResource.reload();
+    enterpriseOptions.refresh();
+    rulesResource.refresh();
   });
 
   function refreshRules(...affectedRoles: number[]) {

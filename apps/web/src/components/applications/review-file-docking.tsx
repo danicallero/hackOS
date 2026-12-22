@@ -4,7 +4,6 @@ import {
   type CollisionDetection,
   closestCenter,
   DndContext,
-  DragOverlay,
   type KeyboardCoordinateGetter,
   KeyboardSensor,
   MeasuringStrategy,
@@ -16,7 +15,7 @@ import {
 } from "@dnd-kit/core";
 import { type CSSProperties, useState } from "react";
 import { createPortal } from "react-dom";
-import { dragOverlayDropAnimation, useReducedDragMotion } from "@/components/common/drag-handle";
+import { SortableOverlay } from "@/components/common/drag-handle";
 import { useLocale } from "@/lib/i18n";
 
 export type FileViewerSide = "left" | "right";
@@ -81,7 +80,6 @@ export function FileViewerDocking({
   children: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const reducedMotion = useReducedDragMotion();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: dockKeyboardCoordinates }),
@@ -154,10 +152,7 @@ export function FileViewerDocking({
                 {t("dropFileViewerHere")}
               </div>
             )}
-            <DragOverlay
-              zIndex={90}
-              dropAnimation={reducedMotion ? null : dragOverlayDropAnimation}
-            >
+            <SortableOverlay zIndex={90}>
               {dragging && (
                 <div
                   inert
@@ -170,7 +165,7 @@ export function FileViewerDocking({
                   {overlay}
                 </div>
               )}
-            </DragOverlay>
+            </SortableOverlay>
           </>,
           document.body,
         )}

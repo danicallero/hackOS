@@ -119,13 +119,23 @@ export function InviteUserDialog({
     ? apiErrorText(formError, t, t("couldNotLoadApplicationForms"))
     : null;
 
-  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], loadForms, {
-    enabled: open && !sponsorOnly,
-  });
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], loadEnterprises, {
-    enabled: open,
-  });
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], loadRoles, {
+  useLiveReload(
+    domainScope(SSE_TOPICS.APPLICATIONS),
+    [EVENTS.DOMAIN_CHANGED],
+    formOptions.refresh,
+    {
+      enabled: open && !sponsorOnly,
+    },
+  );
+  useLiveReload(
+    domainScope(SSE_TOPICS.SPONSORS),
+    [EVENTS.DOMAIN_CHANGED],
+    enterpriseOptions.refresh,
+    {
+      enabled: open,
+    },
+  );
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], roleOptions.refresh, {
     enabled: open && !sponsorOnly,
   });
 

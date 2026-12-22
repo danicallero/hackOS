@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n";
+import { replaceUrlInPlace } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 
 interface ItemBase {
@@ -77,7 +78,7 @@ function switchInPlace(event: MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
   // A `?…` href drops the fragment; the section the person was reading stays.
   if (!target.hash) target.hash = window.location.hash;
-  if (target.href !== window.location.href) window.history.replaceState(null, "", target);
+  replaceUrlInPlace(target);
 }
 
 /** Same-route views switch in place, so prefetching their payload is wasted. */

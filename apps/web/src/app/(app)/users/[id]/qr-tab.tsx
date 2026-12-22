@@ -23,14 +23,15 @@ export function QrTab({ user }: { user: UserDetail }) {
     loading,
     error,
     reload,
+    refresh,
   } = useServerResource(["users", user.id, "ticket", user.badgeId], (signal) =>
     logisticsApi.userTicket(user.id, signal),
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
   useLiveReload(
     domainScope(SSE_TOPICS.LOGISTICS),
     [EVENTS.LOGISTICS_ACCREDITED, EVENTS.LOGISTICS_BADGE_ROTATED],
-    reload,
+    refresh,
     { enabled: canAccredit },
   );
 

@@ -12,6 +12,8 @@ type Entry = {
   at?: number;
   request?: Promise<unknown>;
   controller?: AbortController;
+  /** The data changed after this read started, so its result may be painted but never reused. */
+  outdated?: boolean;
 };
 
 let identity: string | number | null = null;
@@ -80,6 +82,17 @@ export function invalidateServerState(key: ServerStateKey): void {
   entries.delete(scopedKey(key));
 }
 
+/**
+ * For realtime signals. Aborting on every event would starve a read slower than the gap between
+ * events, so the read in flight finishes and later readers get a newer one (H55).
+ */
+export function expireServerState(key: ServerStateKey): void {
+  const entry = entries.get(scopedKey(key));
+  if (!entry) return;
+  if (entry.request) entry.outdated = true;
+  if (entry.at !== undefined) entry.at = Math.min(entry.at, Date.now() - DATA_TTL_MS);
+}
+
 /** Unlike `invalidateServerState`, data stays paintable and in-flight reads continue: for unmounted views. */
 export function expireServerStatePrefix(prefix: ServerStateKey): void {
   const start = `${identity ?? "anonymous"}:${serialize(prefix).slice(0, -1)}`;
@@ -106,19 +119,36 @@ function fetchInto<T>(
 ): Promise<T> {
   const keyAtStart = scopedKey(key);
   const existing = entries.get(keyAtStart);
-  if (existing?.request) return existing.request as Promise<T>;
+  const requestEpoch = epoch;
+  if (existing?.request) {
+    if (!existing.outdated) return existing.request as Promise<T>;
+    const next = () => {
+      if (epoch !== requestEpoch) throw new DOMException("Server state was reset", "AbortError");
+      return readServerState(key, fetcher);
+    };
+    return existing.request.then(next, next);
+  }
 
   const controller = new AbortController();
   const entry: Entry = { controller, data: existing?.data, at: existing?.at };
-  const requestEpoch = epoch;
+  // Another reader's reload or a mutation can replace this read; its result, or the abort, must
+  // not reach the readers still waiting on it.
+  const replaced = () => epoch === requestEpoch && entries.get(keyAtStart) !== entry;
   const request = fetcher(controller.signal)
-    .then((data) => {
-      if (epoch === requestEpoch && entries.get(keyAtStart) === entry) {
-        entry.data = data;
-        entry.at = Date.now();
-      }
-      return data;
-    })
+    .then(
+      (data) => {
+        if (replaced()) return readServerState(key, fetcher);
+        if (epoch === requestEpoch) {
+          entry.data = data;
+          entry.at = entry.outdated ? Date.now() - DATA_TTL_MS : Date.now();
+        }
+        return data;
+      },
+      (error) => {
+        if (replaced()) return readServerState(key, fetcher);
+        throw error;
+      },
+    )
     .finally(() => {
       if (entries.get(keyAtStart) === entry) {
         entry.request = undefined;

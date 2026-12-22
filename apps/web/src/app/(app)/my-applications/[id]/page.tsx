@@ -201,9 +201,9 @@ export default function MyApplicationDetailPage() {
   // allow_resubmit_after_close; the server gates editing and submitting.
   const editable = !!form && !formError && !responseError && (!response || status === "draft");
   // No live refresh while editable: `load` reseeds `values` and would discard an unsaved draft.
-  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () => {
-    if (!editable) void load();
-  });
+  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () =>
+    editable ? undefined : load(),
+  );
   // H15: the API only unmasks 'accepted' once the decision is sent.
   const canConfirm = status === "accepted" && !responseError;
   // H12: the form endpoint 404s once the window ends and no bypass applies.

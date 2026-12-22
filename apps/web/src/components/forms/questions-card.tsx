@@ -7,7 +7,6 @@ import {
   closestCenter,
   DndContext,
   type DragEndEvent,
-  DragOverlay,
   type DragStartEvent,
   pointerWithin,
 } from "@dnd-kit/core";
@@ -20,20 +19,20 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ActionGroup } from "@/components/common/action-group";
 import { AlertModal } from "@/components/common/alert-modal";
-import { dragOverlayDropAnimation, useReducedDragMotion } from "@/components/common/drag-handle";
+import { BuilderList, BuilderRowPreview } from "@/components/common/builder-row";
+import { SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
 import { SubmitButton } from "@/components/common/submit-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { FieldEditor } from "@/components/forms/field-editor/field-editor";
-import { AddFieldMenu } from "@/components/forms/field-editor/field-kinds";
+import { FieldEditor, fieldMeta } from "@/components/forms/field-editor/field-editor";
+import { AddFieldMenu, FieldKindIcon } from "@/components/forms/field-editor/field-kinds";
 import { SectionEditor } from "@/components/forms/field-editor/section-editor";
-import { FieldPreviewRow, FormPreviewSheet } from "@/components/forms/form-preview";
+import { FormPreviewSheet } from "@/components/forms/form-preview";
 import {
   DragHandle,
   DroppableBlock,
-  EmptyBlockHint,
   SortableField,
   SortableSection,
 } from "@/components/forms/questions-dnd";
@@ -137,18 +136,25 @@ function buildBlocks(fields: EditableField[], sections: EditableSection[]): Bloc
   return blocks;
 }
 
-// H11: a question lands where the pointer is. The dragged preview is wider and
-// taller than its handle, so its centre alone can pick the zone below the one
-// the pointer shows.
+// H11: a question or section lands where the pointer is, and a question before a block. Without a
+// pointer (keyboard) only questions and empty blocks count: a full block would win over its rows.
 const questionCollision: CollisionDetection = (args) => {
-  if (args.active.data.current?.type !== "field") return closestCenter(args);
-  const underPointer = pointerWithin({
+  const among = (accepts: (data: Record<string, unknown> | undefined) => boolean) => ({
     ...args,
-    droppableContainers: args.droppableContainers.filter(
-      (container) => container.data.current?.type !== "section" && container.id !== "sections-end",
-    ),
+    droppableContainers: args.droppableContainers.filter((c) => accepts(c.data.current)),
   });
-  return underPointer.length > 0 ? underPointer : closestCenter(args);
+  if (args.active.data.current?.type === "section") {
+    const sections = among((data) => data?.type === "section");
+    const under = pointerWithin(sections);
+    return under.length > 0 ? under : closestCenter(sections);
+  }
+  for (const type of ["field", "block"]) {
+    const under = pointerWithin(among((data) => data?.type === type));
+    if (under.length > 0) return under;
+  }
+  return closestCenter(
+    among((data) => data?.type === "field" || (data?.type === "block" && data.empty === true)),
+  );
 };
 
 function isContainerId(id: string): boolean {
@@ -181,7 +187,6 @@ export function QuestionsCard({
   onSaved: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
-  const reducedDragMotion = useReducedDragMotion();
   const { t, language } = useLocale();
   const [fields, setFields] = useState<EditableField[]>(() => withIds(form.template));
   const originalFieldsRef = useRef(new Map<string, { key: string; kind: string }>());
@@ -191,7 +196,6 @@ export function QuestionsCard({
   const [dragActive, setDragActive] = useState<{ id: string; type: "field" | "section" } | null>(
     null,
   );
-  const dragging = dragActive !== null;
   const [saving, setSaving] = useState(false);
   const [libraryDirty, setLibraryDirty] = useState(false);
   const [discardLibraryEdits, setDiscardLibraryEdits] = useState<(() => void) | null>(null);
@@ -444,8 +448,6 @@ export function QuestionsCard({
     setSections((prev) => {
       const oldIndex = prev.findIndex((s) => s._id === activeId);
       if (oldIndex === -1) return prev;
-      // Past the last section there is nothing to register as `over`; this zone means "move to end".
-      if (overId === "sections-end") return arrayMove(prev, oldIndex, prev.length - 1);
       const newIndex = prev.findIndex((s) => s._id === overId);
       if (newIndex === -1) return prev;
       return arrayMove(prev, oldIndex, newIndex);
@@ -592,11 +594,28 @@ export function QuestionsCard({
     );
   }
 
+  function renderBlock(block: Block, onAdd?: (kind: FieldKind) => void) {
+    return (
+      <BuilderList>
+        {renderFields(block)}
+        {onAdd && (
+          <div className="px-1 py-2">
+            <AddFieldMenu
+              projectMode={Boolean(saveDefinition)}
+              onSelect={(kind) => requestLibraryAction(() => onAdd(kind))}
+              variant="ghost"
+            />
+          </div>
+        )}
+      </BuilderList>
+    );
+  }
+
   return (
     <PageSection
       title={t("formFields")}
       action={
-        <div className="flex flex-wrap gap-2">
+        <>
           <Button
             type="button"
             variant="outline"
@@ -606,14 +625,6 @@ export function QuestionsCard({
             <EyeIcon aria-hidden="true" />
             {t("preview")}
           </Button>
-          <Button type="button" variant="outline" onClick={() => requestLibraryAction(addSection)}>
-            <PlusIcon aria-hidden="true" />
-            {t("addSection")}
-          </Button>
-          <AddFieldMenu
-            projectMode={Boolean(saveDefinition)}
-            onSelect={(kind) => requestLibraryAction(() => add(kind))}
-          />
           <FormPreviewSheet
             open={preview}
             onOpenChange={setPreview}
@@ -621,7 +632,7 @@ export function QuestionsCard({
             fields={previewFields}
             sections={previewSections}
           />
-        </div>
+        </>
       }
     >
       <div className="space-y-(--space-within-section) pt-2">
@@ -660,6 +671,145 @@ export function QuestionsCard({
             setLibraryRemoval(null);
           }}
         />
+        {fields.length === 0 && sections.length === 0 ? (
+          <EmptyState
+            art="list"
+            title={t("noQuestionsYet")}
+            description={t("noQuestionsYetDesc")}
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <AddFieldMenu
+                  projectMode={Boolean(saveDefinition)}
+                  onSelect={(kind) => requestLibraryAction(() => add(kind))}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => requestLibraryAction(addSection)}
+                >
+                  <PlusIcon aria-hidden="true" />
+                  {t("addSection")}
+                </Button>
+              </div>
+            }
+          />
+        ) : (
+          <DndContext
+            sensors={dndSensors}
+            collisionDetection={questionCollision}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setDragActive(null)}
+          >
+            <div className="space-y-4">
+              <DroppableBlock id="ungrouped" empty={ungroupedBlock.fields.length === 0}>
+                {renderBlock(ungroupedBlock, (kind) => add(kind))}
+              </DroppableBlock>
+              <SortableContext
+                items={sections.map((s) => s._id)}
+                strategy={verticalListSortingStrategy}
+              >
+                {sections.map((section, sectionIdx) => {
+                  const block = blocks.find((b) => b.id === `section:${section.key}`)!;
+                  const after = blocks.find((b) => b.id === `after-section:${section.key}`)!;
+                  const name = section.title[language] || section.key;
+                  return (
+                    <SortableSection key={section._id} id={section._id}>
+                      {(sectionDrag) => (
+                        <>
+                          <DroppableBlock id={block.id} empty={block.fields.length === 0}>
+                            <section aria-label={name}>
+                              <SectionEditor
+                                section={section}
+                                index={sectionIdx}
+                                count={sections.length}
+                                primaryLocale={language}
+                                existingKeys={sections
+                                  .filter((s) => s._id !== section._id)
+                                  .map((s) => s.key)}
+                                dragHandle={
+                                  <DragHandle {...sectionDrag} label={t("dragSectionToReorder")} />
+                                }
+                                onChange={(patch) => updateSection(section._id, patch)}
+                                onMove={(dir) => moveSection(section._id, dir)}
+                                onRemove={() => removeSection(section._id)}
+                              />
+                              {renderBlock(block, (kind) => addToSection(section.key, kind))}
+                            </section>
+                          </DroppableBlock>
+                          {/* Its height is there before the drag: a zone that appeared with it
+                              would move the questions away from the pointer. */}
+                          <DroppableBlock
+                            id={after.id}
+                            empty={after.fields.length === 0}
+                            className={cn(
+                              "mt-4 flex h-10 items-center justify-center border border-dashed px-3 text-sm",
+                              dragActive?.type === "field"
+                                ? "text-muted-foreground"
+                                : "border-transparent",
+                            )}
+                            overClassName="border-primary bg-primary/5 text-foreground"
+                          >
+                            {dragActive?.type === "field" && (
+                              <p className="truncate">
+                                {t("applicationDropAfterSection", { name })}
+                              </p>
+                            )}
+                          </DroppableBlock>
+                          {after.fields.length > 0 && (
+                            <div className="mt-4">{renderBlock(after)}</div>
+                          )}
+                        </>
+                      )}
+                    </SortableSection>
+                  );
+                })}
+              </SortableContext>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => requestLibraryAction(addSection)}
+              >
+                <PlusIcon aria-hidden="true" />
+                {t("addSection")}
+              </Button>
+            </div>
+            <SortableOverlay>
+              {dragActive?.type === "field" &&
+                (() => {
+                  const field = fields.find((f) => f._id === dragActive.id);
+                  return (
+                    field && (
+                      <BuilderRowPreview
+                        icon={
+                          <FieldKindIcon
+                            kind={field.kind}
+                            className="size-4 text-muted-foreground"
+                          />
+                        }
+                        title={field.label[language] || field.key}
+                        meta={fieldMeta(field, Boolean(saveDefinition), t)}
+                      />
+                    )
+                  );
+                })()}
+              {dragActive?.type === "section" &&
+                (() => {
+                  const section = sections.find((s) => s._id === dragActive.id);
+                  return (
+                    section && (
+                      <Surface
+                        padding="compact"
+                        className="shadow-overlay outline-2 outline-primary"
+                      >
+                        <div className="font-medium">{section.title[language] || section.key}</div>
+                      </Surface>
+                    )
+                  );
+                })()}
+            </SortableOverlay>
+          </DndContext>
+        )}
         {!saveDefinition && (
           <Collapsible>
             <CollapsibleTrigger asChild>
@@ -680,169 +830,6 @@ export function QuestionsCard({
               </ul>
             </CollapsibleContent>
           </Collapsible>
-        )}
-        {fields.length === 0 && sections.length === 0 ? (
-          <EmptyState
-            art="list"
-            title={t("noQuestionsYet")}
-            description={t("noQuestionsYetDesc")}
-            action={
-              <AddFieldMenu
-                projectMode={Boolean(saveDefinition)}
-                onSelect={(kind) => requestLibraryAction(() => add(kind))}
-              />
-            }
-          />
-        ) : (
-          <DndContext
-            sensors={dndSensors}
-            collisionDetection={questionCollision}
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-            onDragCancel={() => setDragActive(null)}
-          >
-            {
-              // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcut to collapse; every field stays reachable through its own controls
-              // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
-              <div
-                className="@container space-y-4"
-                onClick={(e) => {
-                  if (e.target === e.currentTarget) requestFieldChange(null);
-                }}
-              >
-                {(ungroupedBlock.fields.length > 0 || dragging) && (
-                  <div className="space-y-4">
-                    {sections.length > 0 && ungroupedBlock.fields.length > 0 && (
-                      <p className="text-muted-foreground text-xs font-medium">{t("noSection")}</p>
-                    )}
-                    {renderFields(ungroupedBlock)}
-                    <DroppableBlock
-                      id="ungrouped"
-                      className={dragging ? "min-h-6 rounded-surface" : undefined}
-                    >
-                      {dragging && <EmptyBlockHint />}
-                    </DroppableBlock>
-                  </div>
-                )}
-
-                <SortableContext
-                  items={sections.map((s) => s._id)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  {sections.map((section, sectionIdx) => {
-                    const block = blocks.find((b) => b.id === `section:${section.key}`);
-                    const blockFields = block?.fields ?? [];
-                    return (
-                      <SortableSection key={section._id} id={section._id}>
-                        {(sectionDrag) => (
-                          <div className="space-y-4">
-                            <section
-                              aria-label={section.title[language] || section.key}
-                              className={cn(
-                                "space-y-4",
-                                sectionIdx > 0 &&
-                                  "border-t border-border/60 pt-(--page-section-gap)",
-                              )}
-                            >
-                              <SectionEditor
-                                section={section}
-                                index={sectionIdx}
-                                count={sections.length}
-                                primaryLocale={language}
-                                existingKeys={sections
-                                  .filter((s) => s._id !== section._id)
-                                  .map((s) => s.key)}
-                                dragHandle={
-                                  <DragHandle {...sectionDrag} label={t("dragSectionToReorder")} />
-                                }
-                                onChange={(patch) => updateSection(section._id, patch)}
-                                onMove={(dir) => moveSection(section._id, dir)}
-                                onRemove={() => removeSection(section._id)}
-                              />
-                              {block && renderFields(block)}
-                              <DroppableBlock
-                                id={`section:${section.key}`}
-                                className={dragging ? "min-h-6 rounded-surface" : undefined}
-                              >
-                                {(blockFields.length === 0 || dragging) && <EmptyBlockHint />}
-                              </DroppableBlock>
-                              <AddFieldMenu
-                                projectMode={Boolean(saveDefinition)}
-                                onSelect={(kind) =>
-                                  requestLibraryAction(() => addToSection(section.key, kind))
-                                }
-                                variant="ghost"
-                                className="text-muted-foreground"
-                              />
-                            </section>
-                            {renderFields(
-                              blocks.find((b) => b.id === `after-section:${section.key}`)!,
-                            )}
-                            <DroppableBlock
-                              id={`after-section:${section.key}`}
-                              className={dragging ? "min-h-12 rounded-surface" : undefined}
-                            >
-                              {dragging && (
-                                <p className="rounded-surface border border-dashed p-4 text-center text-sm text-muted-foreground">
-                                  {t("applicationDropAfterSection", {
-                                    name: section.title[language] || section.key,
-                                  })}
-                                </p>
-                              )}
-                            </DroppableBlock>
-                          </div>
-                        )}
-                      </SortableSection>
-                    );
-                  })}
-                </SortableContext>
-                {sections.length > 0 && (
-                  <DroppableBlock id="sections-end" className={dragging ? "min-h-6" : undefined} />
-                )}
-
-                <div className="flex flex-wrap gap-2">
-                  <AddFieldMenu
-                    projectMode={Boolean(saveDefinition)}
-                    onSelect={(kind) => requestLibraryAction(() => add(kind))}
-                    className="flex-1"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => requestLibraryAction(addSection)}
-                    className="flex-1"
-                  >
-                    <PlusIcon aria-hidden="true" />
-                    {t("addSection")}
-                  </Button>
-                </div>
-              </div>
-            }
-            <DragOverlay dropAnimation={reducedDragMotion ? null : dragOverlayDropAnimation}>
-              {dragActive?.type === "field" &&
-                (() => {
-                  const field = fields.find((f) => f._id === dragActive.id);
-                  return (
-                    field && (
-                      <Surface padding="compact" className="shadow-floating">
-                        <FieldPreviewRow field={field} locale={language} />
-                      </Surface>
-                    )
-                  );
-                })()}
-              {dragActive?.type === "section" &&
-                (() => {
-                  const section = sections.find((s) => s._id === dragActive.id);
-                  return (
-                    section && (
-                      <Surface padding="compact" className="border-primary/60 shadow-floating">
-                        <div className="font-medium">{section.title[language] || section.key}</div>
-                      </Surface>
-                    )
-                  );
-                })()}
-            </DragOverlay>
-          </DndContext>
         )}
       </div>
       {missingReservedKeys.length > 0 && (

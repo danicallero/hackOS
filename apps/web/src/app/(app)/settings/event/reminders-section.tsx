@@ -32,7 +32,7 @@ export function useReminders(enabled: boolean) {
     (signal) => api.get<NotificationAutomationSettings>(PATH, { signal }),
     { enabled },
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.refresh);
 
   return useSettingsDraft<NotificationAutomationSettings, Draft>({
     resource,

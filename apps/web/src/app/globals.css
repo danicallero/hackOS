@@ -675,39 +675,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* The document root is not animated, so the shell and sidebar stay still. */
-/* The overlay spans the viewport, including the live sidebar (H55). */
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-old(.route-exit) {
-  animation: var(--motion-instant) var(--ease-in) both route-fade-out;
-}
-
-::view-transition-new(.route-enter) {
-  animation: var(--motion-base) var(--ease-out) both route-fade-in;
-}
-
-@keyframes route-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes route-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-shimmer {
     animation: skeleton-breathe 1.6s var(--ease-out) infinite;
@@ -729,14 +696,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 @keyframes loading-delayed-in {
   to {
     opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
   }
 }
 

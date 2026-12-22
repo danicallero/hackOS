@@ -32,7 +32,7 @@ export function useEventSettingsResource(enabled = true) {
     (signal) => api.get<EventConfig>("/api/event", { signal }),
     { enabled },
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.reload, {
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], resource.refresh, {
     enabled,
   });
   return resource;

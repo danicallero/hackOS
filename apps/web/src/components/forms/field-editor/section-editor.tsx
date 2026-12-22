@@ -1,10 +1,7 @@
 "use client";
 
-import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
-import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useId } from "react";
-import { IconButton } from "@/components/common/icon-button";
+import { BuilderRowMenu } from "@/components/common/builder-row";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LOCALES } from "@/lib/application-form";
@@ -13,6 +10,10 @@ import type { FormSection } from "@/lib/applications";
 import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { Language } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+/** Reads as the section's heading until it is used. */
+const QUIET_INPUT = "border-transparent bg-transparent px-2 shadow-none";
 
 /** H11 */
 export function SectionEditor({
@@ -53,98 +54,76 @@ export function SectionEditor({
     onChange({ description: { ...(section.description ?? EMPTY_I18N), [loc]: val } });
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2">
-        {dragHandle}
+    <div className="flex items-start gap-1 px-3 pb-3">
+      {dragHandle}
+      <div className="-ml-2 min-w-0 flex-1">
         <Input
           aria-label={t("sectionTitleLabel")}
           placeholder={t("sectionTitleLabel")}
           value={section.title[primaryLocale]}
           onChange={(e) => setTitle(primaryLocale, e.target.value)}
-          className="min-w-0 flex-1 text-lg font-semibold"
+          className={cn(QUIET_INPUT, "text-base font-semibold")}
         />
-        <div className="flex shrink-0 items-center gap-1">
-          <IconButton
-            type="button"
-            variant="ghost"
-            label={t("moveUp")}
-            disabled={index === 0}
-            onClick={() => onMove(-1)}
-          >
-            <ArrowUpIcon className="size-4" aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            type="button"
-            variant="ghost"
-            label={t("moveDown")}
-            disabled={index === count - 1}
-            onClick={() => onMove(1)}
-          >
-            <ArrowDownIcon className="size-4" aria-hidden="true" />
-          </IconButton>
-          <IconButton
-            type="button"
-            variant="ghost"
-            label={t("removeSection")}
-            className="text-destructive"
-            onClick={onRemove}
-          >
-            <TrashIcon className="size-4" aria-hidden="true" />
-          </IconButton>
-        </div>
-      </div>
-
-      <div className="space-y-2">
         <Input
           aria-label={t("sectionDescriptionLabel")}
           placeholder={`${t("sectionDescriptionLabel")}${t("optionalSuffix")}`}
           value={section.description?.[primaryLocale] ?? ""}
           onChange={(e) => setDescription(primaryLocale, e.target.value)}
-          className="text-sm"
+          className={cn(QUIET_INPUT, "text-muted-foreground")}
         />
-      </div>
 
-      <details className="border-t pt-4">
-        <summary className="cursor-pointer type-label">{t("translationsAndSettings")}</summary>
-        <div className="mt-4 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-              <div key={loc} className="space-y-(--space-related)">
-                <Label htmlFor={`section-${uid}-${loc}`}>
-                  {t("sectionTitleLabel")} ({loc.toUpperCase()})
-                </Label>
-                <Input
-                  id={`section-${uid}-${loc}`}
-                  value={section.title[loc]}
-                  onChange={(e) => setTitle(loc, e.target.value)}
-                />
-              </div>
-            ))}
+        <details className="px-2 pt-1">
+          <summary className="text-muted-foreground cursor-pointer text-xs">
+            {t("translationsAndSettings")}
+          </summary>
+          <div className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
+                <div key={loc} className="space-y-(--space-related)">
+                  <Label htmlFor={`section-${uid}-${loc}`}>
+                    {t("sectionTitleLabel")} ({loc.toUpperCase()})
+                  </Label>
+                  <Input
+                    id={`section-${uid}-${loc}`}
+                    value={section.title[loc]}
+                    onChange={(e) => setTitle(loc, e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
+                <div key={loc} className="space-y-(--space-related)">
+                  <Label htmlFor={`section-desc-${uid}-${loc}`}>
+                    {t("sectionDescriptionLabel")} ({loc.toUpperCase()})
+                  </Label>
+                  <Input
+                    id={`section-desc-${uid}-${loc}`}
+                    value={section.description?.[loc] ?? ""}
+                    onChange={(e) => setDescription(loc, e.target.value)}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="space-y-(--space-related)">
+              <Label htmlFor={`section-key-${uid}`}>{t("fieldKeyLabel")}</Label>
+              <Input
+                id={`section-key-${uid}`}
+                value={section.key}
+                onChange={(e) => onChange({ key: e.target.value })}
+              />
+            </div>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-              <div key={loc} className="space-y-(--space-related)">
-                <Label htmlFor={`section-desc-${uid}-${loc}`}>
-                  {t("sectionDescriptionLabel")} ({loc.toUpperCase()})
-                </Label>
-                <Input
-                  id={`section-desc-${uid}-${loc}`}
-                  value={section.description?.[loc] ?? ""}
-                  onChange={(e) => setDescription(loc, e.target.value)}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="space-y-(--space-related)">
-            <Label htmlFor={`section-key-${uid}`}>{t("fieldKeyLabel")}</Label>
-            <Input
-              id={`section-key-${uid}`}
-              value={section.key}
-              onChange={(e) => onChange({ key: e.target.value })}
-            />
-          </div>
-        </div>
-      </details>
+        </details>
+      </div>
+      <BuilderRowMenu
+        name={section.title[primaryLocale] || section.key}
+        index={index}
+        count={count}
+        onMove={onMove}
+        onRemove={onRemove}
+        removeLabel={t("removeSection")}
+      />
     </div>
   );
 }

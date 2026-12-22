@@ -265,6 +265,7 @@ export function WalletRuntimeEditor({
     data,
     error: loadError,
     reload,
+    refresh,
     mutate,
   } = useServerResource(["event", "wallet"], (signal) =>
     api.get<WalletSettings>("/api/event/wallet", { signal }),
@@ -289,7 +290,7 @@ export function WalletRuntimeEditor({
     if (!dirty) applySettings(value);
   });
   useEffect(() => applyRead(data), [data]);
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], refresh);
 
   useEffect(() => {
     if (!operation?.queued) return;

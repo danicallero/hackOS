@@ -54,6 +54,14 @@ const INTERNAL: Record<string, string> = {
   RsvpAudienceRows: "audience rows bound to the RSVP settings model",
   PrizeBuilder: "judging setup builder bound to the judging model",
   TryJudgingForm: "judging setup preview bound to the judging model",
+  SortableOverlay: "drag copy of a sortable item; exists only during a drag",
+  BuilderList:
+    "frame of the question builders; shown through JudgingPanelBuilder and QuestionsCard",
+  BuilderRow:
+    "closed question of the builders; shown through JudgingPanelBuilder and QuestionsCard",
+  BuilderEditorHeader: "open question of the builders; shown through JudgingPanelBuilder",
+  BuilderRowMenu: "question actions of the builders; shown through JudgingPanelBuilder",
+  BuilderRowPreview: "drag copy of BuilderRow; exists only during a drag",
   JudgingPanelBuilder: "judging setup builder bound to the judging model",
   PublicationControls: "publication editor bound to the content model",
   PublicationFormFields: "publication editor bound to the content model",

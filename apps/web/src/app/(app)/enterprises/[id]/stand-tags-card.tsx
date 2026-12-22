@@ -165,7 +165,7 @@ export function StandTagsCard({
     void load();
   }, [load]);
 
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => void load());
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], load);
 
   async function addQr() {
     setBusy("qr");

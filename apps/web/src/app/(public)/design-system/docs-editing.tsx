@@ -362,7 +362,12 @@ export const SORTABLE_ITEM_DOC: ComponentDoc = {
       description: "dsPropSortableHide",
     },
     requiredProp("DragHandle label", "string", "dsPropSortableLabel"),
-    requiredProp("DragHandle attributes, listeners", "useSortable()", "dsPropSortableHandle"),
+    {
+      name: "DragHandle attributes, listeners",
+      type: "useSortable()",
+      description: "dsPropSortableHandle",
+    },
+    { name: "disabled", type: "boolean", description: "dsPropSortableDisabled" },
     { name: "DragHandle disabled", type: "boolean", description: "dsPropSortableDisabled" },
   ],
   guidelines: [textGuideline("dsDocSortableDo1", "dsDocSortableDont1")],

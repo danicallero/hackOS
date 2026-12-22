@@ -189,7 +189,7 @@ function EnterpriseMemberships({
     [EVENTS.DOMAIN_CHANGED],
     { enabled: canManage, resourceKey: enterprisesResource.key },
   );
-  useLiveReload(sponsorScope, [EVENTS.DOMAIN_CHANGED], memberships.reload, { enabled: canManage });
+  useLiveReload(sponsorScope, [EVENTS.DOMAIN_CHANGED], memberships.refresh, { enabled: canManage });
   const enterprises = memberships.data?.enterprises ?? null;
   const allEnterprises = directory.data?.enterprises ?? [];
   const { error: membershipsFailed, reload: loadMemberships } = memberships;

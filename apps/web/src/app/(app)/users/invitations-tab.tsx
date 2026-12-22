@@ -113,6 +113,7 @@ export function InvitationsScreen({
     error,
     loading,
     reload,
+    refresh,
   } = useServerResource(invitationsKey({ status: statusFilter, q, sort, offset }), (signal) =>
     listInvitations({ status: statusFilter, q, sort, offset }, signal),
   );
@@ -135,8 +136,8 @@ export function InvitationsScreen({
     if (!sponsorOnly) reloadRoles();
   };
 
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], refresh);
 
   const roleNames = useMemo(
     () => new Map(roles.map((role) => [role.id, role.name] as const)),

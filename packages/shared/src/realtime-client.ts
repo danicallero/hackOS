@@ -10,6 +10,8 @@ export type RealtimeConsumer = {
 };
 const byCodeUnit = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const PLANNED_REOPEN_MAX_MS = 2000;
+/** Every reconnect refetches all live reads, so a stream that keeps dropping must back off. */
+const STABLE_CONNECTION_MS = 10_000;
 type TopicState = { lastId: number | null; ignoreGap: boolean };
 
 function retryAfter(response: Response): number | null {
@@ -268,6 +270,7 @@ export class RealtimeClient {
     const url = `${this.origin}${path}`;
     const current = () => generation === this.generation && !controller.signal.aborted;
     let delay: number | null = null;
+    let connectedAt: number | null = null;
     let terminal = false;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
     this.options.onPhysicalConnection?.(url, "opened");
@@ -308,7 +311,7 @@ export class RealtimeClient {
         await response.body.cancel();
         return;
       }
-      this.failures = 0;
+      connectedAt = Date.now();
       this.armShrink();
       this.status(true);
       // A reopen caused by pages joining/leaving scopes is quick and planned: the
@@ -352,6 +355,8 @@ export class RealtimeClient {
         this.controller = null;
         this.status(false);
         if (!terminal) {
+          if (connectedAt !== null && Date.now() - connectedAt >= STABLE_CONNECTION_MS)
+            this.failures = 0;
           // Any new connection is a full resync, so it carries only the scopes consumers want.
           this.scopesKey = this.wantedKey;
           const backoff = Math.min(1000 * 2 ** Math.min(this.failures++, 5), 30_000);

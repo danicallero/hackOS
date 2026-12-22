@@ -187,12 +187,10 @@ The system preferences are handled globally, in `globals.css` and `theme.css`:
   (public top bar, notification trigger) opaque. The dimming scrim
   behind modals is not a surface and stays. Side panels are opaque like
   dialogs: page text and hairlines showing through a panel read as its own.
-- **Route transitions** crossfade the content region only
-  (`(app)/template.tsx` with `<ViewTransition>`, timed in `globals.css`); shell,
-  sidebar and skip link stay still. Animate only `opacity`/`transform`, keep
-  `default="none"` so dialogs, filters and Suspense don't trigger it, and close
-  dialogs before navigating (the snapshot paints above overlays). Instant under
-  reduced motion; `(public)` and `(auth)` have none.
+- **Route changes are instant.** Never wrap a route in React's
+  `<ViewTransition>`: React holds the new page's effects, and so its requests,
+  until the animation finishes, and a transition that stalls leaves the page on
+  its skeleton. `e2e/browser/app-shell.spec.ts` covers it.
 - **No flash between pages.** A list already seen paints at once and
   revalidates in the background (`apps/web/README.md` § Browser server state);
   skeletons appear only for a first, uncached read, after 300 ms
@@ -760,14 +758,15 @@ The `EmptyState` and `PageState` contract is in
 
 ## Builders and application review
 
-A builder distinguishes ownership from presentation: a section bounds its
-questions; each question has a compact toolbar (drag handle, field type and
-secondary actions) above its editable content. A subtle dashed section boundary
-is a drop destination, not an extra decorative card. Empty sections keep a
-visible destination. Use the existing Stats/questionnaire drag primitives,
-keyboard sorting, placeholder and floating preview rather than a second drag
-interaction. The section title editor is its header, with the handle beside it;
-never repeat it in a second title bar. A question opens from its whole card,
+A builder distinguishes ownership from presentation: one frame holds the
+questions of a section, and each question is a row in it (drag handle, type icon,
+name over type and requirement, `⋯`), never a card of its own. Every frame ends
+with its own Add field, so a new question appears where it was asked for. Zones
+outside a section show only while a question is dragged, in space that is already
+there. Use the shared builder rows (`docs/web/components.md` § Sortable builders)
+rather than a second drag interaction. The section title editor is its header,
+with the handle beside it; never repeat it in a second title bar. A question opens
+from its whole row,
 while controls and drag handles retain their own interaction. Expanded editing
 does not duplicate a disabled answer preview; the explicit Preview action
 shows the applicant form. Respect reduced motion and keep input interactions separate from

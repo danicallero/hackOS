@@ -25,11 +25,12 @@ export function GrantRulesOverview() {
     loading,
     error,
     reload,
+    refresh,
   } = useServerResource(grantRulesKey(), (signal) =>
     api.get<RoleGrantRule[]>("/api/role-grant-rules", { signal }),
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], refresh);
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {

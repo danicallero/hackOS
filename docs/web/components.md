@@ -166,12 +166,27 @@ Badges, meters and charts all take a `tone`. Never hardcode a hex.
 
 ## Sortable builders
 
-Form and judging builders share `SortableItem` and `DragHandle`. When using a
-`DragOverlay`, keep `hideWhileDragging` enabled: it hides the active content
-while retaining a dashed destination outline and the item's dimensions as
-siblings shift (#849). Use `useReducedDragMotion` to disable overlay drop
-animations, and `motion-reduce:transition-none!` on sortable wrappers. Keyboard
-sensors retain pickup, arrow movement, drop, and Escape cancellation.
+The form and judging builders share `common/builder-row.tsx`: `BuilderList`
+frames the questions that belong together, `BuilderRow` is a closed question,
+`BuilderEditorHeader` replaces it in place when it opens and `BuilderRowMenu`
+holds move, duplicate and remove. Open and close through `toggleInPlace`, which
+keeps the row under the pointer and moves the focus.
+
+- Drag previews use `SortableOverlay`, never dnd-kit's `DragOverlay`: it hangs
+  from the body, so an animating ancestor cannot offset it and pick the wrong
+  destination. The preview is the row itself at its own size
+  (`BuilderRowPreview`).
+- With an overlay, set `hideWhileDragging`: the item keeps its dimensions and
+  marks the destination with a dashed outline (#849). Without one, `SortableItem`
+  lifts the row, opaque and raised.
+- A row that cannot be a `SortableItem` (a table row) uses `sortableRowStyle`
+  and `LIFTED_ROW`. Never `CSS.Transform`, which scales rows of different
+  heights into each other.
+- Starting a drag never changes the layout. A drop zone that only shows during
+  the drag has its height reserved before it.
+- Keyboard sensors keep pickup, arrows, drop and Escape. `SortableOverlay` drops
+  without animation under reduced motion; a sortable wrapper of your own adds
+  `motion-reduce:transition-none!`.
 
 ## TV surfaces
 

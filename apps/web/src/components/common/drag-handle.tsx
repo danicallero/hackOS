@@ -2,10 +2,12 @@
 
 // H11
 
+import { DragOverlay } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { IconButton } from "@/components/common/icon-button";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +18,8 @@ export function DragHandle({
   label,
   disabled,
 }: {
-  attributes: ReturnType<typeof useSortable>["attributes"];
-  listeners: ReturnType<typeof useSortable>["listeners"];
+  attributes?: ReturnType<typeof useSortable>["attributes"];
+  listeners?: ReturnType<typeof useSortable>["listeners"];
   label: string;
   disabled?: boolean;
 }) {
@@ -35,36 +37,59 @@ export function DragHandle({
   );
 }
 
+type Sortable = ReturnType<typeof useSortable>;
+
+/**
+ * Rows of a vertical list only travel up and down: following the pointer sideways scrolls narrow
+ * screens. Translate, not Transform, because dnd-kit scales rows of different heights into each
+ * other.
+ */
+export function sortableRowStyle({
+  transform,
+  transition,
+}: Pick<Sortable, "transform" | "transition">): React.CSSProperties {
+  return {
+    transform: CSS.Translate.toString(transform && { ...transform, x: 0 }),
+    transition,
+  };
+}
+
+/** The row in hand of a list without an overlay. Opaque, so the rows below do not show through. */
+export const LIFTED_ROW =
+  "relative z-raised rounded-control bg-card shadow-overlay outline-2 outline-primary";
+
 /** #849: with an overlay, the active item keeps its dimensions and marks the destination. */
 export function SortableItem({
   id,
   data,
+  disabled,
   hideWhileDragging = false,
   children,
 }: {
   id: string;
   data?: Record<string, unknown>;
+  disabled?: boolean;
   hideWhileDragging?: boolean;
-  children: (drag: {
-    attributes: ReturnType<typeof useSortable>["attributes"];
-    listeners: ReturnType<typeof useSortable>["listeners"];
-  }) => React.ReactNode;
+  children: (drag: Pick<Sortable, "attributes" | "listeners">) => React.ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id,
-    data,
-  });
+  const sortable = useSortable({ id, data, disabled });
+  const { attributes, listeners, setNodeRef, isDragging, isOver, active } = sortable;
+  // Items of another list do not make room here, so the destination needs its own mark.
+  const insertsHere =
+    isOver && active?.data.current?.sortable?.containerId !== sortable.data.sortable.containerId;
   return (
     <div
       ref={setNodeRef}
       data-drop-placeholder={isDragging || undefined}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={sortableRowStyle(sortable)}
       className={cn(
         "relative motion-reduce:transition-none!",
         isDragging &&
-          hideWhileDragging &&
-          "rounded-surface outline-2 outline-dashed outline-primary bg-primary/5",
-        isDragging && !hideWhileDragging && "z-raised opacity-60",
+          (hideWhileDragging
+            ? "rounded-surface outline-2 outline-dashed outline-primary -outline-offset-2 bg-primary/5"
+            : LIFTED_ROW),
+        insertsHere &&
+          "before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:rounded-full before:bg-primary",
       )}
     >
       <div className={cn(isDragging && hideWhileDragging && "opacity-0")}>
@@ -75,7 +100,7 @@ export function SortableItem({
 }
 
 /** Without dnd-kit's default scale, which reads as a jump on short rows. */
-export const dragOverlayDropAnimation = {
+const dragOverlayDropAnimation = {
   duration: 200,
   easing: "cubic-bezier(0.2, 0, 0, 1)",
 };
@@ -87,10 +112,32 @@ function subscribeReducedMotion(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-export function useReducedDragMotion() {
+function useReducedDragMotion() {
   return useSyncExternalStore(
     subscribeReducedMotion,
     () => window.matchMedia(reducedMotionQuery).matches,
     () => false,
+  );
+}
+
+/**
+ * The floating copy of the dragged item. It hangs from the body because a transformed ancestor (a
+ * tab panel while it enters) becomes the containing block of a fixed element: the copy would be
+ * offset and pick the wrong destination.
+ */
+export function SortableOverlay({
+  zIndex,
+  children,
+}: {
+  zIndex?: number;
+  children: React.ReactNode;
+}) {
+  const reducedMotion = useReducedDragMotion();
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <DragOverlay zIndex={zIndex} dropAnimation={reducedMotion ? null : dragOverlayDropAnimation}>
+      {children}
+    </DragOverlay>,
+    document.body,
   );
 }

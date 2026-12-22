@@ -10,14 +10,30 @@ boundary; each resource key then has one in-flight request and a short-lived
 cached response. Callers pass `AbortSignal` through to API reads and invalidate
 the exact key after a successful mutation or matching SSE signal. A confirmed
 sign-out, like an identity change, drops every old entry and ignores a late
-old-cookie profile response; `useLiveQuery` retains its bounded one-trailing-
-refetch behavior for SSE bursts. The cache is only a browser deduplication
+old-cookie profile response. The cache is only a browser deduplication
 layer: API reads remain the authoritative Postgres projection.
 
 Browser JSON GETs have a 12-second deadline that covers both response headers
 and the body. Coalesced reads share that deadline and a retry starts a fresh
 request. The deadline is shorter than the live-query fallback poll so a stuck
 initial load can show an error before the next poll.
+
+### Events never starve a read
+
+Realtime signals can arrive faster than a read completes (event days), so an
+event must never abort or discard the read in flight: the screen would keep its
+skeleton for as long as the events last. `useLiveQuery` and
+`useServerResource` (`reload`, `refresh`) call `expireServerState(key)`: the current read
+finishes and paints, readers that arrive later wait for a newer one, and one
+trailing read follows. The `useLiveQuery` debounce waits at most 1 s (or
+`jitterMs` when longer). `useLiveReload` waits for the promise its loader
+returns, so return it (`load`, never `() => void load()`), and give
+it `refresh`, not `reload`, from `useServerResource`: `refresh` keeps a failure
+on screen until the new result instead of going back to the skeleton.
+
+`invalidateServerState(key)` aborts, and is for local mutations. Readers of the
+same key that were waiting on the aborted request get its replacement, or the
+value the mutation wrote, instead of an `AbortError`.
 
 ### Viewed edition
 
@@ -69,7 +85,7 @@ retry.
 `useServerResource` returns `data`, `error`, `loading` and a stable `reload`
 callback (plus `mutate` for a mutation response). It only applies a result to
 the mounted resource key, so a late response cannot replace a newer parameter's
-data or update an unmounted component. `reload()` invalidates the exact key;
+data or update an unmounted component. `reload()` expires the exact key;
 when there is no data it returns to the loading state, while an existing result
 stays visible during refresh. Use it for one-resource reads with a complete key.
 A page that owns its own loader (form state it must not clobber, optimistic

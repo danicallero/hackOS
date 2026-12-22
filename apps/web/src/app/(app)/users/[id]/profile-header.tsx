@@ -89,12 +89,17 @@ export function ProfileHeader({
                     {removal.label}
                   </DropdownMenuItem>
                 )}
+                {/* Beside the action it blocks: above the tabs it moved them under the pointer. */}
+                {removal.eligibilityError && (
+                  <FieldError className="max-w-64 px-2 pb-2 text-pretty">
+                    {removal.eligibilityError}
+                  </FieldError>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : undefined
         }
       />
-      <RemovalAlerts removal={removal} />
       <DeleteAccountButton user={user} removal={removal} />
       {dialogs}
     </>
@@ -116,17 +121,17 @@ function useAccountRemoval(user: UserDetail) {
     data: eligibility,
     loading,
     error,
-    reload,
+    refresh,
   } = useServerResource(
     eligibilityKey,
     (signal) =>
       api.get<AccountRemovalEligibility>(`/api/users/${user.id}/removal-eligibility`, { signal }),
     { enabled: canDelete },
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload, {
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh, {
     enabled: canDelete,
   });
-  useLiveReload(domainScope(SSE_TOPICS.LOGISTICS), [EVENTS.LOGISTICS_PRESENCE_SCAN], reload, {
+  useLiveReload(domainScope(SSE_TOPICS.LOGISTICS), [EVENTS.LOGISTICS_PRESENCE_SCAN], refresh, {
     enabled: canDelete,
   });
   const eligibilityError = error ? t("removalEligibilityUnavailable") : null;
@@ -185,23 +190,6 @@ function useAccountRemoval(user: UserDetail) {
   };
 }
 
-function RemovalAlerts({ removal }: { removal: AccountRemoval }) {
-  const { t } = useLocale();
-  if (!removal.canDelete) return null;
-  return (
-    <>
-      {removal.eligibility?.requiresVenueExit && (
-        <FieldError className="pb-0 max-w-md text-pretty">
-          {t("accountAnonymizeExitRequired")}
-        </FieldError>
-      )}
-      {removal.eligibilityError && (
-        <FieldError className="pb-0 max-w-md text-pretty">{removal.eligibilityError}</FieldError>
-      )}
-    </>
-  );
-}
-
 function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: AccountRemoval }) {
   const { t } = useLocale();
   const { canDelete, open, setOpen, pending, eligibility, remove } = removal;
@@ -251,6 +239,7 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
                   ? t("operationalHistoryRetainedConsequence")
                   : t("freshAccountRemovedConsequence")}
               </li>
+              {eligibility.requiresVenueExit && <li>{t("accountAnonymizeExitRequired")}</li>}
               {eligibility.integrityWarning && <li>{t("accountRemovalIntegrityWarning")}</li>}
               <li>{t("cantBeUndone")}</li>
             </ul>

@@ -265,7 +265,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
     if (canManage) void load();
   }, [canManage, load]);
 
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => void load(), {
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], load, {
     enabled: canManage,
   });
 
