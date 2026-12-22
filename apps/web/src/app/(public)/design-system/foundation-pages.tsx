@@ -169,6 +169,7 @@ export const WIDTHS: readonly SizeRow[] = [
   { token: "--page-width-content", utility: "max-w-(--page-width-content)", axis: "width" },
   { token: "--page-width-reading", utility: "max-w-(--page-width-reading)", axis: "width" },
   { token: "--page-width-record", utility: "max-w-(--page-width-record)", axis: "width" },
+  { token: "--page-width-form", utility: "max-w-(--page-width-form)", axis: "width" },
   { token: "--editor-width", utility: "w-(--editor-width)", axis: "width" },
   { token: "--editor-width-wide", utility: "w-(--editor-width-wide)", axis: "width" },
   { token: "--editor-width-expanded", utility: "w-(--editor-width-expanded)", axis: "width" },

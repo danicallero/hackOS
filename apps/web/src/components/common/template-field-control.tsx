@@ -79,6 +79,19 @@ export function templateFieldId(fieldKey: string, applicationId?: number): strin
   return `template-field-${scope}-${safeKey}`;
 }
 
+function RequiredMark({ required }: { required: boolean }) {
+  const { t } = useLocale();
+  if (!required) return null;
+  return (
+    <>
+      <span aria-hidden="true" className="text-destructive ml-0.5">
+        *
+      </span>
+      <span className="sr-only"> ({t("required")})</span>
+    </>
+  );
+}
+
 export function TemplateFieldControl({
   field,
   value,
@@ -193,7 +206,7 @@ export function TemplateFieldControl({
       );
       break;
     case "select": {
-      const current = typeof value === "string" && value ? value : NONE;
+      const current = typeof value === "string" ? value : "";
       control = (
         <Select
           value={current}
@@ -215,7 +228,7 @@ export function TemplateFieldControl({
             <SelectValue placeholder={t("selectPlaceholder")} />
           </SelectTrigger>
           <SelectContent>
-            {!field.required && <SelectItem value={NONE}>{t("notSet")}</SelectItem>}
+            {!field.required && current && <SelectItem value={NONE}>{t("notSet")}</SelectItem>}
             {options.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
@@ -259,15 +272,10 @@ export function TemplateFieldControl({
             aria-required={field.required || undefined}
           />
           <Label id={labelId} htmlFor={id} className="text-sm font-normal">
-            <LinkifiedText text={label} />
-            {field.required && (
-              <>
-                <span aria-hidden="true" className="text-destructive ml-0.5">
-                  *
-                </span>
-                <span className="sr-only"> ({t("required")})</span>
-              </>
-            )}
+            <span>
+              <LinkifiedText text={label} />
+              <RequiredMark required={field.required} />
+            </span>
           </Label>
         </div>
       );
@@ -506,15 +514,10 @@ export function TemplateFieldControl({
     <div className="space-y-2">
       {field.kind !== "checkbox" && (
         <Label id={labelId} htmlFor={id}>
-          {label}
-          {field.required && (
-            <>
-              <span aria-hidden="true" className="text-destructive ml-0.5">
-                *
-              </span>
-              <span className="sr-only"> ({t("required")})</span>
-            </>
-          )}
+          <span>
+            {label}
+            <RequiredMark required={field.required} />
+          </span>
         </Label>
       )}
       {control}

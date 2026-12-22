@@ -2,11 +2,13 @@
 
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { useState } from "react";
+import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
+import { OutcomePanel } from "@/components/common/outcome-panel";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SkeletonQrCode } from "@/components/common/qr-code";
 import {
@@ -228,6 +230,96 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     },
   ],
   guidelines: [textGuideline("dsDocEmptyStateDo1", "dsDocEmptyStateDont1")],
+};
+
+function OutcomePanelPreview() {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-4">
+      <OutcomePanel title={t("youreInConfirmTitle")} description={t("youreInConfirmDesc")}>
+        <Button>{t("confirmPlace")}</Button>
+      </OutcomePanel>
+      <OutcomePanel art="sad" title={t("applicationRejectedTitle")} />
+    </div>
+  );
+}
+
+export const OUTCOME_PANEL_DOC: ComponentDoc = {
+  purpose: "dsDocOutcomePanelPurpose",
+  usage: "dsDocOutcomePanelUsage",
+  related: ["empty-state", "alert"],
+  accessibility: "dsDocOutcomePanelA11y",
+  preview: (
+    <Preview>
+      <OutcomePanelPreview />
+    </Preview>
+  ),
+  props: [
+    requiredProp("title", "string (required)", "dsPropTitle"),
+    {
+      name: "art",
+      type: '"party" | "gift" | "sad" | "goodbye" | "queue" | "clock" | "inbox"',
+      default: '"party"',
+      description: "dsPropEmptyStateArt",
+    },
+    { name: "description", type: "string", description: "dsPropOutcomePanelDescription" },
+    { name: "children", type: "ReactNode", description: "dsPropOutcomePanelChildren" },
+  ],
+  guidelines: [textGuideline("dsDocOutcomePanelDo1", "dsDocOutcomePanelDont1")],
+};
+
+function CelebrationPreview() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState<"party" | "project" | "application" | null>(null);
+  return (
+    <div className="flex flex-wrap gap-2">
+      <Button onClick={() => setOpen("project")}>{t("projectSubmitCta")}</Button>
+      <Button variant="outline" onClick={() => setOpen("application")}>
+        {t("submitApplication")}
+      </Button>
+      <Button variant="outline" onClick={() => setOpen("party")}>
+        {t("confirmPlace")}
+      </Button>
+      {open === "party" && (
+        <Celebration title={t("placeConfirmedSeeYou")} onDone={() => setOpen(null)} />
+      )}
+      {open === "project" && (
+        <Celebration art="ship" title={t("projectSubmittedTitle")} onDone={() => setOpen(null)} />
+      )}
+      {open === "application" && (
+        <Celebration
+          art="ship"
+          title={t("applicationSubmittedTitle")}
+          description={t("applicationSubmittedShore")}
+          onDone={() => setOpen(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+export const CELEBRATION_DOC: ComponentDoc = {
+  purpose: "dsDocCelebrationPurpose",
+  usage: "dsDocCelebrationUsage",
+  related: ["outcome-panel", "toast"],
+  accessibility: "dsDocCelebrationA11y",
+  preview: (
+    <Preview>
+      <CelebrationPreview />
+    </Preview>
+  ),
+  props: [
+    requiredProp("title", "string (required)", "dsPropTitle"),
+    {
+      name: "art",
+      type: '"party" | "ship"',
+      default: '"party"',
+      description: "dsPropEmptyStateArt",
+    },
+    { name: "description", type: "string", description: "dsPropCelebrationDescription" },
+    requiredProp("onDone", "() => void (required)", "dsPropCelebrationOnDone"),
+  ],
+  guidelines: [textGuideline("dsDocCelebrationDo1", "dsDocCelebrationDont1")],
 };
 
 function SkeletonPreview() {

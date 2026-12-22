@@ -21,10 +21,13 @@ test("saves judging edits and displays save failures once", async ({ page }) => 
   await expect(page.getByRole("link", { name: "Demo video", exact: true })).toHaveCount(0);
   await expect(page.getByText("42", { exact: true })).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-view.png", fullPage: true });
-  await expect(page.getByText("TypeScript, PostgreSQL", { exact: true })).toBeHidden();
+  await expect(page.getByRole("listitem").filter({ hasText: /^TypeScript$/ })).toBeHidden();
   await expect(page.getByText("A project with real-time collaboration.")).toBeHidden();
   await toggleViewProject();
-  await expect(page.getByText("TypeScript, PostgreSQL", { exact: true })).toBeVisible();
+  for (const technology of ["TypeScript", "PostgreSQL"])
+    await expect(
+      page.getByRole("listitem").filter({ hasText: new RegExp(`^${technology}$`) }),
+    ).toBeVisible();
   await page.screenshot({ path: "artifacts/judging-project-details.png", fullPage: true });
   await toggleViewProject();
   const submit = page.getByRole("button", { name: "Submit review", exact: true });

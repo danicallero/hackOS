@@ -160,7 +160,7 @@ export function BuilderRowMenu({
   disabled?: boolean;
   onMove: (dir: -1 | 1) => void;
   onDuplicate?: () => void;
-  onRemove: () => void;
+  onRemove?: () => void;
   removeLabel?: string;
   children?: React.ReactNode;
 }) {
@@ -198,11 +198,15 @@ export function BuilderRowMenu({
             {t("duplicateQuestion")}
           </DropdownMenuItem>
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={onRemove}>
-          <TrashIcon aria-hidden="true" />
-          {removeLabel ?? t("remove")}
-        </DropdownMenuItem>
+        {onRemove && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+              <TrashIcon aria-hidden="true" />
+              {removeLabel ?? t("remove")}
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

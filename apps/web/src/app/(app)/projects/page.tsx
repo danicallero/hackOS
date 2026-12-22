@@ -145,7 +145,7 @@ export default function ProjectsPage() {
       header: t("inviteStatus"),
       cell: (project) => (
         <StatusBadge tone={project.submissionStatus === "submitted" ? "success" : "neutral"}>
-          {t(project.submissionStatus === "submitted" ? "dataStatusSubmitted" : "dataStatusDraft")}
+          {t(project.submissionStatus === "submitted" ? "projectShipped" : "dataStatusDraft")}
         </StatusBadge>
       ),
     },
@@ -270,7 +270,7 @@ export default function ProjectsPage() {
             options: [
               {
                 value: "submitted",
-                label: t("dataStatusSubmitted"),
+                label: t("projectShipped"),
                 tone: "success",
                 count: counts?.submitted,
               },

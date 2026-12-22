@@ -70,7 +70,7 @@ it("opens from the arrow keys and selects through the item", async () => {
     trigger().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
   });
   expect(trigger().getAttribute("aria-expanded")).toBe("true");
-  expect(content()?.className).toContain("outline-hidden");
+  expect(content()?.className).toContain("outline-none");
   const option = document.body.querySelector<HTMLElement>('[role="option"]');
   await act(async () => option?.click());
   expect(onPick).toHaveBeenCalledOnce();

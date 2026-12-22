@@ -106,15 +106,28 @@ export function generatedFieldKey(label: string, existing: string[] = []): strin
   return `${base}_${suffix}`;
 }
 
-export function applicantTimelineState(status: string, submittedAt: string | null) {
-  const decisionReached = ["accepted", "rejected", "confirmed", "declined", "expired"].includes(
-    status,
-  );
-  return {
-    application: true,
-    submitted: Boolean(submittedAt),
-    review: Boolean(submittedAt),
-    decision: decisionReached,
-    place: ["confirmed", "declined", "expired"].includes(status),
-  };
+export type ApplicantStepState = "done" | "current" | "ended" | "upcoming";
+
+/**
+ * H12, H14, H15: the current step is the one still waiting on someone. An application that stops
+ * ends on the step that stopped it, so it never reads as a place won.
+ */
+export function applicantTimeline(
+  status: string,
+): Record<"application" | "review" | "place", ApplicantStepState> {
+  switch (status) {
+    case "draft":
+      return { application: "current", review: "upcoming", place: "upcoming" };
+    case "accepted":
+      return { application: "done", review: "done", place: "current" };
+    case "confirmed":
+      return { application: "done", review: "done", place: "done" };
+    case "rejected":
+      return { application: "done", review: "ended", place: "upcoming" };
+    case "declined":
+    case "expired":
+      return { application: "done", review: "done", place: "ended" };
+    default:
+      return { application: "done", review: "current", place: "upcoming" };
+  }
 }

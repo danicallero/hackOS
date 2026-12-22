@@ -92,6 +92,85 @@ const TROPHY = `${BODY}
 ${FEET}
 <g transform="translate(3 3)"><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--secondary)" stroke="none" /></g><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--background)" /><g transform="translate(3 3)"><path d="M80 12h30v12c0 21-30 21-30 0z" fill="var(--secondary)" stroke="none" /></g><path d="M80 12h30v12c0 21-30 21-30 0z" fill="none" /><path d="M80 16c-10 0-10 15 4 15M110 16c10 0 10 15-4 15M95 40v9M85 52h20" fill="none" />${HELD_WING}<path d="M32 9l-6-3M31 18l-7 1"/>`;
 
+/** The paper slides out of the mouthpiece through the inner canvas, which clips it (`.blower-*`). */
+const BLOWER = `<g transform="translate(52 23) rotate(7)"><svg x="-90" y="-30" width="81" height="60" viewBox="-90 -30 81 60" overflow="hidden"><g transform="translate(-50 0)"><g class="blower-paper"><g transform="translate(3 3)"><path d="M0-5H60V5H0z" fill="var(--secondary)" stroke="none"/></g><path d="M0-5H60V5H0z" fill="var(--secondary)"/><path d="M13-5h5V5h-5zM23-5h5V5h-5zM33-5h5V5h-5zM43-5h5V5h-5zM53-5h5V5h-5z" fill="currentColor" stroke="none"/><g transform="translate(0 -5)"><g class="blower-coil" transform="scale(.8)"><g transform="translate(3 3)"><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--secondary)" stroke="none"/></g><path d="M0 0A10 10 0 1 0 0 20A10 10 0 1 0 0 0z" fill="var(--secondary)"/><g transform="translate(0 10)"><g class="blower-spiral"><path d="M10 0A7.500 7.500 0 0 0-5 0A5 5 0 0 0 5 0A2.500 2.500 0 0 0 0 0" stroke-width="2.200"/></g></g></g></g></g></g></svg>
+<path d="M2-2L-9-3.500V3.500L2 2z" fill="var(--secondary)" stroke-width="2.400"/>
+<path class="blower-sound" d="M-63-6l-5-3M-64 3h-6M-63 12l-5 3" stroke-width="2.400"/></g>`;
+const PARTY = `<g transform="translate(19 9) scale(.92)">${BODY}
+${WING}
+${FEET}
+<path d="M45 6.500C51-1 57-8 62-15C66-7 69 1 71 10C63 4 54 3 45 6.500z" fill="var(--secondary)"/><path d="M53-2.500c5-1 11 1 15.500 4.500" stroke-width="2.400"/>
+<path d="M62-15c-3-4-7-5-10-2M62-15c-1-5-1-7 1-10M62-15c3-4 7-5 10-2" stroke-width="2.400"/>
+${BLOWER}
+<g transform="translate(0 2.500)">${BEAK}</g>
+<g class="eyes"><path d="M45 11.500c.8-3.600 4.400-3.600 5.400-.6M59.800 14.500c1.300-3.400 4.700-3 5.200.6" stroke-width="2.400"/></g>
+<g class="spark"><path d="M84 2l5-5M90 13l7-2M88 25c4-3 5 3 9 0"/></g></g>`;
+
+const SAD = `<g transform="translate(16 24) scale(.74)" stroke-width="3.400">${BODY}
+<g class="eyes"><path d="M43.500 11c1.500 3 5 3 6.500 0M59.500 14.500c1 3 5 3.500 7 1" stroke-width="2.800"/></g>${BEAK}
+${WING}
+${FEET}
+<path d="M76 20c-3.500 5-4 9 0 9s3.500-4 0-9z" fill="var(--secondary)" stroke-width="2.400"/></g>
+<g transform="translate(3 3)"><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z" fill="var(--secondary)" stroke="none"/></g><path d="M44 9C35 9 35-3 44-3C46-13 63-14 67-6C78-9 85 8 74 9z"/>
+<path d="M38 17l-3 7M85 15l-3 7M30 32l-3 7M91 30l-3 7" stroke-width="2.400"/>`;
+/** The train leaves towards a vanishing point at 170 18: every receding edge aims there. */
+const GOODBYE = `<g transform="translate(12 14) scale(.83)" stroke-width="3.200"><path d="M34 90.700L54 80M62 90.800L78 80L134 42.500" stroke-width="2.400"/><path d="M30 91H67M43 85H75" stroke-width="2.200"/>
+<path d="M-20 90H12L42 76.500M12 90v5"/>
+<g fill="var(--secondary)" stroke-width="2.600"><ellipse cx="97" cy="67" rx="4.500" ry="6"/><ellipse cx="108" cy="60" rx="4" ry="5.300"/><ellipse cx="125" cy="49" rx="3" ry="4"/></g>
+<path d="M88-8L136 7V40L88 70z" fill="var(--secondary)"/><path d="M95 10.700L110 12.100V29.700L95 32.600zM116 12.700L128 13.900V26.200L116 28.500z" fill="var(--background)" stroke-width="2.600"/><path d="M88 48L136 30.500" stroke-width="2.200"/>
+<path d="M48 72v7h10v-7M74 72v7h10v-7" fill="var(--secondary)" stroke-width="2.600"/>
+<path d="M42 70V-2q0-6 6-6H88V70z" fill="var(--background)" stroke="none"/><path d="M45 70V1q0-6 6-6H88V70z" fill="var(--secondary)" stroke="none"/><path d="M42 70V-2q0-6 6-6H88V70z"/>
+<path d="M50 70V10q0-6 6-6H75q6 0 6 6V70z" fill="var(--background)"/><path d="M39 69H90v5H39z" fill="var(--background)" stroke-width="2.600"/>
+<g transform="translate(104.500 8.500) scale(-.64 .64)" stroke-width="3.800">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${FEET}
+${HELD_WING}</g>
+<path d="M45 33c-5-5-9-2-15-5 2 5-1 8 1 12 5-2 9 1 13-2z" fill="var(--background)" stroke-width="2.400"/>
+<g transform="translate(2.500 2.500)"><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z" fill="var(--secondary)" stroke="none"/></g><path d="M-12 57h22q4 0 4 4v18q0 4-4 4h-22q-4 0-4-4V61q0-4 4-4z"/><path d="M-6 57v-4q0-3 3-3h4q3 0 3 3v4"/><path d="M-9 57v26M7 57v26" stroke-width="2.200"/>
+<path d="M14 25C9 21 6 18 8 14C10 11 13 12 14 15C15 12 18 11 20 14C22 18 19 21 14 25z" fill="var(--secondary)" stroke-width="2.400"/>
+<path d="M126-2C121-2 120-8 124-9C125-13 131-13 132-9M110-7C104-7 103-14 108-15C109-20 117-20 118-15" stroke-width="2.400"/></g>`;
+const GIFT = `<g transform="translate(14 0)">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${WING}
+${FEET}</g>
+<g transform="translate(-2 2)"><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z" fill="var(--background)" stroke="none"/><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z" fill="var(--background)" stroke="none"/><g transform="translate(2.500 2.500)"><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z" fill="var(--secondary)" stroke="none"/></g><path d="M9 58h34v24q0 3-3 3H12q-3 0-3-3z"/><g transform="translate(2.500 2.500)"><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z" fill="var(--secondary)" stroke="none"/></g><path d="M8 46h36q3 0 3 3v6q0 3-3 3H8q-3 0-3-3v-6q0-3 3-3z"/><path d="M21 46v39M31 46v39" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M26 45C19 45 10 41 11 34C12 28 22 32 26 45C30 32 40 28 41 34C42 41 33 45 26 45z" fill="var(--secondary)" stroke="none"/></g><path d="M26 45C19 45 10 41 11 34C12 28 22 32 26 45C30 32 40 28 41 34C42 41 33 45 26 45z"/><path d="M26 45l-6 1M26 45l6 1" stroke-width="2.200"/></g>
+<path d="M6 22l4 5M22 14v6M-4 36l6 2" stroke-width="2.400"/>`;
+const SHIP = `<g transform="translate(2 11) scale(.84)" stroke-width="3.300"><path class="ship-wave-back" d="M4 73q7-7 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0" stroke-width="2.200"/><g class="ship"><path d="M99 56V-20"/><g class="ship-flag"><g class="ship-flag-tail"><path d="M141-19H150L146-.500 150 18H141z" fill="currentColor"/></g><path d="M99-19H141V18H99z" fill="currentColor"/><g transform="translate(101.06 -17.60) scale(0.09)" stroke="var(--background)" stroke-width="21"><path d="M232 176V138L212 108 190 138V166L176 178V288H130V328H302V288H250V188H424L320 8H112L8 190 112 372H322M416 224L354 330M148 116L128 150M78 206L118 268M276 62H300L350 148M320 228L302 258M370 228L344 272M74 160L130 62H224M284 118L302 148M122 186L140 216"/><path d="M148 116v.5M118 268v.5M276 62v.5M302 258v.5M344 272v.5M354 330v.5M224 62v.5M284 118v.5M140 216v.5" stroke-width="35"/></g></g>
+${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${HELD_WING}
+<g transform="rotate(9 56 2)"><path d="M32 8C35 0 43-3 46-8C50-15 62-15 66-7C69-2 77 0 80 8C71 4 63 3 56 3C48 3 40 4 32 8z" fill="currentColor"/><path d="M50-7l12 6M62-7l-12 6" stroke="var(--background)" stroke-width="1.800"/><circle cx="56" cy="-5.500" r="3.400" fill="var(--background)" stroke="none"/></g>
+<path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--secondary)" stroke="none"/></g><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z"/><path d="M16 67H108" stroke-width="2.200"/></g>
+<g class="ship-wave"><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0V83Q59 101-4 83z" fill="var(--secondary)" stroke="none"/><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0"/><path d="M20 86q5-4 10 0M54 89q5-4 10 0M88 86q5-4 10 0" stroke-width="2.200"/></g></g>`;
+const BLOCKS = `<g transform="translate(-7 1)"><g transform="translate(-14 0)">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${FEET}</g>
+<g transform="translate(-7 0)"><g class="blocks-tower"><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--secondary)" stroke="none"/></g><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--secondary)" stroke="none"/></g><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--secondary)" stroke="none"/></g><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M97 71.500l-5 4.500 5 4.500M109 71.500l5 4.500-5 4.500M105.500 54.500l-5 9" stroke-width="2.200"/></g></g>
+<g class="blocks-roof"><g transform="rotate(-10 82 31)"><path d="M72 31L82 15L92 31z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M72 31L82 15L92 31z" fill="var(--secondary)" stroke="none"/></g><path d="M72 31L82 15L92 31z"/></g></g>
+<g class="blocks-wing"><g transform="translate(-14 0)">${HELD_WING}</g></g></g>`;
+/** Each creature stands on y = 0. */
+const CRAB = `<path d="M-9-5l-4 5M-4-4l-1 4M4-4l1 4M9-5l4 5" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z" fill="var(--secondary)" stroke="none"/></g><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z"/><path d="M-13-14c-5-2-6-6-4-11M13-14c5-2 6-6 4-11"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--secondary)" stroke-width="2.200"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--secondary)" stroke-width="2.200" transform="scale(-1 1)"/><path d="M-6-22v.5M6-22v.5" stroke-width="5.500"/><path d="M-2.500-15.500q2.500 2.500 5 0" stroke-width="2"/>`;
+const SCALLOP = `<g transform="translate(2.500 2.500)"><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z" fill="var(--secondary)" stroke="none"/></g><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z"/><path d="M-10-20l-2-.5M-8-25l-1.500-2M8-25l1.500-2M10-20l2-.5" stroke-width="2"/><circle cx="0" cy="-16" r="7.500" fill="var(--background)" stroke-width="2.200"/><path d="M-2.500-18.500v2M2.500-18.500v2" stroke-width="3"/><path d="M-1.500-12.500q1.500 1.200 3 0" stroke-width="1.800"/>`;
+const SHRIMP = `<path d="M-2-20l-7 3M-1-15l-7 4M-2-10l-6 5" stroke-width="2"/><path d="M-12-30c-6-1-9-5-9-10M-12-30c-5 1-9 0-12-3" stroke-width="2"/><g transform="translate(2.500 2.500)"><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z" fill="var(--secondary)" stroke="none"/></g><path d="M-12-30C-9-38 0-42 7-37C14-31 12-22 10-16C8-10 9-6 11-3C6-1 1-2-1-6C-3-12 1-18-1-23C-4-26-8-28-12-30z"/><path d="M11-3l8-3-2 6-7-1" fill="var(--secondary)"/><path d="M0-24c4-1 8 0 11 3M0-15c3-1 6-1 9 1" stroke-width="2"/><path d="M-6-32.500l6 1.500" stroke-width="5"/><path d="M-10-37C-4-41 6-42 15-34" stroke-width="3"/><path d="M-3-40C-2-48 9-48 10-38" fill="var(--secondary)"/>`;
+/** The line recedes to the door between two belts, so whoever waits longest is nearest and largest. */
+const QUEUE = `<g transform="translate(9 0) scale(.81)" stroke-width="3.200"><g transform="translate(-2 -4) scale(.8)"><path d="M-16 40V6q0-5 5-5H1q5 0 5 5v34z" fill="var(--secondary)"/><path d="M0 21v2" stroke-width="2.400"/></g>
+<path d="M21 17q14 11 31 10M52 27q14 12 26 12" stroke-width="2"/>
+<g transform="translate(21 31) scale(0.55)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(52 46) scale(0.75)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g>
+<g transform="translate(15 47) scale(.48)" stroke-width="3.800">${CRAB}</g>
+<g transform="translate(33 58) scale(.6)" stroke-width="3.400">${SCALLOP}</g>
+<g transform="translate(58 73) scale(.8)" stroke-width="3">${SHRIMP}</g>
+<g transform="translate(34 6) scale(.95)">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${WING}
+${FEET}</g>
+<path d="M-8 43q8 16 26 20M18 63q12 22 40 23" stroke-width="2.400"/>
+<g transform="translate(-8 57) scale(0.55)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(18 82) scale(0.8)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g><g transform="translate(58 111) scale(1.05)"><path d="M0 0V-24M-5 0H5" stroke-width="2.800"/><path d="M0-26v.5" stroke-width="6"/></g></g>`;
+
 export const EMILIA_ART = {
   lost: [NOT_FOUND, NOT_FOUND_MAP, NOT_FOUND_BOX],
   search: [SEARCH, SEARCH_BINO],
@@ -103,6 +182,13 @@ export const EMILIA_ART = {
   diploma: [DIPLOMA],
   megaphone: [MEGAPHONE],
   trophy: [TROPHY],
+  party: [PARTY],
+  sad: [SAD],
+  gift: [GIFT],
+  goodbye: [GOODBYE],
+  ship: [SHIP],
+  blocks: [BLOCKS],
+  queue: [QUEUE],
   challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
 };
 

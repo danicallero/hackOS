@@ -539,6 +539,7 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
+  [data-slot="combobox-content"],
   [data-slot="tooltip-content"],
   [data-slot="sheet-overlay"],
   [data-slot="dialog-overlay"]
@@ -554,6 +555,7 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
+  [data-slot="combobox-content"],
   [data-slot="tooltip-content"],
   [data-slot="sheet-overlay"],
   [data-slot="dialog-overlay"]
@@ -725,7 +727,262 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   scroll-margin-top: calc(var(--public-header-height, 0px) + 1.5rem);
 }
 
-@keyframes onboarding-confetti-fall {
+/* H15, H20: the mascot's party blower unrolls twice, then rests as drawn. */
+@keyframes blower-paper {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: translateX(32px);
+  }
+  32%,
+  60% {
+    transform: translateX(0);
+  }
+}
+@keyframes blower-coil {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: scale(1.1);
+  }
+  32%,
+  60% {
+    transform: scale(0.8);
+  }
+}
+@keyframes blower-spiral {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: rotate(400deg);
+  }
+  32%,
+  60% {
+    transform: rotate(0);
+  }
+}
+@keyframes blower-sound {
+  0%,
+  28%,
+  64%,
+  100% {
+    opacity: 0;
+  }
+  36%,
+  56% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blower-paper,
+  .blower-coil,
+  .blower-spiral,
+  .blower-sound {
+    animation: blower-paper 1.8s var(--ease-move) 2;
+  }
+  .blower-coil {
+    animation-name: blower-coil;
+  }
+  .blower-spiral {
+    animation-name: blower-spiral;
+  }
+  .blower-sound {
+    animation-name: blower-sound;
+  }
+}
+
+/* H12: two swells. The boat tilts on the slopes and levels at the crest and the trough. */
+@keyframes ship-heave {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  12.5%,
+  62.5% {
+    translate: 0 -5px;
+  }
+  37.5%,
+  87.5% {
+    translate: 0 4px;
+  }
+}
+@keyframes ship-pitch {
+  0%,
+  100% {
+    rotate: 0deg;
+  }
+  25%,
+  75% {
+    rotate: 6deg;
+  }
+  50% {
+    rotate: -6deg;
+  }
+}
+@keyframes ship-wave {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  25%,
+  75% {
+    translate: 7px 1px;
+  }
+  50% {
+    translate: -7px -1px;
+  }
+}
+@keyframes ship-flag {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: skewY(-9deg) scaleX(0.96);
+  }
+  75% {
+    transform: skewY(7deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ship {
+    transform-origin: 60px 80px;
+    animation:
+      ship-heave 4s ease-in-out,
+      ship-pitch 4s ease-in-out;
+  }
+  .ship-wave {
+    animation: ship-wave 4s ease-in-out;
+  }
+  .ship-wave-back {
+    animation: ship-wave 4s ease-in-out -0.7s;
+  }
+  .ship-flag {
+    transform-origin: 99px 0;
+    animation: ship-flag 0.8s ease-in-out 5;
+  }
+  .ship-flag-tail {
+    transform-origin: 141px 0;
+    animation: ship-flag 0.8s ease-in-out 0.16s 5;
+  }
+}
+
+/* H20: the roof goes on the tower, which gives under it, and comes off again. */
+@keyframes blocks-roof {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translate(0, -5px);
+  }
+  30% {
+    transform: translate(14px, 3px) rotate(10deg);
+  }
+  40%,
+  70% {
+    transform: translate(14px, 20px) rotate(10deg);
+  }
+  82% {
+    transform: translate(14px, 3px) rotate(10deg);
+  }
+}
+@keyframes blocks-wing {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: rotate(-7deg);
+  }
+  30% {
+    transform: rotate(4deg);
+  }
+  40%,
+  70% {
+    transform: rotate(24deg);
+  }
+  55% {
+    transform: rotate(14deg);
+  }
+  82% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes blocks-tower {
+  0%,
+  39%,
+  54%,
+  100% {
+    transform: none;
+  }
+  43% {
+    transform: scale(1.03, 0.94);
+  }
+  48% {
+    transform: scale(0.99, 1.03);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blocks-roof,
+  .blocks-wing,
+  .blocks-tower {
+    animation: blocks-roof 3.2s ease-in-out;
+  }
+  .blocks-roof {
+    transform-origin: 82px 31px;
+  }
+  .blocks-wing {
+    transform-origin: 46px 58px;
+    animation-name: blocks-wing;
+  }
+  .blocks-tower {
+    transform-origin: 103px 84px;
+    animation-name: blocks-tower;
+  }
+}
+
+/* H12, H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 89%. */
+@keyframes celebration {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  6%,
+  89% {
+    opacity: 1;
+  }
+}
+@keyframes celebration-pop {
+  from {
+    transform: scale(0.5);
+  }
+  60% {
+    transform: scale(1.1);
+  }
+}
+@keyframes celebration-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1rem);
+  }
+}
+.celebration {
+  animation: celebration 3.8s linear forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .celebration-art {
+    animation: celebration-pop 500ms var(--ease-out);
+  }
+  .celebration-title {
+    animation: celebration-rise var(--motion-slow) var(--ease-out) 250ms backwards;
+  }
+}
+
+@keyframes confetti-fall {
   from {
     translate: 0 -10vh;
     opacity: 1;
@@ -735,13 +992,40 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     opacity: 0;
   }
 }
-.onboarding-confetti-piece {
-  animation-name: onboarding-confetti-fall;
+/* Shot out fast, then falls. */
+@keyframes confetti-burst {
+  0% {
+    translate: 0 0;
+    scale: 0.2;
+    opacity: 0;
+    animation-timing-function: var(--ease-out);
+  }
+  4% {
+    opacity: 1;
+  }
+  40% {
+    translate: var(--burst-x) var(--burst-y);
+    rotate: calc(var(--burst-turn) * 0.6);
+    scale: 1;
+    opacity: 1;
+    animation-timing-function: var(--ease-in);
+  }
+  100% {
+    translate: calc(var(--burst-x) * 1.1) calc(var(--burst-y) + 45vh);
+    rotate: var(--burst-turn);
+    opacity: 0;
+  }
+}
+.confetti-burst-piece {
+  animation: confetti-burst 3s both;
+}
+.confetti-piece {
+  animation-name: confetti-fall;
   animation-timing-function: var(--ease-in);
-  animation-fill-mode: forwards;
+  animation-fill-mode: both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .onboarding-confetti-piece {
+  .confetti-piece {
     animation: none;
   }
 }

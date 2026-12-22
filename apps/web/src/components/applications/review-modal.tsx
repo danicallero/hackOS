@@ -2,6 +2,7 @@
 
 // Shared with users/[id], and a route's page.tsx must not be imported by another route.
 
+import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
@@ -60,11 +61,7 @@ import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { groupApplicationFields } from "@/lib/application-field-groups";
-import {
-  LOGISTICS_SECTION_KEY,
-  logisticsPreviewFields,
-  withLogisticsSection,
-} from "@/lib/application-form";
+import { logisticsPreviewFields, withLogisticsSection } from "@/lib/application-form";
 import {
   fieldErrorsFromApi,
   validateFieldOnBlur,

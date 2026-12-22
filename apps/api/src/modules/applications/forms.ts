@@ -1,3 +1,4 @@
+import { LOGISTICS_SECTION_KEY } from "@hackos/shared/applications";
 import type pg from "pg";
 
 import type { Queryable } from "../../db/pool.js";
@@ -133,6 +134,7 @@ function shirtSizeField(sizes: string[]): TemplateField {
     kind: "select",
     required: true,
     options: sizes.map((s) => ({ value: s, label: { en: s, es: s, gl: s } })),
+    section_key: LOGISTICS_SECTION_KEY,
   };
 }
 
@@ -150,6 +152,7 @@ const FOOD_NOTES_FIELD: TemplateField = {
   label: { en: "Dietary notes", es: "Notas dietéticas", gl: "Notas dietéticas" },
   kind: "textarea",
   required: false,
+  section_key: LOGISTICS_SECTION_KEY,
 };
 
 export async function enrichTemplate(
@@ -176,6 +179,7 @@ export async function enrichTemplate(
           gl: r.label.gl || r.label.es || r.label.en,
         },
       })),
+      section_key: LOGISTICS_SECTION_KEY,
     };
     enriched = [...enriched, intolerances, FOOD_NOTES_FIELD];
   }
