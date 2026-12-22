@@ -330,7 +330,7 @@ export function EditableAudienceCell({
         </PlainButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3">
-        <div className="max-h-64 space-y-1 overflow-y-auto">
+        <div className="-mx-1 -mt-1 max-h-64 space-y-1 overflow-y-auto p-1">
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
             .map(({ value, label }) => (

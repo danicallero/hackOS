@@ -402,7 +402,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const stage = !view ? null : active ? (
     focusing && formEntry ? (
       <div className="grid min-h-0 gap-(--page-section-gap) xl:h-full xl:grid-cols-2">
-        <div className="min-h-0 xl:overflow-y-auto">{projectPanel}</div>
+        <div className="min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1">{projectPanel}</div>
         <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
       </div>
     ) : (
@@ -554,7 +554,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
             {!focusing && (
               <div
                 className={cn(
-                  "min-w-0 lg:border-r lg:pr-8 xl:h-full xl:min-h-0 xl:overflow-y-auto",
+                  "min-w-0 lg:border-r lg:pr-8 xl:-ml-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pl-1",
                   mobileTab !== "queue" && "max-lg:hidden",
                 )}
               >
@@ -625,7 +625,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
             )}
             <div
               className={cn(
-                "min-w-0 xl:h-full xl:min-h-0 xl:overflow-y-auto",
+                "min-w-0 xl:-mx-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:px-1",
                 mobileTab !== "stage" && "max-lg:hidden",
               )}
             >

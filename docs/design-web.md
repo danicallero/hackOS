@@ -595,6 +595,12 @@ scroll because the dialog is short.
   still fits the window. In a popover or menu it is trigger-anchored.
 - A list is capped by the window (Radix's `available-height` and
   `available-width`), and long option names wrap.
+- A value that reads as plain text until it is opened (`PropertyList`) has no
+  field frame to anchor the list to, so its list is `attached`: trigger and list
+  share the record's surface (`--background`, the same as an open text value),
+  one border, the 32 px rows and the value's text edge, without a gap, above or
+  below. The highlighted option uses `--muted`, and a multiple choice of seven
+  options or fewer shows no search field. Framed fields keep the floating list.
 - Verify in a real browser at 390 px and desktop, from the **shortest** dialog
   that uses the control, with a long option name
   (`e2e/browser/overlay-lists.spec.ts`). jsdom has no layout and cannot see this.
@@ -835,7 +841,9 @@ Cross-surface rules: [`DESIGN.md` §9](./DESIGN.md#9-accessibility).
   targets accept programmatic focus, clear sticky chrome, and show a focus
   indicator; static headings stay out of the Tab sequence. In scrollable
   sidebar lists, keep the whole focus ring inside the row so overflow cannot
-  clip it.
+  clip it. Any other scroll container leaves at least 4px between its edge and a
+  focusable control, cancelled by a matching negative margin (`-mx-1 px-1`) so
+  the control keeps its alignment. `Modal` already does this for its body.
 - Pointer targets meet the sizes in [Web tokens](#web-tokens); `axe`
   `target-size` must report nothing on the dense tables (`/schedule`, `/users`).
 - Honor `prefers-reduced-motion`, `prefers-contrast: more` and

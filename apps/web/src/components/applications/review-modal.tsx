@@ -906,7 +906,7 @@ export function ReviewModal({
                 <div className="grid gap-(--page-section-gap) 2xl:hidden lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
                   <section
                     className={cn(
-                      "hidden min-w-0 space-y-4 lg:block lg:max-h-[68vh] lg:overflow-y-auto lg:pr-1",
+                      "hidden min-w-0 space-y-4 lg:-ml-1 lg:block lg:max-h-[68vh] lg:overflow-y-auto lg:px-1",
                       fileViewerSide === "right" && "lg:order-2",
                     )}
                     aria-label={t("applicationFilesLabel")}
@@ -922,7 +922,7 @@ export function ReviewModal({
 
                   <section
                     className={cn(
-                      "min-w-0 space-y-4 lg:max-h-[68vh] lg:overflow-y-auto lg:pr-1",
+                      "min-w-0 space-y-4 lg:-ml-1 lg:max-h-[68vh] lg:overflow-y-auto lg:px-1",
                       fileViewerSide === "left" && "lg:order-2",
                     )}
                   >

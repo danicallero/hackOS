@@ -314,8 +314,10 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
           <div className="col-span-full border-t my-2" />
-          {accreditation.canAccredit && accreditationProperties(card, t)}
-          <div className="col-span-full border-t my-2" />
+          {accreditation.canAccredit && [
+            ...accreditationProperties(card, t),
+            <div key="divider" className="col-span-full border-t my-2" />,
+          ]}
           <MultiSelectProperty
             label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}
@@ -330,6 +332,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             label={t("dietaryNotesLabel")}
             value={user.foodIntoleranceNotes}
             maxLength={2000}
+            multiline
             disabled={!canWrite}
             onSave={(foodIntoleranceNotes) => patch({ foodIntoleranceNotes })}
           />

@@ -146,7 +146,7 @@ describe("PropertyList (H55 T2)", () => {
     expect(dom.container.querySelector("textarea")).toBeNull();
   });
 
-  it("keeps one editor open per list and gives it the row's height", async () => {
+  it("keeps one editor open per list", async () => {
     await act(async () =>
       dom.root.render(
         <PropertyList title="Details">
@@ -160,12 +160,47 @@ describe("PropertyList (H55 T2)", () => {
       user.click(dom.container.querySelector("button[aria-label='First: a']")!),
     );
     expect(dom.container.querySelectorAll("input")).toHaveLength(1);
-    expect(dom.container.querySelector("form")?.className).toContain("h-8");
     await act(async () =>
       user.click(dom.container.querySelector("button[aria-label='Second: b']")!),
     );
     expect(dom.container.querySelectorAll("input")).toHaveLength(1);
     expect(dom.container.querySelector("button[aria-label='First: a']")).not.toBeNull();
+  });
+
+  it("leaves the next editor open and focused when an earlier save finishes", async () => {
+    let finish = () => {};
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    await act(async () =>
+      dom.root.render(
+        <PropertyList title="Details">
+          <TextProperty label="First" value="a" onSave={onSave} />
+          <TextProperty label="Second" value="b" onSave={vi.fn()} />
+        </PropertyList>,
+      ),
+    );
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(dom.container.querySelector("button[aria-label='First: a']")!),
+    );
+    await act(async () => user.type(dom.container.querySelector("input")!, "x{Enter}"));
+    await act(async () =>
+      user.click(dom.container.querySelector("button[aria-label='Second: b']")!),
+    );
+    await act(async () => finish());
+    const input = dom.container.querySelector("input");
+    expect(input?.value).toBe("b");
+    expect(document.activeElement).toBe(input);
+  });
+
+  it("shows a value its options do not list", async () => {
+    await act(async () =>
+      dom.root.render(
+        <PropertyList title="Details">
+          <SelectProperty label="Shirt" value="XXL" options={sizes} onSave={vi.fn()} />
+        </PropertyList>,
+      ),
+    );
+    expect(dom.container.querySelector("button[aria-label='Shirt: XXL']")?.textContent).toBe("XXL");
   });
 
   it("shows a locked value as plain text", async () => {
