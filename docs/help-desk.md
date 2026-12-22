@@ -74,7 +74,8 @@ day's plus button to add with the dialog. The time before hacking starts is
 hatched and cannot be marked. A stretch drawn over existing ones absorbs them (a
 19:00–21:00 over 08:00–20:00 leaves 08:00–21:00) as long as the result stays within
 24 hours. The Add availability button and the keyboard-activated stretches are the
-keyboard route. A helper's page shows the same lines read-only.
+keyboard route. On touch, a swipe scrolls and a short hold picks up a stretch or an empty
+spot; the calendar of the schedule shares this (`usePickUp`). A helper's page shows the same lines read-only.
 
 ## Category catalog
 

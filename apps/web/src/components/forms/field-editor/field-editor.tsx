@@ -4,12 +4,7 @@
 
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { useId, useRef } from "react";
-import {
-  BuilderEditorHeader,
-  BuilderRow,
-  BuilderRowMenu,
-  toggleInPlace,
-} from "@/components/common/builder-row";
+import { BuilderRow, BuilderRowMenu, toggleInPlace } from "@/components/common/builder-row";
 import { FieldError } from "@/components/common/form-rows";
 import { LibraryManager } from "@/components/common/library-manager";
 import {
@@ -165,14 +160,14 @@ export function FieldEditor({
 
   if (!active) {
     return (
-      <div ref={cardRef} data-field-id={fieldId}>
+      <div ref={cardRef} data-builder-item="" data-field-id={fieldId}>
         <BuilderRow
           icon={icon}
           title={title}
           meta={fieldMeta(field, projectMode, t)}
           dragHandle={dragHandle}
           menu={menu}
-          onOpen={() => toggleInPlace(cardRef, onActivate)}
+          onToggle={() => toggleInPlace(cardRef.current, onActivate)}
         />
       </div>
     );
@@ -201,15 +196,18 @@ export function FieldEditor({
   return (
     <div
       ref={cardRef}
+      data-builder-item=""
       data-field-id={fieldId}
       className="bg-background @container scroll-mt-20 rounded-surface"
     >
-      <BuilderEditorHeader
+      <BuilderRow
+        open
         icon={icon}
         title={fieldKindLabel(field.kind, t)}
+        meta=""
         dragHandle={dragHandle}
         menu={menu}
-        onClose={() => toggleInPlace(cardRef, onDeactivate)}
+        onToggle={() => toggleInPlace(cardRef.current, onDeactivate)}
       />
       <div className="space-y-4 px-4 pb-4">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 @2xl:grid-cols-[minmax(0,1fr)_12rem_auto]">

@@ -7,6 +7,7 @@ import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { TimeGridRows, timeAxis } from "@/components/common/time-grid";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { usePickUp } from "@/hooks/use-pick-up";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
 import { dragged, minuteAt, piecesOf, SNAP_MINUTES, type Span } from "@/lib/timeline-geometry";
@@ -16,6 +17,7 @@ import { DAY_MINUTES, daysFrom, eventDay, minuteOfDay, nextDayOf } from "./sched
 import { useDayLabel, useIntervalLabel } from "./schedule-view";
 
 const EDGE_PX = 8;
+const TOUCH_EDGE_PX = 16;
 const FULL_DAY = timeAxis([{ from: 0, to: DAY_MINUTES }], 60, "horizontal");
 
 type DragMode = "create" | "move" | "start" | "end";
@@ -69,6 +71,7 @@ export function AvailabilityTimeline({
   const interactive = !readOnly && !disabled;
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const pickUp = usePickUp(drag !== null, () => setDrag(null));
   const nowIso = new Date().toISOString();
 
   const wall = (iso: string) => instantToWallClock(iso, zone);
@@ -136,9 +139,17 @@ export function AvailabilityTimeline({
   }
 
   function begin(event: React.PointerEvent, mode: DragMode, interval?: AvailabilityInterval) {
-    const { abs } = locate(event);
-    event.currentTarget.closest("fieldset")?.setPointerCapture?.(event.pointerId);
-    setDrag({ mode, interval, anchor: abs, at: abs });
+    const { abs, row } = locate(event);
+    const surface = event.currentTarget.closest("fieldset");
+    const { pointerId } = event;
+    pickUp.press(
+      event,
+      () => {
+        surface?.setPointerCapture?.(pointerId);
+        setDrag({ mode, interval, anchor: abs, at: abs });
+      },
+      () => (interval ? onEdit?.(interval) : onAddDay?.(rowDays[row])),
+    );
   }
 
   /** H62: 24 actual hours, DST included. */
@@ -167,6 +178,7 @@ export function AvailabilityTimeline({
   }
 
   function finish(event: React.PointerEvent) {
+    if (pickUp.release()) return;
     if (!drag) return;
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
     const done = drag;
@@ -209,6 +221,7 @@ export function AvailabilityTimeline({
   return (
     <TooltipProvider delayDuration={150}>
       <fieldset
+        ref={pickUp.surface}
         aria-label={label ?? t("helpDeskPlanTitle")}
         className={cn(
           "divide-y divide-border/60 border-y border-border/60 m-0 min-w-0 select-none p-0 [&>[data-time-grid]]:border-0",
@@ -224,10 +237,14 @@ export function AvailabilityTimeline({
           }
         }}
         onPointerMove={(event) => {
+          pickUp.move(event);
           if (drag) setDrag({ ...drag, at: locate(event).abs });
         }}
         onPointerUp={finish}
-        onPointerCancel={() => setDrag(null)}
+        onPointerCancel={() => {
+          pickUp.drop();
+          setDrag(null);
+        }}
       >
         <TimeGridRows
           resources={rowDays.map((day) => ({
@@ -256,7 +273,7 @@ export function AvailabilityTimeline({
               tracks.current[row] = node;
             },
             "data-track": "",
-            className: cn("touch-pan-y", interactive && "cursor-crosshair"),
+            className: cn(interactive && "cursor-crosshair"),
           })}
           renderResource={({ key: day }, row) => {
             const hatched = Math.min(DAY_MINUTES, Math.max(0, lo - row * DAY_MINUTES));
@@ -311,7 +328,7 @@ export function AvailabilityTimeline({
                           })}
                           className={cn(
                             shared,
-                            "hover:bg-chart-1/80 focus-visible:ring-ring cursor-grab touch-none outline-none focus-visible:ring-2",
+                            "hover:bg-chart-1/80 focus-visible:ring-ring cursor-grab touch-manipulation outline-none [-webkit-touch-callout:none] focus-visible:ring-2",
                             live && "cursor-grabbing",
                           )}
                           style={style}
@@ -320,11 +337,12 @@ export function AvailabilityTimeline({
                             event.stopPropagation();
                             const box = event.currentTarget.getBoundingClientRect();
                             const x = event.clientX - box.left;
-                            const wide = box.width >= EDGE_PX * 3.5;
+                            const edge = event.pointerType === "touch" ? TOUCH_EDGE_PX : EDGE_PX;
+                            const wide = box.width >= edge * 3.5;
                             const mode: DragMode =
-                              wide && !piece.fromPrev && x <= EDGE_PX
+                              wide && !piece.fromPrev && x <= edge
                                 ? "start"
-                                : wide && !piece.toNext && x >= box.width - EDGE_PX
+                                : wide && !piece.toNext && x >= box.width - edge
                                   ? "end"
                                   : "move";
                             begin(event, mode, iv);

@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import type { CalendarPiece, EditMode } from "./calendar-model";
 
 const EDGE_PX = 8;
+/** A finger is less precise than a pointer. */
+const TOUCH_EDGE_PX = 16;
 
 export function CalendarItem({
   piece,
@@ -77,14 +79,18 @@ export function CalendarItem({
       data-item-id={item.id}
       className={cn(
         className,
-        "cursor-grab touch-none focus-visible:outline-2 focus-visible:outline-ring",
+        "group/block cursor-grab touch-manipulation select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-ring",
+        dragging && "border-dashed opacity-40",
       )}
-      style={{ ...style, opacity: dragging ? 0.3 : 1 }}
+      style={style}
       onPointerDown={(event) => {
         event.stopPropagation();
         const box = event.currentTarget.getBoundingClientRect();
         const y = event.clientY - box.top;
-        const edge = Math.min(EDGE_PX, box.height / 3);
+        const edge = Math.min(
+          event.pointerType === "touch" ? TOUCH_EDGE_PX : EDGE_PX,
+          box.height / 3,
+        );
         onDragStart(
           event,
           y <= edge && startsHere ? "start" : y >= box.height - edge && endsHere ? "end" : "move",
@@ -106,6 +112,22 @@ export function CalendarItem({
       title={label}
     >
       {body}
+      {startsHere && <EdgeGrip className="top-0" />}
+      {endsHere && <EdgeGrip className="bottom-0" />}
     </PlainButton>
+  );
+}
+
+function EdgeGrip({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "absolute inset-x-0 flex h-2 max-h-1/3 cursor-ns-resize items-center justify-center opacity-0 group-hover/block:opacity-50 group-focus-visible/block:opacity-50 pointer-coarse:opacity-50",
+        className,
+      )}
+    >
+      <span className="h-0.5 w-6 rounded-full bg-current" />
+    </span>
   );
 }
