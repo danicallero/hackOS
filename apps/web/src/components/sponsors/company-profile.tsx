@@ -11,6 +11,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { IconButton } from "@/components/common/icon-button";
 import { LoadFailure } from "@/components/common/load-failure";
+import { BackRow } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
@@ -75,7 +76,7 @@ export function CompanyProfile({ id }: { id: number }) {
   if (!data || ownCompany) {
     return (
       <PageLayout width="reading">
-        <div className="max-md:pl-(--shell-trigger-room)">{back}</div>
+        <BackRow>{back}</BackRow>
         {error ? (
           <LoadFailure title={t("couldNotLoadCompany")} error={error} onRetry={reload} />
         ) : (

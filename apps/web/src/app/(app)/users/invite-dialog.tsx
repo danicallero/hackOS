@@ -53,22 +53,14 @@ function OptionLoadError({
 export function InviteUserDialog({
   onChanged,
   sponsorOnly = false,
-  open: openedElsewhere,
-  onOpenChange,
 }: {
   onChanged?: (method: Method) => void;
   /** Sponsor managers without invites:manage create sponsor links only (#929). */
   sponsorOnly?: boolean;
-  /** Set when another control opens the panel, which then renders no button of its own. */
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useLocale();
   const copy = useCopyToClipboard();
-  const [ownOpen, setOwnOpen] = useState(false);
-  const controlled = openedElsewhere !== undefined;
-  const open = controlled ? openedElsewhere : ownOpen;
-  const setOpen = (next: boolean) => (controlled ? onOpenChange?.(next) : setOwnOpen(next));
+  const [open, setOpen] = useState(false);
   const initialMethod: Method = sponsorOnly ? "link" : "email";
   const [method, setMethod] = useState<Method>(initialMethod);
   const [email, setEmail] = useState("");
@@ -235,12 +227,10 @@ export function InviteUserDialog({
         if (!next) reset();
       }}
       trigger={
-        controlled ? undefined : (
-          <Button className="max-sm:w-(--control-height-default) max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0">
-            <UserPlusIcon className="size-4" aria-hidden="true" />
-            <span className="max-sm:sr-only">{t("inviteUser")}</span>
-          </Button>
-        )
+        <Button className="max-sm:w-(--control-height-default) max-sm:px-0 max-sm:has-[>svg:first-child]:pl-0">
+          <UserPlusIcon className="size-4" aria-hidden="true" />
+          <span className="max-sm:sr-only">{t("inviteUser")}</span>
+        </Button>
       }
       className="w-[min(40rem,calc(100vw-1rem))] sm:w-[min(40rem,calc(100vw-2rem))]"
       icon={method === "email" ? EnvelopeSimpleIcon : LinkIcon}

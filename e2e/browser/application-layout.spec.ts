@@ -127,8 +127,13 @@ test("mobile responses use readable rows and one export menu opens a persistent 
       titleBounds!.y + titleBounds!.height / 2 - sidebarBounds!.y - sidebarBounds!.height / 2,
     ),
   ).toBeLessThan(3);
-  expect(arrowBounds!.y).toBeGreaterThan(sidebarBounds!.y + sidebarBounds!.height);
-  expect(Math.abs(arrowBounds!.x - sidebarBounds!.x)).toBeLessThan(2);
+  // docs/ui-standard.md §1: the way back starts the title row, after the sidebar control.
+  expect(arrowBounds!.x - (sidebarBounds!.x + sidebarBounds!.width)).toBeGreaterThanOrEqual(8);
+  expect(
+    Math.abs(
+      arrowBounds!.y + arrowBounds!.height / 2 - sidebarBounds!.y - sidebarBounds!.height / 2,
+    ),
+  ).toBeLessThan(3);
 
   const row = page.getByRole("button", { name: "Sofía Martínez sofia@example.test", exact: true });
   await expect(row).toBeVisible();
@@ -158,9 +163,9 @@ test("mobile responses use readable rows and one export menu opens a persistent 
   expect(
     Math.abs(exportIcon!.x + exportIcon!.width / 2 - exportControl!.x - exportControl!.width / 2),
   ).toBeLessThan(1);
-  expect(
-    Math.abs(filter!.x + filter!.width - exportControl!.x - exportControl!.width),
-  ).toBeLessThan(2);
+  // docs/ui-standard.md §2: Export follows Filter on the toolbar row.
+  expect(Math.abs(filter!.y - exportControl!.y)).toBeLessThan(2);
+  expect(exportControl!.x - filter!.x - filter!.width).toBeLessThan(12);
   expect(filter!.x - search!.x - search!.width).toBeLessThan(12);
   await page.screenshot({
     path: `artifacts/surfaces/application-mobile-${info.project.name}.png`,
