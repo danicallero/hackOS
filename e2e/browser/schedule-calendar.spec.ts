@@ -282,7 +282,9 @@ test.describe("touch", () => {
     const legend = page.getByRole("list").filter({ hasText: "Ceremony" });
     expect((await legend.boundingBox())!.height).toBeLessThan(28);
     expect(await legend.evaluate((list) => list.scrollWidth > list.clientWidth)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
     await page.screenshot({ path: "artifacts/schedule-calendar-mobile.png" });
     await page.getByLabel("Add day").fill("2026-10-15");
     await expect(page.locator("[data-calendar-track]")).toHaveCount(2);
@@ -306,24 +308,18 @@ test.describe("touch", () => {
       for (let step = 1; step <= 10; step += 1)
         await send("touchMove", from + ((to - from) * step) / 10);
     };
-    await send("touchStart", box.y + 60);
-    await slide(box.y + 60, box.y - 40);
+    await grid.evaluate((element) =>
+      element.addEventListener("scrollend", () => element.setAttribute("data-settled", ""), {
+        once: true,
+      }),
+    );
+    // Waiting for the touch to be answered can take a busy machine as long as a hold.
+    await Promise.all([send("touchStart", box.y + 60), slide(box.y + 60, box.y - 40)]);
     await send("touchEnd");
     await expect.poll(() => grid.evaluate((element) => element.scrollTop)).toBeGreaterThan(40);
     expect(updates).toHaveLength(0);
-    // A touch during the momentum only stops it.
-    await grid.evaluate(
-      (element) =>
-        new Promise<void>((resolve) => {
-          let last = -1;
-          const settle = () => {
-            if (element.scrollTop === last) return resolve();
-            last = element.scrollTop;
-            setTimeout(settle, 150);
-          };
-          settle();
-        }),
-    );
+    // At the end of the calendar the position holds while the momentum still runs.
+    await expect(grid).toHaveAttribute("data-settled", "");
 
     await grid.evaluate((element) => element.scrollTo(0, 0));
     box = (await first.boundingBox())!;

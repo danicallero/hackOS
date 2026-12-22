@@ -228,10 +228,11 @@ test("an open judging criterion closes and moves with the mouse, even scrolled p
   await expect
     .poll(async () => Math.abs(centre(await preview.boundingBox()).y - start.y - 10))
     .toBeLessThan(4);
-  const target = centre(
-    await page.getByRole("button", { name: "Edit: Impact", exact: true }).boundingBox(),
-  );
-  await page.mouse.move(start.x, target.y, { steps: 10 });
+  // Impact is already sliding out of the first place, so that place is measured from Track.
+  const track = (await page
+    .getByRole("button", { name: "Edit: Track", exact: true })
+    .boundingBox())!;
+  await page.mouse.move(start.x, centre(track).y - 2 * track.height, { steps: 10 });
   await page.mouse.up();
   await expect(page.getByRole("button", { name: /^Edit: / })).toHaveText([
     /Design/,
