@@ -34,7 +34,8 @@ Screens are read-only, unattended and viewed from across a room.
   its compact variant instead of rebuilding brand, event name, and clock. When
   brand, title, countdown and clock do not fit one row, the countdown moves to a
   second one; a long countdown
-  label scrolls. Nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`).
+  label scrolls. Nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`). A cream
+  line closes the bar, so an ink block right below never melts into it.
 - **Announcements are content, not a TV mode.** An active announcement may
   temporarily replace the base view at full screen or take a band under the top
   bar, in the same place and size in every mode. Embedded announcements never cover schedule, room, sponsor, or

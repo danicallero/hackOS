@@ -99,7 +99,8 @@ export function TvHeader({
   const announcement = useContext(TvAnnouncement);
   return (
     <>
-      <header className="flex shrink-0 flex-wrap items-stretch border-b-[0.14em] border-(--brand-ink) bg-(--brand-ink)">
+      {/* A cream line, or the bar would melt into a view that starts with an ink block. */}
+      <header className="flex shrink-0 flex-wrap items-stretch border-b-[0.14em] border-(--brand-cream) bg-(--brand-ink)">
         {/* The same height in every mode; only a label wrapped for reduced motion grows it. */}
         <div
           className={cn(

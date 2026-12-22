@@ -1,6 +1,5 @@
 "use client";
 
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { useMemo } from "react";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
@@ -121,7 +120,7 @@ export function ScheduleView({
     <TvScreen announcement={announcement}>
       {({ portrait }) => (
         <>
-          <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name}>
+          <TvHeader eventName={event.name}>
             <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
           </TvHeader>
           {focus.length === 0 ? (
@@ -142,12 +141,7 @@ export function ScheduleView({
                       : "w-[44%] shrink-0 border-r-[0.14em]",
                 )}
               >
-                <p
-                  className={cn(
-                    TV_TONE.ink,
-                    "font-display shrink-0 px-[1.15em] py-[0.35em] text-[1.75em] font-bold",
-                  )}
-                >
+                <p className="shrink-0 px-[1.25em] pt-[0.7em] text-[1.6em] leading-none font-bold tracking-[0.12em] uppercase">
                   {t(running ? "happeningNow" : "nextShort")}
                 </p>
                 <ul className="flex min-h-0 flex-1 flex-col">
