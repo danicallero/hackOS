@@ -105,6 +105,9 @@ export const EMILIA_ART = {
   trophy: [TROPHY],
 };
 
+/** The `lost` drawing where the mascot holds a map. */
+export const LOST_MAP_VARIANT = 1;
+
 export type MascotArtKind = keyof typeof EMILIA_ART;
 
 /** What a deployment without its own mascot draws for a missing page or record. */
