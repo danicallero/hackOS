@@ -51,8 +51,8 @@ screen cannot grant judging access.
 | Mode | Shows |
 | --- | --- |
 | `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (one-colour logos on ink, see § Sponsor logos) and the Wi-Fi name, password and QR |
-| `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and who must be at the door; the top bar carries no mode title here. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
-| `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
+| `rooms` | Tells teams when to come up (H41). One block per queue. The teams that must be at each door lead, all of them named (up to four); then the one team called next, at the bottom of its queue. Who is presenting is small beside the room name, because that team is already inside. Up to 15 rooms per page, 10 in portrait or while a notice is on, paged every 15 s without splitting a shared queue |
+| `schedule` | What is on now in one block, with how far along it is (up to three at once; with nothing running, what starts next), and the rest of the programme in the other (`agendaAt()`). Finished activities leave the screen; only another day is named |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
 | `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
 | `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens), hour by hour (busiest hour, or busiest slot with its time range when a slot is not one hour, in the event timezone; projects active in the current slot, none outside the window; merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
@@ -294,16 +294,17 @@ Nobody can scroll, zoom, or squint at a TV, and the same page has to work on a
   size themselves in **`em`** (`text-[2em]`, `p-[1.5em]`), never in Tailwind's
   rem steps, which would stay pinned to the browser root and ignore the screen.
   It also reports `portrait` so views can stack instead of squeezing.
-- **The rooms grid** pages instead of shrinking (15 rooms per page).
-  `roomColumns()` picks the column count from the rooms on the page and never
-  goes below the largest shared queue, up to five. Rows are equal in height, so
-  blocks level across columns, and long titles use `MarqueeText`.
+- **The rooms grid** pages instead of shrinking. `roomColumns()` picks the most
+  columns the page may use and never goes below the largest shared queue, up to
+  five; `balancedRows()` splits the queues into the fewest, most even rows, and
+  each row fills the width. One font size, from container units, serves the
+  whole page, so blocks level side by side.
 
 Scaling is off the **short side** (`min(width, height) / 1080`): a portrait
 totem then matches a 1080p panel instead of rendering at 0.56x, which is what
 `min(w/1920, h/1080)` would give it.
 
-Text that overflows, titles included, uses `MarqueeText` (`marquee-text.tsx`) —
+Text that overflows uses `MarqueeText`, titles included; only the large current activity on `schedule` wraps to two lines (`marquee-text.tsx`) —
 on a kiosk nobody can reveal the rest. Overflowing text rests flush left, then
 takes one eased lap leftward (2.5 em/s, 75% of each cycle) and lands back on the
 same pose; fades at the edges replace hard clipping. Each text keeps its own
@@ -404,7 +405,7 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
 
 All TV sizing is in `em` (1em = 16px at 1080p). Surfaces are flat brand
 blocks (ink, red, blue, cream, yellow) separated by one hairline or an ink gap;
-yellow marks "now" (countdown, current agenda item, who is at the door), red is
+yellow marks the countdown (the door block on `rooms` stays cream on purpose), red is
 the single live accent. The clock is always 24 h. Arvo has no tabular figures,
 so changing numbers use `FixedDigits` (fixed-width cells). Motion tokens
 `--tv-motion-update/move/scene/attention` and `--tv-ease-in-out` in

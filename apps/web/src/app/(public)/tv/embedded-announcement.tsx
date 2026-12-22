@@ -1,6 +1,6 @@
 "use client";
 
-import { MegaphoneIcon } from "@phosphor-icons/react";
+import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import type { PublicAnnouncement } from "@/components/public/public-types";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";

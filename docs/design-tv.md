@@ -14,7 +14,7 @@ behavior: [`tv-screens.md`](./tv-screens.md).
 Screens are read-only, unattended and viewed from across a room.
 
 - **Brand blocks.** Flat blocks in the HackUDC palette, one boundary drawn once.
-  Yellow means "now" (countdown, current agenda item, who is at the door), red is
+  Yellow marks the countdown (never who is at the door), red is
   the single live accent, blue names a queue, cream carries the section name.
   No rounding, no shadows (the TV mark and charts excepted).
 - **Fixed digits.** Arvo has no tabular figures: numbers that change use
@@ -28,12 +28,14 @@ Screens are read-only, unattended and viewed from across a room.
   `useTvScale()`; a `text-3xl` inside it stays pinned to the browser root and
   ignores the screen entirely. Use `text-[1.75em]`, `p-[2em]`, `gap-[1em]`.
 - **Nothing may require hover, focus, click, or scroll to be read.** Overflowing
-  text, titles included, uses `MarqueeText`, never a tooltip.
+  text, titles included, uses `MarqueeText`, never a tooltip. A title with a
+  block to itself wraps to two lines instead.
 - **One shared top bar.** Every TV mode uses `TvHeader`; dense room grids use
   its compact variant instead of rebuilding brand, event name, and clock. When
   brand, title, countdown and clock do not fit one row, the countdown moves to a
   second one; a long countdown
-  label scrolls. Nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`).
+  label scrolls. Nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`). A cream
+  line closes the bar, so an ink block right below never melts into it.
 - **Announcements are content, not a TV mode.** An active announcement may
   temporarily replace the base view at full screen or take a band under the top
   bar, in the same place and size in every mode. Embedded announcements never cover schedule, room, sponsor, or

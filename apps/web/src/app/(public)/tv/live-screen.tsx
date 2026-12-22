@@ -31,11 +31,10 @@ import {
   seriesOf,
   TV_TONE,
   TvBlock,
-  TvLabel,
   useTvGithub,
   useTvPulse,
 } from "./tv-blocks";
-import { TvHeader, TvHeaderCountdown, TvScreen } from "./tv-screen";
+import { TvHeader, TvHeaderCountdown, TvScreen, useStackedHeader } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
 
@@ -48,20 +47,14 @@ export function ScheduleBlock({
   visible,
   timezone,
   grow,
-  large = false,
   fill = false,
-  showHeading = true,
 }: {
   schedule: PublicScheduleItem[];
   visible: number;
   timezone: string;
   grow: boolean;
-  /** Read from further away than the live column. */
-  large?: boolean;
   /** Adds rows past `visible` while there is room for them. */
   fill?: boolean;
-  /** The top bar already names a dedicated schedule screen. */
-  showHeading?: boolean;
 }) {
   const { language, t } = useLocale();
   const now = useNow(SCHEDULE_TICK_MS);
@@ -108,7 +101,6 @@ export function ScheduleBlock({
 
   return (
     <section className={cn("flex min-h-0 flex-col gap-[0.75em]", grow && "flex-1")}>
-      {showHeading && <TvLabel className="shrink-0">{t("schedule")}</TvLabel>}
       {ordered.length === 0 ? (
         <p className="text-[1.5em] opacity-70">{t("scheduleEmptyDesc")}</p>
       ) : (
@@ -127,9 +119,10 @@ export function ScheduleBlock({
               style={{ transform: `translateY(-${startIndex * rowHeight}px)` }}
             >
               {ordered.map((item, index) => {
-                const done = firstUpcomingIndex === -1 || index < firstUpcomingIndex;
-                const isNext = index === firstUpcomingIndex;
                 const startsAt = new Date(item.startsAt);
+                const done = Date.parse(item.endsAt) <= now;
+                // Several activities can run at once.
+                const marked = !done && (index === firstUpcomingIndex || startsAt.getTime() <= now);
                 const day = dayFormat.format(startsAt);
                 return (
                   <li
@@ -137,47 +130,27 @@ export function ScheduleBlock({
                     style={{ height: rowHeight || `${SCHEDULE_ROW_MIN_EM}em` }}
                     className={cn(
                       "border-(--brand-ink)/15 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-[0.9em] border-b pr-[0.4em] pl-[0.9em] transition-opacity duration-(--motion-base)",
-                      isNext && "shadow-[inset_0.4em_0_0_var(--brand-red)]",
+                      marked && "shadow-[inset_0.4em_0_0_var(--brand-red)]",
                       done && "opacity-30",
                     )}
                   >
                     <time
                       dateTime={item.startsAt}
-                      className={cn(
-                        "flex flex-col items-start leading-none whitespace-nowrap tabular-nums",
-                        large ? "w-[7.4em]" : "w-[4.6em]",
-                      )}
+                      className="flex flex-col items-start leading-none whitespace-nowrap tabular-nums w-[4.6em]"
                     >
-                      <span
-                        className={cn(
-                          "font-display font-bold",
-                          large ? "text-[2.4em]" : "text-[1.5em]",
-                        )}
-                      >
+                      <span className="font-display font-bold text-[1.5em]">
                         {timeFormat.format(startsAt)}
                       </span>
-                      <span
-                        className={cn(
-                          "mt-[0.3em] tracking-[0.08em] uppercase opacity-70",
-                          large ? "text-[1.1em]" : "text-[0.8em]",
-                        )}
-                      >
+                      <span className="mt-[0.3em] tracking-[0.08em] uppercase opacity-70 text-[0.8em]">
                         {day}
                       </span>
                     </time>
                     <div className="flex min-w-0 flex-col">
-                      <span
-                        className={cn(
-                          "font-display min-w-0 leading-[1.15] font-bold",
-                          large ? "text-[2.4em]" : "text-[1.4em]",
-                        )}
-                      >
+                      <span className="font-display min-w-0 leading-[1.15] font-bold text-[1.4em]">
                         <MarqueeText text={item.title} />
                       </span>
                       {item.location && (
-                        <span
-                          className={cn("opacity-70", large ? "text-[1.4em]" : "text-[0.95em]")}
-                        >
+                        <span className="opacity-70 text-[0.95em]">
                           <MarqueeText text={item.location} />
                         </span>
                       )}
@@ -201,21 +174,24 @@ function hackingProgress(event: PublicEvent | null, now: number): number | null 
   return Math.min(1, Math.max(0, (now - start) / (end - start)));
 }
 
+/** Twice as many on a row of their own, so the dots keep the same rhythm across the width. */
 const SEGMENTS = 24;
+const STACKED_SEGMENTS = SEGMENTS * 2;
 
 const SEGMENT_SIZE = "0.8em";
 
 /** The red marker keeps moving so the wall shows time passing between jumps. */
 function SegmentBar({ progress, label }: { progress: number; label: string }) {
-  const current = Math.min(SEGMENTS - 1, Math.floor(progress * SEGMENTS));
+  const segments = useStackedHeader() ? STACKED_SEGMENTS : SEGMENTS;
+  const current = Math.min(segments - 1, Math.floor(progress * segments));
   return (
     <div
       role="progressbar"
       aria-label={label}
       aria-valuenow={Math.round(progress * 100)}
-      className="relative flex shrink-0 justify-between px-[2em] pt-[0.75em] pb-[0.7em]"
+      className="relative flex shrink-0 justify-between px-[2em] pt-[0.35em] pb-[0.5em]"
     >
-      {Array.from({ length: SEGMENTS }, (_, index) => (
+      {Array.from({ length: segments }, (_, index) => (
         <span
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed positional segments.
           key={index}
@@ -227,9 +203,9 @@ function SegmentBar({ progress, label }: { progress: number; label: string }) {
         />
       ))}
       <span
-        className="pointer-events-none absolute bottom-[0.7em] block size-[0.8em] transition-[left] duration-(--tv-motion-move) ease-(--tv-ease-in-out)"
+        className="pointer-events-none absolute bottom-[0.5em] block size-[0.8em] transition-[left] duration-(--tv-motion-move) ease-(--tv-ease-in-out)"
         style={{
-          left: `calc(2em + (100% - 4em - ${SEGMENT_SIZE}) * ${current / (SEGMENTS - 1)})`,
+          left: `calc(2em + (100% - 4em - ${SEGMENT_SIZE}) * ${current / (segments - 1)})`,
         }}
       >
         <span
@@ -249,6 +225,7 @@ export function CountdownHeader({
   event: PublicEvent | null;
 }) {
   const { t } = useLocale();
+  const stacked = useStackedHeader();
   const phase = useEventPhase(event);
   const resolved = resolveTimer(config, event);
   const now = useNow(30_000);
@@ -262,10 +239,13 @@ export function CountdownHeader({
     (resolved.kind === "fixed" || phase.kind === "none" || phase.kind === "hacking-remaining"
       ? t("timeRemaining")
       : phase.label);
-  const digits = "block shrink-0 font-display text-[3em] leading-[1.1] font-bold";
+  const digits = cn(
+    "block shrink-0 font-display leading-none font-bold",
+    stacked ? "text-[5.4em]" : "text-[4em]",
+  );
   return (
     <TvHeaderCountdown>
-      <div className="flex flex-1 items-end justify-between gap-[1.5em] px-[2em] pt-[0.6em] pb-0">
+      <div className="flex flex-1 items-center justify-between gap-[1.5em] px-[2em] pt-[0.25em]">
         <p className="font-display min-w-0 flex-1 text-[1.5em] font-bold">
           <MarqueeText text={label} />
         </p>
@@ -416,14 +396,7 @@ export function ScheduleColumn({
         <h2 className="font-display text-[1.75em] font-bold">{t("schedule")}</h2>
       </TvBlock>
       <TvBlock tone="cream" className="flex min-h-0 flex-[1.3] flex-col px-[1.5em] py-[0.5em]">
-        <ScheduleBlock
-          schedule={schedule}
-          visible={visible}
-          timezone={timezone}
-          grow
-          fill={fill}
-          showHeading={false}
-        />
+        <ScheduleBlock schedule={schedule} visible={visible} timezone={timezone} grow fill={fill} />
       </TvBlock>
     </>
   );

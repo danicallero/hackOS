@@ -99,7 +99,8 @@ export function TvHeader({
   const announcement = useContext(TvAnnouncement);
   return (
     <>
-      <header className="flex shrink-0 flex-wrap items-stretch border-b-[0.14em] border-(--brand-ink) bg-(--brand-ink)">
+      {/* A cream line, or the bar would melt into a view that starts with an ink block. */}
+      <header className="flex shrink-0 flex-wrap items-stretch border-b-[0.14em] border-(--brand-cream) bg-(--brand-ink)">
         {/* The same height in every mode; only a label wrapped for reduced motion grows it. */}
         <div
           className={cn(
@@ -140,16 +141,19 @@ export function TvHeader({
   );
 }
 
+/** Whether the countdown has a row of its own. */
+export const useStackedHeader = () => useContext(TvStackedHeader);
+
 /** Takes its own row when the screen is too narrow for one. */
 export function TvHeaderCountdown({ children }: { children: React.ReactNode }) {
-  const stacked = useContext(TvStackedHeader);
+  const stacked = useStackedHeader();
   return (
     <div
       className={cn(
         TV_TONE.yellow,
         "flex shrink-0 flex-col border-(--brand-ink)",
         stacked
-          ? "order-last min-h-[6em] w-full border-t-[0.14em]"
+          ? "order-last min-h-[7.6em] w-full border-t-[0.14em]"
           : "min-h-[6em] max-w-[44em] min-w-[34em] border-l-[0.14em]",
       )}
     >

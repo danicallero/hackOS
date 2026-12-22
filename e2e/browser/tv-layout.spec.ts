@@ -7,7 +7,12 @@ const HOUR = 3_600_000;
 const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
 const MODES = ["live", "rooms", "schedule", "sponsors", "wifi", "github", "connections"] as const;
 
-async function openWall(page: Page, mode: (typeof MODES)[number], announcement = false) {
+async function openWall(
+  page: Page,
+  mode: (typeof MODES)[number],
+  announcement = false,
+  data: Record<string, unknown> = {},
+) {
   const responses: Record<string, unknown> = {
     "/api/tv/mode": {
       mode,
@@ -78,7 +83,7 @@ async function openWall(page: Page, mode: (typeof MODES)[number], announcement =
     if (path.endsWith("/stream")) return;
     if (path === "/api/me")
       return route.fulfill({ status: 401, json: { error: { code: "unauthenticated" } } });
-    return route.fulfill({ json: responses[path] ?? { items: [] } });
+    return route.fulfill({ json: data[path] ?? responses[path] ?? { items: [] } });
   });
   await page.goto("/tv");
   await expect(page.locator("header time").first()).toBeVisible();
@@ -179,3 +184,103 @@ test("a notice reads from across the room in every mode", async ({ page }) => {
     expect(share, mode).toBeLessThan(0.2);
   }
 });
+
+const team = (id: number) => ({ id, repo_name: `Team ${id}`, position: id, status: "waiting" });
+/** One queue shared by the first five rooms, then a queue per room. */
+const roomsWall = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    room: { id: index + 1, name: `Room ${index + 1}` },
+    state: { is_paused: false },
+    challenge: {
+      id: Math.max(0, index - 4),
+      title: `Challenge ${Math.max(0, index - 4)}`,
+      enterprise_name: "Acme",
+      queue_group_id: Math.max(0, index - 4),
+    },
+    active: team(100 + index),
+    called: [team(200 + index), team(300 + index)],
+    next: [team(400 + index), team(500 + index), team(600 + index), team(700 + index)],
+    crossRoomSkips: [],
+  }));
+
+for (const [name, width, height] of [
+  ["landscape", 1920, 1080],
+  ["portrait", 1080, 1920],
+] as const)
+  test(`who waits at each door and who is next are never cut, ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const announcement of [false, true])
+      for (const count of [1, 3, 6, 9, 15]) {
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+        await openWall(page, "rooms", announcement, { "/api/tv/rooms": roomsWall(count) });
+        const problems = () =>
+          page.evaluate(() => {
+            const found: string[] = [];
+            if (!document.querySelector("article h3")) found.push("no rooms");
+            const size = (element: Element) =>
+              Number.parseFloat(getComputedStyle(element).fontSize);
+            for (const cell of document.querySelectorAll("article h3")) {
+              const door = cell.parentElement?.nextElementSibling as HTMLElement;
+              if (door.scrollHeight > door.clientHeight + 1)
+                found.push(
+                  `${cell.textContent} is cut by ${door.scrollHeight - door.clientHeight}px`,
+                );
+              const presenting = cell.nextElementSibling?.lastElementChild;
+              const waiting = door.querySelector("ol");
+              if (presenting && waiting && size(waiting) < size(presenting) * 2)
+                found.push("who presents competes with the door");
+            }
+            if (
+              document.querySelectorAll("article h3").length * 2 !==
+              [...document.querySelectorAll("article h3")].reduce(
+                (sum, cell) =>
+                  sum +
+                  (cell.parentElement?.nextElementSibling?.querySelectorAll("li").length ?? 0),
+                0,
+              )
+            )
+              found.push("someone at a door is not named");
+            for (const article of document.querySelectorAll("article"))
+              if (article.scrollHeight > article.clientHeight + 1) found.push("a queue overflows");
+            return found;
+          });
+        await expect.poll(problems, { message: `${count} rooms, ${announcement}` }).toEqual([]);
+      }
+  });
+
+for (const [name, width, height] of [
+  ["landscape", 1920, 1080],
+  ["portrait", 1080, 1920],
+] as const)
+  test(`activities running at once are all readable, ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    for (const announcement of [false, true])
+      for (const count of [1, 2, 3]) {
+        const items = Array.from({ length: count + 5 }, (_, index) => ({
+          id: index + 1,
+          title: index % 2 ? "Merienda" : "Taller: despliegue de modelos con pocos recursos",
+          description: null,
+          location: "Hall",
+          type: null,
+          startsAt: at(index < count ? -0.5 : index),
+          endsAt: at(index + 1),
+          publishAt: null,
+        }));
+        await page.unrouteAll({ behavior: "ignoreErrors" });
+        await openWall(page, "schedule", announcement, { "/api/public/activities": { items } });
+        const problems = () =>
+          page.evaluate((expected) => {
+            const titles = [...document.querySelectorAll("li h2")];
+            const found = titles.length === expected ? [] : [`${titles.length} activities`];
+            for (const title of titles) {
+              const block = title.closest("li") as HTMLElement;
+              if (block.scrollHeight > block.clientHeight + 1)
+                found.push(`an activity is cut by ${block.scrollHeight - block.clientHeight}px`);
+              // Descenders overflow the last line box by a few pixels.
+              if (title.scrollHeight > title.clientHeight * 1.2) found.push("a title is cut");
+            }
+            return found;
+          }, count);
+        await expect.poll(problems, { message: `${count}, ${announcement}` }).toEqual([]);
+      }
+  });
