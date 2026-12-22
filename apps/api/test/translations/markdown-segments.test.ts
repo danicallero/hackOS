@@ -129,7 +129,7 @@ describe("Markdown segments", () => {
 
   it("stays fast on hostile input", () => {
     const started = performance.now();
-    for (const unit of ["`", "` a", "**a", "[a", "> ", "_a ", "a@", "(("])
+    for (const unit of ["`", "` a", "**a", "[a", "> ", "_a ", "a@", "((", " "])
       segmentMarkdown(unit.repeat(Math.floor(20_000 / unit.length)));
     expect(performance.now() - started).toBeLessThan(5_000);
   });

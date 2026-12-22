@@ -158,7 +158,7 @@ function trimEdges(nodes: Inline[]): { before: string; nodes: Inline[]; after: s
   }
   const last = copy.at(-1);
   if (last?.kind === "text") {
-    after = /\s*$/.exec(last.text)?.[0] ?? "";
+    after = last.text.slice(last.text.trimEnd().length);
     copy[copy.length - 1] = {
       kind: "text",
       text: last.text.slice(0, last.text.length - after.length),
@@ -247,8 +247,9 @@ const SPACED_PUNCTUATION = /\s[,.;:!?)\]»”…]|[([¿¡«“]\s/u;
 
 /** The provider pads tags with spaces, which splits a mark from the punctuation it touched. */
 function joinAtTag(before: string, after: string): string {
-  const touches = /^\s*[,.;:!?)\]»”…]/u.test(after) || /[([¿¡«“]\s*$/u.test(before);
-  return touches ? before.trimEnd() + after.trimStart() : before + after;
+  const [head, tail] = [before.trimEnd(), after.trimStart()];
+  const touches = /^[,.;:!?)\]»”…]/u.test(tail) || /[([¿¡«“]$/u.test(head);
+  return touches ? head + tail : before + after;
 }
 
 /** Null when a tag is missing, repeated or crossed: the formatting would not survive. */
