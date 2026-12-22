@@ -23,6 +23,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 import { type ComponentDoc, MatrixRow, Preview, requiredProp } from "./doc-kit";
@@ -243,7 +244,13 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
 
 function LoadFailureDemo() {
   const { t } = useLocale();
-  return <LoadFailure title={t("couldNotLoadPeople")} error={t("")} onRetry={NOOP} />;
+  return (
+    <LoadFailure
+      title={t("couldNotLoadPeople")}
+      error={new ApiError(503, "UNAVAILABLE", "")}
+      onRetry={NOOP}
+    />
+  );
 }
 
 export const LOAD_FAILURE_DOC: ComponentDoc = {
