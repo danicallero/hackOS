@@ -483,7 +483,7 @@ function QueueList({
     <LaneSection {...anchor} title={title} count={count} action={action}>
       {above}
       {entries.length === 0 ? (
-        <EmptyState inline art={numbered ? "list" : "hand"} title={t("judgingNoTeams")} />
+        <EmptyState inline art={numbered ? "people" : "hand"} title={t("judgingNoTeams")} />
       ) : (
         <ul className="divide-y divide-border/60">
           {entries.map((entry, index) => {

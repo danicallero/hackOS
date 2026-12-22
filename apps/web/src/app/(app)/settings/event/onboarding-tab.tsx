@@ -4,8 +4,8 @@
 
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
@@ -61,8 +61,9 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
 
   if (settings.error)
     return (
-      <ContextualError
-        message={apiErrorText(settings.error, t, t("couldNotLoadEventSettings"))}
+      <LoadFailure
+        title={t("couldNotLoadEventSettings")}
+        error={settings.error}
         onRetry={settings.reload}
       />
     );

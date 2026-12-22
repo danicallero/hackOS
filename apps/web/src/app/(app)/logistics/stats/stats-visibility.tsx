@@ -3,6 +3,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/common/empty-state";
 import { FieldError } from "@/components/common/form-rows";
 import { IconButton } from "@/components/common/icon-button";
 import { PermissionStateControl } from "@/components/common/permission-state-control";
@@ -251,7 +252,7 @@ export function StatsVisibility({
           </p>
           <div className="space-y-2">
             {managedRoles.length === 0 ? (
-              <p className="text-muted-foreground py-4 text-sm">{t("noStatisticsRoles")}</p>
+              <EmptyState inline art="shield" title={t("noStatisticsRoles")} />
             ) : (
               managedRoles.map((role) => {
                 const expanded = expandedRoles.has(role.id);

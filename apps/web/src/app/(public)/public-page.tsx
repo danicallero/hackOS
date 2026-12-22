@@ -325,6 +325,7 @@ function PublicPageContent({
           </ol>
         ) : (
           <EmptyState
+            inline
             className="mt-6"
             art="calendar"
             title={schedule.length ? t("scheduleNoUpcoming") : t("schedulePending")}

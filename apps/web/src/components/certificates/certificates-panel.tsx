@@ -4,9 +4,9 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { Spinner } from "@/components/common/spinner";
@@ -95,7 +95,14 @@ export function CertificatesPanel({
     }
   }
 
-  if (error) return <ContextualError message={error} onRetry={() => void load()} />;
+  if (error)
+    return (
+      <LoadFailure
+        title={t("couldNotLoadCertificates")}
+        error={error}
+        onRetry={() => void load()}
+      />
+    );
   if (!data) {
     return (
       <div className="flex justify-center py-10" role="status">

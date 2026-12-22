@@ -84,7 +84,8 @@ Which component a screen uses is fixed by [`docs/ui-standard.md`](../ui-standard
 `InlineConfirm` (the confirmation for an action started inside a dialog or
 side panel), `Alert` (inline
 notice; `destructive`/`warning`/`success` variants share one tint, never
-hand-roll tinted boxes), `ContextualError`,
+hand-roll tinted boxes), `ContextualError` (beside content or after an action),
+`LoadFailure` (in place of content that did not load),
 `FullPageError`,
 `AccessDenied`, `Spinner`, `SubmitButton`, `PasswordInput`,
 `QrCode`, `MultiSelect`, `TemplateFieldControl`, `FileUploadField`, `UserPicker`,

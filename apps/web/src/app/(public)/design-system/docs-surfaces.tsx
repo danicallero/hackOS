@@ -2,8 +2,9 @@
 
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SkeletonQrCode } from "@/components/common/qr-code";
@@ -169,22 +170,30 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
   guidelines: [textGuideline("dsDocSidePanelEditorDo1", "dsDocSidePanelEditorDont1")],
 };
 
-function EmptyStates({ withArt }: { withArt?: boolean }) {
+function SectionEmpties() {
   const { t } = useLocale();
   return (
     <div className="grid w-full gap-8 md:grid-cols-2">
       <EmptyState
         inline
-        art={withArt ? "list" : undefined}
+        art="people"
         title={t("designSystemSampleEmpty")}
         action={<Button>{t("designSystemSampleInvite")}</Button>}
       />
-      <EmptyState
-        art={withArt ? "search" : undefined}
-        title={t("noResultsLabel")}
-        action={<Button variant="outline">{t("clearFilters")}</Button>}
-      />
+      <LoadFailure title={t("couldNotLoadPeople")} onRetry={() => undefined} />
+      <EmptyLine className="md:col-span-2">{t("noMatches")}</EmptyLine>
     </div>
+  );
+}
+
+function PageEmpty() {
+  const { t } = useLocale();
+  return (
+    <EmptyState
+      art="search"
+      title={t("noResultsLabel")}
+      action={<Button variant="outline">{t("clearFilters")}</Button>}
+    />
   );
 }
 
@@ -195,12 +204,12 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
   accessibility: "dsDocEmptyStateA11y",
   preview: (
     <Preview>
-      <EmptyStates />
+      <PageEmpty />
     </Preview>
   ),
   variants: (
     <Preview>
-      <EmptyStates withArt />
+      <SectionEmpties />
     </Preview>
   ),
   props: [
@@ -208,7 +217,12 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     { name: "description", type: "string", description: "dsPropEmptyStateDescription" },
     { name: "action", type: "ReactNode", description: "dsPropEmptyStateAction" },
     booleanProp("inline", "dsPropEmptyStateInline"),
-    { name: "art", type: "EmptyArtKind", description: "dsPropEmptyStateArt" },
+    {
+      name: "art",
+      type: "EmptyArtKind (required)",
+      description: "dsPropEmptyStateArt",
+      required: true,
+    },
   ],
   guidelines: [textGuideline("dsDocEmptyStateDo1", "dsDocEmptyStateDont1")],
 };

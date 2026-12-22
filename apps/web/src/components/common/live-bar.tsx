@@ -1,6 +1,7 @@
 "use client";
 
 import { CountChip } from "@/components/common/count-chip";
+import { InlineEmptyScope } from "@/components/common/empty-state";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -106,7 +107,7 @@ export function LaneSection({
         </Heading>
         {action}
       </div>
-      {children}
+      <InlineEmptyScope>{children}</InlineEmptyScope>
     </section>
   );
 }

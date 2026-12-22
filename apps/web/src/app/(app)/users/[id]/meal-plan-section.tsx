@@ -5,7 +5,7 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export function MealPlanSection({ userId }: { userId: number }) {
   if (error && !plan && apiErrorReason(error) !== "meal_plan_not_eligible") {
     return (
       <PageSection prominent title={t("meals")}>
-        <ContextualError message={t("couldNotLoadUserMealPlan")} onRetry={reload} />
+        <LoadFailure title={t("couldNotLoadUserMealPlan")} error={error} onRetry={reload} />
       </PageSection>
     );
   }

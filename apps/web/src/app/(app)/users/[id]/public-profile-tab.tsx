@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import {
@@ -122,8 +123,9 @@ export function PublicProfileTab({
 
   if (!profile || !settings) {
     return loadError ? (
-      <ContextualError
-        message={apiErrorText(loadError, t, t("couldNotLoadPublicProfile"))}
+      <LoadFailure
+        title={t("couldNotLoadPublicProfile")}
+        error={loadError}
         onRetry={() => refetch("retry")}
       />
     ) : (

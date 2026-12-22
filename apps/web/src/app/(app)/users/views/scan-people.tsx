@@ -12,7 +12,6 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 
@@ -119,7 +118,8 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
           error={
             page.error
               ? {
-                  message: apiErrorText(page.error, t, t("couldNotLoadUsers")),
+                  title: t("couldNotLoadUsers"),
+                  cause: page.error,
                   onRetry: page.reload,
                 }
               : undefined

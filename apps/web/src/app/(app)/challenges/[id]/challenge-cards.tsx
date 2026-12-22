@@ -10,10 +10,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import {
   MultilingualInput,
@@ -658,10 +658,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   return (
     <EditorSection title={t("winnersTitle")} description={t("winnersDesc")}>
       {loadError ? (
-        <ContextualError
-          message={apiErrorText(loadError, t, t("couldNotLoadWinners"))}
-          onRetry={load}
-        />
+        <LoadFailure title={t("couldNotLoadWinners")} error={loadError} onRetry={load} />
       ) : loading ? (
         <SkeletonRegion>
           <SkeletonRows rows={2} trailing />

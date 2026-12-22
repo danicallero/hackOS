@@ -22,7 +22,7 @@ import {
 import { flushSync } from "react-dom";
 import { AvailabilityEditor } from "@/app/(app)/help-desk/availability-editor";
 import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { Spinner } from "@/components/common/spinner";
 import { WalletButtons } from "@/components/common/wallet-buttons";
@@ -362,7 +362,11 @@ export function NotificationsStep(props: StepProps) {
           />
         </JourneyCard>
       ) : error ? (
-        <ContextualError message={error} onRetry={() => setAttempt((n) => n + 1)} />
+        <LoadFailure
+          title={t("couldNotLoadPreferencesToast")}
+          error={error}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       ) : (
         <Spinner className="size-5" />
       )}

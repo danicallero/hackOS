@@ -5,7 +5,7 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useParams } from "next/navigation";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageState } from "@/components/common/page-state";
@@ -17,7 +17,6 @@ import {
 import { StatusBadge } from "@/components/common/status-badge";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { type LogisticsStats, logisticsApi } from "@/lib/logistics";
 import { useCan } from "@/lib/session";
@@ -96,7 +95,7 @@ export default function ActivityStatisticsPage() {
     );
 
   const row = found?.meal ?? found?.activity;
-  const transient =
+  const _transient =
     !(stats.error instanceof ApiError) || stats.error.status >= 500 || stats.error.status === 429;
   return (
     <PageLayout width="workspace">
@@ -125,9 +124,10 @@ export default function ActivityStatisticsPage() {
           mealPlan={(mealPlans.data?.meals ?? []).find((plan) => plan.activityId === id)}
         />
       ) : (
-        <ContextualError
-          message={apiErrorText(stats.error, t, t("couldNotLoadStatistics"))}
-          onRetry={transient ? () => stats.refetch("retry") : undefined}
+        <LoadFailure
+          title={t("couldNotLoadStatistics")}
+          error={stats.error}
+          onRetry={() => stats.refetch("retry")}
         />
       )}
     </PageLayout>

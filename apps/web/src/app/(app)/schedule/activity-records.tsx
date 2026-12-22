@@ -5,7 +5,6 @@ import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import Link from "next/link";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
-import { errorMessage } from "@/components/logistics/ui";
 import { buttonVariants } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLocale } from "@/lib/i18n";
@@ -78,7 +77,8 @@ export function ActivityRecords() {
       error={
         activities.error
           ? {
-              message: errorMessage(activities.error, t, t("couldNotLoadStatistics")),
+              title: t("couldNotLoadStatistics"),
+              cause: activities.error,
               onRetry: activities.refetch,
             }
           : undefined

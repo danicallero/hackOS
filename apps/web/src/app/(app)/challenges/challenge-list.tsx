@@ -199,7 +199,8 @@ export function StaffChallengeList({
           error={
             error && data === null
               ? {
-                  message: apiErrorText(error, t, t("couldNotLoadChallenges")),
+                  title: t("couldNotLoadChallenges"),
+                  cause: error,
                   onRetry: () => refetch(),
                 }
               : undefined

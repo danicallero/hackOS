@@ -10,10 +10,10 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect } from "react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
@@ -99,12 +99,7 @@ export function ShirtSizesManager() {
     );
   }
   if (error || !config) {
-    return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadEventSettings"))}
-        onRetry={reload}
-      />
-    );
+    return <LoadFailure title={t("couldNotLoadEventSettings")} error={error} onRetry={reload} />;
   }
 
   return (

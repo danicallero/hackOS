@@ -10,8 +10,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -211,7 +211,7 @@ function PermissionsPageContent() {
       {tab === "rules" && <GrantRulesOverview />}
       {tab === "deleted" && trashPanel}
       {tab !== "roles" ? null : loadError ? (
-        <ContextualError message={loadError} onRetry={() => void load()} />
+        <LoadFailure title={t("couldNotLoadRoles")} error={loadError} onRetry={() => void load()} />
       ) : loading ? (
         <SkeletonRegion>
           <SkeletonRows rows={5} meta trailing framed />

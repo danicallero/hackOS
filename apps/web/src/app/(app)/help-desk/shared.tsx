@@ -2,13 +2,12 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useCallback, useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
 import { expireServerStatePrefix } from "@/lib/server-state";
@@ -74,7 +73,7 @@ export function HelpdeskError({
   fallback?: MessageKey;
 }) {
   const { t } = useLocale();
-  return <ContextualError message={apiErrorText(error, t, t(fallback))} onRetry={retry} />;
+  return <LoadFailure title={t(fallback)} error={error} onRetry={retry} />;
 }
 export function TopicsPicker({
   value,

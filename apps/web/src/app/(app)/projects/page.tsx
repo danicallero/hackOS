@@ -29,7 +29,6 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -332,7 +331,8 @@ export default function ProjectsPage() {
         error={
           resource.error
             ? {
-                message: apiErrorText(resource.error, t, t("couldNotLoadProjects")),
+                title: t("couldNotLoadProjects"),
+                cause: resource.error,
                 onRetry: resource.reload,
               }
             : undefined

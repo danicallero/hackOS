@@ -152,7 +152,11 @@ export default function ApplicationsPage() {
           stateKey="applications-list"
           skeletonMeta
           loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
+          error={
+            loadError
+              ? { title: t("couldNotLoadApplicationForms"), cause: error, onRetry: () => refetch() }
+              : undefined
+          }
           getRowHref={(f) => `/applications/${f.id}`}
           renderMobileRow={(form) => {
             const status = windowState(form, t);

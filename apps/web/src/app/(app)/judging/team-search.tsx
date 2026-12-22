@@ -2,6 +2,7 @@
 
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
+import { EmptyLine } from "@/components/common/empty-state";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SearchField } from "@/components/common/search-field";
@@ -56,7 +57,7 @@ export function TeamSearch({
           <SkeletonRows rows={2} meta />
         </SkeletonRegion>
       ) : results.length === 0 ? (
-        <p className="text-muted-foreground py-2 text-sm">{t("noResultsLabel")}</p>
+        <EmptyLine>{t("noResultsLabel")}</EmptyLine>
       ) : (
         <ul className="divide-border/60 max-h-80 divide-y overflow-y-auto border-b">
           {results.map((entry) => (

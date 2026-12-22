@@ -1,5 +1,7 @@
 import { CopyIcon } from "@phosphor-icons/react/dist/ssr/Copy";
 import { QRCodeSVG } from "qrcode.react";
+import type { EmptyArtKind } from "@/components/common/empty-art";
+import { EmptyState } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
@@ -19,6 +21,7 @@ export function QrCode({
   variant = "card",
   showValue = true,
   showLabel = true,
+  emptyArt = "ticket",
 }: {
   value: string | null | undefined;
   label: string;
@@ -26,15 +29,20 @@ export function QrCode({
   variant?: "card" | "plain";
   showValue?: boolean;
   showLabel?: boolean;
+  emptyArt?: EmptyArtKind;
 }) {
   const { t } = useLocale();
   const copyToClipboard = useCopyToClipboard();
   if (!value) {
     return (
       <div
-        className={cn(variant === "card" && "rounded-surface border p-4 text-center", className)}
+        className={cn(
+          "flex min-w-0 items-center justify-center",
+          variant === "card" && "rounded-surface border",
+          className,
+        )}
       >
-        <p className="text-muted-foreground text-sm">{t("qrNotAvailable", { item: label })}</p>
+        <EmptyState inline art={emptyArt} title={t("qrNotAvailable", { item: label })} />
       </div>
     );
   }

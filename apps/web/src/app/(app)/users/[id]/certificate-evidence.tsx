@@ -1,12 +1,11 @@
 "use client";
 
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import type { PresenceTimelineData } from "@/lib/logistics";
 
@@ -26,9 +25,10 @@ export function CertificateEvidence({ userId }: { userId: number }) {
   return (
     <PageSection prominent title={t("presence")}>
       {evidence.error ? (
-        <ContextualError
-          message={apiErrorText(evidence.error, t, t("couldNotLoadCertificates"))}
-          onRetry={canRetry(evidence.error) ? evidence.reload : undefined}
+        <LoadFailure
+          title={t("couldNotLoadPresenceTitle")}
+          error={evidence.error}
+          onRetry={evidence.reload}
         />
       ) : evidence.data ? (
         <PresenceTimeline data={evidence.data} />

@@ -12,7 +12,6 @@ import {
 } from "@/components/common/data-table";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { auditChangedFields } from "@/lib/audit-diff";
 import {
   entityRef,
@@ -166,7 +165,7 @@ function useAuditColumns(): Column<AuditRow>[] {
   ];
 }
 
-function isTransient(error: unknown): boolean {
+function _isTransient(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 }
 
@@ -211,8 +210,9 @@ export function AuditTable({
         error={
           error
             ? {
-                message: apiErrorText(error, t, t("couldNotLoadAuditLog")),
-                onRetry: isTransient(error) ? onRetry : undefined,
+                title: t("couldNotLoadAuditLog"),
+                cause: error,
+                onRetry: onRetry,
               }
             : undefined
         }

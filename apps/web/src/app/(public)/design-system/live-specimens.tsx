@@ -128,7 +128,7 @@ export function ConsoleSpecimen() {
         <Lane className="pt-6 lg:grid lg:grid-cols-2 lg:gap-10">
           <LaneSection title={t("designSystemSampleAtDoor")} count={door.length}>
             {door.length === 0 && (
-              <EmptyState inline title={t("designSystemSampleDoorEmpty")} className="pt-3" />
+              <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />
             )}
             <RowList>
               {door.map((entry) => (
@@ -148,7 +148,7 @@ export function ConsoleSpecimen() {
           </LaneSection>
           <LaneSection title={t("judgingQueue")} count={queue.length}>
             {queue.length === 0 && (
-              <EmptyState inline title={t("designSystemSampleQueueEmpty")} className="pt-3" />
+              <EmptyState art="people" title={t("designSystemSampleQueueEmpty")} />
             )}
             <RowList>
               {queue.map((entry) => (

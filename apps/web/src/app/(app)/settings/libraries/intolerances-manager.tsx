@@ -221,6 +221,7 @@ export function IntolerancesManager() {
           search={search}
           onClearSearch={() => setSearch("")}
           error={loadError}
+          errorTitle={t("couldNotLoadDictionary")}
           onRetry={() => load()}
           emptyTitle={t("noIntolerancesYetTitle")}
           onEdit={setEditing}

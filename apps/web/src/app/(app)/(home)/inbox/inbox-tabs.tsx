@@ -18,8 +18,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
@@ -39,7 +40,6 @@ import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";
 import { notifyNotificationsRead } from "@/hooks/use-unread-count";
-import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -224,14 +224,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
           <SkeletonRows rows={5} meta />
         </SkeletonRegion>
       ) : error ? (
-        <ContextualError
-          message={apiErrorText(error, t, t("couldNotLoadInboxTitle"))}
-          onRetry={
-            !(error instanceof ApiError) || error.status === 429 || error.status >= 500
-              ? () => refetch()
-              : undefined
-          }
-        />
+        <LoadFailure title={t("couldNotLoadInboxTitle")} error={error} onRetry={() => refetch()} />
       ) : items.length === 0 ? (
         <EmptyState art="inbox" title={unreadOnly ? t("noUnreadMessages") : t("noMessagesYet")} />
       ) : (
@@ -680,7 +673,7 @@ export function PreferencesTab() {
               <div className="space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
-                  <EmptyState art="calendar" inline title={t("noUpcomingActivities")} />
+                  <EmptyLine>{t("noUpcomingActivities")}</EmptyLine>
                 ) : (
                   <EntityCombobox
                     options={addableActivities}
@@ -699,7 +692,7 @@ export function PreferencesTab() {
               <div className="space-y-2">
                 <Label id="reminder-kind-label">{t("activityKindLabel")}</Label>
                 {addableKinds.length === 0 ? (
-                  <EmptyState art="list" inline title={t("noUpcomingActivityKinds")} />
+                  <EmptyLine>{t("noUpcomingActivityKinds")}</EmptyLine>
                 ) : (
                   <EntityCombobox
                     options={addableKinds}

@@ -10,6 +10,7 @@ import { formatDurationMinutes } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type PresenceHours, personAttendanceHref } from "@/lib/logistics";
 import { normalizeSearchText } from "@/lib/search-text";
+import type { QueryLoadError } from "./shared";
 
 // H54
 
@@ -28,7 +29,7 @@ export function HoursTab({
 }: {
   hours: PresenceHours[];
   loading: boolean;
-  hoursError?: { message: string; onRetry: () => void };
+  hoursError?: QueryLoadError;
 }) {
   const { t } = useLocale();
   const [query, setQuery] = useState("");

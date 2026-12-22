@@ -14,6 +14,7 @@ import {
 import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
 import { SkeletonCell, SkeletonInline, SkeletonRows } from "@/components/common/skeletons";
@@ -246,14 +247,15 @@ export interface DataTableProps<T> {
     title: string;
     description?: string;
     action?: React.ReactNode;
-    art?: EmptyArtKind;
+    art: EmptyArtKind;
   };
   filteredEmpty?: {
     active: boolean;
     onClear: () => void;
     title?: string;
   };
-  error?: { message: string; onRetry?: () => void };
+  /** `title` names what could not load; `cause` is the caught error or its localized reason. */
+  error?: { title: string; cause?: unknown; onRetry?: () => void };
   /** Keeps the current rows available. */
   mutationError?: { message: string; onRetry?: () => void };
   className?: string;
@@ -644,7 +646,7 @@ export function DataTable<T>({
       />
     ) : (
       <EmptyState
-        art={empty.art ?? "list"}
+        art={empty.art}
         title={empty.title}
         description={empty.description}
         action={empty.action}
@@ -665,7 +667,9 @@ export function DataTable<T>({
         )}
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
-            {isEmpty && !appendRow ? (
+            {error ? (
+              <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
+            ) : isEmpty && !appendRow ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <Table
@@ -791,135 +795,127 @@ export function DataTable<T>({
                   </TooltipProvider>
                 </TableHeader>
                 <TableBody>
-                  {error ? (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={colCount} className="p-4">
-                        <ContextualError message={error.message} onRetry={error.onRetry} />
-                      </TableCell>
-                    </TableRow>
-                  ) : loading ? (
-                    Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
-                      (rowKey) => (
-                        <TableRow key={rowKey} className="hover:bg-transparent">
-                          {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
-                            (cellKey) => (
-                              <TableCell key={cellKey} className={ROW_CELL}>
-                                <SkeletonCell meta={skeletonMeta} />
-                              </TableCell>
-                            ),
-                          )}
-                        </TableRow>
-                      ),
-                    )
-                  ) : (
-                    rows.map((row) => {
-                      const rowId = getRowId(row);
-                      const checked = selectable && selectedIds?.has(rowId);
-                      const rowHref = getRowHref?.(row) ?? null;
-                      const interactive =
-                        opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
-                      const rowProps = {
-                        className: cn("group/row", interactive && "cursor-pointer"),
-                        onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
-                        onClick: interactive
-                          ? (event: React.MouseEvent) => {
-                              if (!opensRow(event)) return;
-                              if (rowHref && (event.metaKey || event.ctrlKey)) {
-                                window.open(rowHref, "_blank", "noopener");
-                              } else if (rowHref) router.push(rowHref);
-                              else onRowClick?.(row);
-                            }
-                          : undefined,
-                      };
-                      // docs/ui-standard.md §3: a real link, so keyboard and assistive tech reach
-                      // the record.
-                      const opener = (content: React.ReactNode) =>
-                        !interactive ? (
-                          content
-                        ) : rowHref ? (
-                          <Link href={rowHref} className={ROW_LINK}>
-                            {content}
-                          </Link>
-                        ) : (
-                          <PlainButton
-                            type="button"
-                            className={ROW_LINK}
-                            onClick={() => onRowClick?.(row)}
-                          >
-                            {content}
-                          </PlainButton>
-                        );
-                      const gridCell = (column: string) =>
-                        grid ? editableTableCellProps(grid, rowId, column) : undefined;
-                      const cells = (
-                        <>
-                          {selectable && (
-                            <TableCell
-                              className={cn("w-10", ROW_CELL)}
-                              onClick={(e) => e.stopPropagation()}
-                              {...gridCell("select")}
+                  {loading
+                    ? Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
+                        (rowKey) => (
+                          <TableRow key={rowKey} className="hover:bg-transparent">
+                            {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
+                              (cellKey) => (
+                                <TableCell key={cellKey} className={ROW_CELL}>
+                                  <SkeletonCell meta={skeletonMeta} />
+                                </TableCell>
+                              ),
+                            )}
+                          </TableRow>
+                        ),
+                      )
+                    : rows.map((row) => {
+                        const rowId = getRowId(row);
+                        const checked = selectable && selectedIds?.has(rowId);
+                        const rowHref = getRowHref?.(row) ?? null;
+                        const interactive =
+                          opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
+                        const rowProps = {
+                          className: cn("group/row", interactive && "cursor-pointer"),
+                          onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
+                          onClick: interactive
+                            ? (event: React.MouseEvent) => {
+                                if (!opensRow(event)) return;
+                                if (rowHref && (event.metaKey || event.ctrlKey)) {
+                                  window.open(rowHref, "_blank", "noopener");
+                                } else if (rowHref) router.push(rowHref);
+                                else onRowClick?.(row);
+                              }
+                            : undefined,
+                        };
+                        // docs/ui-standard.md §3: a real link, so keyboard and assistive tech reach
+                        // the record.
+                        const opener = (content: React.ReactNode) =>
+                          !interactive ? (
+                            content
+                          ) : rowHref ? (
+                            <Link href={rowHref} className={ROW_LINK}>
+                              {content}
+                            </Link>
+                          ) : (
+                            <PlainButton
+                              type="button"
+                              className={ROW_LINK}
+                              onClick={() => onRowClick?.(row)}
                             >
-                              <Checkbox
-                                {...(grid ? editableTableControlProps(grid) : undefined)}
-                                checked={checked}
-                                onCheckedChange={() => toggleOne(rowId)}
-                                aria-label={t("selectRow")}
-                              />
-                            </TableCell>
-                          )}
-                          {columns.map((col, index) => {
-                            const cellClass = cn(
-                              ROW_CELL,
-                              alignClass[col.align ?? "left"],
-                              followsNumbers(columns, index) && "pl-6",
-                              col.className,
-                            );
-                            return col.editable ? (
+                              {content}
+                            </PlainButton>
+                          );
+                        const gridCell = (column: string) =>
+                          grid ? editableTableCellProps(grid, rowId, column) : undefined;
+                        const cells = (
+                          <>
+                            {selectable && (
                               <TableCell
-                                key={col.id}
-                                className={cn("relative", cellClass)}
-                                {...gridCell(col.id)}
+                                className={cn("w-10", ROW_CELL)}
+                                onClick={(e) => e.stopPropagation()}
+                                {...gridCell("select")}
                               >
-                                {col.cell(row)}
+                                <Checkbox
+                                  {...(grid ? editableTableControlProps(grid) : undefined)}
+                                  checked={checked}
+                                  onCheckedChange={() => toggleOne(rowId)}
+                                  aria-label={t("selectRow")}
+                                />
                               </TableCell>
-                            ) : (
-                              <DataTableCell key={col.id} className={cellClass}>
-                                {index === 0 ? opener(col.cell(row)) : col.cell(row)}
-                              </DataTableCell>
-                            );
-                          })}
-                          {rowActions && (
-                            <TableCell
-                              className={cn("text-right", ROW_CELL)}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <RowActions
-                                actions={rowActions(row)}
-                                menuLabel={rowName && t("rowActionsAria", { name: rowName(row) })}
-                                revealOnRowHover
-                              />
-                            </TableCell>
-                          )}
-                          {rowControl && (
-                            <TableCell
-                              className={cn("text-right", ROW_CELL, grid && "pr-3")}
-                              onClick={(e) => e.stopPropagation()}
-                              {...gridCell("actions")}
-                            >
-                              {rowControl.cell(row)}
-                            </TableCell>
-                          )}
-                        </>
-                      );
-                      return renderRow ? (
-                        renderRow(row, rowProps, cells)
-                      ) : (
-                        <TableRow key={rowId} {...rowProps}>
-                          {cells}
-                        </TableRow>
-                      );
-                    })
-                  )}
+                            )}
+                            {columns.map((col, index) => {
+                              const cellClass = cn(
+                                ROW_CELL,
+                                alignClass[col.align ?? "left"],
+                                followsNumbers(columns, index) && "pl-6",
+                                col.className,
+                              );
+                              return col.editable ? (
+                                <TableCell
+                                  key={col.id}
+                                  className={cn("relative", cellClass)}
+                                  {...gridCell(col.id)}
+                                >
+                                  {col.cell(row)}
+                                </TableCell>
+                              ) : (
+                                <DataTableCell key={col.id} className={cellClass}>
+                                  {index === 0 ? opener(col.cell(row)) : col.cell(row)}
+                                </DataTableCell>
+                              );
+                            })}
+                            {rowActions && (
+                              <TableCell
+                                className={cn("text-right", ROW_CELL)}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <RowActions
+                                  actions={rowActions(row)}
+                                  menuLabel={rowName && t("rowActionsAria", { name: rowName(row) })}
+                                  revealOnRowHover
+                                />
+                              </TableCell>
+                            )}
+                            {rowControl && (
+                              <TableCell
+                                className={cn("text-right", ROW_CELL, grid && "pr-3")}
+                                onClick={(e) => e.stopPropagation()}
+                                {...gridCell("actions")}
+                              >
+                                {rowControl.cell(row)}
+                              </TableCell>
+                            )}
+                          </>
+                        );
+                        return renderRow ? (
+                          renderRow(row, rowProps, cells)
+                        ) : (
+                          <TableRow key={rowId} {...rowProps}>
+                            {cells}
+                          </TableRow>
+                        );
+                      })}
                   {appendRow}
                 </TableBody>
                 {!error && !loading && columns.some((col) => col.footer !== undefined) && (
@@ -950,9 +946,7 @@ export function DataTable<T>({
         {renderMobileRow && showMobile && (
           <div className="@3xl:hidden">
             {error ? (
-              <div className="p-4">
-                <ContextualError message={error.message} onRetry={error.onRetry} />
-              </div>
+              <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
             ) : loading ? (
               <>
                 {sortableColumns.length > 0 && (
