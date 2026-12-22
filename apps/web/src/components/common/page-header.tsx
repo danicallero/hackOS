@@ -7,6 +7,15 @@ import { HeaderActions, HeaderHostContext } from "@/components/common/header-act
 import { PageTitle } from "@/components/common/page-title";
 import { cn } from "@/lib/utils";
 
+/** The way back above a record that has no title row: it clears the phone's sidebar control. */
+export function BackRow({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-control flex-wrap items-center justify-between gap-3 max-md:pl-(--shell-trigger-room)">
+      {children}
+    </div>
+  );
+}
+
 /** Descriptions are only for policy or risk copy. */
 export function PageHeader({
   context,
@@ -75,6 +84,9 @@ export function PageHeader({
 
   // On phones only the title row makes room for the sidebar control.
   const underTrigger = reserveNavigation && !leading && "max-md:-ml-(--shell-trigger-room)";
+  // docs/ui-standard.md §1: beside an avatar or logo, the sidebar control and the way back crowd a
+  // phone's title row, so they form a bar above it, shared with the page's actions.
+  const backRow = Boolean(leading && context);
   const heading = (
     <Heading className={cn("type-page-title min-w-0 text-balance max-md:wrap-anywhere")}>
       {narrowTitle ? (
@@ -90,23 +102,34 @@ export function PageHeader({
   const titleRow = (
     <div
       className={cn(
-        "flex min-h-control flex-col gap-(--space-within-section) md:flex-row md:items-start md:justify-between",
+        "min-h-control gap-(--space-within-section)",
+        backRow
+          ? "grid grid-cols-[minmax(0,1fr)_auto] items-start md:grid-cols-[auto_minmax(0,1fr)_auto] md:gap-x-(--space-related)"
+          : "flex flex-col md:flex-row md:items-start md:justify-between",
       )}
     >
       {headingLevel === 1 && <PageTitle title={tabTitle ?? title} />}
+      {backRow && (
+        <div
+          className={cn(
+            "flex min-h-control items-center",
+            reserveNavigation && "max-md:pl-(--shell-trigger-room)",
+          )}
+        >
+          {context}
+        </div>
+      )}
       <div
         className={cn(
           "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
           aside && "md:flex-1",
-          reserveNavigation && "max-md:pl-(--shell-trigger-room)",
+          backRow && "max-md:order-last max-md:col-span-2",
+          reserveNavigation && !backRow && "max-md:pl-(--shell-trigger-room)",
         )}
       >
         {/* docs/ui-standard.md §1 */}
-        {leading && context && (
-          <div className="flex min-h-control shrink-0 items-center">{context}</div>
-        )}
         {leading && <div className={cn("shrink-0")}>{leading}</div>}
-        <div className={cn("min-w-0 space-y-1", aside && "flex-1")}>
+        <div className={cn("min-w-0 space-y-1", aside && "flex-1", backRow && "max-md:flex-1")}>
           <div
             className={cn(
               "heading-row min-h-(--line-height-page-title) flex flex-wrap items-center gap-(--space-related)",
@@ -115,17 +138,20 @@ export function PageHeader({
             )}
           >
             {/* docs/ui-standard.md §3: no page spends a row on the way back. */}
-            {!leading && context}
-            {count !== undefined ? (
-              <div className="heading-pair">
-                {heading}
-                {/* Digits share the title's baseline and the pill hangs below, keeping the title's
-                    height. */}
-                <CountChip className="heading-pair-count -mb-1.5">{count}</CountChip>
-              </div>
-            ) : (
-              heading
-            )}
+            {/* One group, so a long title wraps beside the arrow instead of dropping under it. */}
+            <div className="flex min-w-0 items-start gap-(--space-related)">
+              {!leading && context}
+              {count !== undefined ? (
+                <div className="heading-pair">
+                  {heading}
+                  {/* Digits share the title's baseline and the pill hangs below, keeping the
+                      title's height. */}
+                  <CountChip className="heading-pair-count -mb-1.5">{count}</CountChip>
+                </div>
+              ) : (
+                heading
+              )}
+            </div>
             {titleState}
             {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>
@@ -146,7 +172,9 @@ export function PageHeader({
         {mobileAction && <div className={cn("ml-auto shrink-0 md:hidden")}>{mobileAction}</div>}
       </div>
       {actionContent && (
-        <ActionGroup className="md:shrink-0 md:justify-end">{actionContent}</ActionGroup>
+        <ActionGroup className={cn("md:shrink-0 md:justify-end", backRow && "max-md:justify-end")}>
+          {actionContent}
+        </ActionGroup>
       )}
     </div>
   );

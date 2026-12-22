@@ -51,6 +51,11 @@ Common to all:
   16 → content. Every gap between page sections is the one `--page-section-gap`
   (16 px, `surfaces.css`); pages add no margins of their own.
 - Title row 36 px. The way back is an arrow at the start of the title row.
+  Below 768 px, a record with an avatar or logo keeps the sidebar control and
+  the arrow in a bar above the identity, with the page's actions at its end:
+  actions never get a row of their own there.
+- A person profile is one centred column: photo, name, one line, facts, bio,
+  links with their network's symbol (`SocialLinks`), then its sections.
 - `h1` uses the display face; nothing below it does: section 16/24
   semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
   muted, status text regular.
@@ -101,7 +106,8 @@ the row scrolls instead. Routes and `?tab=` views pass `items` with `href`
 and `current`; in-page panels pass `value`/`onValueChange` inside a `Tabs`
 root and get the ARIA tabs pattern.
 
-**Toolbar.** `ListToolbar` only: `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
+**Toolbar.** `ListToolbar` only (below 768 px the applied chips scroll in
+their own row): `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
 all on one row. `SearchField` clears with ✕ or
 Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button with a count. Toolbar
 buttons are outline, never primary.
@@ -225,12 +231,13 @@ requires it beside every `SplitView`.
   `ui/dialog`.
 
 **States.**
-- Empty: `EmptyState` only, left-aligned (max 464 px), one row of margin
-  above. The title states the fact ("No rooms yet"); one line only if it says
+- Empty: `EmptyState` only. With a drawing it is centred, in a page, panel
+  or section; bare text keeps the left edge (max 464 px). The title states the fact ("No rooms yet"); one line only if it says
   what unlocks it; one action if the reader can fix it.
   - A first-time empty replaces the table and toolbar.
   - A filtered empty keeps them and offers "Clear filters".
-  - Centred only on a page that is entirely empty.
+  - A list that fails to load shows the warning drawing, the reason and Retry
+    in the table's place (`DataTable error`).
 - A route with nothing to show (not found, no access, failed to load, deleted
   record) is one column centred both ways in the content area: `EmptyArt`, the
   title in the display face, one muted line, the way out. No header row, nothing

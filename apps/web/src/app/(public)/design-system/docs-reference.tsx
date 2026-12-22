@@ -5,7 +5,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
-import { PageHeader } from "@/components/common/page-header";
+import { BackRow, PageHeader } from "@/components/common/page-header";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
 import { SaveStatus } from "@/components/common/save-status";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
@@ -58,6 +58,13 @@ function PageHeaderSlots() {
             secondaryActions={<Button variant="outline">{"Edit"}</Button>}
             primaryAction={<Button>{"Message"}</Button>}
           />
+        </div>
+      </MatrixRow>
+      <MatrixRow label="BackRow, for a record without a title row">
+        <div className="w-full">
+          <BackRow>
+            <Button variant="outline">{"Back"}</Button>
+          </BackRow>
         </div>
       </MatrixRow>
       <MatrixRow label="tabTitle, narrowTitle, mobileAction, nav">

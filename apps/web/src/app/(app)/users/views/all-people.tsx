@@ -10,6 +10,7 @@ import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
@@ -343,7 +344,6 @@ function UserMobileRow({
 export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
   const { t, language } = useLocale();
   const isMobile = useIsMobile();
-  const [inviteOpen, setInviteOpen] = useState(false);
   const COLUMN_LABEL = useMemo(() => columnLabel(t), [t]);
   const [q, setQ] = usePersistedState("users-list:q", "");
   const query = useDebouncedValue(q.trim(), 250);
@@ -547,14 +547,13 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
         secondaryActions={!isMobile && <UsersActions users={filteredUsers} />}
         mobileAction={
           isMobile && (
-            <UsersActions
-              users={filteredUsers}
-              onInvite={canInvite ? () => setInviteOpen(true) : undefined}
-            />
+            <ActionGroup>
+              <UsersActions users={filteredUsers} />
+              {canInvite && <InviteUserDialog />}
+            </ActionGroup>
           )
         }
       />
-      {isMobile && canInvite && <InviteUserDialog open={inviteOpen} onOpenChange={setInviteOpen} />}
 
       <div className="space-y-4">
         {/* docs/ui-standard.md §3: a first-time empty list replaces the toolbar too. */}

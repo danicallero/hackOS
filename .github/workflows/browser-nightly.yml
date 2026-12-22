@@ -18,9 +18,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  playwright:
+    name: Playwright version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.lockfile.outputs.version }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Read the locked Playwright version
+        id: lockfile
+        shell: bash
+        run: |
+          version=$(sed -nE "s/^  '@playwright\/test@([0-9.]+)':$/\1/p" pnpm-lock.yaml)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::pnpm-lock.yaml does not pin exactly one @playwright/test version"
+            exit 1
+          }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
   browser:
     name: ${{ matrix.project }} shard ${{ matrix.shard }}/3
+    needs: playwright
     runs-on: ubuntu-24.04
+    # Browsers and their system libraries come with the image: installing them
+    # from the runner's apt mirror can take longer than any sensible timeout.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-noble
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -30,20 +56,14 @@ jobs:
     env:
       CI: true
       E2E_WORKERS: 1
+      # Firefox refuses to run as root under a home directory another user owns.
+      HOME: /root
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up workspace
         uses: ./.github/actions/setup-node-pnpm
-
-      - name: Install browser
-        # Room for two timed-out attempts, apt recovery and the fallback.
-        timeout-minutes: 22
-        env:
-          BROWSER: ${{ matrix.project == 'mobile-chromium' && 'chromium' || matrix.project }}
-        shell: bash
-        run: ./.github/scripts/install-playwright-browser.sh "$BROWSER"
 
       - name: Serve production build
         shell: bash

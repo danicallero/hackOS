@@ -46,7 +46,7 @@ test("shows private field edits and follows related request actions", async ({ p
   if (await cookies.isVisible()) await cookies.locator("button").first().click();
   await expect(page.getByText("Initiated by", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Shell Operator" })).toBeVisible();
-  await expect(page.getByText("Private value omitted", { exact: true })).toBeVisible();
+  await expect(page.getByText("Private value omitted")).toBeVisible();
   await page.screenshot({ path: info.outputPath("audit-system-detail.png"), fullPage: true });
   await page.getByRole("link", { name: "View related actions" }).click();
   await expect(page).toHaveURL(new RegExp(`request=${requestId}`));
@@ -199,10 +199,9 @@ test("shows the text of a public Wallet broadcast", async ({ page }, info) => {
     "#df863fb9-9aa8-4f90-9bc6-6b9b7f712afd",
   );
   await expect(page.getByText(/^Shell Operator performed alert queued on /)).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Opening announcement", exact: true })).toBeVisible();
-  await expect(
-    page.getByRole("cell", { name: "Doors open at 09:00 in the main hall.", exact: true }),
-  ).toBeVisible();
+  // Narrow screens list each change instead of tabling it.
+  for (const value of ["Opening announcement", "Doors open at 09:00 in the main hall."])
+    await expect(page.getByText(value).filter({ visible: true })).toBeVisible();
   await expect(page.getByText("Private value omitted", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("audit-public-broadcast.png"), fullPage: true });
 });
@@ -267,7 +266,7 @@ test("shows identifier evidence and system attribution", async ({ page }, info) 
   await page.screenshot({ path: info.outputPath("audit-system-exit.png"), fullPage: true });
   await page.goto("/audit/7");
   for (const value of ["BADGE-OLD", "BADGE-NEW", "old@example.test", "new@example.test"])
-    await expect(page.getByRole("cell", { name: value, exact: true })).toBeVisible();
+    await expect(page.getByText(value).filter({ visible: true })).toBeVisible();
   await expect(page.getByText("Private value omitted", { exact: true })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("audit-identifier-evidence.png"), fullPage: true });
 });

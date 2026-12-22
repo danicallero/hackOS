@@ -14,7 +14,7 @@ export function EmptyState({
   description?: string;
   action?: React.ReactNode;
   className?: string;
-  /** An empty section under a heading; `art` keeps the heading's left edge. */
+  /** An empty section under a heading. A drawing is always centred; bare text keeps the edge. */
   inline?: boolean;
   /** For an empty page or panel rather than an empty section. */
   art?: EmptyArtKind;
@@ -24,7 +24,7 @@ export function EmptyState({
       <div
         className={cn(
           "min-w-0 space-y-2",
-          art && "flex flex-col items-start gap-3 space-y-0 py-6",
+          art && "flex flex-col items-center gap-3 space-y-0 py-6 text-center",
           className,
         )}
       >

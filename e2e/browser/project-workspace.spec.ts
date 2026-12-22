@@ -119,7 +119,7 @@ for (const editable of [true, false]) {
         return Math.round(range.getBoundingClientRect().left);
       });
     expect(await edge(page.getByRole("button", { name: "Delete project", exact: true }))).toBe(
-      Math.round((await page.locator("[data-back-link]").boundingBox())?.x ?? -1),
+      Math.round((await page.locator("#main-content header").first().boundingBox())?.x ?? -1),
     );
     await page.getByRole("button", { name: "Edit project", exact: true }).click();
     const name = page.getByRole("textbox", { name: "What did you build?" });
