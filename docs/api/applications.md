@@ -149,6 +149,11 @@ update validate the complete resulting template against the sections, and the
 anchor is preserved in the immutable form-version JSON alongside the other
 field definitions. No database migration is needed for this layout metadata.
 
+The shirt size and dietary questions the platform adds carry `section_key`
+`__logistics__`. A form's `sections` may list that key to place them before another
+section; without it, clients show them last. `LOGISTICS_SECTION_KEY` lives in
+`packages/shared/src/applications.ts`.
+
 The form catalog also supports curated university-degree IDs and city
 suggestions. The city picker (`apps/web/src/lib/city-search.ts`) answers from a
 bundled offline index of Spanish places first (~1,600, GeoNames, CC BY 4.0; rebuild with

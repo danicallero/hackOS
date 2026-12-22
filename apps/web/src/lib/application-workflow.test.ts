@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applicantTimelineState,
+  applicantTimeline,
   applicationStatusLabel,
   availableApplicationWorkspaces,
   defaultApplicationWorkspace,
@@ -128,18 +128,18 @@ describe("application lifecycle presentation", () => {
     ).toEqual(["saved", "saveStateSaving", "unsavedChanges", "saveStateError"]);
   });
 
-  it("advances the applicant timeline only after visible state transitions", () => {
-    expect(applicantTimelineState("review", "2026-07-17T10:00:00Z")).toEqual({
-      application: true,
-      submitted: true,
-      review: true,
-      decision: false,
-      place: false,
-    });
-    expect(applicantTimelineState("expired", "2026-07-17T10:00:00Z")).toMatchObject({
-      decision: true,
-      place: true,
-    });
+  it.each([
+    ["draft", ["current", "upcoming", "upcoming"]],
+    ["review", ["done", "current", "upcoming"]],
+    ["waitlist", ["done", "current", "upcoming"]],
+    ["rejected", ["done", "ended", "upcoming"]],
+    ["accepted", ["done", "done", "current"]],
+    ["confirmed", ["done", "done", "done"]],
+    ["declined", ["done", "done", "ended"]],
+    ["expired", ["done", "done", "ended"]],
+  ])("places a %s application on its step (H12, H14, H15)", (status, expected) => {
+    const { application, review, place } = applicantTimeline(status);
+    expect([application, review, place]).toEqual(expected);
   });
 });
 

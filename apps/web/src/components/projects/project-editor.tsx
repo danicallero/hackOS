@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LinkifiedText } from "@/components/common/linkified-text";
+import { OutcomePanel } from "@/components/common/outcome-panel";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
@@ -91,6 +92,7 @@ export function ProjectEditor({
   const [members, setMembers] = useState(project.members);
   const [challenges, setChallenges] = useState(project.challenges);
   const [busy, setBusy] = useState(false);
+  const [justSubmitted, setJustSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -114,6 +116,7 @@ export function ProjectEditor({
       if (!(await draft.save())) return;
       const saved = await nativeProjects.submit(project.id);
       await reloadAfterTransition(saved.submissionStatus, false);
+      setJustSubmitted(saved.submissionStatus === "submitted");
     } catch (cause) {
       setError(apiErrorText(cause, t, t("couldNotSaveDraft")));
     } finally {
@@ -138,6 +141,7 @@ export function ProjectEditor({
     setError(null);
     try {
       await nativeProjects.withdrawSubmission(project.id);
+      setJustSubmitted(false);
       await reloadAfterTransition("draft", true);
       toast.success(t("projectWithdrawDesc"), {
         compactTitle: t("toastWithdrawSubmission"),
@@ -708,6 +712,8 @@ export function ProjectEditor({
                   ))}
                 </ul>
               </PageSection>
+            ) : justSubmitted ? (
+              <OutcomePanel title={t("projectSubmittedTitle")} />
             ) : undefined
           }
           project={{

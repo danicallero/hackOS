@@ -585,8 +585,9 @@ scroll because the dialog is short.
   list by hand (`absolute` + `z-50`).
 - Every trigger that opens a list of options (`Select`, `MultiSelect`,
   `EntityCombobox`, `UserPicker` and the other pickers) draws the same field: input
-  border and shadow, `h-control`, 12 px inset and one down caret
-  (`selectChevron`/`pickerTrigger` in `components/ui/field-styles.ts`). A field
+  border and shadow, `h-control`, 12 px inset and one down caret. It is a
+  `SelectTrigger` or a `FieldTrigger` (`components/ui/field-trigger.tsx`), never
+  a `Button`: a field has no hover fill and does not shrink when pressed. A field
   wrapping a `Select` uses `grid content-start gap-2` (as `FormItem` does), not
   `space-y-*`, which adds a gap after the trigger for Radix's hidden native select.
 - The overlay only provides the focus and scroll-lock scope (the portal
@@ -595,9 +596,13 @@ scroll because the dialog is short.
   does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
   `left`/`right`), never a resting `transform`: a transform makes the panel the
   containing block of its lists.
-- A `Select` in a dialog, confirmation or side panel uses item alignment, so a
-  list that fits neither above nor below its trigger covers the trigger and
-  still fits the window. In a popover or menu it is trigger-anchored.
+- Every floating list opens 4 px below its field, at least as wide as it, or
+  above when there is no room below. It never covers the field.
+- Lists, menus and popovers share one surface and motion (`floatingLayer` in
+  `components/ui/surface.tsx`): a fade with a 4 px slide, no zoom.
+- Options share one row (`components/ui/option-row.tsx`). A single choice marks
+  the current option with a check at the end; a multiple choice puts a box
+  before every option.
 - A list is capped by the window (Radix's `available-height` and
   `available-width`), and long option names wrap.
 - A value that reads as plain text until it is opened (`PropertyList`) has no
@@ -727,7 +732,7 @@ The `EmptyState` and `PageState` contract is in
 - `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
   hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
   column or panel that holds it, smaller inside sections and overlays. Every
-  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone` and `trophy` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
+  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone`, `trophy`, `party`, `gift`, `sad`, `goodbye` and `queue` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance unless the screen pins one, as the judging desk with no rooms does with the map), is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
   nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Empty-state art foundation. Pick the
   closest existing kind before drawing a new one; `search` is for a list emptied
@@ -738,6 +743,11 @@ The `EmptyState` and `PageState` contract is in
   dashed outline. A section that is empty under its own heading (Home:
   challenges, sponsors) uses the small size, centred like the rest: never
   a drawing or a line of text at the left edge.
+- `OutcomePanel` (`components/common/outcome-panel.tsx`) tells people how their own place or project
+  turned out, with one drawing each: `gift` for a place offered, `party` for one confirmed (H15) and a project just
+  submitted (H20), `queue` for the waitlist, `sad` for a rejection (H14), `goodbye` for a place they
+  gave up, `inbox` for a draft not sent yet or returned for changes and `clock` for a confirmation that ran out. The party blower unrolls twice and rests; with
+  reduced motion it is still.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle
   above it. Circles are for avatars, initials, presence dots and timeline markers.

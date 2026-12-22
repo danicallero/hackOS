@@ -1,9 +1,7 @@
 "use client";
 
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { WalletIcon } from "@phosphor-icons/react/dist/csr/Wallet";
 import { XCircleIcon } from "@phosphor-icons/react/dist/csr/XCircle";
-import Link from "next/link";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
@@ -76,16 +74,6 @@ export function ApplicationHeader({
                 date: formatEventDate(submittedAt, language, "dateTime"),
               })}
             </KeyFacts>
-          ) : undefined
-        }
-        primaryAction={
-          confirmed ? (
-            <Button asChild>
-              <Link href="/settings/profile?tab=wallet">
-                <WalletIcon aria-hidden="true" />
-                {t("viewTicket")}
-              </Link>
-            </Button>
           ) : undefined
         }
         secondaryActions={

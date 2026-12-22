@@ -539,6 +539,7 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
+  [data-slot="combobox-content"],
   [data-slot="tooltip-content"],
   [data-slot="sheet-overlay"],
   [data-slot="dialog-overlay"]
@@ -554,6 +555,7 @@ html[data-locale-ready="false"] body {
   [data-slot="dropdown-menu-content"],
   [data-slot="dropdown-menu-sub-content"],
   [data-slot="select-content"],
+  [data-slot="combobox-content"],
   [data-slot="tooltip-content"],
   [data-slot="sheet-overlay"],
   [data-slot="dialog-overlay"]
@@ -723,6 +725,73 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 /* Clears the public top bar, whose height varies. */
 .landing-section {
   scroll-margin-top: calc(var(--public-header-height, 0px) + 1.5rem);
+}
+
+/* H15, H20: the mascot's party blower unrolls twice, then rests as drawn. */
+@keyframes blower-paper {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: translateX(32px);
+  }
+  32%,
+  60% {
+    transform: translateX(0);
+  }
+}
+@keyframes blower-coil {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: scale(1.1);
+  }
+  32%,
+  60% {
+    transform: scale(0.8);
+  }
+}
+@keyframes blower-spiral {
+  0%,
+  8%,
+  82%,
+  100% {
+    transform: rotate(400deg);
+  }
+  32%,
+  60% {
+    transform: rotate(0);
+  }
+}
+@keyframes blower-sound {
+  0%,
+  28%,
+  64%,
+  100% {
+    opacity: 0;
+  }
+  36%,
+  56% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blower-paper,
+  .blower-coil,
+  .blower-spiral,
+  .blower-sound {
+    animation: blower-paper 1.8s var(--ease-move) 2;
+  }
+  .blower-coil {
+    animation-name: blower-coil;
+  }
+  .blower-spiral {
+    animation-name: blower-spiral;
+  }
+  .blower-sound {
+    animation-name: blower-sound;
+  }
 }
 
 @keyframes onboarding-confetti-fall {

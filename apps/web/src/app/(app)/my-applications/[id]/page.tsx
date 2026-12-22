@@ -13,10 +13,7 @@ import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
-import { SaveStatus } from "@/components/common/save-status";
-import { SubmitButton } from "@/components/common/submit-button";
 import { templateFieldId } from "@/components/common/template-field-control";
-import { Button } from "@/components/ui/button";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
@@ -39,15 +36,12 @@ import type { SaveState } from "@/lib/save-state";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
+import { ApplicationFields, requiredProgress } from "./application-fields";
 import { ApplicationHeader } from "./application-header";
 import { ApplicationLoading } from "./application-loading";
-import {
-  ApplicationAnswers,
-  ApplicationFields,
-  ApplicationTimeline,
-  ReadOnlyAnswers,
-} from "./application-sections";
+import { ApplicationAnswers, ApplicationTimeline, ReadOnlyAnswers } from "./application-sections";
 import { ApplicationStatusActions } from "./application-status-actions";
+import { ApplicationSubmitBar } from "./application-submit-bar";
 import { useApplicationDraft } from "./use-application-draft";
 import { useApplicationFieldValidation } from "./use-application-field-validation";
 import { useWaitlistWithdraw } from "./use-waitlist-withdraw";
@@ -468,6 +462,12 @@ export default function MyApplicationDetailPage() {
       form?.ask_shirt_size ||
       form?.ask_food_intolerances,
   );
+  const sections = withLogisticsSection(
+    response?.sections ?? form?.sections ?? [],
+    asksForLogistics,
+  );
+
+  const answersTitle = t(response?.submitted_at ? "yourSubmittedAnswers" : "yourAnswers");
 
   return (
     <PageLayout width="content">
@@ -500,6 +500,8 @@ export default function MyApplicationDetailPage() {
         response={response}
         status={status}
         canConfirm={canConfirm}
+        drafting={editable && !joiningWaitlist}
+        closesAt={form && !form.late_grant ? form.close_at : null}
         acting={acting || withdrawing}
         actionError={actionError}
         onConfirm={() => void handleConfirm()}
@@ -512,87 +514,56 @@ export default function MyApplicationDetailPage() {
         <SubmissionNotice waitlist={joinedWaitlist} sender={decisionSender} />
       )}
 
-      <PageSection
-        prominent
-        title={response?.submitted_at ? t("yourSubmittedAnswers") : t("yourAnswers")}
-      >
-        <div className="space-y-(--space-within-section)">
-          {actionError && (actionError.action === "save" || actionError.action === "submit") && (
-            <ContextualError message={actionError.message} onRetry={retryAction} />
-          )}
-
-          {template.length > 0 && !editable ? (
-            <ApplicationAnswers
-              template={template}
-              sections={withLogisticsSection(
-                response?.sections ?? form?.sections ?? [],
-                asksForLogistics,
-              )}
-              values={values}
-            />
-          ) : template.length > 0 ? (
-            <ApplicationFields
-              applicationId={id}
-              template={template}
-              sections={withLogisticsSection(
-                response?.sections ?? form?.sections ?? [],
-                asksForLogistics,
-              )}
-              values={values}
-              fieldErrors={fieldErrors}
-              disabled={!editable || discarding}
-              onChange={setValue}
-              onBlur={validateOnBlur}
-            />
-          ) : form || response?.template ? (
+      {editable && template.length > 0 ? (
+        <ApplicationFields
+          applicationId={id}
+          template={template}
+          sections={sections}
+          values={values}
+          fieldErrors={fieldErrors}
+          disabled={discarding}
+          onChange={setValue}
+          onBlur={validateOnBlur}
+        />
+      ) : template.length > 0 ? (
+        <ApplicationAnswers
+          template={template}
+          sections={sections}
+          values={values}
+          title={answersTitle}
+        />
+      ) : (
+        <PageSection prominent title={answersTitle}>
+          {form || response?.template ? (
             <EmptyState art="document" inline title={t("formHasNoQuestions")} />
           ) : (
             <ReadOnlyAnswers responses={response?.responses ?? {}} />
           )}
-          {editable && (
-            <div>
-              <div className="flex w-full flex-wrap items-center gap-2">
-                {joiningWaitlist && (
-                  <WaitlistAck
-                    checked={waitlistAck}
-                    disabled={submitting}
-                    onChange={setWaitlistAck}
-                  />
-                )}
-                <SaveStatus
-                  state={saving || submitting ? "saving" : saveState}
-                  showIcon={!saving && !submitting}
-                  className="mr-auto"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleSaveDraft}
-                  disabled={saving || submitting || discarding}
-                  className="w-full sm:w-auto"
-                  loading={saving}
-                >
-                  {t("saveDraft")}
-                </Button>
-                <SubmitButton
-                  type="button"
-                  onClick={handleSubmit}
-                  pending={submitting}
-                  disabled={
-                    saving ||
-                    discarding ||
-                    me?.emailVerified !== true ||
-                    (joiningWaitlist && !waitlistAck)
-                  }
-                  className="w-full sm:w-auto"
-                >
-                  {joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
-                </SubmitButton>
-              </div>
-            </div>
+        </PageSection>
+      )}
+
+      {editable && (
+        <ApplicationSubmitBar
+          saveState={saveState}
+          saving={saving}
+          submitting={submitting}
+          disabled={discarding}
+          canSubmit={me?.emailVerified === true && (!joiningWaitlist || waitlistAck)}
+          progress={requiredProgress(template, values)}
+          submitLabel={joiningWaitlist ? t("joinWaitlist") : t("submitApplication")}
+          error={
+            actionError && (actionError.action === "save" || actionError.action === "submit") ? (
+              <ContextualError message={actionError.message} onRetry={retryAction} />
+            ) : undefined
+          }
+          onSave={() => void handleSaveDraft()}
+          onSubmit={() => void handleSubmit()}
+        >
+          {joiningWaitlist && (
+            <WaitlistAck checked={waitlistAck} disabled={submitting} onChange={setWaitlistAck} />
           )}
-        </div>
-      </PageSection>
+        </ApplicationSubmitBar>
+      )}
 
       <AlertModal
         open={releaseOpen}

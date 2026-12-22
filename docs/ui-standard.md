@@ -322,8 +322,8 @@ on the confirming button.
 Animate:
 - Side panels slide in from their edge over `--motion-slow` with `--ease-out`
   (fast start, soft landing) and leave over `--motion-fast` with `--ease-in`.
-  Dialogs do the same with a fade and a small zoom; menus, popovers and selects
-  use `--motion-base`. The timing lives in one place (`globals.css`, by
+  Dialogs do the same with a fade and a small zoom; menus, popovers and lists
+  fade with a 4 px slide, without zoom, over `--motion-base`. The timing lives in one place (`globals.css`, by
   `data-slot`), never in a component's classes.
 - An overlay stays mounted while it leaves: never `{item && <Modal open />}`;
   use `useOverlayPresence(item)` and pass its `open`, `value` and `key`.

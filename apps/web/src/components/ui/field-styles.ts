@@ -15,5 +15,4 @@ export const fieldControl = `rounded-control border border-input bg-background s
 
 export const selectChevron = "size-4 shrink-0 text-muted-foreground opacity-50"
 
-export const pickerTrigger =
-  "w-full min-w-0 max-w-full justify-between rounded-control border-input px-3 font-normal shadow-floating hover:border-ring"
+export const pickerTrigger = `flex h-control w-full min-w-0 max-w-full cursor-pointer items-center justify-between gap-2 px-3 py-1.5 text-left text-sm ${fieldControl}`

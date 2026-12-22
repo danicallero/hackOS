@@ -82,7 +82,7 @@ export function ScoreSelection({
               <SelectTrigger id={`${id}-comparison`} className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent position="popper">
+              <SelectContent>
                 <SelectItem value="gt">{t("scoreGreaterThan")}</SelectItem>
                 <SelectItem value="lt">{t("scoreLessThan")}</SelectItem>
                 <SelectItem value="eq">{t("scoreEqualTo")}</SelectItem>

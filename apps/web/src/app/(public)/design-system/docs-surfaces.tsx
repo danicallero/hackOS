@@ -7,6 +7,7 @@ import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
+import { OutcomePanel } from "@/components/common/outcome-panel";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { SkeletonQrCode } from "@/components/common/qr-code";
 import {
@@ -228,6 +229,42 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     },
   ],
   guidelines: [textGuideline("dsDocEmptyStateDo1", "dsDocEmptyStateDont1")],
+};
+
+function OutcomePanelPreview() {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-4">
+      <OutcomePanel title={t("youreInConfirmTitle")} description={t("youreInConfirmDesc")}>
+        <Button>{t("confirmPlace")}</Button>
+      </OutcomePanel>
+      <OutcomePanel art="sad" title={t("applicationRejectedTitle")} />
+    </div>
+  );
+}
+
+export const OUTCOME_PANEL_DOC: ComponentDoc = {
+  purpose: "dsDocOutcomePanelPurpose",
+  usage: "dsDocOutcomePanelUsage",
+  related: ["empty-state", "alert"],
+  accessibility: "dsDocOutcomePanelA11y",
+  preview: (
+    <Preview>
+      <OutcomePanelPreview />
+    </Preview>
+  ),
+  props: [
+    requiredProp("title", "string (required)", "dsPropTitle"),
+    {
+      name: "art",
+      type: '"party" | "gift" | "sad" | "goodbye" | "queue" | "clock" | "inbox"',
+      default: '"party"',
+      description: "dsPropEmptyStateArt",
+    },
+    { name: "description", type: "string", description: "dsPropOutcomePanelDescription" },
+    { name: "children", type: "ReactNode", description: "dsPropOutcomePanelChildren" },
+  ],
+  guidelines: [textGuideline("dsDocOutcomePanelDo1", "dsDocOutcomePanelDont1")],
 };
 
 function SkeletonPreview() {

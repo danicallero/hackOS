@@ -253,6 +253,11 @@ test("submitted participants are frozen until they withdraw, then edit and submi
   await expect.poll(() => responses.name).toBe("Changes after withdrawing.");
   await page.getByRole("button", { name: "Submit project", exact: true }).click();
   await expect.poll(() => submissions).toBe(2);
+  await expect(page.getByRole("heading", { name: "Project submitted" })).toBeVisible();
+  await page.screenshot({
+    path: `artifacts/project-workspace/just-submitted-${info.project.name}.png`,
+    animations: "disabled",
+  });
   await expect(
     page.getByRole("button", { name: "Withdraw submission to edit", exact: true }),
   ).toBeVisible();

@@ -41,6 +41,8 @@ const INTERNAL: Record<string, string> = {
   ComboboxTrigger: "trigger slot of ComboboxShell; shown through TimezonePicker",
   ComboboxAnchor: "anchor slot of ComboboxShell; shown through MultiSelect",
   ComboboxItem: "option row of ComboboxShell; shown through TimezonePicker",
+  FieldTrigger: "field of the pickers; shown through TimezonePicker and MultiSelect",
+  OptionBox: "check box of a multiple choice; shown through MultiSelect and DropdownMenu",
   LimitedList: "body of LimitedSection; shown through it",
   InlineEmptyScope: "context provider that sizes EmptyState; renders nothing",
   Dot: "bare tone marker inside StatusDot; shown on the StatusDot page",
