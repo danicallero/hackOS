@@ -2,7 +2,6 @@
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CalendarIcon } from "@phosphor-icons/react/dist/csr/Calendar";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckSquareIcon } from "@phosphor-icons/react/dist/csr/CheckSquare";
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
 import { HashIcon } from "@phosphor-icons/react/dist/csr/Hash";
@@ -96,10 +95,9 @@ export function AddFieldMenu({
         <Button type="button" variant={variant} className={className}>
           <PlusIcon aria-hidden="true" />
           {t("addField")}
-          <CaretDownIcon className="size-4" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="start">
         {(projectMode ? PROJECT_BUILDER_FIELD_KINDS : BUILDER_FIELD_KINDS).map((kind) => (
           <DropdownMenuItem key={kind} onSelect={() => onSelect(kind)}>
             <FieldKindIcon kind={kind} className="text-muted-foreground size-4" />

@@ -144,6 +144,16 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       else if (path === "/api/roles") await route.fulfill({ json: [] });
       else await route.fulfill({ json: {} });
     });
+    // An entrance stopped halfway keeps the panel transformed throughout the drag, which must not offset the
+    // preview or its destination.
+    await page.addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent =
+          '[data-slot="tabs-content"] { animation-duration: 60s !important; animation-delay: -3s !important; animation-play-state: paused !important; }';
+        document.head.append(style);
+      }),
+    );
     await page.goto("/applications/1?tab=builder");
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
@@ -159,6 +169,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
+    // Arrows do nothing until dnd-kit has measured the list.
+    await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("over droppable area");
     await page.keyboard.press("ArrowDown");
     const placeholder = page.locator('[data-drop-placeholder="true"]');
     await expect(placeholder).toHaveCount(1);
@@ -178,6 +190,8 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
+    // Arrows do nothing until dnd-kit has measured the list.
+    await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("over droppable area");
     await page.keyboard.press("ArrowDown");
     await expect(placeholder).toHaveCSS("outline-style", "dashed");
     await page.keyboard.press("Escape");

@@ -75,18 +75,30 @@ for (const width of [1440, 393]) {
     await expect(handle).toBeVisible();
     await handle.scrollIntoViewIfNeeded();
     const source = (await handle.boundingBox())!;
+    const row = (await page.locator("[data-field-id]").boundingBox())!;
+    const heightAtRest = await page.evaluate(() => document.documentElement.scrollHeight);
     await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
     await page.mouse.down();
     await page.mouse.move(source.x + 30, source.y + 30, { steps: 5 });
     const destination = page.getByText("Drop outside, after About you", { exact: true });
+    await expect(destination).toBeVisible();
+    // Zones appearing with the drag must not push the page away from the pointer.
+    expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(heightAtRest);
+    const preview = (await page.locator("[inert][aria-hidden=true]").boundingBox())!;
+    // The list's divider is outside the row.
+    expect(Math.abs(preview.height - row.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(preview.width - row.width)).toBeLessThanOrEqual(1);
     await destination.scrollIntoViewIfNeeded();
     const target = (await destination.boundingBox())!;
     await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 20 });
     await page.mouse.up();
     const section = page.getByRole("region", { name: "About you", exact: true });
     await expect(section.getByText("Alpha field", { exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Save questions", exact: true }).click();
-    await expect.poll(() => persistedTemplate?.[0]?.after_section_key).toBe("about");
+    // dnd-kit swallows clicks for 50 ms after a drop.
+    await expect(async () => {
+      await page.getByRole("button", { name: "Save questions", exact: true }).click();
+      expect(persistedTemplate?.[0]?.after_section_key).toBe("about");
+    }).toPass();
     expect(persistedTemplate?.[0]?.section_key).toBeUndefined();
     await page.reload();
     await expect(section.getByText("Alpha field", { exact: true })).toHaveCount(0);

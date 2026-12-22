@@ -177,8 +177,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
   );
 }
 
-/** Also the question card's unfocused state. */
-export function FieldPreviewRow({ field: f, locale }: { field: TemplateField; locale: Language }) {
+function FieldPreviewRow({ field: f, locale }: { field: TemplateField; locale: Language }) {
   const { t } = useLocale();
   const label = pickText(f.label, locale) || t("primaryApplicantLabel");
   const fieldId = `preview-${f.key}`;
