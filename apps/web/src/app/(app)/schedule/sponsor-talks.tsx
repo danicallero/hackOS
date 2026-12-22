@@ -1,7 +1,7 @@
 "use client";
 
 import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusBadge } from "@/components/common/status-badge";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { SponsorTalk } from "@/lib/sponsor-talks";
@@ -42,9 +42,9 @@ export function SponsorTalks({
                   </h3>
                 ) : (
                   <h3>
-                    <StatusDot tone="warning">
+                    <StatusBadge tone="warning">
                       {t(company ? "sponsorTalkMissing" : "sponsorTalkUntitled")}
-                    </StatusDot>
+                    </StatusBadge>
                   </h3>
                 )}
                 {company && <p className="text-muted-foreground text-sm">{company}</p>}
@@ -62,7 +62,7 @@ export function SponsorTalks({
                   </>
                 ) : (
                   <Fact label={t("sponsorHour")}>
-                    <StatusDot tone="warning">{t("sponsorNoHour")}</StatusDot>
+                    <StatusBadge tone="warning">{t("sponsorNoHour")}</StatusBadge>
                   </Fact>
                 )}
                 {speakers.length > 0 && (

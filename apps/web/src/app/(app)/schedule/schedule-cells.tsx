@@ -45,7 +45,7 @@ import {
 
 // H59
 
-export function StatusPill({
+export function ScheduleStatusBadge({
   item,
   status,
 }: {
@@ -117,7 +117,7 @@ export function EditableStatusCell({
           className="button-interaction hover:bg-muted -mx-1 block rounded-control px-1 py-0.5 text-left"
         >
           <span className="sr-only">{t("editScheduleFieldAria", { field: fieldLabel })}: </span>
-          <StatusPill item={item} status={status} />
+          <ScheduleStatusBadge item={item} status={status} />
         </PlainButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">

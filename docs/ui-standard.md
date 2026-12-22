@@ -236,7 +236,8 @@ requires it beside every `SplitView`.
 
 **Status.**
 - `StatusBadge` for state that changes: regular weight, coloured dot, from
-  one tone map per domain.
+  one tone map per domain. A domain wrapper (`QueueStatusBadge`) only picks the
+  word and tone and renders `StatusBadge`; it never draws its own marker.
 - The neutral tone has no dot and muted text. Static metadata is plain text.
 - Counts are a `CountChip`. At most two statuses per row, and never two
   that say the same thing.
@@ -352,6 +353,9 @@ In `apps/web/src/app` and domain components:
 - A default-variant button as a `PageSection` action (one primary per view).
 - `truncate` on a link or anchor without a block or flex display.
 - Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
+- A second status presentation: a component named `…StatusDot`, `…StatusPill`,
+  `…StatusChip` or `…StatusTag`, or `TONE_DOT` / `TONE_ICON` used outside `Dot`
+  and `StatusBadge`.
 - `Button` without text used as an icon button (use `IconButton`).
 - `UserAvatar` with a `userId` and `image={null}`: the account photo is lost.
 - Native elements that have a shared component, outside `components/ui`, the shared

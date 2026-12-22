@@ -119,7 +119,7 @@ function ReviewStatus({
   );
 }
 
-function StatusPillsRow({
+function ReviewStatusRow({
   response,
   st,
   returnOnSend,
@@ -889,7 +889,7 @@ export function ReviewModal({
           ) : (
             <>
               <div className="border-border border-b pb-3">
-                <StatusPillsRow
+                <ReviewStatusRow
                   response={response}
                   st={st}
                   returnOnSend={returnOnSend}

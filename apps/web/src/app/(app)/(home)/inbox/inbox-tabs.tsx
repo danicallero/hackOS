@@ -17,6 +17,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DisclosureButton } from "@/components/common/disclosure-button";
+import { Dot } from "@/components/common/dot";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { LoadFailure } from "@/components/common/load-failure";
@@ -25,7 +26,6 @@ import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { Dot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

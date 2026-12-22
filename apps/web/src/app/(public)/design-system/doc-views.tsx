@@ -42,16 +42,7 @@ import {
   PROPERTY_LIST_DOC,
   SORTABLE_ITEM_DOC,
 } from "./docs-editing";
-import {
-  CONNECTION_DOC,
-  PROGRESS_DOC,
-  PUBLICATION_STATUS_DOC,
-  QUEUE_STATUS_DOC,
-  REVIEW_STATUS_DOC,
-  SPINNER_DOC,
-  STALE_DATA_DOC,
-  STATUS_DOT_DOC,
-} from "./docs-feedback";
+import { CONNECTION_DOC, PROGRESS_DOC, SPINNER_DOC, STALE_DATA_DOC } from "./docs-feedback";
 import {
   CHECKBOX_DOC,
   INPUT_DOC,
@@ -178,10 +169,6 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "markdown-field": MARKDOWN_FIELD_DOC,
   "form-rows": FORM_ROWS_DOC,
   form: FORM_DOC,
-  "status-dot": STATUS_DOT_DOC,
-  "queue-status-badge": QUEUE_STATUS_DOC,
-  "review-status-badge": REVIEW_STATUS_DOC,
-  "publication-status": PUBLICATION_STATUS_DOC,
   "stale-data-notice": STALE_DATA_DOC,
   spinner: SPINNER_DOC,
   progress: PROGRESS_DOC,

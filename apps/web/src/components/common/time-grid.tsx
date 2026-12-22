@@ -3,7 +3,7 @@
 // T7, H55; also the calendar of H47, H70, sponsor talks (H68) and help desk hours (H62).
 
 import { useEffect, useRef } from "react";
-import { Dot } from "@/components/common/status-dot";
+import { Dot } from "@/components/common/dot";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 

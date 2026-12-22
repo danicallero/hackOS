@@ -2,11 +2,15 @@
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { CountChip } from "@/components/common/count-chip";
+import { PublicationCell, VisibilityBadge } from "@/components/common/publication-status";
+import { QueueStatusBadge } from "@/components/common/queue-status-badge";
+import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { type MessageKey, useLocale } from "@/lib/i18n";
+import type { QueueStatus } from "@/lib/queue";
 import { ButtonStateMatrix, VARIANT_LABEL } from "./button-states";
 import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { ALERT_VARIANTS, BUTTON_SIZES, BUTTON_VARIANTS, TONES, union } from "./doc-props";
@@ -184,6 +188,40 @@ function BadgeRow() {
   );
 }
 
+const QUEUE_STATUSES = [
+  "waiting",
+  "called",
+  "in_room",
+  "presenting",
+  "completed",
+  "disqualified",
+] as const satisfies readonly QueueStatus[];
+
+/** Each domain owns its words and tones; all of them render `StatusBadge`. */
+function DomainBadges() {
+  return (
+    <div className="w-full space-y-3">
+      <MatrixRow label="QueueStatusBadge">
+        {QUEUE_STATUSES.map((status) => (
+          <QueueStatusBadge key={status} status={status} />
+        ))}
+      </MatrixRow>
+      <MatrixRow label="ReviewStatusBadge">
+        <ReviewStatusBadge status={null} />
+        <ReviewStatusBadge status="draft" />
+        <ReviewStatusBadge status="submitted" score={8} />
+      </MatrixRow>
+      <MatrixRow label="VisibilityBadge">
+        <VisibilityBadge visibility="visible" />
+        <VisibilityBadge visibility="hidden" />
+      </MatrixRow>
+      <MatrixRow label="PublicationCell">
+        <PublicationCell visibility="hidden" availableFrom="2027-02-12T10:00:00Z" />
+      </MatrixRow>
+    </div>
+  );
+}
+
 export const STATUS_BADGE_DOC: ComponentDoc = {
   purpose: "dsDocStatusBadgePurpose",
   usage: "dsDocStatusBadgeUsage",
@@ -195,7 +233,7 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     { label: "danger", text: "dsVariantStatusBadgeDanger" },
     { label: "info", text: "dsVariantStatusBadgeInfo" },
   ],
-  related: ["status-dot", "count-chip", "queue-status-badge"],
+  related: ["count-chip"],
   accessibility: "dsDocStatusBadgeA11y",
   preview: (
     <Preview>
@@ -203,9 +241,14 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     </Preview>
   ),
   variants: (
-    <Preview className="gap-x-6">
-      <BadgeRow />
-    </Preview>
+    <>
+      <Preview className="gap-x-6">
+        <BadgeRow />
+      </Preview>
+      <Preview className="block">
+        <DomainBadges />
+      </Preview>
+    </>
   ),
   props: [
     {
@@ -216,6 +259,27 @@ export const STATUS_BADGE_DOC: ComponentDoc = {
     },
     { name: "icon", type: "ReactNode", description: "dsPropStatusBadgeIcon" },
     requiredProp("children", "ReactNode (required)", "dsPropChildren"),
+    requiredProp("QueueStatusBadge status", "QueueStatus | string", "dsPropQueueStatusStatus"),
+    requiredProp(
+      "ReviewStatusBadge status",
+      '"draft" | "submitted" | null',
+      "dsPropReviewStatusStatus",
+    ),
+    {
+      name: "ReviewStatusBadge score",
+      type: "number | null",
+      description: "dsPropReviewStatusScore",
+    },
+    requiredProp(
+      "VisibilityBadge visibility",
+      '"visible" | "hidden"',
+      "dsPropPublicationStatusVisibility",
+    ),
+    {
+      name: "VisibilityBadge availableFrom",
+      type: "ISO date | null",
+      description: "dsPropPublicationStatusFrom",
+    },
   ],
   guidelines: [
     {

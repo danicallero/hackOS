@@ -307,6 +307,18 @@ function scan(file) {
     return false;
   };
   function visit(node) {
+    // docs/ui-standard.md §3: `StatusBadge` is the only status presentation.
+    if (
+      (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
+      /^(?:[A-Z]\w*)?Status(?:Dot|Pill|Chip|Tag)s?$/.test(node.name?.getText(source) ?? "")
+    )
+      report(node, "second status presentation (StatusBadge)");
+    if (
+      ts.isImportSpecifier(node) &&
+      /^TONE_(?:DOT|ICON)$/.test((node.propertyName ?? node.name).text) &&
+      file !== "apps/web/src/components/common/dot.tsx"
+    )
+      report(node, "hand-drawn tone marker (Dot, StatusBadge)");
     if (
       !editable &&
       ts.isPropertyAssignment(node) &&

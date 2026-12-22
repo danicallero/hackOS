@@ -43,7 +43,7 @@ const INTERNAL: Record<string, string> = {
   ComboboxItem: "option row of ComboboxShell; shown through TimezonePicker",
   LimitedList: "body of LimitedSection; shown through it",
   InlineEmptyScope: "context provider that sizes EmptyState; renders nothing",
-  Dot: "bare tone marker inside StatusDot; shown on the StatusDot page",
+  Dot: "bare tone marker inside StatusBadge; shown on its page",
   DegreePicker: "loads the degree list for the session's university",
   UniversityPicker: "loads the university list from the API",
   CityPicker: "searches cities through the API",

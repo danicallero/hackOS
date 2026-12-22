@@ -119,7 +119,7 @@ uses the same choice. See [default avatars](../directory.md#default-avatars-934-
 
 ## Badges, sections and save footers
 
-`StatusBadge` uses the shared `StatusDot` presentation: a quiet label with a
+`StatusBadge` is the only status presentation: a quiet label with a
 semantic marker (the tone dot, or an `icon` in its place), without pill borders
 or tinted backgrounds. A state always keeps its marker. Static roles,
 identifiers and other metadata remain ordinary text. A count beside a label

@@ -81,7 +81,7 @@ export const USER_AVATAR_DOC: ComponentDoc = {
     { name: "presenceLabel", type: "string", description: "dsPropUserAvatarPresence" },
   ],
   guidelines: [textGuideline("dsDocUserAvatarDo1", "dsDocUserAvatarDont1")],
-  related: ["company-mark", "status-dot"],
+  related: ["company-mark", "status-badge"],
 };
 
 const COMPANY_LOGO =

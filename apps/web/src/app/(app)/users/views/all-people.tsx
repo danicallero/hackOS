@@ -16,7 +16,6 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { StatusBadge } from "@/components/common/status-badge";
-import { StatusDot } from "@/components/common/status-dot";
 import { UserAvatar } from "@/components/common/user-avatar";
 import {
   DropdownMenu,
@@ -200,9 +199,9 @@ function buildColumns(
         <div className="flex min-w-0 items-baseline gap-2">
           <span className="text-muted-foreground truncate">{u.email}</span>
           {!u.emailVerified && (
-            <StatusDot tone="warning" className="shrink-0 text-xs">
+            <StatusBadge tone="warning" className="shrink-0 text-xs">
               {t("unverified")}
-            </StatusDot>
+            </StatusBadge>
           )}
         </div>
       ),
@@ -303,7 +302,7 @@ function UserMobileRow({
         {columns.some((column) => column.id === "email") && (
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs">
             <span className="text-muted-foreground wrap-anywhere">{values.email}</span>
-            {!user.emailVerified && <StatusDot tone="warning">{t("unverified")}</StatusDot>}
+            {!user.emailVerified && <StatusBadge tone="warning">{t("unverified")}</StatusBadge>}
           </div>
         )}
         <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">

@@ -12,7 +12,7 @@ import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useCallback } from "react";
 import { PlainButton } from "@/components/common/plain-button";
-import { StatusDot } from "@/components/common/status-dot";
+import { StatusBadge } from "@/components/common/status-badge";
 import { ScheduleLinks } from "@/components/public/schedule-links";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
@@ -34,7 +34,7 @@ import {
   EditableStatusCell,
   EditableTextCell,
   EditableTimeCell,
-  StatusPill,
+  ScheduleStatusBadge,
 } from "./schedule-cells";
 import { handleScheduleGridKeyDown } from "./schedule-grid";
 import {
@@ -249,7 +249,7 @@ export function ActivityRow({
             onSave={saveVisibility}
           />
         ) : (
-          <StatusPill item={item} status={status} />
+          <ScheduleStatusBadge item={item} status={status} />
         );
       case "starts":
         return canEdit ? (
@@ -379,11 +379,11 @@ export function ActivityRow({
             {sponsorship.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">
                 {sponsorship.map((state) => (
-                  <StatusDot key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
+                  <StatusBadge key={state} tone={SPONSORSHIP_TONES[state]} className="max-w-full">
                     <span className="truncate">
                       {state === "held" ? item.claimedBy?.name : t(SPONSORSHIP_LABEL_KEYS[state])}
                     </span>
-                  </StatusDot>
+                  </StatusBadge>
                 ))}
               </span>
             )}

@@ -9,6 +9,7 @@ import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGl
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useRef, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
+import { Dot } from "@/components/common/dot";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -29,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
-import { TONE_DOT, type Tone } from "@/lib/tones";
+import type { Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
 
 export interface FilterOption {
@@ -281,10 +282,7 @@ function OptionContent({ option }: { option: FilterOption }) {
   return (
     <>
       {option.tone ? (
-        <span
-          aria-hidden="true"
-          className={cn("size-1.5 shrink-0 rounded-full", TONE_DOT[option.tone])}
-        />
+        <Dot tone={option.tone} />
       ) : (
         option.color && (
           <span
