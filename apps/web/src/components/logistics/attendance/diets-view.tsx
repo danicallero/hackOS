@@ -1,9 +1,10 @@
 "use client";
 
+import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type Column, DataTable } from "@/components/common/data-table";
-import { MobileRow } from "@/components/common/mobile-row";
+import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { PlainButton } from "@/components/common/plain-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { memberName } from "@/components/logistics/rsvp-matrix";
@@ -11,6 +12,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { loadAllPages } from "@/lib/load-all-pages";
+import { useCan } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { groupNames, optionNames, type Person, roleOptions } from "./people";
 
@@ -144,6 +146,8 @@ const avatar = (entry: DietEntry) => (
 
 export function DietsTable({ people }: { people: DietEntry[] }) {
   const { t, language } = useLocale();
+  const canReadUsers = useCan(CAPABILITIES.USERS_READ);
+  const profileHref = (entry: DietEntry) => `/users/${entry.userId}`;
   const rolesOf = (entry: DietEntry) => optionNames(roleOptions(entry, t));
   const columns: Column<DietEntry>[] = [
     {
@@ -195,11 +199,12 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       empty={{ title: t("dietaryNone") }}
       getRowId={(entry) => String(entry.userId)}
       pageSize={50}
+      getRowHref={canReadUsers ? profileHref : undefined}
       renderMobileRow={(entry) => {
         const roles = rolesOf(entry);
         const companies = groupNames(entry.enterprises);
-        return (
-          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={avatar(entry)}>
+        const facts = (
+          <>
             {entry.intolerances.length > 0 && (
               <span className="w-full text-foreground text-sm">{dietNames(entry, language)}</span>
             )}
@@ -215,6 +220,19 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
                 {companies}
               </span>
             )}
+          </>
+        );
+        return canReadUsers ? (
+          <MobileLinkRow
+            title={memberName(entry)}
+            leading={avatar(entry)}
+            href={profileHref(entry)}
+          >
+            {facts}
+          </MobileLinkRow>
+        ) : (
+          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={avatar(entry)}>
+            {facts}
           </MobileRow>
         );
       }}
