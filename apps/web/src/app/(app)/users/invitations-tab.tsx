@@ -71,7 +71,6 @@ const STATUS_LABEL_KEY = {
 const labelOf = (row: Record) => row.email ?? row.url ?? "";
 const rowKey = (row: Record) => `${row.source}:${row.id}`;
 
-/** The panel's title, its button and its confirmation name the same action. */
 function withdrawLabel(row: Record, t: Translate): string {
   return row.source === "email" ? t("withdrawInvitation") : t("withdrawLink");
 }
@@ -80,7 +79,7 @@ function statusLabel(status: InvitationStatus, t: Translate): string {
   return t(STATUS_LABEL_KEY[status]);
 }
 
-/** The persistent invitation workspace (#777): one composer, one list, one inspector. */
+/** #777 */
 export function InvitationsScreen({
   sponsorOnly = false,
   nav,
@@ -98,7 +97,7 @@ export function InvitationsScreen({
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<Record | null>(null);
   const [expiring, setExpiring] = useState(false);
-  // Withdrawing cannot be undone, so it asks first, inside the panel rather than over it.
+  // Withdrawing cannot be undone, so it asks first.
   const [confirmingExpire, setConfirmingExpire] = useState<string | null>(null);
   const [resending, setResending] = useState(false);
 
@@ -117,7 +116,7 @@ export function InvitationsScreen({
   } = useServerResource(invitationsKey({ status: statusFilter, q, sort, offset }), (signal) =>
     listInvitations({ status: statusFilter, q, sort, offset }, signal),
   );
-  // Counts keep showing while the next page loads, so they do not flicker per keystroke.
+  // Keep the last counts while the next page loads, so they do not flicker per keystroke.
   const [settled, setSettled] = useState<InvitationPage | null>(null);
   if (page && page !== settled) setSettled(page);
   const shown = page ?? settled;
@@ -156,7 +155,6 @@ export function InvitationsScreen({
   const roleNamesOf = (row: Record) =>
     row.roleIds.map((roleId) => roleNames.get(roleId) ?? `#${roleId}`).join(", ");
   const grantsOf = (row: Record) => row.applicationName ?? row.enterpriseName ?? roleNamesOf(row);
-  // A link has no recipient: it is known by what it grants.
   const recipientOf = (row: Record) =>
     row.source === "email" ? labelOf(row) : grantsOf(row) || t("inviteLink");
   const usesOf = (row: Record) =>
@@ -546,7 +544,6 @@ export function InvitationsScreen({
   );
 }
 
-/** One dated step: every dot sits on the same rail, centred on the line that joins them. */
 function TimelineEntry({ last = false, children }: { last?: boolean; children: React.ReactNode }) {
   return (
     <li

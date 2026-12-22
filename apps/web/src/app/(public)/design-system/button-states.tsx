@@ -30,7 +30,7 @@ const STATES = [
   ["disabled", "designSystemDisabledState"],
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 
-/** Every button variant in each state, with the pseudo-states pinned so a reviewer sees them without interacting. */
+/** Pseudo-states are pinned so they show without interaction. */
 export function ButtonStateMatrix() {
   const { t } = useLocale();
   return (

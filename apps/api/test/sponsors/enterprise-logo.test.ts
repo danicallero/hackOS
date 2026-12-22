@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/** H44: logo upload through the API, owner-limited and idempotent. */
+/** H44 */
 
 const getApp = useTestApp();
 

@@ -38,7 +38,7 @@ async function lockRow(db: Queryable, id: number, enterpriseId: number) {
   return rows[0];
 }
 
-/** H74: puts one row back as a version had it, re-creating it under the same id if deleted. */
+/** H74 */
 async function restoreMerchVersion(
   actorId: number,
   { enterpriseId, id, versionId }: z.infer<typeof restoreParams>,

@@ -1,6 +1,6 @@
 "use client";
 
-// One logo variant: preview, file, removal and optional URL (H43, H44).
+// H43, H44
 
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useRef, useState } from "react";

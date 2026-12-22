@@ -11,8 +11,7 @@ import {
   truncateAll,
 } from "../helpers.js";
 
-/** H54 deletion requests: creation is ADMIN_ALL-gated and uses the same
- * server-side delete/anonymize boundary as the in-app account action. */
+/** H54 */
 
 let app: App;
 
@@ -92,9 +91,7 @@ describe("deletion requests (H54)", () => {
       `SELECT action FROM audit_log WHERE entity_type = 'data_subject_request' AND entity_id = $1 ORDER BY id`,
       [String(requestId)],
     );
-    // The original request audit payload contains subjectUserId and is
-    // removed with the departing identity. Only the identity-free completion
-    // marker survives.
+    // The original audit payload contains subjectUserId, so it is removed with the identity.
     expect(requestAuditRows.map((r: { action: string }) => r.action)).toEqual([
       "deletion_completed",
     ]);

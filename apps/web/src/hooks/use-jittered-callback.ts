@@ -3,11 +3,8 @@
 import { useCallback, useEffect, useRef } from "react";
 
 /**
- * Returns a stable function that runs `callback` once after a random delay in
- * `[0, maxDelayMs)`; calls made while one is pending coalesce into it. Public
- * surfaces use it after a payload-free SSE signal, so thousands of clients
- * refetch spread over a window and the server's shared cache answers all but
- * the first from memory instead of the database.
+ * Calls made while one is pending coalesce. The spread lets the server's shared
+ * cache answer a crowd's refetches from memory.
  */
 export function useJitteredCallback(callback: () => void, maxDelayMs: number): () => void {
   const latest = useRef(callback);

@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StatsVisibility } from "./stats-visibility";
 
-// H27: panel exceptions are edited beside the page, and removing a role is undoable.
+// H27
 
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }));
 vi.mock("@/lib/api", async (importOriginal) => ({

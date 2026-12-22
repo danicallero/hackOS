@@ -11,11 +11,8 @@ import { registerRoomsRoutes } from "./rooms.routes.js";
 import { registerTimingRoutes } from "./timing.routes.js";
 
 /**
- * WS-B2 — queue & judging core (H29-H42). Routes are split by surface:
- * rooms/admin, state-machine transitions, judging, reads/streams/TV.
- * The pump worker registers at import time (see pump.ts); the repeatable
- * job is scheduled here except under tests, where pumpTick() is exercised
- * directly.
+ * H29-H42. The pump's repeatable job is not scheduled under test, where pumpTick() is
+ * called directly.
  */
 export async function registerQueueModule(app: FastifyInstance): Promise<void> {
   registerTimingRoutes(app);

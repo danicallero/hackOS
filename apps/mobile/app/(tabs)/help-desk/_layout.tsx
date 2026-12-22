@@ -4,7 +4,6 @@ import { useMeContext } from "@/lib/me-context";
 import { useTabStackScreenOptions } from "@/lib/navigation";
 import { canUseHelpDesk } from "@/lib/tabs";
 
-/** Secondary list pages share the tab root's bar: fixed title (the screen sets it), no large title, soft edge. */
 const fixedListOptions = {
   headerLargeTitle: false,
   headerShadowVisible: false,
@@ -12,7 +11,7 @@ const fixedListOptions = {
   scrollEdgeEffects: { top: "soft" },
 } as const;
 
-/** H61-H67: the Help desk tab owns its stack for its home, team and coverage. */
+/** H61-H67. */
 export default function HelpDeskLayout() {
   const stackScreenOptions = useTabStackScreenOptions();
   const { me } = useMeContext();

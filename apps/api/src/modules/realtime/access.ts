@@ -61,17 +61,14 @@ type TopicGuard = (userId: number, context: AuthorizationContext) => Promise<voi
 const TOPIC_GUARDS: Partial<Record<RefreshTopic, TopicGuard>> = {
   [SSE_TOPICS.AUDIT]: (_userId, context) => requireCapability(context, CAPABILITIES.AUDIT_READ),
   [SSE_TOPICS.TV]: (_userId, context) => requireCapability(context, CAPABILITIES.TV_CONTROL),
-  // The signal is payload-free. Every event attendee owns a public profile
-  // preview and a diary of saved profiles (#934, #935), so event access is
-  // what subscribing requires.
+  // #934, #935: every attendee owns a profile and diary, so event access suffices; the signal is
+  // payload-free.
   [SSE_TOPICS.DIRECTORY]: async (userId) => {
     if (!(await hasEventAccess(pool, userId))) {
       throw new ForbiddenError("Public profiles are only available to event attendees");
     }
   },
-  // Payload-free; any help desk role may refresh its helper, inbox or
-  // coverage view (H61-H67). Accepted mentors without the capability yet
-  // refetch their own profile on focus instead.
+  // H61-H67: payload-free. Accepted mentors without the capability refetch on focus instead.
   [SSE_TOPICS.HELPDESK]: (_userId, context) =>
     requireAnyCapability(context, helpdeskRefreshCapabilities, "Missing help desk capability"),
   [SSE_TOPICS.LOGISTICS]: (_userId, context) =>

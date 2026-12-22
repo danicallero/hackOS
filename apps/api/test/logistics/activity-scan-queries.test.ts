@@ -4,10 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createUser, truncateAll } from "../helpers.js";
 import { assignBadge, createIntolerance, createMeal, setIntolerances } from "./fixtures.js";
 
-/**
- * Query budget of one activity scan (H25, H26): the person card comes from the
- * row already locked for the scan and the replay/count checks share one read.
- */
+/** H25, H26: query budget of one scan. */
 
 beforeEach(async () => {
   await truncateAll();

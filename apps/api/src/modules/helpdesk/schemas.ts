@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { optionalPageQuery } from "../../lib/pagination.js";
 
-// H61-H67 help desk request schemas. Free text is trimmed; control
-// characters are refused (descriptions keep line breaks).
+// H61-H67: control characters are refused.
 const CONTROL = /\p{Cc}/u;
 function line(max: number) {
   return z
@@ -29,7 +28,6 @@ export const userParams = z.object({ userId: id });
 export const topicQuery = z.object({
   q: z.string().trim().max(60).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
-  /** Request forms: only topics offered by published helpers who are in the venue now. */
   available: z.enum(["1", "true"]).optional(),
 });
 export const topicBody = z.object({ name: line(60) });
@@ -92,7 +90,7 @@ export const createRequestBody = z
   });
 export type CreateRequestInput = z.infer<typeof createRequestBody>;
 
-/** H64: editing an open request replaces its content with the creation rules. */
+/** H64 */
 export const editRequestBody = z
   .object({
     description: multiline(500),

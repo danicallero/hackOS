@@ -137,7 +137,6 @@ const QUEUE_STATUS_TONE: Record<string, StateTone> = {
   disqualified: "destructive",
 };
 
-/** One queue entry as a short status and the tone of its marker. */
 export function queueStatusOf(
   entry: {
     status: string;
@@ -197,7 +196,6 @@ export function queueListEntryOf(
   return queueStatusOf({ ...entry, room: null }, t).label;
 }
 
-/** The submission state a participant reads first: winner, submitted or still a draft. */
 export function projectStateOf(project: Pick<NativeProject, "submissionStatus" | "winners">): {
   key: MessageKey;
   /** A word short enough for the capsule on a picture. */
@@ -269,7 +267,6 @@ export class ProjectDraftWriter {
     this.responses = responses;
     this.generation += 1;
   }
-  /** The newest local answers, saved or not. */
   get current() {
     return this.responses;
   }
@@ -333,7 +330,6 @@ export function trackProjectTask<T>(id: number, task: Promise<T>): Promise<T> {
   return task;
 }
 
-/** Wait until pending uploads and saves for one project (or all) have settled. */
 export async function settleProjectDrafts(id?: number) {
   const ids =
     id === undefined ? [...new Set([...draftTasks.keys(), ...draftWriters.keys()])] : [id];

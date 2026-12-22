@@ -134,10 +134,6 @@ export function glassSheetOptions(
   };
 }
 
-/**
- * Keep the native stack back action while removing the app-bar surface and
- * dynamic route title from detail screens.
- */
 export const transparentDetailHeaderOptions = {
   headerBackButtonDisplayMode: "minimal",
   headerBackButtonMenuEnabled: false,
@@ -154,7 +150,6 @@ export const transparentDetailHeaderOptions = {
   headerTransparent: true,
 } as const;
 
-/** Names the screen in the back button's long-press menu without drawing a title in its bar. */
 export function useBackMenuTitle(title: string | null | undefined) {
   const navigation = useNavigation();
   useLayoutEffect(() => {
@@ -167,23 +162,11 @@ export function useBackMenuTitle(title: string | null | undefined) {
  * notification or a deep link. In that case there is no stack entry to pop;
  * replacing with the owning surface keeps the button useful without sending
  * an unhandled GO_BACK action through React Navigation.
- *
- * The optional members make the helper friendly to the small router doubles
- * used by unit tests while the real Expo Router object always provides them.
  */
 export function safeBack(
-  router: Pick<ImperativeRouter, "back"> & Partial<Pick<ImperativeRouter, "canGoBack" | "replace">>,
+  router: Pick<ImperativeRouter, "back" | "canGoBack" | "replace">,
   fallback: Href,
 ): void {
-  if (router.canGoBack?.()) {
-    router.back();
-    return;
-  }
-  if (router.replace) {
-    router.replace(fallback);
-    return;
-  }
-  // Test doubles from older screen tests only implemented `back`; preserving
-  // that behavior keeps those tests useful without weakening production flow.
-  router.back();
+  if (router.canGoBack()) router.back();
+  else router.replace(fallback);
 }

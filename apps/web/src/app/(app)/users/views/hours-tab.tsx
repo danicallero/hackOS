@@ -11,7 +11,7 @@ import { useLocale } from "@/lib/i18n";
 import { type PresenceHours, personAttendanceHref } from "@/lib/logistics";
 import { normalizeSearchText } from "@/lib/search-text";
 
-// H54: the CSV exports, with the same minimum, live in the page's Export panel.
+// H54
 
 function PersonName({ row }: { row: PresenceHours }) {
   return (

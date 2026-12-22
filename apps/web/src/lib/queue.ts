@@ -1,14 +1,10 @@
-/**
- * Typed client for the queue/judging API (H29-H40). Thin wrappers over `@/lib/api`
- * mirroring the read shapes in `apps/api/src/modules/queue/{reads,types}.ts`.
- * Keep these in sync with the backend; when a shape is unclear, read the module.
- */
+// H29-H40: shapes mirror apps/api/src/modules/queue/{reads,types}.ts.
 import type { Question } from "@hackos/shared/questions";
 import type { TranslatedText } from "@/lib/challenges";
 import { api } from "./api";
 import type { EnterpriseSummary } from "./types";
 
-/** Physical stages a team moves through (plan §5; queue_entries.status). */
+/** queue_entries.status */
 export type QueueStatus =
   | "waiting"
   | "called"
@@ -34,11 +30,10 @@ export interface QueueEntry {
   presentation_total_seconds?: number | null;
   completed_at: string | null;
   precalled_at: string | null;
-  /** Approximate wait in minutes, present on room queue projections. */
+  /** Only on room queue projections. */
   eta_minutes?: number | null;
   created_at: string;
   updated_at: string;
-  /** Joined into read models. */
   repo_name?: string;
   repo_description?: string | null;
   repo_github_url?: string | null;
@@ -48,7 +43,7 @@ export interface QueueEntry {
     email: string;
     name: string | null;
     surname: string | null;
-    /** Authenticated photo route; null without a photo (H29). */
+    /** Authenticated route (H29). */
     image?: string | null;
   }>;
 }
@@ -58,10 +53,9 @@ export interface Room {
   name: string;
   location: string | null;
   status: string;
-  /** Present on the room list projection; omitted by room-scoped reads. */
+  /** Omitted by room-scoped reads. */
   enterprise_id?: number | null;
   enterprise_name?: string | null;
-  /** Queue (group) the room serves, shown beside the room name. */
   queue_name?: string | null;
   created_at: string;
   updated_at: string;
@@ -85,33 +79,27 @@ export interface QueueSettings {
   requeue_prompt_default: "top" | "bottom" | "ask";
 }
 
-/** GET /api/queue/rooms/:id/view — feeds operator panels and TV (H41). */
+/** H41 */
 export interface RoomView {
   room: Room;
   state: RoomQueueState | null;
-  /**
-   * The queue this room serves (read-only in the panel), named by its queue
-   * group: a challenge title while the group holds one challenge, the
-   * admin-chosen shared name once several are merged (H46). `criteria` is the
-   * one judging form every team in this queue is scored with.
-   */
+  /** Named by the queue group, so a merged queue shows its shared name; one judging form for all (H46). */
   challenge: {
     id: number;
     title: string;
     enterprise_name: string;
     queue_group_id: number;
-    /** Operator/judge feed only — the public TV projection omits both. */
+    /** The public TV projection omits both. */
     challenge_count?: number;
     judging_panel_criteria?: Question[] | null;
   } | null;
   active: QueueEntry | null;
   called: QueueEntry[];
   next: QueueEntry[];
-  /** Waiting teams temporarily blocked by a member active at another room. */
   crossRoomSkips: CrossRoomSkip[];
 }
 
-/** Why call-next passes over a waiting team (H30 occupancy or H38 eligibility). */
+/** H30 occupancy or H38 eligibility. */
 type CrossRoomSkip =
   | {
       entryId: number;
@@ -130,7 +118,7 @@ type CrossRoomSkip =
       positionPreserved: true;
     };
 
-/** GET /api/queue/challenges/:id/progress (H40). */
+// H40
 export interface ChallengeProgress {
   challengeId: number;
   waiting: number;
@@ -140,23 +128,21 @@ export interface ChallengeProgress {
   disqualified: number;
   other: number;
   byStatus: Record<string, number>;
-  /** Avg minutes/team across every room judging this challenge; null with no completed teams yet. */
+  /** Across all rooms judging this challenge; null until a team completes. */
   avgEvaluationMinutes: number | null;
 }
 
-/** GET /api/queue/rooms/:id/pace (H39). */
+// H39
 export interface RoomPace {
   estimatedCycleMinutes?: number;
-  /** Track's configured preparation allowance (H32). */
+  /** H32 */
   configuredPreparationSeconds?: number;
-  /** Longest a presentation may run for this track; null when unconfigured. */
   configuredPresentationSeconds?: number | null;
   judgingClosesAt?: string | null;
   estimatedFinishAt?: string | null;
   exceedsJudgingClose?: boolean;
   roomId: number;
   desiredMinutesPerTeam: number;
-  /** Rooms (across the event) sharing this challenge's queue. */
   roomCount: number;
   pendingCount: number;
   remainingMinutes: number | null;
@@ -165,7 +151,7 @@ export interface RoomPace {
   suggestedMinutesPerTeam: number | null;
   autoAdjusted: boolean;
   effectiveMinutesPerTeam: number;
-  /** H34/#203: operator-configured called-too-long warning threshold. */
+  /** H34, #203 */
   calledTooLongThresholdMinutes: number;
 }
 
@@ -182,10 +168,7 @@ interface RoomChallengeAssignment {
   assigned_by_email: string | null;
 }
 
-/**
- * Read-only: judges are rostered on the enterprise that owns the room's
- * challenge (`/api/enterprises/:id/judges`), not on the room itself.
- */
+/** Judges are rostered on the enterprise that owns the room's challenge, not on the room. */
 interface RoomJudgeAssignment {
   queue_group_id: number;
   enterprise_id: number;
@@ -200,7 +183,6 @@ interface RoomJudgeAssignment {
   assigned_by_email: string | null;
 }
 
-/** The queue group a room serves; null when the room is unassigned. */
 interface RoomQueueGroupAssignment {
   id: number;
   display_name: string;
@@ -213,7 +195,6 @@ interface RoomQueueGroupAssignment {
   assigned_by_email: string | null;
 }
 
-/** The enterprise a room's pool belongs to; null when the room is unassigned. */
 interface RoomEnterpriseAssignment {
   enterprise_id: number;
   enterprise_name: string;
@@ -227,25 +208,14 @@ interface RoomEnterpriseAssignment {
 export interface RoomAssignments {
   roomId: number;
   room: Room;
-  /** Which enterprise's room pool the room belongs to (H46). */
+  /** H46 */
   enterprise: RoomEnterpriseAssignment | null;
-  /** Which of that enterprise's queues the room currently serves, if any. */
   queueGroup: RoomQueueGroupAssignment | null;
-  /** Every challenge the room judges, via its queue group. */
   challenges: RoomChallengeAssignment[];
   judges: RoomJudgeAssignment[];
 }
 
-/**
- * One judging queue. A queue with more than one challenge is a *shared*
- * queue: one line in every list, one call per team, one judging form (H46).
- *
- * `GET /api/queue/groups` returns every queue the caller may manage (all of
- * them for a queue/sponsor administrator, their own enterprises' for a rep)
- * and `GET /api/enterprises/:id/queue-groups` the same shape for one
- * enterprise — so the room-assignment picker and the all-queues management
- * view share this type.
- */
+// H46: a queue with several challenges is shared: one line, one call per team, one judging form.
 export interface QueueGroup {
   id: number;
   enterpriseId: number;
@@ -257,15 +227,10 @@ export interface QueueGroup {
   challenges: Array<{ id: number; title: string }>;
   rooms: Array<{ id: number; name: string }>;
   criteria: Question[] | null;
-  /** Distinct teams queued for it — a team in two of its challenges is one. */
+  /** A team in two of its challenges counts once. */
   teams: number;
   shared: boolean;
-  /**
-   * Whether any team in this queue has been evaluated. Merging, splitting and
-   * editing the merged judging form are refused from that moment — and only
-   * from that moment: a queue that exists, or is being called from, is still
-   * configurable.
-   */
+  /** From the first evaluation on, merging, splitting and editing the merged form are refused. */
   evaluationStarted: boolean;
 }
 
@@ -275,11 +240,7 @@ interface AssignableRoom {
   queueGroupId: number | null;
 }
 
-/**
- * GET /api/queue/groups/:id/queue — one judging queue in call order. A team
- * queued for several of a shared queue's challenges is one entry, at its best
- * position, exactly as the callable queue dedupes it.
- */
+/** A team queued for several challenges of a shared queue appears once, at its best position. */
 export interface QueueGroupQueue {
   group: {
     id: number;
@@ -293,7 +254,7 @@ export interface QueueGroupQueue {
     repo_id: number;
     repo_name: string;
     challenge_id: number;
-    /** The queue group's name; never an individual challenge title. */
+    /** Never an individual challenge title. */
     queue_name: string;
     status: QueueStatus;
     position: number | null;
@@ -347,11 +308,9 @@ export const setQueueGroupRooms = (queueGroupId: number, roomIds: number[]) =>
 export const moveQueueEntry = (entryId: number, position: number) =>
   api.post(`/api/queue/entries/${entryId}/move-to`, { position });
 
-// ── reads ────────────────────────────────────────────────────────────────
 export const getRoomView = (roomId: number, signal?: AbortSignal) =>
   api.get<RoomView>(`/api/queue/rooms/${roomId}/view`, { signal });
 export const getAllRoomViews = () => api.get<RoomView[]>("/api/tv/rooms", { credentials: "omit" });
-// TV display state and the live-screen config live in lib/tv.ts.
 export const getChallengeProgress = (challengeId: number, signal?: AbortSignal) =>
   api.get<ChallengeProgress>(`/api/queue/challenges/${challengeId}/progress`, { signal });
 export const getRoomPace = (roomId: number, signal?: AbortSignal, challengeId?: number | null) =>
@@ -361,7 +320,7 @@ export const getRoomPace = (roomId: number, signal?: AbortSignal, challengeId?: 
   );
 export const getRoomAssignments = (roomId: number) =>
   api.get<RoomAssignments>(`/api/queue/rooms/${roomId}/assignments`);
-/** GET /api/queue/repos/:id/challenges — every challenge queue a repo belongs to (H40). */
+// H40
 export interface RepoChallenge {
   entry_id: number;
   repo_id: number;
@@ -376,11 +335,11 @@ export interface RepoChallenge {
   room_id: number | null;
   room_name: string | null;
   judging_rooms: Array<{ id: number; name: string }>;
-  /** #931: room where a team member is called or being evaluated elsewhere (H30). */
+  /** #931, H30 */
   busy_room_id: number | null;
   busy_room_name: string | null;
   busy_status: "called" | "in_room" | "presenting" | null;
-  /** H38: false when the project is excluded from judging; it is never called. */
+  /** H38 */
   eligible: boolean;
 }
 
@@ -393,12 +352,8 @@ const queueStatusPriority: Record<string, number> = {
   disqualified: 5,
 };
 
-/**
- * #931/H30: what a member's occupancy elsewhere blocks. Any called/active
- * room blocks calling the team into a different room (the guard allows the
- * room that already holds it); only an evaluation blocks moving it, matching
- * the API guards.
- */
+// #931/H30: mirrors the API guards. A called or active room blocks calls into other rooms;
+// only an evaluation blocks moving the team.
 export function membershipBusyState(
   entry: Pick<RepoChallenge, "busy_status" | "busy_room_id">,
   roomId?: number,
@@ -411,11 +366,7 @@ export function membershipBusyState(
   };
 }
 
-/**
- * Rooms a waiting team can be manually called into, or null when Manual add
- * is not offered: an ineligible project is never called (H38), and H30
- * occupancy blocks every room except the one already holding it (#931).
- */
+/** `null` when Manual add is not offered (H38, H30, #931). */
 export function manualCallRoomIds(
   entry: Pick<
     RepoChallenge,
@@ -432,7 +383,6 @@ export function manualCallRoomIds(
   );
 }
 
-/** Collapse one project's challenge entries to one row per queue group. */
 export function collapseRepoQueueMemberships(entries: RepoChallenge[]): RepoChallenge[] {
   const byQueue = new Map<string, RepoChallenge>();
   for (const entry of entries) {
@@ -464,7 +414,7 @@ export const getRepoChallenges = (repoId: number) =>
 export const listRooms = () => api.get<Room[]>("/api/queue/rooms");
 export const getQueueSettings = () => api.get<QueueSettings>("/api/queue/settings");
 
-// ── room control (H29, H35) ────────────────────────────────────────────────
+// H29, H35
 // Without a caller key `apiFetch` mints an intent-stable one for every mutation (#995).
 const idem = (key?: string) => (key ? { headers: { "Idempotency-Key": key } } : undefined);
 
@@ -492,10 +442,9 @@ export const updateQueueSettings = (body: {
   calledTooLongThresholdMinutes?: number;
   requeuePromptDefault?: QueueSettings["requeue_prompt_default"];
 }) => api.patch<QueueSettings>("/api/queue/settings", body);
-/** Every queue the caller may manage, across enterprises. */
 export const listQueueGroups = () =>
   api.get<{ groups: QueueGroup[] }>("/api/queue/groups").then((r) => r.groups);
-/** Every enterprise, for the Rooms admin page's enterprise picker (H46). */
+/** H46 */
 export const listEnterprises = () =>
   api.get<{ enterprises: EnterpriseSummary[] }>("/api/enterprises").then((r) => r.enterprises);
 export const assignRoomEnterprise = (
@@ -535,9 +484,7 @@ export const generateQueue = (queueGroupId: number) =>
 export const clearQueue = (queueGroupId: number) =>
   api.delete<{ cleared: number }>(`/api/queue/groups/${queueGroupId}/entries`);
 
-// ── entry transitions (H30-H34) ────────────────────────────────────────────
-// Critical mutations accept an Idempotency-Key; pass a fresh uuid to dedupe
-// double-clicks/retries (apps/api/src/lib/idempotency.ts).
+// H30-H34: pass a fresh Idempotency-Key to dedupe double-clicks and retries.
 type EntryAction =
   | "notify-enter"
   | "remind-waiting"
@@ -572,7 +519,7 @@ export const moveQueueEntryToPosition = (
     { position, ...(reason ? { reason } : {}) },
     idem(idempotencyKey),
   );
-// ── judging / evaluation (H36-H37) ─────────────────────────────────────────
+// H36-H37
 interface AttemptReview {
   attempt_id: number;
   scores: Record<string, unknown>;
@@ -643,8 +590,7 @@ export const releaseReviewFieldLease = (entryId: number, field: string) =>
 export const searchTeams = (challengeId: number, q: string) =>
   api.get<QueueSearchResult[]>(`/api/queue/challenges/${challengeId}/search`, { query: { q } });
 
-// ── reviews overview detail (H46) ──────────────────────────────────────────
-/** The ficha behind a reviews-overview row: project, panel questions, answers. */
+// H46
 export interface ReviewDetail {
   entryId: number;
   status: string;
@@ -682,7 +628,7 @@ export const saveReviewFromOverview = (entryId: number, body: Record<string, unk
 export const messageReviewTeam = (entryId: number, message: string) =>
   api.post<{ recipients: number }>(`/api/queue/reviews/${entryId}/message`, { message });
 
-/** CSV export URLs (open directly — credentialed download) (H40). */
+/** Opened directly as credentialed downloads (H40). */
 export const exportUrls = (challengeId: number) => ({
   queue: `/api/queue/challenges/${challengeId}/export/queue.csv`,
   evaluations: `/api/queue/challenges/${challengeId}/export/evaluations.csv`,

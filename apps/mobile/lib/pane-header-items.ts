@@ -92,12 +92,10 @@ export function queueStatusBadge(health: { attention: number; saved: number }): 
 /** A pane at least this wide shows the status with its label; narrower ones show the symbol only. */
 export const STATUS_LABEL_MIN_PANE_WIDTH = 420;
 
-/** Whether the status bar item shows its label (a glass capsule) or just its symbol (a circle). */
 export function statusShowsLabel(paneWidth: number, accessibilityText: boolean): boolean {
   return !accessibilityText && paneWidth >= STATUS_LABEL_MIN_PANE_WIDTH;
 }
 
-/** The Ready / needs-attention control; pressing it opens the queue sheet. */
 export function queueStatusBarItem({
   health,
   label,

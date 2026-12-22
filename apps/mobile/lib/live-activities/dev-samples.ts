@@ -17,18 +17,10 @@ import { applyDesiredActivities, endAllActivities } from "./apply";
 import type { DesiredActivity } from "./model";
 
 /**
- * DEVELOPMENT ONLY (#966). `hackos://dev/live-activity?sample=<name>` shows
- * sample Live Activities without a backend, for simulator review and
- * screenshots. Only reachable through `app/+native-intent.tsx` behind
- * `__DEV__`, so production bundles drop this module entirely.
- *
- * Samples: queue-waiting, queue-estimating, queue-called, queue-in-room,
- * staff-upcoming, staff-live (a meal), staff-live-other, staff-starting,
- * all, plus the attendee, deadline and accreditation ones in `KIND_SAMPLES`;
- * `end` removes them. The `-starting` samples start a minute later and turn
- * live then on their own (H25, H59: stale at the start). The `-long` ones are
- * the layout worst cases: long names and places, two-digit hours, four-digit
- * counts.
+ * DEVELOPMENT ONLY (#966): `hackos://dev/live-activity?sample=<name>` shows sample Live Activities
+ * without a backend. Only reachable through `app/+native-intent.tsx` behind `__DEV__`. `-starting`
+ * samples turn live on their own after a minute (H25, H59); `-long` ones are the layout worst
+ * cases; `end` removes them.
  */
 const MINUTE = 60_000;
 

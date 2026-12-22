@@ -24,7 +24,6 @@ export function sizeClassValue<T>(sizeClass: WindowSizeClass, values: SizeClassV
   return values.compact;
 }
 
-/** The value for the current window's size class; re-renders on fold, rotate and resize. */
 export function useSizeClassValue<T>(values: SizeClassValues<T>): T {
   return sizeClassValue(useWindowSizeClass().sizeClass, values);
 }

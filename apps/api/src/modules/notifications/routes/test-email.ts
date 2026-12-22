@@ -17,7 +17,7 @@ const testEmailBody = z.object({
   language: z.enum(["es", "gl", "en"]).default("es"),
 });
 
-/** H52: individual email notice from the no-reply sender, for delivery and rendering checks. */
+/** H52 */
 export function registerTestEmailRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
 

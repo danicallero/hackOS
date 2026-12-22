@@ -1,11 +1,6 @@
 "use client";
 
-// Drag-and-drop primitives for the question builder (H11): thin wrappers
-// around dnd-kit's useSortable/useDroppable so questions-card.tsx can stay
-// focused on the domain logic (which field/section moved where) instead of
-// dnd-kit's API. The generic drag handle and single-item sortable wrapper
-// live in components/common/drag-handle.tsx, shared with the challenge
-// judging panel builder (issue #423).
+// H11. The drag handle is shared with the judging panel builder (issue #423).
 
 import { useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
@@ -16,7 +11,6 @@ import { cn } from "@/lib/utils";
 
 export { DragHandle };
 
-/** Sortable wrapper for one field card within its section/ungrouped block. */
 export function SortableField({
   id,
   children,
@@ -34,7 +28,6 @@ export function SortableField({
   );
 }
 
-/** Sortable wrapper for one section block (drag handle lives on its header). */
 export function SortableSection({
   id,
   children,
@@ -72,8 +65,7 @@ export function SortableSection({
   );
 }
 
-/** Makes a block's field list a valid drop target even when it has zero
- *  fields (a plain SortableContext provides no drop surface when empty). */
+/** A plain SortableContext provides no drop surface when empty. */
 export function DroppableBlock({
   id,
   className,
@@ -94,7 +86,6 @@ export function DroppableBlock({
   );
 }
 
-/** Empty-block placeholder shown inside a section/ungrouped block with no fields. */
 export function EmptyBlockHint() {
   const { t } = useLocale();
   return (

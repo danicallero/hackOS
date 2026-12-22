@@ -9,8 +9,7 @@ test("TV reveals published winners without a mode change", async ({ page }, info
       return route.fallback();
     }
     const path = new URL(route.request().url()).pathname;
-    // The wall refreshes from the public-tv stream, not by polling: once published,
-    // every (re)connection delivers the payload-free invalidation.
+    // The wall does not poll: every (re)connection delivers the invalidation.
     if (path === "/api/realtime/stream" || path === "/api/tv/stream") {
       const envelope = {
         topic: "public-tv",

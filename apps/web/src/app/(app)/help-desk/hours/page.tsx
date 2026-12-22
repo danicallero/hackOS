@@ -9,7 +9,7 @@ import { useCan } from "@/lib/session";
 import { HelpdeskError } from "../shared";
 import { HoursEditor } from "./hours-editor";
 
-/** H64: organizers set when the help desk accepts new requests, behind the help desk's gear. */
+/** H64 */
 export default function HelpdeskHoursPage() {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.HELPDESK_MANAGE);

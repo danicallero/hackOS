@@ -1,6 +1,6 @@
 "use client";
 
-// #1083: the root of /verify: type the CSV printed on a certificate copy to open the official document.
+// #1083
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,14 +12,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale } from "@/lib/i18n";
 
-/** Accepts the bare code or the whole verification link the QR points to. */
+/** Accepts the bare code or the link the QR points to. */
 function codeFrom(value: string): string {
   const trimmed = value.trim();
   const fromLink = /\/verify\/([^/?#\s]+)/.exec(trimmed)?.[1];
   return fromLink ?? trimmed;
 }
 
-// The API rejects anything shorter than this (certificates carry 24 characters).
+// Matches the API's minimum code length.
 const MIN_CODE_LENGTH = 16;
 
 export default function VerifyRootPage() {

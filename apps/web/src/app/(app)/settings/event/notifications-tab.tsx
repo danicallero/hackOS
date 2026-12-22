@@ -1,8 +1,7 @@
 "use client";
 
-// Everything the event sends by itself: activity reminders, judging alerts and
-// Live Activities (H34, H38, H45, H51, #966). Each part keeps its own
-// capability and endpoint; they share one save and unsaved-change guard (R011).
+// H34, H38, H45, H51, #966: each part keeps its own capability and endpoint under one save and
+// unsaved-change guard (R011).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useState } from "react";

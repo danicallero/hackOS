@@ -28,7 +28,7 @@ async function seededRoleTags(): Promise<Map<string, RoleTag>> {
 
 const isLegacy = (tag: string) => (LEGACY_SCHEDULE_AUDIENCES as readonly string[]).includes(tag);
 
-/** What a write stores: `participant` reached everyone, the other two name their seeded role. */
+/** H59 */
 export async function toRoleAudiences(tags: string[]): Promise<RoleTag[]>;
 export async function toRoleAudiences(tags: string[] | undefined): Promise<RoleTag[] | undefined>;
 export async function toRoleAudiences(tags: string[] | undefined): Promise<RoleTag[] | undefined> {
@@ -61,7 +61,7 @@ function translate(value: unknown, legacyOf: Map<string, string>): unknown {
   return copy;
 }
 
-/** `preSerialization` hook of every route that answers schedule items. */
+/** H59 */
 export async function serveLegacyAudiences(
   req: FastifyRequest,
   _reply: unknown,

@@ -30,11 +30,6 @@ type OperatorAction =
   | "absent"
   | "top";
 
-/**
- * The operator's default view is room-first. Normal communication stays
- * visible on the team row; exceptional queue changes stay in the overflow
- * menu so the room board remains easy to scan.
- */
 export function QueueOperatorConsole({
   rooms,
   canOperate,
@@ -48,9 +43,7 @@ export function QueueOperatorConsole({
   canOperate: boolean;
   connected: boolean;
   hasConnected?: boolean;
-  /** The console's own controls at the live bar's end: search, arrival hints. */
   toolbar?: React.ReactNode;
-  /** Rendered between the live bar and the lanes, such as an open search. */
   above?: React.ReactNode;
   onChanged: () => void;
 }) {
@@ -210,10 +203,7 @@ export function QueueOperatorConsole({
   );
 }
 
-/**
- * One room as a T6 lane: its door, then its queue. Rooms start paused, so a
- * room never opened stays on the board beside the active ones (H35, #1675).
- */
+/** Rooms start paused, so a never-opened room stays on the board (H35, #1675). */
 function RoomLane({
   room,
   matchingEntryIds,
@@ -286,7 +276,6 @@ function RoomLane({
   );
 }
 
-/** The rows of a lane section, as on the judging desk: one line per team, actions at the end. */
 function LaneRows({
   entries,
   numbered = false,

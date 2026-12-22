@@ -28,7 +28,7 @@ export function screenTitleElement(
       style: {
         color: colors.label,
         flexShrink: 1,
-        // A pane's title sat high against its circles; the bar itself stays flush with the window top.
+        // Lines the pane's title up with its circles; the bar stays flush with the window top.
         ...(inPane ? { marginTop: PANE_BAR_TOP } : null),
         ...SCREEN_TITLE,
       },

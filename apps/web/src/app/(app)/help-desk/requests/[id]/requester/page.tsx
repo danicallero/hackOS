@@ -15,7 +15,7 @@ import type { HelpRequest } from "../../../model";
 import { requestListSource } from "../../../navigation";
 import { useHelpdesk } from "../../../shared";
 
-/** H64: the requester's public profile, read from the request a helper can see. */
+/** H64 */
 export default function RequesterPage() {
   const { id } = useParams<{ id: string }>();
   const { t } = useLocale();

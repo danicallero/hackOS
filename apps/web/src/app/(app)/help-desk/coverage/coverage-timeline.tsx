@@ -10,13 +10,7 @@ import type { CoverageDay, PlacedSlot } from "./coverage-model";
 
 const BAR_AREA = "h-16";
 
-/**
- * H67: helpers scheduled per time slot, one 24-hour row per event day on a
- * shared vertical scale. Each bar is a button in one roving tab stop per day
- * (arrow keys move), so every count is reachable without hover; the selected
- * slot's details render beside the chart. Slots in the range with nobody
- * scheduled show a gap marker; hours outside the range stay empty.
- */
+/** H67: one roving tab stop per day, so every count is reachable without hover. */
 export function CoverageTimeline({
   days,
   stepMinutes,
@@ -102,7 +96,6 @@ function DayRow({
 }) {
   const group = useRef<HTMLDivElement>(null);
   const width = (stepMinutes / DAY_MINUTES) * 100;
-  // Counts sit inside the bars while a slot is wide enough to hold one.
   const labelled = stepMinutes >= 60;
   const focusIndex = Math.max(
     0,

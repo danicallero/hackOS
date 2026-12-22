@@ -83,6 +83,7 @@ import {
 import { fixedScrollHeaderOptions } from "@/lib/screen-header-options";
 import { canManageSchedule, canReadFullSchedule, canScanActivities } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
+import { useRead } from "@/lib/use-read";
 import { useRsvpAttending } from "@/lib/use-rsvp-attending";
 import { useScheduleNotifications } from "@/lib/use-schedule-notifications";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
@@ -96,15 +97,9 @@ import { PANE_BAR_INSET } from "@/theme/screen-title";
 const CONTENT_PADDING = 20;
 const OWNER_AVATAR = 36;
 const TITLE_PADDING = space.sm;
-/** Scroll distance the large title must move back before the bar's compact title and Edit leave. */
 const TITLE_HYSTERESIS = 8;
-/** The staff sheet's grabber and title, which scrolled content passes under. */
 
-/**
- * One schedule item. As a route it owns its native header; `embedded` (the detail pane of a
- * two-pane Schedule on an expanded window) draws a plain title row instead and has no back.
- */
-/** Slot width of a native bar action grouped with another, as in the Schedule bar. */
+/** `embedded` (two-pane Schedule) draws a plain title row and no back. */
 const NATIVE_BAR_GROUP_WIDTH = 50;
 
 export function ScheduleDetailScreen({
@@ -119,17 +114,13 @@ export function ScheduleDetailScreen({
 }: {
   id?: string;
   embedded?: boolean;
-  /** Embedded: the content column's width; the page wash still fills the pane. */
+  /** The page wash still fills the pane. */
   columnMaxWidth?: number;
-  /** Bumped by the host (the side-column pencil) to open the editor. */
   editSignal?: number;
-  /** Embedded: reports the scroll offset so the host can fade in its top band. */
   onScrollOffset?: (offset: number) => void;
-  /** Embedded: the host's top band the content starts below. */
   topInset?: number;
-  /** Embedded on iOS: the pane is its own native stack, so its bar holds the actions and the collapsed title. */
+  /** The pane's bar holds the actions and collapsed title. */
   nativePane?: boolean;
-  /** Embedded native pane: the host's own trailing bar items, after this screen's. */
   barItems?: PaneBarItem[];
 }) {
   const params = useLocalSearchParams<{ id: string; title?: string }>();
@@ -162,7 +153,6 @@ export function ScheduleDetailScreen({
   streamDownRef.current = useStreamRefresh(() => void load(), { publicContent: true });
   const notifications = useScheduleNotifications(data ?? []);
   const [editing, setEditing] = useState(false);
-  // iOS draws the large title in the content and the compact one in the bar once it scrolls under.
   const [titleBottom, setTitleBottom] = useState<number | null>(null);
   const [titleShown, setTitleShown] = useState(false);
   const {
@@ -272,8 +262,7 @@ export function ScheduleDetailScreen({
   const rsvp = useRsvpAttending(id, canManage, data);
 
   const rawItem = data?.find((candidate) => String(candidate.id) === id) ?? null;
-  // H50 extension: resolve into the viewer's language here so the rest of
-  // this screen keeps reading plain item.title/item.description unchanged.
+  // H50
   const item = rawItem ? { ...rawItem, ...resolveScheduleText(rawItem, language) } : null;
   const reminderOn = item && notifications.ready ? notifications.isEntrySubscribed(item) : null;
   const glassAvailable = isRealLiquidGlassAvailable();
@@ -319,18 +308,10 @@ export function ScheduleDetailScreen({
   const staffItem = adminItem ?? (item?.notes !== undefined ? item : null);
   const hasStaffItem = staffItem !== null && staffItem !== undefined;
   const [audienceRoles, setAudienceRoles] = useState<{ id: number; name: string }[]>([]);
-  useEffect(() => {
-    if (!staffOpen || !hasStaffItem) return;
-    let cancelled = false;
-    void fetchScheduleAudienceRoles()
-      .then((roles) => {
-        if (!cancelled) setAudienceRoles(roles);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [staffOpen, hasStaffItem]);
+  const audienceRead = useRead(
+    staffOpen && hasStaffItem ? fetchScheduleAudienceRoles : null,
+    setAudienceRoles,
+  );
   const showStaffPublishAt = staffItem?.visibility === "hidden";
   const eventZone = useEventTimeZone();
   const zoneHint = eventZoneHint(language, eventZone);
@@ -626,6 +607,9 @@ export function ScheduleDetailScreen({
               <StaleDataBanner updatedAt={staleSince} />
               {adminError && (editing || !adminItem) && canReadFull ? (
                 <RequestFeedback error={adminError} onRetry={() => void loadAdmin()} />
+              ) : null}
+              {audienceRead.error ? (
+                <RequestFeedback error={audienceRead.error} onRetry={audienceRead.retry} />
               ) : null}
               {notifications.error ? (
                 <RequestFeedback
@@ -986,7 +970,6 @@ function DetailTextSection({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** A titled grouped card with a separator between each of its rows. */
 function DetailCard({ title, children }: { title: string; children: ReactNode }) {
   const rows = Children.toArray(children);
   return (
@@ -1016,7 +999,6 @@ function DetailCard({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-/** The place block: a heading over a hairline, the place's name large, the rest of the address quiet. */
 function LocationSection({ heading, location }: { heading: string; location: string }) {
   const [name, ...rest] = location.split(",");
   const address = rest.join(",").trim();
@@ -1038,7 +1020,7 @@ function LocationSection({ heading, location }: { heading: string; location: str
   );
 }
 
-/** H59: a coordinator, with their photo or generated mascot (also for a name with no account). */
+/** H59: the mascot also covers a name with no account. */
 function OwnerRow({ owner }: { owner: ScheduleOwner }) {
   const name = ownerDisplayName(owner);
   return (
@@ -1073,7 +1055,6 @@ function OwnerRow({ owner }: { owner: ScheduleOwner }) {
   );
 }
 
-/** One staff fact, two to a row. */
 function StatTile({
   icon,
   label,

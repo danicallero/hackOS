@@ -1,10 +1,6 @@
 "use client";
 
-// Food-intolerance dictionary manager (H12/H25), rendered inside the Libraries
-// page's tab. Admins maintain the shared, i18n catalog used by the
-// registration/profile pickers and the application dietary field. There is no
-// admin GET — we list via the public endpoint — and mutate via the guarded
-// POST/PATCH/DELETE /api/food-intolerances (capability INTOLERANCES_MANAGE).
+// H12, H25: there is no admin GET; listed through the public endpoint.
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
@@ -45,8 +41,7 @@ import { LibraryToolbar } from "./library-toolbar";
 
 const FORM_ID = "intolerance-form";
 
-// i18nTextSchema requires all three locales for a label. Descriptions are
-// optional but all-or-nothing: the API rejects a partial {en,es,gl}.
+// Descriptions are all-or-nothing: the API rejects a partial {en,es,gl}.
 const schema = z
   .object({
     label: z.object({
@@ -116,7 +111,7 @@ export function IntolerancesManager() {
     "couldNotLoadDictionary",
   );
   const entries = data ?? [];
-  // `null` => closed; a partial with no id => create; with id => edit.
+  // `null`: create; with id: edit; undefined: closed.
   const [editing, setEditing] = useState<Intolerance | null | undefined>(undefined);
   const removal = useLibraryDelete<Intolerance>({
     path: "/api/food-intolerances",
@@ -136,9 +131,8 @@ export function IntolerancesManager() {
   });
   const { reset } = form;
 
-  // Prime the form whenever the create/edit modal opens.
   const isMobile = useIsMobile();
-  // A new entry is written in the table itself; phones have no room for that row.
+  // Phones have no room for the in-table create row.
   const inRow = editing === null && !isMobile;
   const formOpen = editing !== undefined && !inRow;
 
@@ -163,7 +157,6 @@ export function IntolerancesManager() {
         es: values.label.es.trim(),
         gl: values.label.gl.trim(),
       },
-      // Send null (not a partial) when blank — the schema requires all three otherwise.
       description: anyDesc ? { en: d.en.trim(), es: d.es.trim(), gl: d.gl.trim() } : null,
     };
     try {

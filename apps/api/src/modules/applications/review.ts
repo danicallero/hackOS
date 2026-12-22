@@ -18,10 +18,10 @@ import {
 
 import type { ResponseRow } from "./types.js";
 
-/** H12/H14: give an applicant their response back for revision. An applicant
- * keeps an application-granted role only when the next submit is configured
- * for auto-accept; otherwise the role and live ticket access are revoked until
- * a later review/confirmation restores them. */
+/**
+ * H12/H14: an applicant keeps an application-granted role only when the next submit auto-accepts;
+ * otherwise role and ticket access are revoked until a later review or confirmation.
+ */
 export async function returnToDraft(
   actorId: number,
   responseId: number,
@@ -76,9 +76,9 @@ export async function returnToDraft(
   return result.response;
 }
 
-// ── review (H13) ─────────────────────────────────────────────────────────────
+// H13
 
-/** H53: folds this save into the author's audit row of the last 30 minutes, if one exists. */
+/** H53: folds the save into the author's audit row of the last 30 minutes. */
 async function mergeIntoEditSession(
   client: pg.PoolClient,
   session: { authorId: number; responseId: number; editSessionId: string },
@@ -136,7 +136,7 @@ export async function upsertReview(
   editSessionId?: string,
 ): Promise<void> {
   await withTransaction(async (client) => {
-    await lockResponse(client, responseId, authorId); // ensures the response exists and is in scope
+    await lockResponse(client, responseId, authorId);
     const before = await readOwnReview(client, responseId, authorId);
     const next = { score: score ?? null, notes: notes ?? null };
     // H53: one bounded editing session, without retaining private review text.

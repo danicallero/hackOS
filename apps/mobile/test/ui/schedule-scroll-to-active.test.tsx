@@ -24,15 +24,19 @@ let mockFailNextScroll = false;
  * press on an already-open Schedule. */
 let mockIsFocused = false;
 
+type ScrollFailHandler = (info: {
+  averageItemLength: number;
+  highestMeasuredFrameIndex: number;
+  index: number;
+}) => void;
+
 jest.mock("@/lib/use-unread-notifications", () => ({ useUnreadNotificationCount: () => 0 }));
 jest.mock("react-native", () => {
   const RN = jest.requireActual("react-native");
   const React = require("react");
   const Actual = RN.SectionList;
   const Spy = React.forwardRef((props: Record<string, unknown>, ref: unknown) => {
-    // Untyped on purpose: babel-plugin-jest-hoist rejects the parameter names
-    // in a function type annotation written inside a jest.mock factory.
-    const onFail = props.onScrollToIndexFailed;
+    const onFail = props.onScrollToIndexFailed as ScrollFailHandler | undefined;
     React.useImperativeHandle(ref, () => ({
       scrollToLocation: (params: {
         sectionIndex: number;
@@ -40,7 +44,7 @@ jest.mock("react-native", () => {
         animated?: boolean;
       }) => {
         mockScrollCalls.push(params);
-        if (mockFailNextScroll && typeof onFail === "function") {
+        if (mockFailNextScroll && onFail) {
           mockFailNextScroll = false;
           onFail({ averageItemLength: 100, highestMeasuredFrameIndex: 2, index: 12 });
         }

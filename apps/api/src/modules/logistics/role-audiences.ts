@@ -1,10 +1,7 @@
 import type { Queryable } from "../../db/pool.js";
 import { pool } from "../../db/pool.js";
 
-/**
- * The audience tags of the publicly visible roles a user holds in the current
- * edition or globally (`role:<id>`), so an item that names a role reaches everyone who holds at least one of them.
- */
+/** H59 */
 export async function roleAudienceTagsForUsers(
   userIds: number[],
   db: Queryable = pool,

@@ -6,7 +6,7 @@ import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
@@ -52,12 +52,7 @@ function toStateMap(role: RoleSummary): CapabilityStateMap {
   return map;
 }
 
-/**
- * H8: one role's record (T2): Permissions, Members and Rules views, with
- * name, visibility and event access edited in its property panel. Every save
- * calls back into the parent, which owns the roles and re-syncs this one in
- * place; this component holds only in-progress edits.
- */
+/** H8: edits go to the parent, which owns the roles; only in-progress edits live here. */
 export function RoleEditor({
   role,
   roles,
@@ -73,21 +68,20 @@ export function RoleEditor({
   onResetToDefault,
 }: {
   role: RoleSummary;
-  /** The whole hierarchy, to show what an inherited capability depends on. */
   roles: RoleSummary[];
   users: Map<number, UserListItem>;
-  /** Saves one property; rejects on failure (the panel reports it). */
+  /** Rejects on failure; the panel reports it. */
   onSaveDetails: (patch: Partial<RoleDetailsPatch>) => Promise<void>;
   onSaveCapabilities: (
     capabilities: { capability: string; state: PermissionState }[],
   ) => Promise<void>;
   onAddMember: (userId: number, user?: UserListItem) => Promise<void>;
   onRemoveMember: (userId: number) => Promise<void>;
-  /** Bulk removal (H8): parallelizes the same per-user DELETE, surfaces partial failures. */
+  /** H8 */
   onRemoveMembers: (userIds: number[]) => Promise<void>;
   onDelete: () => Promise<void>;
   searchUsers: (query: string) => Promise<UserOption[]>;
-  /** H8: only meaningful when role.isSeeded — reports drift from role_seed_defaults. */
+  /** H8: only meaningful when role.isSeeded. */
   loadSeedDiff: () => Promise<RoleSeedDiff>;
   onResetToDefault: () => Promise<void>;
 }) {
@@ -98,10 +92,7 @@ export function RoleEditor({
     aliases: { display: "capabilities", overview: "capabilities", advanced: "capabilities" },
   });
 
-  // H8: is_protected is the real, DB-enforced lockout (assertNotProtectedRole,
-  // role-authority.ts) — every control this UI disables mirrors exactly what
-  // the server refuses. system:superadmin is the only role that carries this
-  // flag today, but the check is generic for any future protected role.
+  // H8: mirrors the server's assertNotProtectedRole lockout.
   const isProtected = role.isProtected;
 
   const [caps, setCaps] = useState<CapabilityStateMap>(() => toStateMap(role));
@@ -115,21 +106,18 @@ export function RoleEditor({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  // H8: seeded roles can drift from their seed-time snapshot as
-  // an admin edits their capabilities; re-check on every role change (and
-  // after every capability save/reset, since applyRole gives us a new
-  // `role` object) so the "reset to default" banner tracks live drift.
+  // H8: `role` is a new object after every capability save, so the drift banner is re-checked.
   const [seedDiff, setSeedDiff] = useState<RoleSeedDiff | null>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: loadSeedDiff is a fresh closure per render (like searchUsers); depending only on role identity is intentional.
+  const readSeedDiff = useEffectEvent(loadSeedDiff);
   useEffect(() => {
     let active = true;
     if (!role.isSeeded) {
       setSeedDiff(null);
       return;
     }
-    loadSeedDiff()
+    readSeedDiff()
       .then((d) => {
         if (active) setSeedDiff(d);
       })
@@ -177,7 +165,7 @@ export function RoleEditor({
     [roles, role.position],
   );
 
-  /** The lower roles that decide `cap` for a member who also holds them (H8). */
+  /** H8 */
   function inheritedFrom(cap: string): InheritSources | undefined {
     const deciding = lowerRoles.flatMap((r) => {
       const state = r.capabilities.find((c) => c.capability === cap)?.state;
@@ -232,7 +220,6 @@ export function RoleEditor({
           {null}
         </PageSection>
       )}
-      {/* The Permissions view names this panel (H8). */}
       <div className="space-y-3">
         {isProtected && (
           <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>
@@ -299,13 +286,7 @@ export function RoleEditor({
     />
   );
 
-  // H8: per-role automatic grant/revoke rules — scoped to `role` (the rules
-  // that target it), reusing GrantRulesPanel's list/create/edit/delete logic
-  // in its scoped mode. The role picker in that mode is dropped entirely
-  // (you're already looking at the role), so no roles catalog is passed
-  // down here. A protected role can never be a rule's target (server-
-  // enforced), so this mirrors Capabilities/Members and disables mutation
-  // rather than hiding the tab.
+  // H8: a protected role can never be a rule's target.
   const grantRulesSection = <GrantRulesPanel scopedRole={role} disabled={isProtected} />;
 
   const deleteModal = (
@@ -563,8 +544,7 @@ function MembersPanel({
     [search, existingSet],
   );
 
-  // Drop any selected id that's no longer a member (removed elsewhere, or
-  // this role's membership changed under us via the live refresh).
+  // Members can be removed elsewhere while selected.
   useEffect(() => {
     setSelectedIds((prev) => {
       const next = new Set([...prev].filter((id) => existingSet.has(id)));
@@ -609,7 +589,6 @@ function MembersPanel({
     role.memberIds.length > 0 && role.memberIds.every((id) => selectedIds.has(id));
 
   return (
-    // The Members view names this panel (H8).
     <div className="space-y-3">
       {disabled && (
         <p className="text-muted-foreground text-sm text-pretty">{t("superadminLockedDesc")}</p>

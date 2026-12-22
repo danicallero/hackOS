@@ -9,7 +9,7 @@ async function scrape(): Promise<string> {
   return response.body;
 }
 
-// #539: BullMQ depth and failures, and unexpected errors, are scrapeable.
+// #539
 describe("operational metrics", () => {
   it("exports job counts for every registered queue", async () => {
     const { registeredQueueNames } = await import("../../src/lib/queues.js");

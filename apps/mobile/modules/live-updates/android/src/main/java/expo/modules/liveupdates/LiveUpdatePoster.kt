@@ -16,15 +16,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.graphics.drawable.IconCompat
 
 /**
- * Posts Android Live Updates (#966, H38, H25, H26, H59, H19, H22). Hybrid, because promotion
- * forbids custom views and colorized notifications:
- *
- * - Promoted (Android 16+ and `canPostPromotedNotifications()`): a real Live
- *   Update — status-bar chip, lock screen, top of the shade — with the hero
- *   datum as title, a round badge as large icon and a ProgressStyle track.
- * - Custom card (everything else): an ongoing notification with
- *   DecoratedCustomViewStyle and the iOS-like card of [LiveUpdateCardViews].
- *   Also used when the promoted build fails the system's promotable checks.
+ * #966, H38, H25, H26, H59, H19, H22. Hybrid, because promotion forbids custom
+ * views and colorized notifications.
  */
 object LiveUpdatePoster {
   const val TAG_PREFIX = "hackos.live-update:"
@@ -40,7 +33,6 @@ object LiveUpdatePoster {
     return manager(context).canPostPromotedNotifications()
   }
 
-  /** Returns false (posting nothing) when unsupported or notifications are blocked. */
   fun show(context: Context, content: LiveUpdateContent): Boolean {
     if (!isSupported()) return false
     val manager = manager(context)
@@ -67,11 +59,6 @@ object LiveUpdatePoster {
 
   enum class Path { PROMOTED, CARD }
 
-  /**
-   * The custom card only when promotion is truly unavailable: below Android
-   * 16, promotion revoked (user/OEM), or a promoted build the system would
-   * not promote. Never by accident on a device that can promote.
-   */
   fun choosePath(sdk: Int, canPostPromoted: Boolean, promotable: Boolean): Path =
     if (sdk >= BAKLAVA && canPostPromoted && promotable) Path.PROMOTED else Path.CARD
 
@@ -91,10 +78,7 @@ object LiveUpdatePoster {
       .apply { sortKey(content.rank)?.let { setSortKey(it) } }
   }
 
-  /**
-   * The device rank as a sort key (sort keys compare as strings): rank 0
-   * sorts before rank 1, and before 10. Null leaves the system order.
-   */
+  /** Zero-padded because sort keys compare as strings. */
   fun sortKey(rank: Int?): String? =
     rank?.takeIf { it >= 0 }?.let { "hackos-" + it.toString().padStart(4, '0') }
 
@@ -105,9 +89,7 @@ object LiveUpdatePoster {
       .setLargeIcon(LiveUpdateArt.badge(context, content.icon, content.tone, 48f))
     content.text?.let { builder.setContentText(it) }
     content.subText?.let { builder.setSubText(it) }
-    // The chip shows this text in preference to the `when` time; without it
-    // the chip falls back to the `when` time (time left, or the count-up since
-    // the call) or the small icon.
+    // Without chip text the chip falls back to the `when` time or the small icon.
     content.shortCriticalText?.let { builder.setShortCriticalText(it) }
     applyWhen(builder, content)
 
@@ -130,7 +112,6 @@ object LiveUpdatePoster {
       action(context, content)?.let { builder.addAction(it) }
       return builder
     }
-    // The card carries its own timers and the Scan button.
     builder.setShowWhen(false)
     val actionIntent = content.actionUrl?.let { viewIntent(context, it, requestCode(content.id, 1)) }
     return builder
@@ -155,7 +136,6 @@ object LiveUpdatePoster {
     ).build()
   }
 
-  /** The hero number in bold, e.g. "**~12 min** · #4"; plain when it does not lead the title. */
   private fun emphasized(title: String, emphasis: String?): CharSequence {
     if (emphasis.isNullOrEmpty()) return title
     val start = title.indexOf(emphasis)
@@ -167,14 +147,10 @@ object LiveUpdatePoster {
 
   /** How the promoted notification shows its `when` instant (chip and header). */
   enum class WhenStyle {
-    /**
-     * A countdown as the system's own short time delta (`5min`, `1hr`), never
-     * the chronometer's H:MM:SS, which would not fit beside the icon (#966).
-     */
+    /** The chronometer's H:MM:SS would not fit beside the icon (#966). */
     TIME_LEFT,
-    /** The time since the call, a ticking chronometer. */
     COUNT_UP,
-    /** No `when`, so a live count is never displaced from the chip. */
+    /** So a live count is never displaced from the chip. */
     NONE,
   }
 
@@ -184,10 +160,6 @@ object LiveUpdatePoster {
     else -> WhenStyle.NONE
   }
 
-  /**
-   * Countdown (upcoming start) or count-up (time since the call). Everything
-   * else hides `when`.
-   */
   private fun applyWhen(builder: NotificationCompat.Builder, content: LiveUpdateContent) {
     val now = System.currentTimeMillis()
     when (whenStyle(content.countdownTo, content.countUpFrom, now)) {
@@ -203,11 +175,7 @@ object LiveUpdatePoster {
     }
   }
 
-  /**
-   * The JS mapping already split each stage into its filled part (stage
-   * color) and its gray rest (the platform draws the gaps between segments),
-   * so the colors are used as given, not faded by progress.
-   */
+  /** The JS mapping already splits each stage into filled and gray parts, so colors must not be faded by progress. */
   private fun progressStyle(context: Context, progress: LiveUpdateProgress): NotificationCompat.ProgressStyle {
     val style = NotificationCompat.ProgressStyle()
       .setStyledByProgress(false)

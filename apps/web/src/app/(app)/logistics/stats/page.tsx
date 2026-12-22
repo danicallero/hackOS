@@ -27,6 +27,7 @@ import { useLocale } from "@/lib/i18n";
 import { type LogisticsStats, logisticsApi, type PresenceHours } from "@/lib/logistics";
 import { getPublicEvent } from "@/lib/public-content";
 import { useCan, useMe } from "@/lib/session";
+import { showErrorToast } from "@/lib/toast";
 import { useUrlTab } from "@/lib/url-tab";
 import { AfterPanel } from "./after-panel";
 import { BeforePanels } from "./before-panels";
@@ -58,14 +59,14 @@ const LOGISTICS_EVENTS = [
   EVENTS.LOGISTICS_WALLET_PASS_UPDATED,
 ];
 
-// #933: planned headcounts only change when a meal plan does.
+// #933
 const MEAL_PLAN_EVENTS = [EVENTS.LOGISTICS_MEAL_PLAN_UPDATED];
 
 const DATA_PHASES: DataPhase[] = ["before", "during", "after"];
 const EMPTY_SCOPE_FILTERS: string[] = [];
 const EMPTY_PARTICIPANT_FILTERS: Record<string, StatisticsParticipantStatus[]> = {};
 
-/** H27: the figures open on the main form's participants. */
+/** H27 */
 function defaultScopeKeys(scopes: StatisticsScope[]): string[] {
   const firstApplication = scopes.find((scope) => scope.kind === "application");
   return firstApplication ? [firstApplication.key] : scopes[0] ? [scopes[0].key] : [];
@@ -91,7 +92,7 @@ export default function LogisticsStatsPage() {
   });
   const activePhase = canGeneralStats ? phase : "before";
   const phaseWasChosen = useRef(false);
-  // A phase in the URL is a choice the event's default must not override.
+  // A phase in the URL is not overridden by the event's default.
   if (requested && DATA_PHASES.includes(requested as DataPhase)) phaseWasChosen.current = true;
   const [scopes, setScopes] = useState<StatisticsScope[]>([]);
   const [selectedScopeKeys, setSelectedScopeKeys] = usePersistedState<string[] | null>(
@@ -99,7 +100,7 @@ export default function LogisticsStatsPage() {
     null,
   );
   const activeScopeFilters = selectedScopeKeys ?? EMPTY_SCOPE_FILTERS;
-  // H27: visibility is set per scope, so it needs exactly one scope in view.
+  // H27: visibility is set per scope.
   const canManageVisibility = canManageStatistics && activeScopeFilters.length === 1;
   const [participantStatusesByApplication, setParticipantStatusesByApplication] =
     usePersistedState<Record<string, StatisticsParticipantStatus[]> | null>(
@@ -141,9 +142,8 @@ export default function LogisticsStatsPage() {
       .then((event) => {
         if (!phaseWasChosen.current) setPhase(defaultDataPhase(event));
       })
-      // Only picks the default phase; the page works with its current default.
-      .catch(() => undefined);
-  }, [canStats, setPhase]);
+      .catch((err) => showErrorToast(err, t("couldNotLoadEventSettings")));
+  }, [canStats, setPhase, t]);
 
   useEffect(() => {
     if (!canStats) return;
@@ -177,7 +177,6 @@ export default function LogisticsStatsPage() {
   const loadBefore = useCallback(
     async (background = false) => {
       const requestId = ++beforeRequest.current;
-      // Application figures feed the before charts and the after funnel only.
       if (activePhase === "during") return;
       if (!scopesLoaded || activeScopeFilters.length === 0) {
         setApplicationStats(null);

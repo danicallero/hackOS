@@ -4,11 +4,7 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import type { QueueStatus } from "@/lib/queue";
 import type { Tone } from "@/lib/tones";
 
-/**
- * Queue stage pill (plan §5). Maps a queue_entries status to a stable
- * label + tone so the stage means the same color everywhere (panel, TV,
- * participant view). Unknown/legacy statuses fall back to neutral.
- */
+/** A stage means the same colour on panel, TV and participant view. */
 function buildConfig(t: Translate): Record<QueueStatus, { label: string; tone: Tone }> {
   return {
     waiting: { label: t("queueStatusWaiting"), tone: "neutral" },
@@ -20,7 +16,6 @@ function buildConfig(t: Translate): Record<QueueStatus, { label: string; tone: T
   };
 }
 
-/** Label and tone of a stage; an unrecognized value shows as itself, neutral. */
 export function useQueueStage(status: QueueStatus | string): { label: string; tone: Tone } {
   const { t } = useLocale();
   return buildConfig(t)[status as QueueStatus] ?? { label: status, tone: "neutral" };
@@ -30,8 +25,7 @@ export function QueueStatusBadge({
   status,
   className,
 }: {
-  /** Accepts a raw string too, so an unrecognized/legacy value renders as
-   *  itself in a neutral badge instead of throwing. */
+  /** An unrecognized or legacy value renders as itself in a neutral badge. */
   status: QueueStatus | string;
   className?: string;
 }) {
@@ -43,7 +37,6 @@ export function QueueStatusBadge({
   );
 }
 
-/** Quiet stage marker for dense lists: the badge's tone as a dot beside its label, no pill. */
 export function QueueStatusDot({
   status,
   label,
@@ -51,7 +44,6 @@ export function QueueStatusDot({
   className,
 }: {
   status?: QueueStatus | string;
-  /** Overrides the stage label (for example "Now"). */
   label?: string;
   tone?: Tone;
   className?: string;

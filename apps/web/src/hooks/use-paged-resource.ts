@@ -5,9 +5,8 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import type { ServerStateKey } from "@/lib/server-state";
 
 /**
- * `useServerResource` for one page of a filtered list: while the next page or
- * filter loads, the previous page stays on screen instead of collapsing the
- * table and its counts.
+ * Keeps the previous page on screen while the next loads, so the table and counts
+ * do not collapse.
  */
 export function usePagedResource<T>(
   key: ServerStateKey,
@@ -19,7 +18,6 @@ export function usePagedResource<T>(
   return {
     ...resource,
     data: resource.data ?? last,
-    /** True until the first page ever settles. */
     initialLoading: resource.loading && last === null,
   };
 }

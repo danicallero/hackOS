@@ -95,7 +95,7 @@ describe("minimum supported mobile build (#999)", () => {
     const old = await get({ "x-hackos-build": "150", "x-hackos-platform": "ios" });
     expect(old.statusCode).toBe(426);
     expect(old.json().error.details).toEqual({ minBuild: 200, build: 150, platform: "ios" });
-    // The same number is current on Android, where builds are counted separately.
+    // Android builds are counted separately.
     expect(
       (await get({ "x-hackos-build": "150", "x-hackos-platform": "android" })).statusCode,
     ).toBe(200);
@@ -147,7 +147,6 @@ describe("minimum supported mobile build (#999)", () => {
       (await withAgent("150", "hackOS/150 CFNetwork/1498.700.2 Darwin/23.6.0")).statusCode,
     ).toBe(426);
     expect((await withAgent("19", "okhttp/4.12.0")).statusCode).toBe(426);
-    // Nothing identifies the store: only the shared minimum can apply.
     expect((await withAgent("5", "curl/8.4.0")).statusCode).toBe(200);
   });
 
@@ -171,7 +170,6 @@ describe("minimum supported mobile build (#999)", () => {
     const old = await get({ "expo-origin": "hackos://", "user-agent": agent(171) });
     expect(old.statusCode).toBe(426);
     expect(old.json().error.details).toMatchObject({ minBuild: 192, build: 171 });
-    // The header wins when both are present.
     expect((await get({ "x-hackos-build": "196", "user-agent": agent(171) })).statusCode).toBe(200);
   });
 });

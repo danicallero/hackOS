@@ -18,7 +18,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useLocale } from "@/lib/i18n";
 import type { ScoreComparison } from "./response-filters";
 
-/** H13/H14: matches span the whole filtered set, so the API finds them, not the loaded page. */
+/** H13, H14: matches span the whole filtered set, not the loaded page. */
 export function ScoreSelection({
   findMatches,
   onSelect,

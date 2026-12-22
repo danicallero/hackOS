@@ -9,19 +9,13 @@ import { cn } from "@/lib/utils";
 
 export interface ListSelection {
   count: number;
-  /** Bulk actions for the selected rows; outline buttons. */
   actions: React.ReactNode;
   onClear: () => void;
 }
 
-/** The search field's width, shared with `SkeletonToolbar`. */
 export const TOOLBAR_SEARCH = "min-w-0 flex-1 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
 
-/**
- * The one control row above a list (docs/ui-standard.md §3):
- * `[search 320–400] [Filter n] [applied chips…] … [representation] [actions]`.
- * While rows are selected, the selection bar takes its place at the same height.
- */
+/** docs/ui-standard.md §3: the selection bar replaces it at the same height. */
 export function ListToolbar({
   search,
   filters,
@@ -33,14 +27,11 @@ export function ListToolbar({
   selection,
   scrollFilterChips = false,
 }: {
-  /** Another representation of the same rows (Table | Calendar); sits at the trailing end. */
   scope?: React.ReactNode;
-  /** A compact scope parameter for the rows (e.g. a wave); sits beside the search. */
   scopeSelector?: React.ReactNode;
   search: SearchFieldProps;
   filters?: readonly FilterDefinition[];
   actions?: React.ReactNode;
-  /** Puts the actions right after the search field, e.g. the button that submits it. */
   actionsBeforeFilters?: boolean;
   feedback?: React.ReactNode;
   selection?: ListSelection;

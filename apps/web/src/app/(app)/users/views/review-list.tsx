@@ -49,7 +49,7 @@ export function reviewItems(
       problem: "duplicate" as const,
       since: row.from,
     })),
-    // A session without a person is someone waiting for account removal (H54).
+    // A session without a person belongs to an account awaiting removal (H54).
     ...sessions
       .filter((row) => row.userId == null || row.stale)
       .map((row) => ({
@@ -68,7 +68,7 @@ const PROBLEMS = {
   pendingRemoval: { label: "pendingRemoval", tone: "neutral" },
 } as const;
 
-/** H24: everything on the door record that a person has to fix. */
+/** H24 */
 export function ReviewList({
   items,
   loading,
@@ -86,7 +86,7 @@ export function ReviewList({
   const timeFmt = eventDateFormat(language, "dayMonthTime");
   const [recordingExit, setRecordingExit] = useState(false);
   const { open: exitOpen, value: exiting, key: exitKey } = useOverlayPresence(recordingExit);
-  // A second list shares this page with open sessions, so it keeps its own URL key.
+  // Open sessions share this page, so this list needs its own URL key.
   const search = useListSearch("review");
   const failed = errors.filter((error) => error !== undefined);
   const since = (row: ReviewItem) => timeFmt.format(new Date(row.since));

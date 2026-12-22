@@ -1,8 +1,4 @@
-/**
- * Template URL validation accepts a hostname without a protocol. Browsers,
- * however, interpret that form as an internal relative path, so add HTTPS
- * before rendering a submitted answer as a link.
- */
+/** Validation accepts a bare hostname, which a browser would treat as a relative path. */
 export function externalUrlHref(value: string): string | null {
   const candidate = /^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`;
   try {

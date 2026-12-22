@@ -1,23 +1,15 @@
-// Participant-facing "My applications" flow — shared types & helpers (H12–H15).
-//
-// This is the APPLICANT view (distinct from the admin Applications module under
-// /applications). It renders the same application `template` the API validates
-// server-side (apps/api/src/modules/applications/schemas.ts: templateFieldSchema)
-// but only ever hits the applicant endpoints (me.routes.ts / confirm.routes.ts /
-// the public read of open forms).
+// H12-H15: applicant view only; it calls the applicant endpoints, never the admin ones.
 
 import { ApiError } from "@/lib/api";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import type { Translate } from "@/lib/i18n";
 
-/** GET /api/public/applications[/:id] — an open form the applicant can render. */
 export interface PublicForm {
   id: number;
   /** H10: the caller holds a permit to submit outside the window. */
   late_grant?: boolean;
   name: string;
-  /** H8: name of the form's highest-position granted role, or null
-   *  if it grants none — replaces the retired static `type` field. */
+  /** H8: the form's highest-position granted role. */
   granted_role_name: string | null;
   template: TemplateField[];
   sections: FormSection[];
@@ -28,12 +20,11 @@ export interface PublicForm {
   confirmation_window_hours: number;
   ask_shirt_size: boolean;
   ask_food_intolerances: boolean;
-  /** H11: new submissions join the waitlist: there is no place to apply for. */
+  /** H11 */
   waitlist_enabled: boolean;
   created_at: string;
 }
 
-/** GET /api/me/applications item — my response summary across forms (masked status). */
 export interface MyResponseSummary {
   id: number;
   application_id: number;
@@ -45,10 +36,7 @@ export interface MyResponseSummary {
   closed?: boolean;
 }
 
-/**
- * GET /api/applications/:id/response — my saved response for one form. `status`
- * is masked (accepted/rejected before the decision is sent read as "review").
- */
+/** `status` is masked: accepted/rejected read as "review" until the decision is sent. */
 export interface MyResponseDetail {
   can_delete_draft?: boolean;
   id: number;
@@ -81,7 +69,7 @@ export interface MyResponseDetail {
   sections?: FormSection[];
 }
 
-/** Seed a form from its saved response, using profile data only for open forms. */
+/** Profile data seeds only open forms. */
 export function seedApplicationValues(
   response: MyResponseDetail | null,
   form: Pick<PublicForm, "ask_shirt_size" | "ask_food_intolerances" | "template"> | null,
@@ -123,7 +111,6 @@ export function seedApplicationValues(
   return values;
 }
 
-/** A single response value, keyed by field.key in the responses object. */
 export type FieldValue =
   | string
   | number
@@ -148,10 +135,7 @@ export type ActionError = {
 
 export type MutationKey = { responseId: number; status: string; key: string };
 
-/**
- * Keys of required template fields left empty in `values` (H12: client-side
- * check before submit — the API re-validates and stays the source of truth).
- */
+/** H12: the API re-validates and stays the source of truth. */
 export function missingRequiredFields(
   template: TemplateField[],
   values: Record<string, unknown>,
@@ -170,9 +154,6 @@ export function missingRequiredFields(
     })
     .map((f) => f.key);
 }
-
-// ── status presentation (the masked applicant-visible set; tones come from
-// `applicationStatusTone`, the one application status map) ──────────────────
 
 export function statusLabel(status: string, t: Translate): string {
   const map: Record<string, string> = {

@@ -13,7 +13,7 @@ import { dayInstant } from "../help-desk/schedule";
 import { calendarDays, calendarLanes, clusterWidths } from "./calendar-model";
 import { scheduleDayLabel, scheduleTimeOfDay } from "./schedule-model";
 
-/** An hour fits a block's three lines: time, name and detail or place. */
+/** An hour fits a block's three lines. */
 const HOUR_PX = 72;
 
 export function hourRange(
@@ -28,22 +28,18 @@ type Entry = SponsorSlot | SponsorReference;
 
 const isSlot = (entry: Entry): entry is SponsorSlot => "claimedBy" in entry;
 
-/** What an hour's block says to whoever is looking, and what pressing it does. */
 export interface HourLook {
-  /** `free` to take, `closed` when free but out of reach, `filled` by a company of interest, or somebody else's. */
   state: "free" | "closed" | "filled" | "other";
   name: string;
   detail?: string;
   /** Read out with the block, where only its colour says it. */
   note?: string;
-  /** A free hour offered as something to add. */
   add?: boolean;
-  /** What pressing does, shown at the end of the name's line. */
   action?: string;
   onPress?: () => void;
 }
 
-/** H68: every hour for companies on the day's agenda, pressed to act on it. */
+/** H68 */
 export function SponsorHours({
   slots,
   references,
@@ -55,7 +51,7 @@ export function SponsorHours({
   references: SponsorReference[];
   busy: boolean;
   look: (slot: SponsorSlot) => HourLook;
-  /** Opens the grid at this company's hour once per company, not on every refetch; without it the grid opens at the top. */
+  /** Keys the initial scroll so it runs once per company, not on every refetch. */
   companyKey?: string;
 }) {
   const zone = useEventTimeZone();
@@ -66,7 +62,7 @@ export function SponsorHours({
   const rows = calendarLanes<Entry>([...slots, ...onSlotDays], days, zone);
 
   const { language } = useLocale();
-  // T7: one grid for every day of talks; hours with no talk on any day fold away.
+  // T7
   const axis = timeAxis(timeWindows(rows.flat(), { pad: 0, minGap: 120 }), HOUR_PX);
 
   const opensAt = openingMinute(rows, look);
@@ -107,10 +103,6 @@ export function SponsorHours({
   );
 }
 
-/**
- * Where the grid opens: the company's first booked hour, else the first it could book,
- * with the hour before it in view for context. Undefined leaves the grid at the top.
- */
 export function openingMinute(
   rows: { item: Entry; start: number }[][],
   look: (slot: SponsorSlot) => HourLook,
@@ -125,16 +117,12 @@ export function openingMinute(
   return first === undefined ? undefined : Math.max(0, first - 60);
 }
 
-/** Lines of text a block of that many minutes holds at the calendar's scale. */
 function linesFor(minutes: number): 1 | 2 | 3 {
   if (minutes >= 60) return 3;
   return minutes >= 40 ? 2 : 1;
 }
 
-/**
- * Free and closed hours keep an hour's outline; references are context without one.
- * Fills are opaque so the day's hour lines never cross a block.
- */
+/** Fills are opaque so the hour lines never cross a block. */
 const LOOKS = {
   free: "border-2 border-dashed border-chart-1 bg-background text-foreground",
   closed: "border border-dashed border-muted-foreground/60 bg-background text-muted-foreground",

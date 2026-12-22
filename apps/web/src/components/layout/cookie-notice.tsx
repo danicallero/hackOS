@@ -74,7 +74,7 @@ export function CookieNotice() {
         right: "max(1rem, env(safe-area-inset-right))",
       }}
     >
-      {/* Keep copy and dismissal in separate grid tracks so long localized text cannot cover the close control (#676). */}
+      {/* Separate grid tracks so long localized text cannot cover the close control (#676). */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 p-4 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <div className="col-start-1 row-start-1 min-w-0 wrap-break-word sm:col-start-2">
           <h2 id="cookie-notice-title" className="type-subheading text-balance">

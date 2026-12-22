@@ -5,10 +5,7 @@ import { loadingImageStyle, useApiImage } from "@/components/person-avatar";
 import { mascotAvatar } from "@/lib/mascot-avatar";
 import { colors } from "@/theme/colors";
 
-/**
- * A person's account photo, or their assigned mascot when there is none or it cannot
- * load. Decorative by default: callers show the name beside it.
- */
+/** Decorative by default: callers show the name beside it. */
 export function UserAvatar({
   name,
   surname,
@@ -20,17 +17,14 @@ export function UserAvatar({
 }: {
   userId?: string | number;
   name: string;
-  /** Surname on its own, used with the name when no user id is available. */
   surname?: string | null;
-  /** Authenticated photo route from the API, or null. */
   image: string | null | undefined;
   size?: number;
-  /** The signed-in person's own photo: cached on disk to survive offline launches. */
+  /** Cached on disk to survive offline launches. */
   persist?: boolean;
   testID?: string;
 }) {
-  // The photo route is private: it is fetched with the session, and the
-  // mascot stays until it arrives or when it cannot load (#934).
+  // #934: the photo route is private, so it is fetched with the session.
   const photo = useApiImage(image, persist);
   const displayName = [name, surname].filter(Boolean).join(" ");
   const fallback = mascotAvatarChoice(userId, displayName);

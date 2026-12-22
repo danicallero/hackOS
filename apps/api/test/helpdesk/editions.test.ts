@@ -3,10 +3,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createRole, createUser, useTestApp } from "../helpers.js";
 
-/**
- * Multi-edition help desk (H61-H67): helper profiles, listings, requests and
- * opening windows are per edition; a closed edition rejects help desk writes.
- */
+/** H61-H67 */
 
 const getApp = useTestApp();
 
@@ -16,7 +13,6 @@ async function createEdition(key: string) {
   ]);
 }
 
-/** A user holding `capabilities` in the current edition and in `e2`. */
 async function userIn(capabilities: string[]): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole(capabilities);
@@ -125,7 +121,6 @@ describe("help desk editions", () => {
     });
     expect(write.statusCode).toBe(409);
     expect(JSON.stringify(write.json())).toContain("edition_closed");
-    // Reading a closed edition still works.
     const read = await call("GET", "/api/helpdesk/schedule", manager, { edition: "e2" });
     expect(read.statusCode).toBe(200);
   });
@@ -145,7 +140,6 @@ describe("help desk editions", () => {
       [helper],
     );
 
-    // Viewing the current edition, another edition's request does not exist.
     expect((await call("GET", `/api/helpdesk/requests/${id}`, requester)).statusCode).toBe(404);
     for (const action of ["cancel", "claim", "release", "resolve"]) {
       const who = action === "cancel" ? requester : helper;
@@ -158,7 +152,6 @@ describe("help desk editions", () => {
       (await pool.query("SELECT status FROM help_requests WHERE id = $1", [id])).rows[0].status,
     ).toBe("open");
 
-    // The request's own edition still serves and cancels it.
     const own = await call("GET", `/api/helpdesk/requests/${id}`, requester, { edition: "e2" });
     expect(own.statusCode).toBe(200);
     const cancel = await call("POST", `/api/helpdesk/requests/${id}/cancel`, requester, {

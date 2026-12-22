@@ -42,7 +42,7 @@ function SelectValue({
 }
 
 type SelectTriggerProps = React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
-  /** `content` is the deliberate opt-in for a value that may wrap. */
+  /** `content` opts in to a value that may wrap. */
   size?: "default" | "lg" | "content"
 }
 
@@ -74,8 +74,8 @@ const SelectTrigger = React.forwardRef<HTMLButtonElement, SelectTriggerProps>(fu
       {...props}
       {...fieldProps}
       ref={triggerRef}
-      // Radix Select's content uses a modal DismissableLayer; keep this
-      // trigger targetable while a nested select is open.
+      // Radix Select's content is a modal DismissableLayer; the trigger must stay
+      // targetable while a nested select is open.
       style={container ? { ...props.style, pointerEvents: "auto" } : props.style}
     >
       {children}
@@ -104,9 +104,9 @@ function SelectContent({
   ...props
 }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   const { container } = useOverlayPortalContext() ?? {}
-  // H8, H68: item-aligned lets a long list cover its trigger to fit the window.
-  // It positions in viewport coordinates, so it needs a layer fixed to the
-  // window: a panel's layer is one, a popover's or menu's translated content is not.
+  // H8, H68: item-aligned lets a long list cover its trigger to fit the window, but
+  // it positions in viewport coordinates, so it needs a layer fixed to the window: a
+  // panel's layer is one, a popover's or menu's translated content is not.
   const resolvedPosition =
     position ?? (container && !isPanelLayer(container) ? "popper" : "item-aligned")
 

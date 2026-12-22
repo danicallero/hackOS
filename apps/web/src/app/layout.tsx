@@ -34,8 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
       template: "%s | hackOS",
     },
     applicationName: "hackOS",
-    // hackOS is an operations app, never a search result: pages, images and files stay out of
-    // indexes (the matching X-Robots-Tag and robots.txt are in next.config.ts / robots.ts).
+    // Never indexed; next.config.ts and robots.ts send the matching signals.
     robots: {
       index: false,
       follow: false,
@@ -47,8 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /*
- * Keep the root layout itself small; generateMetadata above is request-aware
- * so static image promotion does not bake one environment's canonical origin.
+ * generateMetadata is request-aware so a promoted image does not bake in one environment's origin.
  */
 export default function RootLayout({
   children,

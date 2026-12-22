@@ -70,7 +70,7 @@ const FIELDS: [string, MessageKey][] = [
   ["venue", "certificateFieldVenue"],
 ];
 
-/** #1083: editable certificate definitions, owned by Event settings. */
+/** #1083 */
 export function CertificateTypesManager() {
   const { t, language } = useLocale();
   const catalog = useServerResource(["certificate-types"], certificateTypesApi.list);
@@ -119,7 +119,7 @@ export function CertificateTypesManager() {
   ];
   return (
     <>
-      {/* Shown as a settings section (H24): the row opens its editor; the list grows from its end. */}
+      {/* H24 */}
       <div className="grid content-start gap-2">
         <DataTable
           grid={GRID}

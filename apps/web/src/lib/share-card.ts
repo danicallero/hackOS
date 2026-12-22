@@ -11,13 +11,9 @@ import { SOCIAL_IMAGE_PATH } from "@/lib/metadata";
 import { type Destination, destinationOf, encodeDestination } from "@/lib/share-destination";
 import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER } from "@/lib/share-headers";
 
-/**
- * H11/H45: what a shared link previews. Everything here comes from anonymous
- * public reads, so a crawler and a signed-in sharer get the same card and
- * nothing private can leak into it.
- */
+/** H11/H45: built from anonymous public reads only, so nothing private can reach a preview. */
 export interface ShareCard {
-  /** Names the link in its tags; the image draws the event lockup instead. */
+  /** For the link tags only; the image draws the event lockup. */
   event: string;
   headline: string;
   detail: string | null;
@@ -70,7 +66,7 @@ function eventDates(event: PublicEvent, language: Language): string | null {
     : format.format(start);
 }
 
-/** Closed, unpublished, restricted and unknown records answer 403 or 404 to anonymous readers. */
+/** Anonymous readers get 403 or 404 for anything not public. */
 async function publicRead<T>(path: string): Promise<T | null> {
   try {
     return await api.get<T>(path, PUBLIC_READ);
@@ -80,7 +76,6 @@ async function publicRead<T>(path: string): Promise<T | null> {
   }
 }
 
-/** The headline and detail of one record, or of its section when the public cannot see it. */
 async function recordContent(
   destination: Extract<Destination, { id: number }>,
   event: PublicEvent,
@@ -117,10 +112,7 @@ async function recordContent(
     : { headline: gallery, detail: dates };
 }
 
-/**
- * `available: false` means the API could not be read: the generic card is
- * served so the page still renders, and callers must not cache it.
- */
+/** `available: false` means the API could not be read; callers must not cache that card. */
 export async function getShareCard(
   language: Language,
   destination: Destination,
@@ -129,7 +121,7 @@ export async function getShareCard(
     const event = await api.get<PublicEvent>("/api/public/event", PUBLIC_READ);
     const name = event.name?.trim() || PRODUCT;
     if (destination.kind === "home") {
-      // The lockup already names the event, so its own card leads with the dates.
+      // The lockup already names the event, so its card leads with the dates.
       const dates = eventDates(event, language);
       return {
         card: { event: name, headline: dates ?? name, detail: event.venueName },
@@ -164,7 +156,6 @@ export function shareImagePath(
   return `${SOCIAL_IMAGE_PATH}?${query}`;
 }
 
-/** Preview tags for the requested link, or for `destination` when a page names its own. */
 export async function shareMetadata(destination?: Destination): Promise<Metadata> {
   const request = await headers();
   const target =

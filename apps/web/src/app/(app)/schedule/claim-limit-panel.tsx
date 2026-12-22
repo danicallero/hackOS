@@ -25,7 +25,7 @@ const validLimit = (raw: string) => {
   return raw.trim() !== "" && Number.isInteger(value) && value >= 1 && value <= 50;
 };
 
-/** H68: how many slots each company may claim, with an optional cap per company. */
+/** H68 */
 export function ClaimLimitPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useLocale();
   const [saved, setSaved] = useState<{ limit: string; companies: Company[] } | null>(null);

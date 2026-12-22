@@ -11,7 +11,6 @@ import { readableContentWidth, screenGutter } from "@/theme/layout";
 
 export type ContentKind = "form" | "detail" | "list" | "grid";
 
-/** Style for a ScrollView/FlatList `contentContainerStyle`: centered, bounded (full width when expanded), equal gutters. */
 export interface ReadableContentStyle {
   alignSelf: "center" | "flex-start";
   maxWidth: number;
@@ -20,19 +19,14 @@ export interface ReadableContentStyle {
 }
 
 export interface ParticipantLayout {
-  /** Gutter either side of the content. */
   gutter: number;
-  /** Width the content column occupies, gutters included. */
+  /** Gutters included. */
   columnWidth: number;
-  /** Width available to content inside the gutters. */
   innerWidth: number;
-  /** System text size is an accessibility size: side-by-side rows should stack. */
+  /** Accessibility text size: side-by-side rows should stack. */
   stacked: boolean;
-  /** Spread into `contentContainerStyle`. */
   content: ReadableContentStyle;
-  /** Columns of tiles at least `minTile` wide that fit the column. */
   columns: (minTile: number, gap: number, max?: number) => number;
-  /** Width of one tile in a row of `columns`. */
   tile: (columns: number, gap: number) => number;
 }
 
@@ -72,7 +66,6 @@ export function participantLayout(
   };
 }
 
-/** The participant layout for the current window; re-renders on fold, rotate and resize. */
 export function useParticipantLayout(
   kind: ContentKind = "list",
   centered = false,

@@ -6,7 +6,7 @@ interface QueueOperationsAccessInput {
   isSponsorRep: boolean;
 }
 
-/** Capability/association gate shared by the queue page's access and tab choice (H46/H55). */
+/** H46, H55 */
 export function queueOperationsAccess(input: QueueOperationsAccessInput) {
   const canViewRooms = input.canOperate || input.canAdmin || input.canJudge;
   const canManageQueues = input.canAdmin || input.canManageSponsors || input.isSponsorRep;

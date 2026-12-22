@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/** H18/H19: a gallery with nothing to browse yet, and what a person without a place can do instead. */
+/** H18, H19 */
 export function GalleryClosed({ title }: { title: string }) {
   const { t } = useLocale();
   const needsPlace = mayNeedPlace(useSessionContext().me);

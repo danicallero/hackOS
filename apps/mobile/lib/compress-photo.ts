@@ -9,10 +9,8 @@ const SCALE_STEP = 0.75;
 const MIN_EDGE = 320;
 
 /**
- * Save a rendered photo as JPEG at or under `maxBytes` (#934, H16): quality
- * drops first, then dimensions, so a photo is shrunk on the device instead of
- * refused. Returns the saved file's URI; if even the smallest attempt does not
- * fit, that attempt is returned and the caller's size check reports it.
+ * #934, H16: shrinks on the device instead of refusing. If even the smallest attempt does not fit
+ * it is still returned, and the caller's size check reports it.
  */
 export async function savePhotoWithin(
   image: ImageRef,
@@ -33,7 +31,6 @@ export async function savePhotoWithin(
   }
 }
 
-/** Compress a picked image file (any format the device decodes) to the cap. */
 export async function compressPhotoFile(uri: string, maxBytes = PHOTO_MAX_BYTES): Promise<string> {
   return savePhotoWithin(await ImageManipulator.manipulate(uri).renderAsync(), maxBytes);
 }

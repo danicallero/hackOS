@@ -8,9 +8,8 @@ import { maintenanceStore } from "./maintenance";
 import { getViewedEdition, subscribeViewedEdition } from "./viewed-edition";
 
 /**
- * Typed error mirroring the API's error envelope
- * (`{ error: { code, message, details } }`, apps/api/src/lib/errors.ts).
- * UI code catches this to show the server's business-error message verbatim.
+ * Mirrors the API error envelope (apps/api/src/lib/errors.ts). `message` is English
+ * server copy: render errors through `api-error-text.ts`.
  */
 export class ApiError extends Error {
   constructor(
@@ -25,7 +24,6 @@ export class ApiError extends Error {
   }
 }
 
-/** True only for a definitive "does not exist" answer, never 429/5xx/network. */
 export function isNotFoundError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 404;
 }
@@ -34,11 +32,10 @@ type Json = Record<string, unknown> | unknown[];
 
 interface RequestOptions extends Omit<RequestInit, "body"> {
   body?: Json;
-  /** Query string params; undefined/null values are dropped. */
+  /** Undefined and null values are dropped. */
   query?: Record<string, string | number | boolean | undefined | null>;
 }
 
-/** `X-Edition` for the viewed edition; nothing for the current one. */
 function editionHeaders(): Record<string, string> {
   const edition = getViewedEdition();
   return edition ? { [EDITION_HEADER]: edition } : {};
@@ -60,7 +57,7 @@ interface SharedGet {
   subscribers: number;
   shared: boolean;
 }
-/** Identical GETs that are in flight at the same moment (#1227). Nothing is kept after they settle. */
+/** In-flight GETs only; nothing is kept after they settle (#1227). */
 const inflightGets = new Map<string, SharedGet>();
 // An edition switch must not let a new read join a request made for the old one.
 subscribeViewedEdition(() => inflightGets.clear());
@@ -69,13 +66,7 @@ function abortError(signal: AbortSignal): unknown {
   return signal.reason ?? new DOMException("The operation was aborted.", "AbortError");
 }
 
-/**
- * Concurrent identical GETs (same URL, credentials and cache mode) share one
- * network request, so components that mount together and ask for the same
- * resource no longer each hit the API. Each caller still gets its own copy of
- * the result and its own abort: the request is canceled only when every
- * caller has aborted.
- */
+/** Each caller gets its own copy and abort; the request is canceled only when all abort. */
 function coalescedGet<T>(path: string, options: RequestOptions): Promise<T> {
   const { signal, ...rest } = options;
   if (signal?.aborted) return Promise.reject(abortError(signal));
@@ -135,7 +126,10 @@ function coalescedGet<T>(path: string, options: RequestOptions): Promise<T> {
 
 type ErrorEnvelope = { error?: { code?: string; message?: string; details?: unknown } };
 
-/** Reads a JSON body; a malformed body only fails successful responses (a proxy's HTML error page must still surface as an `ApiError`). */
+/**
+ * A malformed body only fails a successful response: a proxy's HTML error page must
+ * still surface as an `ApiError`.
+ */
 async function readJson(res: Response): Promise<unknown> {
   const text = await res.text();
   if (!text) return undefined;
@@ -147,12 +141,6 @@ async function readJson(res: Response): Promise<unknown> {
   }
 }
 
-/**
- * The one place a failed response becomes an `ApiError`: parses the error
- * envelope, applies the repeat-confirmation 409 contract, reads `Retry-After`
- * and flags maintenance responses so every caller (JSON, upload, download)
- * behaves alike.
- */
 function throwApiError(res: Response, payload: unknown, fallbackMessage = "Request failed"): never {
   if (
     res.status === 409 &&
@@ -168,7 +156,7 @@ function throwApiError(res: Response, payload: unknown, fallbackMessage = "Reque
       payload,
     );
   }
-  // Better Auth's own routes answer a bare `{ code, message }` instead of the envelope.
+  // Better Auth routes answer a bare `{ code, message }` instead of the envelope.
   const bare = payload as { code?: unknown; message?: unknown } | null | undefined;
   const err =
     (payload as ErrorEnvelope | null | undefined)?.error ??
@@ -189,9 +177,8 @@ function throwApiError(res: Response, payload: unknown, fallbackMessage = "Reque
 }
 
 /**
- * Single entry point for every hackOS API call. Public reads omit cookies so
- * they remain usable from any origin; every other request carries the session
- * cookie and stays within the deployment's credentialed CORS boundary.
+ * Public reads omit cookies so they work from any origin; the rest stay within the
+ * credentialed CORS boundary.
  */
 async function performFetch<T>(path: string, options: RequestOptions): Promise<T> {
   const { body, query, headers, credentials: requestedCredentials, ...rest } = options;
@@ -223,7 +210,7 @@ async function performFetch<T>(path: string, options: RequestOptions): Promise<T
   return payload as T;
 }
 
-/** Every browser request ends: a stalled API becomes an error, not a spinner (#1367, H55). */
+/** A stalled API becomes an error, not a spinner (#1367, H55). */
 async function performRead<T>(path: string, options: RequestOptions): Promise<T> {
   if (typeof window === "undefined") return performFetch<T>(path, options);
   return withRequestTimeout(REQUEST_TIMEOUT_MS.read, options.signal, (signal) =>
@@ -243,10 +230,7 @@ export function apiFetch<T = unknown>(path: string, options: RequestOptions = {}
   );
 }
 
-/**
- * Like `apiFetch`, but for a multipart file upload — `apiFetch` always
- * JSON-stringifies its body, which can't carry a `FormData` payload.
- */
+/** `apiFetch` JSON-stringifies bodies, which cannot carry `FormData`. */
 export async function apiUpload<T = unknown>(path: string, body: FormData): Promise<T> {
   const intent = `POST ${path} ${[...body.entries()]
     .map(([name, value]) =>
@@ -275,16 +259,11 @@ export async function apiUpload<T = unknown>(path: string, body: FormData): Prom
 
 interface DownloadOptions {
   method?: "GET" | "POST";
-  /** JSON request body (POST exports). A POST carries an intent-stable `Idempotency-Key`. */
+  /** A POST export carries an intent-stable `Idempotency-Key`. */
   body?: Json;
 }
 
-/**
- * Download an authenticated API file (CSV, SVG, zip) and save it under the
- * name from its `content-disposition`, or `fallbackName`. Errors use the same
- * `ApiError` envelope as `apiFetch`. Resolves with the response headers so
- * callers can read export metadata such as `x-export-file-failures`.
- */
+/** Returns the headers for metadata such as `x-export-file-failures`. */
 export async function apiDownload(
   path: string,
   fallbackName: string,
@@ -313,11 +292,7 @@ export async function apiDownload(
   });
 }
 
-/**
- * Reads the `x-export-file-failures` header exports attach when some files
- * could not be bundled. A missing, malformed or empty report is `null`: the
- * download itself is still usable.
- */
+/** A missing or malformed report is `null`: the download itself is still usable. */
 export function parseExportFailures<T extends { total: number }>(headers: Headers): T | null {
   const raw = headers.get("x-export-file-failures");
   if (!raw) return null;

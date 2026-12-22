@@ -152,17 +152,10 @@ function actor(userId: number | null): number {
   return userId;
 }
 
-/**
- * WS-C — accreditation, presence, meals/activities and logistics stats
- * (H22-H27). All scanner mutations carry `idempotencyGuard` so the
- * offline-first apps can retry safely; the server confirmation is the source
- * of truth (H22). Guards are by capability, never role (H8).
- */
+/** H8, H22: scanner mutations are replayed by offline-first apps, hence `idempotencyGuard`. */
 export function registerLogisticsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
-  // #538: operational rate limits, per authenticated staff user (a shared
-  // venue IP or multiple devices per staff member would make IP-keying
-  // either too loose or wrongly collective — see docs/rate-limiting.md).
+  // #538: keyed per staff user because venue devices share an IP (docs/rate-limiting.md).
   const scanRateLimit = rateLimitGuard(
     "scan",
     { windowSeconds: config.RATE_LIMIT_SCAN_WINDOW_SECONDS, max: config.RATE_LIMIT_SCAN_MAX },
@@ -190,14 +183,12 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   const activity = requireCapability(CAPABILITIES.ACTIVITY_SCAN);
   const stats = requireCapability(CAPABILITIES.LOGISTICS_STATS);
   const scheduleManage = requireCapability(CAPABILITIES.SCHEDULE_MANAGE);
-  // schedule:manage implies read (H48, H59).
+  // H48, H59
   const scheduleRead = requireAnyCapability(
     CAPABILITIES.SCHEDULE_READ,
     CAPABILITIES.SCHEDULE_MANAGE,
   );
-  // Read guards let a station load its own data without the stats capability:
-  // a door operator (PRESENCE_SCAN) sees occupancy/hours; a meal/activity
-  // operator (ACTIVITY_SCAN) can list scannable activities with live counts.
+  // H8: each station reads its own data without the stats capability.
   const presenceRead = requireAnyCapability(
     CAPABILITIES.PRESENCE_SCAN,
     CAPABILITIES.LOGISTICS_STATS,
@@ -208,8 +199,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   const access = {
     authenticated: { kind: "authenticated" } as const,
     publicContent: { kind: "public", anonymousCategory: "public-content" } as const,
-    // The device protocol acts on a pass by serial and token; passes of any
-    // edition keep refreshing (multi-edition plan: device data is global).
+    // Device protocol: passes of any edition keep refreshing (multi-edition plan).
     applePasskit: {
       kind: "token",
       policy: "apple-passkit-web-service",
@@ -240,8 +230,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     logisticsRead: { kind: "capability", anyOf: SCANNER_ROSTER_CAPABILITIES } as const,
   } satisfies Record<string, RouteAccessPolicy>;
 
-  // Full replace-all seed for the native SQLite scanners. Revoked badges travel
-  // as each person's history; the global revoked lists are always empty (H23).
+  // H23: revoked badges travel in each person's history; the global revoked lists are always
+  // empty.
   typed.get(
     "/api/scanner/snapshot",
     {
@@ -257,9 +247,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => scannerSnapshot(actor(req.userId)),
   );
 
-  // Lightweight per-role counts for the scanner home screen's stats tiles
-  // (Confirmed/Accredited/Inside) — a direct read model so the operator does
-  // not pull and recompute from the full roster snapshot on every refresh.
+  // So the scanner home screen need not pull the whole roster.
   typed.get(
     "/api/scanner/role-stats",
     {
@@ -289,7 +277,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     },
     async (req) => {
       const caller = await callerScheduleAudiences(getRequestAuthorizationContext(req));
-      // Callers with the same audience set get the same feed, so one query serves them all.
+      // One query serves every caller with the same audience set.
       const audienceKey = caller.isStaff ? "staff" : [...caller.audiences].sort().join(",");
       return {
         items: await sharedCache("content", `activities:${audienceKey}`, 15, () =>
@@ -298,8 +286,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       };
     },
   );
-
-  // ── unified person lookup (any logistics station) ────────────────────────
 
   typed.get(
     "/api/accreditation/stats",
@@ -344,7 +330,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       }),
   );
 
-  // ── H22 accreditation ────────────────────────────────────────────────────
+  // H22
 
   typed.post(
     "/api/accreditation/lookup",
@@ -415,7 +401,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       }),
   );
 
-  // ── H23 badge rotation ───────────────────────────────────────────────────
+  // H23
 
   typed.post(
     "/api/accreditation/rotate",
@@ -452,7 +438,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => removeBadge(actor(req.userId), req.body),
   );
 
-  // ── H24 presence ─────────────────────────────────────────────────────────
+  // H24
 
   typed.post(
     "/api/presence/lookup",
@@ -508,7 +494,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Staff reconciliation queue: open sessions, stale ones flagged (H24).
+  // H24
   typed.get(
     "/api/presence/open",
     {
@@ -554,8 +540,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => userHours(req.params.userId, { actorId: actor(req.userId) }),
   );
 
-  // H24/H54: bulk + single-user hours CSV exports, gated stricter than plain
-  // presence:scan since the export carries DNI + email for many people at once.
+  // H24/H54: stricter than presence:scan because the export carries DNI and email in bulk.
   typed.get(
     "/api/presence/hours/export.csv",
     {
@@ -602,7 +587,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Raw scan admin — view/correct individual door scans (H24 usability).
+  // H24
   typed.get(
     "/api/presence/logs/:userId",
     {
@@ -693,11 +678,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => deleteTimeLog(actor(req.userId), req.params.id),
   );
 
-  // ── H25 meals / H26 activities ───────────────────────────────────────────
+  // H25, H26
 
-  // Scannable activities with live counts — powers the meal/activity station
-  // pickers and their inline stats (available to scan operators, not just
-  // LOGISTICS_STATS).
   typed.get(
     "/api/activities/scannable",
     {
@@ -751,7 +733,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       }),
   );
 
-  // ── H27 stats ────────────────────────────────────────────────────────────
+  // H27
 
   typed.get(
     "/api/logistics/stats",
@@ -767,7 +749,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async () => logisticsStats(),
   );
 
-  // ── #933 sponsor meal plans: planned headcounts and catering export ─────
+  // #933
 
   typed.get(
     "/api/logistics/meal-plans",
@@ -820,7 +802,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── staff scan history/stats (extends H22-H27) ──────────────────────────
+  // H22-H27
 
   typed.get(
     "/api/me/logistics/stats",
@@ -880,8 +862,6 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       return queryScanLog(staffId, req.query.limit, req.query.offset, callerId);
     },
   );
-
-  // ── Schedule CRUD ───────────────────────────────────────────────────────
 
   typed.get(
     "/api/schedule",
@@ -1091,7 +1071,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => setScheduleBulkPublishAt(actor(req.userId), req.body.ids, req.body.publishAt),
   );
 
-  // ── H59: who's responsible for a schedule item ──────────────────────
+  // H59
 
   typed.get(
     "/api/schedule/owner-candidates",
@@ -1143,9 +1123,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         req.body.userId !== undefined
           ? { userId: req.body.userId }
           : { freeTextName: req.body.freeTextName as string };
-      // `return` matters: an async handler that resolves to undefined makes
-      // Fastify try to reply a second time (ERR_HTTP_HEADERS_SENT), and the
-      // caller gets an empty 201 body instead of the new owner (H59).
+      // Without `return` Fastify replies twice (ERR_HTTP_HEADERS_SENT) and the body is empty
+      // (H59).
       return reply.code(201).send(await addScheduleOwner(actor(req.userId), req.params.id, input));
     },
   );
@@ -1199,7 +1178,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => ticketQrPayload(req.params.userId, actor(req.userId)),
   );
 
-  // ── H28 Apple Wallet / PassKit ──────────────────────────────────────────
+  // H28
 
   typed.get(
     "/api/me/wallet/apple/:purpose.pkpass",
@@ -1245,9 +1224,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         serialNumber: req.params.serialNumber,
         authorization: req.headers.authorization,
       });
-      // PassKit's update protocol: echo back Last-Modified and answer 304
-      // when the pass hasn't changed since the device's copy (HTTP dates
-      // have second precision, hence the flooring).
+      // PassKit expects 304 against Last-Modified; HTTP dates have second precision.
       const ifModifiedSince = Date.parse(String(req.headers["if-modified-since"] ?? ""));
       if (
         Number.isFinite(ifModifiedSince) &&
@@ -1314,8 +1291,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
   typed.post(
     "/api/wallet/apple/v1/log",
     {
-      // H28: Wallet sends its diagnostics without an Authorization header, so a
-      // token check here rejected every report and hid the device errors.
+      // H28: Wallet sends its diagnostics without an Authorization header.
       ...routeAccess(access.applePasskit),
       schema: {
         summary: "PassKit device diagnostics",
@@ -1327,7 +1303,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => appleLog(req.body.logs, req.headers.authorization),
   );
 
-  // ── H28 Google Wallet ────────────────────────────────────────────────────
+  // H28
 
   typed.get(
     "/api/me/wallet/google/:purpose",
@@ -1344,12 +1320,8 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
     async (req) => ({ saveUrl: await buildGoogleSaveUrl(actor(req.userId), req.params.purpose) }),
   );
 
-  // ── scoped, session-less wallet access (issue #369) ──────────────────────
-  // Someone who just confirmed their spot from the acceptance email holds a
-  // scoped token, not a session. These two routes are the entire surface that
-  // token can reach: the pass it was minted for, for the user it names.
-  // `req.userId` is deliberately ignored — a signed-in visitor gets the
-  // token's pass, never their own.
+  // #369: the only surface a scoped token reaches. `req.userId` is ignored so a signed-in
+  // visitor gets the token's pass, never their own.
 
   typed.get(
     "/api/wallet/scoped/apple/:purpose.pkpass",

@@ -12,7 +12,7 @@ import { formatEventDate } from "@/lib/datetime";
 import type { Translate } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
 
-/** Status badge, plus a marker when a re-review follows an earlier rejection (H13). */
+/** H13 */
 export function ResponseStatus({ response, t }: { response: ResponseRow; t: Translate }) {
   const rejectedBefore = (response.previous_rejections?.length ?? 0) > 0;
   return (
@@ -41,7 +41,6 @@ export function ResponseStatus({ response, t }: { response: ResponseRow; t: Tran
   );
 }
 
-/** Table columns of the responses list; the Sent workspace adds delivery and deadline. */
 export function buildResponseColumns({
   t,
   language,

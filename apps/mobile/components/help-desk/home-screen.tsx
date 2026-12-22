@@ -59,14 +59,7 @@ const VIEW_LABEL: Record<RequestView, MessageKey> = {
   mine: "helpMine",
 };
 
-/**
- * H64-H67: Help desk tab root. Participants land on their own requests; helpers land on where
- * they can help (their assignments, then the open queue); people holding both switch between
- * the two, helping first.
- * Request help is the trailing toolbar action; directory, coverage and helper
- * setup are one labeled group above the requests, whose live and closed
- * entries sit in their own sections.
- */
+/** H64-H67. */
 export function HelpDeskScreen() {
   const { t, language } = useLocale();
   const router = useRouter();

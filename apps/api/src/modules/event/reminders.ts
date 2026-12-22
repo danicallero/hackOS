@@ -31,7 +31,7 @@ async function assertSchedulable(client: Queryable, scheduledAt: Date): Promise<
     throw new BadRequestError("Schedule the reminder in the future, before the event opens");
 }
 
-/** H45/H52: part of the same transaction and Save action as event settings. */
+/** H45/H52 */
 export async function saveEventReminder(
   client: Queryable,
   actorId: number | null,
@@ -68,10 +68,7 @@ export async function saveEventReminder(
   });
 }
 
-/**
- * H52/H53: retire the pending pre-event email when its edition stops being the
- * current one or closes. Returns how many were canceled.
- */
+/** H52/H53 */
 export async function cancelPendingEventReminder(
   client: Queryable,
   actorId: number | null,
@@ -91,17 +88,16 @@ export async function cancelPendingEventReminder(
   return rows.length;
 }
 
-/** H52: claim and fan out atomically; concurrent ticks cannot enqueue twice. */
+/** H52: concurrent ticks cannot enqueue twice. */
 export async function runEventRemindersOnce(): Promise<number> {
   return withTransaction(async (client) => {
-    // Workers ignore a closed edition (multi-edition plan).
+    // Closed editions are ignored (multi-edition plan).
     if (await isScopedEditionClosed(client)) return 0;
     const { rows } = await client.query(
       "SELECT id FROM event_email_reminders WHERE status = 'scheduled' AND scheduled_at <= now() FOR UPDATE SKIP LOCKED",
     );
     let recipients = 0;
     if (rows.length === 0) return recipients;
-    // now() is fixed for the transaction, so one read serves every reminder.
     const event = await client.query(
       "SELECT name, event_starts_at > now() AS upcoming FROM event_config WHERE id = 1",
     );

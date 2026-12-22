@@ -1,7 +1,6 @@
 "use client";
 
-// Curated degree autocomplete. It mirrors the university directory's proposal
-// limits on the API and stores only the stable catalog id in a response.
+// Mirrors the API's proposal limits and stores only the stable catalog id.
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
 import { ComboboxItem, ComboboxShell } from "@/components/common/combobox-shell";
@@ -48,8 +47,7 @@ export function DegreePicker({
   const [query, setQuery] = useState("");
   const [resolvedLabel, setResolvedLabel] = useState<{ id: string; name: string } | null>(null);
   const trimmedQuery = query.trim();
-  // Only search once the picker opens (#1227). Results carry their query so
-  // stale ones read as loading until the current query has answered.
+  // #1227: results carry their query so stale ones read as loading.
   const { result, error: searchError } = useDebouncedSearch(
     query,
     async (q) => {

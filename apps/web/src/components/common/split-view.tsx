@@ -41,9 +41,8 @@ function typing(target: EventTarget | null) {
 }
 
 /**
- * Which item a T3 inbox shows (docs/ui-standard.md §1). Desktop always shows
- * one: the requested item while it is in the list, else the first. Phones
- * show the list until an item is picked.
+ * docs/ui-standard.md §1, T3: desktop always shows an item, phones show the list until one is
+ * picked.
  */
 export function resolveSplitSelection<K>(
   keys: readonly K[],
@@ -54,11 +53,7 @@ export function resolveSplitSelection<K>(
   return autoSelect ? (keys[0] ?? null) : null;
 }
 
-/**
- * T3 Inbox: a list (360 px, resizable 320–400) beside the selected item's
- * detail. J/K move the selection, Esc goes back to the list on phones. An
- * empty list takes the whole width and there is no detail pane.
- */
+/** docs/ui-standard.md §1, T3: J/K move the selection, Esc returns to the list on phones. */
 export function SplitView<T>({
   label,
   items,
@@ -72,23 +67,19 @@ export function SplitView<T>({
   empty,
   storageKey,
 }: {
-  /** Names the list for assistive tech. */
   label: string;
   items: readonly T[];
   getKey: (item: T) => string;
-  /** One row's content; the row itself is the button. */
+  /** The row itself is the button. */
   renderItem: (item: T, selected: boolean) => ReactNode;
   renderDetail: (item: T) => ReactNode;
-  /** Controlled selection, typically `?item=` in the URL. */
+  /** Typically `?item=` in the URL. */
   selectedKey: string | null;
   onSelectedKeyChange: (key: string | null) => void;
-  /** Search and filters over the list column. */
   toolbar?: ReactNode;
-  /** A rule above the split; off under a view navigation that already draws one. */
+  /** Off under a view navigation that already draws one. */
   ruled?: boolean;
-  /** Shown instead of the list (and the detail) when `items` is empty. */
   empty: ReactNode;
-  /** Remembers the list width per inbox. */
   storageKey: string;
 }) {
   const { t } = useLocale();

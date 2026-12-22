@@ -15,19 +15,13 @@ import { RotationProgress } from "./rotation-progress";
 import { compactNumber, TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 
-/** Poll window; each cycle waits a random time inside it so screens drift apart. */
+/** Random within the window so screens drift apart. */
 export const CONNECTIONS_POLL_MIN_MS = 15_000;
 export const CONNECTIONS_POLL_MAX_MS = 30_000;
-/** SSE invalidations spread over this window and never refetch more often than the floor. */
 const INVALIDATION_JITTER_MS = 3_000;
 const MIN_REFETCH_MS = 5_000;
 
-/**
- * The graph snapshot, shared by the full-screen mode and the live screen's
- * panel. Keeps the last good snapshot when a poll fails, so an unattended wall
- * never goes blank; `invalidation` changes whenever the public TV stream
- * signals a change.
- */
+/** Keeps the last good snapshot so an unattended wall never goes blank. */
 export function useTvConnections(invalidation = 0) {
   const [data, setData] = useState<TvConnectionsResponse | null>(null);
   const [failed, setFailed] = useState(false);
@@ -75,7 +69,6 @@ export function useTvConnections(invalidation = 0) {
   return { data, failed };
 }
 
-/** The graph itself with its accessible label, for any block that has a box for it. */
 export function ConnectionsCanvas({
   data,
   onStep,
@@ -98,7 +91,7 @@ export function ConnectionsCanvas({
   );
 }
 
-/** What the marks mean and how many of each there are: the graph itself carries no text. */
+/** The graph itself carries no text. */
 function Legend({ totals }: { totals: TvConnectionsResponse["totals"] }) {
   const { t } = useLocale();
   const rows = [
@@ -134,10 +127,7 @@ function Legend({ totals }: { totals: TvConnectionsResponse["totals"] }) {
   );
 }
 
-/**
- * Full-screen attendee/company connections graph (#934, #935): the graph owns the
- * screen, with a legend for what the marks are and a strip for the tour's turn.
- */
+/** #934, #935 */
 export function ConnectionsView({
   event,
   invalidation = 0,
@@ -145,7 +135,6 @@ export function ConnectionsView({
 }: {
   event: PublicEvent;
   invalidation?: number;
-  /** Active integrated announcement, shown as a bottom-right plate over the graph. */
   announcement?: PublicAnnouncement;
 }) {
   const { t } = useLocale();

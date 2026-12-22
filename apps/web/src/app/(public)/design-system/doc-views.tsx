@@ -263,7 +263,6 @@ export const PATTERN_SPECIMENS: Record<string, () => React.ReactNode> = {
   console: ConsoleSpecimen,
 };
 
-/** What an entry renders, and the anchors of its "On this page" list. */
 export function viewOf(id: string): {
   body: React.ReactNode;
   purpose: MessageKey | null;

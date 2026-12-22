@@ -142,7 +142,7 @@ export function openingDay(days: string[], today: string, eventDay: string | nul
   return eventDay && days.includes(eventDay) ? eventDay : days[0];
 }
 
-/** H47: a shared hour grid with bounded scrolling, day/week views and visible activity metadata. */
+/** H47 */
 export function ScheduleTimeline({
   items,
   rangeItems,

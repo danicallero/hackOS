@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 type Links = Pick<PublicScheduleItem, "speakers" | "guestSpeakers" | "enterprises">;
 
-/** Overlapping avatars with a "+N" overflow chip (H48): 1, 3 or 15 speakers take one line. */
+/** H48 */
 export function SpeakerStack({
   speakers,
   guests = [],
@@ -81,7 +81,6 @@ export function SpeakerStack({
   );
 }
 
-/** Small company marks; the name stands in for a missing logo. */
 export function CompanyMarks({
   enterprises,
   max = 3,
@@ -119,7 +118,6 @@ export function CompanyMarks({
   );
 }
 
-/** Compact one-line summary for rows and blocks: speaker avatars (names in the tooltip), then company marks. */
 export function ScheduleLinks({
   item,
   className,
@@ -146,10 +144,7 @@ export function ScheduleLinks({
   );
 }
 
-/**
- * Full speaker and company lists for an activity's detail (H48). Rows open the
- * person and company pages only for signed-in viewers: both reads need a session.
- */
+/** H48. Person and company pages link only for signed-in viewers: both reads need a session. */
 export function ScheduleLinksDetail({ item }: { item: Links }) {
   const { t } = useLocale();
   const { status } = useSessionContext();

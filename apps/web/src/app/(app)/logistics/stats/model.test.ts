@@ -21,7 +21,7 @@ const event: PublicEvent = {
   showStartCountdown: false,
 };
 
-const mockTranslate = (key: string) => key; // Simple mock
+const mockTranslate = (key: string) => key;
 
 describe("data dashboard model", () => {
   it("selects before, during, and after from the configured event window", () => {

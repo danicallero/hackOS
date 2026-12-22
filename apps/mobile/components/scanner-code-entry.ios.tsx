@@ -3,10 +3,8 @@ import { Alert } from "react-native";
 import { useLocale } from "@/lib/i18n";
 
 /**
- * H22–H26: manual code entry as UIKit's own text-field alert, the same prompt
- * Settings and Wallet use. Camera, diary, badge assignment and replacement all
- * share it (#935). Alert text fields cannot be capitalized or disabled, so the
- * value is upper-cased and an empty one is ignored on submit.
+ * H22-H26, #935: alert text fields cannot be capitalized or disabled, so the value is upper-cased
+ * and an empty one ignored on submit.
  */
 export function ScannerCodeEntry({
   visible,
@@ -20,9 +18,7 @@ export function ScannerCodeEntry({
   onValue: (value: string) => void;
   onClose: () => void;
   submitLabel?: string;
-  /** Defaults to the badge wording; the diary also accepts stand codes. */
   title?: string;
-  /** Shown under the title when the title alone does not name the field. */
   placeholder?: string | null;
 }) {
   const { t } = useLocale();

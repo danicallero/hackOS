@@ -4,10 +4,8 @@ import { useTabStackScreenOptions } from "@/lib/navigation";
 import { colors } from "@/theme/colors";
 
 /**
- * H16-H21: My Projects owns a native stack like Schedule. The list drives its
- * own header; New project is the rising creator card (`NewProjectModal`) and the
- * invitation inbox is a pushed list. My queue is not a route: it opens out of its button
- * over the whole display, like the wallet (`QueueReveal`).
+ * H16-H21: My queue is not a route: it opens out of its button over the whole display, like
+ * the wallet (`QueueReveal`).
  */
 /** H55: preserve the owning screen underneath a directly opened child. */
 export const unstable_settings = { anchor: "index" };

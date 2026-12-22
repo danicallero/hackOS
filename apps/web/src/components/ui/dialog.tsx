@@ -65,17 +65,14 @@ function DialogContent({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
-  /** Content that visually escapes the dialog while staying in its portal. */
   floatingContent?: React.ReactNode
-  /** Whether the detached content needs to escape Radix's modal focus trap. */
   floatingFocus?: boolean
 }) {
   const focusRestore = useFocusRestore({ onOpenAutoFocus, onCloseAutoFocus })
   const isFloatingTarget = (target: EventTarget | null) =>
     closestMatches(target, "[data-dialog-floating], [data-sileo-viewport], [data-hackos-toast-close]")
-  // H13: without the modal trap, focus can land behind the dialog on its own
-  // (a live refresh re-rendering the list, a restored focus); only an
-  // explicit click outside, Escape or Close may dismiss it.
+  // H13: without the modal trap, focus can fall behind the dialog on its own (live
+  // refresh, restored focus); that must not dismiss it.
   const outsideGuard = useOutsideGuard({
     guardTarget: (target) => Boolean(floatingContent) && isFloatingTarget(target),
     guardFocus: (target) =>

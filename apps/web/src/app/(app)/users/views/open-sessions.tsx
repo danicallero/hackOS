@@ -13,7 +13,7 @@ import { hoursSince } from "./shared";
 const sessionName = (row: OpenPresenceSession) =>
   [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
 
-/** H24: who is inside with nothing to fix. */
+/** H24 */
 export function OpenSessions({
   sessions,
   loading,

@@ -1,12 +1,7 @@
 "use client";
 
-// Answer to a duplicate-application merge (H13, H54). The proposal email links
-// here with #token=… (kept out of URLs and referrers). The page shows the
-// merged application and both accounts; the visitor keeps one account (the
-// other is deleted) or says the two applications are not theirs. A removal
-// proposal (one application already accepted) only asks whether to delete the
-// other account; with both accepted it asks which account to keep. Reading the proposal never changes anything; only the
-// buttons POST a decision.
+// H13, H54: the token stays in the fragment, out of URLs and referrers. Reading a proposal changes
+// nothing; only the buttons POST.
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -58,7 +53,7 @@ function DuplicateInner() {
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const idempotencyKey = useRef<string | null>(null);
-  // The link token is read from the fragment after the first render.
+  // The server cannot see the fragment, so the token is read after mount.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -283,7 +278,7 @@ function DuplicateInner() {
   );
 }
 
-/** The account to keep; the other one is deleted. */
+/** The account not kept is deleted. */
 function AccountChoice({
   accounts,
   keep,
@@ -320,7 +315,6 @@ function AccountChoice({
   );
 }
 
-/** The two answers: keep both separate, or go ahead with the proposal. */
 function Answer({
   error,
   pending,

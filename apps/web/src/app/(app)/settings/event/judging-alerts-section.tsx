@@ -1,7 +1,6 @@
 "use client";
 
-// The automatic "you're up soon" notice and the staff warning for a team that
-// has been called too long (H34, H38); QUEUE_ADMIN.
+// H34, H38
 
 import { RowGroup } from "@/components/common/form-rows";
 import { AnnotatedSection } from "@/components/common/settings-layout";
@@ -16,7 +15,6 @@ import { useSettingsDraft } from "./use-settings-draft";
 const PRE_CALL_RANGE = { min: 0, max: 240 };
 const CALLED_TOO_LONG_RANGE = { min: 1, max: 240 };
 
-/** Null while a field is empty or out of range. */
 interface Draft {
   preCallMinutes: number | null;
   calledTooLongMinutes: number | null;

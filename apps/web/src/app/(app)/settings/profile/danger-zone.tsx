@@ -1,8 +1,6 @@
 "use client";
 
-// Self-service account deletion/anonymization (H54). The server owns the
-// eligibility decision; this component only explains and confirms that
-// decision, then clears browser-held data after the authenticated operation.
+// H54: the server owns the eligibility decision.
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import Link from "next/link";
@@ -28,7 +26,6 @@ import {
 } from "@/lib/privacy-removal";
 import { toast } from "@/lib/toast";
 
-/** The profile's Danger zone section owns the heading; this is its body. */
 export function DangerZone() {
   const { t } = useLocale();
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -61,11 +58,10 @@ export function DangerZone() {
       toast.info(message ?? t("accountRemovalPending"), { compactTitle: t("toastCloseAccount") });
     }
     try {
-      // The API already revoked the session before external cleanup. This is
-      // still attempted so Better Auth can clear any remaining browser state.
+      // The API has already revoked the session; this only clears leftover browser state.
       await signOut();
     } catch {
-      // A revoked/deleted account may make the Better Auth sign-out call fail.
+      // Signing out of a revoked or deleted account can fail.
     }
     window.location.assign("/login");
   }
@@ -162,12 +158,8 @@ export function DangerZone() {
         progress,
       );
     } catch (error) {
-      // A network failure has an ambiguous outcome: the API may have revoked
-      // the account and the browser may simply have lost the response. Clear
-      // local identity data and sign out for ambiguous failures, just as for
-      // the explicit 503 cleanup-pending response. Business 4xx errors remain
-      // on the page so the participant can fix the stated issue (for example,
-      // recording their venue exit first).
+      // A network failure or 5xx is ambiguous: the account may already be revoked, so clear local
+      // identity data. Business 4xx errors stay on the page to be fixed.
       const ambiguousOutcome =
         !(error instanceof ApiError) ||
         apiErrorReason(error) === "removal_storage_pending" ||

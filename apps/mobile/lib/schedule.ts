@@ -8,7 +8,7 @@ import { durationMinutes } from "./presence-timeline";
 
 type Translate = ReturnType<typeof useLocale>["t"];
 
-/** The schedule has no push channel on mobile: screens refetch this often while focused. */
+/** Fallback poll while focused, for when the public-content stream is down. */
 export const SCHEDULE_POLL_MS = 60_000;
 /** A schedule read younger than this is reused when a screen regains focus while the stream is up. */
 export const SCHEDULE_FRESH_MS = 60_000;
@@ -81,7 +81,6 @@ export type {
 
 import type { ScheduleInput, ScheduleTranslations } from "@hackos/shared/schedule-form";
 
-/** Replace one item in the in-memory/offline schedule snapshot after a save. */
 export function upsertScheduleItem(
   current: ScheduleItem[] | null,
   updated: ScheduleItem,
@@ -100,7 +99,6 @@ export function upsertScheduleItem(
  */
 export { resolveScheduleText } from "@hackos/shared/localized-text";
 
-/** H50 extension: whether automatic translation is configured for this deployment. */
 export async function fetchScheduleTranslateAvailability(): Promise<boolean> {
   const response = await apiFetch<{ available: boolean }>("/api/schedule/translate-availability");
   return response.available;
@@ -124,7 +122,6 @@ export async function translateScheduleContent(body: {
   });
 }
 
-/** Manually saves/redoes one or more locales' title/description without touching the others. */
 export async function saveScheduleTranslations(
   id: number,
   translations: ScheduleTranslations,
@@ -198,7 +195,6 @@ export async function fetchScheduleOwnerCandidates(
   return response.users;
 }
 
-/** The publicly visible roles an item can be addressed to (staff only). */
 export async function fetchScheduleAudienceRoles(): Promise<{ id: number; name: string }[]> {
   return apiFetch<{ id: number; name: string }[]>("/api/schedule/audience-roles");
 }
@@ -255,7 +251,6 @@ export async function removeScheduleOwner(scheduleId: number, ownerId: number): 
 
 export { scheduleTypeLabel } from "@hackos/shared/display-labels";
 
-/** `1 h 30 min` / `45 min` — the wall-clock length of a schedule item. */
 export function scheduleDurationLabel(
   item: Pick<ScheduleItem, "startsAt" | "endsAt">,
   t: Translate,

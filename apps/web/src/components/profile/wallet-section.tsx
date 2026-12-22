@@ -13,10 +13,7 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi } from "@/lib/logistics";
 
-/**
- * H28: the Wallet lives in the profile, as in the mobile Account tab. Ticket
- * and badge sit side by side, each a bounded pass with its own Wallet buttons.
- */
+/** H28 */
 export function WalletSection() {
   const { t } = useLocale();
   const ticket = useServerResource(["me-ticket"], () => logisticsApi.myTicket());

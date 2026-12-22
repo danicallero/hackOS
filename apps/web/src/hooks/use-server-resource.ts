@@ -15,12 +15,8 @@ import {
 type Result<T> = { stamp: string; data: T | null; error: unknown };
 
 /**
- * One GET through the identity-scoped `server-state` primitive (#720, #1003):
- * concurrent readers of a key share one request, and an identity switch drops
- * the data and re-reads. Failures surface as `error`; nothing is substituted.
- * A remount paints the previous settled value immediately (no loading state)
- * and revalidates in the background.
- * Use `useLiveQuery` instead when SSE events should refresh the resource.
+ * #720, #1003: identity-scoped shared reads; failures surface as `error`. Use
+ * `useLiveQuery` when SSE events should refresh the resource.
  */
 export function useServerResource<T>(
   key: ServerStateKey,
@@ -30,9 +26,8 @@ export function useServerResource<T>(
   data: T | null;
   error: unknown;
   loading: boolean;
-  /** Force a fresh read. */
   reload: () => void;
-  /** Store data a mutation already returned, for every reader of the key. */
+  /** Stores a mutation's returned data for every reader of the key. */
   mutate: (data: T) => void;
 } {
   const epoch = useSyncExternalStore(subscribeServerStateEpoch, serverStateEpoch, () => 0);
@@ -57,7 +52,7 @@ export function useServerResource<T>(
       },
       (error) => {
         if (cancelled) return;
-        // Settled data already on screen survives a failed revalidation.
+        // Data already on screen survives a failed revalidation.
         setResult((prev) => {
           const kept =
             prev?.stamp === stamp ? prev.data : (peekServerState<T>(keyRef.current) ?? null);
@@ -70,7 +65,6 @@ export function useServerResource<T>(
     };
   }, [stamp, enabled, nonce]);
 
-  // Another reader's mutation result is this key's newest data.
   useEffect(
     () =>
       subscribeServerStateWrites((written, data) => {
@@ -99,8 +93,6 @@ export function useServerResource<T>(
   }, []);
 
   const current = result?.stamp === stamp ? result : null;
-  // Stale-while-revalidate: settled data from an earlier mount paints at once
-  // and the effect above refreshes it in the background.
   const cached = current === null && enabled ? (peekServerState<T>(key) ?? null) : null;
   return {
     data: current?.data ?? cached,

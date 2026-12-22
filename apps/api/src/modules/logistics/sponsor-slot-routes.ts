@@ -45,7 +45,7 @@ const activityParams = z.object({ id, activityId: id });
 const companyLimit = z.object({ claimLimit: z.number().int().min(1).max(50).nullable() });
 const slotSettings = z.object({ claimLimit: z.number().int().min(1).max(50) });
 
-/** Meals are scannable and everyone is entitled to them, which is the organisation's call. */
+/** Meals are the organisation's call: everyone is entitled to them. */
 const activityKinds = ACTIVITY_KINDS.filter((kind) => !isMealActivityKind(kind));
 
 const activityBody = z

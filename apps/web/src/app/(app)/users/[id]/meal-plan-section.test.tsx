@@ -160,7 +160,6 @@ describe("MealPlanSection (#933)", () => {
     mocks.put.mockResolvedValue({ ...PLAN, meals: [PLAN.meals[0], unanswered] });
     await render();
     expect(container.textContent).toContain("columnUnanswered");
-    // Nothing edited: an unanswered meal alone does not make the form dirty.
     expect(save()?.disabled).toBe(true);
 
     await act(async () => boxes()[1]?.click());

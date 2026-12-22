@@ -38,7 +38,6 @@ const TAPE_EM_PER_SECOND = 3;
 const TAPE_ITEM_EM = 16;
 const TAPE_MIN_ITEMS = 10;
 const RULE = "border-(--brand-ink)";
-/** One grid for the labels and every row, so each figure sits under its label. */
 const BOARD_COLUMNS = "grid-cols-[3em_minmax(0,1fr)_10em_7em_6em_7em]";
 const BOARD_ROW = cn("grid items-center gap-x-[1.2em] px-[1.5em]", BOARD_COLUMNS);
 const LABEL = "text-[1.4em] font-semibold tracking-[0.08em] whitespace-nowrap uppercase";
@@ -57,7 +56,7 @@ interface BoardData {
   challenges: GithubChallenge[];
 }
 
-/** Competition ranking: tied rows share a rank, so equal counts never imply an order. */
+/** Tied rows share a rank, so equal counts never imply an order. */
 function ranked<T extends GithubRow>(rows: T[]): { row: T; rank: number }[] {
   return rows.map((row) => ({
     row,
@@ -65,10 +64,7 @@ function ranked<T extends GithubRow>(rows: T[]): { row: T; rank: number }[] {
   }));
 }
 
-/**
- * Direction is the only thing colour says on this board: yellow up, red down,
- * a quiet "=" for flat. Everything else is ink on cream.
- */
+/** Colour only signals direction. */
 function Chip({ delta, className }: { delta: number; className?: string }) {
   if (delta === 0)
     return (
@@ -97,7 +93,6 @@ function Chip({ delta, className }: { delta: number; className?: string }) {
   );
 }
 
-/** Quiet header strip: the view title over a progress line that runs for the view's 14 s. */
 function BoardHeader({ title, labels }: { title: string; labels?: React.ReactNode[] }) {
   return (
     <div className={cn(TV_TONE.blue, "shrink-0 border-b-[0.14em]", RULE)}>
@@ -129,7 +124,7 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   const shown = ranked(rows.slice(0, 7));
   const listRef = useRef<HTMLOListElement>(null);
   useFlipList(listRef, shown.map(({ row }) => row.key).join("|"));
-  // A tie at the top has no single leader to highlight.
+  // A tie at the top has no single leader.
   const leader = shown[1]?.rank === 1 ? -1 : 0;
   const topCommits = Math.max(1, ...shown.map(({ row }) => row.commits));
   return (
@@ -193,7 +188,7 @@ function TickerBoard({ title, rows }: { title: string; rows: TickerRow[] }) {
   );
 }
 
-/** GitHub's own contribution greens, so the grid reads as a commit graph at a glance. */
+/** GitHub's contribution greens, so the grid reads as a commit graph. */
 const HEAT_GREENS = ["#ebedf0", "#9be9a8", "#40c463", "#30a14e", "#216e39"];
 
 function heatColor(value: number, max: number) {
@@ -202,10 +197,7 @@ function heatColor(value: number, max: number) {
   return HEAT_GREENS[level];
 }
 
-/**
- * Projects by hour, shade is commits: it survives ties and empty hours and shows
- * who is working right now, which a rank chart over so few commits does not.
- */
+/** A heatmap survives ties and empty hours, which a rank chart over so few commits does not. */
 function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
   const { t } = useLocale();
   const rows = projects.slice(0, 8);
@@ -277,7 +269,6 @@ const clock = (language: string, iso: string) =>
     hourCycle: "h23",
   });
 
-/** The pulse as one stacked bar per slot, the current slot in yellow, with the three figures that matter above. */
 function HourlyBoard({ pulse }: { pulse: TvPulse | null }) {
   const { t, language } = useLocale();
   const buckets = pulse?.buckets ?? [];
@@ -425,7 +416,6 @@ function projectRows(projects: GithubProject[]): TickerRow[] {
   return projects.map((project) => ({ ...project, key: project.name }));
 }
 
-/** Views with data only, so the rotation never shows an empty board. */
 function availableViews(data: BoardData): ViewId[] {
   const views: ViewId[] = [];
   if (data.projects.length > 0) views.push("projects");
@@ -515,7 +505,6 @@ function MoversBlock({
   );
 }
 
-/** The tape under the board: movers first, every project as name, commits and hourly change. */
 function Tape({ rows }: { rows: GithubProject[] }) {
   if (rows.length === 0) return null;
   const sorted = [...rows].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
@@ -573,7 +562,7 @@ export function GithubView({
   const pulse = useTvPulse(invalidation);
   const now = useNow(1000);
   const views = data ? availableViews(data) : [];
-  // Wall-clock driven, so every screen in the venue shows the same view at the same moment, each for the same time.
+  // Wall-clock driven, so every screen shows the same view at the same moment.
   const slot = Math.floor(now / (VIEW_SECONDS * 1000));
   const current = views[slot % Math.max(1, views.length)] ?? "hourly";
   const projects = data?.projects ?? [];

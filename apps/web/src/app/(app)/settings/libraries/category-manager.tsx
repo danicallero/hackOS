@@ -34,12 +34,7 @@ interface Area {
 const RESOURCE_KEY = ["libraries", "categories"];
 const NAME_MAX_LENGTH = 60;
 
-/**
- * Categories (H61): the one catalog behind a mentor's areas and the help
- * desk's topics. Helpers add areas from their own profile; staff with
- * `helpdesk:manage` rename and merge duplicates here and delete an area nobody
- * uses (one in use is merged into another instead).
- */
+/** H61: an area in use is merged rather than deleted. */
 export function CategoryManager() {
   const { t } = useLocale();
   const [search, setSearch] = useState("");

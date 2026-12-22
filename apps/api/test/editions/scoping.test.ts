@@ -13,12 +13,7 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/**
- * Release-review scoping fixes (H8, H28): the global role catalog is only
- * mutable from the current edition, application rows resolve only in the
- * viewed edition, invitations and profile locks are per edition, and
- * sponsor/judge/public-surface lookups ignore other editions' enterprises.
- */
+/** H8, H28 */
 
 const getApp = useTestApp();
 
@@ -28,7 +23,6 @@ async function createEdition(key: string) {
   ]);
 }
 
-/** A user holding `capabilities` in the current edition AND in `e2`. */
 async function staffInBoth(capabilities: string[]): Promise<number> {
   const userId = await createUser({ emailVerified: true });
   const roleId = await createRole(capabilities);
@@ -58,7 +52,6 @@ describe("role catalog mutations (bug 1)", () => {
     const roleId = await createRole([]);
     const wildcard = await createRole([CAPABILITIES.ADMIN_ALL]);
     const user = await createUser();
-    // Wildcard held only in the past edition.
     await pool.query(
       `INSERT INTO user_roles (user_id, role_id, event_key) VALUES ($1, $2, 'old')`,
       [user, wildcard],
@@ -91,7 +84,6 @@ describe("role catalog mutations (bug 1)", () => {
     );
     expect(rows).toHaveLength(0);
 
-    // Same-edition happy path: a current-edition manager still creates roles.
     const manager = await createUserWithCapabilities([CAPABILITIES.PERMISSIONS_MANAGE]);
     const ok = await a.inject({
       method: "POST",
@@ -199,14 +191,12 @@ describe("invited participant (bug 3)", () => {
     );
     // Redeemed long before e2 existed: not invited there, no review bypass.
     expect(await isInvitedParticipant(pool, user, "e2")).toBe(false);
-    // An invite-sourced role in e2 attributes the invitation to e2.
     const role = await createRole([]);
     await pool.query(
       `INSERT INTO user_roles (user_id, role_id, event_key, source) VALUES ($1, $2, 'e2', 'invite')`,
       [user, role],
     );
     expect(await isInvitedParticipant(pool, user, "e2")).toBe(true);
-    // A fresh roleless invite redeemed while e2 is open counts there.
     const other = await createUser();
     await pool.query(
       `INSERT INTO email_verification_tokens (token, type, email, user_id, kind, expires_at, used_at)
@@ -235,7 +225,6 @@ describe("profile lock (bug 4)", () => {
       a.inject({ method: "PATCH", url: "/api/me", headers: asUser(user), payload: { surname } });
     expect((await patch("Byron")).statusCode).toBe(200);
 
-    // Accepted in the current edition: locked.
     const current = await createApplication({ name: "Now" });
     const currentVersion = await ensureApplicationFormVersion(current);
     await pool.query(
@@ -296,7 +285,6 @@ describe("enterprise-backed lookups (bugs 5 and 6)", () => {
     });
     expect((await computeMembershipFlags(pool, judgeUser)).isEnterpriseJudge).toBe(true);
 
-    // Public surface: a representative of only a past edition's enterprise is not shared.
     const rep = await createUser();
     await grantAttendeeRole(rep, "participant");
     await pool.query(

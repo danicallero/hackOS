@@ -3,7 +3,7 @@ import { JudgingPanelBuilder, TryJudgingForm } from "@/components/common/questio
 import { useLocale } from "@/lib/i18n";
 import { EditorSection } from "./editor-section";
 
-/** A challenge's judging form, new or existing (H44). */
+/** H44 */
 export function JudgingPanelSection({
   title,
   questions,

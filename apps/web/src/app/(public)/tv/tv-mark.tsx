@@ -1,6 +1,5 @@
 import { cn } from "@/lib/utils";
 
-/** A little TV character: curved antennas with ball tips, legs, and "TV" on its screen, in currentColor so it matches the lockup. */
 export function TvMark({ className }: { className?: string }) {
   return (
     <svg

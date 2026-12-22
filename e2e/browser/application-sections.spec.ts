@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H11: exiting a section has an explicit pointer target and keyboard alternative.
+// H11
 for (const width of [1440, 393]) {
   test(`move a question out of a section and back without losing its data (${width})`, async ({
     page,
@@ -64,13 +64,12 @@ for (const width of [1440, 393]) {
       await route.fulfill({ json: data });
     });
 
-    // The cookie notice mounts after hydration and, at 393 px, covers the save
-    // button; start with it dismissed instead of racing its appearance.
+    // The cookie notice mounts after hydration and floats over the controls at 393 px.
     await page.addInitScript(() =>
       window.localStorage.setItem("hackos.cookie-notice.dismissed", "true"),
     );
     await page.goto("/applications/1?tab=builder");
-    // Wait for the loaded form: the builder remounts its rows when data arrives.
+    // The builder remounts its rows when data arrives.
     await expect(page.getByText("Alpha field", { exact: true })).toBeVisible();
     const handle = page.getByRole("button", { name: "Drag to reorder", exact: true });
     await expect(handle).toBeVisible();

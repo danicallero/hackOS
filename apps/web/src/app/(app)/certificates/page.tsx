@@ -1,7 +1,6 @@
 "use client";
 
-// The register of issued certificates (H24): verify, download and revoke.
-// It belongs to the certificates view of People, whose gear opens it.
+// H24
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";

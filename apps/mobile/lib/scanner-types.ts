@@ -23,7 +23,7 @@ export interface ScannerPerson {
    * this string.
    */
   role: string | null;
-  /** Real capability holder (admin/staff-equivalent) — see scanner-sync.ts. */
+  /** Real capability holder (admin/staff-equivalent), computed by the API. */
   hasCapabilities: boolean;
   /** Enterprise judge relationship — door scanners don't badge-scan judges. */
   isEnterpriseJudge: boolean;

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, shellUser, test } from "./fixtures";
 
-// H12/H36: the design system shows each v2 template (docs/ui-standard.md §1) with synthetic data.
+// H12/H36, docs/ui-standard.md §1
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/me", (route) =>

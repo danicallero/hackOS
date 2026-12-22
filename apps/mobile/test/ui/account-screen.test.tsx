@@ -358,7 +358,6 @@ import { SideRegionProvider } from "@/lib/side-region";
 import { SurfaceInsetsContext } from "@/lib/vertical-bar-edge";
 import { renderMobile } from "./render";
 
-/** Lays the page out: a 600 pt viewport, long content, and the Notifications row at y 900. */
 async function layOutAccount(rowY = 900) {
   await act(async () => {
     fireEvent(screen.getByTestId("account-scroll"), "layout", {
@@ -373,7 +372,6 @@ async function layOutAccount(rowY = 900) {
   });
 }
 
-/** Where the highlight leaves the row: a third of the way down the viewport. */
 function highlightTarget(rowY = 900) {
   const { paddingTop } = StyleSheet.flatten(
     screen.getByTestId("account-scroll-content").props.style,

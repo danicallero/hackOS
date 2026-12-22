@@ -8,14 +8,11 @@ import { buttonVariants } from "@/components/ui/button"
 import { useLocale } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
-/** Icon-button treatment shared by an overlay's close button and other
- *  icon-only controls placed in its header (e.g. prev/next paging). */
 export const overlayIconButtonClass = cn(
   buttonVariants({ variant: "ghost", size: "icon" }),
   "text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
 )
 
-/** The corner close button of Dialog and Sheet. */
 export function OverlayClose({ slot, className }: { slot: string; className?: string }) {
   const { t } = useLocale()
   return (
@@ -34,7 +31,7 @@ type ContentProps = React.ComponentProps<typeof DialogPrimitive.Content>
 
 /**
  * Keeps portaled neighbours (toasts, confirmations, detached panels) from
- * reading as an outside dismissal. `guardFocus` defaults to `guardTarget`.
+ * reading as an outside dismissal.
  */
 export function useOutsideGuard({
   guardTarget,

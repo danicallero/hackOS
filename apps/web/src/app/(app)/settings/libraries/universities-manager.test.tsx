@@ -7,7 +7,7 @@ import { resetServerStateForTests } from "@/lib/server-state";
 import { toast } from "@/lib/toast";
 import { UniversitiesManager } from "./universities-manager";
 
-// H12: a catalog name is renamed in its own row; a refused name never replaces it.
+// H12
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;

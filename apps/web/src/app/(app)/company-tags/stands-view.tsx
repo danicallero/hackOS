@@ -1,8 +1,6 @@
 "use client";
 
-// Staff Company tags page (#935): decide which companies attendees can collect
-// by scanning, define each company's tags (NFC tags or wristbands by serial
-// number, QR codes) and print them. `sponsors:manage` only.
+// #935
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -88,7 +86,6 @@ function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
   );
 }
 
-/** A row after one more tag was created, with its counts and newest QR. */
 function withTag(stand: StandSummary, tag: StandTag): StandSummary {
   if (stand.tags.some((item) => item.id === tag.id)) return stand;
   return {
@@ -226,7 +223,7 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
   return apiErrorText(err, t, t(fallback));
 }
 
-/** Companies › Stands: which companies attendees can collect, and their tags (#935). */
+/** #935 */
 export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -395,7 +392,6 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const filtered = useMemo(() => {
     const query = normalizeSearchText(q);
     return stands.filter((stand) => {
-      // Staff also look a wristband up by its serial number or a tag by label.
       const haystack = normalizeSearchText(
         [stand.name, ...stand.tags.flatMap((tag) => [tag.code, tag.label ?? ""])].join(" "),
       );

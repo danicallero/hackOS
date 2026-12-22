@@ -49,6 +49,7 @@ import { scannerFetch } from "@/lib/scanner-request";
 import { submitScannerMutation } from "@/lib/scanner-sync";
 import type { ScannerPerson, ScannerSnapshot, ScanPayload } from "@/lib/scanner-types";
 import { useSideRegion } from "@/lib/side-region";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
 import { usePresenceSummary } from "@/lib/use-presence-summary";
@@ -73,13 +74,7 @@ const CONTENT_PADDING = 16;
 // same inset through `contentInsetAdjustmentBehavior="automatic"`.
 const ANDROID_HEADER_CLEARANCE = 68;
 
-/**
- * H22's action panel revealed by swiping the current-badge row, matching
- * the OS notification center's swipe-to-clear gesture: the badge is only replaced/removed on the
- * deliberate follow-up tap, never by the swipe distance alone. This is the
- * last row in its section, so only its bottom-right corner is rounded to
- * match the section's own clip.
- */
+/** H22: the badge changes only on the follow-up tap, never by swipe distance. */
 function AccreditationRevealActions({
   onReplace,
   onDelete,
@@ -140,11 +135,7 @@ function AccreditationRevealActions({
 
 type PersonLoadState = "loading" | "ready" | "missing" | "error";
 
-/**
- * The badge shown in the top-right corner reflects the current role-derived
- * event entitlement. Application status and role labels remain useful
- * context, but neither grants admission by itself.
- */
+/** Status and role labels are context only; neither grants admission. */
 function personRolePill(
   person: ScannerPerson,
   t: ReturnType<typeof useLocale>["t"],
@@ -166,17 +157,12 @@ function personRolePill(
   if (normalizedRole === "sponsor" || normalizedRole === "mentor") {
     return { icon: iconForRole(person.role), label: person.role as string, tone: "accent" };
   }
-  // Participant, a custom attendee role, or no visible role at all.
   return normalizedRole === "participant" && person.confirmed
     ? null
     : { icon: iconForRole(person.role), label: roleDisplayName(person.role, t), tone: "accent" };
 }
 
-/**
- * One person's operations profile. As a route it owns its native header and reads the person from
- * the route params; `embedded` (the right pane of the two-pane Scanner) takes the person as props,
- * leaves the header to the host and clears the host's top band through `topInset`.
- */
+/** `embedded` (two-pane Scanner) takes the person as props and leaves the header to the host. */
 export function PersonOperationsScreen({
   embedded = false,
   focusLogId: focusLogIdProp,
@@ -286,6 +272,7 @@ export function PersonOperationsScreen({
     if (!embedded && person) navigation.setOptions({ title: fullName, headerTitle: "" });
   }, [embedded, fullName, navigation, person]);
   const [detailsPending, setDetailsPending] = useState(false);
+  const [detailsError, setDetailsError] = useState<Error | null>(null);
   // The hero spans the viewport while the content keeps its readable column.
   const [viewportWidth, setViewportWidth] = useState(profileWidths.viewport);
   const [headerWidth, setHeaderWidth] = useState(profileWidths.header);
@@ -305,10 +292,7 @@ export function PersonOperationsScreen({
     (state: { kind: "in" | "out"; at: string } | null) => setServerDoor(state),
     [],
   );
-  // Whether the door-only register's suggestion diverges from what activity
-  // signals show (e.g. an activity opened a session with no door entry
-  // behind it, or a past session timed out uncredited) — see
-  // lib/presence-timeline.ts's detectPresenceDivergence for the exact rules.
+  // See `detectPresenceDivergence` in lib/presence-timeline.ts.
   const [divergence, setDivergence] = useState<PresenceDivergence>({
     primaryOverride: null,
     secondary: null,
@@ -316,6 +300,7 @@ export function PersonOperationsScreen({
   const {
     timeline,
     guaranteedMinutes,
+    error: presenceError,
     refresh: refreshPresence,
   } = usePresenceSummary({
     userId,
@@ -352,6 +337,7 @@ export function PersonOperationsScreen({
         setLoadState("ready");
         if (canAccredit) {
           setDetailsPending(true);
+          setDetailsError(null);
           try {
             const details = await scannerFetch<PersonDetails>("/api/accreditation/lookup-user", {
               method: "POST",
@@ -370,8 +356,11 @@ export function PersonOperationsScreen({
             });
             setLoadState("ready");
             return;
-          } catch {
-            /* Fall through to the local-only card, e.g. while offline. */
+          } catch (cause) {
+            // The local card stands in, without the fields only the server has.
+            if (request === profileRequest.current) {
+              setDetailsError(cause instanceof Error ? cause : new Error(String(cause)));
+            }
           } finally {
             if (request === profileRequest.current) setDetailsPending(false);
           }
@@ -443,9 +432,6 @@ export function PersonOperationsScreen({
         );
       }
       void scanOutcomeHaptic(result.state === "acknowledged" ? "accepted" : "queued");
-      // Refresh the authoritative snapshot after an online mutation. A local
-      // cache failure is intentionally contained by useScannerSync, so it
-      // cannot turn a successful server assignment into an error state.
       await sync.refreshLocal();
       void sync.sync().then((snapshot) => snapshot && load(snapshot));
       if (claimFailed) alert(t("personLinkBadge"), t("scannerNfcWriteFailed"));
@@ -690,9 +676,6 @@ export function PersonOperationsScreen({
 
   const rolePill = personRolePill(person, t);
 
-  // Only one door movement is ever valid, so only that button is shown.
-  // Whichever door signal is newest wins: the server timeline (manual edits,
-  // other devices) vs the local snapshot/queue (this device, maybe offline).
   const serverAt = serverDoor ? Date.parse(serverDoor.at) : Number.NEGATIVE_INFINITY;
   const localAt = person.lastPresenceAt
     ? Date.parse(person.lastPresenceAt)
@@ -701,8 +684,7 @@ export function PersonOperationsScreen({
     serverAt >= localAt ? (serverDoor?.kind ?? person.lastPresenceKind) : person.lastPresenceKind;
   const direction: "in" | "out" = lastDoorKind === "in" ? "out" : "in";
 
-  // Once a badge exists, its H22 row lives at the bottom of Personal details
-  // instead — this section is then only the unassigned-person action.
+  // With a badge, its row lives at the bottom of Personal details (H22).
   const accreditationSection =
     canAccredit && !person.badgeId ? (
       <View style={{ gap: 12 }}>
@@ -726,17 +708,11 @@ export function PersonOperationsScreen({
       </View>
     ) : null;
 
-  // Door logging needs a badge: without one the register is hidden entirely
-  // and assigning a badge becomes the profile's primary action instead.
-  // The suggested direction (inferred from the last door signal — or
-  // overridden when an activity opened a session with no door entry behind
-  // it, see PresenceDivergence) is the primary movement action.
-  // The secondary button opens the timestamp editor for the other movement.
+  // Door logging needs a badge. The primary action is the suggested direction; the secondary one
+  // opens the timestamp editor.
   const effectiveDirection: "in" | "out" = divergence.primaryOverride ?? direction;
   const otherDirection: "in" | "out" = effectiveDirection === "in" ? "out" : "in";
-  // The door-only scan endpoint can't represent either half of the
-  // activity-open case (no door session exists for it to open or close) —
-  // the valid movement instead creates the signal via createPresenceSignal.
+  // An activity-open session has no door session, so it goes through createPresenceSignal.
   const isActivityOpenDivergence = divergence.primaryOverride !== null;
   const directionIcon = (dir: "in" | "out") =>
     dir === "in" ? "arrow.right.to.line" : "arrow.left.to.line";
@@ -752,10 +728,7 @@ export function PersonOperationsScreen({
     }
   }
 
-  // The suggested action fires immediately, right on this screen — an
-  // activity-open session just can't go through the gated scan endpoint, so
-  // it takes the unrestricted one instead, but neither case ever navigates
-  // away to confirm a timestamp.
+  // Fires immediately, without navigating to confirm a timestamp.
   function registerPrimary() {
     if (isActivityOpenDivergence) {
       void createPresenceSignal(effectiveDirection, new Date());
@@ -764,9 +737,7 @@ export function PersonOperationsScreen({
     void registerPresence(effectiveDirection);
   }
 
-  // The override direction always opens "Add event" pre-filled instead: it's
-  // the less common, more deliberate action, so staff see (and can adjust)
-  // the exact timestamp before it's committed, rather than firing blind.
+  // The less common direction opens the editor so staff can check the time before committing.
   function registerOther() {
     const at =
       isActivityOpenDivergence && otherDirection === divergence.secondary?.kind
@@ -851,11 +822,7 @@ export function PersonOperationsScreen({
     </PressableFeedback>
   );
 
-  // Same warning row for both divergence cases: a past session that timed
-  // out uncredited is offered as a tappable backdated fix; an activity-open
-  // session (already handled by the register buttons above, which post
-  // straight to the unrestricted signal endpoint for this case) is just the
-  // static heads-up, no separate action needed.
+  // An activity-open session needs no action here: the register buttons above already cover it.
   const divergenceWarning = isActivityOpenDivergence ? (
     <View style={{ alignItems: "center", flexDirection: "row", gap: 6 }}>
       <SymbolView
@@ -1038,6 +1005,12 @@ export function PersonOperationsScreen({
           {loadState === "error" && loadError ? (
             <RequestFeedback error={loadError} onRetry={() => void load()} />
           ) : null}
+          {detailsError ? (
+            <RequestFeedback error={detailsError} onRetry={() => void load()} />
+          ) : null}
+          {presenceError ? (
+            <RequestFeedback error={presenceError} onRetry={() => void refreshPresence()} />
+          ) : null}
 
           <View
             onLayout={(event) => {
@@ -1046,9 +1019,7 @@ export function PersonOperationsScreen({
             }}
             style={{ gap: 2, zIndex: zIndex.raised }}
           >
-            {/* Staff match the photo to the person in front of them (#934); the
-                header is the person profile's: blurred photo hero, centered avatar.
-                The hero bleeds past the content column to the viewport edges. */}
+            {/* #934: staff match the photo to the person in front of them. */}
             {!embedded ? (
               <View
                 pointerEvents="none"
@@ -1148,6 +1119,7 @@ export function PersonOperationsScreen({
                     }}
                   >
                     <Swipeable
+                      {...swipeGestureProps()}
                       renderRightActions={() => (
                         <AccreditationRevealActions
                           onReplace={confirmReplaceBadge}
@@ -1197,9 +1169,7 @@ export function PersonOperationsScreen({
               </Section>
             ) : null}
 
-            {/* Personal details always lead. A history deep-link expands the full
-            editable timeline on this same profile and highlights the exact
-            record; the normal profile keeps the compact register. */}
+            {/* A history deep link expands the full timeline and highlights the record. */}
             {focusSignal ? (
               <PresenceManagement
                 accredited={Boolean(person.badgeId)}

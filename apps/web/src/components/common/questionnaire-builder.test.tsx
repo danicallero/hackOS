@@ -1,6 +1,13 @@
 import type { Question } from "@hackos/shared/questions";
-import { fireEvent, getByRole, getByText } from "@testing-library/dom";
-import { act } from "react";
+import {
+  fireEvent,
+  getAllByRole,
+  getByDisplayValue,
+  getByRole,
+  getByText,
+} from "@testing-library/dom";
+import userEvent from "@testing-library/user-event";
+import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { JudgingPanelBuilder } from "./questionnaire-builder";
@@ -73,6 +80,36 @@ it("summarises a merged criterion without a known type without a stray comma (H4
   const root = createRoot(container);
   await act(async () => root.render(<JudgingPanelBuilder value={[legacy]} onChange={vi.fn()} />));
   expect(getByText(container, "required").textContent).toBe("required");
+  act(() => root.unmount());
+  container.remove();
+});
+
+it("keeps each option's writing language when an option above it is removed (H44)", async () => {
+  const option = (value: string) => ({ value, label: { en: value, es: `${value}-es`, gl: "" } });
+  const initial: Question = {
+    key: "track",
+    kind: "single_choice",
+    label: { en: "Track", es: "", gl: "" },
+    options: [option("first"), option("second")],
+    required: true,
+  };
+  function Controlled() {
+    const [value, setValue] = useState<Question[]>([initial]);
+    return <JudgingPanelBuilder value={value} onChange={setValue} />;
+  }
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const user = userEvent.setup();
+  await act(async () => root.render(<Controlled />));
+  await act(async () => user.click(getByText(container, "Track")));
+  const menus = getAllByRole(container, "button", { name: /writingLanguage/i });
+  await act(async () => user.click(menus[menus.length - 1] as HTMLElement));
+  await act(async () => user.click(getByRole(document.body, "menuitem", { name: /spanish/i })));
+  await act(async () =>
+    user.click(getAllByRole(container, "button", { name: "removeOptionAria" })[0] as HTMLElement),
+  );
+  expect(getByDisplayValue(container, "second-es")).toBeTruthy();
   act(() => root.unmount());
   container.remove();
 });

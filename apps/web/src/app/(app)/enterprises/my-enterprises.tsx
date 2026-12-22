@@ -14,7 +14,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
-/** A representative's companies: one opens directly, several are listed to choose from (H44, H73). */
+/** H44, H73 */
 export function MyEnterprises() {
   const { t } = useLocale();
   const router = useRouter();

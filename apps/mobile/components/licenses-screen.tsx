@@ -73,10 +73,6 @@ function NoticeText({ entry, preview }: { entry: LicenseEntry; preview: boolean 
   );
 }
 
-/**
- * Account → Legal → every package shipped in the app (`assets/licenses.json`):
- * its notice, truncated, and its source. A package opens its full notice.
- */
 export function LicensesScreen() {
   const router = useRouter();
   const scroll = useLegalScroll();
@@ -111,7 +107,6 @@ export function LicensesScreen() {
   );
 }
 
-/** One package's notice, as its authors ship it. */
 export function LicenseScreen({ name }: { name: string }) {
   const scroll = useLegalScroll();
   const entry = findLicense(name);

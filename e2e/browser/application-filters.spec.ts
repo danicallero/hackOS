@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H12/H36: status choices are OR within their group, combined with text search.
+// H12/H36
 test("response status filters combine selections and reset independently of search", async ({
   page,
 }) => {

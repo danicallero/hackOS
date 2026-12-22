@@ -1,7 +1,6 @@
+import "./env.js";
 import { describe, expect, it } from "vitest";
 import { createRole, createUser, useTestApp } from "../helpers.js";
-
-/** H8, H59: attendee type lookup. H54: synthetic fixture accounts are purged, real ones never. */
 
 const getApp = useTestApp();
 

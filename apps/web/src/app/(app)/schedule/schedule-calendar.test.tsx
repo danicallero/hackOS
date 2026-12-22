@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { ScheduleCalendar } from "./schedule-calendar";
 
-// H70: the day view names each block with its time and title; read-only has no controls.
+// H70
 
 vi.mock("@/lib/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/i18n")>()),

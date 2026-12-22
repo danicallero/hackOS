@@ -11,13 +11,11 @@ import {
   useTestApp,
 } from "../helpers.js";
 
-/** H9/H10: invitation flow — create, regenerate, accept (staff/sponsor/participant). */
-
 const getApp = useTestApp();
 
 let nextTopPosition = 2_000_000_000;
 
-/** Positioned above every role the helpers create, so role authority never depends on random positions. */
+/** createRole positions are random; authority must not depend on them. */
 async function userAtTop(capabilities: string[]): Promise<number> {
   const { pool } = await import("../../src/db/pool.js");
   const { assignRole, createRole, createUser } = await import("../helpers.js");
@@ -60,7 +58,7 @@ async function createInvite(
   return res.json();
 }
 
-/** Seeds a pre-#929 enterprise link; new sponsor links are user links. */
+/** #929: new sponsor links are user links; this seeds the older kind. */
 async function createEnterpriseInviteLink(
   _a: App,
   actor: number,
@@ -301,9 +299,7 @@ describe("GET /api/invites — list active invites", () => {
     const actor = await inviter();
     const { pool } = await import("../../src/db/pool.js");
 
-    // active staff invite
     await createInvite(a, actor, { email: "active@example.com", kind: "staff" });
-    // expired invite
     const expired = await createInvite(a, actor, {
       email: "expired@example.com",
       kind: "participant",
@@ -312,12 +308,10 @@ describe("GET /api/invites — list active invites", () => {
       `UPDATE email_verification_tokens SET expires_at = now() - interval '1 hour' WHERE id = $1`,
       [expired.id],
     );
-    // used invite
     const used = await createInvite(a, actor, { email: "used@example.com", kind: "staff" });
     await pool.query(`UPDATE email_verification_tokens SET used_at = now() WHERE id = $1`, [
       used.id,
     ]);
-    // active sponsor invite
     const entId = await createEnterprise("ListCo");
     await createInvite(a, actor, {
       email: "sponsor@example.com",
@@ -376,7 +370,6 @@ describe("GET /api/invites — list active invites", () => {
     const actor = await inviter();
     const { pool } = await import("../../src/db/pool.js");
 
-    // only expired
     const inv = await createInvite(a, actor, { email: "old@example.com", kind: "staff" });
     await pool.query(
       `UPDATE email_verification_tokens SET expires_at = now() - interval '1 hour' WHERE id = $1`,
@@ -627,10 +620,9 @@ describe("H9/H10 invite acceptance", () => {
     expect(rows[0].email).toBe("newstaff@example.com");
     expect(rows[0].name).toBe("Marie");
     expect(rows[0].surname).toBe("Curie");
-    expect(rows[0].email_verified).toBe(true); // invite link proves the mailbox
+    expect(rows[0].email_verified).toBe(true);
     expect(rows[0].language).toBe("gl");
 
-    // token consumed + stamped with the created account
     const { rows: tok } = await pool.query(
       `SELECT * FROM email_verification_tokens WHERE id = $1`,
       [invite.id],
@@ -638,14 +630,12 @@ describe("H9/H10 invite acceptance", () => {
     expect(tok[0].used_at).not.toBeNull();
     expect(tok[0].user_id).toBe(userId);
 
-    // no leftover "verify your email" queued for an already-proven mailbox
     const { rows: outbox } = await pool.query(
       `SELECT * FROM notification_outbox WHERE user_id = $1 AND payload->>'template' = 'auth.verify'`,
       [userId],
     );
     expect(outbox).toHaveLength(0);
 
-    // and the credentials work (H1/H4 via Better Auth)
     const login = await a.inject({
       method: "POST",
       url: "/api/auth/sign-in/email",
@@ -732,7 +722,6 @@ describe("H9/H10 invite acceptance", () => {
     const res = await a.inject({
       method: "POST",
       url: "/api/invites/accept",
-      // No shirtSize, no foodIntolerances — the invitee has neither.
       payload: { ...ACCEPT_BASE, token: invite.token },
     });
     expect(res.statusCode).toBe(201);
@@ -850,7 +839,6 @@ describe("H9/H10 accepting an invite onto an existing account", () => {
       enterpriseId: entId,
       roleIds: [roleId],
     });
-    // The invitee signs up on their own before opening the link.
     const user = await verifiedUser("existing@example.com");
 
     const res = await a.inject({
@@ -1167,7 +1155,6 @@ describe("H10 event-configurable shirt/dietary requirements for invited sponsors
     const res = await a.inject({
       method: "POST",
       url: "/api/invites/accept",
-      // No foodIntolerances/foodIntoleranceNotes at all — dietary is never a hard block.
       payload: { ...ACCEPT_BASE, token: invite.token },
     });
     expect(res.statusCode).toBe(201);
@@ -1179,8 +1166,6 @@ describe("H10 late participant reaches a closed application form", () => {
     const a = await getApp();
     const actor = await inviter();
 
-    // The public form closed BEFORE the invite is even accepted — this is
-    // exactly H10's "entra fuera de plazo con la inscripción ya cerrada".
     const { createApplication } = await import("../applications/fixtures.js");
     const past = new Date(Date.now() - 3600_000).toISOString();
     const appId = await createApplication({ type: "participant", open_at: past, close_at: past });
@@ -1202,8 +1187,6 @@ describe("H10 late participant reaches a closed application form", () => {
     expect(accept.statusCode).toBe(201);
     const { userId } = accept.json();
 
-    // A regular (non-invited) applicant is blocked from a brand-new draft on
-    // a closed form (H12) — the late participant is the deliberate exception.
     const draft = await a.inject({
       method: "PUT",
       url: `/api/applications/${appId}/response`,
@@ -1213,10 +1196,7 @@ describe("H10 late participant reaches a closed application form", () => {
     expect(draft.statusCode).toBe(200);
     expect(draft.json().status).toBe("draft");
 
-    // shirt_size is a top-level submit field (not part of `responses`) that
-    // the real form always resends from the user's profile (set at invite
-    // accept above) — the invited-participant bypass only waives the
-    // separate up-front "shirt size is required" pre-check, not this.
+    // The invited bypass waives only the up-front shirt size check, not this field.
     const submit = await a.inject({
       method: "POST",
       url: `/api/applications/${appId}/response/submit`,
@@ -1267,7 +1247,6 @@ describe("H9 invite regeneration", () => {
     expect(fresh.token).not.toBe(original.token);
     expect(fresh.enterpriseId).toBe(entId);
 
-    // old token unusable
     const old = await a.inject({
       method: "POST",
       url: "/api/invites/accept",
@@ -1275,7 +1254,6 @@ describe("H9 invite regeneration", () => {
     });
     expect(old.statusCode).toBe(409);
 
-    // new one works and still links the enterprise
     const accept = await a.inject({
       method: "POST",
       url: "/api/invites/accept",
@@ -1502,8 +1480,7 @@ describe("H9 invite regeneration", () => {
       roleIds: [role],
     });
 
-    // The role's own capabilities change after issuance, not the invitation
-    // itself. Its default provenance must now fail closed.
+    // The role's capabilities change after issuance, so provenance must fail closed.
     await pool.query(
       `INSERT INTO role_capabilities (role_id, capability, state) VALUES ($1, $2, 'allow')`,
       [role, CAPABILITIES.ADMIN_ALL],
@@ -1934,12 +1911,6 @@ describe("H10 reusable user invite links", () => {
   });
 });
 
-// H8/H9/H10: the web invite dialog no longer asks the admin to pick an
-// "account type" up front — it derives `kind` from what's actually filled
-// in (enterprise picked -> sponsor, closed-form bypass checked ->
-// participant, otherwise staff) and always lets roles be pre-assigned
-// regardless of kind. These tests exercise the resulting backend
-// combinations directly against the unchanged /api/invites contract.
 describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
   it("sponsor invite still auto-links its enterprise and fires the role-grant rule, even with extra roles", async () => {
     const a = await getApp();
@@ -1974,14 +1945,12 @@ describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
     expect(res.statusCode).toBe(201);
     const { userId } = res.json();
 
-    // Auto-linked to the enterprise (H9/H43).
     const { rows: sponsorRows } = await pool.query(
       `SELECT 1 FROM sponsors WHERE user_id = $1 AND enterprise_id = $2`,
       [userId, entId],
     );
     expect(sponsorRows).toHaveLength(1);
 
-    // The seeded Sponsor role's role_grant_rules entry fired (H8).
     const { rows: roleRows } = await pool.query(
       `SELECT r.name FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1`,
       [userId],
@@ -1989,7 +1958,6 @@ describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
     const roleNames = roleRows.map((row: { name: string }) => row.name);
     expect(roleNames).toContain("Sponsor");
 
-    // The extra pre-assigned role also landed.
     const { rows: extraRows } = await pool.query(
       `SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`,
       [userId, extraRole],
@@ -2022,7 +1990,6 @@ describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
     expect(res.statusCode).toBe(201);
     const { userId } = res.json();
 
-    // Closed-window bypass eligibility (H10) is unaffected by pre-assigned roles.
     expect(await isInvitedParticipant(pool, userId)).toBe(true);
 
     const past = new Date(Date.now() - 3600_000).toISOString();
@@ -2034,7 +2001,6 @@ describe("H8/H9/H10 invite kind composes with pre-assigned roles", () => {
     });
     expect(single.statusCode).toBe(200);
 
-    // The pre-assigned role also landed.
     const { rows: extraRows } = await pool.query(
       `SELECT 1 FROM user_roles WHERE user_id = $1 AND role_id = $2`,
       [userId, extraRole],

@@ -31,7 +31,7 @@ import { Surface } from "@/components/ui/surface";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { booleanProp, type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
 import { EDITOR_SIZES, MODAL_SIZES, SURFACE_PADDINGS, union } from "./doc-props";
 import {
   ConfirmationModal,
@@ -127,32 +127,12 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
       description: "dsPropAlertModalOnconfirm",
       required: true,
     },
-    {
-      name: "destructive",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalDestructive",
-    },
-    { name: "pending", type: "boolean", default: "false", description: "dsPropAlertModalPending" },
-    {
-      name: "confirmDisabled",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalConfirmDisabled",
-    },
-    {
-      name: "autoClose",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalAutoClose",
-    },
+    booleanProp("destructive", "dsPropAlertModalDestructive"),
+    booleanProp("pending", "dsPropAlertModalPending"),
+    booleanProp("confirmDisabled", "dsPropAlertModalConfirmDisabled"),
+    booleanProp("autoClose", "dsPropAlertModalAutoClose"),
     { name: "trigger / children", type: "ReactNode", description: "dsPropAlertModalTrigger" },
-    {
-      name: "reverseActions",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalReverseactions",
-    },
+    booleanProp("reverseActions", "dsPropAlertModalReverseactions"),
   ],
   guidelines: [{ do: { text: "dsDocAlertModalDo1" }, dont: { text: "dsDocAlertModalDont1" } }],
 };
@@ -182,12 +162,7 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     },
     { name: "footer", type: "ReactNode", description: "dsPropSidePanelFooter" },
     { name: "description / icon", type: "string / Icon", description: "dsPropSidePanelHeader" },
-    {
-      name: "openHeader",
-      type: "boolean",
-      default: "false",
-      description: "dsPropSidePanelOpenHeader",
-    },
+    booleanProp("openHeader", "dsPropSidePanelOpenHeader"),
     {
       name: "back",
       type: "{ onClick; label }",
@@ -238,7 +213,7 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
     { name: "description", type: "string", description: "dsPropEmptyStateDescription" },
     { name: "action", type: "ReactNode", description: "dsPropEmptyStateAction" },
-    { name: "inline", type: "boolean", default: "false", description: "dsPropEmptyStateInline" },
+    booleanProp("inline", "dsPropEmptyStateInline"),
     { name: "art", type: "EmptyArtKind", description: "dsPropEmptyStateArt" },
   ],
   guidelines: [{ do: { text: "dsDocEmptyStateDo1" }, dont: { text: "dsDocEmptyStateDont1" } }],
@@ -511,12 +486,7 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
     { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
     { name: "action", type: "ReactNode", description: "dsPropPageSectionAction" },
     { name: "anchor", type: "string", description: "dsPropPageSectionAnchor" },
-    {
-      name: "prominent",
-      type: "boolean",
-      default: "false",
-      description: "dsPropPageSectionProminent",
-    },
+    booleanProp("prominent", "dsPropPageSectionProminent"),
     {
       name: "PageRow href / leading / trailing",
       type: "string | null / ReactNode",

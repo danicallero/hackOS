@@ -31,9 +31,8 @@ interface SyncState {
   sessionCookie: string;
 }
 
-// The roster is disposable cache data. A native SQLite problem must not hold
-// the online directory hostage, so only wait briefly for the best-effort
-// write. The write keeps its error handler attached and may finish later.
+// A native SQLite problem must not hold the online directory hostage. The write keeps its error
+// handler attached and may finish later.
 const LOCAL_CACHE_TIMEOUT_MS = 1_500;
 const activeLocalSnapshotWrites = new Map<number, Promise<void>>();
 
@@ -91,9 +90,7 @@ export async function submitScannerMutation(
 function startLocalSnapshotWrite(snapshot: ScannerSnapshot, ownerUserId: number): Promise<void> {
   const activeWrite = activeLocalSnapshotWrites.get(ownerUserId);
   if (activeWrite) return activeWrite;
-  // Promise.resolve also keeps this helper tolerant of a no-op web adapter or
-  // a test double that returns void; the native implementation is async.
-  const write = Promise.resolve(applyScannerSnapshot(snapshot, ownerUserId));
+  const write = applyScannerSnapshot(snapshot, ownerUserId);
   const tracked = write.finally(() => {
     if (activeLocalSnapshotWrites.get(ownerUserId) === tracked) {
       activeLocalSnapshotWrites.delete(ownerUserId);
@@ -201,10 +198,8 @@ async function attemptClockSkewCorrection(
     await acknowledgeScan(scan.id, corrected, ownerUserId);
     return "acknowledged";
   } catch (error) {
-    // The corrected retry is a real replay attempt and must use the same
-    // terminal/retryable contract as the original attempt. Previously every
-    // corrected failure returned `true`, which silently left the scan pending
-    // on terminal errors and allowed transient failures to advance the queue.
+    // Same terminal/retryable contract as the original attempt, so a failed correction never leaves
+    // the scan pending or advances the queue wrongly.
     if (classifyReplayFailure(error) === "retryable") {
       await noteRetryableError(scan.id, scanFailureCode(error), ownerUserId);
       return "retryable";

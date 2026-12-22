@@ -30,7 +30,6 @@ export function PresenceTimeline({
   onDeleteSecondEntry,
 }: {
   data: PresenceTimelineData;
-  /** A narrow container (a modal pane) lists rows instead of the table. */
   compact?: boolean;
   canEdit?: boolean;
   onEdit?: (signal: PresenceTimelineSignal) => void;

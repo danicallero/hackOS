@@ -43,12 +43,13 @@ import {
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useRead } from "@/lib/use-read";
 import { useStreamRefresh } from "@/lib/use-stream-refresh";
 import { listDetailLayout } from "@/lib/window-size";
 import { colors, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/** H18: a gallery that is not open yet is a date, not a permission error. */
+/** H18: not open yet is a date, not a permission error. */
 export function galleryClosedNotice(
   error: Error | null,
   t: ReturnType<typeof useLocale>["t"],
@@ -71,7 +72,6 @@ interface GallerySnapshot {
   at: number;
 }
 
-/** A large cover in the featured row: the project's face, its name and what it won. */
 function FeaturedCard({
   project,
   onOpen,
@@ -148,23 +148,20 @@ const GalleryRow = memo(function GalleryRow({
   );
 });
 
-/** A visit this recent is shown as is; leaving and coming back must not refetch. */
 const FRESH_MS = 30_000;
-/** Backup poll, only while a gallery stream is disconnected. */
 const POLL_MS = 60_000;
 
 /**
- * H18: audience and publication policy remain entirely server-owned, so the
- * snapshot lives in memory only (never persisted) and is keyed by account.
+ * H18: audience and publication policy are server-owned, so the snapshot is memory-only, keyed by
+ * account.
  */
 const snapshots = new Map<string, GallerySnapshot>();
 
-/** Drops every remembered result (tests; the cache is otherwise per account and filter). */
 export function clearGallerySnapshots() {
   snapshots.clear();
 }
 
-/** H18: audience and publication policy remain entirely server-owned; no persistent gallery cache. */
+/** H18: no persistent gallery cache. */
 export function ProjectGalleryScreen() {
   const { t, language } = useLocale();
   const { me } = useMeContext();
@@ -224,14 +221,12 @@ export function ProjectGalleryScreen() {
   const listPaneStyle = useAnimatedPaneWidth(listWidth);
   const readable = useParticipantLayout("list");
   useLayoutEffect(() => {
-    // Android draws its own header (same as Schedule and the People finder) below.
     if (Platform.OS === "android") {
       navigation.setOptions({ headerShown: false });
       return;
     }
     navigation.setOptions({
-      // The same large title as the other pushed pages (Statistics, Storage); the soft scroll
-      // edge lets the list pass under the bar with UIKit's blur instead of a hard cut.
+      // The soft scroll edge lets the list pass under the bar with UIKit's blur instead of a hard cut.
       title: t("gallery"),
       headerShown: true,
       headerLargeTitle: Platform.OS === "ios",
@@ -323,11 +318,8 @@ export function ProjectGalleryScreen() {
     },
     [search, challengeIds, snapshotKey],
   );
-  useEffect(() => {
-    void fetchChallengeCatalogue(language)
-      .then(setChallenges)
-      .catch(() => {});
-  }, [language]);
+  const readChallenges = useCallback(() => fetchChallengeCatalogue(language), [language]);
+  const catalogue = useRead(readChallenges, setChallenges);
   // A new filter swaps in its remembered result at once, or empties until it loads.
   useEffect(() => {
     if (snapshotKeyRef.current === snapshotKey) return;
@@ -340,10 +332,8 @@ export function ProjectGalleryScreen() {
   }, [snapshotKey]);
   const refreshQuietly = useCallback(() => {
     void load(1, true);
-    void fetchChallengeCatalogue(language)
-      .then(setChallenges)
-      .catch(() => {});
-  }, [load, language]);
+    void catalogue.retry();
+  }, [load, catalogue.retry]);
   const streamDown = useStreamRefresh(refreshQuietly, {
     publicContent: true,
     domains: [SSE_TOPICS.PROJECTS, SSE_TOPICS.DIRECTORY],
@@ -367,7 +357,6 @@ export function ProjectGalleryScreen() {
       };
     }, [load, snapshotKey, streamDown]),
   );
-  // An expanded window shows the project beside the list instead of pushing a route.
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const openProject = useCallback(
     (id: number) =>
@@ -377,7 +366,6 @@ export function ProjectGalleryScreen() {
     [router, twoPane],
   );
   const closed = galleryClosedNotice(error, t, language);
-  // Unfiltered, the page highlights winners before the project list.
   const unfiltered = !search.trim() && challengeIds.length === 0;
   const winners = unfiltered ? projects.filter((project) => project.winners?.length) : [];
   const showDetailPane = twoPane && projects.length > 0;
@@ -423,15 +411,16 @@ export function ProjectGalleryScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               paddingVertical: 16,
-              // Beside a detail, the pane is the column; alone, the readable column.
               ...(showDetailPane ? { paddingHorizontal: 16 } : readable.content),
               gap: 20,
               paddingBottom: empty ? 288 : 32,
               flexGrow: 1,
-              // Keep empty and not-yet-open states centered; errors stay near the title.
               justifyContent: empty && (!error || closed) ? "center" : undefined,
             }}
           >
+            {catalogue.error ? (
+              <RequestFeedback error={catalogue.error} onRetry={catalogue.retry} />
+            ) : null}
             {error && !closed ? (
               <RequestFeedback
                 error={error}

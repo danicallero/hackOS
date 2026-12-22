@@ -1,8 +1,6 @@
 "use client";
 
-// H53 audit log detail — a record's own page (docs/design-web.md dialog-vs-route
-// rule), replacing the old full-record Modal so an entry can be linked,
-// shared, and opened from the row itself instead of trapped behind a click.
+// H53: a route of its own so an entry can be linked and shared.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import Link from "next/link";

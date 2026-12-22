@@ -14,10 +14,9 @@ export type DesignSystemGroup =
 export interface DesignSystemEntry {
   id: string;
   group: DesignSystemGroup;
-  /** Translated name; components are named by their code identifier instead. */
+  /** Components are named by their code identifier instead. */
   label?: MessageKey;
   name?: string;
-  /** Sentence under a pattern's name saying what it is for. */
   anatomy?: MessageKey;
 }
 

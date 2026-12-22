@@ -12,12 +12,7 @@ import { visibleNavGroups } from "@/lib/nav";
 import { routeParent } from "@/lib/route-parent";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * A route with nothing to show inside the app shell (not found, no access, failed
- * to load, deleted record): one centred column whose last word is the way back
- * (docs/ui-standard.md §3 States). The illustrated `FullPageError` is only for
- * failures outside the shell.
- */
+/** docs/ui-standard.md §3 States: `FullPageError` is only for failures outside the shell. */
 export function PageState({
   title,
   description,

@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 
 /**
- * A strip that fills left to right over one turn of a rotating screen, locked
- * to the wall clock. The offset is taken once per turn: re-deriving it on every
- * clock tick restarts the animation and makes it stutter.
+ * The offset is taken once per turn: re-deriving it each clock tick restarts the animation and
+ * makes it stutter.
  */
 export function RotationProgress({
   slot,

@@ -23,10 +23,7 @@ import { useLocale } from "@/lib/i18n";
 import type { HelpChallengeOption, HelpRequest, HelpTopic } from "../model";
 import { HelpdeskError, TopicsPicker } from "../shared";
 import { HelpdeskClosedNotice } from "./closed-notice";
-/**
- * Creates a request, or with `request` edits an open one (it moves to the end of the queue).
- * The submit control lives in the owning editor's footer, linked by `id`.
- */
+/** Editing moves the request to the end of the queue. The editor's footer submits by `id`. */
 export function RequestForm({
   id: formId,
   onSaved,
@@ -54,7 +51,7 @@ export function RequestForm({
   const [location, setLocation] = useState(request?.location ?? "");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  // Only creating is closed outside the opening hours; editing an open request keeps working.
+  // Opening hours only close creation, not editing.
   const hours = useHelpdeskSchedule(!request);
   const closed = !request && hours.closed;
   const challenges = useServerResource(["helpdesk", "challenges"], (signal) =>

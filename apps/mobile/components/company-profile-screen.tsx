@@ -52,6 +52,7 @@ import { isTransientError } from "@/lib/offline-error";
 import { type CompanySeed, companySeed, seedCompanies, seedPeople } from "@/lib/profile-seed";
 import { resolveScheduleText } from "@/lib/schedule";
 import { showFailure } from "@/lib/show-failure";
+import { useRead } from "@/lib/use-read";
 import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, MIN_TARGET, motion, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
@@ -65,10 +66,7 @@ type State =
   | { status: "missing" }
   | { status: "error"; error: Error };
 
-/**
- * The star's glass circle in the bar, easing in and out with the name. The glass materializes
- * through its own effect: fading an ancestor of it breaks the material.
- */
+/** The glass materializes through its own effect: fading an ancestor breaks the material. */
 function BarStar({
   shown,
   starred,
@@ -133,11 +131,7 @@ function BarStar({
   );
 }
 
-/**
- * A company (H44): logo over a tinted hero, then description, representatives,
- * challenges (only those already public, H45) and activities (H59). Sections
- * with no content are omitted.
- */
+/** H44, H45, H59. */
 export function CompanyProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const companyId = Number(id);
@@ -191,26 +185,19 @@ export function CompanyProfileScreen() {
     }
   }, [companyId]);
 
-  // The reader's own diary entry for this company (#935), when they scanned its stand: favorite,
-  // and removal live here now that the Contacts album opens this page.
+  // #935.
   const [entry, setEntry] = useState<SponsorCollectionEntry | null>(null);
   // A company in the reader's album with no scan yet: shown grayed out, with no diary controls.
   const [uncollected, setUncollected] = useState(false);
   const [entryBusy, setEntryBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    apiFetch<SponsorCollection>("/api/me/diary/sponsors")
-      .then((collection) => {
-        if (!live) return;
-        const item = collection.items.find((candidate) => candidate.enterpriseId === companyId);
-        setEntry(item?.entry ?? null);
-        setUncollected(item !== undefined && item.entry === null);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
+  const readCollection = useCallback(async () => {
+    const collection = await apiFetch<SponsorCollection>("/api/me/diary/sponsors");
+    return collection.items.find((candidate) => candidate.enterpriseId === companyId);
   }, [companyId]);
+  const collectionRead = useRead(readCollection, (item) => {
+    setEntry(item?.entry ?? null);
+    setUncollected(item !== undefined && item.entry === null);
+  });
 
   async function changeEntry(action: () => Promise<void>) {
     if (entryBusy) return;
@@ -260,7 +247,6 @@ export function CompanyProfileScreen() {
   }, [load]);
 
   const profile = state.status === "ready" ? state.profile : null;
-  // The header: the loaded profile, else the list's seed while it loads or failed.
   const header: CompanySeed | null =
     profile ?? (seed && (state.status === "loading" || state.status === "error") ? seed : null);
   const name = header?.name ?? "";
@@ -299,11 +285,8 @@ export function CompanyProfileScreen() {
     }
   }
 
-  // An uncollected company keeps the neutral gray hero instead of its logo color.
-  // The color is computed on the device (prefetched from the lists); until it
-  // is ready the neutral hero shows, then the tint fades in over it.
-  // H44: a collected company's logo colors the header (`ImageHero`); an uncollected one keeps
-  // the neutral gray hero.
+  // H44: an uncollected company keeps the neutral hero. The logo color is computed on device, so
+  // the tint fades in once ready.
   const heroLogo =
     header && !uncollected
       ? dark && header.logoNegativeUrl
@@ -343,6 +326,9 @@ export function CompanyProfileScreen() {
           }}
         >
           {header ? <ImageHero uri={heroLogo} dark={dark} testID="company-hero" /> : null}
+          {collectionRead.error ? (
+            <RequestFeedback error={collectionRead.error} onRetry={collectionRead.retry} />
+          ) : null}
           {state.status === "missing" ? (
             <ScreenState notFound icon="building.2" title={t("companyNotFound")} />
           ) : !header ? (
@@ -352,7 +338,6 @@ export function CompanyProfileScreen() {
                 onRetry={isTransientError(state.error) ? () => load() : undefined}
               />
             ) : (
-              // Opened without a list behind it (a deep link): the page's shape, not a spinner.
               <SkeletonGroup testID="company-profile-skeleton">
                 <SkeletonProfileHeader size={LOGO} shape="tile" />
                 <View style={{ gap: 24, ...readable.content }}>

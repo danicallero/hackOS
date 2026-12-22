@@ -29,11 +29,7 @@ const DEFAULT_STATUSES: StatisticsParticipantStatus[] = ["confirmed"];
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value) => b.includes(value));
 
-/**
- * H27: which people the figures count, as one quiet control that reads the
- * scope in words. The default (the main form's confirmed participants) is not
- * an applied filter: no badge and no chips; the label only names what changed.
- */
+/** H27: the default scope is not an applied filter. */
 export function StatisticsScopeMenu({
   activePhase,
   scopes,
@@ -85,7 +81,6 @@ export function StatisticsScopeMenu({
 
   const toggleScope = (scope: StatisticsScope) => {
     const on = selectedScopeKeys.includes(scope.key);
-    // A newly picked form starts on confirmed participants.
     if (!on && scope.kind === "application") onParticipantStatusesChange(scope.key, ["confirmed"]);
     onScopeChange(
       on ? selectedScopeKeys.filter((key) => key !== scope.key) : [...selectedScopeKeys, scope.key],
@@ -96,7 +91,7 @@ export function StatisticsScopeMenu({
     const next = current.includes(status)
       ? current.filter((value) => value !== status)
       : [...current, status];
-    // H27: each form keeps its own participant status; none picked means everyone.
+    // H27: none picked means everyone.
     onParticipantStatusesChange(
       scopeKey,
       STATISTICS_PARTICIPANT_STATUSES.filter((value) => next.includes(value)),

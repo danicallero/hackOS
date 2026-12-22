@@ -9,7 +9,6 @@ import {
 import { broadcast } from "../../lib/sse.js";
 import { queueGroupFixtureMarker, queueGroupFixtureMarkers } from "./fixture-scope.js";
 
-/** Queue resources whose marker determines the operator SSE topic. */
 export type QueueBroadcastResource = "challenge" | "entry" | "queueGroup" | "room";
 
 export function queueTopicForFixture(isSynthetic: boolean): string {
@@ -17,8 +16,7 @@ export function queueTopicForFixture(isSynthetic: boolean): string {
 }
 
 /**
- * Resolve the review-fixture marker from the same graph that produced the
- * queue event. Mixed or missing graphs fail closed: an identity-bearing
+ * Review fixtures: mixed or missing graphs fail closed, because an identity-bearing
  * payload must never fall back to the real operator topic.
  */
 export async function queueFixtureMarker(
@@ -72,7 +70,6 @@ type EntryMarkerRow = {
   assigned_room_id: number | null;
 };
 
-/** First row per entry id, mirroring the single-entry `rows[0]` read. */
 async function fetchEntryMarkerRows(
   db: Queryable,
   entryIds: readonly number[],
@@ -95,11 +92,6 @@ async function fetchEntryMarkerRows(
   return byId;
 }
 
-/**
- * Pure part of the entry rule shared by the single and batch resolvers: the
- * entry's own marker, or null when the row is missing, challenge and repo
- * disagree, or no queue group exists (no safe operator topic).
- */
 function entryMarkerPrecheck(row: EntryMarkerRow | undefined): boolean | null {
   if (!row || row.challenge_is_test_account !== row.repo_is_test_account) return null;
   if (row.queue_group_id == null) return null;
@@ -107,8 +99,8 @@ function entryMarkerPrecheck(row: EntryMarkerRow | undefined): boolean | null {
 }
 
 /**
- * An inconsistent fixture scope (AppError) is the expected fail-closed case;
- * anything else is an outage that would silently drop realtime events, so log it.
+ * An AppError is the expected fail-closed verdict; anything else is an outage that would
+ * silently drop realtime events, so it is logged.
  */
 function failClosed(err: unknown, what: string): null {
   if (!(err instanceof AppError)) console.error(`[queue] unable to resolve ${what} marker`, err);
@@ -133,11 +125,6 @@ async function resolveGroupMarkers(db: Queryable, rows: EntryMarkerRow[]) {
   }
 }
 
-/**
- * Set-based `queueFixtureMarker(db, "entry", id)` with identical fail-closed
- * semantics: one query for the entries, one batched group resolution, and one batch lookup for assigned rooms. Every requested id is
- * present in the result.
- */
 export async function queueEntryFixtureMarkers(
   db: Queryable,
   entryIds: readonly number[],
@@ -182,8 +169,7 @@ export async function queueEntryFixtureMarkers(
 
 function roomMarkerFromScope(row: FixtureRoomScope): boolean | null {
   if (!row.exists) return null;
-  // An unassigned room is part of the real operator surface, preserving the
-  // existing pause/resume behavior for rooms with no queue yet.
+  // An unassigned room is part of the real operator surface.
   if (!row.has_graph) return false;
   if ((row.has_synthetic && row.has_real) || (!row.has_synthetic && !row.has_real)) {
     return null;
@@ -191,11 +177,6 @@ function roomMarkerFromScope(row: FixtureRoomScope): boolean | null {
   return row.has_synthetic;
 }
 
-/**
- * Set-based `queueFixtureMarker(db, "room", id)`: one query for many rooms,
- * identical fail-closed semantics (missing, mixed or marker-less graphs map
- * to null). Every requested id is present in the result.
- */
 export async function queueRoomFixtureMarkers(
   db: Queryable,
   roomIds: readonly number[],
@@ -214,9 +195,8 @@ const MISSING_ROOM_SCOPE: FixtureRoomScope = {
 };
 
 /**
- * Publish one queue event on the marker-scoped operator topic. Marker lookup
- * is deliberately best-effort like `broadcast`: a lookup failure suppresses
- * the event rather than risking a fixture payload on the real stream.
+ * A failed marker lookup suppresses the event rather than risk a fixture payload on the
+ * real stream.
  */
 export async function broadcastQueueEvent<T>(
   db: Queryable,
@@ -235,7 +215,6 @@ export async function broadcastQueueEvent<T>(
   return broadcastQueueEventWithMarker(marker, type, data);
 }
 
-/** Publish when the caller already resolved the marker in its transaction. */
 export async function broadcastQueueEventWithMarker<T>(
   marker: boolean | null,
   type: string,
@@ -245,7 +224,6 @@ export async function broadcastQueueEventWithMarker<T>(
   return broadcast(queueTopicForFixture(marker), type, data);
 }
 
-/** Tell every judge watching an entry's evaluation that it changed. */
 export function broadcastReviewChanged(entryId: number) {
   return broadcast(`${SSE_TOPICS.QUEUE_REVIEW_PREFIX}${entryId}`, EVENTS.QUEUE_REVIEW_CHANGED, {
     entryId,

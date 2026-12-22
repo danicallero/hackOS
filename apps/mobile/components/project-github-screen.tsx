@@ -19,11 +19,7 @@ import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { colors, radius, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 
-/**
- * H18: pick the repository a project links, in a sheet like Select challenges.
- * Choosing one links it and closes; with none shared yet the sheet offers the
- * GitHub authorization instead.
- */
+/** H18 */
 export function ProjectGithubScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useLocale();
@@ -58,7 +54,6 @@ export function ProjectGithubScreen() {
       title: t("githubChooseRepo"),
       headerLargeTitle: false,
       headerShadowVisible: false,
-      // iOS 26 draws the native toolbar button below as a glass circle.
       headerLeft: nativeStackScreenOptions.headerLeft,
       headerRight: glass
         ? undefined

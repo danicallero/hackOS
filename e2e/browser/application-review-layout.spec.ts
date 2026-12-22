@@ -2,7 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H13/H14: review chrome leaves room for answers and preserves export access.
+// H13/H14
 for (const width of [320, 393, 1440]) {
   for (const theme of ["light", "dark"] as const) {
     test(`review layout and export at ${width}px in ${theme}`, async ({ page }, info) => {
@@ -100,7 +100,6 @@ for (const width of [320, 393, 1440]) {
       await expect(page.getByRole("button", { name: /^Avery Applicant/ })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       const scoreButton = page.getByRole("button", { name: "Select by score", exact: true });
-      // Score selection sits beside the table's select-all checkbox.
       await expect(scoreButton).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
@@ -133,8 +132,7 @@ for (const width of [320, 393, 1440]) {
           whiteSpace: getComputedStyle(element).whiteSpace,
           overflow: getComputedStyle(element).textOverflow,
           clipped: element.scrollWidth > element.clientWidth,
-          // Firefox does not implement text-box-trim and reports an empty value,
-          // which already means the label is not trimmed.
+          // Firefox does not implement text-box-trim, so the label is not trimmed there.
           textBoxTrim: CSS.supports("text-box-trim", "none")
             ? getComputedStyle(element).getPropertyValue("text-box-trim")
             : "none",

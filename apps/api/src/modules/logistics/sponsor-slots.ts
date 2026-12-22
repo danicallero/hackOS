@@ -30,7 +30,7 @@ export interface ActivityFields {
   type?: string;
   guestSpeakers?: string[];
   speakerUserIds?: number[];
-  /** The slot it takes place in: claimed with it, or swapped for the one it had. */
+  /** H68 */
   scheduleId?: number;
 }
 
@@ -55,7 +55,7 @@ export async function getClaimLimit(db: PoolClient | typeof pool = pool): Promis
   return rows[0]?.claim_limit ?? DEFAULT_CLAIM_LIMIT;
 }
 
-/** The company's own cap when staff set one, otherwise the edition's. */
+/** H68 */
 export async function getEnterpriseClaimLimit(
   db: PoolClient | typeof pool,
   enterpriseId: number,
@@ -174,10 +174,9 @@ export async function listActivities(enterpriseId: number) {
   return { activities: await readActivities([enterpriseId]) };
 }
 
-/** H71: what the other companies entered. Speakers travel as names, never as accounts. */
 /**
- * H71: `viewing` names the company being planned for. Leaving out only that one
- * adds nothing the caller could not already read as a representative.
+ * H71: speakers travel as names, never as accounts. Excluding only `viewing` exposes nothing a
+ * representative could not already read.
  */
 export async function listOtherCompanyActivities(userId: number, viewing?: number) {
   const { rows: own } = await pool.query<{ enterprise_id: number }>(
@@ -201,7 +200,7 @@ export async function listOtherCompanyActivities(userId: number, viewing?: numbe
   };
 }
 
-/** Every slot of the edition; those `reads` refuses only as time, place and holder (H68). */
+/** H68 */
 async function readSlots(reads: (holderId: number | null) => boolean) {
   const { rows } = await pool.query(
     `SELECT s.*, e.name AS claimed_name,
@@ -251,7 +250,7 @@ async function readSlots(reads: (holderId: number | null) => boolean) {
 }
 
 async function readReferences() {
-  // Only public, live items: a company must never read a draft or an audience-restricted entry.
+  // A company must never read a draft or audience-restricted entry.
   const { rows: referenceRows } = await pool.query(
     `SELECT id, title, description, location, type, starts_at, ends_at, primary_language, title_i18n, description_i18n
        FROM schedule
@@ -275,10 +274,7 @@ async function readReferences() {
   }));
 }
 
-/**
- * The slots as one company sees them: free ones and its own with their
- * content, other companies' without it (H68).
- */
+/** H68 */
 export async function listSlotsForEnterprise(enterpriseId: number) {
   const slots = await readSlots((holderId) => holderId === null || holderId === enterpriseId);
   const { rows: representatives } = await pool.query<{ userId: number; name: string }>(
@@ -300,7 +296,7 @@ export async function listSlotsForEnterprise(enterpriseId: number) {
   };
 }
 
-/** The organisation's view: every slot and every company's activities (H68, H69). */
+/** H68, H69 */
 export async function listSponsorProgramme(actorId: number) {
   const enterprises = new Map(
     (await listEnterprises(actorId)).map((row) => [Number(row.id), String(row.name)]),
@@ -321,8 +317,8 @@ export async function listSponsorProgramme(actorId: number) {
 }
 
 /**
- * Serializes one company's mutations, so its claim limit holds across slots.
- * Every transaction here locks in the order company, slot, activity.
+ * Locks are always taken in the order company, slot, activity; the company lock keeps its claim
+ * limit across slots.
  */
 async function lockEnterprise(client: PoolClient, enterpriseId: number) {
   await client.query(`SELECT 1 FROM enterprises WHERE id = $1 FOR NO KEY UPDATE`, [enterpriseId]);
@@ -366,7 +362,7 @@ async function lockActivity(client: PoolClient, enterpriseId: number, activityId
   return rows[0];
 }
 
-/** H69: the claim is the only thing that grants a company rights over an item. */
+/** H69 */
 function assertHeldBy(slot: Record<string, unknown>, enterpriseId: number) {
   if (slot.claimed_enterprise_id !== enterpriseId)
     throw new ForbiddenError("Your company does not hold this slot", {
@@ -394,7 +390,6 @@ async function assertOwnSpeakers(
     });
 }
 
-/** Puts an activity into a held, locked slot, taking out whichever was there. */
 async function placeActivity(
   client: PoolClient,
   actorId: number,
@@ -562,7 +557,7 @@ async function releaseLocked(client: PoolClient, actorId: number, slot: Record<s
   });
 }
 
-/** `enterpriseId` null is the organisation releasing whoever holds the slot. */
+/** A null `enterpriseId` is the organisation releasing the slot. */
 export async function releaseSlot(
   actorId: number,
   scheduleId: number,
@@ -631,7 +626,6 @@ export async function assignmentOptions(scheduleId: number) {
           },
         })),
     })),
-    /** What the slot says again once nothing is placed in it. */
     emptyContent: empty && { ...empty, speakers: speakers(empty.speakerUserIds) },
   };
 }
@@ -706,7 +700,7 @@ export async function assignSlot(
   return { id: scheduleId };
 }
 
-/** Machine translation runs outside the write; a provider failure leaves the activity as saved. */
+/** Translation runs outside the write so a provider failure cannot undo the save. */
 async function translateActivity(actorId: number, enterpriseId: number, activityId: number) {
   if (!isTranslationAvailable()) return;
   const { rows } = await pool.query<ActivityRow>(`SELECT * FROM sponsor_activities WHERE id = $1`, [
@@ -729,9 +723,8 @@ async function translateActivity(actorId: number, enterpriseId: number, activity
 }
 
 /**
- * The activity may have been placed, swapped out, released or rewritten while
- * the provider answered, so where the translations go is decided under the locks.
- * Returns the schedule item that changed, if any.
+ * The activity may have moved or changed while the provider answered, so the destination is
+ * decided under the locks.
  */
 async function saveActivityTranslations(
   client: PoolClient,
@@ -869,7 +862,7 @@ export async function updateActivity(
     }
 
     if (target) {
-      // One slot for another leaves the company's count as it was, so its cap does not apply.
+      // A swap leaves the count unchanged, so the cap does not apply.
       const template = current?.slot_template as { staffAssigned?: boolean } | undefined;
       await claimLocked(client, actorId, enterpriseId, target, {
         staffAssigned: template?.staffAssigned ?? false,

@@ -9,8 +9,6 @@ import {
 } from "@/lib/window-size";
 import { renderMobile } from "./render";
 
-/** Foldables and large windows: one tree at every width, state kept across resizes. */
-
 function Draft() {
   const [text, setText] = useState("");
   const { sizeClass } = useWindowSizeClass();
@@ -109,7 +107,7 @@ describe("adaptive layout", () => {
       screen.getByLabelText("draft").props.onChangeText("half-written note");
     });
 
-    // Unfold to a Pixel Fold-sized window, then fold back to the cover display.
+    // Pixel Fold inner display.
     await act(async () => setWindow(841, 700));
     expect(screen.getByTestId("size-class").props.children).toBe("expanded");
     expect(screen.getByLabelText("draft").props.value).toBe("half-written note");

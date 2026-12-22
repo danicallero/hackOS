@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER } from "@/lib/share-headers";
 
-/** Layouts cannot read the URL; the link preview needs it (lib/share-card). */
+/** Layouts cannot read the URL, and the link preview needs it (lib/share-card). */
 export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set(SHARE_PATH_HEADER, request.nextUrl.pathname);

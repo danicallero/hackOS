@@ -7,10 +7,7 @@ import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * A route that fails outside the app shell: unknown URLs and crashes, under the
- * public top bar, with the way home (H55). `onRetry` only where a retry can help.
- */
+/** `onRetry` only where a retry can help. */
 export function FullPageError({
   kind,
   onRetry,

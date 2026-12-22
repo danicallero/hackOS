@@ -19,7 +19,7 @@ import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n"
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 
-/** Statuses by where an application is in the funnel; the group order is the funnel order. */
+/** Group order is funnel order. */
 const STATUS_GROUPS = [
   { key: "progress", label: "applicationExportStatusGroupProgress", statuses: ["draft", "review"] },
   {
@@ -43,7 +43,7 @@ const EXPORT_STATUSES = STATUS_GROUPS.flatMap((group) => group.statuses);
 
 type ExportStatus = (typeof STATUS_GROUPS)[number]["statuses"][number];
 
-/** Mirrors the API's personal-data columns; the API refuses them in a personal-data-free export. */
+/** Mirrors the API's personal-data columns, which it refuses in a personal-data-free export. */
 const PERSONAL_FIELD_IDS = new Set(
   [
     "profile::name",
@@ -151,15 +151,15 @@ export function ApplicationExportPanel({
   onExportingChange,
   responseIds,
 }: {
-  /** The trigger, or a function of the export state so it can show the spinner while a download is being built. */
+  /** A function receives the export state, to show a spinner. */
   trigger?: ReactNode | ((state: { exporting: boolean }) => ReactNode);
   applicationId?: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
-  /** Reports while an export is being built, also after the panel was closed. */
+  /** Also fires after the panel is closed. */
   onExportingChange?: (exporting: boolean) => void;
-  /** The responses the person is looking at (selection or filtered list); offered as the default scope. */
+  /** Offered as the default scope. */
   responseIds?: number[];
 }) {
   const { language, t } = useLocale();
@@ -195,7 +195,6 @@ export function ApplicationExportPanel({
       });
       setCatalog(next);
       const all = allFieldIds(next);
-      // Reopen on the last choice; fields that no longer exist are dropped.
       let remembered: { fields?: string[]; noPii?: boolean; documents?: DocumentScope } | null =
         null;
       try {
@@ -368,7 +367,7 @@ export function ApplicationExportPanel({
           JSON.stringify({ fields: selectedFields, noPii: withoutPersonalData, documents }),
         );
       } catch {
-        // Remembering the choice is a convenience; storage may be unavailable.
+        // Storage may be unavailable; only the remembered choice is lost.
       }
       const report = parseExportFailures<MissingFileReport>(headers);
       setMissingFiles(report);

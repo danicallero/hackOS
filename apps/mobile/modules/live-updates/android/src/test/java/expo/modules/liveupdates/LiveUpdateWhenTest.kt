@@ -3,11 +3,7 @@ package expo.modules.liveupdates
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/**
- * #966: a countdown reaches the chip as the system's short time delta
- * (`5min`), never as an H:MM:SS chronometer; only the time since the call
- * ticks as a chronometer.
- */
+/** #966 */
 class LiveUpdateWhenTest {
   private val now = 1_000_000_000L
 

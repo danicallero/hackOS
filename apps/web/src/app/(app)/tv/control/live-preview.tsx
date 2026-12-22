@@ -11,14 +11,6 @@ import { logisticsApi } from "@/lib/logistics";
 import { getPublicEvent } from "@/lib/public-content";
 import { type LiveScreenConfig, readTvVenueConfig } from "@/lib/tv";
 
-/**
- * docs/design-web.md § Forms and saving names "TV mode" directly as a case needing a live preview
- * beside its configuration. This renders the real kiosk component (`LiveScreen`,
- * `fill`-sized instead of viewport-sized) against the draft config an operator
- * is editing — not the actually-broadcast state, which the "Current broadcast"
- * mirror above already covers.
- */
-
 export function LiveModePreview({ config }: { config: LiveScreenConfig }) {
   const { t } = useLocale();
   const { data, error } = useServerResource(["tv", "draft-preview"], async (signal) => {

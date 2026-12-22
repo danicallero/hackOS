@@ -1,6 +1,6 @@
 "use client";
 
-// Queue admin surface for rooms and assignments (H29, H46).
+// H29, H46.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
@@ -43,7 +43,6 @@ export function RoomManagement({
   actionHost,
 }: {
   embedded?: boolean;
-  /** Where an embedding page's header holds the create action. */
   actionHost?: HTMLDivElement | null;
 }) {
   const isMobile = useIsMobile();
@@ -244,7 +243,7 @@ export function RoomManagement({
   );
 
   return (
-    // docs/ui-standard.md §1, T1s: a few rooms read as a short list, with no search.
+    // docs/ui-standard.md §1, T1s: no search.
     <PageLayout width="reading">
       {embedded ? (
         actionHost && createPortal(createAction, actionHost)

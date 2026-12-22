@@ -1,4 +1,4 @@
-// H53: localized vocabulary for audit producers; raw identifiers remain in storage.
+// H53: raw identifiers remain in storage.
 export const AUDIT_ACTIONS = {
   create: "auditEventCreate",
   created: "auditEventCreate",

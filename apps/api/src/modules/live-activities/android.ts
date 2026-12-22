@@ -2,10 +2,7 @@ import type { AndroidLiveUpdateMessage } from "@hackos/shared/live-activities";
 import { postExpoPushMessages } from "../notifications/channels/push.js";
 
 /**
- * Android Live Update delivery (#966; H38, H25, H26): a data-only Expo push
- * (no title/body, so it reaches the app's background task rather than the
- * tray) that `modules/live-updates` renders as a promoted ongoing
- * notification. High priority so Doze delivers it promptly.
+ * #966, H38: data-only push (no title) so it reaches the app's background task, not the tray.
  */
 
 export type AndroidSendResult = "ok" | "gone" | "error";

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { useServerResource } from "@/hooks/use-server-resource";
 import type { MessageKey } from "@/lib/i18n";
 
-/** One endpoint's share of a section that saves several (R011). */
+/** R011 */
 export interface SettingsPart {
   titleKey: MessageKey;
   saveErrorKey: MessageKey;
@@ -15,10 +15,7 @@ export interface SettingsPart {
   discard: () => void;
 }
 
-/**
- * A draft over one settings resource. A live reload replaces it only while the
- * reader has not edited it.
- */
+/** A live reload replaces the draft only while it is unedited. */
 export function useSettingsDraft<S, D>({
   resource,
   toDraft,

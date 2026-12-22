@@ -106,9 +106,7 @@ export function Section({
   );
 }
 
-/** Side of the Settings-style tile behind a row's glyph. */
 export const ROW_ICON_SIZE = 30;
-/** Where a hairline starts under rows that lead with an icon tile: at the label. */
 export const ROW_ICON_INSET = space.lg + ROW_ICON_SIZE + space.md;
 
 export function RowIcon({
@@ -158,16 +156,12 @@ export function Separator({
 }
 
 /**
- * React Native's iOS Switch defaults to `alignSelf: "flex-start"`, which
- * overrides a row's `alignItems: "center"` and pins the toggle to the top of
- * any row taller than the switch. Every switch inside a row needs this.
+ * RN's iOS Switch defaults to `alignSelf: "flex-start"`, which overrides a row's
+ * `alignItems: "center"` in rows taller than the switch.
  */
 export const SWITCH_IN_ROW_STYLE: ViewStyle = { alignSelf: "center" };
 
-/**
- * The app's one Switch. iOS keeps the native control; Android draws UIKit's
- * switch (`IosSwitch`) instead of Material's. Use this instead of react-native's Switch.
- */
+/** Android draws UIKit's switch (`IosSwitch`) instead of Material's. Use this, not RN's Switch. */
 export function AppSwitch(props: SwitchProps) {
   const ink = useInk();
   // UIKit draws the off track from the system appearance, which a dark wash must not change.
@@ -181,7 +175,6 @@ export function AppSwitch(props: SwitchProps) {
   return <IosSwitch {...props} />;
 }
 
-/** One Settings-style row: label at the leading inset, its control at the trailing one. */
 const ROW_STYLE: ViewStyle = {
   alignItems: "center",
   flexDirection: "row",
@@ -190,7 +183,6 @@ const ROW_STYLE: ViewStyle = {
   paddingHorizontal: space.lg,
 };
 
-/** A row's label and, under it, a one-line subtitle in the secondary footnote (Apple HIG). */
 function RowText({
   label,
   detail,
@@ -227,7 +219,6 @@ function Disclosure() {
   );
 }
 
-/** Sets a row's own page (the label side) apart from its control: two targets in one row. */
 function RowDivider() {
   const ink = useInk();
   return (
@@ -242,12 +233,7 @@ function RowDivider() {
   );
 }
 
-/**
- * A settings row whose value is chosen from a menu, drawn as an iOS pull-down value: the value
- * in the secondary label and an up-down chevron, at the trailing inset (Apple HIG, pull-down
- * buttons). `menu` wraps the trigger it is given in the menu itself. `onPress` makes the label
- * side open a page of its own, as in `ToggleRow`.
- */
+/** `menu` wraps the trigger in the menu; `onPress` makes the label side open a page of its own. */
 export function MenuRow({
   label,
   detail,
@@ -316,10 +302,8 @@ export function MenuRow({
 }
 
 /**
- * A settings row with a trailing switch. `detail` adds a secondary line;
- * `onPress` makes the label side open a detail screen (with a disclosure
- * chevron), set apart from the switch by a hairline (two targets in one row). `busy` blocks the switch
- * while a write is in flight without dimming the label; `disabled` dims both.
+ * `onPress` splits the row into two targets; `busy` blocks the switch without dimming the label,
+ * `disabled` dims both.
  */
 export function ToggleRow({
   label,
@@ -381,18 +365,12 @@ export function InfoRow({
 }: {
   label: string;
   value: string;
-  /** The value is still on its way: a shimmering bar stands in for it. */
   loading?: boolean;
   icon?: SymbolViewProps["name"];
   iconColor?: ColorValue;
   accessoryIcon?: SymbolViewProps["name"];
-  /** Tint for `accessoryIcon`; defaults to the neutral chevron tint. */
   accessoryColor?: SymbolViewProps["tintColor"];
-  /**
-   * Accessibility label for `accessoryIcon` when it conveys meaning beyond
-   * decoration (e.g. a verification badge) rather than a plain disclosure
-   * chevron. Leave unset for chevrons — they stay hidden from VoiceOver.
-   */
+  /** Only when the icon means more than a disclosure chevron, which stays hidden from VoiceOver. */
   accessoryLabel?: string;
   valueStyle?: TextStyle;
 }) {
@@ -419,7 +397,6 @@ export function InfoRow({
               }
         }
       >
-        {/* A value that does not fit beside its label moves whole onto the line below. */}
         <Text selectable style={{ color: ink.label, flexShrink: 1, fontSize: type.body.fontSize }}>
           {label}
         </Text>
@@ -465,12 +442,8 @@ export function StatusPill({
   children: ReactNode;
   tone?: "neutral" | "accent" | "success" | "warning" | "destructive";
   /**
-   * Defaults to `alignSelf: "flex-start"` so the pill doesn't stretch to
-   * fill a parent that defaults to `alignItems: "stretch"` (e.g. a bare
-   * flex-wrap row of chips). Pass `{ alignSelf: "center" }` when the pill
-   * sits inline as a direct sibling of other centered content (icons,
-   * chevrons) in a row that already sets `alignItems: "center"` — otherwise
-   * this default overrides that and the pill visibly drifts to the top.
+   * `alignSelf` defaults to "flex-start" so the pill doesn't stretch in a parent that stretches its
+   * children. Pass "center" inside an `alignItems: "center"` row, or the pill drifts to the top.
    */
   style?: ViewStyle;
 }) {
@@ -608,13 +581,8 @@ export function ActionButton({
 }
 
 /**
- * Header used when the native Liquid Glass/search bar is unavailable.
- *
- * Keeping the search trigger and its expanded field in the screen tree is
- * important on iOS 18: a transparent native header still owns that area even
- * when its toolbar items are not rendered reliably. This is the same compact
- * title/search behavior used by Schedule, exposed here so other list screens
- * can share the fallback without recreating the hit targets.
+ * Fallback for iOS 18, where a transparent native header still owns its area even when its
+ * toolbar items don't render reliably.
  */
 export function LegacyScreenHeader({
   topInset,
@@ -646,12 +614,10 @@ export function LegacyScreenHeader({
   cancelLabel: string;
   leading?: ReactNode;
   actions: ReactNode;
-  /** False hides the search button, for a segment the search does not apply to. */
   searchEnabled?: boolean;
   showSearchButton?: boolean;
-  /** A navigation-bar title (17pt) beside the leading item, instead of the 28pt page title. */
   inlineTitle?: boolean;
-  /** 0..1, driven by the list's scroll: fades the inline title and a bottom hairline in. */
+  /** 0..1, driven by the list's scroll. */
   titleFade?: SharedValue<number>;
 }) {
   const reducedMotion = useReducedMotion();
@@ -814,7 +780,6 @@ export function LegacyScreenHeader({
   );
 }
 
-/** A 44pt icon hit target for {@link LegacyScreenHeader} action groups. */
 export function LegacyHeaderIconButton({
   icon,
   accessibilityLabel,
@@ -830,7 +795,6 @@ export function LegacyHeaderIconButton({
   accessibilityState?: { expanded?: boolean; selected?: boolean };
   tintColor?: ColorValue;
   onPress: () => void;
-  /** Native bar actions use a larger, regular-weight symbol in a wider slot when grouped. */
   iconSize?: number;
   weight?: SymbolViewProps["weight"];
   width?: number;
@@ -865,7 +829,7 @@ export function LegacyHeaderIconButton({
   );
 }
 
-/** A bar action in the same 44pt glass circle as {@link LegacyBackButton} (H55). */
+/** H55 */
 export function LegacyGlassIconButton(props: Parameters<typeof LegacyHeaderIconButton>[0]) {
   return (
     <GlassView
@@ -879,7 +843,6 @@ export function LegacyGlassIconButton(props: Parameters<typeof LegacyHeaderIconB
   );
 }
 
-/** The circular glass back control shared by every Android custom header. */
 export function LegacyBackButton({ onPress }: { onPress: () => void }) {
   const { t } = useLocale();
   return (
@@ -898,10 +861,9 @@ export function LegacyBackButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Fixed Android header height below the status bar; content starts at `insets.top + this + 16`. */
+/** Content starts at `insets.top + this + 16`. */
 const ANDROID_DETAIL_HEADER_BAR = 60;
 
-/** Top padding that clears {@link AndroidDetailHeader}. */
 export function useAndroidDetailHeaderInset(): number {
   return useAndroidTopInset() + ANDROID_DETAIL_HEADER_BAR + 16;
 }
@@ -913,12 +875,7 @@ function truncateHeaderTitle(title: string): string {
   return title.length > maxCharacters ? `${title.slice(0, maxCharacters - 1)}…` : title;
 }
 
-/**
- * The Android detail header (activity detail, project): a circular back button, a bold
- * title and an optional trailing action, drawn in the screen instead of the native bar.
- * The screen sets `headerShown: false` and pads its content with
- * {@link useAndroidDetailHeaderInset}.
- */
+/** The screen sets `headerShown: false` and pads with `useAndroidDetailHeaderInset`. */
 export function AndroidDetailHeader({
   title,
   onBack,
@@ -982,10 +939,8 @@ export function AndroidDetailHeader({
 }
 
 /**
- * The visible trigger inside a `MenuView`. The menu owns the press: on
- * Android it wraps its child in its own Pressable, and on iOS a SwiftUI Menu
- * hosts it, so a Pressable child takes the touch first and the menu never
- * opens. Keep this a plain accessible view (#935).
+ * #935: the menu owns the press (Android wraps the trigger in its own Pressable, iOS a SwiftUI
+ * Menu hosts it); a Pressable child takes the touch first and the menu never opens.
  */
 export function MenuTriggerIcon({
   icon,
@@ -1031,9 +986,10 @@ export function MenuTriggerIcon({
   );
 }
 
-/** Android fallback for H25/H26 roster filtering: native menu triggers are not
- * consistently clickable inside the legacy header's composed glass surface.
- * The popover is the shared iOS-style `MenuPopover` (components/app-menu.tsx). */
+/**
+ * H25/H26: native menu triggers are not consistently clickable inside the legacy header's
+ * glass surface on Android.
+ */
 export function AndroidFilterMenu({
   accessibilityLabel,
   items,
@@ -1090,12 +1046,7 @@ export function AndroidFilterMenu({
   );
 }
 
-/**
- * Screen-chrome action that joins the native iOS toolbar and falls back to
- * the established floating glass control on compact widths and platforms
- * without SF toolbar icons. Use floating controls directly when the action
- * belongs to a camera or modal surface rather than to navigation.
- */
+/** Use the floating controls instead when the action belongs to a camera or modal surface. */
 export function AdaptiveToolbarButton({
   top,
   side = "left",
@@ -1147,7 +1098,6 @@ export function AdaptiveToolbarButton({
   );
 }
 
-/** Floating chrome-less icon button for camera and modal surfaces. */
 export function FloatingGlassButton({
   top,
   side = "left",
@@ -1163,8 +1113,10 @@ export function FloatingGlassButton({
   side?: "left" | "right";
   icon: SymbolViewProps["name"];
   tintColor?: SymbolViewProps["tintColor"];
-  /** Camera surfaces pass "dark" so the non-Liquid-Glass (Android, iOS <26)
-      opaque fallback doesn't turn into a white pill over the viewfinder. */
+  /**
+   * Camera surfaces pass "dark" so the opaque fallback (Android, iOS <26) isn't a white pill over
+   * the viewfinder.
+   */
   colorScheme?: GlassViewProps["colorScheme"];
   accessibilityLabel: string;
   accessibilityState?: { selected?: boolean; busy?: boolean };
@@ -1211,10 +1163,8 @@ export function FloatingGlassButton({
 }
 
 /**
- * Fill colors for a small input dialog (note, code entry) over a dimmed
- * page. Light mode keeps the grouped page tone with white fields; in dark
- * mode the grouped page is black, so the card steps up to the surface tone
- * and its field to the elevated one, or the card vanishes into the dim.
+ * In dark mode the grouped page is black, so the card and field step up a tone or vanish into
+ * the dim.
  */
 export function useDialogCardColors(): { card: ColorValue; field: ColorValue } {
   const dark = useColorScheme() === "dark";
@@ -1225,11 +1175,8 @@ export function useDialogCardColors(): { card: ColorValue; field: ColorValue } {
 }
 
 /**
- * Android draws edge-to-edge with a transparent status bar, and these
- * header-less tab screens have no native bar to blur their content under —
- * so scrolled rows slide behind the clock. An opaque band of exactly the
- * status-bar inset keeps them hidden instead. No-op on iOS, where the native
- * (large-title) bar already owns that space.
+ * Android draws edge-to-edge and these tabs have no native bar, so rows would slide behind the
+ * clock.
  */
 export function AndroidStatusBarScrim({ color = colors.background }: { color?: ColorValue }) {
   const inset = useAndroidTopInset();
@@ -1249,7 +1196,6 @@ export function AndroidStatusBarScrim({ color = colors.background }: { color?: C
   );
 }
 
-/** Adaptive navigation back action; `top` is used by the non-iOS fallback. */
 export function AdaptiveBackButton({
   top,
   colorScheme = "auto",
@@ -1350,10 +1296,6 @@ export function EmptyState({
   );
 }
 
-/**
- * The prominent labelled action of a page's bar on Android, where iOS draws a native toolbar
- * button (Claim, Mark resolved): a filled pill that sits where the system's header actions do.
- */
 export function AndroidHeaderButton({
   label,
   busy = false,
@@ -1365,7 +1307,6 @@ export function AndroidHeaderButton({
   label: string;
   busy?: boolean;
   disabled?: boolean;
-  /** Choices (or the confirmation) the press opens instead of acting at once. */
   menu?: MenuPopoverItem[];
   onSelect?: (id: string) => void;
   onPress?: () => void;

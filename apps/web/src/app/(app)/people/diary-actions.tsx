@@ -21,30 +21,26 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { DirectoryEntry } from "./person-row";
 
-/** Public sponsor card (`SponsorCard`, #935). */
+/** #935 */
 export interface SponsorCard {
   enterpriseId: number;
   name: string;
   logoUrl: string | null;
   logoNegativeUrl: string | null;
   description: string | null;
-  /** H44: per-language description (companyDescription picks the viewer's). */
+  /** H44 */
   descriptionTranslations?: Record<string, string>;
   website: string | null;
   challenges: { id: number; name: string }[];
 }
 
-/**
- * The owner's own choices on a saved person or stand (#935). Saving puts it in
- * the diary; `starred` only marks a saved entry and never adds or removes it.
- */
+/** #935: `starred` only marks a saved entry and never adds or removes it. */
 export interface DiaryMark {
   id: number;
   starred: boolean;
   note: string | null;
 }
 
-/** `DiaryEntry` from `GET /api/me/diary` (#935). */
 export interface DiaryEntry {
   id: number;
   kind: "person" | "sponsor";
@@ -65,7 +61,6 @@ export interface DiaryHandlers {
 
 const NOTE_MAX = 500;
 
-/** Favorite toggle; only rendered for an entry that is already saved. */
 function StarButton({
   mark,
   name,
@@ -94,7 +89,6 @@ function StarButton({
   );
 }
 
-/** Overflow menu of a saved entry: its private note and the explicit removal. */
 function DiaryMenu({
   mark,
   name,
@@ -130,9 +124,8 @@ function DiaryMenu({
 }
 
 /**
- * Trailing actions of a saved person row (#935): Favorite and the overflow
- * menu. Clicks never reach the row link underneath, including those from the
- * menu, whose portal still bubbles through this React subtree.
+ * Clicks must not reach the row link, including ones from the menu, whose portal bubbles
+ * through this React subtree (#935).
  */
 export function PersonActions({
   name,
@@ -156,7 +149,6 @@ export function PersonActions({
   );
 }
 
-/** A favorites-only toggle for the toolbar of People and Companies. */
 export function FavouritesToggle({
   pressed,
   onPressedChange,
@@ -244,11 +236,7 @@ export function NoteDialog({
   );
 }
 
-/**
- * Favorite, note and removal of a saved entry (#935), shared by the diary list
- * and a saved person's page. The caller owns the entry list: `onReplace`
- * receives the server's updated entry and `onRemoved` the deleted id.
- */
+/** The caller owns the entry list (#935). */
 export function useDiaryMutations({
   onReplace,
   onRemoved,
@@ -277,7 +265,7 @@ export function useDiaryMutations({
     [onReplace, t],
   );
 
-  // Favouriting only marks a saved entry: it never adds or removes one (#935).
+  // #935: favouriting never adds or removes an entry.
   const handlers = useMemo<DiaryHandlers>(
     () => ({
       busyId,

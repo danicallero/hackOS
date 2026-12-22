@@ -59,7 +59,7 @@ export function InviteUserDialog({
   onChanged?: (method: Method) => void;
   /** Sponsor managers without invites:manage create sponsor links only (#929). */
   sponsorOnly?: boolean;
-  /** Opened from another control (a phone's header menu); the panel then has no button of its own. */
+  /** Set when another control opens the panel, which then renders no button of its own. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {

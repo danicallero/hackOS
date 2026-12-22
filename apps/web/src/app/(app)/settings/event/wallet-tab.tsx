@@ -1,11 +1,6 @@
 "use client";
 
-// Wallet category (H28): what the Apple/Google Wallet pass shows. Front
-// fields (auto-filled toggles plus up to four custom rows, the common edit)
-// stay in the default view; the built-in and custom
-// back fields are less frequently touched and sit under progressive
-// disclosure. A live preview mirrors exactly what will be saved, using real
-// event/venue/organizer data where the pass would auto-fill it.
+// H28
 
 import {
   DEFAULT_PASS_FIELD_LABELS,
@@ -41,10 +36,8 @@ import { EventConfigLoadState, useEventConfig } from "./event-config-context";
 import { WalletRuntimeEditor } from "./wallet-runtime-editor";
 
 /**
- * Front inputs are prefilled with the RESOLVED caption (override or default)
- * — no placeholders, what you see is what the pass prints. On save, captions
- * equal to the default (or blank) are dropped so they keep tracking the
- * default, same convention as event_config's other nullable fields.
+ * Captions equal to the default, or blank, are dropped on save so they keep tracking the
+ * default.
  */
 function normalizeFieldLabels(labels: PassFieldLabels): PassFieldLabels {
   const overrides: PassFieldLabels = {};
@@ -182,7 +175,6 @@ function BuiltinBackFieldRow({
         {value || <span>{t("notSetYet")}</span>}
         {value && note && <span className="ml-2 text-xs">({note})</span>}
       </div>
-      {/* Spacer matching the custom rows' delete button, so columns line up. */}
       <div className="hidden size-control sm:block" aria-hidden="true" />
     </div>
   );
@@ -404,7 +396,6 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
   }, []);
 
   useEffect(() => {
-    // Populate local form state from the loaded event configuration.
     if (config && !dirty) applyFromConfig(config);
   }, [config, dirty, applyFromConfig]);
 
@@ -513,7 +504,7 @@ export function WalletTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =
                 <CollapsibleContent className="space-y-4 pt-3">
                   <div className="space-y-2">
                     <p className="type-label">{t("passBackBuiltinLabel")}</p>
-                    {/* Same order as on the actual pass: event, venue, then "Organized by" last. */}
+                    {/* Same order as on the pass. */}
                     <BuiltinBackFieldRow
                       title={t("eventTitle")}
                       caption={passFieldLabels.event ?? ""}

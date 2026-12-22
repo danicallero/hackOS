@@ -9,20 +9,12 @@ import { invalidateConfirmationToken, lockResponse } from "./internal.js";
 
 import type { ApplicationRow, ResponseRow } from "./types.js";
 
-/**
- * H11/H12 waitlist: staff switch a form into waitlist mode by hand
- * (`waitlist_enabled`). A closed window still closes the form completely; the
- * waitlist never reopens it.
- */
+/** H11/H12: a closed window still closes the form completely; the waitlist never reopens it. */
 export function isWaitlistActive(app: Pick<ApplicationRow, "waitlist_enabled">): boolean {
   return app.waitlist_enabled;
 }
 
-/**
- * H13/H14: staff put a reviewed applicant on the waitlist. Like accept/reject
- * this is an unsent internal decision (`waitlist_internal`): the applicant is
- * told only when staff send decisions (`sendOne`).
- */
+/** H13/H14: an unsent decision like accept or reject; the applicant is told when staff send it. */
 export async function moveToWaitlist(
   actorId: number,
   responseId: number,
@@ -70,10 +62,8 @@ export async function moveToWaitlist(
 }
 
 /**
- * H12: an applicant on the waitlist (joined directly or moved there by staff)
- * gives up the chance of a place. Same terminal state as declining an accepted
- * spot, so staff can still re-accept them. `waitlist_withdrawn_at` (equal to
- * `declined_at`) and the audit action tell the two apart.
+ * H12: same terminal state as declining a spot, so staff can still re-accept.
+ * `waitlist_withdrawn_at` and the audit action tell the two apart.
  */
 export async function withdrawFromWaitlist(
   userId: number,

@@ -1,8 +1,7 @@
 "use client";
 
-// #1083: the page behind the QR and code printed on an attendance certificate.
-// It shows the official document and the SHA-256 of its single stored copy, so a
-// third party can check that the PDF they hold is that exact file.
+// #1083: shows the SHA-256 of the single stored copy so a third party can check their PDF is that
+// file.
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
@@ -57,8 +56,7 @@ export default function VerifyCertificatePage() {
         setState({ kind: data.status });
       })
       .catch((err) => {
-        // A malformed code (400) is as unknown as a missing one (404); an outage must
-        // not read as a forgery, so anything else offers Retry.
+        // A malformed code is as unknown as a missing one; an outage must not read as a forgery.
         const unknown = isNotFoundError(err) || (err instanceof ApiError && err.status === 400);
         if (!cancelled) setState({ kind: unknown ? "missing" : "error" });
       });

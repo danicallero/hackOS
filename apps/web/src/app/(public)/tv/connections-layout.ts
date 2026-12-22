@@ -7,10 +7,8 @@ import {
 } from "@hackos/shared/tv-connections";
 
 /**
- * Pure layout and focus logic for the TV connections graph (#934, #935).
- * Deterministic on purpose: the same snapshot always lays out the same way,
- * and a refreshed snapshot starts from the previous positions (by node id), so
- * a wall that polls every few seconds never makes the graph jump.
+ * #934, #935: deterministic and seeded from previous positions, so a polling wall never makes the
+ * graph jump.
  */
 
 export interface Point {
@@ -20,10 +18,10 @@ export interface Point {
 export type Positions = Map<string, Point>;
 
 const MARGIN = 0.04;
-/** Work budget for the O(n²) repulsion pass, in pair evaluations. */
+/** Caps the O(n²) repulsion pass, in pair evaluations. */
 const PAIR_BUDGET = 4e7;
 
-/** Locale-independent string order: ids sort the same on every wall, whatever its language. */
+/** Locale-independent, so ids sort the same on every wall. */
 const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const clamp = (value: number) => Math.min(1 - MARGIN, Math.max(MARGIN, value));
@@ -31,19 +29,16 @@ const clamp = (value: number) => Math.min(1 - MARGIN, Math.max(MARGIN, value));
 function seedPoint(id: string, anchor: Point | null, home: Point): Point {
   const angle = hashUnit(id, 1) * Math.PI * 2;
   if (anchor) {
-    // Near the neighbors it connects to, so it joins the cluster in place.
     const radius = 0.015 + hashUnit(id, 2) * 0.02;
     return {
       x: clamp(anchor.x + Math.cos(angle) * radius),
       y: clamp(anchor.y + Math.sin(angle) * radius),
     };
   }
-  // Fresh node: scattered around its community's anchor.
   const radius = Math.sqrt(hashUnit(id, 2)) * 0.09;
   return { x: home.x + Math.cos(angle) * radius, y: home.y + Math.sin(angle) * radius };
 }
 
-/** Ring of community anchors around the canvas center, biggest community first. */
 const RING = { rx: 0.4, ry: 0.3 };
 export function communityAnchors(count: number): Point[] {
   if (count <= 1) return count === 1 ? [{ x: 0.5, y: 0.5 }] : [];
@@ -53,11 +48,10 @@ export function communityAnchors(count: number): Point[] {
   });
 }
 
-/** Companies sit on a ring outside the community ring, never at the center of gravity. */
+/** Companies never sit at the center of gravity. */
 const COMPANY_RING = { rx: 0.56, ry: 0.43 };
 const companyCount = (flags: boolean[]) => flags.filter(Boolean).length;
 
-/** Spread preferred ring angles so logos keep a minimum angular gap (deterministic). */
 export function placeCompanyAngles(order: number[], preferred: number[]): number[] {
   const m = preferred.length;
   const TAU = Math.PI * 2;
@@ -87,7 +81,6 @@ export function placeCompanyAngles(order: number[], preferred: number[]): number
   return out;
 }
 
-/** Link opacity from the most connected person at either end: hub bundles stay faint. */
 export function linkAlpha(
   personDegree: number,
   mode: "overview" | "focus" | "dim",
@@ -95,8 +88,7 @@ export function linkAlpha(
 ): number {
   const hub = Math.sqrt(Math.max(1, personDegree));
   if (companyDegree !== undefined) {
-    // A sponsor is scanned by hundreds: its spokes are a whisper in the overview (shared
-    // out over its degree) and only full strength where the section is lit.
+    // A sponsor has hundreds of spokes, so in the overview its ink is shared over its degree.
     if (mode === "dim") return 0.02;
     if (mode === "focus") return 0.4 / (1 + 0.05 * hub);
     return Math.min(0.03, 3 / Math.max(1, companyDegree));
@@ -106,16 +98,7 @@ export function linkAlpha(
   return 0.2 / (1 + 0.2 * hub);
 }
 
-/**
- * Positions around the unit square (soft bounds -0.6..1.6) for every node. Communities
- * (`detectSections`) get anchor points on an ellipse around the center, biggest first;
- * people gravitate to their community's anchor, companies to a point outside or
- * between the communities they link to; links inside a community are short and
- * stiff, links across communities long and weak, so groups separate. `previous` positions are kept
- * as the starting point (and only gently relaxed), new nodes are seeded next to
- * their already placed neighbors, then a bounded force simulation settles and
- * stops — there is no running simulation afterwards.
- */
+/** Runs a bounded simulation once; `previous` positions are only gently relaxed. */
 export function layoutGraph(
   nodes: TvConnectionNode[],
   edges: TvConnectionEdge[],
@@ -144,7 +127,6 @@ export function layoutGraph(
   }
   const isCompany = ids.map((id) => byId.get(id)?.kind === "company");
 
-  // Communities, their anchors, and each node's gravity target.
   const sections = detectSections(nodes, edges);
   const anchors = communityAnchors(sections.length);
   const centre = { x: 0.5, y: 0.5 };
@@ -155,7 +137,6 @@ export function layoutGraph(
       if (i !== undefined) community[i] = c;
     }
   });
-  // People outside every section follow the majority of their person neighbors.
   for (let i = 0; i < n; i++) {
     if (isCompany[i] || community[i] >= 0) continue;
     const votes = new Map<number, number>();
@@ -168,8 +149,7 @@ export function layoutGraph(
       if (v > count) [best, count] = [c, v];
     community[i] = best;
   }
-  // Companies never take part in communities: their angle on the outer ring comes from
-  // where their people are (one dominant group: next to it; spread over many: an even slot).
+  // Companies never join communities.
   let slot = 0;
   const diffuse = companyCount(isCompany) || 1;
   const companyAngle = (i: number, id: string): number => {
@@ -220,7 +200,7 @@ export function layoutGraph(
       kept++;
     }
   }
-  // Three passes let chains of new nodes anchor on each other.
+  // Several passes let chains of new nodes anchor on each other.
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < n; i++) {
       if (placed[i] && (isKept[i] || pass < 2)) continue;
@@ -241,13 +221,10 @@ export function layoutGraph(
     }
   }
 
-  // A mostly known graph only relaxes a little; a fresh one settles fully.
   const mostlyKnown = kept / n > 0.8;
   const maxIterations = mostlyKnown ? 40 : 220;
   const iterations = Math.max(25, Math.min(maxIterations, Math.floor(PAIR_BUDGET / (n * n))));
-  // Heavier nodes push harder: weight follows the drawn radius, so hubs and logos
-  // repel more than leaves; `gap[i]` is the node's collision radius in unit-square
-  // coordinates (≈ 1000 px wide world).
+  // `gap` is in unit-square coordinates (about 1000 px of world).
   const weight = new Float64Array(n);
   const gap = new Float64Array(n);
   const radius = new Float64Array(n);
@@ -255,7 +232,8 @@ export function layoutGraph(
     const node = byId.get(ids[i]);
     const r = node ? nodeRadius(node.degree, node.kind, 1) : 3;
     radius[i] = r / 1000;
-    // Logos keep their clearance (final pass) but must not shove the whole graph away.
+    // The final pass keeps logos clear, so their weight stays low enough not to shove the graph
+    // away.
     weight[i] = node?.kind === "company" ? 8 : (r / 4) ** 1.25;
     gap[i] = (r / 1000) * 1.5;
   }
@@ -265,12 +243,11 @@ export function layoutGraph(
   const fy = new Float64Array(n);
   let alpha = mostlyKnown ? 0.12 : 1;
   const cooling = (0.01 / alpha) ** (1 / iterations);
-  // Per-link rest length and stiffness: tight inside a community, loose across.
   const linkRest = new Float64Array(links.length);
   const linkStiff = new Float64Array(links.length);
   links.forEach(([a, b], k) => {
     if (isCompany[a] || isCompany[b]) {
-      // Sponsor spokes are weak: they must not collapse people onto the logo.
+      // Sponsor spokes must not collapse people onto the logo.
       linkRest[k] = rest * 3;
       linkStiff[k] = 0.004;
     } else if (community[a] >= 0 && community[a] === community[b]) {
@@ -298,7 +275,6 @@ export function layoutGraph(
         }
         const w = Math.sqrt(weight[i] * weight[j]);
         let f = (repulsion * w) / d2;
-        // Never let two nodes sit inside each other's collision radius.
         const min = gap[i] + gap[j];
         if (d2 < min * min) f += (repulsion * 4 * w) / d2;
         fx[i] += dx * f;
@@ -312,7 +288,7 @@ export function layoutGraph(
       const dy = y[b] - y[a];
       const dist = Math.sqrt(dx * dx + dy * dy) || 1e-6;
       const f = ((dist - linkRest[k]) / dist) * linkStiff[k];
-      // A logo is pulled by dozens of links: damp it so it stays where its group wants it.
+      // A logo is pulled by dozens of links, so damp it.
       const fa = isCompany[a] ? 1 / Math.sqrt(neighbours[a].length) : 1;
       const fb = isCompany[b] ? 1 / Math.sqrt(neighbours[b].length) : 1;
       fx[a] += dx * f * fa;
@@ -327,16 +303,14 @@ export function layoutGraph(
       const mag = Math.hypot(fx[i], fy[i]);
       const cap = 0.03 * alpha;
       const scale = mag > cap ? cap / mag : 1;
-      // Soft walls only: a hard clamp at the unit square piled nodes into straight
-      // columns; the view rescales to the settled bounds anyway.
+      // A hard clamp at the unit square piled nodes into straight columns.
       x[i] = Math.max(-0.6, Math.min(1.6, x[i] + fx[i] * scale * alpha));
       y[i] = Math.max(-0.6, Math.min(1.6, y[i] + fy[i] * scale * alpha));
     }
     alpha *= cooling;
   }
 
-  // Hard guarantee: a logo never sits under another node. Companies stay put, people
-  // (and, between two logos, the later one) are pushed out to the clearance.
+  // A logo never sits under another node: people, and the later of two logos, move.
   const logos: number[] = [];
   for (let i = 0; i < n; i++) if (isCompany[i]) logos.push(i);
   for (let pass = 0; pass < 12; pass++) {
@@ -370,8 +344,7 @@ export function layoutGraph(
   return result;
 }
 
-/** Camera steps: -1 is the whole-network overview, n is section n. The overview
- * opens the loop and returns after every `every` sections. */
+/** -1 is the overview, which also returns after every `every` sections. */
 export function buildSequence(sectionCount: number, every = 3): number[] {
   const steps: number[] = [-1];
   for (let i = 0; i < sectionCount; i++) {
@@ -387,7 +360,6 @@ export interface Camera {
   cy: number;
 }
 
-/** Camera centered on a section's people and home companies; overview is the full frame. */
 export function cameraFor(
   section: Section | null,
   world: Map<string, Point>,
@@ -396,8 +368,7 @@ export function cameraFor(
 ): Camera {
   const overview = { zoom: 1, cx: width / 2, cy: height / 2 };
   if (!section) return overview;
-  // Frame the section's own people (trimming the stragglers of big groups), then take in a
-  // logo only if it already sits near that frame; a far logo is left out and hidden.
+  // A logo far from the section's people is left out rather than widening the frame.
   const pts = section.people.map((id) => world.get(id)).filter((p): p is Point => Boolean(p));
   if (pts.length === 0) return overview;
   const trim = pts.length >= 12 ? Math.floor(pts.length * 0.06) : 0;
@@ -441,7 +412,6 @@ export function cameraFor(
 export interface LabelCandidate {
   id: string;
   text: string;
-  /** Screen position and on-screen radius of the node at rest. */
   x: number;
   y: number;
   r: number;
@@ -454,7 +424,7 @@ export interface PlacedLabel {
   y: number;
   anchor: "start" | "end" | "middle";
 }
-/** A node that labels must not cover (screen space, square half-size or radius). */
+/** Screen space. */
 export interface Obstacle {
   id: string;
   x: number;
@@ -462,13 +432,6 @@ export interface Obstacle {
   r: number;
 }
 
-/**
- * Greedy, collision-free label placement in screen space: highest priority
- * first; tries right, left, above and below the node (always adjacent, offset
- * from its on-screen radius) and takes the first box that stays in the frame
- * and overlaps neither a placed label nor any other node (company squares
- * included). Capped.
- */
 export function selectLabels(
   candidates: LabelCandidate[],
   width: number,
@@ -516,36 +479,22 @@ export function selectLabels(
   return placed;
 }
 
-/** Largest person radius (units); every company is bigger than this. */
-const _PERSON_MAX = 36;
-/** Company radius bounds in units and the degree at which a company reaches the top one. */
 const COMPANY_MIN = 34;
 const COMPANY_MAX = 52;
 const COMPANY_FULL_DEGREE = 400;
-/** Person radius curve: `PERSON_BASE * degree^PERSON_EXPONENT`, softly capped. */
 const PERSON_BASE = 2.9;
 const PERSON_EXPONENT = 0.568;
-/** Asymptote of the soft cap (tanh), below PERSON_MAX so companies stay bigger. */
+/** Equal to COMPANY_MIN, which tanh never reaches, so companies stay bigger than people. */
 const PERSON_SOFT_CAP = 34;
 
-/**
- * Person radius in units (px at 1000 px height, overview zoom). A fixed power law
- * (so 4 vs 10 connections differ clearly) run through a tanh soft cap (so 50, 80
- * and 120 stay distinct yet never exceed PERSON_SOFT_CAP). Absolute degree scale:
- * sizes do not change when the snapshot's max degree does.
- */
+/** Absolute degree scale, so sizes do not change with the snapshot's max degree. */
 export function personRadius(degree: number): number {
   const raw = PERSON_BASE * Math.max(1, degree) ** PERSON_EXPONENT;
   return PERSON_SOFT_CAP * Math.tanh(raw / PERSON_SOFT_CAP);
 }
 
-/**
- * Node radius in px at overview zoom. People follow `personRadius` (power law, soft cap);
- * companies render their logo and always start above the biggest person.
- */
 export function nodeRadius(degree: number, kind: "person" | "company", unit: number): number {
-  // Log scale between a floor above every person and a ceiling at ~400 connected people, so a
-  // sponsor everyone has met reads bigger than one few have, without swallowing the screen.
+  // Log scale, so a popular sponsor reads bigger without swallowing the screen.
   if (kind === "company")
     return (
       unit *
@@ -556,8 +505,7 @@ export function nodeRadius(degree: number, kind: "person" | "company", unit: num
   return unit * Math.max(8, personRadius(degree));
 }
 
-/** On-screen radius at a camera zoom: people scale with it, company squares only
- * with its square root so a zoomed section is never hidden behind them. */
+/** Company squares grow with sqrt(zoom) so they never hide a zoomed section. */
 export function apparentRadius(
   degree: number,
   kind: "person" | "company",
@@ -575,7 +523,6 @@ export interface Snapshot {
 
 export const edgeKey = (e: TvConnectionEdge): string => `${e.source}|${e.target}`;
 
-/** Order-insensitive content signature: equal signature = nothing to animate. */
 export function snapshotSignature(nodes: TvConnectionNode[], edges: TvConnectionEdge[]): string {
   const n = nodes.map(
     (x) => `${x.id}:${x.kind}:${x.label}:${x.degree}:${x.logoUrl ?? ""}:${x.logoNegativeUrl ?? ""}`,
@@ -592,7 +539,6 @@ export interface SnapshotDiff {
   keptEdges: string[];
 }
 
-/** What a data update adds, removes and keeps, by node id and `source|target` edge key. */
 export function diffSnapshots(prev: Snapshot | null, next: Snapshot): SnapshotDiff {
   const split = (before: string[], after: string[]) => {
     const was = new Set(before);
@@ -618,14 +564,10 @@ export function diffSnapshots(prev: Snapshot | null, next: Snapshot): SnapshotDi
   };
 }
 
-/**
- * Coalesces updates that arrive while a transition runs: only the newest is kept
- * and handed out when the transition ends, so a burst becomes one transition.
- */
 export function createCoalescer<T>() {
   let pending: T | null = null;
   return {
-    /** Returns `next` to apply now, or null if it was parked behind a running transition. */
+    /** Null means it was parked behind a running transition. */
     offer(next: T, busy: boolean): T | null {
       if (busy) {
         pending = next;
@@ -634,7 +576,6 @@ export function createCoalescer<T>() {
       pending = null;
       return next;
     },
-    /** The parked update to apply once the transition has ended, if any. */
     release(): T | null {
       const next = pending;
       pending = null;
@@ -643,10 +584,7 @@ export function createCoalescer<T>() {
   };
 }
 
-/**
- * Where a new node starts: the centroid of its neighbors already on screen, or, with
- * none (or a non-finite centroid), its own laid-out position. Never an origin default.
- */
+/** Never falls back to the origin. */
 export function spawnPoint(own: Point, neighbours: Point[]): Point {
   if (neighbours.length === 0) return own;
   const x = neighbours.reduce((a, n) => a + n.x, 0) / neighbours.length;

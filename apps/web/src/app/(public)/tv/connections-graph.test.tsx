@@ -146,7 +146,6 @@ describe("ConnectionsGraph", () => {
       });
       const svgRoot = container.querySelector("svg g");
       if (svgRoot) observer.observe(svgRoot, { subtree: true, childList: true });
-      // Step into the first section, frame by frame.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(STEP_MS + 100);
       });
@@ -158,7 +157,6 @@ describe("ConnectionsGraph", () => {
       expect(after).toHaveLength(before.length);
       for (let i = 0; i < before.length; i++) expect(after[i]).toBe(before[i]);
       expect(mutations.reduce((a, b) => a + b, 0)).toBe(0);
-      // Few names, each with an ink halo so it reads over the lines.
       const texts = container.querySelectorAll("svg > g:last-child text");
       expect(texts.length).toBeGreaterThan(0);
       expect(texts.length).toBeLessThanOrEqual(TV_NAMED_PER_SECTION);
@@ -206,7 +204,7 @@ describe("ConnectionsGraph", () => {
         await act(async () => {
           await vi.advanceTimersByTimeAsync(500);
         });
-      // Into the first section again: labeled, where the stalled tour stayed on the overview.
+      // The stalled tour would have stayed on the overview.
       let seen = 0;
       for (let t = 0; t < sectionMs; t += 500) {
         await act(async () => {
@@ -302,7 +300,6 @@ describe("ConnectionsGraph", () => {
       expect(el("b")).toBe(kept);
       expect(container.querySelectorAll("[data-ghost]")).toHaveLength(0);
 
-      // a leaves, e arrives.
       const second = {
         nodes: [company, ...["b", "c", "d", "e"].map((i) => person(i))],
         edges: ["b", "c", "d", "e"].map((i) => ({ source: i, target: "co" })),
@@ -316,7 +313,6 @@ describe("ConnectionsGraph", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(LABEL_LEAD_MS + DATA_MS / 2);
       });
-      // Mid-transition: still mounted, partly faded.
       const mid = Number(el("a")?.style.opacity);
       expect(mid).toBeGreaterThan(0);
       expect(mid).toBeLessThan(0.92);

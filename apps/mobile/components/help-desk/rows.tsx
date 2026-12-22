@@ -29,11 +29,7 @@ import { type MessageKey, useLocale } from "@/lib/i18n";
 import type { StateTone } from "@/lib/projects";
 import { colors, motion, radius, space, type } from "@/theme";
 
-/**
- * How a request's state reads wherever it appears: one symbol and one label, coloured by `tone`
- * (none for a canceled request, which stays quiet). Open and claimed are the live states;
- * resolved and canceled are closed.
- */
+/** A canceled request has no tone, so it stays quiet. */
 export const HELP_STATUS: Record<
   HelpRequest["status"],
   {
@@ -78,12 +74,10 @@ const chevron = (
   />
 );
 
-/** Who asked: always the one requester. */
 export function requestOwner(request: HelpRequest, fallback: string): string {
   return request.requester?.displayName ?? fallback;
 }
 
-/** A small symbol and its text, the unit of a row's meta line. */
 function Meta({ icon, text }: { icon: ComponentProps<typeof SymbolView>["name"]; text: string }) {
   return (
     <View style={{ alignItems: "center", flexDirection: "row", flexShrink: 1, gap: space.xxs }}>
@@ -98,11 +92,6 @@ function Meta({ icon, text }: { icon: ComponentProps<typeof SymbolView>["name"];
   );
 }
 
-/**
- * One help request in the My Projects row language: what was asked (two lines at most), then one
- * meta line that opens with the state (and the queue position while waiting) and the place or
- * challenge. Others' requests lead with the requester's photo; one's own have no leading mark.
- */
 export function RequestRow({
   request,
   onPress,
@@ -147,13 +136,13 @@ export function RequestRow({
   );
 }
 
-/** Whether a helper can be found right now: their schedule and the venue door (H24) apart. */
+/** H24: schedule and venue door are separate facts. */
 export function helperNowLabel(helper: HelperCard, t: (key: MessageKey) => string): string {
   const presence = t(helper.present ? "helpInside" : "helpOutside");
   return helper.scheduledNow ? `${t("helpScheduledNow")}, ${presence}` : presence;
 }
 
-/** H63: a neutral, readable label for the person's actual public role. */
+/** H63. */
 export function RoleBadge({ role }: { role: string | null }) {
   if (!role) return null;
   return (
@@ -174,7 +163,7 @@ export function RoleBadge({ role }: { role: string | null }) {
   );
 }
 
-/** H63: the affiliated company is its own profile section before categories. */
+/** H63. */
 export function HelperCompany({ helper }: { helper: HelperCard }) {
   const { t } = useLocale();
   if (!helper.affiliation) return null;
@@ -198,9 +187,8 @@ export function HelperCompany({ helper }: { helper: HelperCard }) {
 }
 
 /**
- * Presence is an actual state, never a plan: one look wherever it shows, a small dot and the word.
- * The words carry the meaning in a text colour, which keeps its contrast on any wash; the green is
- * only the dot (#935).
+ * #935: the words carry the meaning in a text colour, which keeps contrast on any wash; the green
+ * is only the dot.
  */
 export function HelperPresence({ helper }: { helper: HelperCard }) {
   const { t } = useLocale();
@@ -248,7 +236,6 @@ function GroupChevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-/** Smoothly opens and closes a section's rows while unmounting them once collapsed. */
 function CollapsibleBody({ expanded, children }: { expanded: boolean; children: ReactNode }) {
   const reducedMotion = useReducedMotion();
   const [mounted, setMounted] = useState(expanded);
@@ -388,10 +375,6 @@ export function GroupHeader({
   return <View style={rowStyle}>{content}</View>;
 }
 
-/**
- * An open group: its heading, then rows parted by hairlines, no card. `flush` is for rows that
- * bring their own side padding (the value rows), so the group's text edge stays the page's.
- */
 export function HelpGroup({
   title,
   count,
@@ -442,10 +425,9 @@ export function HelpGroup({
   );
 }
 
-/** Where a hairline starts under helper rows: at the name, past the avatar. */
 export const HELPER_ROW_INSET = 44 + space.md;
 
-/** H63: an open row: avatar, name, then one meta line of role and company with where they are. */
+/** H63. */
 export function HelperRow({ helper, href }: { helper: HelperCard; href: Href }) {
   const { t } = useLocale();
   const identity = [helper.visibleRoleName, helper.affiliation].filter(Boolean).join(", ");

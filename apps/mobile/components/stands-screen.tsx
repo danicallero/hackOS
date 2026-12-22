@@ -48,15 +48,7 @@ import { type } from "@/theme/tokens";
 
 const LOGO_SIZE = 40;
 
-/**
- * #935 staff flow: every company with its tag counts. A row opens the
- * company's tags (`stand/[id]`, where scanning is turned on or off and tags
- * are removed); its NFC button starts reading at once (R008) and the result
- * offers "Link another" for the same company, so several tags are linked in a
- * row. Search is the native header search on iOS 26 and `LegacyScreenHeader`
- * elsewhere, as on People. `sponsors:manage` only, like the web Company tags
- * page. QR codes are printed from the web.
- */
+/** #935, R008: `sponsors:manage` only, like the web Company tags page. */
 export function StandsScreen() {
   useColorScheme();
   const { t } = useLocale();
@@ -228,8 +220,7 @@ export function StandsScreen() {
     </ScrollView>
   );
 
-  // Native large-title header: the ScrollView must be the screen's root so the
-  // header collapses with it. Only the legacy custom header needs a wrapper.
+  // The ScrollView must be the screen's root so the large title collapses with it.
   if (glassAvailable) return list;
   return (
     <View style={{ backgroundColor: colors.background, flex: 1 }}>

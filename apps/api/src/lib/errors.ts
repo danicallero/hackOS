@@ -3,11 +3,9 @@ import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { MAINTENANCE_CODE, MAINTENANCE_STATUS } from "@hackos/shared/maintenance";
 
 /**
- * Explicit business-error model ("estados de error explícitos, sin
- * silencios"). Route handlers throw AppError subclasses; the global error
- * handler in app.ts maps them to a stable JSON shape:
- *
- *   { "error": { "code": "conflict", "message": "...", "details": {...} } }
+ * Explicit business errors, never silent failures. The global handler
+ * (lib/error-handler.ts) maps AppError subclasses to `{ error: { code, message,
+ * details } }`.
  */
 export class AppError extends Error {
   constructor(
@@ -45,7 +43,7 @@ export class NotFoundError extends AppError {
   }
 }
 
-/** An upload over the limit that applies to it, which clients show from `maxMb` (H12, H16, H28, H44). */
+/** Clients show the limit from `maxMb` (H12, H16, H28, H44). */
 export class FileTooLargeError extends AppError {
   constructor(maxBytes: number) {
     const maxMb = maxBytes / (1024 * 1024);
@@ -56,7 +54,6 @@ export class FileTooLargeError extends AppError {
   }
 }
 
-/** State conflicts: capacity full (H11), double transition, stale badge… */
 export class ConflictError extends AppError {
   constructor(message: string, details?: Record<string, unknown>) {
     super(409, "conflict", message, details);
@@ -76,33 +73,32 @@ export class EditionClosedError extends AppError {
   }
 }
 
-/** An installed mobile build is older than the minimum for its platform and must be updated (#999). */
+/** #999 */
 export class UpgradeRequiredError extends AppError {
   constructor(details: { minBuild: number; build: number; platform?: string }) {
     super(426, "upgrade_required", "This version of the app is no longer supported", details);
   }
 }
 
-/** A database restore holds the maintenance lock; clients show a waiting screen (#539). */
+/** #539 */
 export class MaintenanceError extends AppError {
   constructor(details: { phase: string; startedAt: string | null; etaAt: string | null }) {
     super(MAINTENANCE_STATUS, MAINTENANCE_CODE, "hackOS is being restored from a backup", details);
   }
 }
 
-/** A dependent provider/credential isn't configured, e.g. Apple/Google wallet signing (H28). */
+/** H28 */
 export class ServiceUnavailableError extends AppError {
   constructor(
     message: string,
     details?: Record<string, unknown>,
-    /** Sent as `Retry-After` when set (#1367). */
     public readonly retryAfterSeconds?: number,
   ) {
     super(503, "service_unavailable", message, details);
   }
 }
 
-/** Rate limits, e.g. H3 verification resend (3/hour, 60s apart). */
+/** H3 */
 export class TooManyRequestsError extends AppError {
   constructor(
     message: string,

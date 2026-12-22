@@ -57,7 +57,7 @@ describe("SMTP transport security", () => {
   });
 });
 
-/** Minimal relay that answers every RCPT TO with `reply`. */
+/** Answers every RCPT TO with `reply`. */
 async function sendThroughRelay(reply: string): Promise<unknown> {
   const server = createServer((socket) => {
     socket.write("220 stub\r\n");

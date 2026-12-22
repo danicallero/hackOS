@@ -26,15 +26,12 @@ type SessionStatus = "loading" | "authenticated" | "unauthenticated";
 interface SessionContextValue {
   me: Me | null;
   status: SessionStatus;
-  /** Last refresh failure, retained so pending-removal can offer retry without redirecting. */
+  /** Lets pending-removal offer a retry without redirecting. */
   error: Error | null;
-  /** Re-fetch /api/me (after profile edits, permission changes, login). */
   refresh: () => Promise<void>;
-  /** True if the user holds `capability` (or the `*` admin wildcard). H8. */
+  /** Includes the `*` admin wildcard (H8). */
   can: (capability: Capability) => boolean;
-  /** True if the user holds ANY of the listed capabilities. */
   canAny: (...capabilities: Capability[]) => boolean;
-  /** Authenticated without the current event-access role entitlement. */
   isPureApplicant: boolean;
 }
 
@@ -50,8 +47,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clear = useCallback(() => {
-    // Ignore an old-cookie response that was already in flight when the
-    // browser session ended. The following login starts from no identity.
+    // A response still in flight with the old cookie must not revive the ended session.
     if (refreshTimer.current) clearTimeout(refreshTimer.current);
     refreshTimer.current = null;
     requestId.current += 1;
@@ -109,16 +105,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
           setError(null);
           return;
         }
-        // A pending-removal session must remain on the authoritative screen
-        // while /api/me has a transient network/5xx failure. Clearing `me`
-        // here would make AuthGuard redirect to login and hide the retry path.
+        // Clearing `me` on a transient failure would make AuthGuard redirect to login
+        // and hide the pending-removal retry path.
         setError(err instanceof Error ? err : new Error("Failed to refresh session"));
         if (meRef.current) {
           setStatus("authenticated");
           return;
         }
-        // Before the first successful profile fetch there is no safe identity
-        // to render, so preserve the existing unauthenticated gate behavior.
+        // Without a first profile there is no identity that is safe to render.
         setMe(null);
         setStatus("unauthenticated");
       }
@@ -145,15 +139,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  // Fetch the current session from the server on mount.
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   useEffect(() => registerSignOutListener(clear), [clear]);
 
-  // Capabilities, roles and navigation follow the viewed edition: a read still
-  // in flight belongs to the previous one and is superseded.
+  // A read still in flight belongs to the previous edition and is superseded.
   useEffect(
     () =>
       subscribeViewedEdition(() => {
@@ -163,10 +155,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [refresh],
   );
 
-  // The authenticated shell already holds the personal stream for queue and
-  // inbox updates. Session changes are addressed to that same user topic,
-  // rather than making every signed-in tab subscribe to the global identity
-  // and sponsors domains. This keeps the normal shell to one SSE connection.
+  // Session changes arrive on the personal topic, which keeps the shell to one SSE connection.
   useEventSource(REALTIME_SCOPES.PERSONAL, {
     events: [
       EVENTS.USER_SESSION_CHANGED,
@@ -178,8 +167,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     enabled: status === "authenticated",
   });
 
-  // Closing, reopening or activating an edition changes read-only state and
-  // capabilities for everyone viewing it (identity domain topic).
+  // Edition lifecycle changes read-only state and capabilities for everyone viewing it.
   useEventSource(domainScope(SSE_TOPICS.IDENTITY), {
     events: [EVENTS.EDITION_CHANGED],
     onEvent: scheduleRefresh,
@@ -215,7 +203,7 @@ export function useMe(): Me | null {
   return useSessionContext().me;
 }
 
-/** Convenience capability check hook (H8). */
+/** H8 */
 export function useCan(capability: Capability): boolean {
   return useSessionContext().can(capability);
 }

@@ -35,7 +35,7 @@ import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { booleanProp, type ComponentDoc, Preview } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 function PasswordDemo() {
@@ -281,7 +281,7 @@ export const TIMEZONE_PICKER_DOC: ComponentDoc = {
       description: "dsPropTimezonePickerValue",
       required: true,
     },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    booleanProp("disabled", "dsPropDisabled"),
   ],
   related: ["select", "datetime-input"],
 };
@@ -327,7 +327,7 @@ export const CHOICE_CARD_DOC: ComponentDoc = {
     },
     { name: "checked", type: "boolean", description: "dsPropChoiceCardChecked" },
     { name: "onSelect", type: "() => void", description: "dsPropChoiceCardSelect", required: true },
-    { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
+    booleanProp("loading", "dsPropLoading"),
   ],
   related: ["select", "segmented-control"],
 };
@@ -378,19 +378,14 @@ export const RADIO_GROUP_DOC: ComponentDoc = {
       default: '"list"',
       description: "dsPropRadioGroupVariant",
     },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    booleanProp("disabled", "dsPropDisabled"),
     {
       name: "layout",
       type: '"stack" | "inline" | "grid"',
       default: '"stack"',
       description: "dsPropRadioGroupLayout",
     },
-    {
-      name: "showLabel",
-      type: "boolean",
-      default: "false",
-      description: "dsPropRadioGroupShowLabel",
-    },
+    booleanProp("showLabel", "dsPropRadioGroupShowLabel"),
   ],
   related: ["choice-card", "segmented-control"],
 };
@@ -430,7 +425,7 @@ export const MARKDOWN_FIELD_DOC: ComponentDoc = {
       required: true,
     },
     { name: "action", type: "ReactNode", description: "dsPropMarkdownFieldAction" },
-    { name: "bare", type: "boolean", default: "false", description: "dsPropMarkdownFieldBare" },
+    booleanProp("bare", "dsPropMarkdownFieldBare"),
   ],
   related: ["textarea", "markdown", "writing-language-menu"],
 };

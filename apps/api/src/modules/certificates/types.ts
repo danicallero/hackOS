@@ -27,11 +27,9 @@ export const typeInputSchema = z
     allowGuests: z.boolean(),
     identityPolicy: z.enum(["none", "optional", "required"]),
     requiresActivity: z.boolean(),
-    /** Self-service and bulk issue wait until the event has ended. */
     requiresEventEnd: z.boolean(),
     demoRequirement: z.enum(["none", "any", "mandatory", "challenge"]),
     demoChallengeId: z.number().int().positive().nullable(),
-    /** Holders of these roles skip every requirement of this type. */
     exemptRoleIds: z.array(z.number().int().positive()).max(200).nullable(),
   })
   .strict()
@@ -108,7 +106,7 @@ export async function readCertificateType(
   if (!rows[0]) throw new NotFoundError("Certificate type not found");
   return rowType(rows[0]);
 }
-/** The person's live role ids, read once so several types can be checked without a query each. */
+/** Read once so several types can be checked without a query each. */
 export async function activeRoleIds(
   userId: number,
   db: pg.Pool | pg.PoolClient = pool,
@@ -137,7 +135,6 @@ export async function recipientMatchesType(
   );
   return Boolean(rowCount);
 }
-/** Holders of an exempt role skip this type's attendance, event-end and presentation requirements. */
 export async function isExemptRecipient(
   type: CertificateType,
   userId: number,

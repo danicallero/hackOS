@@ -8,11 +8,7 @@ import { cn } from "@/lib/utils";
 import { CountUp } from "./count-up";
 import { MarqueeText } from "./marquee-text";
 
-/**
- * Brand blocks shared by the venue screens (H41, H42): flat edition colors with
- * a heavy outline, Arvo for figures and headings. The colors are fixed brand
- * values, not theme tokens: a wall reads as the event in light and dark alike.
- */
+/** H41, H42: fixed brand colors, not theme tokens, so a wall looks the same in light and dark. */
 export type TvTone = "ink" | "yellow" | "red" | "blue" | "cream";
 
 export const TV_TONE: Record<TvTone, string> = {
@@ -23,15 +19,11 @@ export const TV_TONE: Record<TvTone, string> = {
   cream: "bg-(--brand-cream) text-(--brand-ink)",
 };
 
-/** Heavy outline every block shares, so adjacent blocks read as one mosaic. */
 export const TV_OUTLINE = "border-[0.14em] border-(--brand-ink)";
 
 const PULSE_REFRESH_MS = 15_000;
 
-/**
- * The public activity pulse. Keeps the last good snapshot when a poll fails:
- * an unattended wall never blanks because of one dropped request.
- */
+/** Keeps the last good snapshot so an unattended wall never blanks on one failed poll. */
 export function useTvPulse(invalidation = 0): TvPulse | null {
   const [pulse, setPulse] = useState<TvPulse | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a bumped counter is the refetch trigger.
@@ -52,7 +44,6 @@ export function useTvPulse(invalidation = 0): TvPulse | null {
   return pulse;
 }
 
-/** Heading in the display face, the label every block opens with. */
 export function TvLabel({
   children,
   className,
@@ -69,10 +60,7 @@ export function TvLabel({
   );
 }
 
-/**
- * A flat colour block. It draws no outline of its own: a boundary between two
- * neighbours is drawn once, by the parent's divider, never twice.
- */
+/** No outline of its own: the parent's divider draws each boundary once. */
 export function TvBlock({
   tone = "cream",
   className,
@@ -81,7 +69,6 @@ export function TvBlock({
 }: {
   tone?: TvTone;
   className?: string;
-  /** Position in the entrance sequence of a view; blocks without one just arrive with the view. */
   stagger?: number;
   children: React.ReactNode;
 }) {
@@ -96,11 +83,9 @@ export function TvBlock({
   );
 }
 
-/** The single divider weight every screen uses. */
 export const TV_RULE = "border-(--brand-ink)";
 
-/** Thousands grouped for a wall: 12400 → 12.4k, so the figure stays one glance wide. */
-/** A Phosphor mark standing in for a word, with the word kept for screen readers. */
+/** The label is kept for screen readers. */
 export function TvMarkIcon({ icon: Icon, label }: { icon: PhosphorIcon; label: string }) {
   return (
     <>
@@ -117,10 +102,6 @@ export function compactNumber(value: number): string {
 
 type PulseKey = "commits" | "pullRequests" | "merged" | "projects";
 
-/**
- * Decorative line of one real per-slot series, in the tile's own text colour so
- * it reads on every tone while staying behind the figure.
- */
 export function MiniLine({
   series,
   className,
@@ -134,7 +115,7 @@ export function MiniLine({
   const max = Math.max(1, ...series);
   const step = 100 / Math.max(1, series.length - 1);
   const coords = series.map((value, index) => [index * step, 46 - (value / max) * 42] as const);
-  // Horizontal-tangent cubic segments: a rounded line that never overshoots the data.
+  // Horizontal tangents never overshoot the data.
   const line = coords
     .map(([x, y], index) => {
       const previous = coords[index - 1];
@@ -205,10 +186,7 @@ export function KpiTile({
 export const seriesOf = (buckets: TvPulse["buckets"], key: PulseKey) =>
   buckets.map((bucket) => bucket[key]);
 
-/**
- * Cumulative area over time with the current bucket marked. `now` is the
- * fraction of the window already gone, so the line stops where the event is.
- */
+/** `now` is the fraction of the window gone, so the line stops where the event is. */
 export function PulseChart({
   buckets,
   className,
@@ -268,9 +246,8 @@ export interface GithubRow {
   merged: number;
 }
 export interface GithubProject extends GithubRow {
-  /** Commits per hour for the last 12 hours, oldest first. */
+  /** Oldest first. */
   series: number[];
-  /** Commits in the last hour minus the hour before. */
   delta: number;
 }
 export interface GithubChallenge {
@@ -288,7 +265,7 @@ export interface GithubActivity {
   people: GithubRow[];
 }
 
-/** The public commit and PR ranking; keeps the last good one when a poll fails. */
+/** Keeps the last good ranking when a poll fails. */
 export function useTvGithub(invalidation = 0): GithubActivity | null {
   const [data, setData] = useState<GithubActivity | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a bumped counter is the refetch trigger.
@@ -309,7 +286,6 @@ export function useTvGithub(invalidation = 0): GithubActivity | null {
   return data;
 }
 
-/** Projects ranked by commits: rank, name, a bar against the leader, the count. */
 export function ProjectRanking({ rows, limit }: { rows: GithubRow[]; limit: number }) {
   const shown = rows.slice(0, limit);
   const max = Math.max(1, ...shown.map((row) => row.commits));
@@ -348,7 +324,6 @@ const axisFormat = (language: string, timezone?: string) =>
     timeZone: timezone,
   });
 
-/** Activity per time slot: the bars, the two ends of the time axis and what a bar counts. */
 export function PulseBlock({
   buckets,
   title,

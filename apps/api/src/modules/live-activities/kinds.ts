@@ -15,16 +15,11 @@ import { pool, type Queryable } from "../../db/pool.js";
 import { scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
 import { readLeadMinutes, readLiveActivityTimings } from "./settings.js";
 
-/**
- * Loaders and builders for the attendee, deadline and accreditation Live
- * Activities (#966). Each loader reads its data set once for every
- * candidate user (no per-device queries); the builders are pure, so the read
- * endpoint and the worker render identical props.
- */
+/** #966: builders are pure so the read endpoint and the worker render identical props. */
 
 const iso = (date: Date | null): string | null => (date ? date.toISOString() : null);
 
-// ── Attendee activity (H59) ───────────────────────────────────────────────
+// H59
 
 export interface LiveAttendeeItem {
   id: number;
@@ -37,12 +32,7 @@ export interface LiveAttendeeItem {
   endsAt: Date;
 }
 
-/**
- * Opted-in schedule items (`live_activity_audience`) that are live for their
- * audience — shown and published, the same visibility rule as the
- * audience-aware schedule feed (`listScheduleForAudiences`) — and start
- * within the configured lead time (`readLeadMinutes`) or are still running.
- */
+/** H59: same visibility rule as `listScheduleForAudiences`. */
 export async function loadLiveAttendeeItems(
   db: Queryable = pool,
   leadMinutes?: number,
@@ -102,13 +92,12 @@ export function buildAttendeeActivityLiveProps(
     endsAt: item.endsAt.toISOString(),
     url: scheduleDeepLink(item.id),
     labels: attendeeActivityLiveLabels(language),
-    // #966: precision flags trigger one re-render at each native timer format boundary.
     ...countdownFlags(now < item.startsAt ? item.startsAt : item.endsAt, now),
     updatedAt: now.toISOString(),
   };
 }
 
-// ── Submission deadline (H19, H20) ─────────────────────────────────────────
+// H19, H20
 
 export interface DeadlineWindow {
   startsAt: Date | null;
@@ -116,13 +105,8 @@ export interface DeadlineWindow {
 }
 
 /**
- * Submissions close at `event_config.project_submissions_close_at`, which
- * inherits `hacking_ends_at` when blank (H19, H60) — the same instant the
- * project phase policy enforces. Decision (H19): the activity runs for the
- * whole hacking period, from `hacking_starts_at` until the deadline passes;
- * only without a start does it fall back to the configured deadline lead
- * (`deadlineLead`, default `LIVE_ACTIVITY_DEADLINE_LEAD_MINUTES`) before the
- * deadline.
+ * H19, H60: same close instant as the project phase policy. The activity runs for the whole
+ * hacking period; the configured lead applies only without a start.
  */
 export async function readDeadlineWindow(
   db: Queryable = pool,
@@ -150,12 +134,7 @@ export interface SubmissionFact {
   projectName: string | null;
 }
 
-/**
- * Each user's hackOS project status: every project of the current edition they
- * are an active member of (`submissions`, H54 fixture boundary included), submitted only when all
- * of them are. No project in hackOS → `null` (e.g. a participant who has not
- * started a project): unknown, never "not submitted".
- */
+/** H54: null when the user has no project: unknown, never "not submitted". */
 export async function loadSubmissionFacts(
   userIds: number[],
   db: Queryable = pool,
@@ -221,17 +200,13 @@ export function buildDeadlineLiveProps(
   };
 }
 
-// ── Accreditation desk (H22, H24, H27) ─────────────────────────────────────
+// H22, H24, H27
 
 const ACCREDITATION_RECENT_MINUTES = 10;
 
 /**
- * Decision: event_config has no check-in window, so the desk's window is
- * derived. It opens `accreditationLead` minutes (default
- * `LIVE_ACTIVITY_ACCREDITATION_LEAD_MINUTES`) before the event starts
- * (`event_starts_at`, else `hacking_starts_at`) and closes `accreditationTail`
- * minutes (default `LIVE_ACTIVITY_ACCREDITATION_TAIL_MINUTES`) after hacking
- * starts (else the event start): the arrival rush. Late arrivals are still scanned in the app.
+ * H22: event_config has no check-in window, so it is derived around the arrival rush; late
+ * arrivals are still scanned in the app.
  */
 export async function readAccreditationWindow(
   db: Queryable = pool,
@@ -259,14 +234,7 @@ export interface AccreditationCounts {
   recentArrivals: number;
 }
 
-/**
- * The scanner home tile's totals (`scannerRoleStats` in logistics/stats.ts):
- * eligible = active accounts with event access, accredited = active accounts
- * with a badge of the current edition; plus badges assigned in the last 10 minutes. Keyed by the
- * operator's H54 side, over the same people the scanner roster (the people
- * finder) shows that side (`scannerSubjectScope`). Also the staff activity
- * denominator (`accredited`, H24/H25).
- */
+/** H24/H25, H54: same totals and population as the scanner home tile and people finder. */
 export async function loadAccreditationCounts(
   db: Queryable = pool,
 ): Promise<Map<boolean, AccreditationCounts>> {

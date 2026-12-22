@@ -1,7 +1,5 @@
 "use client";
 
-// Response-validation rule editor (H11).
-
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,8 +15,7 @@ import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { Language } from "@/lib/types";
 
-/** Response-validation rule editor (H11) — length/pattern for text, min/max
- *  for number, selection count for multiselect, plus a custom error message. */
+/** H11 */
 type TextValidationCategory = "text" | "length" | "regex";
 type SelectCountCondition = "at_least" | "at_most" | "exactly";
 

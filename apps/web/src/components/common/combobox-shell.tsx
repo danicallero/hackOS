@@ -39,7 +39,6 @@ export interface ComboboxTriggerProps {
 
 const OverlayContext = createContext(false);
 
-/** Option row with the shared selected check; `selected` drives the check's visibility. */
 export function ComboboxItem({
   selected,
   children,
@@ -50,9 +49,8 @@ export function ComboboxItem({
   return (
     <CommandItem
       {...props}
-      // Inside a modal, a pointer selection must not move focus out of the
-      // combobox: Safari reads that as an outside interaction and dismisses the
-      // list before cmdk emits the selection. Keyboard selection is unaffected.
+      // Inside a modal, a pointer selection must not move focus out of the combobox: Safari reads
+      // that as an outside interaction and dismisses the list before cmdk emits the selection.
       onPointerDown={(event) => {
         onPointerDown?.(event);
         if (inOverlay) event.preventDefault();
@@ -70,25 +68,22 @@ export function ComboboxItem({
 export interface ComboboxShellProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Called when the list closes or the trigger loses focus while closed. */
+  /** Also fires when the trigger loses focus while closed. */
   onBlur?: () => void;
-  /** Selected option's text, or null to show `placeholder`. */
   label: React.ReactNode | null;
   placeholder: string;
-  /** Shown before the caret, e.g. a zone's UTC offset. */
   adornment?: React.ReactNode;
   query?: string;
   onQueryChange?: (query: string) => void;
   searchPlaceholder: string;
-  /** Let cmdk filter the rendered items; off when the caller already filters or searches a server. */
+  /** Off when the caller already filters or searches a server. */
   clientFilter?: boolean;
   loading?: boolean;
   loadingText?: string;
   error?: React.ReactNode;
   onRetry?: () => void;
-  /** Shown when there are no items and nothing is loading or failed. */
   empty?: React.ReactNode;
-  /** A custom trigger (e.g. chips inside the field); it must spread the props it receives. */
+  /** A custom trigger must spread the props it receives. */
   renderTrigger?: (props: ComboboxTriggerProps) => React.ReactNode;
   className?: string;
   id?: string;
@@ -98,15 +93,11 @@ export interface ComboboxShellProps {
   "aria-describedby"?: string;
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
   "aria-required"?: React.AriaAttributes["aria-required"];
-  /** The options: `CommandGroup`s of `ComboboxItem`s. */
+  /** `CommandGroup`s of `ComboboxItem`s. */
   children: React.ReactNode;
 }
 
-/**
- * The popover, trigger, search box and loading/error/empty rows shared by
- * every picker. Pickers are thin data adapters over it (docs/design-web.md §
- * Lists that open).
- */
+/** docs/design-web.md § Lists that open */
 export function ComboboxShell({
   open,
   onOpenChange,

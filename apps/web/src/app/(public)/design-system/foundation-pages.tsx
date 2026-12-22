@@ -16,118 +16,67 @@ interface ColorRow {
   bg: string;
 }
 
+function swatches(classes: string, tokens: Record<string, string> = {}): ColorRow[] {
+  return classes
+    .split(" ")
+    .map((bg) => ({ bg, token: tokens[bg] ?? `--${bg.replace(/^bg-(\(--)?|\)$/g, "")}` }));
+}
+
 export const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: readonly ColorRow[] }[] =
   [
     {
       id: "surfaces",
       title: "designSystemColorSurfaces",
-      rows: [
-        { token: "--surface-canvas", bg: "bg-surface-canvas" },
-        { token: "--surface-1", bg: "bg-surface-1" },
-        { token: "--surface-2", bg: "bg-surface-2" },
-        { token: "--surface-overlay", bg: "bg-surface-overlay" },
-        { token: "--surface-inset", bg: "bg-surface-inset" },
-        { token: "--background", bg: "bg-background" },
-        { token: "--foreground", bg: "bg-foreground" },
-        { token: "--card", bg: "bg-card" },
-        { token: "--popover", bg: "bg-popover" },
-        { token: "--muted", bg: "bg-muted" },
-        { token: "--secondary", bg: "bg-secondary" },
-        { token: "--accent", bg: "bg-accent" },
-        { token: "--hackos-shell", bg: "bg-shell" },
-        { token: "--sidebar", bg: "bg-sidebar" },
-        { token: "--card-foreground", bg: "bg-card-foreground" },
-        { token: "--popover-foreground", bg: "bg-popover-foreground" },
-        { token: "--secondary-foreground", bg: "bg-secondary-foreground" },
-        { token: "--muted-foreground", bg: "bg-muted-foreground" },
-        { token: "--accent-foreground", bg: "bg-accent-foreground" },
-        { token: "--field-foreground", bg: "bg-(--field-foreground)" },
-        { token: "--hero-default", bg: "bg-(--hero-default)" },
-      ],
+      rows: swatches(
+        "bg-surface-canvas bg-surface-1 bg-surface-2 bg-surface-overlay bg-surface-inset bg-background bg-foreground bg-card bg-popover bg-muted bg-secondary bg-accent bg-shell bg-sidebar bg-card-foreground bg-popover-foreground bg-secondary-foreground bg-muted-foreground bg-accent-foreground bg-(--field-foreground) bg-(--hero-default)",
+        { "bg-shell": "--hackos-shell" },
+      ),
     },
     {
       id: "actions",
       title: "designSystemColorActions",
-      rows: [
-        { token: "--primary", bg: "bg-primary" },
-        { token: "--primary-foreground", bg: "bg-primary-foreground" },
-        { token: "--destructive", bg: "bg-destructive" },
-        { token: "--destructive-foreground", bg: "bg-destructive-foreground" },
-        { token: "--border", bg: "bg-border" },
-        { token: "--input", bg: "bg-input" },
-        { token: "--ring", bg: "bg-ring" },
-      ],
+      rows: swatches(
+        "bg-primary bg-primary-foreground bg-destructive bg-destructive-foreground bg-border bg-input bg-ring",
+      ),
     },
     {
       id: "status",
       title: "designSystemColorStatus",
-      rows: [
-        { token: "--success", bg: "bg-success" },
-        { token: "--warning", bg: "bg-warning" },
-        { token: "--info", bg: "bg-info" },
-        { token: "--success-foreground", bg: "bg-success-foreground" },
-        { token: "--warning-foreground", bg: "bg-warning-foreground" },
-        { token: "--destructive", bg: "bg-destructive" },
-      ],
+      rows: swatches(
+        "bg-success bg-warning bg-info bg-success-foreground bg-warning-foreground bg-destructive",
+      ),
     },
     {
       id: "charts",
       title: "designSystemColorCharts",
-      rows: [
-        { token: "--chart-1", bg: "bg-chart-1" },
-        { token: "--chart-2", bg: "bg-chart-2" },
-        { token: "--chart-3", bg: "bg-chart-3" },
-        { token: "--chart-4", bg: "bg-chart-4" },
-        { token: "--chart-5", bg: "bg-chart-5" },
-      ],
+      rows: swatches("bg-chart-1 bg-chart-2 bg-chart-3 bg-chart-4 bg-chart-5"),
     },
     {
       id: "schedule",
       title: "designSystemColorSchedule",
-      rows: [
-        { token: "--schedule-activity", bg: "bg-schedule-activity" },
-        { token: "--schedule-meal", bg: "bg-schedule-meal" },
-        { token: "--schedule-games", bg: "bg-schedule-games" },
-        { token: "--schedule-workshop", bg: "bg-schedule-workshop" },
-        { token: "--schedule-talk", bg: "bg-schedule-talk" },
-        { token: "--schedule-ceremony", bg: "bg-schedule-ceremony" },
-        { token: "--schedule-deadline", bg: "bg-schedule-deadline" },
-        { token: "--schedule-other", bg: "bg-schedule-other" },
-      ],
+      rows: swatches(
+        "bg-schedule-activity bg-schedule-meal bg-schedule-games bg-schedule-workshop bg-schedule-talk bg-schedule-ceremony bg-schedule-deadline bg-schedule-other",
+      ),
     },
     {
       id: "sidebar",
       title: "designSystemColorSidebar",
-      rows: [
-        { token: "--sidebar-foreground", bg: "bg-sidebar-foreground" },
-        { token: "--sidebar-primary", bg: "bg-sidebar-primary" },
-        { token: "--sidebar-primary-foreground", bg: "bg-sidebar-primary-foreground" },
-        { token: "--sidebar-accent", bg: "bg-sidebar-accent" },
-        { token: "--sidebar-accent-foreground", bg: "bg-sidebar-accent-foreground" },
-        { token: "--sidebar-border", bg: "bg-sidebar-border" },
-        { token: "--sidebar-ring", bg: "bg-sidebar-ring" },
-      ],
+      rows: swatches(
+        "bg-sidebar-foreground bg-sidebar-primary bg-sidebar-primary-foreground bg-sidebar-accent bg-sidebar-accent-foreground bg-sidebar-border bg-sidebar-ring",
+      ),
     },
     {
       id: "print",
       title: "designSystemColorPrint",
-      rows: [
-        { token: "--print", bg: "bg-print" },
-        { token: "--print-dark", bg: "bg-print-dark" },
-        { token: "--print-ink", bg: "bg-print-ink" },
-      ],
+      rows: swatches("bg-print bg-print-dark bg-print-ink"),
     },
     {
       id: "scrim",
       title: "designSystemColorScrim",
-      rows: [
-        { token: "--scrim", bg: "bg-scrim" },
-        { token: "--on-scrim", bg: "bg-scrim text-on-scrim" },
-      ],
+      rows: [...swatches("bg-scrim"), { token: "--on-scrim", bg: "bg-scrim text-on-scrim" }],
     },
   ];
 
-/** Section ids and headings of each foundation page, for the "On this page" list. */
 export const FOUNDATION_SECTIONS: Record<string, readonly { id: string; title: MessageKey }[]> = {
   colour: COLOR_GROUPS.map(({ id, title }) => ({ id, title })),
   spacing: [
@@ -193,7 +142,6 @@ export function ColourPage() {
 interface SizeRow {
   token: string;
   utility: string;
-  /** The property the sample is sized with. */
   axis: "width" | "height";
 }
 

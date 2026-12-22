@@ -1,8 +1,6 @@
 "use client";
 
-// Public spot-decline landing page (H15). The acceptance email links here with
-// #token=… so a link scanner's GET cannot release a place. The visitor must
-// press the button; the bearer token is sent in the POST body.
+// H15: a link scanner's GET must not release a place, so declining needs a button press.
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";

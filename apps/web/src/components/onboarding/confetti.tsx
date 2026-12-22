@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 const COLORS = ["var(--primary)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)"];
 const PIECES = 36;
 
-/** True when the person asked the system to reduce motion. */
 export function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(true);
   useEffect(() => {
@@ -18,10 +17,7 @@ export function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
-/**
- * One short burst on the completion step. It is decorative (aria-hidden,
- * pointer-events none) and renders nothing at all under reduced motion.
- */
+/** Decorative, and absent under reduced motion. */
 export function Confetti() {
   const reduced = usePrefersReducedMotion();
   if (reduced) return null;

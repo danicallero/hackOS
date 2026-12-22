@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { SAVE_SHORTCUT_ATTR } from "@/lib/shortcuts";
 
-/** The canvas's horizontal extent, so the bar spans it and never the sidebar. */
+/** The bar spans the canvas and never the sidebar. */
 function useMainBounds(active: boolean) {
   const [bounds, setBounds] = useState<{ left: number; width: number } | null>(null);
   useEffect(() => {
@@ -36,9 +36,8 @@ function useMainBounds(active: boolean) {
 }
 
 /**
- * The one save of a settings page (docs/ui-standard.md §1 T4): pinned to the
- * bottom of the canvas and shown only while there are unsaved changes, so it
- * never covers the rows it saves. Render it inside the `<form>` it submits.
+ * docs/ui-standard.md §1 T4: shown only with unsaved changes, so it never covers the rows it saves.
+ * Render inside the `<form>` it submits.
  */
 export function ContextualSaveBar({
   dirty,
@@ -48,7 +47,6 @@ export function ContextualSaveBar({
 }: {
   dirty: boolean;
   pending: boolean;
-  /** An invalid draft keeps the bar but cannot be saved. */
   disabled?: boolean;
   onDiscard: () => void;
 }) {
@@ -67,7 +65,7 @@ export function ContextualSaveBar({
         style={bounds ? { left: bounds.left, width: bounds.width, right: "auto" } : undefined}
       >
         <div className="flex min-h-14 items-center justify-end gap-3 px-4 sm:px-6">
-          {/* A phone has room for the two buttons only; the state stays announced. */}
+          {/* A phone has room for the buttons only; the state stays announced. */}
           <p role="status" className="min-w-0 flex-1 type-label max-sm:sr-only">
             {pending ? t("saveStateSaving") : t("unsavedChanges")}
           </p>

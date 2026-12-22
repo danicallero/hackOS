@@ -7,20 +7,10 @@ import { lockRoleGraph } from "../identity/role-authority.js";
 import type { Purpose } from "./wallet-passes.js";
 
 /**
- * Scoped wallet-pass credentials (H15 + H28, issue #369).
- *
- * The acceptance email's confirmation token is an identity assertion, not a
- * session: clicking "Accept my spot" must let that person put their ticket in
- * Apple/Google Wallet without ever signing in, and without the link granting
- * any other access. Confirming therefore mints one of these — a random,
- * short-lived token whose entire authority is "build the <purpose> pass of
- * user X". It grants no capabilities, reads nothing else, and dies on its own.
- *
- * Deliberately multi-use inside its window: adding the pass to both Apple and
- * Google Wallet, or retrying after a failed download, are the normal case.
+ * H15, H28, #369: the confirmation email is not a session, so this token grants only "build the
+ * <purpose> pass of user X". Multi-use on purpose: both wallets and retries.
  */
 
-/** How long a scoped wallet token stays usable after it is minted. */
 export const WALLET_ACCESS_TTL_MINUTES = 60;
 
 export interface WalletAccessGrant {
@@ -28,19 +18,15 @@ export interface WalletAccessGrant {
   expiresAt: Date;
 }
 
-/**
- * Mints a scoped token for (user, purpose). Runs on the caller's client so it
- * commits atomically with the domain write that justified it (the confirm).
- */
+/** Uses the caller's client so it commits with the confirm that justified it. */
 export async function issueWalletAccessToken(
   client: pg.PoolClient,
   userId: number,
   purpose: Purpose,
 ): Promise<WalletAccessGrant> {
   await lockRoleGraph(client);
-  // H54: the scoped token is still a credential. Serialize its issuance with
-  // account removal so a pending account cannot mint a last-minute Wallet
-  // link after its sessions and existing tokens were revoked.
+  // H54: serialize with account removal so a pending account cannot mint a Wallet link after
+  // revocation.
   const active = await client.query(
     `SELECT 1 FROM users
       WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -58,15 +44,11 @@ export async function issueWalletAccessToken(
      RETURNING expires_at`,
     [token, userId, purpose, WALLET_ACCESS_TTL_MINUTES],
   );
-  // H53: this short-lived view credential is part of the confirmation that
-  // minted it, which is already audited; it gets no row of its own.
+  // H53: audited as part of the confirmation that minted it.
   return { token, expiresAt: rows[0].expires_at as Date };
 }
 
-/**
- * Resolves a scoped token to its user, or throws. The purpose must match what
- * the token was minted for: a ticket token can never fetch a badge pass.
- */
+/** A ticket token can never fetch a badge pass. */
 export async function resolveWalletAccessToken(
   token: string,
   purpose: Purpose,
@@ -85,7 +67,6 @@ export async function resolveWalletAccessToken(
   return { userId: rows[0].user_id as number };
 }
 
-/** Housekeeping for expired rows; safe to call from anywhere. */
 export async function purgeExpiredWalletAccessTokens(): Promise<number> {
   const { rowCount } = await pool.query(
     `DELETE FROM wallet_access_tokens WHERE expires_at < now() - interval '1 day'`,

@@ -5,7 +5,7 @@ import type { App } from "../../src/app.js";
 import { asUser, buildTestApp, createUserWithCapabilities, truncateAll } from "../helpers.js";
 import { allowLiveActivities, participantInQueue, resetJudgingWindow } from "./fixtures.js";
 
-/** #966: domain changes run the Live Activity worker early, debounced. */
+/** #966 */
 
 let app: App;
 

@@ -6,10 +6,7 @@ import { textForDisplay } from "@/lib/challenges";
 import { deadlineText, type PendingItem } from "@/lib/company-pending";
 import { useLocale } from "@/lib/i18n";
 
-/**
- * H73: one section per thing the company prepares, each row saying what is
- * left or how it stands and linking to where to do it.
- */
+/** H73 */
 export function PendingSections({ items }: { items: PendingItem[] }) {
   const { t, language } = useLocale();
   const rows = items.filter((item) => !item.done);

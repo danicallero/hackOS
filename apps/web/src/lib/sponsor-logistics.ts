@@ -13,7 +13,7 @@ export interface SponsorLogisticsView {
   tab: SponsorLogisticsTab;
   title: MessageKey;
   icon: PhosphorIcon;
-  /** Any of these opens the view with every company's data (H8, H55). */
+  /** H8, H55 */
   staff: Capability[];
 }
 
@@ -55,11 +55,7 @@ export function sponsorLogisticsHref(tab: SponsorLogisticsTab, companyId?: strin
   return `/sponsor-logistics?tab=${tab}${company}`;
 }
 
-/**
- * The views a person can open and whose data each shows: every company's for
- * staff, their own company's for a member. Decided per view, so a member who
- * is also staff for one thing keeps their company's side of the rest (H55).
- */
+/** Decided per view, so a member who is also staff for one thing keeps their company's side of the rest (H55). */
 export function sponsorLogisticsViews(ctx: {
   canAny: (...capabilities: Capability[]) => boolean;
   isSponsorRep: boolean;

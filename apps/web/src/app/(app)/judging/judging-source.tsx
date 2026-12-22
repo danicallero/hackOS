@@ -1,9 +1,7 @@
 "use client";
 
-// Where the judging workspace reads and writes (H29-H39). The real API by
-// default; the judging demo provides an in-memory one (docs/judging-demo.md).
-// Components under this route call the source, never `@/lib/queue` directly,
-// so a simulation cannot reach the network by accident.
+// H29-H39: components here never call `@/lib/queue` directly, so the demo cannot
+// reach the network (docs/judging-demo.md).
 
 import { REALTIME_SCOPES, reviewScope } from "@hackos/shared/events";
 import { createContext, useContext } from "react";
@@ -36,7 +34,6 @@ type QueueApi = Pick<
   | "releaseReviewFieldLease"
 >;
 
-/** What the project card shows of a `RepoChallenge`. */
 export type ProjectQueue = Pick<
   queue.RepoChallenge,
   "id" | "title" | "queue_group_id" | "status" | "room_id" | "room_name"
@@ -55,11 +52,10 @@ export interface JudgingApi extends QueueApi {
 }
 
 export interface JudgingSource {
-  /** True for the practice workspace: no exports, no companion window, no stored preferences. */
   demo: boolean;
-  /** First part of every cached read's key, so a simulation never shares data with the API. */
+  /** Keeps the simulation's cache apart from the API's. */
   cacheScope: string;
-  /** Realtime scope of the queue; empty when nothing is streamed. */
+  /** Empty when nothing is streamed. */
   queueScope: string;
   reviewScope: (entryId: number) => string;
   api: JudgingApi;
@@ -67,11 +63,11 @@ export interface JudgingSource {
     repoId: number,
   ) => { commits: number; pullRequests: number; merged: number } | null;
   projectHref: (repoId: number) => string;
-  /** Local changes to re-read, in place of the realtime stream. */
+  /** Stands in for the realtime stream. */
   subscribe?: (onChange: () => void) => () => void;
 }
 
-/** Members are looked up per call: nothing is bound before it is used. */
+/** Wrappers look members up per call, so nothing is bound before use. */
 export const liveJudgingSource: JudgingSource = {
   demo: false,
   cacheScope: "judging",

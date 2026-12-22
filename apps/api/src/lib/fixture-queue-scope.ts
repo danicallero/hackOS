@@ -61,7 +61,6 @@ WITH room_markers AS (
     WHERE r.is_test_account = c.is_test_account
 )`;
 
-/** Resolve a room's marker from its complete pool/serving graph. */
 export async function inspectFixtureRoomScope(
   db: Queryable,
   roomId: number,
@@ -150,7 +149,6 @@ export async function inspectFixtureRoomScopesOfQueueGroup(
   return rows;
 }
 
-/** Return only rooms in the authenticated operator's fixture boundary. */
 export async function fixtureRoomIds(
   db: Queryable,
   actorId: number,
@@ -193,7 +191,6 @@ WITH enterprise_markers AS (
     JOIN challenges c ON c.author = s.id
 )`;
 
-/** Resolve an enterprise marker without applying actor access policy. */
 export async function inspectFixtureEnterpriseScope(
   db: Queryable,
   enterpriseId: number,

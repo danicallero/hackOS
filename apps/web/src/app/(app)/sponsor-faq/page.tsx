@@ -1,6 +1,6 @@
 "use client";
 
-// H58: where the organisation writes the FAQ that each company reads on its overview.
+// H58
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
@@ -8,7 +8,7 @@ import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
 import { IconButton } from "@/components/common/icon-button";
@@ -141,6 +141,19 @@ function FaqItemBuilder({
   saving: boolean;
 }) {
   const { t } = useLocale();
+  // Each row's writing language is component state, so its key must move with the row.
+  const nextKey = useRef(items.length);
+  const [keys, setKeys] = useState(() => items.map((_, index) => index));
+
+  function swap(a: number, b: number) {
+    const move = <T,>(list: T[]) => {
+      const next = [...list];
+      [next[a], next[b]] = [next[b], next[a]];
+      return next;
+    };
+    setKeys(move);
+    onChange(move(items));
+  }
 
   function update(index: number, patch: Partial<FaqItem>) {
     onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
@@ -149,8 +162,7 @@ function FaqItemBuilder({
   return (
     <div className="divide-y">
       {items.map((item, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id, edited/reordered in place.
-        <div key={index} className="space-y-3 py-6 first:pt-0">
+        <div key={keys[index]} className="space-y-3 py-6 first:pt-0">
           <div className="flex items-center justify-between gap-2">
             <Select
               value={item.kind}
@@ -170,11 +182,7 @@ function FaqItemBuilder({
                 variant="ghost"
                 label={t("moveUp")}
                 disabled={index === 0}
-                onClick={() => {
-                  const next = [...items];
-                  [next[index - 1], next[index]] = [next[index], next[index - 1]];
-                  onChange(next);
-                }}
+                onClick={() => swap(index, index - 1)}
               >
                 <ArrowUpIcon aria-hidden="true" className="size-4" />
               </IconButton>
@@ -183,11 +191,7 @@ function FaqItemBuilder({
                 variant="ghost"
                 label={t("moveDown")}
                 disabled={index === items.length - 1}
-                onClick={() => {
-                  const next = [...items];
-                  [next[index + 1], next[index]] = [next[index], next[index + 1]];
-                  onChange(next);
-                }}
+                onClick={() => swap(index, index + 1)}
               >
                 <ArrowDownIcon aria-hidden="true" className="size-4" />
               </IconButton>
@@ -195,7 +199,10 @@ function FaqItemBuilder({
                 type="button"
                 variant="ghost"
                 label={t("remove")}
-                onClick={() => onChange(items.filter((_, i) => i !== index))}
+                onClick={() => {
+                  setKeys(keys.filter((_, i) => i !== index));
+                  onChange(items.filter((_, i) => i !== index));
+                }}
               >
                 <XIcon aria-hidden="true" className="size-4" />
               </IconButton>
@@ -215,7 +222,14 @@ function FaqItemBuilder({
         </div>
       ))}
       <div className="flex items-center justify-between gap-2 pt-6">
-        <Button type="button" variant="outline" onClick={() => onChange([...items, emptyItem()])}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setKeys([...keys, nextKey.current++]);
+            onChange([...items, emptyItem()]);
+          }}
+        >
           <PlusIcon aria-hidden="true" className="size-4" />
           {t("addFaqItem")}
         </Button>

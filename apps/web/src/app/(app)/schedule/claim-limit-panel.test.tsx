@@ -3,7 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClaimLimitPanel } from "./claim-limit-panel";
 
-// H68: the edition limit and each company's own cap are saved together from one panel.
+// H68
 
 const slots = vi.hoisted(() => ({
   claimLimit: vi.fn(),

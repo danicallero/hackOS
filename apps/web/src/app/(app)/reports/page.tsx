@@ -1,6 +1,6 @@
 "use client";
 
-// H18 report inbox: attendee reports of projects and public profiles, closed by organizers.
+// H18
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";

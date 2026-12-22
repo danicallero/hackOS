@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Controls for the data immediately below; never a second page header/card. */
+/** Never a second page header or card. */
 export function PageToolbar({
   label,
   className,

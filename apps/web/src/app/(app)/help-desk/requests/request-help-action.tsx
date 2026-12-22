@@ -9,7 +9,7 @@ import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import { RequestEditor } from "./request-editor";
 
-/** H64: the help desk's primary header action, on every help desk page. */
+/** H64 */
 export function RequestHelpAction({ compact = false }: { compact?: boolean }) {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.HELPDESK_REQUEST);

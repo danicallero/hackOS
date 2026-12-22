@@ -17,7 +17,6 @@ const twMerge = extendTailwindMerge({
   },
 });
 
-/** Merge Tailwind class lists, letting later classes win conflicts. */
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }

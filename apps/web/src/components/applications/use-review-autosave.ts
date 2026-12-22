@@ -23,13 +23,9 @@ function putMyReview(draft: Pick<Draft, "responseId" | "score" | "notes" | "edit
 }
 
 /**
- * The reviewer's own score/notes for one response, autosaved after a pause.
- *
- * Only a local edit marks the draft dirty, so reseeding on navigation or
- * applying an update broadcast by the other review window never re-PUTs an
- * unchanged score — that is what keeps the modal and the popup from racing to
- * save the same row. A dirty draft is flushed when the reviewer moves to
- * another response or the owner unmounts.
+ * Only a local edit marks the draft dirty, so reseeding or applying the other review window's
+ * update never re-PUTs an unchanged score and the two windows cannot race to save one row. A dirty
+ * draft is flushed on moving to another response or on unmount.
  */
 export function useReviewAutosave(
   responseId: number,
@@ -64,7 +60,6 @@ export function useReviewAutosave(
     [responseId],
   );
 
-  /** Starts over on `id`, first saving what was left unsaved on another response. */
   const seed = useCallback(
     (id: number, value: { score: number | null; notes: string }, state: SaveState = "saved") => {
       const pending = draftRef.current;
@@ -88,7 +83,6 @@ export function useReviewAutosave(
     [canReview],
   );
 
-  /** Mirrors a value saved elsewhere unless the reviewer has unsaved local edits; returns whether it applied. */
   const applyRemote = useCallback(
     (value: { score: number | null; notes: string; saveState: SaveState }): boolean => {
       if (draftRef.current.dirty) return false;

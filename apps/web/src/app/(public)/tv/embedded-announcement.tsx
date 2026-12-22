@@ -7,9 +7,7 @@ import { announcementContent } from "./announcement-content";
 import { MarqueeText } from "./marquee-text";
 import { TV_OUTLINE, TV_TONE } from "./tv-blocks";
 
-/** A compact, always-readable integrated notice. The full-screen variant is
- * selected by the display shell before any mode renders; this one deliberately
- * lives inside each view so it never covers operational content. */
+/** Sits inside each view so it never covers operational content. */
 export function EmbeddedAnnouncement({
   announcement,
   compact = false,

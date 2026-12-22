@@ -7,7 +7,6 @@ import type { DesiredActivity, RunningActivity } from "./model";
  */
 export interface LiveActivityHost {
   readonly platform: "ios" | "android" | null;
-  /** Whether this device can show the surfaces at all (OS version, native module). */
   supported(): boolean;
   running(): RunningActivity[];
   /** Returns the new surface id, or null when the system refused it. */

@@ -1,6 +1,6 @@
 "use client";
 
-// Project form editor (H19), behind the Projects gear. Gated by PROJECTS_EDIT.
+// H19
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContextualError } from "@/components/common/contextual-error";

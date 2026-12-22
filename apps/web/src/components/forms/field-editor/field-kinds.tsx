@@ -1,9 +1,5 @@
 "use client";
 
-// Field-kind metadata (labels, icons) and the add-field menu shared by the question builder.
-
-// Field-kind metadata (labels, icons) and the add-field menu shared by the question builder.
-
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CalendarIcon } from "@phosphor-icons/react/dist/csr/Calendar";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
@@ -72,8 +68,7 @@ const FIELD_KIND_ICON: Record<FieldKind, PhosphorIcon> = {
   city: MapPinIcon,
 };
 
-/** Kinds where the applicant types free text, so a custom placeholder is
- *  meaningful (choice/date/file/university kinds have their own UI instead). */
+/** Choice, date, file and university kinds have no free-text placeholder. */
 export const TYPED_KINDS = new Set<FieldKind>(["text", "textarea", "number", "phone"]);
 
 export function FieldKindIcon({ kind, className }: { kind: FieldKind; className?: string }) {
@@ -81,15 +76,14 @@ export function FieldKindIcon({ kind, className }: { kind: FieldKind; className?
   return <Icon className={className} aria-hidden="true" />;
 }
 
-/** Choosing the answer format before creating the field avoids a blank,
- * generic question card and makes the next configuration step self-evident. */
+/** Choosing the format before creating the field avoids a blank generic question card. */
 export function AddFieldMenu({
   projectMode = false,
   onSelect,
   variant = "default",
   className,
 }: {
-  /** The project form also offers photo lists (H16). */
+  /** H16 */
   projectMode?: boolean;
   onSelect: (kind: FieldKind) => void;
   variant?: "default" | "outline" | "ghost";

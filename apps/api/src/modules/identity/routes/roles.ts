@@ -35,33 +35,8 @@ import { applyRoleAssignmentGrantRules, applyRoleAssignmentRevokeRules } from ".
 import { getPermissionGroupTemplate, PERMISSION_GROUP_TEMPLATES } from "../templates.js";
 
 /**
- * Role management (H8): a hierarchical, position-ordered multi-role model replaces
- * capability groups as the authorization source. A user may hold several
- * roles; roles sit on one global reorderable hierarchy (`position`, higher =
- * more priority); each role holds an ALLOW/DENY/INHERIT tri-state per
- * capability, resolved over the user's OWN assigned roles ordered by
- * position descending (lib/capabilities.ts). To assign/remove/edit/reorder a
- * role, the actor needs PERMISSIONS_MANAGE AND the role's position (its NEW
- * position, for a reorder) must sit strictly below the actor's own highest
- * assigned role — enforced here, not just in the UI. Every mutation is
- * audited (H53) and broadcast on the identity topic (H7-H10) in the same
- * transaction as the write.
- *
- * A PROTECTED role (`roles.is_protected = true`) is the one kind of
- * exception: every mutation route on an EXISTING role refuses it outright via
- * `assertNotProtectedRole` (role-authority.ts), unconditional on the actor's
- * own capabilities. `system:superadmin` is the only role that carries this
- * flag today — it can only be granted/revoked/created via server-shell CLI
- * scripts (scripts/grant-superadmin.mjs, scripts/create-superadmin.ts,
- * scripts/revoke-superadmin.mjs) — but the check is generic: any role an
- * operator flags this way via direct DB/CLI action gets the identical
- * lockout, and `is_protected` is never settable through this API's
- * create/update bodies. Role CREATION separately refuses the reserved name
- * `system:superadmin` itself via `assertNotSuperadminRole`, so an API caller
- * can never mint a decoy role under that identity. DELETE soft-deletes
- * (`roles.deleted_at`) instead of removing the row; POST .../restore
- * reverses it, 409ing only if another role has since taken its exact
- * position (see that route's own schema description).
+ * H8: every mutation of a protected role is refused for every actor; creation also refuses the
+ * reserved superadmin name.
  */
 
 const manage = requireCapability(CAPABILITIES.PERMISSIONS_MANAGE);
@@ -75,10 +50,8 @@ const manageAccess = routeAccess({
   kind: "capability",
   capability: CAPABILITIES.PERMISSIONS_MANAGE,
 });
-// The role catalog (roles, role_capabilities, grant rules) is global, so its
-// mutations resolve authority in the current edition only: a role held in a
-// past edition must not grant itself rights over roles the current one uses
-// (H8, docs/multi-edition-plan.md). User assignment stays edition-scoped.
+// H8: the role catalog is global, so authority resolves in the current edition; a past-edition
+// role must not grant rights over current ones (docs/multi-edition-plan.md).
 const manageCatalogueAccess = routeAccess({
   kind: "capability",
   capability: CAPABILITIES.PERMISSIONS_MANAGE,
@@ -97,19 +70,11 @@ const roleResponse = z.object({
   name: z.string(),
   position: z.number(),
   isVisible: z.boolean(),
-  /** Independent of visibility/capabilities: this role entitles its holders to the event app/ticket. */
   eventAccess: z.boolean(),
   isProtected: z.boolean(),
-  // H8: true for a role from the seeded default catalog rather than one
-  // created via POST /api/roles.
-  // Scopes the trash/restore panel and gates the reset-to-default action.
   isSeeded: z.boolean(),
-  // Sparse: capabilities with no explicit row are implicitly 'inherit' and
-  // omitted (mirrors the role_capabilities table — a missing row IS inherit).
   capabilities: z.array(z.object({ capability: z.string(), state: permissionState })),
   memberIds: z.array(z.number()),
-  // H8: soft-delete marker. Non-null means this role no longer grants
-  // anything and is hidden from the default GET /api/roles listing.
   deletedAt: z.string().nullable(),
 });
 
@@ -193,7 +158,6 @@ interface TicketChanges {
 
 const NO_TICKET_CHANGES: TicketChanges = { userIds: [], voidedPassIds: [] };
 
-/** Reconcile every holder after a role's entitlement flag or deletion changes. */
 async function reconcileRoleMembers(client: pg.PoolClient, roleId: number): Promise<TicketChanges> {
   const { rows } = await client.query<{ user_id: number }>(
     `SELECT DISTINCT ur.user_id
@@ -547,8 +511,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         const before = await loadRole(client, roleId);
         assertNotProtectedRole(before);
         await requireRoleMutationAuthority(client, actorId, before.position);
-        // H8: independent, second guard — the actor may only set a capability
-        // to ALLOW/DENY if they possess it themselves (or hold the wildcard).
+        // H8
         await requireCapabilityPossessionForStateChange(client, actorId, req.body.capabilities);
         const introducesWildcard = req.body.capabilities.some(
           (c) => c.capability === CAPABILITIES.ADMIN_ALL && c.state === "allow",
@@ -675,8 +638,6 @@ export function registerRoleRoutes(app: FastifyInstance): void {
       return result.role;
     },
   );
-
-  // ── seeded-role reset to default (H8) ───────────────────────────────────
 
   api.get(
     "/api/roles/:roleId/seed-diff",
@@ -823,8 +784,6 @@ export function registerRoleRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── user assignment ──────────────────────────────────────────────────────
-
   api.post(
     "/api/roles/:roleId/users/:userId",
     {
@@ -847,8 +806,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
         if (role.deletedAt) throw new NotFoundError("Role not found", { roleId });
         assertNotProtectedRole(role);
         await requireRoleMutationAuthority(client, actorId, role.position);
-        // H8: independent, second guard — the actor may only assign a role
-        // whose own explicit ALLOWs they already possess (or hold the wildcard).
+        // H8
         await requireCapabilityPossessionForAssignment(client, actorId, roleId);
         const { rows: userRows } = await client.query(
           `SELECT id FROM users
@@ -862,10 +820,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
            ON CONFLICT (user_id, role_id, event_key) DO NOTHING`,
           [userId, roleId, actorId],
         );
-        // H8: role-assignment-as-trigger — assigning `roleId` may itself be
-        // configured (role_grant_rules.source_role_id) to imply granting one
-        // or more further roles (e.g. every functional team role implies
-        // Organizer). Same transaction, same audit trail as the assignment.
+        // H8
         await applyRoleAssignmentGrantRules(client, userId, roleId, actorId);
         const ticketAccess = await reconcileTicketAccess(client, userId);
         await audit(client, {
@@ -925,9 +880,7 @@ export function registerRoleRoutes(app: FastifyInstance): void {
           [userId, roleId],
         );
         if (!rowCount) return { role, ticketChanges: null };
-        // H8: the removal-side counterpart of applyRoleAssignmentGrantRules
-        // above — revokes an implied role ONLY if no other role the user
-        // still holds justifies it (see role-grants.ts for the full guard).
+        // H8
         await applyRoleAssignmentRevokeRules(client, userId, roleId, actorId);
         const ticketAccess = await reconcileTicketAccess(client, userId);
         if (removesWildcard) await assertActiveWildcardHolder(client, undefined);

@@ -56,7 +56,6 @@ import { colors, ROW_MIN_HEIGHT, radius, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { zIndex } from "@/theme/tokens";
 
-/** Red: what this page does cannot be undone. */
 const WASH = "destructive";
 /** The native bar's height: Back sits in it, over the wash. */
 const BAR_HEIGHT = 44;
@@ -93,7 +92,6 @@ function retryAfterMilliseconds(error: ApiError): number {
   return REMOVAL_PIN_COOLDOWN_MS;
 }
 
-/** A focused, native two-screen account-deletion flow. */
 export default function DeleteAccountScreen() {
   const { t } = useLocale();
   const { me, loading, error, offline, staleSince, refetch } = useMeContext();
@@ -207,9 +205,8 @@ export default function DeleteAccountScreen() {
       });
     }
 
-    // The server revokes access before it touches object storage. Local
-    // cleanup is best-effort, but sign-out must still run if a local store
-    // operation fails so a closed account cannot keep an authenticated session.
+    // The server revokes access before touching object storage. Sign-out must run even if a local
+    // store fails (the pending cleanup is recorded), or a closed account keeps a session.
     let localCleanupFailed = false;
     try {
       await clearAccountData(userId);
@@ -501,7 +498,6 @@ export default function DeleteAccountScreen() {
     }
   }
 
-  /** The last step asks once more: nothing after it can be taken back. */
   function confirmRemoval() {
     alert(t("accountDeleteConfirmAlertTitle"), t("accountDeleteWarning"), [
       { text: t("cancel"), style: "cancel" },
@@ -712,10 +708,7 @@ export default function DeleteAccountScreen() {
   );
 }
 
-/**
- * Both steps of the removal on the red wash: the title on the page, Back alone in the bar, and
- * the one action pinned under the content, where it stays above the keyboard.
- */
+/** The action stays above the keyboard. */
 function RemovalPage({
   error,
   onDismissError,
@@ -843,12 +836,7 @@ function RemovalPage({
   );
 }
 
-/**
- * H54: what the server chose for this account, as the privacy policy words it (an account with no
- * event history is erased whole; one with history loses its identity and leaves anonymous audit
- * data), then what the person loses and what follows, in order. Only what holds for this account
- * is listed: the eligibility, never a guess, decides each line.
- */
+/** H54: only the eligibility, never a guess, decides which lines are listed. */
 function RemovalOutcome({
   eligibility,
   retainedFields,
@@ -934,7 +922,6 @@ function RemovalOutcome({
   );
 }
 
-/** One line of a grouped list: text alone, so the type carries the hierarchy. */
 function PlainRow({ text, secondary = false }: { text: string; secondary?: boolean }) {
   return (
     <View

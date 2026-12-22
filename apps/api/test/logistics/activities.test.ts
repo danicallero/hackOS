@@ -34,7 +34,6 @@ afterAll(async () => {
 
 describe("offline accreditation replay (H22, H25, H54)", () => {
   async function accredit(userId: number, badgeId: string, assignedAt?: Date) {
-    await issueTicket(userId).catch(() => undefined); // gives event access; a second call is a no-op for the test
     const staff = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     return app.inject({
       method: "POST",
@@ -47,6 +46,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
   it("accepts a scan taken after an offline accreditation but before it synced", async () => {
     const meal = await createMeal();
     const uid = await createUser();
+    await issueTicket(uid);
     const assignedAt = new Date(Date.now() - 60 * 60_000);
     expect((await accredit(uid, "OFF-ACC-1", assignedAt)).statusCode).toBe(200);
 
@@ -75,6 +75,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
   it("still rejects a scan that predates the recorded assignment", async () => {
     const meal = await createMeal();
     const uid = await createUser();
+    await issueTicket(uid);
     expect((await accredit(uid, "OFF-ACC-2", new Date(Date.now() - 10 * 60_000))).statusCode).toBe(
       200,
     );
@@ -93,6 +94,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
 
   it("rejects an implausible assignment time", async () => {
     const uid = await createUser();
+    await issueTicket(uid);
     const future = await accredit(uid, "OFF-ACC-3", new Date(Date.now() + 60 * 60_000));
     expect(future.statusCode).toBe(400);
     const ancient = await accredit(uid, "OFF-ACC-3", new Date(Date.now() - 5 * 24 * 60 * 60_000));
@@ -109,8 +111,7 @@ describe("offline accreditation replay (H22, H25, H54)", () => {
     const intended = await createUser({ name: "Intended" });
     const owner = await createUser({ name: "Real owner" });
     await assignBadge(owner, "OFF-ACC-4");
-    // The offline accreditation of the intended person was refused (409), so the
-    // scan taken against it must not credit the real owner.
+    await issueTicket(intended);
     expect((await accredit(intended, "OFF-ACC-4")).statusCode).toBe(409);
     const scan = await app.inject({
       method: "POST",

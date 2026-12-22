@@ -1,7 +1,7 @@
 import "./env.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/** #966 Android Live Update delivery maps Expo tickets to send results. */
+/** #966 */
 
 const expo = vi.hoisted(() => ({ post: vi.fn() }));
 

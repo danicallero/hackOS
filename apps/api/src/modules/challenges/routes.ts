@@ -57,10 +57,8 @@ import { getChallengeWinners, removeChallengeWinner, setChallengeWinner } from "
 const challengeParam = { source: "params", field: "id" } as const;
 
 /**
- * H44: challenge editing — sponsors build their own judging panel and edit
- * their reto; org admins can do the same. Ownership-sensitive routes check
- * access inside the handler (it depends on the challenge, not just a
- * capability); list routes gate on a plain capability.
+ * H44: access depends on the challenge, not just a capability, so ownership-sensitive routes check
+ * it inside the handler.
  */
 export function registerChallengeRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -70,7 +68,6 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
     CAPABILITIES.CHALLENGES_MANAGE,
   );
 
-  // Admin-wide list.
   r.get(
     "/api/challenges",
     {
@@ -106,8 +103,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Admin creates a challenge template bound to an enterprise. It starts hidden;
-  // making it visible below reveals it on /api/public/challenges (H45).
+  // H45: starts hidden.
   r.post(
     "/api/challenges",
     {
@@ -134,7 +130,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Sponsor rep's own challenges (H44/H46).
+  // H44/H46
   r.get(
     "/api/challenges/mine",
     {
@@ -213,7 +209,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
       ),
   );
 
-  // Admin bulk visibility flip from the challenges list (H45).
+  // H45
   r.post(
     "/api/challenges/visibility",
     {
@@ -279,9 +275,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
     async (req) => unpublishChallenge(req.params.id, req.userId as number),
   );
 
-  // Admin-only permanent delete (H44) — gated like publish/unpublish, not the
-  // owner-inclusive edit policy: deleting is strictly more destructive than
-  // editing, so a sponsor rep who owns the challenge cannot do it themselves.
+  // H44: admin-only. Deleting is more destructive than editing, so the owning sponsor rep cannot.
   r.delete(
     "/api/challenges/:id",
     {
@@ -307,7 +301,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Preview the judging panel before it goes live (H44).
+  // H44
   r.get(
     "/api/challenges/:id/panel/preview",
     {
@@ -324,7 +318,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
     },
   );
 
-  // Version history — "saber qué decía el reto en cualquier momento" (H44).
+  // H44
   r.get(
     "/api/challenges/:id/versions",
     {
@@ -436,8 +430,7 @@ export function registerChallengeRoutes(app: FastifyInstance): void {
       return winners.length ? { winners } : {};
     },
   );
-  // H46: internal winner ranking — same access as editing the challenge
-  // (admin or the owning sponsor rep), never public, never other sponsors.
+  // H46: never public, never other sponsors.
   r.get(
     "/api/challenges/:id/winners",
     {

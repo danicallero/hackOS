@@ -68,9 +68,8 @@ describe("roleDisplayName", () => {
  * inconsistent code path without failing a test.
  */
 describe("role-derivation consistency across screens", () => {
-  // Untyped `require` (no @types/node in this workspace) rather than an ES
-  // `import` of node:fs/node:path, which would need type declarations this
-  // package doesn't carry.
+  // Node types stay out of the app's tsconfig, hence `require` and `process.cwd()`. Jest's rootDir
+  // is apps/mobile.
   const fs = require("node:fs");
   const path = require("node:path");
   // process.cwd() rather than __dirname: this workspace has no @types/node,

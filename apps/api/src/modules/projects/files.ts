@@ -31,7 +31,7 @@ const hasFile = (project: { files: { objectKey: string }[] } | undefined, key: s
 
 async function fileIsVisible(userId: number | null, projectId: number, key: string) {
   if (hasFile(await nativeProject(userId, projectId), key)) return true;
-  // H18/H20: team members may open the submitted gallery while their working copy has different files.
+  // H18/H20: the submitted gallery may hold different files from the working copy.
   return hasFile(await nativeProject(userId, projectId, { gallery: true }), key);
 }
 

@@ -4,10 +4,8 @@ import { useCallback, useState } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 
 /**
- * The unsaved state of a settings page's open section (R011). It belongs to
- * that section only, so it is dropped in the same render the section changes
- * and leaving can never inherit a stale flag; links, browser Back and unload
- * out of a dirty section are confirmed.
+ * R011: dirtiness belongs to the open section only and is dropped in the render the
+ * section changes, so leaving never inherits a stale flag.
  */
 export function useSectionDirty(active: string | null) {
   const [state, setState] = useState<{ section: string | null; dirty: boolean }>({

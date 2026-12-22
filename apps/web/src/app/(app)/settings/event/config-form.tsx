@@ -2,7 +2,6 @@
 
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 
-/** The open page form of a settings section, saved from its contextual save bar. */
 export function ConfigForm({
   onSubmit,
   pending,

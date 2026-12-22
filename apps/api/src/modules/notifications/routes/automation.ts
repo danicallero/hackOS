@@ -37,7 +37,7 @@ const putAutomationSettingsBody = z
   })
   .strict();
 
-/** Organizer settings of the automatic notification jobs (H45, H51, H52, H53). */
+/** H45, H51, H52, H53 */
 export function registerAutomationRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   // Same capability as the Live Activity timings: event-wide automation lives

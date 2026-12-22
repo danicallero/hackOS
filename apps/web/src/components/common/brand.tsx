@@ -5,17 +5,12 @@ import { useEffect, useState } from "react";
 import { BRAND_EVENT_LOCKUP } from "@/lib/brand-artwork";
 import { cn } from "@/lib/utils";
 
-/**
- * hackOS wordmark. Single source for the brand lockup — reuse it in the auth
- * shell, the sidebar header and anywhere the product name appears, so the mark
- * never drifts between screens.
- */
 export function Brand({
   className,
   showText = true,
 }: {
   className?: string;
-  /** Hides the "hackOS" text, leaving just the mark — e.g. a favicon-sized slot. */
+  /** Leaves only the mark, e.g. for a favicon-sized slot. */
   showText?: boolean;
 }) {
   return (
@@ -27,9 +22,8 @@ export function Brand({
 }
 
 /**
- * hackOS "iso" mark — same brand icon as the mobile app splash screen.
- * Fetched from the single source file (public/icons/brand-mark.svg) and
- * recolored to currentColor so it matches the surrounding text.
+ * The same mark as the mobile splash screen, fetched from public/icons/brand-mark.svg and
+ * recoloured to currentColor.
  */
 export function BrandMark({ className }: { className?: string }) {
   const [markup, setMarkup] = useState<string | null>(null);
@@ -49,8 +43,9 @@ export function BrandMark({ className }: { className?: string }) {
             .replace("<svg ", '<svg width="100%" height="100%" '),
         );
       })
-      .catch(() => {
-        // #1114: keep the blank fallback; the mark is decorative.
+      .catch((error) => {
+        // #1114: the mark is decorative, so its slot stays blank.
+        console.warn("[brand] mark not loaded", error);
       });
     return () => {
       cancelled = true;
@@ -67,10 +62,7 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-/**
- * The edition's lockup (`BRAND_EVENT_LOCKUP`), recoloured to currentColor through
- * a mask so it follows the theme like the wordmark does.
- */
+/** Recoloured through a mask so it follows the theme like the wordmark. */
 export function EventLockup({ className }: { className?: string }) {
   const { src, width, height, label } = BRAND_EVENT_LOCKUP;
   const mask = `url("${src}") left center / contain no-repeat`;

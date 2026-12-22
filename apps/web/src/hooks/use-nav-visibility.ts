@@ -6,7 +6,7 @@ import { isNavItemVisible, type NavItem } from "@/lib/nav";
 import { fetchPublicEvent, PUBLIC_EVENT_KEY } from "@/lib/public-content";
 import { useSessionContext } from "@/lib/session";
 
-/** Sidebar visibility predicate (H8/H55), shared with quick search (#1182). */
+/** H8/H55, #1182. */
 export function useNavVisibility() {
   const { can, canAny, me, isPureApplicant } = useSessionContext();
   const { data: event } = useServerResource(PUBLIC_EVENT_KEY, fetchPublicEvent, {
@@ -24,8 +24,7 @@ export function useNavVisibility() {
       isEnterpriseJudge: me?.isEnterpriseJudge ?? false,
       isSponsorRep: me?.isSponsorRep ?? false,
       isPureApplicant,
-      // Default true while `me` is still loading, matching isPureApplicant's
-      // "show, then narrow down" pattern so the sidebar doesn't flash empty.
+      // True while `me` loads so the sidebar does not flash empty.
       hasProject: me ? me.hasProject || me.canCreateProject : true,
       hasGallery,
       hasQueueItems: me ? me.hasQueueItems : true,

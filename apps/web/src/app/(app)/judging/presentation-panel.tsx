@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 
-// The stage while a team is in the room (H32, H33, H36-H39): who it is, their
-// project and team at a glance, and the presentation clock.
+// H32, H33, H36-H39
 
 import { youtubeEmbedUrl } from "@hackos/shared/youtube";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
@@ -35,7 +34,7 @@ import { challengeName, entryLabel, secondsLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
 import { useJudgingSource } from "./judging-source";
 
-/** Opens the link in a new tab, then lets the evaluation window follow so it ends up in front. */
+/** The evaluation window follows so it ends up in front. */
 function openProjectLink(
   event: React.MouseEvent<HTMLAnchorElement>,
   href: string,
@@ -61,10 +60,8 @@ export function PresentationPanel({
   challenge: Challenge | null;
   canJudge: boolean;
   busy: string | null;
-  /** Track's configured preparation allowance; null until loaded. */
   preparationSeconds: number | null;
   detailsOpen?: boolean;
-  /** Fired when a link leaves for another tab, so the evaluation can follow in its own window. */
   onExternalOpen?: () => void;
   onEntryAction: (
     entry: QueueEntry,
@@ -76,11 +73,9 @@ export function PresentationPanel({
   const { t } = useLocale();
   const isPresenting = entry.status === "presenting";
   const isReady = entry.status === "in_room";
-  // H33 (#59): a team that already reached the room or the stage can be sent
-  // back to the top of the waiting room. This is a judging decision, so it only
-  // lives here in the Judging Panel — never in the Queue Operations view.
+  // H33 (#59): a judging decision, so never offered in Queue Operations.
   const canSendBack = isPresenting || isReady;
-  // #926: one derivation of the clock action, gated by the shared state machine.
+  // #926
   const nextTimerAction = entry.presentation_paused_at ? "resume-timer" : "pause-timer";
   const timerAction = canTransition(entry.status, nextTimerAction) ? nextTimerAction : null;
   const timerLabel =
@@ -196,7 +191,6 @@ function ProjectInfo({
 }: {
   entry: QueueEntry;
   challenge: Challenge | null;
-  /** View project shows the project details unfolded. */
   detailsOpen?: boolean;
   onExternalOpen?: () => void;
 }) {
@@ -216,9 +210,7 @@ function ProjectInfo({
   );
   const repoChallenges = resource.data?.challenges ?? [];
   const project = resource.data?.project;
-  // Every URL answer (judging links, URL-validated text) joins one row of links and
-  // leaves the details, so each link appears exactly once. A YouTube video is already
-  // embedded in the details, so it is never a link.
+  // Every link appears exactly once; YouTube videos are already embedded in the details.
   const urlFields = (project?.template ?? []).flatMap((field) => {
     const isUrlField =
       !field.project_video && (field.judging_link || field.validation?.text_condition === "url");
@@ -246,8 +238,7 @@ function ProjectInfo({
   );
   const activity = useProjectActivity(entry.repo_id);
 
-  // Every challenge the project is queued in, shared queues included. All the ones that
-  // share the room's queue are being judged now, so each reads Now.
+  // Every challenge sharing the room's queue is being judged now.
   const nowGroup = repoChallenges.find((row) => row.id === entry.challenge_id)?.queue_group_id;
   const isNow = (row: { id: number; queue_group_id?: number | null }) =>
     row.id === entry.challenge_id || (nowGroup != null && row.queue_group_id === nowGroup);
@@ -357,7 +348,6 @@ function ProjectInfo({
         )}
       </dl>
 
-      {/* The project's own information only shows in View project; the card stays about the team. */}
       {detailsOpen && project && (
         <div className="space-y-4 border-t border-border/60 pt-4">{projectAnswers}</div>
       )}
@@ -374,20 +364,20 @@ function PresentationTimer({
   pausedAt?: string | null;
   pausedSeconds?: number;
   startedAt: string | null;
-  /** Already capped by the challenge's max and squeezed for remaining time (H39). */
+  /** H39 */
   totalMinutes: number | null;
 }) {
   const { t } = useLocale();
   const now = useNow(1000);
 
-  // #926: every judge and reload uses the persisted goal and pause state.
+  // #926: goal and pause state are persisted, shared by all judges and reloads.
   const {
     elapsedSeconds,
     totalSeconds,
     progressValue,
     tone: timerTone,
   } = presentationTimerState(startedAt, totalMinutes, now, pausedAt, pausedSeconds);
-  // On time is the normal state and stays unspoken; only exceptions get words.
+  // On time stays unspoken.
   const cueText = pausedAt
     ? t("presentationTimerPaused")
     : timerTone === "danger"

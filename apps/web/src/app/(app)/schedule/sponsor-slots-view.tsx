@@ -22,7 +22,6 @@ import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
 import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
-/** The one thing open over the page. */
 type Open =
   | { kind: "talk"; talk: SponsorTalk }
   | { kind: "cancel"; slot: SponsorSlot }
@@ -33,12 +32,7 @@ interface Company {
   name: string;
 }
 
-/**
- * H68/H69: a company books an hour and says what it gives there. Content only,
- * so whatever hosts it supplies the page and the heading. `company` is the one
- * being planned for; `siblings` are the other companies the same person
- * represents, whose hours `onCompany` switches to (H44).
- */
+/** H68, H69, H44: content only; the host supplies page and heading. */
 export function SponsorScheduleTab({
   company,
   siblings = [],
@@ -84,7 +78,6 @@ export function SponsorScheduleTab({
     if (shared && data) refetchOthers();
   }, [shared, data, refetchOthers]);
 
-  // A switch shows the chosen company's hours only once they have arrived.
   const arrived = Boolean(data) && data?.enterpriseId === company.id;
   if (!arrived || !instructions.settled) {
     if (!error || arrived)

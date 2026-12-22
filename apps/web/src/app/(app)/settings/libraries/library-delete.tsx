@@ -6,7 +6,6 @@ import { api } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-/** The confirm-then-delete flow every catalog shares. */
 export function useLibraryDelete<T extends { id: number }>({
   path,
   title,
@@ -16,7 +15,7 @@ export function useLibraryDelete<T extends { id: number }>({
   errorMessage,
   onDeleted,
 }: {
-  /** Collection endpoint; the entry's id is appended. */
+  /** The entry's id is appended. */
   path: string;
   title: string;
   describe: (row: T) => string;

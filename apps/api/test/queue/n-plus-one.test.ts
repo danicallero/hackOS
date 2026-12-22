@@ -12,11 +12,7 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/**
- * Query-count growth for queue operations that used to loop per challenge or
- * per queue group (H29, H38, H46): the count must be the same for a small and
- * a large input.
- */
+/** H29, H38, H46: query counts must not grow with the number of challenges or groups. */
 
 beforeEach(async () => {
   await truncateAll();

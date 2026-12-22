@@ -3,7 +3,7 @@ import { toCsv } from "../../lib/csv.js";
 import { resolveChallengePanel } from "./criteria-merge.js";
 import { assertQueueChallengeReadScope } from "./fixture-scope.js";
 
-/** H40: CSV export helpers. Plain text/csv responses, no external dep. */
+/** H40 */
 
 export async function exportQueueCsv(challengeId: number, fixtureMarker: boolean): Promise<string> {
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
@@ -38,10 +38,9 @@ export async function exportEvaluationsCsv(
   fixtureMarker: boolean,
 ): Promise<string> {
   await assertQueueChallengeReadScope(pool, challengeId, fixtureMarker);
-  // H46: scored against the queue group's merged form when there is one, so
-  // the export's columns match the form judges actually filled.
+  // H46: the export columns must match the form judges filled.
   const raw: unknown[] = await resolveChallengePanel(pool, challengeId);
-  // One column per criterion (H40); accept both string and {key} shapes.
+  // H40: criteria may be strings or {key} objects.
   const criteria = raw
     .map((c) =>
       typeof c === "string"

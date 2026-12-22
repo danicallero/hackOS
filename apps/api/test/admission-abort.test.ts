@@ -3,9 +3,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { App } from "../src/app.js";
 import { useTestApp } from "./helpers.js";
 
-// #1367: a client abort must release its admission lease and in-flight gauge
-// whichever onRequest hook is awaiting at the time. These tests need a real
-// listening server: `app.inject` has no socket to destroy.
+// #1367: needs a listening server because `app.inject` has no socket to destroy.
 
 const { httpRequestsInFlight, httpResponsesTotal, requestAdmissionQueueSize } = await import(
   "../src/lib/metrics.js"
@@ -33,9 +31,7 @@ function deferred() {
 
 beforeAll(async () => {
   app = await getApp();
-  // Stand-in for the Better Auth session lookup in auth-context, the async
-  // onRequest hook that runs before admission in production. Requests
-  // without the header resolve immediately as anonymous.
+  // Stands in for the async auth-context hook that runs before admission in production.
   setUserIdResolver(async (req) => {
     if (req.headers[slowAuthHeader]) {
       slowAuthEntered.resolve();
@@ -105,16 +101,14 @@ describe("admission release on client abort (#1367)", () => {
     const request = send({ [slowAuthHeader]: "1" });
     await slowAuthEntered.promise;
     request.destroy();
-    // The server sees the disconnect while auth-context is still awaiting.
     await vi.waitFor(async () => expect(await openConnections()).toBe(0));
     slowAuth.resolve();
-    // Give the remaining hooks and any (wrongly) admitted handler time to run.
+    // Time for a wrongly admitted handler to run.
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(handlerCalls).toBe(0);
     await expectSettled(baseline);
     expect(await completedResponses()).toBe(completedBefore);
-    // A following request is admitted and released normally.
     expect((await app.inject({ method: "GET", url: route })).statusCode).toBe(200);
     await expectSettled(baseline);
   });
@@ -136,7 +130,6 @@ describe("admission release on client abort (#1367)", () => {
     request.destroy();
     await expectSettled(baseline);
 
-    // The handler finishing later must not release or decrement twice.
     unblock.resolve();
     await finished.promise;
     await new Promise((resolve) => setTimeout(resolve, 20));

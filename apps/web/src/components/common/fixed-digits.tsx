@@ -1,9 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/**
- * Digits in fixed-width cells. Arvo has no tabular figures, so a ticking
- * number would change width every second and drag its neighbours with it.
- */
+/** Arvo has no tabular figures, so a ticking number would change width every second. */
 export function FixedDigits({ text, className }: { text: string; className?: string }) {
   return (
     <span className={cn("inline-flex", className)}>

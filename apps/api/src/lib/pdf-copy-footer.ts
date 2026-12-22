@@ -140,7 +140,7 @@ function pngChunk(type: string, data: Buffer): Buffer {
   return frame;
 }
 
-/** A QR code as a 1-bit PNG (about 1 KB; the library's RGBA export is twice that or more). */
+/** 1-bit to keep it around 1 KB; the library's RGBA export is at least twice that. */
 function qrPng(text: string, scale = 6, margin = 1): Buffer {
   const qr = QRCode.create(text, { errorCorrectionLevel: "M" });
   const side = (qr.modules.size + margin * 2) * scale;
@@ -186,10 +186,8 @@ interface CopyFooterInput {
 }
 
 /**
- * #1083: stamps the "copy with verification code" footer (QR, print date, page
- * count, CSV and how to validate) on every page, as the Spanish administration
- * does on electronic copies. Applied once, when the certificate's single stored
- * copy is generated.
+ * #1083: the Spanish administration's electronic-copy footer; applied once, when
+ * the certificate's single stored copy is generated.
  */
 export async function stampCopyFooter(
   source: Uint8Array,

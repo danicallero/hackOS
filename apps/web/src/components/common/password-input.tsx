@@ -8,10 +8,6 @@ import { Input } from "@/components/ui/input";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/**
- * Password field with a show/hide toggle. Reused by sign-up, sign-in and the
- * reset-password form so the affordance is consistent.
- */
 export function PasswordInput({ className, ...props }: React.ComponentProps<typeof Input>) {
   const [visible, setVisible] = useState(false);
   const { t } = useLocale();

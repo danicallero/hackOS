@@ -95,7 +95,6 @@ describe("Native lifecycle (#1006,#1007,H20)", () => {
     const refused = await submit();
     expect(refused.statusCode).toBe(400);
     expect(refused.json().error.details.code).toBe("project_github_required");
-    // Staff can enter the repository by hand.
     const patch = await app.inject({
       method: "PATCH",
       url: `/api/repos/${id}`,

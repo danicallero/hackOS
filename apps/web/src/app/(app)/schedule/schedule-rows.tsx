@@ -13,12 +13,6 @@ import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type DayGroup, type ScheduleDraft, scheduleTimeOfDay } from "./schedule-model";
 
-// The row-level pieces of the Manage Schedule table (H59): the day heading, the
-// "+" that inserts a row between two others, the draft row it opens, the
-// new-date strip, and the activity row itself — which wires each column to its
-// editor in schedule-cells.tsx. Extracted from page.tsx, which the page-size
-// ratchet keeps to the page itself.
-
 export function DayGroupHeaderRow({
   group,
   colSpan,
@@ -30,7 +24,7 @@ export function DayGroupHeaderRow({
   colSpan: number;
   droppable: boolean;
   collapsed?: boolean;
-  /** Absent on a day that only holds a draft row, which cannot be folded. */
+  /** Absent on a day holding only a draft row, which cannot be folded. */
   onToggle?: () => void;
 }) {
   const { t } = useLocale();
@@ -70,12 +64,7 @@ export function DayGroupHeaderRow({
   );
 }
 
-/**
- * Always-present drop target below the table for moving an item to a day with
- * no items yet — and, on a double click, the way to start that day from
- * nothing: it turns into a date field, and picking a date opens a draft row
- * under a fresh day heading (H59).
- */
+/** H59 */
 export function NewDayDropzoneRow({
   colSpan,
   open,
@@ -94,7 +83,7 @@ export function NewDayDropzoneRow({
   const [date, setDate] = useState("");
 
   useEffect(() => {
-    if (!open) setDate(""); // Clear date input when new-day popover closes.
+    if (!open) setDate("");
   }, [open]);
 
   if (open) {
@@ -138,9 +127,7 @@ export function NewDayDropzoneRow({
           "text-muted-foreground border-t border-dashed py-2 text-center text-xs",
           isOver && "bg-muted/50 text-foreground",
         )}
-        // Double-clicking the strip opens the date field; the button beside
-        // the label is the same action for keyboards and for anyone who
-        // doesn't think to try a double click.
+        // The button beside the label is the same action for keyboards.
         onDoubleClick={onOpen}
       >
         <span className="inline-flex flex-wrap items-center justify-center gap-2">
@@ -155,11 +142,7 @@ export function NewDayDropzoneRow({
   );
 }
 
-/**
- * A row that does not exist yet: one title field, and the start/end the slot
- * already implies shown beside it. Enter creates it and the real row takes
- * its place, where every other column is edited inline as usual.
- */
+/** H59 */
 export function DraftActivityRow({
   colSpan,
   draft,

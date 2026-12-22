@@ -31,7 +31,7 @@ type Values = { email: string; password: string };
 
 type AuthError = { code?: string; status?: number; message?: string };
 
-/** Keep Better Auth details in diagnostics while presenting stable H4 copy. */
+/** H4 */
 function localizedSignInError(error: AuthError, t: Translate): string {
   const code = error.code?.toUpperCase();
   console.error("[auth:sign-in] request failed", {
@@ -52,10 +52,9 @@ function LoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const rawNext = searchParams.get("next");
-  // An email-bound invitation fixes the account that may sign in.
   const lockedEmail = searchParams.get("email");
   const next = safeReturnPath(rawNext);
-  // Signing in from an invite (H9, H10): creating an account must go back to that claim.
+  // Creating an account from an invite must return to the claim (H9, H10).
   const claimPath = next.startsWith("/claim-account?") ? next : null;
   const inviteToken = claimPath
     ? new URLSearchParams(claimPath.slice(claimPath.indexOf("?"))).get("token")
@@ -64,7 +63,7 @@ function LoginInner() {
   const { status, refresh } = useSessionContext();
   const { t } = useLocale();
   const [removalProgress, setRemovalProgress] = useState<AccountRemovalProgress | null>(null);
-  // Both extras above the fields arrive after mount; the form waits for them so it is laid out once (H72).
+  // The form waits for both late extras so it is laid out once (H72).
   const [progressRead, setProgressRead] = useState(false);
   const [inviteSettled, setInviteSettled] = useState(inviteToken === null);
   const form = useForm<Values>({
@@ -81,11 +80,9 @@ function LoginInner() {
 
   const emailValue = useWatch({ control: form.control, name: "email" });
 
-  // Already signed in: bounce straight to the destination instead of showing
-  // the form again — /login isn't admin-only, any signed-in user lands here.
   useEffect(() => {
     if (status !== "authenticated") return;
-    // API paths (the GitHub callback) live on the API origin: navigate there with a full load.
+    // API paths (the GitHub callback) live on the API origin and need a full load.
     if (next.startsWith("/api/")) window.location.assign(`${API_URL}${next}`);
     else router.replace(next);
   }, [status, next, router]);

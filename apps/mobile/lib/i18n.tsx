@@ -9,14 +9,7 @@ import i18next from "i18next";
 import { createElement, type ReactNode, useCallback, useMemo } from "react";
 import { I18nextProvider, initReactI18next, useTranslation } from "react-i18next";
 
-/**
- * Mobile i18n (H7's language preference applies here too), now backed by
- * i18next/react-i18next instead of a hand-rolled dict — see
- * apps/web/src/lib/i18n.ts for the same migration on the web side, and
- * packages/shared/locales for the resource files both read from.
- * `mobile.json` holds the strings unique to mobile screens; `common.json`
- * holds the strings that are (or will become) byte-identical with web.
- */
+/** H7. `common.json` holds strings shared with web; `mobile.json` the mobile-only ones. */
 export type Lang = Language;
 export const isSupportedLanguage = isLanguage;
 

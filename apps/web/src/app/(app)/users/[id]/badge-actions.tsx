@@ -16,10 +16,7 @@ import { type AccreditationLookup, logisticsApi, personName } from "@/lib/logist
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
-/**
- * H22-H24: what the accreditation desk reads about a person (badge, event
- * access) and the last door pass, each behind its own capability.
- */
+/** H22-H24: each read sits behind its own capability. */
 export function usePersonAccreditation(userId: number) {
   const canAccredit = useCan(CAPABILITIES.ACCREDIT_SCAN);
   const canScanDoor = useCan(CAPABILITIES.PRESENCE_SCAN);
@@ -53,11 +50,7 @@ export function usePersonAccreditation(userId: number) {
   };
 }
 
-/**
- * H22/H23: assign a badge (the record's primary action), or rotate and remove
- * it from the record's menu. Reading it by camera or RFID is done in the
- * mobile app.
- */
+/** H22/H23: reading a badge by camera or RFID happens in the mobile app. */
 export function useBadgeActions(person: AccreditationLookup | null, onChanged: () => void) {
   const { t } = useLocale();
   const [dialog, setDialog] = useState<"save" | "remove" | null>(null);

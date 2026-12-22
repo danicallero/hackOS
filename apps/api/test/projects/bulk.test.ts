@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createChallenge } from "./fixtures.js";
 
-/** H21: bulk enroll/withdraw every project on a challenge, idempotently. */
+/** H21 */
 
 const getApp = useTestApp();
 
@@ -42,7 +42,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
     const repoB = await createRepo("Repo B");
     const operator = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
 
-    // Repo A is already enrolled before the bulk call.
     await server.inject({
       method: "POST",
       url: `/api/repos/${repoA}/challenges`,
@@ -70,7 +69,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
       ]),
     );
 
-    // Calling again is a full no-op: no duplicates, nothing newly added.
     const again = await server.inject({
       method: "POST",
       url: `/api/challenges/${challengeId}/repos/bulk-add`,
@@ -106,7 +104,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
       url: `/api/challenges/${challengeId}/repos/bulk-add`,
       headers: asUser(operator),
     });
-    // Simulate repoB being mid-presentation when the operator bulk-removes.
     await pool.query(
       `UPDATE queue_entries SET status = 'in_room' WHERE challenge_id = $1 AND repo_id = $2`,
       [challengeId, repoB],
@@ -130,7 +127,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
     expect(byRepo[repoA]).toBe("cancelled");
     expect(byRepo[repoB]).toBe("disqualified");
 
-    // Calling again is a no-op — both entries are already terminal.
     const again = await server.inject({
       method: "POST",
       url: `/api/challenges/${challengeId}/repos/bulk-remove`,
@@ -246,7 +242,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
         headers: asUser(operator),
       });
 
-    // Two simultaneous bulk-adds: exactly one entry per repo, no duplicates.
     const [first, second] = await Promise.all([call("bulk-add"), call("bulk-add")]);
     expect(first.statusCode).toBe(200);
     expect(second.statusCode).toBe(200);
@@ -261,7 +256,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
     );
     expect(enqueues.rows[0].n).toBe(3);
 
-    // Withdraw all: one history + one audit row per entry, positions cleared.
     expect((await call("bulk-remove")).json()).toEqual({ total: 3, removed: 3, alreadySkipped: 0 });
     const removals = await pool.query(
       `SELECT count(*)::int AS n FROM queue_history WHERE action = 'remove_from_challenge'`,
@@ -272,7 +266,6 @@ describe("POST /api/challenges/:challengeId/repos/bulk-add|bulk-remove (H21)", (
     );
     expect(removeAudits.rows[0].n).toBe(3);
 
-    // Re-adding revives the canceled entries (same rows) at the bottom, in repo order.
     expect((await call("bulk-add")).json()).toEqual({ total: 3, added: 3, alreadyEnrolled: 0 });
     const revived = await pool.query(
       `SELECT repo_id, status, position FROM queue_entries WHERE challenge_id = $1 ORDER BY position`,

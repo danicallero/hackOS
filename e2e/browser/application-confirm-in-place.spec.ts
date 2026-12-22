@@ -4,8 +4,7 @@ import { installApplicationReviewFixture } from "./application-review-fixture";
 import { expect, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
-// H13: confirmations raised inside the review modal or the duplicate comparison
-// stay inside that surface instead of stacking a second dialog.
+// H13
 
 const shot = (page: Page, name: string) =>
   process.env.HACKOS_CONFIRM_SCREENSHOTS
@@ -74,8 +73,7 @@ test("revoking a spot is confirmed inside the review modal", async ({ page }) =>
 
   const confirmation = dialog.getByRole("region", { name: "Revoke spot" });
   await expect(confirmation).toBeVisible();
-  // It floats over the record instead of pushing it down, and no second
-  // decision can start while it is open.
+  // H13: it floats over the record instead of pushing it down.
   expect((await answers.boundingBox())?.y).toBe(answersTop);
   await expect(dialog.getByRole("button", { name: "Decide" })).toBeDisabled();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
@@ -146,7 +144,7 @@ test("a duplicate proposal is compared in a side panel and confirmed in place", 
   await panel.getByRole("button", { name: "Propose merge" }).click();
   const confirmation = panel.getByRole("region", { name: "Send the merge proposal?" });
   await expect(confirmation).toBeVisible();
-  // The confirmation takes the actions' place without resizing the footer.
+  // H13
   expect(await footer.boundingBox()).toEqual(footerBox);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -160,8 +158,7 @@ test("a duplicate proposal is compared in a side panel and confirmed in place", 
   await expect(panel.getByRole("button", { name: "Propose merge" })).toBeVisible();
 });
 
-// H12: after submitting, the applicant reads where decisions will come from in
-// the page itself, not in a dialog they have to dismiss.
+// H12
 test("submitting an application shows the decision sender inline", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
@@ -221,7 +218,7 @@ test("submitting an application shows the decision sender inline", async ({ page
 
   const notice = page.getByRole("status").filter({ hasText: "applications@example.test" });
   await expect(notice).toBeVisible();
-  // The stepper and status already say it was submitted; the notice only adds what comes next.
+  // The stepper and status already say it was submitted.
   await expect(notice).not.toContainText("Application submitted");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await shot(page, "submission-notice");

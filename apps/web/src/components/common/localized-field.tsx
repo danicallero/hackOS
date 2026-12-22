@@ -12,10 +12,8 @@ const LANGUAGES = ["es", "gl", "en"] as const satisfies readonly Language[];
 export type LocalizedValue = Record<Language, string>;
 
 /**
- * One text for the three languages the product ships in (es/gl/en): the
- * language picker lives inside the field's corner, so the field stays one
- * control and never grows a tab strip. The menu marks which languages already
- * hold text.
+ * The language picker sits in the field's corner so it stays one control and never grows a tab
+ * strip.
  */
 export function LocalizedField({
   id,

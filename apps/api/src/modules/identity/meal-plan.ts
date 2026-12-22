@@ -5,12 +5,8 @@ import { CUTOFF_HOURS_SQL, offeredRsvps, submitRsvps } from "../rsvps/service.js
 import { attendanceKind } from "./attendance.js";
 
 /**
- * Meal plans (#933) are now a facade over per-activity RSVPs (`rsvps` module):
- * the meal entries of the caller's offered RSVPs. A meal is offered when its
- * RSVP settings are enabled for the current event key and ask the caller's
- * attendance kind; registered participants and unclassified accounts are
- * never eligible (403 `meal_plan_not_eligible`). `unsure` reads as unanswered
- * here: the facade keeps its original yes/no shape.
+ * #933: registered participants and unclassified accounts are never eligible. `unsure` reads as
+ * unanswered to keep the yes/no API shape.
  */
 
 export interface MealPlanEntry {
@@ -26,7 +22,6 @@ export interface MealPlanEntry {
 
 export interface MealPlan {
   confirmedAt: string | null;
-  /** Hours before each meal starts when its answer locks; clients show it as the lock consequence. */
   cutoffHours: number;
   meals: MealPlanEntry[];
 }
@@ -90,19 +85,13 @@ export async function getMealPlan(db: Queryable, userId: number): Promise<MealPl
 }
 
 /**
- * A staff correction (PUT /api/users/:id/meal-plan): the route decides it, not
- * a comparison of actor and subject, so staff editing their own plan through
- * that route is still audited (H53).
+ * H53: decided by the route, not by actor != subject, so staff editing their own plan this way
+ * is still audited.
  */
 export interface MealPlanCorrection {
   actorId: number;
 }
 
-/**
- * Replace semantics over the meals (see `submitRsvps`): the body must answer
- * every open meal, locked ones may be echoed unchanged but never changed, and
- * a staff correction is partial and audited. Kept for the original yes/no API.
- */
 export async function replaceMealPlan(
   userId: number,
   answers: ReadonlyArray<{ activityId: number; attending: boolean }>,

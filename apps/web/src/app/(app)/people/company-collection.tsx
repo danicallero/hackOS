@@ -21,7 +21,6 @@ import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import { type DiaryMark, FavouritesToggle, type SponsorCard } from "./diary-actions";
 
-/** One company of `GET /api/me/diary/sponsors` (#935). */
 export interface CollectionItem extends SponsorCard {
   entry: (DiaryMark & { createdAt: string }) | null;
 }
@@ -32,7 +31,6 @@ export interface SponsorCollection {
   items: CollectionItem[];
 }
 
-/** The ring and the collection's round marks share one size; the placeholder uses it too. */
 const RING_SIZE = "size-20 sm:size-24";
 
 function ProgressRing({ collected, total }: { collected: number; total: number }) {
@@ -69,7 +67,6 @@ function ProgressRing({ collected, total }: { collected: number; total: number }
   );
 }
 
-/** The round logo badge; locked stands are a muted, dashed silhouette. */
 function CompanyBadge({ item }: { item: CollectionItem }) {
   const { t } = useLocale();
   const collected = item.entry !== null;
@@ -121,11 +118,7 @@ function CompanyBadge({ item }: { item: CollectionItem }) {
   );
 }
 
-/**
- * Companies (#935): the sponsor stands the attendee collects by scanning them,
- * as an album with progress. Kept apart from People: a stand is a sticker to
- * collect, not a contact.
- */
+/** #935: kept apart from People: a stand is a sticker to collect, not a contact. */
 export function CompanyCollection() {
   const { t } = useLocale();
   const isMobile = useIsMobile();

@@ -135,7 +135,6 @@ describe("PersonDetail (#934, #935)", () => {
       (section) => section.querySelector("h2")?.textContent === "profileAbout",
     );
     expect(about?.querySelector('a[href="https://ana.dev/"]')).not.toBeNull();
-    // The CV opens in the in-app viewer, not as a link to a new tab.
     expect(container.querySelector("a[href$='/cv']")).toBeNull();
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal("fetch", fetchMock);
@@ -298,11 +297,9 @@ describe("shared helper identity (H63)", () => {
         />,
       );
     await act(async () => renderProfile(true));
-    // The role is a property of the person, not part of the title row.
     expect(container.querySelector("header")?.textContent).not.toContain("Mentor");
     expect(container.querySelector("aside dl")?.textContent).toContain("colRoleMentor");
     expect(container.querySelector('img[src$="/api/enterprises/7/logo"]')).not.toBeNull();
-    // The company opens its page, as everywhere else the profile is shown.
     expect(container.querySelector('a[href="/companies/7"]')?.textContent).toContain("QA Corp");
     expect([...container.querySelectorAll("section > h2")].map((el) => el.textContent)).toEqual([
       "helpDeskCompany",

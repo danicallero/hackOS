@@ -36,9 +36,8 @@ const editableGrids = [
 ];
 const cellControl =
   /^(?:Select|SelectTrigger|Switch|Input|Textarea|Checkbox|InlineSelectCell|InlineTextCell|input|select|textarea)$/;
-// Design-token guardrail: classes that bypass the token scale (docs/design-web.md § Web tokens).
-// The TV wall display scales in em on its own canvas and the design-system docs
-// demonstrate raw values on purpose, so both are exempt.
+// The TV wall scales in em on its own canvas and the design-system docs demonstrate
+// raw values on purpose.
 const tokenExempt = ["apps/web/src/app/(public)/tv/", "apps/web/src/app/(public)/design-system/"];
 // The wordmark scales in em with its font size, so its letter gap cannot be a rem token.
 const spacingAllowlist = ["apps/web/src/components/common/brand.tsx"];
@@ -259,7 +258,6 @@ function scan(file) {
     violations.push(`${file}:${line}: ${rule}`);
   };
   const editable = editableGrids.some((path) => file.startsWith(path));
-  /** The `cell` renderer of a column definition the node sits in, if any. */
   const inCell = (node) => {
     for (let parent = node.parent; parent; parent = parent.parent)
       if (

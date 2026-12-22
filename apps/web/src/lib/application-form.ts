@@ -1,21 +1,16 @@
 import type { FormSection, TemplateField } from "@/lib/applications";
 import type { I18nText } from "@/lib/types";
 
-/** Locale tab order for every trilingual editor on this page. */
 export const LOCALES = ["es", "en", "gl"] as const;
 
-/** Minimal shape of a food-intolerance dictionary entry (public endpoint). */
 interface IntoleranceOption {
   id: number;
   label: I18nText;
 }
 
 /**
- * Reserved section the shirt-size/dietary fields are grouped under when a
- * form's logistics toggles are on (H11) — synthetic, never stored in
- * `application.sections`. The `__`-prefixed key can't collide with an
- * admin-authored section (the builder only ever generates lowercase
- * `section_N`/slug keys via `generatedFieldKey`).
+ * H11: synthetic, never stored. The `__` prefix cannot collide with builder-generated
+ * section keys.
  */
 export const LOGISTICS_SECTION_KEY = "__logistics__";
 
@@ -43,7 +38,6 @@ const FOOD_NOTES_FIELD: TemplateField = {
   section_key: LOGISTICS_SECTION_KEY,
 };
 
-/** The dietary-restrictions multiselect plus its free-text notes field. */
 function foodIntoleranceFields(intolerances: IntoleranceOption[]): TemplateField[] {
   return [
     {
@@ -63,12 +57,8 @@ function foodIntoleranceFields(intolerances: IntoleranceOption[]): TemplateField
 }
 
 /**
- * The shirt-size/dietary fields the server appends to the template at submit
- * time (mirrors `enrichTemplate` in `apps/api/.../applications/service.ts`),
- * so the builder's preview shows exactly what an applicant will see instead
- * of silently omitting logistics fields toggled on in Form settings. Tagged
- * with `LOGISTICS_SECTION_KEY` so they render grouped under their own
- * "Logistics" header rather than dangling as ungrouped fields.
+ * Mirrors `enrichTemplate` in the API's applications/service.ts so the builder
+ * preview matches what applicants see.
  */
 export function logisticsPreviewFields(
   askShirtSize: boolean,
@@ -82,8 +72,6 @@ export function logisticsPreviewFields(
   return extra;
 }
 
-/** Appends the synthetic Logistics section whenever any logistics field is
- *  present, so `groupFieldsBySections` can group them under a real header. */
 export function withLogisticsSection(
   sections: FormSection[],
   hasLogisticsFields: boolean,
@@ -91,11 +79,7 @@ export function withLogisticsSection(
   return hasLogisticsFields ? [...sections, LOGISTICS_SECTION] : sections;
 }
 
-/**
- * Client mirror of the API's `enrichTemplate`: the public form endpoint serves
- * the raw template, so the applicant form shows the logistics fields from the
- * first render. The server re-enriches and validates on submit.
- */
+/** Mirrors the API's `enrichTemplate`: the public form endpoint serves the raw template. */
 export function enrichTemplate(
   askShirtSize: boolean,
   askFoodIntolerances: boolean,

@@ -5,7 +5,6 @@ import { SkeletonRegion } from "@/components/common/skeletons";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
-/** The section's error, or `children` (placeholder rows in the section's own geometry) while it loads. */
 export function SettingsLoadState({
   error,
   errorKey,

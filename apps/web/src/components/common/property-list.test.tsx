@@ -180,4 +180,22 @@ describe("PropertyList (H55 T2)", () => {
     expect(container.querySelector("button[aria-label^='Shirt']")).toBeNull();
     expect(container.querySelector("dl")?.textContent).toBe("ShirtSBadgeB-1");
   });
+
+  it("keeps a row's state when a row appears above it", async () => {
+    const render = (badge: boolean) =>
+      act(async () =>
+        root.render(
+          <PropertyList title="Details">
+            {badge && <Property label="Badge">B-1</Property>}
+            <Property label="Note">
+              <input />
+            </Property>
+          </PropertyList>,
+        ),
+      );
+    await render(false);
+    const input = container.querySelector("input");
+    await render(true);
+    expect(container.querySelector("input")).toBe(input);
+  });
 });

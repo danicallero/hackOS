@@ -1,10 +1,6 @@
 "use client";
 
-// One judging queue, as a page (H46). This is a record's own detail — the
-// queue itself, its teams in call order, the rooms working it — so it is a
-// route, not a dialog (design-web.md "Is it a dialog at all?"): a live,
-// scannable list that operators link to, keep open beside the judging panel,
-// and come back to.
+// H46: a route, not a dialog: operators link to it and keep it open beside the judging panel.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
@@ -251,7 +247,7 @@ export default function QueueDetailPage() {
     setEditingPosition(null);
     setBusy(true);
     try {
-      // The API clamps out-of-range ranks to the queue's last position.
+      // The API clamps out-of-range ranks to the last position.
       await moveQueueEntry(entryId, 1_000_000_000);
       await load();
       toast.success(t("queueTeamSentToEnd"), { compactTitle: t("sendToEnd") });
@@ -288,9 +284,7 @@ export default function QueueDetailPage() {
       return;
     }
 
-    // A called team has no waiting-line rank (it already entered the waiting
-    // room) — dropping onto one means "send to the front of the waiting
-    // line," matching the same `?? 1` default the position button below uses.
+    // A called team has no rank; dropping onto one means the front of the waiting line.
     const targetPosition = target.position ?? 1;
     const side =
       event.clientY >
@@ -340,9 +334,8 @@ export default function QueueDetailPage() {
             <ol className="divide-border divide-y">
               {filteredEntries.map((entry) => {
                 const movable = entry.status === "waiting" || entry.status === "called";
-                // A called team has already entered the waiting room, so it
-                // has no waiting-line position. Keep its position control
-                // editable, but don't show a fabricated rank in the list.
+                // A called team has no rank: keep the control editable without showing a made-up
+                // one.
                 const displayPosition = entry.position;
                 const fallbackPosition = displayPosition ?? 1;
                 const requestedPosition = movePositions[entry.id] ?? String(fallbackPosition);

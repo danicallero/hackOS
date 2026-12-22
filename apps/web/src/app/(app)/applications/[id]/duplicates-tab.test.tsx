@@ -128,7 +128,6 @@ describe("DuplicatesTab comparison", () => {
     const panel = document.querySelector('[role="dialog"]');
     expect(panel?.textContent).toContain("duplicateCompareTitle");
     expect(panel?.getAttribute("data-slot")).toBe("sheet-content");
-    // An answer the form no longer asks reads as words, not as its raw key.
     expect(panel?.textContent).toContain("Travel mode");
     expect(panel?.textContent).not.toContain("travel_mode");
 
@@ -139,7 +138,7 @@ describe("DuplicatesTab comparison", () => {
     const confirmation = document.querySelector('[data-slot="inline-confirm"][aria-label]');
     expect(confirmation?.getAttribute("aria-label")).toBe("duplicateProposeConfirmTitle");
     expect(document.activeElement?.textContent).toBe("cancel");
-    // The confirmation takes the actions' cell, so the footer keeps its height.
+    // The confirmation takes the actions' cell so the footer keeps its height.
     const actions = buttonNamed("duplicateDismiss").parentElement;
     expect(actions?.hasAttribute("inert")).toBe(true);
     expect(actions?.parentElement).toBe(confirmation?.parentElement);

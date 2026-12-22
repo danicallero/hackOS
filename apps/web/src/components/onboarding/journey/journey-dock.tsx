@@ -16,7 +16,6 @@ export interface DockAction {
 type DockPrimary = {
   label: string;
   loading?: boolean;
-  /** The step cannot be finished yet: the action stays visible but unavailable. */
   disabled?: boolean;
 } & (
   | { onClick: () => void; form?: undefined }
@@ -26,11 +25,9 @@ type DockPrimary = {
 
 export interface JourneyDockActions {
   primary?: DockPrimary;
-  /** Another way to answer (change, cancel): leads the row, before the ways out. */
   secondary?: DockAction;
   /** Overrides the journey's Back while a step is inside one of its own parts. */
   onBack?: () => void;
-  /** The step's ways out (skip, remind me later), quiet at the leading edge. */
   exits?: readonly DockAction[];
   pending?: boolean;
 }
@@ -69,11 +66,7 @@ export function JourneyDock(actions: JourneyDockActions) {
   );
 }
 
-/**
- * One anatomy on every step: secondary actions and ways out at the leading edge;
- * Back and the one way forward at the trailing edge, so neither stands where the
- * other is expected.
- */
+/** Ways out lead and Back/forward trail, so neither stands where the other is expected. */
 export function DockRow({
   primary,
   secondary,

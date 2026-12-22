@@ -5,10 +5,8 @@ import { listEnterprises } from "../sponsors/service.js";
 import { type OfferedPerson, withAnswers } from "./asked-people.js";
 
 /**
- * Company members' RSVPs, read-only (H43, H55): a member sees their own
- * company through the link alone, so sponsors:manage alone does not open it;
- * logistics:stats, which already reads who answered what, sees every company.
- * No dietary or health data is part of either view.
+ * H43, H55: members see their own company through the link alone, so sponsors:manage does not open
+ * it; logistics:stats already sees these answers, for every company. No dietary or health data.
  */
 
 async function assertBelongs(userId: number, enterpriseId: number) {

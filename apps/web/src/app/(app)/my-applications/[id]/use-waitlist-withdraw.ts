@@ -1,7 +1,7 @@
 "use client";
 
-// H12: leave the waitlist. Idempotency key is stable per response+status so a
-// retry after a lost reply cannot withdraw twice.
+// H12: the idempotency key is stable per response and status, so a retry after a lost reply cannot
+// withdraw twice.
 
 import { useRef, useState } from "react";
 import { api } from "@/lib/api";

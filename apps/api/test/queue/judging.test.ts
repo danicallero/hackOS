@@ -20,7 +20,7 @@ import {
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
-/** Judging (H36, H37, H40): collaborative review, versioning, search, CSV export. */
+/** H36, H37, H40 */
 
 let app: App;
 let judgeA: number;
@@ -75,7 +75,7 @@ describe("collaborative review (H36)", () => {
     expect(first.statusCode).toBe(200);
     expect(first.json().status).toBe("draft");
 
-    // judge B raises the same score: field-level last-write-wins
+    // H36: field-level last-write-wins.
     await app.inject({
       method: "PUT",
       url: `/api/queue/entries/${entryId}/review/leases`,
@@ -99,7 +99,6 @@ describe("collaborative review (H36)", () => {
     });
     const rows = versions.json();
     expect(rows).toHaveLength(2);
-    // "Innovación pasó de 7 a 9, lo cambió la jueza B"
     expect(rows[1].author_id).toBe(judgeB);
     expect(rows[1].changed_fields).toContain("scores.innovation");
     expect(rows[1].previous["scores.innovation"]).toBe(7);
@@ -150,7 +149,7 @@ describe("collaborative review (H36)", () => {
     });
     expect(review.json().status).toBe("submitted");
 
-    // correction after submit (H36): allowed, versioned, still submitted
+    // H36
     const fix = await app.inject({
       method: "PATCH",
       url: `/api/queue/entries/${entryId}/review`,
@@ -302,10 +301,8 @@ describe("collaborative review (H36)", () => {
       url: "/api/me",
       headers: asUser(assignedJudge),
     });
-    // H8 full-replacement: a roster judge with no visible role of their own
-    // (no role_grant_rules wires enterprise_judges to a role) has no
-    // badge/wallet/scanner display label — isEnterpriseJudge is the fact to
-    // check, not a retired "judge" bucket.
+    // H8: no role_grant_rules wires enterprise_judges to a role, so isEnterpriseJudge is the
+    // fact to check.
     expect(me.json().isEnterpriseJudge).toBe(true);
     expect(me.json().visibleRoleName).toBeNull();
     expect(me.json().capabilities).toEqual([]);
@@ -483,7 +480,7 @@ describe("judging sessions (H36 presence)", () => {
         payload: {},
       });
     await join();
-    await join(); // reconnect: no duplicate open session
+    await join(); // Reconnect.
 
     const sessions = await app.inject({
       method: "GET",
@@ -530,7 +527,7 @@ describe("manual search (H37)", () => {
     const hits = res.json();
     expect(hits).toHaveLength(1);
     expect(hits[0].id).toBe(e1);
-    expect(hits[0].has_review).toBe(true); // UI opens the existing one — never a second evaluation
+    expect(hits[0].has_review).toBe(true); // H37
     expect(hits[0].review_status).toBe("submitted");
 
     const byId = await app.inject({
@@ -737,7 +734,7 @@ describe("CSV export (H40)", () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("text/csv");
     expect(res.body).toContain("repo_name,status");
-    expect(res.body).toContain('"Comma, ""Quote"" Team"'); // proper CSV escaping
+    expect(res.body).toContain('"Comma, ""Quote"" Team"');
   });
 
   it("blocks an exporter from extracting another challenge's CSV", async () => {

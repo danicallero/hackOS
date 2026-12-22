@@ -20,7 +20,6 @@ function entryNameOf(id: string) {
   return entry?.name ?? id;
 }
 
-/** Re-reads every live value when the theme class on <html> changes. */
 function subscribeTheme(notify: () => void) {
   const observer = new MutationObserver(notify);
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
@@ -35,14 +34,10 @@ function useThemeKey() {
   );
 }
 
-/**
- * The value the browser resolves for a property of the element the returned ref
- * is put on: a CSS property name in camelCase, or a custom property (`--x`).
- * Reading the rendered element keeps the page true to the stylesheet.
- */
+/** Read from the rendered element so the page stays true to the stylesheet. */
 const COLOUR_FUNCTION = /^(color|oklch|oklab|lab|lch|hsl|hwb|rgba?)\(/;
 
-/** The browser reports modern colour spaces verbatim; a rendered pixel gives the sRGB hex people read. */
+/** The browser reports modern color spaces verbatim; painting a pixel yields the sRGB hex. */
 function toHex(value: string): string {
   if (!COLOUR_FUNCTION.test(value)) return value;
   const context = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
@@ -83,7 +78,6 @@ export function Code({ children }: { children: ReactNode }) {
   return <code className="font-mono text-[0.8125rem] break-all">{children}</code>;
 }
 
-/** An element carrying a token's utility class, with the value the browser resolves for it. */
 export function Sample({
   className,
   style,
@@ -112,7 +106,6 @@ export function Sample({
   );
 }
 
-/** Columns of a token table: the sample cells, then the name and the utility class. */
 export function TokenTable({
   columns,
   children,
@@ -192,12 +185,10 @@ function PropsRows({ rows }: { rows: readonly PropRow[] }) {
   );
 }
 
-/** Props of a component, with their values taken from typed constants beside the component. */
 export function PropsTable({ rows }: { rows: readonly PropRow[] }) {
   return <PropsRows rows={rows} />;
 }
 
-/** A live preview on the page canvas. */
 export function Preview({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
@@ -247,7 +238,6 @@ export function DoDont({ items }: { items: readonly Guideline[] }) {
   );
 }
 
-/** The fixed sections every component page has, in the order of the "On this page" list. */
 export const DOC_SECTIONS = {
   preview: "designSystemSecPreview",
   variants: "designSystemSecVariants",
@@ -280,7 +270,6 @@ export function DocSection({
   );
 }
 
-/** A labelled row of one matrix: a heading, then what it holds. */
 export function MatrixRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid items-center gap-x-4 gap-y-2 sm:grid-cols-[8rem_1fr]">
@@ -291,21 +280,22 @@ export function MatrixRow({ label, children }: { label: string; children: ReactN
 }
 
 export interface VariantNote {
-  /** The prop value, shown as code. */
   label: string;
   text: MessageKey;
+}
+
+export function booleanProp(name: string, description: MessageKey): PropRow {
+  return { name, type: "boolean", default: "false", description };
 }
 
 export interface ComponentDoc {
   /** "<Name> is used to …": one sentence, present tense. */
   purpose: MessageKey;
-  /** What to use it for and what to use instead, naming the alternative. */
+  /** Names the alternative too. */
   usage?: MessageKey;
   accessibility: MessageKey;
   preview: ReactNode;
-  /** One bullet per value, above the live variants. */
   variantNotes?: readonly VariantNote[];
-  /** Registry ids of the components this one is used with or replaced by. */
   related?: readonly string[];
   variants?: ReactNode;
   states?: ReactNode;
@@ -313,7 +303,6 @@ export interface ComponentDoc {
   guidelines?: readonly Guideline[];
 }
 
-/** One fixed anatomy for every component page (Primer-style): purpose, preview, variants, states, props, guidelines, accessibility. */
 export function ComponentPage({ doc }: { doc: ComponentDoc }) {
   return (
     <div className="space-y-8">
@@ -389,7 +378,6 @@ function AccessibilityNote({ text }: { text: MessageKey }) {
   return <p className="text-sm">{t(text)}</p>;
 }
 
-/** The sections a component page shows, for the "On this page" list. */
 export function sectionsOf(doc: ComponentDoc): DocSectionId[] {
   return [
     "preview",

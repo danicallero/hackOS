@@ -21,7 +21,6 @@ it("refreshes once, jittered, for a burst across its streams, without polling", 
   root = createRoot(document.createElement("div"));
   await act(async () => root?.render(<GalleryRefresh />));
   const streams = mocks.subscribe.mock.calls.map(([, options]) => options);
-  // A burst across streams coalesces into one refresh inside the jitter window.
   act(() => {
     streams[0]?.onEvent();
     streams[1]?.onEvent();
@@ -29,7 +28,6 @@ it("refreshes once, jittered, for a burst across its streams, without polling", 
     vi.advanceTimersByTime(3_000);
   });
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
-  // No timer-driven refresh without a signal.
   act(() => vi.advanceTimersByTime(10 * 60_000));
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
 });

@@ -26,13 +26,8 @@ const BADGE = cn(
 );
 
 /**
- * The account photo (#934). It saves on its own, outside the personal-details
- * form: the API stores it privately and every surface reads it through the
- * authenticated photo route. People who scanned the owner see it only when
- * the public profile's photo switch is on. A camera control on the avatar
- * opens the file picker, or a change/remove menu once a photo exists.
- * Only the public profile editor passes `publicProfile`: what it uploads is
- * also shown on that profile, in the same request.
+ * #934. The API stores the photo privately; scanners see it only when the public profile's photo
+ * switch is on.
  */
 export function ProfilePhoto({
   size = "md",
@@ -96,9 +91,8 @@ export function ProfilePhoto({
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          // A label around the file input, not a button calling `input.click()`: the
-          // tap opens the picker natively, which iOS browsers honor where a scripted
-          // click on the hidden input was reported to do nothing (H15 share step).
+          // A label, not a button calling `input.click()`: iOS browsers were reported to ignore the scripted
+          // click on a hidden input (H15).
           <label
             className={cn(
               triggerClass,

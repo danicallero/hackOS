@@ -1,14 +1,8 @@
 "use client";
 
-// Application form record (H10–H15, H57), one view per job, each gated by
-// capability: Review, Waitlist, Outbox and Sent are the responses; Duplicates
-// (applications:review); Questions (applications:manage); Settings holds the
-// form's settings (manage) and late submissions (applications:decide).
-// A reviewer without applications:decide sees Outbox and Sent read-only:
-// ResponsesTab and ReviewModal gate every send/resend/revoke on decide (H57).
-//
-// NOTE: the applications template uses templateFieldSchema (FIELD_KINDS), not
-// the judging questionSchema. i18n labels carry {en,es,gl} (plan/07 §2).
+// H10-H15, H57: without applications:decide, Outbox and Sent are read-only; each
+// send/resend/revoke is gated in ResponsesTab and ReviewModal. i18n labels carry
+// {en,es,gl} (plan/07 §2).
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -74,10 +68,9 @@ export default function ApplicationDetailPage() {
   const canReview = useCan(CAPABILITIES.APPLICATIONS_REVIEW);
   const canDecide = useCan(CAPABILITIES.APPLICATIONS_DECIDE);
   const canStats = useCan(CAPABILITIES.LOGISTICS_STATS);
-  // H57: a reviewer can see the outbox/sent rows read-only, not just deciders —
-  // ResponsesTab/ReviewModal independently gate every actual action on canDecide.
+  // H57
   const canSeeDecisions = canReview || canDecide;
-  // H57: the day-to-day lists come first, then the form's questions and settings.
+  // H57
   const applicationTabs = [
     canReview ? "review" : null,
     canReview ? "waitlist" : null,
@@ -98,8 +91,7 @@ export default function ApplicationDetailPage() {
       | "questions"
       | "settings" => value !== null,
   );
-  // Access to this page already requires one of manage/review/decide (nav.ts),
-  // so applicationTabs is never empty — the first gated tab is a safe default.
+  // nav.ts requires manage, review or decide, so applicationTabs is never empty.
   const searchParams = useSearchParams();
   const responseRequested = searchParams.has("response");
   const settingsSections = [
@@ -132,10 +124,7 @@ export default function ApplicationDetailPage() {
     aliases: { builder: "questions", late: "settings" },
   });
 
-  // H11-H14: every application workspace uses the protected metadata endpoint.
-  // This lets decision-only staff open a closed form without granting the
-  // builder's update controls. A failed live refresh keeps the last complete
-  // shell, so stats, tabs and the active list survive a transient error.
+  // H11-H14: the protected metadata endpoint lets decision-only staff open a closed form.
   const {
     data: form,
     error: formError,
@@ -174,11 +163,6 @@ export default function ApplicationDetailPage() {
     numbered: boolean;
   } | null>(null);
 
-  // The builder (Form settings + Questions) is the only tab with local
-  // unsaved edits — track both cards' dirtiness so leaving the page (or
-  // switching to another tab) while either is dirty asks for confirmation
-  // instead of silently discarding the draft, matching the event-settings
-  // builder's guard.
   const metadataDirtyRef = useRef(false);
   const questionsDirtyRef = useRef(false);
   const [builderDirty, setBuilderDirty] = useState(false);
@@ -254,7 +238,6 @@ export default function ApplicationDetailPage() {
   }
 
   const w = form ? windowState(form, t) : null;
-  // The funnel summarises responses, so the form's own views go without it.
   const responseView = tab !== "questions" && tab !== "settings";
   const views = (
     <UnderlineNav
@@ -512,7 +495,7 @@ function StatsStrip({ stats }: { stats: ApplicationStats }) {
   return <FunnelSummary funnel={applicationFunnel(stats)} className="rounded-surface border p-5" />;
 }
 
-// Same frame as the funnel summary so the tabs below do not move when statistics arrive (H72).
+// Same frame as the funnel summary so the tabs do not move when statistics arrive (H72).
 function StatsStripSkeleton() {
   return (
     <div aria-hidden="true" className="space-y-(--page-section-gap) rounded-surface border p-5">

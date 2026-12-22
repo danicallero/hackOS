@@ -4,10 +4,7 @@ import { z } from "zod";
 import type { RouteAccessPolicy } from "../../../lib/route-policy.js";
 import { describeUnverifiedRemoval, removeUnverifiedAccount } from "../unverified-removal.js";
 
-/**
- * "I didn't create this account" (H1, H54): the token-scoped deletion behind
- * the link in every verification reminder. See ../unverified-removal.ts.
- */
+/** H1, H54 */
 export function registerUnverifiedRemovalRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const config = {

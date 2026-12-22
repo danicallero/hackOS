@@ -41,7 +41,7 @@ function applicationStep(response: MyResponseSummary, forms: PublicForm[]): Next
   return null;
 }
 
-/** H12, H15, H20, H38: what this person has pending, most urgent first. */
+/** H12, H15, H20, H38: most urgent first. */
 export function nextSteps({
   me,
   responses,

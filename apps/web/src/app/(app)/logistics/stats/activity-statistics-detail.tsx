@@ -12,7 +12,6 @@ import { StatsChart } from "./stats-chart";
 
 export type ActivityStatisticsKind = "meals" | "activities";
 
-/** The meal or activity a detail route names, once the live figures have arrived. */
 export function findActivityStatistics(
   stats: LogisticsStats,
   kind: ActivityStatisticsKind,
@@ -32,7 +31,7 @@ export function ActivityStatisticsDetail({
   stats: LogisticsStats;
   meal?: LogisticsStats["meals"][number];
   activity?: LogisticsStats["activities"][number];
-  /** #933: present only for meals offered to sponsors. */
+  /** #933: only for meals offered to sponsors. */
   mealPlan?: MealPlanSummary;
 }) {
   const { t, language } = useLocale();
@@ -116,12 +115,12 @@ export function ActivityStatisticsDetail({
   );
 }
 
-// Every section heading keeps the height of the one holding Export, so side-by-side rows start level.
+// Every heading takes the height of the one holding Export, so rows start level.
 const HEADING_ROW = "flex min-h-control items-center justify-between gap-3";
 
 const SWATCHES = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
 
-// The figures beside the donut are its legend: each row carries its slice's colour.
+// The figures beside the donut are its legend.
 function StatsSection({
   title,
   data,

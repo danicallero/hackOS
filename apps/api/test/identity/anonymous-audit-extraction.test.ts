@@ -1,7 +1,6 @@
+import "./env.js";
 import { describe, expect, it } from "vitest";
 import { createUser, ensureApplicationFormVersion, useTestApp } from "../helpers.js";
-
-/** H54: only explicitly retained, identity-free answers survive account anonymization. */
 
 const getApp = useTestApp();
 

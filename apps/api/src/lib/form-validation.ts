@@ -11,9 +11,9 @@ import { canonicalCityAnswer } from "@hackos/shared/places";
 import { BadRequestError } from "./errors.js";
 
 /**
- * Form-answer validation (H11, H12, H19, H56), shared by applications and
- * projects. Pure: no database, workflow or worker imports, so any domain can
- * validate against a form template without loading another domain's service.
+ * H11, H12, H19, H56. Pure (no database, workflow or worker imports), so any
+ * domain can validate against a form template without loading another domain's
+ * service.
  */
 
 function isEmpty(value: unknown): boolean {
@@ -221,7 +221,7 @@ const KIND_CHECKS = new Map<string, KindCheck>([
 const checkStringKind: KindCheck = (_f, value) =>
   typeof value === "string" ? null : "must be a string";
 
-/** First failure for one non-empty answer: kind shape (H11), then builder rules. */
+/** H11 */
 function fieldAnswerError(field: TemplateField, value: unknown): FieldErrorMessage | null {
   const shapeError = (KIND_CHECKS.get(field.kind) ?? checkStringKind)(field, value);
   return shapeError ?? checkFieldValidation(field, value);

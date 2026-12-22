@@ -112,7 +112,6 @@ beforeEach(() => {
   session.rep = true;
   session.manager = false;
   container = document.createElement("div");
-  // The desktop table, not the phone list.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   document.body.append(container);
   root = createRoot(container);
@@ -217,7 +216,6 @@ describe("cross-company challenges (H71)", () => {
     const toggle = () => document.querySelector('[role="menuitemcheckbox"]')!;
     await act(async () => user.click(toggle()));
     expect(api.put).toHaveBeenCalledWith("/api/sponsor-pages/challenges", { shared: true });
-    // The menu stays open, showing the new state.
     expect(toggle().getAttribute("aria-checked")).toBe("true");
   });
 

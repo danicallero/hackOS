@@ -1,6 +1,6 @@
 "use client";
 
-// Queue admin surface for rooms and assignments (H46).
+// H46.
 
 import { useEffect, useState } from "react";
 import { EntityCombobox } from "@/components/common/entity-combobox";
@@ -13,13 +13,9 @@ import { toast } from "@/lib/toast";
 import type { EnterpriseSummary } from "@/lib/types";
 
 /**
- * Room -> enterprise pool assignment. Admin-only (H46), and enterprise-only:
- * this picks which company a room belongs to, not which of that company's
- * queues it serves — that is a separate decision made from the queue's own
- * page (Judging queues -> a queue -> Rooms), reachable by admins and the
- * enterprise's own reps. When the enterprise runs exactly one queue, the
- * server wires the room to it automatically; that link can still be undone
- * from the queue's own page without removing the room from the pool.
+ * H46: picks which company a room belongs to, not which of that company's queues
+ * it serves; that is decided on the queue's own page. With a single queue the
+ * server links the room to it automatically.
  */
 export function AssignmentsEditor({
   roomId,
@@ -43,7 +39,6 @@ export function AssignmentsEditor({
   const assignedEnterpriseId = assignments?.enterprise?.enterprise_id ?? 0;
 
   useEffect(() => {
-    // Auto-derive the selected enterprise from async-loaded assignments data.
     setEnterpriseId(assignedEnterpriseId ? String(assignedEnterpriseId) : "");
   }, [assignedEnterpriseId]);
 

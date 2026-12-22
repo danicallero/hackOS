@@ -71,7 +71,6 @@ for (const fields of [template, []]) {
     await at(JUDGING_ANCHORS.timerToggle, 1).click();
     await next("criteria");
 
-    // The room's own form, not the demo's.
     await expect(at(JUDGING_ANCHORS.criteria)).toContainText("Score");
     for (const score of await at(JUDGING_ANCHORS.criteria)
       .getByRole("button", { name: "8", exact: true })
@@ -94,8 +93,7 @@ for (const fields of [template, []]) {
     expect(calls.filter((call) => /queue|judging|repos/.test(call))).toEqual([]);
     expect(calls.filter((call) => !call.startsWith("GET "))).toEqual([]);
 
-    // On a phone the last confirmations cover the buttons while they last, and
-    // a pointer left over one keeps it open.
+    // On a phone the confirmations cover the buttons, and a hovering pointer keeps them open.
     await page.mouse.move(0, 400);
     await expect(page.locator("[data-sileo-toast]")).toHaveCount(0, { timeout: 15_000 });
     await at(JUDGING_ANCHORS.demoExit).click();

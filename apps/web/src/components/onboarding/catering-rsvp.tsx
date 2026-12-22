@@ -28,18 +28,8 @@ interface GuidedRsvp {
 }
 
 /**
- * Attendee RSVP editor: one row per open RSVP (yes / no / unsure). Used as an
- * editable section of My profile and as the onboarding RSVP step. Every answer
- * is optional; locked items are read-only.
- *
- * Integration points for the host page:
- * - `<CateringRsvpSection userId onDirtyChange onSaved />` fetches and saves on its own,
- *   from the page's contextual save bar;
- *   show an explicit empty state when no activity is offered.
- * - `onSaved` runs after a successful save (refresh the session so
- *   `pendingProfileTasks` / the onboarding step re-evaluate).
- * - `<CateringRsvpForm items save .../>` is the controlled form for hosts that
- *   already hold the items (e.g. the onboarding flow).
+ * `onSaved` hosts must refresh the session so `pendingProfileTasks` and the onboarding step
+ * re-evaluate.
  */
 export function CateringRsvpSection({
   userId,
@@ -218,7 +208,6 @@ export function CateringRsvpForm({
   );
 }
 
-/** Activities grouped by their day in the event's timezone, in the order given. */
 function byDay(items: readonly RsvpItem[], language: Language) {
   const days: { day: string; label: string; items: RsvpItem[] }[] = [];
   for (const item of items) {

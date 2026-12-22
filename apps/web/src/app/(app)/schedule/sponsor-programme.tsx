@@ -29,7 +29,6 @@ import { SlotAssignment, takeawayLabel, useSlotAssignment } from "./schedule-spo
 import { type HourLook, hourRange, SponsorHours } from "./sponsor-hours";
 import { type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
-/** Booked hours in time order, then the talks still without one. */
 export function programmeTalks({ slots, activities }: SponsorProgrammeData): SponsorTalk[] {
   return [
     ...slots.flatMap((slot) =>
@@ -49,7 +48,7 @@ export function programmeTalks({ slots, activities }: SponsorProgrammeData): Spo
   ];
 }
 
-/** H68/H69: every company's hours and talks; whoever manages the schedule assigns from here. */
+/** H68, H69 */
 export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const { t, language } = useLocale();
   const { can } = useSessionContext();

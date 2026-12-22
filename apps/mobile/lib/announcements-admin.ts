@@ -24,7 +24,6 @@ export interface AnnouncementRecipient {
   email: string;
 }
 
-/** Admin record — `GET /api/announcements` and `GET /api/announcements/:id`. */
 export interface AdminAnnouncement {
   id: number;
   author_id: number;
@@ -110,7 +109,7 @@ export async function fetchFoodIntolerances(): Promise<
   return response.intolerances;
 }
 
-/** Whether the deployment has a translation provider configured — hide/disable the action when false. */
+/** False when no translation provider is configured: hide the action. */
 export async function fetchTranslateAvailability(): Promise<boolean> {
   const response = await apiFetch<{ available: boolean }>(
     "/api/announcements/translate-availability",

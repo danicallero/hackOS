@@ -10,7 +10,7 @@ import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import { TvBody, TvHeader, TvScreen } from "./tv-screen";
 
-/** H60: reveal content on the existing live mode; no extra manual TV mode. */
+/** H60: no extra manual TV mode. */
 export function PublishedWinners({
   event,
   children,
@@ -39,7 +39,7 @@ export function PublishedWinners({
         <h1 className="font-display bg-(--brand-blue) border-(--brand-ink) border-b-[0.14em] px-[1em] py-[0.5em] text-[2.4em] font-bold text-balance">
           {t("winnersTabLabel")}
         </h1>
-        {/* Remounted per page so every page replays its reveal: the lowest place lands first, the winner last. */}
+        {/* Keyed by page so each replays its reveal. */}
         <ol key={page % pages} className="grid min-h-0 flex-1 auto-rows-fr">
           {visible.map((winner, index) => (
             <li

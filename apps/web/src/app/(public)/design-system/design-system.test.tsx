@@ -29,7 +29,7 @@ Element.prototype.scrollIntoView ??= () => {};
 
 const { COMPONENT_DOCS, viewOf } = await import("./doc-views");
 
-// H72: every foundation and component page renders and offers its anchors.
+// H72
 describe("design-system reference", () => {
   const documented = DESIGN_SYSTEM_ENTRIES.filter((entry) => entry.group !== "patterns");
 

@@ -52,7 +52,6 @@ describe("company RSVP matrix (H43)", () => {
     ]);
     expect(rows[0]?.textContent).toContain("sponsorRsvpNotAsked");
     expect(rows[0]?.textContent).toContain("rsvpUnanswered");
-    // Blank cells stay blank on screen (docs/ui-standard.md §3): only the answers are drawn.
     const visible = [...(rows[0]?.querySelectorAll("td") ?? [])].map((cell) =>
       [...cell.childNodes].filter((node) => !(node as Element).classList?.contains("sr-only")),
     );

@@ -14,7 +14,7 @@ import { useServerResource } from "@/hooks/use-server-resource";
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PersonDirectoryEntry, personAttendanceHref } from "@/lib/logistics";
 
-// H22/H24: the roster is the way into one person's badge and presence corrections.
+// H22/H24
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -44,7 +44,7 @@ export function PeopleTab() {
   const fullName = (row: PersonDirectoryEntry) =>
     [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
   const href = (row: PersonDirectoryEntry) => personAttendanceHref(row.userId);
-  // One state per row: no event access outranks being inside or outside.
+  // No event access outranks being inside or outside.
   const state = (row: PersonDirectoryEntry) =>
     !row.eventAccess ? (
       <StatusBadge tone="danger">{t("noEventAccessStatus")}</StatusBadge>

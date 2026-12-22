@@ -1,14 +1,9 @@
 import { valkey } from "../../lib/valkey.js";
 
 /**
- * iOS devices whose app is mirroring the read model right now (#966). The
- * foreground app starts every desired Live Activity locally and registers
- * it (`PUT …/sessions`); a push-to-start sent in that same moment would put
- * a second activity of the same subject on the device, and the server can
- * address only one of them — the other stays until iOS removes it hours
- * later. So for a short window after the app reads its state, the worker
- * leaves starts to the app. Valkey is only an optimization here: when it is
- * unavailable the worker starts remotely as before.
+ * #966: the foreground app starts its activities itself; a push-to-start at the same moment
+ * would leave a duplicate the server cannot address. When Valkey is unavailable the worker
+ * starts remotely: a possible duplicate beats no activity.
  */
 const FOREGROUND_WINDOW_SECONDS = 30;
 
@@ -22,7 +17,6 @@ export async function markDeviceForeground(deviceRowId: number): Promise<void> {
   }
 }
 
-/** The subset of `deviceRowIds` read by their app within the window. */
 export async function foregroundDevices(deviceRowIds: number[]): Promise<Set<number>> {
   if (deviceRowIds.length === 0) return new Set();
   try {

@@ -4,16 +4,7 @@ import { describe, expect, it } from "vitest";
 import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 
-/**
- * H45/H47: event config — public hacking window + admin edit.
- *
- * PUT /api/event enforces one capability per field group (H8) instead of a
- * single blanket gate: EVENT_MANAGE (identity/timing), VENUE_MANAGE
- * (venue/Wi-Fi), WALLET_MANAGE (Apple Wallet pass), PRESENCE_MANAGE,
- * INVITES_MANAGE (sponsor/staff invite-claim requirements), INTOLERANCES_MANAGE
- * (the shirt-size catalog). GET /api/event is readable by anyone holding at
- * least one of them.
- */
+/** H45/H47, H8 */
 
 const getApp = useTestApp();
 
@@ -63,7 +54,6 @@ describe("event config (H45/H47)", () => {
       { field: "name", capability: CAPABILITIES.EVENT_MANAGE },
     ]);
 
-    // The venue fields that capability *does* own still work.
     const ok = await a.inject({
       method: "PUT",
       url: "/api/event",
@@ -195,7 +185,6 @@ describe("event config (H45/H47)", () => {
     const pub = await a.inject({ method: "GET", url: "/api/public/event" });
     expect(pub.json().passFrontFields).toEqual(fields);
 
-    // Omitted fields stay untouched by an unrelated wallet save.
     const other = await a.inject({
       method: "PUT",
       url: "/api/event",
@@ -242,13 +231,11 @@ describe("event config (H45/H47)", () => {
     expect(put.statusCode).toBe(200);
     expect(put.json()).toMatchObject({ wifiSsid: "hackos-guest", wifiPassword: "s3cr3t" });
 
-    // The settings page reads them back; the public website's feed must not.
     const admin = await a.inject({ method: "GET", url: "/api/event", headers: asUser(manager) });
     expect(admin.json().wifiPassword).toBe("s3cr3t");
     const pub = await a.inject({ method: "GET", url: "/api/public/event" });
     expect(JSON.stringify(pub.json())).not.toContain("s3cr3t");
 
-    // …but the screens standing in the venue do, via the TV feed.
     const tv = await a.inject({ method: "GET", url: "/api/tv/config" });
     expect(tv.json()).toEqual({
       wifi: { ssid: "hackos-guest", password: "s3cr3t" },
@@ -443,7 +430,6 @@ describe("event config (H45/H47)", () => {
     expect(dropped.statusCode).toBe(409);
     expect(dropped.json().error.details.shirtSizesInUse).toEqual([{ value: "XL", count: 1 }]);
 
-    // Unused sizes can still be removed.
     expect((await put(["XXL", "XL", "L"])).statusCode).toBe(200);
   });
 
@@ -535,7 +521,6 @@ describe("event config (H45/H47)", () => {
       ["e2026", "Old name"],
       ["e2027", "New name"],
     ]);
-    // The old edition keeps its own windows and name in its snapshot.
     expect(editions.rows[0].settings_snapshot).toMatchObject({
       name: "Old name",
       hacking_starts_at: "2026-03-01T10:00:00+00:00",

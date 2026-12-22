@@ -6,20 +6,11 @@ import { createVerificationReminderLink } from "../identity/auth.js";
 import { issueUnverifiedRemovalLinks, webUrl } from "../identity/unverified-removal.js";
 
 /**
- * Escalating reminders for people who stalled (H1, H12, H52). Two independent
- * series, each at most three emails, five days apart:
+ * Reminders for people who stalled (H1, H12, H52): unverified accounts and unsubmitted drafts.
  *
- *  - Unverified account: created five days ago and still unverified. Every
- *    email carries a fresh verification link and the "I didn't create this
- *    account" removal link (unverified-removal.ts).
- *  - Draft application: a verified account whose draft was last edited five
- *    days ago and still is not submitted, while it can still be submitted.
- *
- * An unverified account only ever receives the first series: its drafts stay
- * silent until the address is verified. The third email of each series says
- * it is the last. Rows are claimed with FOR UPDATE SKIP LOCKED and their
- * counter advances in the same transaction that queues the email, so
- * overlapping ticks never double-send and a failed tick sends nothing.
+ * An unverified account only gets the first series, so nothing else reaches an address that may not
+ * be its owner's. Rows are claimed FOR UPDATE SKIP LOCKED and their counter advances in the
+ * transaction that queues the email, so ticks never double-send and a failed tick sends nothing.
  */
 
 const QUEUE_NAME = "lifecycle-reminders";
@@ -27,7 +18,7 @@ const QUEUE_NAME = "lifecycle-reminders";
 const REMINDER_INTERVAL_DAYS = 5;
 const MAX_REMINDERS = 3;
 const BATCH_SIZE = 200;
-/** A reminder is read days after it is sent, unlike the one-hour sign-up link. */
+/** Reminders are read days later, unlike the one-hour sign-up link. */
 const VERIFICATION_LINK_TTL_SECONDS = 3 * 24 * 3600;
 
 const LEVELS = ["1", "2", "3"] as const;
@@ -156,7 +147,7 @@ export async function runLifecycleRemindersOnce(): Promise<{
 }> {
   return withTransaction(async (client) => ({
     unverified: await remindUnverifiedAccounts(client),
-    // Draft nudges belong to the current edition; skip them once it is closed.
+    // Draft nudges belong to the current edition.
     drafts: (await isScopedEditionClosed(client)) ? 0 : await remindDraftApplications(client),
   }));
 }
@@ -165,7 +156,7 @@ registerWorker(QUEUE_NAME, async () => {
   await runLifecycleRemindersOnce();
 });
 
-/** Schedules the recurring sweep. Skipped in tests, which call runLifecycleRemindersOnce(). */
+/** Not scheduled in tests. */
 export async function scheduleLifecycleReminders(): Promise<void> {
   if (config.isTest) return;
   await getQueue(QUEUE_NAME).add(

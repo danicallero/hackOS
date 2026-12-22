@@ -14,7 +14,7 @@ import type { Language } from "@/lib/types";
 import { ProjectCarousel } from "./project-carousel";
 import { ProjectVideo } from "./project-video";
 
-/** H16: public project content keeps the organizer's section order and hides unanswered questions. */
+/** H16: keeps the organizer's section order and hides unanswered questions. */
 export function ProjectAnswers({
   project,
   language,
@@ -23,7 +23,6 @@ export function ProjectAnswers({
 }: {
   project: NativeProject;
   language: Language;
-  /** Name of the project description, shown when the form has no description question. */
   descriptionLabel?: string;
   /** Answers the surrounding view already shows, so they are not repeated. */
   omitFieldKeys?: string[];

@@ -90,11 +90,7 @@ const LOAD_MORE_THRESHOLD = 130;
 const LOAD_MORE_BANDS = 12;
 const LOAD_MORE_END_DISTANCE = 24;
 
-/**
- * Android's scroll recognizer must participate in notification-row swipes:
- * without this native gesture boundary, a mostly vertical drag can be claimed
- * by Swipeable and reveal the delete action instead of scrolling the inbox.
- */
+/** #626: registers the list's scroll, so an activating scroll cancels a row's swipe. */
 function NotificationScrollGestureBoundary({
   enabled,
   gesture,
@@ -108,10 +104,7 @@ function NotificationScrollGestureBoundary({
   return <GestureDetector gesture={gesture}>{children}</GestureDetector>;
 }
 
-/**
- * Where the alerts gear lands: Account, with the Notifications row
- * highlighted once so people learn where preferences live (H51).
- */
+/** H51: the highlighted row teaches where preferences live. */
 export function alertsPreferencesHref() {
   // A fresh `highlightAt` per tap lets Account replay the scroll even when it
   // is already mounted (or focused) and the highlight value is unchanged.
@@ -121,11 +114,7 @@ export function alertsPreferencesHref() {
   } as const;
 }
 
-/**
- * H51: the inbox viewer, presented as a sheet from the Schedule bell. Read,
- * unread and delete live on each row; every notification setting is in
- * Account → Notifications.
- */
+/** H51: notification settings live in Account, not in this inbox. */
 export default function NotificationsScreen() {
   useColorScheme();
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
@@ -285,7 +274,6 @@ const MessagesView = memo(function MessagesView({
     };
   }, [all.load, unread.load]);
 
-  /** Applies an update to whichever of the two caches currently holds `itemId`, keeping both in sync. */
   function updateBothCaches(itemId: number, update: (row: InboxItem) => InboxItem) {
     for (const cache of [all, unread]) {
       cache.setData((current) =>
@@ -515,16 +503,8 @@ const MessagesView = memo(function MessagesView({
 
   const isDragging = useSharedValue(false);
 
-  // Overscrolling past the bottom (iOS's native rubber-band) drives the ring
-  // continuously on the UI thread (no per-frame React re-render, so it never
-  // steps) and ratchets a light haptic tick every ~1/12th of the way to the
-  // threshold, then a stronger one the moment it arms; releasing while armed
-  // loads the next page, dragging back below the threshold before releasing
-  // cancels silently — same feel as the OS's own pull gestures. Gated on
-  // `isDragging`: a short list whose content is shorter than the viewport
-  // reports a "positive overscroll" at rest (offset 0, contentSize <
-  // layoutMeasurement), which would otherwise show the ring with no finger
-  // on the screen.
+  // Gated on `isDragging`: content shorter than the viewport reports a positive overscroll at rest,
+  // which would show the ring with no finger on the screen.
   const scrollHandler = useAnimatedScrollHandler(
     {
       onBeginDrag: () => {
@@ -701,7 +681,6 @@ const RING_STROKE = 2.5;
 const RING_RADIUS = (RING_SIZE - RING_STROKE) / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-/** Gray hint sitting where the ring appears — fades out the moment the ring fades in, never both at once. */
 function PullHintText({
   progress,
   label,
@@ -727,15 +706,8 @@ function PullHintText({
 }
 
 /**
- * Closes continuously as `progress` (a shared value, updated every scroll
- * frame on the UI thread — never through React state) approaches 1. Two
- * rings are stacked (secondary-color, then accent) and cross-faded by
- * opacity for the armed switch — animating an SVG stroke *color* directly
- * crashes RNSVG's Fabric prop conversion, so only numeric props
- * (`strokeDashoffset`, `opacity`) are ever driven through `useAnimatedProps`/
- * `useAnimatedStyle`. The center is never filled with a solid disc — the
- * "release" state is instead a down arrow that the same fill motion reveals
- * in the last stretch, no text involved.
+ * Only numeric SVG props are animated: animating a stroke color crashes RNSVG's Fabric prop
+ * conversion.
  */
 function LoadMoreRing({
   progress,
@@ -753,8 +725,6 @@ function LoadMoreRing({
     strokeDashoffset: RING_CIRCUMFERENCE * (1 - Math.max(0, Math.min(1, progress.value))),
   }));
   const accentStyle = useAnimatedStyle(() => ({ opacity: armed.value ? 1 : 0 }));
-  // The arrow keeps growing out of the same fill motion instead of popping
-  // in once armed — it starts appearing in the ring's last quarter-turn.
   const arrowStyle = useAnimatedStyle(() => {
     const reveal = Math.max(0, Math.min(1, (progress.value - 0.75) / 0.25));
     return { opacity: reveal, transform: [{ scale: 0.6 + reveal * 0.4 }] };
@@ -991,11 +961,6 @@ function NotificationRow({
   );
 }
 
-/**
- * Delivery channels only — which of push/email/in-app each category uses.
- * Per-activity and per-kind reminder subscriptions live on the Schedule
- * tab's own bell/settings sheet now, not here.
- */
 function payloadField(payload: unknown, key: "subject" | "body") {
   if (!payload || typeof payload !== "object") return null;
   const value = (payload as Record<string, unknown>)[key];
@@ -1011,9 +976,7 @@ const HIDDEN_PAYLOAD_KEYS = new Set([
   "language",
 ]);
 
-// Technical identifiers (entryId, roomId, activityId, teamId, …) are only
-// meaningful to the backend; showing them as raw "Entry Id: 42" rows read as
-// ugly, unexplained metadata rather than information a participant can use.
+// Raw technical IDs mean nothing to participants.
 const TECHNICAL_ID_KEY = /(^id$|Id$)/;
 
 function payloadDetails(payload: unknown, t: ReturnType<typeof useLocale>["t"]) {

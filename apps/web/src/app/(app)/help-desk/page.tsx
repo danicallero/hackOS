@@ -21,7 +21,7 @@ const MINE_PATH = "/api/helpdesk/requests/mine";
 const OPEN_PATH = "/api/helpdesk/inbox?scope=open";
 const TEAM_PATH = "/api/helpdesk/inbox?scope=team";
 
-/** H64-H66: one personal workflow, also served at the published requests/inbox URLs. */
+/** H64-H66: also served at the published requests/inbox URLs. */
 export default function HelpdeskPage() {
   const { can, canAny, me } = useSessionContext();
   const { t } = useLocale();
@@ -61,7 +61,7 @@ export default function HelpdeskPage() {
     TEAM_PATH,
     allowed && helper,
   );
-  // Claimed first, then the waiting queue, then what was closed: the order of the mobile view.
+  // Same order as the mobile view.
   const resource =
     view === "help"
       ? {

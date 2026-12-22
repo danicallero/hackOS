@@ -161,8 +161,7 @@ describe("personal projects (issue #424, #852)", () => {
     const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, participant)).map(
       (item) => item.href,
     );
-    // #852 planning happens before a project exists, so its shared entry
-    // must remain reachable for every admitted participant.
+    // #852: planning happens before a project exists.
     expect(visible).toContain("/my-project");
     expect(visible).not.toContain("/my-queue");
   });
@@ -389,14 +388,8 @@ describe("route stability (deep links, issue #187)", () => {
       "/projects",
       "/queue",
       "/judging",
-      // /my-queue, /wallet, /logistics/accreditation and /logistics/meals are deliberately
-      // gone from here: their content was merged into a single destination and the old hrefs now
-      // redirect server-side (see their page.tsx files) instead of being
-      // live nav items — deep links still resolve, just not via nav.
-      // /logistics/activities, /logistics/rsvps and /logistics/presence became
-      // People and Programme views (object-first IA); they redirect there.
-      // Enterprise and challenge lists are Company portal views, not separate
-      // sidebar destinations; their existing record URLs remain routable (H73).
+      // Merged pages redirect server-side (lib/redirects.ts) and are not nav items.
+      // Enterprise and challenge lists are Company portal views (H73).
       "/logistics/stats",
       "/schedule",
       "/tv/control",
@@ -487,7 +480,7 @@ describe("cross-capability navigation in every locale (issue #303)", () => {
   });
 });
 
-// H18: subpages retain their stable URLs without adding sidebar entries.
+// H18
 describe("grouped personal destinations", () => {
   it("keeps gallery inside Projects and inbox/event inside Home", () => {
     expect(PERSONAL_NAV.find((item) => item.href === "/my-project")?.activePaths).toContain(
@@ -564,7 +557,7 @@ describe("quick search sub-destinations (#1182)", () => {
   });
 });
 
-// H61-H67 are additive to the personal area, with independent capability gates.
+// H61-H67
 describe("help desk navigation", () => {
   const item = PERSONAL_NAV.find((item) => item.href === "/help-desk")!;
   it("hides the desk without access and shows it for each help capability", () => {

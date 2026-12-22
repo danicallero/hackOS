@@ -12,8 +12,6 @@ export interface FilterMenuProps {
     icon?: SymbolViewProps["name"];
     selected: boolean;
     section?: string;
-    /** Rows sharing a name collapse into one submenu of their section on iOS. */
-    /** Single choice among the section's rows, drawn as side-by-side buttons on iOS. */
     choice?: boolean;
     submenu?: string;
     /** Symbol of the submenu row; it becomes a checkmark while any row of the submenu is selected. */
@@ -23,7 +21,6 @@ export interface FilterMenuProps {
     closes?: boolean;
   }>;
   colorScheme?: GlassViewProps["colorScheme"];
-  /** Use the surrounding native toolbar background instead of adding another surface. */
   embedded?: boolean;
   accessibilityLabel: string;
   active: boolean;

@@ -1,5 +1,4 @@
-// H48/H59: CSV export of the staff schedule roster. Values are the human-readable
-// ones the table shows (localized times, audience names, yes/no), not raw ids.
+// H48, H59: values are the ones the table shows, not raw ids.
 
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { buildCsv } from "@/lib/csv";
@@ -19,14 +18,12 @@ import { COLUMN_LABEL_KEYS, type ColumnId, type TableConfig } from "./schedule-t
 interface ScheduleExportContext {
   t: Translate;
   language: Language;
-  /** IANA zone; omitted means the event's, which is what the roster displays (H45/H47). */
+  /** Omitted means the event's zone (H45, H47). */
   timeZone?: string;
   now?: number;
-  /** Names of the roles an audience can name; unnamed roles read generically. */
   roleNames?: ReadonlyMap<number, string>;
 }
 
-/** Visible columns in their current order — the export dialog's pre-selection. */
 export function defaultExportColumns(config: TableConfig): ColumnId[] {
   return config.order.filter((id) => !config.hidden.includes(id));
 }
@@ -36,7 +33,6 @@ export function scheduleCsvFilename(date = new Date()): string {
   return `schedule-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.csv`;
 }
 
-/** Title in the viewer's language, else English, else the authored text. */
 export function scheduleExportTitle(item: PublicScheduleItem, language: Language): string {
   if (item.primaryLanguage === language) return item.title;
   return (

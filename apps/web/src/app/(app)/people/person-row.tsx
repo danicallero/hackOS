@@ -11,7 +11,7 @@ import { type I18nText, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { getPublicChallenges } from "@/lib/public-content";
 import { cn } from "@/lib/utils";
 
-/** A public profile card (`DirectoryEntry`, #934), as `GET /api/me/diary` carries it. */
+/** #934 */
 export interface DirectoryEntry {
   userId: number;
   displayName: string;
@@ -22,7 +22,6 @@ export interface DirectoryEntry {
   challenges: { id: number; name: string }[];
 }
 
-/** Localized challenge title by id; the API's `name` is the fallback. */
 export type ChallengeName = (challenge: { id: number; name: string }) => string;
 
 interface ChallengeOption {
@@ -30,7 +29,7 @@ interface ChallengeOption {
   title: I18nText;
 }
 
-/** Avatar, name and headline; the whole row is the link, not this name. */
+/** The whole row is the link, not this name. */
 function Person({ entry }: { entry: DirectoryEntry }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -66,7 +65,6 @@ export function Challenges({
   );
 }
 
-/** The private note under a saved person's name. */
 function NoteLine({ note }: { note: string }) {
   return (
     <p className="text-muted-foreground line-clamp-2 text-sm whitespace-pre-line wrap-break-word">
@@ -75,7 +73,6 @@ function NoteLine({ note }: { note: string }) {
   );
 }
 
-/** A saved person row: identity first, then the diary actions. */
 export interface PersonRowModel {
   key: string;
   /** null for a saved person who no longer shares a profile. */
@@ -95,7 +92,7 @@ function Unavailable({ t }: { t: Translate }) {
   );
 }
 
-/** Desktop columns of the diary's People tab (#934, #935). */
+/** #934, #935 */
 export function personColumns<R extends PersonRowModel>(
   t: Translate,
   nameOf: ChallengeName,
@@ -157,10 +154,6 @@ export function personHref(row: PersonRowModel): string | null {
   return row.person ? `/people/${row.person.userId}` : null;
 }
 
-/**
- * Narrow-screen person row: the whole row is the link (stretched over it, with
- * a full-width hover and pressed state); the trailing actions sit above it.
- */
 export function PersonMobileRow({
   row,
   t,
@@ -223,10 +216,7 @@ export function PersonMobileRow({
   );
 }
 
-/**
- * Localized challenge titles from `GET /api/public/challenges`, shared by the
- * diary's people rows and stand album (#935). The API's `name` is the fallback.
- */
+/** #935 */
 export function useChallengeNames() {
   const { language } = useLocale();
   const [challenges, setChallenges] = useState<ChallengeOption[]>([]);
@@ -236,9 +226,7 @@ export function useChallengeNames() {
       .then((r) => {
         if (!cancelled) setChallenges(r.items);
       })
-      .catch(() => {
-        // Titles fall back to the API's names.
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

@@ -41,7 +41,6 @@ export function TrackTiming({
 }: {
   challengeId: number;
   onSaved?: () => void;
-  /** A pencil beside the value it edits instead of a labeled button. */
   iconOnly?: boolean;
   /** Where the timing is stored; the judging demo keeps its own (H39). */
   source?: TrackTimingSource;

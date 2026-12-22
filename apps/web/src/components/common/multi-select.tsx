@@ -21,11 +21,6 @@ interface MultiSelectOption {
   description?: string;
 }
 
-/**
- * One multi-select for the whole app (food intolerances, capabilities on a
- * group, filters…). Options are `{ value, label, description }`; `value` is a
- * string[] of selected values. Fully controlled and prop-driven.
- */
 export function MultiSelect({
   options,
   searchQuery,
@@ -54,17 +49,13 @@ export function MultiSelect({
   onSearchChange?: (value: string) => void;
   onCreateOption?: (name: string) => void;
   creating?: boolean;
-  /** Selected option values. */
   value: string[];
   onChange: (value: string[]) => void;
   onBlur?: () => void;
-  /** Reports the list opening and closing, for callers that save on close. */
+  /** For callers that save on close. */
   onOpenChange?: (open: boolean) => void;
-  /** Shown in the trigger when nothing is selected. */
   placeholder?: string;
-  /** Shown inside the popover's search input. */
   searchPlaceholder?: string;
-  /** Shown when the search matches no options. */
   emptyText?: string;
   disabled?: boolean;
   className?: string;
@@ -74,7 +65,7 @@ export function MultiSelect({
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: React.AriaAttributes["aria-invalid"];
-  /** Keep large selections compact while the trigger still announces the full count. */
+  /** The trigger still announces the full count. */
   maxVisibleBadges?: number;
 }) {
   const { t } = useLocale();
@@ -108,10 +99,8 @@ export function MultiSelect({
       aria-describedby={ariaDescribedBy}
       aria-invalid={ariaInvalid}
       renderTrigger={({ ref, ...triggerProps }) => (
-        // Anchored on the whole control, not on the inner trigger button: the
-        // button is inset by the box's padding (and by any badges), so anchoring
-        // to it would leave the popover narrower than, and offset from, the
-        // field it belongs to.
+        // Anchored on the whole control: anchoring on the inset trigger would leave the popover
+        // narrower than and offset from the field.
         <ComboboxAnchor asChild>
           <div
             ref={ref}
@@ -122,9 +111,8 @@ export function MultiSelect({
               className,
             )}
           >
-            {/* Only rendered when something is selected: an empty flex-1 span would
-              eat half the control and push the trigger (and its placeholder) into
-              the middle of the box instead of leaving it left-aligned. */}
+            {/* An empty flex-1 span would take half the control and push the placeholder to the
+                middle. */}
             {value.length > 0 && (
               <span className="pointer-events-none relative z-raised flex min-w-0 flex-1 flex-nowrap gap-1 overflow-x-auto overscroll-x-contain mr-7 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {visibleValues.map((v) => (
@@ -159,11 +147,9 @@ export function MultiSelect({
                 type="button"
                 className={cn(
                   buttonVariants({ variant: "ghost", size: "default" }),
-                  // The button variant never shrinks; a long placeholder must truncate, not overflow.
+                  // The button variant never shrinks; a long placeholder must truncate.
                   "min-w-0 flex-1 shrink rounded-control px-1 text-left font-normal",
-                  // With badges the label is sr-only, so the chevron is the only
-                  // visible child: pin it to the far edge of the control instead
-                  // of leaving it floating where the label used to start.
+                  // With badges the label is sr-only, so the chevron is pinned to the far edge.
                   value.length > 0
                     ? "absolute inset-0 h-full w-full justify-end rounded-control px-3"
                     : "justify-between px-3",

@@ -19,22 +19,15 @@ export const PANE_BLEED_OVERSHOOT = 48;
 
 const Stack = createNativeStackNavigator();
 
-/**
- * A transparent pane lets the wash behind it show everywhere, so the navigator paints no
- * background of its own: its theme colour would otherwise cover the wash inside the stack and leave
- * it only in the strips beside it.
- */
+/** The navigator's theme background would cover the wash, leaving it only in the strips beside it. */
 export function paneTheme(scheme: string | null | undefined, transparent: boolean | undefined) {
   const base = scheme === "dark" ? DarkTheme : DefaultTheme;
   return transparent ? { ...base, colors: { ...base.colors, background: "transparent" } } : base;
 }
 
 /**
- * H22-H26, H55: on iOS a pane is a real native navigation stack inside its own view (an
- * independent tree, so the app's router is untouched). Its root draws the pane's title and trailing
- * items in a native bar, and the optional pushed screen (the people finder) slides over it with its
- * own bar, back item and large title. The route's header is hidden by the host while this is
- * active, so nothing transparent covers the pane and every bar button is a real, pressable item.
+ * H22-H26, H55: an independent tree, so the app's router is untouched. The host hides the
+ * route's header so nothing transparent covers the pane's bar buttons.
  */
 export function PaneNativeStack({
   bleedRight,

@@ -20,11 +20,7 @@ import {
 } from "@/lib/public-content";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * The signed-in person's pending items for Home (H12, H15, H20, H38). Every
- * read is the one its own page uses, and follows the personal stream, so a
- * call to the judging room shows up without a reload.
- */
+/** H12, H15, H20, H38. */
 export function useNextSteps() {
   const { me } = useSessionContext();
   const now = useNow(60_000);

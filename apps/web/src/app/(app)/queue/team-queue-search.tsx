@@ -276,8 +276,7 @@ export function TeamQueueSearch({
             <div className="divide-border divide-y border-y">
               {memberships.map((entry) => {
                 const eta = etaLabel(entry, t);
-                // #931: the API reports occupancy through shared members too,
-                // so the state is visible before a move is attempted (H30).
+                // #931, H30: occupancy includes shared members.
                 const { blocksMove, evaluating } = membershipBusyState(entry);
                 return (
                   <div

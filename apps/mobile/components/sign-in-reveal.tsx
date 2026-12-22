@@ -184,7 +184,6 @@ function Cover({ ready }: { ready: boolean }) {
   );
 }
 
-/** One track of the circuit: its line runs out, and a node pops where it arrives. */
 function Track({ track, clock }: { track: IsoTrack; clock: SharedValue<number> }) {
   const { d, length, delay, duration, startNode, endNode } = track;
   const progress = useDerivedValue(() => {

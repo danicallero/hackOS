@@ -64,7 +64,7 @@ function panelLabel(
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-/** H27: which roles see this scope's panels, opened from the page's ⋯ menu. */
+/** H27 */
 export function StatsVisibility({
   scopeKey,
   open,
@@ -164,12 +164,9 @@ export function StatsVisibility({
     if (!numericId) return;
     const role = roles.find((item) => item.id === numericId);
     if (!role) return;
-    // The role becomes a compact, expandable row immediately. Its panels stay
-    // INHERIT until the manager explicitly grants one, so Add role never
-    // broadens access by accident.
+    // A new role stays INHERIT until a panel is granted, so adding it never broadens access.
     setAdditionalRoleId("");
     setExpandedRoles((current) => new Set([...current, numericId]));
-    // Keep the selected role in the automatic list through a local marker.
     setIncludedRoleIds((current) => new Set([...current, numericId]));
   }
 
@@ -201,7 +198,7 @@ export function StatsVisibility({
     }
   }
 
-  /** H27: removal applies at once; Undo writes the role's panel states back. */
+  /** H27 */
   async function removeRoleAccess(role: Role) {
     const removed = access.filter((row) => row.role_id === role.id);
     if (removed.length === 0) {
@@ -300,7 +297,7 @@ export function StatsVisibility({
                           )}
                         </StatusBadge>
                       </PlainButton>
-                      {/* The slot stays when there is nothing to remove, so every row's status ends at the same edge. */}
+                      {/* The slot stays so every row's status ends at the same edge. */}
                       <div className="mr-3 flex size-control shrink-0 items-center justify-center">
                         {role.general_state !== "allow" && (
                           <IconButton

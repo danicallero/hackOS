@@ -15,17 +15,10 @@ import { createLiveActivity, type LiveActivityEnvironment } from "expo-widgets";
 import { type LiveActivityKit, withLiveActivityKit } from "./live-activity-kit";
 
 /**
- * H19/H20 submission deadline Live Activity (#966). Open answers "how long
- * do we have?" (countdown hero, blue, with a bar of the hacking window and
- * the team's status when known); closing — the last minutes of a known
- * draft — marks only the symbol and "Not submitted" red (never the
- * countdown or bar); submitted is the
- * calm state: a green "Submitted" hero, the time left kept small. A `null`
- * submission is unknown (e.g. a project submission team not imported yet) and shows no
- * status at all, never "not submitted".
+ * H19/H20, #966. A `null` submission is unknown (e.g. a project submission team not imported
+ * yet) and shows no status at all, never "not submitted".
  *
- * See `queue-activity.tsx` for the `'widget'` runtime constraints: everything
- * the layout needs is declared inside the function or arrives in props.
+ * See `queue-activity.tsx` for the `'widget'` runtime constraints.
  */
 export const DeadlineActivityLayout = withLiveActivityKit(
   (props: DeadlineLiveProps, environment: LiveActivityEnvironment, kit: LiveActivityKit) => {
@@ -61,10 +54,9 @@ export const DeadlineActivityLayout = withLiveActivityKit(
     const tone = submitted ? "green" : closing ? "red" : "blue";
     const islandColor = island[tone];
     const bannerColor = reduced ? null : lock[tone];
-    // The countdown, bar and symbol share the phase color in every state:
-    // blue open, red closing, green submitted. Neutral gray on black was
-    // unreadable once submitted, and a primary-color countdown while closing
-    // read as near-white next to the red symbol.
+    // Countdown, bar and symbol share the phase color: neutral gray on black was unreadable once
+    // submitted, and a primary-color countdown while closing read as near-white beside the red
+    // symbol.
     const valueIsland = islandColor;
     const valueBanner = bannerColor;
     const symbol = submitted
@@ -115,7 +107,6 @@ export const DeadlineActivityLayout = withLiveActivityKit(
         />
       ) : null;
 
-    // The hacking window's elapsed share (real time, not a fake fill).
     const bar = (color: string | null) =>
       startsAt && validEnd ? (
         <ProgressView
@@ -125,8 +116,6 @@ export const DeadlineActivityLayout = withLiveActivityKit(
         />
       ) : null;
 
-    // The team's status. Submitted: green check; draft: amber (red while
-    // closing) "Not submitted"; unknown: nothing.
     const statusText =
       props.submission === "submitted"
         ? labels.submitted
@@ -193,7 +182,6 @@ export const DeadlineActivityLayout = withLiveActivityKit(
     // #966: minimal identifies the phase without shrinking a multi-unit timer.
     const minimal = glyph(islandColor, 20);
 
-    // Submitted keeps the time left, smaller.
     const expandedLeading = islandSide(
       <VStack alignment="leading" spacing={0}>
         {caption(labels.closesIn)}
@@ -262,11 +250,8 @@ export const DeadlineActivityLayout = withLiveActivityKit(
       </VStack>
     );
 
-    // watchOS Smart Stack and CarPlay (`.small` family, #966): glyph + title in
-    // secondary, then one hero value (the countdown, or "Submitted"), then at
-    // most one short status line. Color is sparing: the glyph carries the
-    // phase accent; red marks a single element, the "Not submitted" line, and
-    // only in the last minutes. Always-On drops every accent.
+    // watchOS Smart Stack and CarPlay (`.small` family, #966): red marks only the "Not
+    // submitted" line, in the last minutes. Always-On drops every accent.
     const watchRed = reduced ? null : "#FF6961";
     const watchGlyph = reduced || closing ? null : submitted ? island.green : island.blue;
     const watchTimer = (size: number, weight: "semibold" | "bold", muted = false) =>

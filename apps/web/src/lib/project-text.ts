@@ -1,9 +1,4 @@
-/**
- * H16: project descriptions imported from the previous submission platform arrive with their section
- * headings flattened into one line ("## Inspiration Diariamente…"). These
- * helpers restore readable markdown for detail views and a plain summary for
- * lists.
- */
+// H16: imported descriptions arrive with their section headings flattened into one line.
 const SUBMISSION_HEADINGS = [
   "Inspiration",
   "What it does",
@@ -20,7 +15,6 @@ const SUBMISSION_HEADINGS = [
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Put every `## Heading` on its own line, splitting the known section titles from their text. */
 export function normalizeProjectMarkdown(text: string, projectName?: string): string {
   if (/\n\s*#{1,6}\s/.test(text) || !/(^|\s)#{2,3}\s/.test(text)) return text.trim();
   const titles = [
@@ -42,7 +36,6 @@ export function normalizeProjectMarkdown(text: string, projectName?: string): st
     .join("\n\n");
 }
 
-/** Plain text for a clamped summary: no headings, emphasis, links or list markers. */
 export function projectSummary(text: string | null | undefined, projectName?: string): string {
   if (!text) return "";
   return normalizeProjectMarkdown(text, projectName)

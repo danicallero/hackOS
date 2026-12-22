@@ -6,7 +6,7 @@ import { notify, notifyMany } from "../../src/modules/notifications/service.js";
 import { buildTestApp, createUser } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/** Batched fan-out keeps `notify` semantics per item (H51, H52, H54). */
+/** H51, H52, H54 */
 
 let app: App;
 

@@ -9,19 +9,10 @@ import {
   totalPresenceMs,
 } from "../../src/modules/logistics/estimate.js";
 
-/**
- * H24 presence estimation — deterministic unit tests over the pure algorithm,
- * including the story's canonical cases. Times are millis from a fixed base so
- * assertions are exact. SUSPICIOUS_GAP default = 12h (wide enough that a quiet
- * afternoon of hacking with no scan isn't mistaken for having left, narrow
- * enough that an overnight gap still is). This is a read-only likelihood
- * estimate — it never represents the raw door-session state, which is
- * enforced separately at write time (see presence.test.ts's open/closed
- * session guard).
- */
+/** H24. SUSPICIOUS_GAP default is 12h. */
 
 const H = 3_600_000;
-const base = Date.UTC(2026, 6, 4, 0, 0, 0); // Sat 2026-07-04 00:00 UTC
+const base = Date.UTC(2026, 6, 4, 0, 0, 0);
 const at = (hour: number) => base + hour * H;
 const hours = (events: PresenceEvent[], cutoff: number) => totalPresenceMs(events, cutoff) / H;
 const guaranteedHours = (events: PresenceEvent[], cutoff: number) =>
@@ -37,54 +28,48 @@ describe("presence estimation (H24)", () => {
     expect(isPresentAt(events, at(12))).toBe(true);
     expect(isPresentAt(events, at(19))).toBe(false);
     const [interval] = buildPresenceIntervals(events, at(24));
-    expect(interval?.confirmed).toBe(true); // closed by a real door 'out'
+    expect(interval?.confirmed).toBe(true);
   });
 
   it("a quiet afternoon with no scans is not mistaken for having left", () => {
-    // in at 09:00, next signal 6h later (well within the 12h window) — must
-    // stay a single continuous interval, not split into an "exit + re-entry".
     const events: PresenceEvent[] = [
       { t: at(9), kind: "in" },
       { t: at(15), kind: "activity" },
     ];
     const intervals = buildPresenceIntervals(events, at(24));
     expect(intervals).toHaveLength(2);
-    expect(isPresentAt(events, at(13))).toBe(true); // 4h gap, no scan in between
+    expect(isPresentAt(events, at(13))).toBe(true);
   });
 
   it("invalidates isolated activity windows once certainty expires", () => {
-    // dinner Sat 21:00, next signal is breakfast Sun 11:00 — a 14h gap, past
-    // the 12h suspicious-gap window, so it's never credited as one session.
     const events: PresenceEvent[] = [
       { t: at(21), kind: "activity" },
-      { t: at(35), kind: "activity" }, // Sunday 11:00
+      { t: at(35), kind: "activity" },
     ];
     const intervals = buildPresenceIntervals(events, at(48));
-    // Each isolated signal opens a provisional session, but neither receives
-    // a confirming exit/activity inside its certainty window.
+    // Neither isolated signal is confirmed inside its window.
     expect(intervals).toHaveLength(0);
     expect(isPresentAt(events, at(34))).toBe(false);
   });
 
   it("workshop before lunch extends the morning presence continuously", () => {
     const events: PresenceEvent[] = [
-      { t: at(11), kind: "activity" }, // workshop
-      { t: at(14), kind: "activity" }, // lunch, well within the window
+      { t: at(11), kind: "activity" },
+      { t: at(14), kind: "activity" },
     ];
     const intervals = buildPresenceIntervals(events, at(24));
-    // One secured segment and the fresh provisional window opened by lunch.
     expect(intervals).toHaveLength(2);
     const [morning] = intervals;
     expect(morning?.start).toBe(at(11));
     expect(morning?.confirmed).toBe(false);
-    expect(isPresentAt(events, at(13))).toBe(true); // between workshop and lunch
+    expect(isPresentAt(events, at(13))).toBe(true);
   });
 
   it("meal-only participant accrues chained windows without a global session cap", () => {
     const events: PresenceEvent[] = [
-      { t: at(9), kind: "activity" }, // breakfast
-      { t: at(14), kind: "activity" }, // lunch
-      { t: at(21), kind: "activity" }, // dinner
+      { t: at(9), kind: "activity" },
+      { t: at(14), kind: "activity" },
+      { t: at(21), kind: "activity" },
     ];
     expect(hours(events, at(30))).toBe(21);
   });
@@ -103,17 +88,17 @@ describe("presence estimation (H24)", () => {
   it("does not let a late exit revive an already invalidated session", () => {
     const events: PresenceEvent[] = [
       { t: at(0), kind: "in" },
-      { t: at(48), kind: "out" }, // two days later
+      { t: at(48), kind: "out" },
     ];
     expect(hours(events, at(72))).toBe(0);
   });
 
   it("currently open door-in counts as present up to now, capped by window", () => {
     const events: PresenceEvent[] = [{ t: at(9), kind: "in" }];
-    expect(isPresentAt(events, at(10))).toBe(true); // within the 12h window
-    expect(isPresentAt(events, at(22))).toBe(false); // window lapsed, no further signal
+    expect(isPresentAt(events, at(10))).toBe(true);
+    expect(isPresentAt(events, at(22))).toBe(false);
     const intervals = buildPresenceIntervals(events, at(10));
-    expect(intervals[0]?.confirmed).toBe(false); // still open, no real 'out' yet
+    expect(intervals[0]?.confirmed).toBe(false);
   });
 });
 
@@ -215,7 +200,7 @@ describe("rolling certainty windows", () => {
   });
 
   it("illegal in→in never secures: the first window is a zero-credit conflict", () => {
-    // Only reachable via manual log edits — the scan endpoint rejects it.
+    // Only reachable via manual log edits.
     const events: PresenceEvent[] = [
       { t: at(0), kind: "in" },
       { t: at(2), kind: "in" },
@@ -229,14 +214,14 @@ describe("rolling certainty windows", () => {
       securedUntil: null,
     });
     expect(windows[1]).toMatchObject({ start: at(2), status: "secured", conflict: false });
-    expect(hours(events, at(6))).toBe(2); // only the second entry's 2h count
+    expect(hours(events, at(6))).toBe(2);
   });
 
   it("flags in→in as a conflict even when the first window already expired", () => {
     const windows = buildCertaintyWindows(
       [
         { t: at(0), kind: "in" },
-        { t: at(14), kind: "in" }, // past the 12h deadline
+        { t: at(14), kind: "in" },
       ],
       at(15),
     );
@@ -252,8 +237,8 @@ describe("rolling certainty windows", () => {
     ];
     const windows = buildCertaintyWindows(events, at(6));
     expect(windows.every((window) => !window.conflict)).toBe(true);
-    expect(windows[0]?.status).toBe("secured"); // in → activity
-    expect(windows[1]?.status).toBe("secured"); // activity → in
+    expect(windows[0]?.status).toBe("secured");
+    expect(windows[1]?.status).toBe("secured");
   });
 });
 
@@ -281,10 +266,9 @@ describe("presence breakdown (H24 CSV export)", () => {
 
   it("includes an unconfirmed expired window with zero-hour attribution", () => {
     const events: PresenceEvent[] = [{ t: at(0), kind: "in" }];
-    const [window] = buildPresenceBreakdown(events, at(13)); // past the 12h window
+    const [window] = buildPresenceBreakdown(events, at(13));
     expect(window).toMatchObject({ start: at(0), confirmed: false, expired: true });
-    // The window is still returned (unlike buildPresenceIntervals) so it's
-    // visible in the export, but callers must treat expired time as zero.
+    // Expired time must count as zero.
     expect(buildPresenceIntervals(events, at(13))).toHaveLength(0);
   });
 });

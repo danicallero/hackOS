@@ -191,7 +191,6 @@ describe("TV rooms wall layout", () => {
       1, 3, 3, 3, 4, 4, 5, 5,
     ]);
     expect([4, 9].map((n) => roomColumns(n, true))).toEqual([2, 3]);
-    // The five-room general challenge keeps one row even on a sparse page.
     expect(roomColumns(8, false, 5)).toBe(5);
   });
 

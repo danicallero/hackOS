@@ -8,13 +8,8 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
 /**
- * Upload and removal of an account photo (#934) against `endpoint`: the
- * caller's own `/api/me/photo`, or `/api/users/:id/photo` for user staff (H8).
- * The hidden file input is driven through `inputRef`; `onChanged` reloads
- * whatever shows the photo once the API has stored or cleared it. The photo
- * is compressed in the browser to the 5 MB cap first; only formats it cannot
- * read as an image are refused. Passing `onShown` makes the upload also turn on
- * the photo switch of the caller's public profile; it runs once both are stored.
+ * #934; H8 for user staff. Only formats the browser cannot read as an image are refused. `onShown`
+ * also turns on the public profile's photo switch, after both are stored.
  */
 export function usePhotoUpload(endpoint: string, onChanged: () => unknown, onShown?: () => void) {
   const { t } = useLocale();

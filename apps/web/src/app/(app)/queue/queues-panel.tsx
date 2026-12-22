@@ -1,18 +1,7 @@
 "use client";
 
-// The all-queues management view (H46) — the "Queues" tab of queue
-// operations, the queue-keyed projection of what the "Rooms" tab shows
-// room-keyed. Scope is the caller's authority: a queue/sponsor administrator
-// manages every queue on the platform, a sponsor representative only their own
-// enterprises'. A queue serving no room is only visible here.
-//
-// Grouped by enterprise on purpose. Shared-queue configuration is a decision
-// about which challenges belong together, and one enterprise may have several
-// shared queues. The add action therefore sits on the enterprise row while
-// each existing shared queue owns its own split action.
-//
-// Naming and merging live here rather than on the enterprise profile so an
-// admin does not have to know which enterprise to open first.
+// H46: a sponsor representative only manages their own enterprises' queues. Grouped by enterprise
+// because sharing a queue is a decision about its challenges.
 
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
@@ -124,7 +113,6 @@ export function QueuesPanel() {
   );
 }
 
-/** One enterprise: its available challenges and the queues it runs. */
 function EnterpriseQueuesCard({
   enterprise,
   onChanged,
@@ -206,8 +194,6 @@ function EnterpriseQueuesCard({
         ) : undefined
       }
     >
-      {/* docs/ui-standard.md §1, T1s grouped: hairline rows under each company, no box
-          inside a box; the whole row opens the queue and "⋯" appears on hover. */}
       <ul className="divide-border/60 divide-y">
         {enterprise.queues.map((queue) => (
           <li

@@ -22,7 +22,7 @@ interface GalleryChallenge {
   title: Record<string, string>;
 }
 
-/** H18: a gallery that is not open yet is a date, not a permission error. */
+/** H18: not open yet is a date, not a permission error. */
 function galleryClosedNotice(
   error: ApiError,
   copy: { galleryNotOpen: string; galleryOpensOn: string },
@@ -41,7 +41,7 @@ function galleryClosedNotice(
 export const dynamic = "force-dynamic";
 export async function generateMetadata() {
   const { copy } = await galleryContext();
-  // Open to anyone while the gallery audience is public (the API answers 403 otherwise).
+  // The API answers 403 unless the gallery audience is public.
   return {
     title: copy.projectGallery,
     alternates: { canonical: "/gallery" },
@@ -63,7 +63,7 @@ export default async function GalleryPage({
   let result: { items: NativeProject[]; total: number; page: number; pageSize: number };
   let catalogue: GalleryChallenge[];
   try {
-    // H16/H17: the filter lists every challenge the viewer may see, not only those on this page.
+    // H16, H17: every visible challenge, not only those on this page.
     [result, { items: catalogue }] = await Promise.all([
       api.get<typeof result>("/api/public/projects", {
         ...options,

@@ -5,14 +5,11 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createEntrant, createOwnedChallenge, createSponsor, groupOf } from "./fixtures.js";
 
-/** H46: internal winner ranking — admin/owning-sponsor only, open-ended placements. */
+/** H46 */
 
 const getApp = useTestApp();
 
-/**
- * Two challenges of the same enterprise, which are eligible to share a queue
- * group.
- */
+/** Same enterprise, so the two challenges may share a queue group. */
 async function createSiblingChallenges(ownerUserId: number): Promise<[number, number]> {
   const { rows } = await pool.query(
     `INSERT INTO challenges (author, title)
@@ -23,11 +20,7 @@ async function createSiblingChallenges(ownerUserId: number): Promise<[number, nu
   return [rows[0].id, rows[1].id];
 }
 
-/**
- * Moves `challengeId` into `targetChallengeId`'s queue group, simulating the
- * admin "merge these challenges into one shared queue" action. Done in raw
- * SQL here so the test isolates winner eligibility from the merge endpoint.
- */
+/** Raw SQL instead of the merge endpoint isolates winner eligibility. */
 async function mergeIntoGroup(challengeId: number, targetChallengeId: number): Promise<void> {
   const orphan = await groupOf(challengeId);
   const target = await groupOf(targetChallengeId);
@@ -74,7 +67,6 @@ describe("challenge winners (H46)", () => {
     expect(list.json().winners).toHaveLength(2);
     expect(list.json().winners.map((w: { rank: number }) => w.rank)).toEqual([1, 4]);
 
-    // Replacing rank 1 clears the old occupant entirely (no auto-bump).
     const replace = await server.inject({
       method: "PUT",
       url: `/api/challenges/${challengeId}/winners/1`,
@@ -87,8 +79,6 @@ describe("challenge winners (H46)", () => {
       url: `/api/challenges/${challengeId}/winners`,
       headers: asUser(owner),
     });
-    // repoB now only holds rank 1 (its old rank-4 slot was cleared since a
-    // repo can't hold two placements at once).
     expect(afterReplace.json().winners).toEqual([
       expect.objectContaining({ rank: 1, repoId: repoB }),
     ]);
@@ -157,8 +147,6 @@ describe("challenge winners (H46)", () => {
     const server = await getApp();
     const owner = await createUser();
     const [challengeA, challengeB] = await createSiblingChallenges(owner);
-    // Unmerged challenges have separate groups, so entering A must not make
-    // the repo eligible for the unrelated challenge B.
     expect(await groupOf(challengeA)).not.toBe(await groupOf(challengeB));
     const repo = await createEntrant(challengeA, "Only In A");
 
@@ -184,8 +172,6 @@ describe("challenge winners (H46)", () => {
     const owner = await createUser();
     const [challengeA, challengeB] = await createSiblingChallenges(owner);
     await mergeIntoGroup(challengeB, challengeA);
-    // Entered only in B, but B shares A's queue group, so A's sponsor can
-    // still award it — the win is recorded against A.
     const repo = await createEntrant(challengeB, "Shared Queue Team");
 
     const res = await server.inject({

@@ -18,7 +18,6 @@ function errorKey(error: Error) {
   return "requestError" as const;
 }
 
-/** A non-throwing, retryable state for API-backed mobile screens. */
 export function RequestFeedback({
   error,
   loading = false,
@@ -28,7 +27,6 @@ export function RequestFeedback({
 }: {
   error?: Error | null;
   loading?: boolean;
-  /** Inline spinner beside content that is already on screen (no centered block). */
   compact?: boolean;
   onRetry?: () => void;
   message?: string;
@@ -66,7 +64,7 @@ export function RequestFeedback({
     return <ErrorNotice message={t("apiError_client_read_timeout")} onRetry={onRetry} />;
   }
 
-  // Offline (no status): the device, not the server, is the problem.
+  // No status means the device is offline, not the server.
   if (isOfflineError(error)) return <OfflineNotice onReconnect={onRetry} />;
 
   return (

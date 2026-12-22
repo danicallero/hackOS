@@ -2,11 +2,10 @@ import { devices } from "@playwright/test";
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// H48: on phones the sidebar button floats over the top-left of the canvas; a
-// record's title row must sit beside it, never under it.
+// H48
 const { defaultBrowserType: _browser, ...pixel } = devices["Pixel 7"];
 test.use(pixel);
-// Touch emulation (coarse pointer, touch-sized controls) is a Chromium device profile.
+// Coarse-pointer emulation needs a Chromium device profile.
 test.skip(({ browserName }) => browserName !== "chromium");
 
 const label = (en: string) => ({ en, es: en, gl: en });

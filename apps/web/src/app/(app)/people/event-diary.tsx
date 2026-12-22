@@ -37,7 +37,7 @@ import {
 
 export type { DiaryEntry, SponsorCard } from "./diary-actions";
 
-/** The API orders favorites first, then newest; keep that after local edits. */
+/** Matches the API's order: favorites first, then newest. */
 function sortEntries(entries: DiaryEntry[]): DiaryEntry[] {
   return [...entries].sort(
     (a, b) =>
@@ -63,11 +63,7 @@ function searchText(entry: DiaryEntry): string {
   );
 }
 
-/**
- * People destination (#935): the caller's event diary. People are the contacts
- * saved by scanning their badge (there is no browsable directory); Companies
- * is the separate collection of sponsor stands.
- */
+/** #935: People are contacts saved by scanning; there is no browsable directory. */
 export function EventDiary() {
   const { t } = useLocale();
   const { isPureApplicant } = useSessionContext();
@@ -94,7 +90,7 @@ function DiaryPage() {
     { resourceKey: DIARY_KEY },
   );
   const entries = data?.items ?? null;
-  // A failed refresh keeps what is already shown; only a failed first read blocks the table.
+  // A failed refresh keeps what is shown; only a failed first read blocks the table.
   const loadError =
     entries === null && error ? apiErrorText(error, t, t("diaryCouldNotLoad")) : null;
   const load = useCallback(() => refetch(), [refetch]);
@@ -102,7 +98,7 @@ function DiaryPage() {
   const [search, setSearch] = useState("");
   const [favouritesOnly, setFavouritesOnly] = useState(false);
 
-  // A local edit becomes the shared diary value, so the person page and the next mount agree.
+  // Local edits go to the shared diary value so the person page and the next mount agree.
   const entriesRef = useRef(entries);
   useEffect(() => {
     entriesRef.current = entries;

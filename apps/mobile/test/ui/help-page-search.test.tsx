@@ -88,7 +88,6 @@ afterEach(() => {
   mockGlass = false;
 });
 
-/** The host scroll view around an element, for asserting its native props. */
 function scrollOf(element: { parent: unknown; type: unknown }) {
   let node = element as { parent: unknown; type: unknown; props?: Record<string, unknown> } | null;
   while (node && node.type !== "RCTScrollView") node = node.parent as typeof node;

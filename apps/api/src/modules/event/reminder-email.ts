@@ -6,7 +6,7 @@ import { issueTicket } from "../logistics/tickets.js";
 import { SupersededDispatchError } from "../notifications/errors.js";
 import { type EmailPayload, normalizeLanguage } from "../notifications/templates.js";
 
-/** H52/H28: build the ticket locally and recheck access at actual dispatch. */
+/** H52/H28: access is rechecked at dispatch. */
 export async function prepareEventReminder(
   db: Queryable,
   userId: number,

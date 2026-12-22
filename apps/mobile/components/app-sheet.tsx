@@ -20,13 +20,10 @@ import { zIndex } from "@/theme/tokens";
 
 type SheetModalProps = Omit<ComponentProps<typeof Modal>, "presentationStyle" | "transparent">;
 
-/** Gap between the status bar and the sheet's top edge (UIKit shows the page behind). */
 const TOP_GAP = space.sm;
 
-/** True inside the Android sheet, which already draws the grabber. */
 export const SheetGrabberDrawnContext = createContext(false);
 
-/** The drag handle that signals a bottom card can be pulled down: 36 x 5 pt, 5 pt from the top. */
 export function SheetGrabber() {
   return (
     <View
@@ -45,11 +42,8 @@ export function SheetGrabber() {
 }
 
 /**
- * The app's one page sheet (H55, H59). iOS presents UIKit's `pageSheet`;
- * Android, where `pageSheet` is a plain full-screen window, draws the same
- * thing: dimmed scrim, 22 pt continuous top corners, grabber, and a top edge
- * below the status bar. Content is the sheet's own surface, so callers no
- * longer add the status-bar inset to their headers.
+ * H55, H59: Android's `pageSheet` is a plain full-screen window. Content is the sheet's own
+ * surface, so headers must not add the status-bar inset.
  */
 export function SheetModal({
   children,
@@ -59,11 +53,10 @@ export function SheetModal({
   onRequestClose,
   ...rest
 }: SheetModalProps & {
-  /** Android: a whole-screen card rising from the bottom, status bar included, as iOS's form-screen. */
+  /** As iOS's form-screen. */
   fullScreen?: boolean;
-  /** Android: opens to roughly half the screen and drags up to full height, as iOS's sheet detents. */
+  /** As iOS's sheet detents. */
   resizable?: boolean;
-  /** The sheet's own surface, where its content paints a wash instead of the page colour. */
   tint?: string;
 }) {
   const insets = useSafeAreaInsets();
@@ -120,7 +113,6 @@ export function SheetModal({
 const DISMISS_DISTANCE = 120;
 const DISMISS_VELOCITY = 0.8;
 
-/** The collapsed sheet's top edge, as a share of the window height. */
 const COLLAPSED_TOP = 0.42;
 /** Height of the handle strip a resizable sheet always grabs, above its header controls. */
 const HANDLE_ZONE = 32;
@@ -139,7 +131,6 @@ export function useSheetScroll() {
   return onScroll ? { onScroll, scrollEventThrottle: 16 } : {};
 }
 
-/** A ScrollView that grows its resizable sheet when scrolled; a plain one elsewhere. */
 export function SheetScrollView(props: ComponentProps<typeof ScrollView>) {
   return <ScrollView {...useSheetScroll()} {...props} />;
 }

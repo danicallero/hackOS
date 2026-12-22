@@ -1,7 +1,6 @@
 "use client";
 
-// Late submission permits (H10, H12): let an existing account, with no response
-// or only a draft, submit this form once outside its window.
+// H10, H12
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";

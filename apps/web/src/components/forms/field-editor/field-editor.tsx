@@ -1,6 +1,6 @@
 "use client";
 
-// Editor card for one application question (H11): label, kind, options, validation, retention.
+// H11
 
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
@@ -89,7 +89,7 @@ export function FieldEditor({
   primaryLocale: Language;
   existingKeys: string[];
   dragHandle?: React.ReactNode;
-  /** H16: project forms reuse this engine without application-only controls (retention, statistics, CV, sponsor sharing). */
+  /** H16: project forms have no retention, statistics, CV or sponsor sharing. */
   projectMode?: boolean;
   active: boolean;
   onActivate: () => void;

@@ -1,18 +1,36 @@
 #!/usr/bin/env node
-// Keeps the docs agents read true and small: links resolve, the files and CSS
-// tokens they name exist, and no file outgrows one comfortable read.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+// Keeps the docs agents read true and small.
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize } from "node:path";
 
 const MAX_BYTES = 80_000;
 const unchecked = /^(plan\/|apps\/api\/db\/|\.claude\/reflections\/)/;
 
-const tracked = execFileSync("git", ["ls-files", "-co", "--exclude-standard"], {
-  encoding: "utf8",
-})
-  .split("\n")
-  .filter((file) => file && existsSync(file));
+const ignored = new Set([
+  "node_modules",
+  ".git",
+  ".next",
+  ".expo",
+  "dist",
+  "build",
+  "coverage",
+  "test-results",
+  "worktrees",
+  "Pods",
+  "android",
+  "ios",
+]);
+
+function* walk(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = dir === "." ? entry.name : `${dir}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (!ignored.has(entry.name)) yield* walk(path);
+    } else if (entry.isFile()) yield path;
+  }
+}
+
+const tracked = [...walk(".")];
 const names = new Set(tracked.map((file) => basename(file)));
 const css = tracked
   .filter((file) => file.startsWith("apps/web/") && /\.(css|tsx?)$/.test(file))

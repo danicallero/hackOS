@@ -34,7 +34,7 @@ const overlayVariants = cva(
 
 type SurfaceProps = React.ComponentProps<"div"> &
   VariantProps<typeof surfaceVariants> & {
-    /** `section` is for a surface that is a labelled landmark of the page. */
+    /** `section` is for a labelled landmark of the page. */
     as?: "div" | "section";
   };
 

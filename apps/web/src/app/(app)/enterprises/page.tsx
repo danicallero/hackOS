@@ -84,7 +84,7 @@ export default function EnterprisesPage() {
   return <ManagedEnterprises canManage={canManage} nav={nav} />;
 }
 
-/** `?company=<enterpriseId>` opens a view on that company, once: the address must not keep reapplying it. */
+/** Applied once: the address must not keep reapplying it. */
 function useLinkedCompany(): number | undefined {
   const router = useRouter();
   const params = useSearchParams();
@@ -102,8 +102,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
   const { t } = useLocale();
   const router = useRouter();
   const isMobile = useIsMobile();
-  // Soft, in-place refresh when another admin creates/edits an enterprise
-  // elsewhere. A failed background refetch keeps the list and selection (#1012).
+  // A failed background refetch keeps the list and selection (#1012).
   const {
     data,
     error,
@@ -132,7 +131,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
     [],
   );
   const [reordering, setReordering] = useState(false);
-  // Keep the admin's selection across live refreshes; drop deleted rows (#1012).
+  // Keep the selection across live refreshes (#1012).
   const [syncedData, setSyncedData] = useState(data);
   if (data !== syncedData) {
     setSyncedData(data);

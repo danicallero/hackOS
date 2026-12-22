@@ -36,39 +36,38 @@ export interface Me {
       }
     | null;
   createdAt: string;
-  /** H8: the caller's actual highest-visible role name (null if they hold no visible role). */
+  /** H8: null if they hold no visible role. */
   visibleRoleName: string | null;
   capabilities: Capability[];
-  /** The edition these facts are scoped to (the viewed one). */
   edition?: { eventKey: string; name: string; status: EditionStatus; isCurrent: boolean };
-  /** H8: the caller's complete assigned-role set, highest position first — additive next to `visibleRoleName`. */
+  /** H8: highest position first. */
   roles: AssignedRoleSummary[];
-  /** Association facts underlying `visibleRoleName` (H55) — a sponsor rep who also judges needs both workspaces. */
+  /** H55: a sponsor rep who also judges needs both workspaces. */
   isEnterpriseJudge: boolean;
   isSponsorRep: boolean;
   soleSponsorEnterpriseId: number | null;
-  /** How the person attends the viewed edition; participant confirmation wins over mentor, sponsor and staff. */
+  /** Participant confirmation wins over mentor, sponsor and staff. */
   attendanceKind?: "participant" | "mentor" | "sponsor" | "staff" | null;
-  /** Current role-derived event entitlement — drives ticket/wallet exposure and participant-only nav. */
+  /** Role-derived; gates ticket, wallet and participant-only nav. */
   hasEventAccess: boolean;
-  /** Has a project of their own — drives My project nav visibility (issue #424). */
+  /** #424 */
   hasProject: boolean;
-  /** Has at least one active queue entry — drives My queue nav visibility (issue #424). */
+  /** #424 */
   hasQueueItems: boolean;
-  /** H19 self-creation is currently open to this caller — keeps My project visible without a project yet. */
+  /** H19: keeps My project visible before there is a project. */
   canCreateProject: boolean;
-  /** H7: once an application is accepted, name/shirt-size/dietary fields are no longer self-editable. */
+  /** H7: set once an application is accepted. */
   profileLocked: boolean;
   /** H7: dietary data stays editable after acceptance only until a first answer exists. */
   dietaryLocked: boolean;
   hasStatisticsPanels: boolean;
-  /** H45/H47: the event's IANA timezone; every shown and typed time is this wall clock, not the browser's. */
+  /** H45/H47: every shown and typed time is in this zone, not the browser's. */
   eventTimezone: string;
-  /** #933: when the person last saved an explicit dietary answer (an empty one counts). */
+  /** #933: an empty answer counts. */
   dietaryConfirmedAt: string | null;
-  /** #933: next-entry prompt steps, in display order. */
+  /** #933: in display order. */
   pendingProfileTasks: ("dietary" | "meal_plan")[];
-  /** H51: first-run prompt to choose notification channels (people with event access). */
+  /** H51 */
   notificationOnboardingRequired: boolean;
 }
 
@@ -80,10 +79,10 @@ export interface UserListItem {
   emailVerified: boolean;
   name: string | null;
   surname: string | null;
-  /** Authenticated account-photo route (#934), or null without a photo. */
+  /** Authenticated route (#934). */
   image: string | null;
   badgeId: string | null;
-  /** H8: this user's actual highest-visible role name (null if they hold no visible role). */
+  /** H8 */
   visibleRoleName: string | null;
   language: string;
   shirtSize: string | null;
@@ -99,7 +98,7 @@ export interface UserList {
   total: number;
 }
 
-/** H8: an entry in a user's full assigned-role list (see `Me.roles`/`UserDetail.roles`). */
+// H8
 interface AssignedRoleSummary {
   id: number;
   name: string;
@@ -114,7 +113,7 @@ export interface UserDetail extends Omit<Me, "visibleRoleName" | "capabilities" 
   roles: AssignedRoleSummary[];
 }
 
-/** GET /api/users/:id/card: the person as a scanning desk reads them (H8, H22, H25). */
+/** H8, H22, H25 */
 export interface UserCard {
   id: number;
   name: string | null;
@@ -127,30 +126,28 @@ export interface UserCard {
 
 export type PermissionState = "allow" | "deny" | "inherit";
 
-/** GET /api/roles item (H8: the hierarchical, position-ordered multi-role model). */
+/** H8 */
 export interface RoleSummary {
   id: number;
   name: string;
-  /** One global hierarchy — higher sorts first. */
+  /** Higher sorts first. */
   position: number;
-  /** Whether this can be shown as a user's public role. */
+  /** May be shown as a user's public role. */
   isVisible: boolean;
-  /** Whether holding this role grants event-app and entrance-ticket access. */
+  /** Grants event-app and entrance-ticket access. */
   eventAccess: boolean;
-  /** Built-in roles (e.g. Platform administrator). Informational only — see deletedAt/name for what's actually locked. */
+  /** Informational only; does not by itself lock the role. */
   isProtected: boolean;
-  /** H8: true for a role from the seeded default catalog. Scopes trash/restore and gates reset-to-default. */
+  /** H8: seeded roles can be trashed, restored and reset to default. */
   isSeeded: boolean;
-  /** Sparse: a capability with no explicit row is implicitly 'inherit'. */
+  /** A capability with no row is 'inherit'. */
   capabilities: { capability: string; state: PermissionState }[];
   memberIds: number[];
-  /** H8: soft-delete marker. Non-null means this role grants nothing and is hidden from the default list. */
+  /** H8: a deleted role grants nothing. */
   deletedAt: string | null;
 }
-/** GET /api/roles/:id — identical shape to the list item. */
 export type RoleDetail = RoleSummary;
 
-/** GET /api/roles/:id/seed-diff — a seeded role's drift from its seed-time snapshot. */
 export interface RoleSeedDiff {
   isSeeded: boolean;
   hasDrifted: boolean;
@@ -158,24 +155,24 @@ export interface RoleSeedDiff {
   eventAccess: { current: boolean; default: boolean } | null;
 }
 
-/** GET/POST/PATCH /api/role-grant-rules item (H8: admin-configurable automatic role grant/revoke rules). */
+// H8
 export interface RoleGrantRule {
   id: number;
   roleId: number;
   roleName: string;
-  /** Mutually exclusive with sourceRoleId — null when this rule fires off sourceRoleId instead. */
+  /** Null when the rule fires off sourceRoleId; the two are exclusive. */
   triggerEvent: string | null;
-  /** Mutually exclusive with triggerEvent — set means "fires when this role is assigned/removed" (H8 role-assignment-as-trigger). */
+  /** Set means the rule fires when this role is assigned or removed (H8). */
   sourceRoleId: number | null;
   sourceRoleName: string | null;
   action: "grant" | "revoke";
   enabled: boolean;
-  /** null = applies to every occurrence of triggerEvent, not just one enterprise. */
+  /** Null applies to every enterprise. */
   enterpriseId: number | null;
   enterpriseName: string | null;
 }
 
-/** GET /api/role-templates item. Keys select the web i18n catalog. */
+/** Keys select web i18n entries. */
 export interface RoleTemplate {
   key: string;
   labelKey: MessageKey;
@@ -183,7 +180,6 @@ export interface RoleTemplate {
   capabilities: Capability[];
 }
 
-/** Food-intolerance dictionary entry (GET /api/public/food-intolerances). */
 export interface Intolerance {
   id: number;
   label: I18nText;
@@ -195,8 +191,6 @@ export interface PassBackField {
   value: string;
 }
 
-/** GET/PUT /api/event. */
-/** Every event date, read and saved as one resource (`/api/event/dates`). */
 export type EventDatesConfig = Pick<
   EventConfig,
   | "name"
@@ -228,14 +222,14 @@ export interface EventConfig {
   name: string | null;
   tagline: string | null;
   timezone: string;
-  /** Doors open — the time shown on the Apple Wallet pass. Not the hacking start. */
+  /** Doors open, shown on the Wallet pass; not the hacking start. */
   eventStartsAt: string | null;
-  /** Event over — the Wallet pass expires then. Not the hacking end. */
+  /** Wallet pass expiry; not the hacking end. */
   eventEndsAt: string | null;
   hackingStartsAt: string | null;
   hackingEndsAt: string | null;
   showStartCountdown: boolean;
-  /** H17: event-time project phases, saved with the event category. */
+  /** H17 */
   projectDraftsOpenAt: string | null;
   projectSubmissionsCloseAt: string | null;
   projectDraftVisibility: "team_only" | "attendees" | "public";
@@ -243,39 +237,35 @@ export interface EventConfig {
   projectGalleryAudience: "staff" | "attendees" | "public";
   projectMaxTeamSize: number | null;
   projectGithubRequired: boolean;
-  /** Optional common entry instant used for people accredited earlier. */
+  /** Entry instant applied to people accredited earlier. */
   presenceAutoEntryAt: string | null;
-  /** Maximum time without an exit or activity signal before provisional time is invalidated. */
+  /** Without an exit or activity signal for longer, provisional time is invalidated. */
   presenceCertaintyWindowMinutes: number;
   judgingStartsAt: string | null;
   judgingEndsAt: string | null;
   venueName: string | null;
   venueLatitude: number | null;
   venueLongitude: number | null;
-  /**
-   * Venue Wi-Fi shown on the TV screens (H42). Absent from /api/public/event —
-   * only the settings page and the TV feed (/api/tv/config) serve it.
-   */
+  /** H42: absent from /api/public/event. */
   wifiSsid: string | null;
   wifiPassword: string | null;
   passFrontFields: PassBackField[];
   passBackFields: PassBackField[];
   passFieldLabels: PassFieldLabels;
   passFieldVisibility: PassFieldVisibility;
-  /** Read-only: what the pass's "Organized by" back field is filled with. */
+  /** Fills the pass's "Organized by" back field. */
   organizerName: string;
-  /** H10: whether an invited sponsor/staff account must supply a shirt size / sees dietary fields when claiming. */
+  /** H10 */
   requireSponsorShirtSize: boolean;
   requireSponsorDietary: boolean;
   requireStaffShirtSize: boolean;
   requireStaffDietary: boolean;
-  /** H12: the options every shirt-size picker in the app renders. */
+  /** H12 */
   shirtSizes: string[];
 }
 
 export type InviteKind = "staff" | "sponsor" | "participant";
 
-/** POST /api/invites response. */
 export interface Invite {
   id: number;
   email: string;
@@ -287,7 +277,6 @@ export interface Invite {
   token: string | null;
 }
 
-/** GET /api/invites/lookup — what the invitee sees before accepting. */
 export interface InviteLookup {
   email: string | null;
   kind: InviteKind;
@@ -297,15 +286,14 @@ export interface InviteLookup {
   redeemedCount: number;
   remainingRedeems: number | null;
   expired: boolean;
-  /** H43: a representative's link while the company is at its representative limit. */
+  /** H43 */
   representativeLimitReached: boolean;
   roleNames: string[];
-  /** Whether this claim must supply a shirt size / should show dietary fields (H10). */
+  /** H10 */
   requireShirtSize: boolean;
   requireDietary: boolean;
 }
 
-/** GET/POST /api/invites/enterprise-links. */
 export interface EnterpriseInviteLink {
   id: number;
   enterpriseId: number;
@@ -331,7 +319,7 @@ export interface EnterpriseInviteLink {
   }>;
 }
 
-/** GET/POST /api/invites/user-links — reusable account-creation links (H10). */
+// H10
 export interface UserInviteLink {
   id: number;
   kind: InviteKind;
@@ -361,13 +349,11 @@ export interface UserInviteLink {
   }>;
 }
 
-/** Minimal enterprise shape for the sponsor-invite picker (GET /api/enterprises). */
 export interface EnterpriseSummary {
   id: number;
   name: string;
 }
 
-/** GET /api/public/event: the event's public timing and display flags. */
 export interface PublicEvent {
   name: string | null;
   tagline: string | null;
@@ -379,12 +365,12 @@ export interface PublicEvent {
   showStartCountdown: boolean;
   judgingStartsAt: string | null;
   judgingEndsAt: string | null;
-  /** H19: when set, overrides `hackingStartsAt` as the start of project creation. */
+  /** H19: overrides `hackingStartsAt` for project creation. */
   projectDraftsOpenAt?: string | null;
-  /** H17: when set, overrides `hackingEndsAt` as the end of project submissions. */
+  /** H17: overrides `hackingEndsAt` for project submissions. */
   projectSubmissionsCloseAt?: string | null;
   projectGalleryOpensAt?: string | null;
   projectGalleryAudience?: "staff" | "attendees" | "public";
-  /** H12: the options every shirt-size picker in the app renders. */
+  /** H12 */
   shirtSizes?: string[];
 }

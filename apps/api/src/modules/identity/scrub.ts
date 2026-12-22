@@ -44,7 +44,6 @@ export async function guaranteedMinutesAtRemoval(
   return Math.floor(guaranteedPresenceMs(events, cutoff, { suspiciousGapMs: gap }) / 60_000);
 }
 
-/** Editions the person took part in, with verified presence minutes in each. */
 export async function guaranteedMinutesPerEdition(
   client: pg.PoolClient,
   userId: number,
@@ -156,13 +155,8 @@ async function deleteOrphanedProjects(
 }
 
 /**
- * Retire credentials in a global, unlinked denylist. A disconnected scanner
- * can replay an old badge/ticket after its former user row is gone; allowing
- * that credential to be reassigned would make the stale payload resolve to a
- * new participant. The denylist contains no user/application FK and is not an
- * audit subject. Permanent non-reuse is the smallest server-side guarantee
- * that an arbitrarily late offline retry cannot be attributed to somebody
- * else.
+ * An offline scanner can replay an old credential arbitrarily late, so it is denied forever
+ * rather than reassigned. No user FK.
  */
 interface CredentialInEdition {
   value: string;
@@ -174,8 +168,8 @@ async function addScannerTombstones(
   badges: CredentialInEdition[],
   tickets: CredentialInEdition[],
 ): Promise<void> {
-  // One revocation per edition the credential belonged to, so a code reused
-  // by a different person in another edition is never blocked (H8, H54).
+  // Per edition, so the same code used by someone else in another edition is not blocked (H8,
+  // H54).
   if (badges.length > 0) {
     await client.query(
       `INSERT INTO scanner_revoked_badges (credential_digest, event_key, revoked_at)
@@ -204,12 +198,7 @@ async function addScannerTombstones(
   }
 }
 
-/**
- * Remove every identity-bearing relationship before deleting the users row.
- * The permanent anonymous subject is created before this scrub, with only the
- * verified-time aggregate and explicitly retained form values. Raw presence
- * and scan rows are deleted after that aggregate is calculated.
- */
+/** Runs after the anonymous subject is written: raw presence rows are needed for its aggregate. */
 export async function scrubRelationships(
   client: pg.PoolClient,
   user: UserRemovalRow,
@@ -270,8 +259,6 @@ export async function scrubRelationships(
     ]);
   }
 
-  // No project membership is an audit requirement. Capture every repository
-  // linked to the subject before removing the submission row.
   const { rows: membershipRows } = await client.query<{ repo_id: number }>(
     `SELECT repo_id FROM submissions WHERE user_id = $1
 
@@ -287,13 +274,9 @@ export async function scrubRelationships(
   const scheduleOwnerAuditEntityIds = scheduleOwnerRows.map(
     (row) => `${row.schedule_id}:${row.id}`,
   );
-  // #934: the opted-in public profile is identity-bearing; anonymized rows
-  // keep the users row, so the cascade alone would not remove it.
+  // #934: anonymized accounts keep the users row, so no cascade removes it.
   await client.query(`DELETE FROM user_public_profiles WHERE user_id = $1`, [userId]);
-  // H61-H66: the helper card, its categories and schedule, and routed-audience
-  // rows go. The person's own requests lose their text and requester and
-  // are canceled if still active; a claim held by
-  // the person returns to open so the requester can be helped by someone else.
+  // H61-H66: claims held by the person reopen so the requester can still be helped.
   await client.query(`DELETE FROM help_request_recipients WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM helper_profiles WHERE user_id = $1`, [userId]);
   await client.query(
@@ -315,18 +298,14 @@ export async function scrubRelationships(
   );
   await client.query(`UPDATE help_requests SET claimed_by = NULL WHERE claimed_by = $1`, [userId]);
   await client.query(`UPDATE help_topics SET proposed_by = NULL WHERE proposed_by = $1`, [userId]);
-  // #935: the subject's own event diary, and every entry in other attendees'
-  // diaries that points at them.
   await client.query(`DELETE FROM diary_entries WHERE owner_id = $1 OR target_user_id = $1`, [
     userId,
   ]);
-  // H18: reports the subject filed and reports about them; staff read the
-  // reported content live, so nothing else keeps their identity.
+  // H18: staff read reported content live, so reports would keep the identity.
   await client.query(`DELETE FROM content_reports WHERE reporter_id = $1 OR target_user_id = $1`, [
     userId,
   ]);
-  // #1083: certificates and approvals of every edition are deleted, so their
-  // codes and hashes verify as nonexistent (same 404 as an unknown code).
+  // #1083: deleted codes must verify as nonexistent.
   await client.query(`DELETE FROM certificate_approvals WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM attendance_certificates WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM project_files WHERE uploaded_by=$1`, [userId]);
@@ -335,9 +314,7 @@ export async function scrubRelationships(
     [userId],
   );
   await client.query(`DELETE FROM submissions WHERE user_id = $1`, [userId]);
-  // Invite redemption rows carry personal details outside the audit set. Delete
-  // them by their live user FK before deleting the user, since the FK becomes
-  // NULL on deletion and would otherwise leave the denormalized details behind.
+  // The FK becomes NULL on user deletion, which would strand the denormalized details.
   await client.query(
     `DELETE FROM enterprise_invite_link_redemptions
       WHERE user_id = $1`,
@@ -351,14 +328,9 @@ export async function scrubRelationships(
   const deletedEntries = await deleteOrphanedProjects(client, repoIds);
   deletedQueueEntries?.push(...deletedEntries);
 
-  // Raw accreditation/door rows contain timestamps, methods, notes, badge
-  // identifiers, and operator provenance. The permanent audit subject keeps
-  // only explicitly retained application values plus verified venue time.
   await client.query(`DELETE FROM check_in_logs WHERE user_id = $1`, [userId]);
   await client.query(`DELETE FROM time_logs WHERE user_id = $1`, [userId]);
-  // Staff provenance is not part of the retained audit subject. Detach it
-  // from records belonging to everybody else before deleting this user; the
-  // FK is intentionally nullable after H54 (H24, H54).
+  // H24, H54: other people's records keep existing without staff provenance.
   await client.query(`UPDATE check_in_logs SET staff_id = NULL WHERE staff_id = $1`, [userId]);
   await client.query(`UPDATE time_logs SET scanned_by = NULL WHERE scanned_by = $1`, [userId]);
   await client.query(`DELETE FROM activity_logs WHERE user_id = $1`, [userId]);
@@ -413,15 +385,10 @@ export async function scrubRelationships(
     `UPDATE application_responses SET referrer_user_id = NULL WHERE referrer_user_id = $1`,
     [userId],
   );
-  // Review authorship is identity-bearing and the composite key is NOT NULL;
-  // discard reviews this person wrote rather than replacing them with a fake
-  // reviewer. Reviews of the departing person's own applications were
-  // already deleted with their responses above.
+  // Authorship is part of a NOT NULL key, so these reviews are deleted rather than reassigned.
   await client.query(`DELETE FROM applicant_reviews WHERE author_id = $1`, [userId]);
   if (user.is_test_account) {
-    // A synthetic announcement's fixture marker is derived from author_id.
-    // Detaching that FK would turn fixture content into ordinary staff-facing
-    // content, so purge it while the synthetic identity is still attached.
+    // Fixture visibility derives from author_id, so delete before detaching it.
     await client.query(`DELETE FROM announcements WHERE author_id = $1`, [userId]);
   } else {
     await client.query(`UPDATE announcements SET author_id = NULL WHERE author_id = $1`, [userId]);
@@ -441,7 +408,7 @@ export async function scrubRelationships(
   // ownership rows for that account and only detach authorship from rows that
   // belong to somebody else (H54).
   await client.query(`DELETE FROM schedule_owners WHERE user_id = $1`, [userId]);
-  // H48: anonymized accounts keep their users row, so the cascade would not run.
+  // H48: anonymized accounts keep the users row, so no cascade runs.
   await client.query(`DELETE FROM schedule_speakers WHERE user_id = $1`, [userId]);
   await client.query(
     `UPDATE sponsor_activities SET speaker_user_ids = array_remove(speaker_user_ids, $1)
@@ -471,8 +438,7 @@ export async function scrubRelationships(
   await client.query(`UPDATE schedule_owners SET assigned_by = NULL WHERE assigned_by = $1`, [
     userId,
   ]);
-  // H54: a repository this person created or linked to GitHub is identified
-  // by its URL/full name; clear the link on projects that stay for others.
+  // H54: the URL or full name identifies the person.
   await client.query(
     `DELETE FROM github_repo_links
       WHERE linked_by = $1
@@ -487,10 +453,7 @@ export async function scrubRelationships(
   await client.query(`UPDATE enterprise_judges SET added_by = NULL WHERE added_by = $1`, [userId]);
 
   await client.query(`DELETE FROM enterprise_judges WHERE user_id = $1`, [userId]);
-  // A sponsor row can be the required author anchor for a challenge. Keep
-  // that organization-owned row, but sever the person relationship before
-  // deleting the account; deleting the row first would violate
-  // challenges.author's NO ACTION FK and strand removal_pending accounts.
+  // challenges.author is NO ACTION, so the sponsor row stays without the person link.
   await client.query(
     `UPDATE sponsors
         SET user_id = NULL
@@ -529,11 +492,7 @@ export async function scrubRelationships(
   );
 
   if (user.is_test_account) {
-    // DSR fixture visibility is intentionally carried by an identity-free
-    // audit marker once the subject FK is scrubbed. Mark every synthetic
-    // subject row before either of the updates below can erase that FK, so a
-    // pending/processing request cannot become visible or lose its fixture
-    // scope before the worker handles it.
+    // Mark synthetic requests before the subject FK is nulled, or they lose their fixture scope.
     const { rows: syntheticRequestRows } = await client.query<{ id: number }>(
       `SELECT dsr.id
          FROM data_subject_requests dsr
@@ -574,10 +533,6 @@ export async function scrubRelationships(
       RETURNING id`,
     [userId],
   );
-  // Keep an identity-free completion marker for the DSR admin view. The
-  // request row has already lost its subject/requester/reason, and the audit
-  // payload contains only its own opaque request id plus the terminal state;
-  // it cannot be used as an anonymous-participant mapping.
   await auditMany(
     client,
     completedDeletionRequests.map((request) => ({
@@ -599,19 +554,12 @@ export async function scrubRelationships(
     [userId],
   );
 
-  // Remove audit/history rows that could reconnect an anonymous row to the
-  // old identity. This intentionally sacrifices actor attribution rather than
-  // keeping a hidden identity bridge in an audit table.
-  // Match user identifiers only when they occur under a user-reference key.
-  // Searching for a bare number would delete unrelated audit entries whose
-  // challenge, repo, or queue id happens to equal this user's id.
+  // Actor attribution is sacrificed rather than kept as an identity bridge. Ids are matched only
+  // under user-reference keys: a bare number would hit unrelated rows.
   const idPattern = `"(userId|user_id|subjectUserId|subject_user_id|actorId|actor_id|targetId|target_id|authorId|author_id|judgeId|judge_id|staffId|staff_id|createdBy|created_by|assignedBy|assigned_by|setBy|set_by|linkedBy|linked_by|loggedBy|logged_by|scannedBy|scanned_by|requestedBy|requested_by|submittedBy|submitted_by|referrerUserId|referrer_user_id|directorId|director_id)"[[:space:]]*:[[:space:]]*("${userId}"|${userId})([,}])`;
   const memberIdsPattern = `"memberUserIds"[[:space:]]*:[^]]*(^|[,[])[[:space:]]*"?${userId}"?[[:space:]]*([,]])`;
-  // Some older audit producers used a composite entity id such as
-  // "repoId:email" instead of putting the email in JSON. These values are
-  // still direct identifiers, so scrub them too. DNI is included for the
-  // same reason; names are deliberately not searched globally because a
-  // common name could delete an unrelated operator's audit row.
+  // Some producers put identifiers in composite entity ids. Names are not searched: common names
+  // would delete unrelated rows.
   const identityTokens = [...emails, user.dni]
     .filter((value): value is string => Boolean(value))
     .map((value) => `%${value}%`);

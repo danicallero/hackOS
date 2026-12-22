@@ -1,8 +1,6 @@
 "use client";
 
-// Onboarding category: which steps the journey has, who it applies to and what
-// is required. It has its own endpoint and save scope (#R011); a step that is
-// required can never be switched off, and networking consent never required.
+// R011: a required step can never be switched off, and networking consent never required.
 
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";

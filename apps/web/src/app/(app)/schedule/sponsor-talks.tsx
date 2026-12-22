@@ -8,15 +8,13 @@ import type { SponsorActivity, SponsorSlot, SponsorWorkspace } from "@/lib/spons
 import { cn } from "@/lib/utils";
 import { hourRange } from "./sponsor-hours";
 
-/** What a company gives: a booked hour, the talk written for it, or both (H68, H69). */
+/** H68, H69 */
 export interface SponsorTalk {
-  /** Named where talks of several companies are listed together. */
   company?: string;
   slot: SponsorSlot | null;
   activity: SponsorActivity | null;
 }
 
-/** A company's booked hours, then the talks still without one. */
 export function companyTalks({ enterpriseId, slots, activities }: SponsorWorkspace): SponsorTalk[] {
   return [
     ...slots

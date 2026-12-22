@@ -69,7 +69,7 @@ function render(
   return { call, onManualCall };
 }
 
-// The API lets a room's judges call a team too, sponsors' own judges included (H29, H37).
+// H29, H37
 it("lets a judge call a waiting team", () => {
   const { call, onManualCall } = render({ canOperate: false, canJudge: true });
   expect(call?.disabled).toBe(false);
@@ -77,14 +77,14 @@ it("lets a judge call a waiting team", () => {
   expect(onManualCall).toHaveBeenCalledWith(entry, "called");
 });
 
-// H30: the busy team keeps its place and says why it cannot be called.
+// H30
 it("says why a team cannot be called", () => {
   const { call } = render({ canOperate: true, canJudge: true }, true);
   expect(call?.disabled).toBe(true);
   expect(container.textContent).toContain("judgingInOtherRoom");
 });
 
-// H35: nobody is called while the room is paused.
+// H35
 it("offers no call while the room is paused", () => {
   const { call } = render({ canOperate: true, canJudge: true }, false, true);
   expect(call?.disabled).toBe(true);

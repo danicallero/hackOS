@@ -9,10 +9,7 @@ import { idempotencyGuard } from "../../../lib/idempotency.js";
 import { routeAccessConfig as routeAccess } from "../../../lib/route-policy.js";
 import { getMealPlan, replaceMealPlan } from "../meal-plan.js";
 
-/**
- * Meal plan (#933), a facade over per-activity RSVPs. Self-service is a benign self-edit (no audit
- * row); the staff correction under meal-plans:manage is audited.
- */
+/** #933: self-service edits are not audited; staff corrections are. */
 
 export const mealPlanResponseSchema = z.object({
   confirmedAt: z.string().nullable(),
@@ -70,7 +67,7 @@ export function registerMealPlanRoutes(app: FastifyInstance): void {
     "/api/me/meal-plan",
     {
       preHandler: [requireAuth, idempotencyGuard],
-      // Profile setup, like PATCH /api/me: reachable before email verification.
+      // Profile setup is reachable before email verification.
       config: routeAccess({ kind: "authenticated", emailVerification: "none" }),
       schema: {
         summary: "Replace my meal plan",

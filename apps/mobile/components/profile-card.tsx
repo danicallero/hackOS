@@ -25,7 +25,6 @@ import { colors, space, type } from "@/theme";
 
 const ROW_ICON_INSET = 52;
 
-/** Singular and plural row labels per project kind. */
 const PROJECT_KINDS: { kind: "project"; one: MessageKey; many: MessageKey }[] = [
   { kind: "project", one: "directoryProject", many: "directoryProjects" },
 ];
@@ -42,11 +41,7 @@ export type ProfileCardData = Pick<
   | "helpTopics"
 >;
 
-/**
- * The owner's way to change the card in place (#934): the same layout the
- * scanners read, with inputs where text goes and an eye on what can be hidden.
- * Hidden data stays on screen, grayed, so the owner sees what is withheld.
- */
+/** #934: hidden data stays on screen, grayed, so the owner sees what is withheld. */
 export interface ProfileCardEdit {
   linksEditor?: ReactNode;
   headline: string;
@@ -58,25 +53,16 @@ export interface ProfileCardEdit {
   headlineMax: number;
   bioMax: number;
   locationMax: number;
-  /** The eye on the name: whether the full surname is shared. */
   surnameShared: boolean;
   onSurnameShared: (shared: boolean) => void;
   projectsShared: boolean;
   onProjectsShared: (shared: boolean) => void;
   /** Stands in for project names the card does not carry while they are hidden. */
   projectsPlaceholder: string;
-  /** Only participants have a project to show and are asked what they study. */
   participant: boolean;
 }
 
-/**
- * What a scanned person's profile shows below the avatar (#934, #935),
- * shared by the diary's person screen and the owner's own preview/editor so
- * both always lay out the same card. `avatar` is the caller's avatar (it owns
- * the collapse animation or the photo menu); `actions` is the tile row and
- * `afterBio` the reader's note section. `placeholder` stands in for
- * everything below the header while only a list's seed is known (#935).
- */
+/** #934, #935: shared by the diary's person screen and the owner's preview, so both match. */
 export function ProfileCard({
   data,
   avatar,
@@ -101,27 +87,20 @@ export function ProfileCard({
   avatar: ReactNode;
   actions?: ReactNode;
   afterBio?: ReactNode;
-  /** Shown instead of the body (skeletons, a load failure) while it is not known yet. */
   placeholder?: ReactNode;
-  /** Fade the body in when it replaces `placeholder`. */
   revealBody?: boolean;
-  /** Optional feature metadata above knowledge, within the same public profile. */
   beforeCategories?: ReactNode;
-  /** A live state under the name (presence), not a section of its own. */
   afterName?: ReactNode;
   identityAccessory?: ReactNode;
   /** Over an image hero the headline uses the label color: muted gray fails contrast there. */
   onImageHero?: boolean;
-  /** Name color over a tinted hero; defaults to the label color. */
   nameColor?: string;
   onNameLayout?: (event: LayoutChangeEvent) => void;
-  /** The name line alone, without the headline and location below it: measured for the bar title and faded with it. */
   nameRowRef?: Ref<View>;
   nameRowStyle?: AnimatedStyle<StyleProp<ViewStyle>>;
   edit?: ProfileCardEdit;
-  /** A reader's CV button, beside the person's networks. */
   cv?: { busy: boolean; onPress: () => void };
-  /** The reader's own actions, at the end of the row of networks (#935). */
+  /** #935 */
   identityTrailing?: ReactNode;
   /** The page's header draws the avatar, the name and the headline (H55): the card starts below. */
   pageHeader?: boolean;
@@ -231,7 +210,6 @@ export function ProfileCard({
     );
   }
 
-  // Pulled to the trailing edge by their own targets' padding, as the glyphs at the leading one.
   const actionsAtEnd = identityTrailing ? (
     <View
       style={{ alignItems: "center", flexDirection: "row", marginRight: -11, marginVertical: -11 }}
@@ -343,8 +321,7 @@ export function ProfileCard({
         ) : null}
         {afterName}
       </View>
-      {/* #935: a person's page reads as one block under the name, as event apps' profiles do:
-          bio, then quiet facts with their icons, then the networks. */}
+      {/* #935 */}
       {pageHeader && !edit && (afterName || locationNote) ? (
         <View
           style={{
@@ -368,7 +345,7 @@ export function ProfileCard({
               <MetaFact icon="mappin" label={locationNote} caption={t("directoryLocation")} />
             ) : null}
           </View>
-          {/* #935: the reader's actions share the location's line when there is one. */}
+          {/* #935 */}
           {locationNote ? actionsAtEnd : null}
         </View>
       ) : null}
@@ -403,7 +380,6 @@ export function ProfileCard({
         </Section>
       ) : bio && pageHeader ? (
         <PageSection title={t("profileAbout")} trailing={locationNote ? undefined : actionsAtEnd}>
-          {/* One block: the networks sit under the bio, without a hairline between them. */}
           <View style={{ gap: space.md }}>
             <ExpandableText text={bio} />
             {identityRow}
@@ -483,7 +459,6 @@ export function ProfileCard({
   );
 }
 
-/** A quiet fact under a person's name: its symbol and its words, in the secondary colour. */
 export function MetaFact({
   icon,
   label,

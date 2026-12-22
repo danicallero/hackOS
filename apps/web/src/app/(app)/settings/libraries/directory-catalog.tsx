@@ -1,7 +1,6 @@
 "use client";
 
-// The directories behind the application autocompletes (H12). There is no admin
-// GET: they are listed through the public search endpoint and curated here.
+// H12: there is no admin GET; entries are listed through the public search endpoint.
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";

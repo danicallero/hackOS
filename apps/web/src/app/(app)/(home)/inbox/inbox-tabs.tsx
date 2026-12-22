@@ -1,14 +1,6 @@
 "use client";
 
-// H50/H51 participant surface: in-app inbox with read state, and the
-// notification preference matrix (incl. schedule-reminder opt-ins). Auth
-// only — no capability gate, everyone has an inbox.
-//
-// Realtime: in-app notifications broadcast on the per-user SSE topic
-// `user:<id>` (EVENTS.USER_NOTIFICATION). The only stream subscribed to that
-// exact topic today is /api/queue/me/stream (queue/reads.routes.ts) — it's a
-// generic "your own topic" stream despite living in the queue module, so we
-// reuse it here instead of adding a new route.
+// H50/H51: every signed-in user has an inbox, so no capability gate.
 
 import {
   ACTIVITY_KINDS,
@@ -79,11 +71,7 @@ function categoryLabelMap(t: Translate): Record<string, string> {
   };
 }
 
-/**
- * `schedule.type` labels (H51 kind-based reminders) — plural, from the shared
- * kind registry. Kinds are free text on the backend for rows created before a
- * category was retired, so an unrecognized one falls back to the raw string.
- */
+/** Kinds are free text on rows older than a retired category, so unknown ones show raw (H51). */
 function kindLabel(kind: string, t: Translate): string {
   const known = toActivityKind(kind);
   return known ? t(activityKindPluralKey(known)) : kind;
@@ -97,7 +85,7 @@ function channelLabelMap(t: Translate): Record<NotificationChannel, string> {
   };
 }
 
-/** Channels a fresh schedule-reminder opt-in writes explicitly, matching service.ts DEFAULT_CHANNELS. */
+/** Must match DEFAULT_CHANNELS in the API's notifications service. */
 const REMINDER_DEFAULT_CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
 
 function payloadField(payload: unknown, key: "subject" | "title" | "body"): string | null {
@@ -106,7 +94,7 @@ function payloadField(payload: unknown, key: "subject" | "title" | "body"): stri
   return typeof value === "string" && value.trim() ? value : null;
 }
 
-/** Internal to the notify() pipeline (see notifications/templates.ts) — not useful to show a reader. */
+/** Internal to the notify() pipeline (notifications/templates.ts). */
 const HIDDEN_PAYLOAD_KEYS = new Set([
   "subject",
   "title",
@@ -122,7 +110,6 @@ function humanizeKey(key: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-/** Every other field the sender attached (e.g. roomName, challengeTitle) — the "all data" behind the rendered subject/body. */
 function payloadDetails(payload: unknown): Array<{ key: string; value: string }> {
   if (!payload || typeof payload !== "object") return [];
   return Object.entries(payload as Record<string, unknown>)
@@ -157,13 +144,11 @@ function categoryLabel(
 export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
   const { t, language } = useLocale();
   const [offset, setOffset] = useState(0);
-  // A new filter starts from the first page.
   const [seenFilter, setSeenFilter] = useState(unreadOnly);
   if (seenFilter !== unreadOnly) {
     setSeenFilter(unreadOnly);
     setOffset(0);
   }
-  // Which items are expanded to show the full body + every other payload field.
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [deleting, setDeleting] = useState<InboxItem | null>(null);
   const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
@@ -199,8 +184,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     }
   }
 
-  // Desktop parity with mobile (apps/mobile notifications tab): opening an
-  // item marks it seen automatically, no separate "mark read" click needed.
+  // Parity with the mobile notifications tab: opening an item marks it read.
   function toggleExpanded(item: InboxItem) {
     setExpanded((prev) => {
       const next = new Set(prev);

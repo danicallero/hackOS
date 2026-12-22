@@ -20,9 +20,8 @@ import {
 } from "./fixtures.js";
 
 /**
- * Guard round-trip reductions (memoized actor marker, merged scope reads,
- * parallel capability loads, merged relationship reads) must never turn a
- * denial into an allow. One denial per guard path (H8, H29-H46, H54).
+ * H8, H29-H46, H54: memoized and merged guard reads must never turn a denial into an
+ * allow.
  */
 
 let app: App;
