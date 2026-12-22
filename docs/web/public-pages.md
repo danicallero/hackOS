@@ -47,9 +47,6 @@ The rest belongs to the timetable, challenge and gallery pages. A section with n
 published is left out, jump link included. Schedule and announcement text follow the
 viewer's language.
 
-Home's countdown (`EventCountdown`) labels each unit (days, hours, minutes, seconds) and
-shows days only from 100 hours; settings, the landing facts and venue screens keep the compact clock.
-
 Home and landing sponsors use the shared `SponsorGrid`: ascending enterprise priority,
 theme-aware logos; a logo opens the company page (`/companies/:id`) for signed-in
 viewers and the external website in a new tab for anonymous visitors. Every mark scales up or

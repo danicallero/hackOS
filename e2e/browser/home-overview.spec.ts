@@ -22,7 +22,7 @@ const company = (kind: string) => (size: number[], index: number) => ({
 
 // H44, H45, H47
 for (const width of [1440, 390]) {
-  test(`Home labels the countdown and keeps logos legible at ${width}px`, async ({ page }) => {
+  test(`Home shows the countdown and large logos at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.addInitScript(() => {
       localStorage.setItem("hackos-language", "en");
@@ -59,9 +59,7 @@ for (const width of [1440, 390]) {
     await page.goto("/event");
 
     const countdown = page.getByRole("region", { name: "Hacking starts in" }).locator("time");
-    for (const unit of ["days", "hours", "minutes", "seconds"])
-      await expect(countdown.getByText(unit, { exact: true })).toBeVisible();
-    await expect(countdown).toContainText("66");
+    await expect(countdown).toHaveText(/^66d 00:\d\d:\d\d$/);
 
     const logos = page.getByRole("link", { name: /^(sponsor|collaborator) \d$/ });
     await expect(logos).toHaveCount(SIZES.length * 2);
