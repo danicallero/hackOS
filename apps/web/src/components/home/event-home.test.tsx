@@ -157,6 +157,28 @@ describe("Home (H12, H15, H20, H38, H47)", () => {
     expect(links()).toEqual([["confirmPlace", "/my-applications/1"]]);
   });
 
+  it("points to the unanswered RSVPs until none can be answered (H59)", async () => {
+    const rsvp = (activityId: number, name: string, answer: string | null = null) => ({
+      activityId,
+      name,
+      answer,
+      locked: false,
+      closesAt: "2027-02-25T20:00:00Z",
+    });
+    mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno")] } };
+    await render();
+    expect(container.textContent).toContain("homeRsvpsPending(2)");
+    expect(links()).toEqual([["homeRsvpAnswer", "/settings/profile?tab=attendance"]]);
+
+    mocks.resources.me = { data: { items: [rsvp(1, "Cena"), rsvp(2, "Desayuno", "no")] } };
+    await render();
+    expect(container.textContent).toContain("homeRsvpPending(Cena)");
+
+    mocks.resources.me = { data: { items: [rsvp(1, "Cena", "yes")] } };
+    await render();
+    expect(container.textContent).toBe("event information");
+  });
+
   it("sends a new account straight to the only open form", async () => {
     mocks.me = { hasEventAccess: false, hasProject: false, capabilities: [] };
     mocks.resources[String(PUBLIC_APPLICATIONS_KEY[0])] = {

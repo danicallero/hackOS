@@ -12,8 +12,8 @@ import { useServerResource } from "./use-server-resource";
  * stale answers.
  */
 
-const rsvpsKey = (userId: number | null) => ["me", "rsvps", userId] as const;
-const fetchRsvps = (signal: AbortSignal) =>
+export const rsvpsKey = (userId: number | null) => ["me", "rsvps", userId] as const;
+export const fetchRsvps = (signal: AbortSignal) =>
   api.get<{ items: RsvpItem[] }>("/api/me/rsvps", { signal });
 
 export function rsvpSaveErrorKey(err: unknown) {

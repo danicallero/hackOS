@@ -80,6 +80,20 @@ function stepRow(
         action: step.forms.every((item) => item.waitlist_enabled) ? "joinWaitlist" : "applyNow",
       };
     }
+    case "rsvp": {
+      const [first, ...others] = step.items;
+      return {
+        key: "rsvp",
+        title: others.length
+          ? t("homeRsvpsPending", { count: step.items.length })
+          : t("homeRsvpPending", { name: first.name }),
+        detail: t("rsvpAnswerBy", {
+          when: formatEventDate(first.closesAt, language, "dayMonthTime"),
+        }),
+        href: "/settings/profile?tab=attendance",
+        action: "homeRsvpAnswer",
+      };
+    }
     case "submit":
       return {
         key: `submit-${step.project.id}`,
@@ -115,7 +129,7 @@ function stepRow(
   }
 }
 
-/** H12, H15, H20, H38 */
+/** H12, H15, H20, H38, H59 */
 export function NextStepsSection({
   next,
   company,

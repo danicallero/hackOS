@@ -15,6 +15,14 @@ import type { Language } from "@/lib/types";
 import { ProjectCarousel } from "./project-carousel";
 import { ProjectVideo } from "./project-video";
 
+function ProjectText({ text, projectName }: { text: string; projectName: string }) {
+  return (
+    <div className="space-y-3 text-muted-foreground [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h2]:mt-6 [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mt-4 [&_h3]:font-medium [&_a]:underline [&_a]:text-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5">
+      <ReactMarkdown>{normalizeProjectMarkdown(text, projectName)}</ReactMarkdown>
+    </div>
+  );
+}
+
 /** H16: keeps the organizer's section order and hides unanswered questions. */
 export function ProjectAnswers({
   project,
@@ -48,9 +56,9 @@ export function ProjectAnswers({
           {descriptionLabel && (
             <h2 className="type-meta font-medium text-muted-foreground">{descriptionLabel}</h2>
           )}
-          <p className="whitespace-pre-wrap text-pretty text-sm leading-relaxed">
-            {project.description}
-          </p>
+          <div className="text-sm leading-relaxed wrap-anywhere text-pretty">
+            <ProjectText text={project.description} projectName={project.name} />
+          </div>
         </div>
       )}
       {groupApplicationFields(visible, project.sections).map((group, index) => (
@@ -127,11 +135,7 @@ export function ProjectAnswers({
                         </div>
                       </div>
                     ) : about ? (
-                      <div className="space-y-3 text-muted-foreground [&_p]:mb-3 [&_p:last-child]:mb-0 [&_h2]:mt-6 [&_h2]:font-semibold [&_h2]:text-foreground [&_h3]:mt-4 [&_h3]:font-medium [&_a]:underline [&_a]:text-foreground [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5">
-                        <ReactMarkdown>
-                          {normalizeProjectMarkdown(text, project.name)}
-                        </ReactMarkdown>
-                      </div>
+                      <ProjectText text={text} projectName={project.name} />
                     ) : url ? (
                       <Button asChild variant="outline">
                         <a href={url} target="_blank" rel="noreferrer">
