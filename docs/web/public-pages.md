@@ -49,7 +49,8 @@ viewer's language.
 
 Home and landing sponsors use the shared `SponsorGrid`: ascending enterprise priority,
 theme-aware logos; a logo opens the company page (`/companies/:id`) for signed-in
-viewers and the external website in a new tab for anonymous visitors. The public sponsor grid gives every mark padding regardless of the file’s built-in whitespace. `SponsorLogo`
+viewers and the external website in a new tab for anonymous visitors. Every mark scales up or
+down to fill its tile, so a file's own pixel size never decides how large it looks. `SponsorLogo`
 draws artwork that runs into its own edges (no built-in margin, `useLogoBleed`) at
 82% so it never touches its tile; text-sized inline marks pass `inset={false}`.
 

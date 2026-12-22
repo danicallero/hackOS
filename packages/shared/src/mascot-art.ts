@@ -103,6 +103,7 @@ export const EMILIA_ART = {
   diploma: [DIPLOMA],
   megaphone: [MEGAPHONE],
   trophy: [TROPHY],
+  challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
 };
 
 /** The `lost` drawing where the mascot holds a map. */

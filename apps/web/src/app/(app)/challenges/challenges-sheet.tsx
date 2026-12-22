@@ -205,7 +205,7 @@ export function ChallengesSheet({
       companies={companies}
       rows={rows}
       loading={loading}
-      empty={{ title: t("noChallengesYetTitle"), art: "trophy" }}
+      empty={{ title: t("noChallengesYetTitle"), art: "challenges" }}
       writable={writable}
       rowName={(row) => challengeTitle(row, language) || textForDisplay(row.title, language)}
       add={
