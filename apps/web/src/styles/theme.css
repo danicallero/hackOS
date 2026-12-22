@@ -112,11 +112,6 @@
   --surface-overlay: #dde7f3;
   --surface-inset: #d1deee;
 
-  /* H49: full-width landing blocks. The deep one always carries the `dark` class. */
-  --band: var(--brand-blue);
-  --band-foreground: var(--brand-ink);
-  --band-deep: var(--brand-ink);
-
   /* shadcn contract: light edition, matching the landing's cream canvas. */
   --background: var(--surface-canvas);
   --foreground: var(--brand-ink);
@@ -206,8 +201,6 @@
   --surface-inset: #2a3040;
   --hackos-shadow-floating: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 12px rgb(0 0 0 / 0.35);
   --hackos-shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 48px rgb(0 0 0 / 0.55);
-  --band: var(--brand-ink);
-  --band-foreground: var(--brand-cream);
   --background: var(--surface-canvas);
   --foreground: var(--brand-cream);
   --field-foreground: var(--foreground);

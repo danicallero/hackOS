@@ -78,9 +78,6 @@
   --color-surface-2: var(--surface-2);
   --color-surface-overlay: var(--surface-overlay);
   --color-surface-inset: var(--surface-inset);
-  --color-band: var(--band);
-  --color-band-foreground: var(--band-foreground);
-  --color-band-deep: var(--band-deep);
   --color-print: var(--print);
   --color-print-dark: var(--print-dark);
   --color-print-ink: var(--print-ink);
@@ -712,13 +709,9 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
 /* H49/H55 */
 #main-content,
-.landing-section-heading {
-  scroll-margin-top: calc(var(--public-header-height, 0px) + 1rem);
-}
-
-.landing-section-heading:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 4px;
+/* Clears the public top bar, whose height varies. */
+.landing-section {
+  scroll-margin-top: calc(var(--public-header-height, 0px) + 1.5rem);
 }
 
 @keyframes onboarding-confetti-fall {

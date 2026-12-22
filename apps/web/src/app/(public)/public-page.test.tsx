@@ -109,6 +109,19 @@ describe("public landing (H49)", () => {
     expect(headings()).toEqual(["openApplications"]);
   });
 
+  it("gives the forms the place of the schedule, which stays one link away", async () => {
+    mocks.feeds["/api/public/activities"] = { items: [activity] };
+    await render();
+    expect(headings()).toEqual(["publicSchedule"]);
+    await act(async () => root.unmount());
+    resetServerStateForTests();
+    mocks.feeds["/api/public/applications"] = { applications: [form(4), form(5)] };
+    root = createRoot(container);
+    await render();
+    expect(headings()).toEqual(["openApplications"]);
+    expect(links()).toContain("/timetable");
+  });
+
   it("links the gallery only once it is open to the public", async () => {
     const gallery = { ...event, projectGalleryAudience: "public" };
     mocks.feeds["/api/public/event"] = {

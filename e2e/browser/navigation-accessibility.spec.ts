@@ -125,12 +125,12 @@ test("public sections have keyboard jump links and unobscured focus targets", as
   await page.keyboard.press("Enter");
   await expect(page.getByRole("main")).toBeFocused();
   const navigation = page.getByRole("navigation", { name: "On this page" });
-  for (const name of ["Open applications", "Schedule", "Challenges and prizes", "Sponsors"]) {
+  for (const name of ["Open applications", "Challenges and prizes", "Sponsors"]) {
     const link = navigation.getByRole("link", { name, exact: true });
     await tabTo(page, link);
     await page.keyboard.press("Enter");
+    await expect(page.getByRole("region", { name, exact: true })).toBeFocused();
     const heading = page.getByRole("heading", { name, exact: true });
-    await expect(heading).toBeFocused();
     const box = await heading.boundingBox();
     expect(box?.y).toBeGreaterThanOrEqual(64);
     // Focus alone could leave the heading off-screen.
@@ -280,8 +280,8 @@ test("landing section links reflow and clear the wrapped header with enlarged te
     .getByRole("link", { name: "Open applications", exact: true });
   await tabTo(page, jump);
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Open applications", exact: true })).toBeFocused();
   const heading = page.getByRole("heading", { name: "Open applications", exact: true });
-  await expect(heading).toBeFocused();
   const headerBottom = (await page.getByRole("banner").boundingBox())?.height ?? 0;
   expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(headerBottom);
   for (const control of await page.getByRole("link").all()) {
@@ -308,10 +308,10 @@ test("landing section jump measures a header that has only just grown", async ({
     const style = document.createElement("style");
     style.textContent = "html { font-size: 200% !important; }";
     document.head.append(style);
-    document.querySelector<HTMLAnchorElement>('a[href="#applications-title"]')?.click();
+    document.querySelector<HTMLAnchorElement>('a[href="#applications"]')?.click();
   });
+  await expect(page.getByRole("region", { name: "Open applications", exact: true })).toBeFocused();
   const heading = page.getByRole("heading", { name: "Open applications", exact: true });
-  await expect(heading).toBeFocused();
   const headerBottom = (await page.getByRole("banner").boundingBox())?.height ?? 0;
   expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(headerBottom);
 });

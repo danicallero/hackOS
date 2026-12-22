@@ -66,11 +66,6 @@ export const COLOR_GROUPS: readonly { id: string; title: MessageKey; rows: reado
       ),
     },
     {
-      id: "bands",
-      title: "designSystemColorBands",
-      rows: swatches("bg-band bg-band-foreground bg-band-deep"),
-    },
-    {
       id: "print",
       title: "designSystemColorPrint",
       rows: swatches("bg-print bg-print-dark bg-print-ink"),

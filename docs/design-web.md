@@ -392,7 +392,8 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   Pages that own the viewport (certificate PDF) keep it as a fixed row.
 - **Wordmark leading, controls trailing.** `Brand` at the default size, always
   linking home; then language, theme and one session button — "Log in" when
-  signed out (returning to the current page), "Go to app" when signed in.
+  signed out (returning to the current page; outline on the landing, whose primary
+  action is its own), "Go to app" when signed in.
   Sign-in/sign-up screens and the company-tag landing pass `access={false}`.
   Inner width `max-w-7xl`, 16/24 px gutter, aligned with the app content
   canvas, regardless of how narrow the page body is.
@@ -411,11 +412,6 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   viewers get the app shell with the sidebar; signed-out viewers get this bar
   and the same content without personal-area navigation
   (`PublicContentShell`). Never fork a public copy of an app page.
-
-- **Landing blocks.** Only the landing uses full-width color: `bg-band` with
-  `text-band-foreground` (hero, sponsors) and `bg-band-deep` with the `dark` class
-  (schedule), between sections on the canvas. Flat, never a gradient; forks change the
-  tokens in `theme.css`. Its section headings use the display face at 30/36 px.
 
 ## Page layout
 

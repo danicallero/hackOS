@@ -5,16 +5,14 @@ import Link from "next/link";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
-import { asPrizes } from "./challenge-view";
+import { prizeNames } from "./challenge-view";
 import { displayText, type PublicChallenge } from "./public-types";
 
 /** H45, H47 */
 export function ChallengeCard({ challenge }: { challenge: PublicChallenge }) {
   const { t, language } = useLocale();
   const title = displayText(challenge.title, language);
-  const prizes = asPrizes(challenge.prizes)
-    .map((prize) => prize.name.trim())
-    .filter(Boolean);
+  const prizes = prizeNames(challenge.prizes);
   const monogram = (
     <span className="text-xs font-semibold text-muted-foreground">
       {initials(challenge.enterprise.name)}
