@@ -22,49 +22,24 @@ import { registerRoleRoutes } from "./routes/roles.js";
 import { registerUiPrefsRoutes } from "./routes/ui-prefs.js";
 import { registerUnverifiedRemovalRoutes } from "./routes/unverified-removal.js";
 
-/**
- * Identity module (H1-H10). Mounts Better Auth's own handler under
- * /api/auth/* for sign-up/sign-in/sign-out/verify-email/reset-password/
- * get-session/revoke-session(s) (all built-in, see auth.ts for the
- * enumeration-safety and session-revocation notes), then layers this
- * project's own routes for everything Better Auth doesn't cover: rate
- * -limited resend (H3), profile (H7), hierarchical roles (H8) and
- * invitations (H9/H10).
- *
- * Also wires `setUserIdResolver` (src/plugins/auth-context.ts) so
- * `req.userId` resolves from the Better Auth session cookie on every
- * request — this is what unblocks every other workstream's
- * `requireCapability` guards.
- */
+/** H1-H10 */
 export async function registerIdentityModule(app: FastifyInstance): Promise<void> {
   setUserIdResolver(async (req) => {
-    // Authentication is a read here. Better Auth's normal session lookup may
-    // refresh a near-expiry session back to the configured seven-day lifetime,
-    // which would move an H54 pending-exit deadline while the request is being
-    // authorized. Read the authoritative database row without refresh/cache.
+    // A normal session lookup may refresh a near-expiry session and move an H54 pending-exit
+    // deadline.
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(req.headers),
       query: { disableRefresh: true, disableCookieCache: true },
     });
-    // Keep the verified credential on the request so lifecycle operations can
-    // bind deadlines to the exact session that authenticated this request.
-    // The token is never logged or persisted by the auth context.
+    // Lifecycle operations bind deadlines to the exact session. Never log or persist this token.
     req.sessionToken = session?.session.token ?? null;
     return session ? Number(session.user.id) : null;
   });
 
-  // H54: account_state is a lifecycle boundary, not just a capability input.
-  // Keep the recovery surface explicit at the identity-module boundary so a
-  // pending account cannot reach another identity route that happens to use a
-  // weaker authenticated guard. Better Auth's generated catch-all is checked
-  // again in betterAuthPassthrough because its public, email-targeted routes
-  // can be reached without an authenticated session.
+  // H54: pending accounts must not reach identity routes behind weaker authenticated guards. The
+  // Better Auth catch-all is checked in its own handler.
   app.addHook("preHandler", async (request) => {
     const path = request.url.split("?", 1)[0] ?? "";
-    // The Better Auth catch-all is checked by its own handler below. Keep
-    // identity-owned auth routes (notably resend-verification) behind this
-    // same pending-account gate instead of treating every /api/auth/* path as
-    // generated and therefore exempt.
     if (
       path.startsWith("/api/auth/") &&
       request.routeOptions.config?.routeAccessPolicyExemption === "better-auth-generated"
@@ -82,13 +57,8 @@ export async function registerIdentityModule(app: FastifyInstance): Promise<void
     throw pendingAccountBlockedError();
   });
 
-  // Better Auth's own handler, mounted as a raw pass-through. It needs the
-  // ORIGINAL request body bytes (it parses JSON itself via the Fetch API's
-  // `Request`), so this sub-context overrides content-type parsing to hand
-  // back an untouched buffer instead of Fastify's normal parsed-JSON body.
-  // Scoping it inside `app.register(async (scoped) => ...)` keeps that
-  // override local to these routes — every other module registered on the
-  // shared `app` keeps Fastify's default JSON parsing untouched.
+  // Better Auth parses the original body bytes itself; the scoped register keeps the raw parser
+  // local.
   await app.register(async (scoped) => {
     const passthroughParser = (
       _req: FastifyRequest,
@@ -128,8 +98,7 @@ async function betterAuthPassthrough(
   reply: FastifyReply,
 ): Promise<FastifyReply> {
   const authPath = request.url.split("?", 1)[0];
-  // H2: scanners may follow links with GET. Only a deliberate form POST may
-  // invoke Better Auth's GET-only verification handler.
+  // H2: link scanners use GET, so only a form POST may reach Better Auth's verification handler.
   if (authPath === "/api/auth/verify-email" && ["GET", "HEAD"].includes(request.method)) {
     return reply.code(405).header("allow", "POST").send({ error: "Use the verification page" });
   }
@@ -145,9 +114,7 @@ async function betterAuthPassthrough(
 
   const response = await auth.handler(buildAuthRequest(request, verifying));
 
-  // Keep a non-sensitive operational signal for the admin fixture dashboard.
-  // This records only successful sign-ins for the current synthetic account;
-  // a telemetry failure must never turn a successful login into a 500.
+  // A failed fixture-dashboard signal must not turn a successful sign-in into a 500.
   if (attemptedSignInEmail && response.ok) {
     await recordReviewFixtureAuthentication(pool, attemptedSignInEmail, request.ip).catch((error) =>
       request.log.warn({ err: error }, "review fixture sign-in record failed"),
@@ -189,10 +156,8 @@ async function attachReviewFixtureContext(request: FastifyRequest, email: string
   if (fixture) request.reviewFixtureContext = fixture;
 }
 
-// #559: one attacked account must not consume the shared venue IP's whole
-// sign-in budget. Apply a stricter distributed counter to the normalized
-// account identifier before Better Auth applies its generous IP ceiling.
-// Hashing keeps email addresses out of Valkey keys and operational tooling.
+// #559: one attacked account must not consume a venue's shared IP budget. Hashed so emails stay
+// out of Valkey keys.
 async function limitSignInAccount(email: string): Promise<void> {
   const accountKey = createHash("sha256").update(email).digest("hex");
   const accountLimit = await consumeRateLimit("auth-sign-in-account", accountKey, {
@@ -229,10 +194,7 @@ function buildAuthRequest(request: FastifyRequest, verifying: boolean): Request 
   if (verifying) rewriteToVerificationGet(request, url);
 
   const headers = requestHeaders(request);
-  // #538: overwrite whatever x-forwarded-for the client sent with Fastify's
-  // own trust-aware resolution (`request.ip`, honoring `config.trustProxy`)
-  // so Better Auth's rate limiter (auth.ts) can't be spoofed by a client
-  // forging that header when the API isn't actually behind a proxy.
+  // #538: a client-forged x-forwarded-for would otherwise bypass Better Auth's rate limiter.
   headers.set("x-forwarded-for", request.ip);
 
   const init: RequestInit = { method: verifying ? "GET" : request.method, headers };
@@ -244,21 +206,17 @@ function buildAuthRequest(request: FastifyRequest, verifying: boolean): Request 
 
 function copyAuthResponseHeader(reply: FastifyReply, key: string, value: string): void {
   const name = key.toLowerCase();
-  // Fastify sets its own; letting Better Auth's through as-is is fine for
-  // everything else (set-cookie, content-type, etc.)
+  // Fastify sets its own.
   if (name === "content-length") return;
   reply.header(key, value);
-  // #538: Better Auth's own rate-limiter rejects with `X-Retry-After`,
-  // bypassing our error handler's `retry-after` (app.ts); normalize it so
-  // clients handle 429s from any endpoint the same way (CORS exposes it,
-  // see app.ts's `exposedHeaders`).
+  // #538: Better Auth's limiter uses `x-retry-after` and bypasses our error handler; clients
+  // expect `retry-after`.
   if (name === "x-retry-after") reply.header("retry-after", value);
 }
 
 /**
- * Fields of an auth request body, read the way Better Auth reads it: sign-in and
- * sign-up also accept form encoding, so the account limit and the pending-account
- * gate must see those emails too. Our own routes arrive already parsed.
+ * Better Auth also accepts form encoding, so the account limit and pending gate must read those
+ * emails too.
  */
 function authBody(request: FastifyRequest): Record<string, unknown> | null {
   const { body } = request;
@@ -320,13 +278,9 @@ function isPendingRecoveryRoute(method: string, path: string): boolean {
   );
 }
 
-/** Convert Fastify's Node header map into the Fetch Headers Better Auth uses. */
 /**
- * H28: listing devices needs only a live session. Signing other devices out
- * needs a fresh session (signed in within REVOKE_FRESH_SECONDS, Better Auth's
- * default freshAge) or the current password, sent as `password` in the Better
- * Auth request body. Password attempts are rate-limited per account so a
- * hijacked session cannot brute-force the password through this check.
+ * H28: revoking needs a fresh session or the current password; attempts are limited per account
+ * so a hijacked session cannot brute-force it.
  */
 const REVOKE_FRESH_SECONDS = 24 * 60 * 60;
 const REVOKE_SESSION_PATHS = new Set([
@@ -337,7 +291,7 @@ const REVOKE_SESSION_PATHS = new Set([
 
 async function requireRevokeReauthentication(request: FastifyRequest): Promise<void> {
   const token = await getBetterAuthSessionToken(requestHeaders(request));
-  if (!token) return; // Better Auth answers 401 for a missing session.
+  if (!token) return;
   const { rows } = await pool.query<{ user_id: number; fresh: boolean }>(
     `SELECT user_id, created_at > clock_timestamp() - make_interval(secs => $2) AS fresh
        FROM sessions
@@ -393,10 +347,7 @@ async function pendingAccountForRequest(
   const userIds = new Set<number>();
   if (request.userId != null && Number.isInteger(request.userId)) userIds.add(request.userId);
 
-  // auth-context already resolved the same authoritative session for normal
-  // requests. Only fall back to the signed cookie when that resolver could
-  // not identify a user (Better Auth routes can still arrive here without a
-  // Fastify request user id).
+  // Better Auth routes can arrive without a Fastify request user.
   if (includeSignedCookie && userIds.size === 0) {
     const sessionToken = await getBetterAuthSessionToken(requestHeaders(request));
     if (sessionToken) {
@@ -501,21 +452,16 @@ async function pendingAuthTarget(
 
 async function enforcePendingBetterAuthRoute(request: FastifyRequest): Promise<void> {
   const path = request.url.split("?", 1)[0] ?? "";
-  // Better Auth owns the authoritative session read for these two harmless
-  // lifecycle operations. Pending accounts are explicitly allowed through,
-  // so looking up the same cookie again only adds latency to a session probe
-  // or sign-out request.
+  // Pending accounts are allowed on these paths, so a second session lookup would be wasted.
   if (PENDING_AUTH_SESSION_PATHS.has(path)) return;
   const current = await pendingAccountForRequest(request, true);
   const target = await pendingAuthTarget(request, path);
 
-  // No pending account is involved. This preserves Better Auth's public
-  // enumeration-safe sign-up/reset flows for ordinary active/anonymous users.
+  // Keeps Better Auth's enumeration-safe sign-up and reset flows for ordinary users.
   if (!current && !target) return;
 
-  // Signing in to the pending account is the recovery entry point used after
-  // a browser/device loses its original session. Never let a pending session
-  // use that same route to switch into a different active account.
+  // Sign-in is how a pending account recovers after losing its session; a pending session must not
+  // switch to another account through it.
   if (path === "/api/auth/sign-in/email" && target && (!current || target.id === current.id)) {
     return;
   }

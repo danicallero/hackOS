@@ -35,7 +35,7 @@ async function hasAnyCapability(
   return false;
 }
 
-/** H46: a company's judges are its members plus its outside judges. */
+/** H46 */
 async function judgesChallenge(userId: number, challengeId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
@@ -50,11 +50,7 @@ async function judgesChallenge(userId: number, challengeId: number): Promise<boo
   return rowCount !== 0;
 }
 
-/**
- * Room actions resolve to the enterprise the room currently judges for
- * (room -> its queue_group -> that group's enterprise). A room with no
- * queue_group assigned grants nobody contextual access.
- */
+/** A room with no queue_group grants nobody contextual access. */
 async function judgesRoomEnterprise(userId: number, roomId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
@@ -70,10 +66,8 @@ async function judgesRoomEnterprise(userId: number, roomId: number): Promise<boo
 }
 
 /**
- * The sponsor-rep counterpart of {@link judgesRoomEnterprise}. Ownership is
- * resolved against the room's pool (`room_enterprises`), not its serving
- * queue_group — a room belongs to an enterprise even while serving none of
- * its queues, or none at all.
+ * Sponsor ownership follows the room's pool (`room_enterprises`), not its serving queue:
+ * a room belongs to an enterprise even while serving none of its queues.
  */
 async function ownsRoomEnterprise(userId: number, roomId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
@@ -87,7 +81,6 @@ async function ownsRoomEnterprise(userId: number, roomId: number): Promise<boole
   return rowCount !== 0;
 }
 
-/** Entry-level relationship in ONE query. */
 async function judgesEntry(userId: number, entryId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
@@ -103,7 +96,6 @@ async function judgesEntry(userId: number, entryId: number): Promise<boolean> {
   return rowCount !== 0;
 }
 
-/** True when the caller judges or represents ANY challenge queued for the repo, in one query. */
 async function judgesRepoChallenge(userId: number, repoId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1
@@ -119,12 +111,11 @@ async function judgesRepoChallenge(userId: number, repoId: number): Promise<bool
   return rowCount !== 0;
 }
 
-/** The request's memoized actor marker; shared by every scope assert on this request. */
 function actorMarker(req: FastifyRequest): Promise<boolean> {
   return getRequestAuthorizationContext(req).actorIsSyntheticOperator;
 }
 
-/** Start a lookup now and keep a later rejection from going unhandled if an earlier check throws first. */
+/** A lookup started early must not surface as unhandled if an earlier check throws first. */
 function started<T>(promise: Promise<T>): Promise<T> {
   promise.catch(() => undefined);
   return promise;
@@ -135,15 +126,10 @@ function denied(resource: string, details: Record<string, unknown> = {}): never 
 }
 
 /**
- * Contextual queue policies (H29-H46). Global capabilities remain global;
- * relationship access is always bound to the loaded target row, never a
- * caller-supplied parent identifier. This deliberately uses the request-local
- * capability resolver rather than module-local recursive group SQL.
+ * H29-H46: relationship access is bound to the loaded target row, never a caller-supplied
+ * parent identifier.
  */
-/**
- * One guard shape for every `:param` target: the fixture-scope verdict wins
- * over any grant, then a global capability, then the caller's relationship.
- */
+/** The fixture-scope verdict wins over any grant. */
 function judgeOrCapabilityGuard(
   param: ParamName,
   resource: string,
@@ -154,8 +140,6 @@ function judgeOrCapabilityGuard(
     async (req: FastifyRequest, _reply: FastifyReply) => {
       const userId = await requireUser(req);
       const id = numberParam(req, param);
-      // Capabilities load beside the fixture-scope assert; the scope verdict is
-      // still awaited first, so a scope violation wins over any grant.
       const granted = started(hasAnyCapability(req, capabilities));
       await assertScope(userId, id, actorMarker(req));
       if (await granted) return;
@@ -171,10 +155,7 @@ export const requireRoomJudgeOrCapability = judgeOrCapabilityGuard(
   judgesRoomEnterprise,
 );
 
-/**
- * Read-only room scope additionally permits the owning sponsor representative
- * (H46): a roster judge reaches every room their enterprise currently judges in.
- */
+/** H46: the owning sponsor representative may read the room. */
 export const requireRoomAccessOrCapability = judgeOrCapabilityGuard(
   "roomId",
   "room",
@@ -183,7 +164,7 @@ export const requireRoomAccessOrCapability = judgeOrCapabilityGuard(
     (await judgesRoomEnterprise(userId, roomId)) || ownsRoomEnterprise(userId, roomId),
 );
 
-/** H46 room assignments are global-admin or challenge-owner only. */
+/** H46 */
 export const requireRoomAssignmentsAccess: preHandlerHookHandler = async (req) => {
   const userId = await requireUser(req);
   const roomId = numberParam(req, "roomId");
@@ -220,10 +201,7 @@ export function requireEntryJudgeOrCapability(
 
 const accessibleRoomIdsByRequest = new WeakMap<FastifyRequest, Promise<number[] | null>>();
 
-/**
- * Lists are centrally filtered; an association never turns into global room
- * access. Computed once per request: the list guard and the handler share it.
- */
+/** An association never turns into global room access. */
 export function accessibleRoomIds(req: FastifyRequest): Promise<number[] | null> {
   let result = accessibleRoomIdsByRequest.get(req);
   if (!result) {
@@ -236,7 +214,7 @@ export function accessibleRoomIds(req: FastifyRequest): Promise<number[] | null>
 async function loadAccessibleRoomIds(req: FastifyRequest): Promise<number[] | null> {
   const roomIds = await loadAccessibleRoomIdsAnyEdition(req);
   if (roomIds === null || roomIds.length === 0) return roomIds;
-  // Multi-edition: room lists and boards only show the viewed edition's rooms.
+  // Multi-edition: only the viewed edition's rooms.
   const { rows } = await pool.query<{ id: number }>(
     `SELECT id FROM rooms WHERE id = ANY($1::int[]) AND event_key = current_edition() ORDER BY id`,
     [roomIds],
@@ -254,9 +232,6 @@ async function loadAccessibleRoomIdsAnyEdition(req: FastifyRequest): Promise<num
   ]);
   if (isOperator || isAdmin) return scopedRoomIds;
   if (scopedRoomIds.length === 0) return [];
-  // Every room linked to a queue_group whose enterprise this user judges for
-  // or reps — the room's enterprise is now read straight off the group, with
-  // no challenge hop.
   const { rows } = await pool.query(
     `SELECT DISTINCT rqg.room_id
        FROM room_queue_groups rqg
@@ -273,10 +248,8 @@ async function loadAccessibleRoomIdsAnyEdition(req: FastifyRequest): Promise<num
 export const requireRoomListAccess: preHandlerHookHandler = async (req) => {
   const roomIds = await accessibleRoomIds(req);
   if (roomIds !== null && roomIds.length === 0) {
-    // Global queue admins/operators still need to reach the empty-state
-    // administration screen so they can create the first room. Contextual
-    // callers with no relationship remain denied rather than receiving an
-    // indistinguishable empty list.
+    // Global queue admins/operators must reach the empty-state screen to create the first
+    // room; contextual callers with no relationship are denied rather than shown an empty list.
     const context = getRequestAuthorizationContext(req);
     if (
       (await userHasCapability(context, CAPABILITIES.QUEUE_ADMIN)) ||
@@ -288,7 +261,7 @@ export const requireRoomListAccess: preHandlerHookHandler = async (req) => {
   }
 };
 
-/** H40: export requires the export capability plus global or target relationship scope. */
+/** H40 */
 export function requireChallengeExport(): preHandlerHookHandler {
   return async (req) => {
     const userId = await requireUser(req);
@@ -313,15 +286,13 @@ export function requireChallengeExport(): preHandlerHookHandler {
   };
 }
 
-/** H46 review lists/details/exports use the same sponsor-or-admin scope. */
+/** H46 */
 export const requireReviewScopeAccess: preHandlerHookHandler = async (req) => {
   const userId = await requireUser(req);
   const scope = started(resolveReviewScope(getRequestAuthorizationContext(req)));
   const query = req.query as Partial<{ challengeId: number; roomId: number }>;
   const marker = actorMarker(req);
-  // Scope-violation verdicts keep their original precedence over the review
-  // audience check: resolve the scope (Forbidden for outsiders) first, as
-  // before, then validate the filters.
+  // Outsiders must get Forbidden before the filters are validated.
   await scope;
   if (query.challengeId != null) {
     await assertQueueChallengeScope(pool, userId, query.challengeId, marker);
@@ -335,15 +306,14 @@ export const requireReviewEntryAccess: preHandlerHookHandler = async (req) => {
   const userId = await requireUser(req);
   const entryId = numberParam(req, "entryId");
   const scope = started(resolveReviewScope(getRequestAuthorizationContext(req)));
-  // Fixture-graph verdict first (as before), then the review audience check.
   await assertQueueEntryScope(pool, userId, entryId, actorMarker(req));
   const resolved = await scope;
-  // The graph assert above is this request's authoritative check; do not repeat it.
+  // The assert above is authoritative for this request.
   markEntryScopeVerified(resolved, entryId);
   await assertEntryInScope(resolved, entryId);
 };
 
-/** Shared contextual authorization for HTTP and multiplexed entry subscriptions (#892). */
+/** H46, #892: shared by HTTP and multiplexed entry subscriptions. */
 export async function assertEntryJudgeAccess(
   req: FastifyRequest,
   entryId: number,

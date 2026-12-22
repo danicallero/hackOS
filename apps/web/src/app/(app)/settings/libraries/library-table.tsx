@@ -12,7 +12,6 @@ import { toast } from "@/lib/toast";
 
 const GRID = "library";
 
-/** The name of a catalog entry, renamed in place. */
 export function libraryNameColumn<T extends { id: number; name: string }>(
   t: Translate,
   {
@@ -56,7 +55,6 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
   };
 }
 
-/** Every catalog's list: names edited in place or an edit action, then merge and delete. */
 export function LibraryTable<T extends { id: number }>({
   columns,
   entries,
@@ -81,7 +79,6 @@ export function LibraryTable<T extends { id: number }>({
   error: string | null;
   onRetry: () => void;
   emptyTitle: string;
-  /** For entries with more to edit than the name. */
   onEdit?: (row: T) => void;
   rowActions: (row: T) => RowAction[];
   renderMobileRow?: (row: T) => React.ReactNode;

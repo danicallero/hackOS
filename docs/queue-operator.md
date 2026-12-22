@@ -31,7 +31,10 @@ the selected room (H35). With no paused rooms, that group and action are absent.
 
 Queue operators, queue administrators, panel judges and judges of the room's
 enterprise can pause and resume a room; the judging screen shows the control to
-exactly those people.
+exactly those people. Pause asks for confirmation, because called teams go back
+to the queue and resuming does not call them again. Sending a team in the room
+back to waiting is confirmed too: it clears the presentation clock, which
+nothing restores.
 
 Each room lane contains the room name, its queue name, the **At the door**
 waiting list, and the numbered **Next in queue** list. The active/paused group
@@ -177,9 +180,9 @@ labels: **Call to door**, **Remind: wait outside**, and **Call to enter**.
 
 Event settings → **Danger zone** contains an event-wide recovery reset. The tab
 and the API are gated by the `ADMIN_ALL` wildcard (`*`); `QUEUE_ADMIN`, project
-import, and sponsor permissions are not enough. The control has three separate
-confirmation gates: an impact review, an exact confirmation phrase plus an
-irreversible-action acknowledgment, and a final destructive confirmation.
+import, and sponsor permissions are not enough. The control opens one
+confirmation that lists what is deleted and kept; its destructive action stays
+disabled until the exact confirmation phrase is typed.
 
 `POST /api/queue/admin/reset` runs as one transaction with exclusive locks on
 the project/queue/judging tables and writes one `queue_reset` audit row

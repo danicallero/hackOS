@@ -62,7 +62,6 @@ function resolveSyntheticOperator(userId: number | null, db: Queryable): Promise
   return isSyntheticOperator(db, userId);
 }
 
-/** Create an explicit request or transaction authorization context (H8, #714). */
 export function createAuthorizationContext(
   userId: number | null,
   db: Queryable = pool,
@@ -124,10 +123,6 @@ export function assertKnownCapabilities(
 
 export const capabilityGuardPolicy = Symbol("capabilityGuardPolicy");
 
-/**
- * Route guard. Requires an authenticated session (request.userId, set by the
- * auth plugin) holding `capability`.
- */
 export function requireCapability(capability: Capability): preHandlerHookHandler {
   return Object.assign(
     async (req: FastifyRequest, _reply: FastifyReply) => {
@@ -168,9 +163,6 @@ export function requireAnyCapability(...capabilities: Capability[]): preHandlerH
   );
 }
 
-/** Shared assertion for composed pre-handlers that cannot invoke Fastify's
- * overloaded hook signature directly (for example, self-removal replay).
- */
 export async function assertActiveAuthenticatedUser(req: FastifyRequest): Promise<void> {
   if (req.userId == null) throw new UnauthorizedError();
   const { rows } = await pool.query(
@@ -181,10 +173,8 @@ export async function assertActiveAuthenticatedUser(req: FastifyRequest): Promis
 }
 
 /**
- * Profile recovery guard: the pending-exit screen is the only authenticated
- * surface a removal-pending account can use before the finalizer deletes it.
- * Every event operation continues to use assertActiveAuthenticatedUser or a
- * capability guard, so this intentionally does not grant event access.
+ * The only authenticated surface a removal-pending account can use before the
+ * finalizer deletes it, so this intentionally grants no event access.
  */
 export async function assertAuthenticatedProfileUser(req: FastifyRequest): Promise<void> {
   if (req.userId == null) throw new UnauthorizedError();
@@ -199,7 +189,6 @@ export async function assertAuthenticatedProfileUser(req: FastifyRequest): Promi
   if (!rows[0]) throw new UnauthorizedError("This account is closed or being removed");
 }
 
-/** Guard that only requires a logged-in user (any capabilities). */
 export const requireAuth: preHandlerHookHandler = async (req) => {
   await assertActiveAuthenticatedUser(req);
 };

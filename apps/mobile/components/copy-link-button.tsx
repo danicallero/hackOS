@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { ActionTile } from "@/components/project-ui";
+import { RequestFeedback } from "@/components/RequestFeedback";
 import { clipboardModule } from "@/lib/clipboard";
 import { API_URL, EVENT_WEBSITE_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
+import { useRead } from "@/lib/use-read";
 
 export function CopyLinkButton({
   projectId,
@@ -13,23 +15,21 @@ export function CopyLinkButton({
   submitted: boolean;
 }) {
   const { t } = useLocale();
-  const [publiclyVisible, setPubliclyVisible] = useState(false);
-  useEffect(() => {
-    setPubliclyVisible(false);
-    if (!submitted) return;
-    const controller = new AbortController();
-    void fetch(`${API_URL.replace(/\/+$/, "")}/api/public/projects/${projectId}`, {
-      credentials: "omit",
-      signal: controller.signal,
-    })
-      .then((response) => {
-        if (!controller.signal.aborted) setPubliclyVisible(response.ok);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setPubliclyVisible(false);
-      });
-    return () => controller.abort();
-  }, [projectId, submitted]);
+  const [visibleProjectId, setVisibleProjectId] = useState<number | null>(null);
+  const readVisibility = useCallback(async () => {
+    const response = await fetch(
+      `${API_URL.replace(/\/+$/, "")}/api/public/projects/${projectId}`,
+      {
+        credentials: "omit",
+      },
+    );
+    // 404 and 403 mean not public; anything else is a failed read.
+    if (!response.ok && response.status !== 404 && response.status !== 403) {
+      throw new Error(`public project read failed: ${response.status}`);
+    }
+    return response.ok ? projectId : null;
+  }, [projectId]);
+  const visibility = useRead(submitted ? readVisibility : null, setVisibleProjectId);
 
   const copy = async () => {
     try {
@@ -47,6 +47,9 @@ export function CopyLinkButton({
       Alert.alert(t("copyLinkError"));
     }
   };
-  if (!submitted || !publiclyVisible) return null;
+  if (visibility.error) {
+    return <RequestFeedback error={visibility.error} onRetry={visibility.retry} />;
+  }
+  if (!submitted || visibleProjectId !== projectId) return null;
   return <ActionTile icon="link" label={t("copyLink")} onPress={() => void copy()} />;
 }

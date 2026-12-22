@@ -2,8 +2,7 @@ import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { EVENTS } from "../../packages/shared/src/events";
 import { expect, shellUser, test } from "./fixtures";
 
-// H24/H27: current occupancy and historical servings are separate populations;
-// application (scope) charts belong to Before only.
+// H24/H27: occupancy and servings are separate populations; application charts belong to Before.
 test("application charts stay in Before while During shows live meal coverage", async ({
   page,
 }, testInfo) => {
@@ -104,8 +103,9 @@ test("application charts stay in Before while During shows live meal coverage", 
       page.getByRole("img", { name: "T-shirt size distribution", exact: true }),
     ).toHaveCount(0);
     await page.getByText("Lunch", { exact: true }).click();
-    const detail = page.getByRole("dialog", { name: "Lunch" });
-    await expect(detail).toBeVisible();
+    await expect(page).toHaveURL(/\/logistics\/stats\/meals\/1$/);
+    await expect(page.getByRole("heading", { name: "Lunch", level: 1 })).toBeVisible();
+    const detail = page.locator("main");
     await expect(
       detail.getByRole("img", { name: "People currently at the event", exact: true }),
     ).toBeVisible();
@@ -130,7 +130,8 @@ test("application charts stay in Before while During shows live meal coverage", 
       path: testInfo.outputPath(`meal-detail-${width}.png`),
       animations: "disabled",
     });
-    await detail.getByRole("button", { name: "Close", exact: true }).click();
+    await page.locator("[data-back-link]").click();
+    await expect(page).toHaveURL(/\/logistics\/stats\?tab=during#meals$/);
     await page.getByRole("link", { name: "After", exact: true }).click();
     await expect(page.getByRole("term").filter({ hasText: /^Attended$/ })).toBeVisible();
     await expect(

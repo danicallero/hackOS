@@ -1,6 +1,6 @@
 "use client";
 
-// This person's application response and its decision state (H11-H15).
+// H11-H15
 
 import { useState } from "react";
 import { ReviewModal } from "@/components/applications/review-modal";

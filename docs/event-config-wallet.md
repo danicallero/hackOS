@@ -98,8 +98,7 @@ the event is baked into issued passes. Composition:
   each behind its `pass_field_visibility` toggle, captioned per
   `pass_field_labels`. University/email rows also drop out when the user has
   no value. The role field is simply the holder's highest-visible role name
-  (`getHighestVisibleRoleName`, H8 — see `docs/audits/access-control-audit-plan.md`'s
-  "badge_category retired entirely" section), or "Unassigned" with no visible
+  (`getHighestVisibleRoleName`, H8), or "Unassigned" with no visible
   role at all.
 - **Custom front fields**: the `pass_front_fields` rows follow the holder
   fields in `auxiliaryFields` (keys `front-0`…). Wallet shows only as many

@@ -10,7 +10,7 @@ import {
   enqueueRepo,
 } from "./fixtures.js";
 
-/** #966: the Live Activity candidate read must match the per-user read and not grow with users. */
+/** #966 */
 
 beforeEach(async () => {
   await truncateAll();

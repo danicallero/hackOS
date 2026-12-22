@@ -3,7 +3,6 @@ import { config } from "../config.js";
 import { refreshServiceMemory } from "./container-memory.js";
 import { register } from "./metrics.js";
 
-/** Small Prometheus endpoint for the dedicated worker process. */
 export async function startMetricsServer(): Promise<Server> {
   const { METRICS_PORT: port, METRICS_HOST: host } = config;
 

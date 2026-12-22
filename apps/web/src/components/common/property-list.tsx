@@ -2,7 +2,15 @@
 
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { Children, createContext, type ReactNode, useContext, useId, useState } from "react";
+import {
+  Children,
+  createContext,
+  isValidElement,
+  type ReactNode,
+  useContext,
+  useId,
+  useState,
+} from "react";
 import { IconButton } from "@/components/common/icon-button";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PlainButton } from "@/components/common/plain-button";
@@ -21,24 +29,19 @@ import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-/** Rows kept on narrow screens before "Show all" (docs/ui-standard.md §1, T2). */
+/** docs/ui-standard.md §1, T2 */
 const FOLDED_ROWS = 3;
 const UNDO_MS = 6_000;
 
-/** Row height shared with `SkeletonProperties`. */
 export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
 
-/** The editor open in this list, so opening another closes the first instead of stacking forms. */
+/** Opening an editor closes the other instead of stacking forms. */
 const OpenEditor = createContext<{
   open: string | null;
   setOpen: (id: string | null) => void;
 } | null>(null);
 
-/**
- * A record's properties (docs/ui-standard.md §3 Records): label 112 px, value
- * 14 px, 32 px rows. The only place a single field is edited in place, one
- * field at a time.
- */
+/** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
   fold = true,
@@ -46,11 +49,9 @@ export function PropertyList({
   className,
   children,
 }: {
-  /** Read by assistive tech; the panel shows no visible heading. */
+  /** For assistive tech; the panel shows no heading. */
   title: string;
-  /** Narrow screens show the first three rows and a "Show all" control. */
   fold?: boolean;
-  /** Stack labels above values when a property contains rich content. */
   stacked?: boolean;
   className?: string;
   children: ReactNode;
@@ -71,8 +72,7 @@ export function PropertyList({
         >
           {rows.map((row, index) => (
             <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: toArray already keys the rows
-              key={index}
+              key={isValidElement(row) ? row.key : index}
               className={cn(
                 stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
                 folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
@@ -106,7 +106,7 @@ function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string })
   );
 }
 
-/** A read-only pair. Leave `children` empty for a blank value, never "—". */
+/** Leave `children` empty for a blank value, never "—". */
 export function Property({ label, children }: { label: string; children?: ReactNode }) {
   return (
     <>
@@ -120,10 +120,7 @@ export function Property({ label, children }: { label: string; children?: ReactN
 
 type Option = { value: string; label: string };
 
-/**
- * Saves at once and offers Undo (docs/ui-standard.md §4): `onSave` persists
- * one value and is called again with the previous one to undo.
- */
+/** docs/ui-standard.md §4: `onSave` is called again with the previous value to undo. */
 function useImmediateSave<T>(label: string, value: T, onSave: (next: T) => Promise<unknown>) {
   const { t } = useLocale();
   const [pending, setPending] = useState(false);
@@ -179,10 +176,9 @@ function ValueTrigger({
   );
 }
 
-/** Stands for "not set" in the list: a Radix item cannot hold an empty value. */
+/** A Radix item cannot hold an empty value. */
 const CLEAR_VALUE = "__clear__";
 
-/** A value picked from a short fixed list; the pick saves at once. */
 export function SelectProperty({
   label,
   value,
@@ -196,7 +192,6 @@ export function SelectProperty({
   options: readonly Option[];
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
-  /** Adds a "Not set" choice that saves `null`. */
   clearable?: boolean;
 }) {
   const { t } = useLocale();
@@ -211,7 +206,6 @@ export function SelectProperty({
         <Select
           value={value ?? ""}
           disabled={pending}
-          // Picking from a list closes any text editor open in the same list.
           onOpenChange={(next) => next && group?.setOpen(null)}
           onValueChange={(next) => void save(next === CLEAR_VALUE ? null : next)}
         >
@@ -240,7 +234,6 @@ export function SelectProperty({
   );
 }
 
-/** Text values are edited in their row; Enter saves a single line and Escape cancels. */
 export function TextProperty({
   label,
   value,
@@ -287,7 +280,7 @@ export function TextProperty({
       <dd className="min-w-0">
         {editing ? (
           <form
-            // The editor takes the row's own height, so opening it moves nothing below.
+            // The editor takes the row's height, so opening it moves nothing below.
             className={cn("flex min-w-0 gap-1", multiline ? "items-start" : "h-8 items-center")}
             onSubmit={async (event) => {
               event.preventDefault();
@@ -337,7 +330,7 @@ export function TextProperty({
   );
 }
 
-/** Several values from a list: picks collect while open and save once on close. */
+/** Picks collect while open and save once on close. */
 export function MultiSelectProperty({
   label,
   value,

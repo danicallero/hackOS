@@ -28,7 +28,6 @@ export function ProjectChallenges({
   project: NativeProject;
   staff: boolean;
   onChange?: (challenges: NativeProject["challenges"]) => void;
-  /** Further challenge-related settings shown in the same section (presentation time). */
   children?: React.ReactNode;
 }) {
   const { t, language } = useLocale();

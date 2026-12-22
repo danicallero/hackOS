@@ -28,7 +28,7 @@ import {
 } from "./internal.js";
 import type { ApplicationRow, ResponseRow } from "./types.js";
 
-/** Lock the form row so capacity checks on it are serialized (plan/07 §2). */
+/** plan/07 §2: the form row lock serializes capacity checks. */
 async function lockApplication(
   client: pg.PoolClient,
   applicationId: number,
@@ -40,7 +40,7 @@ async function lockApplication(
   return rows[0] as ApplicationRow;
 }
 
-// ── decide (H14) ─────────────────────────────────────────────────────────────
+// H14
 
 export async function decide(
   actorId: number,
@@ -54,7 +54,6 @@ export async function decide(
   }
   return withTransaction(async (client) => {
     const resp = await lockResponse(client, responseId, actorId);
-    // Serialize capacity checks across parallel accepts on the same form.
     const { rows: appRows } = await client.query(
       `SELECT * FROM applications WHERE id = $1 FOR UPDATE`,
       [resp.application_id],
@@ -98,7 +97,7 @@ export async function decide(
   });
 }
 
-/** Add, change or clear the reason of an unsent internal rejection (H14). */
+/** H14 */
 export async function setRejectionReason(
   actorId: number,
   responseId: number,
@@ -154,7 +153,6 @@ async function revertToReview(
       status: resp.status,
     });
   }
-  // Invalidate any pending confirmation token
   if (resp.confirmation_token_id) {
     await invalidateConfirmationToken(client, resp.confirmation_token_id);
   }
@@ -177,7 +175,7 @@ async function revertToReview(
   return updated.rows[0];
 }
 
-// H14: switch an unsent rejection between final and reject-and-return.
+// H14
 async function toggleReturnOnSend(
   client: pg.PoolClient,
   actorId: number,
@@ -199,7 +197,6 @@ async function toggleReturnOnSend(
   return toggled.rows[0];
 }
 
-/** Re-check capacity when the result is an accepted slot (ignoring this row). */
 async function assertRevertedAcceptFits(client: pg.PoolClient, resp: ResponseRow): Promise<void> {
   const { rows: appRows } = await client.query(
     `SELECT * FROM applications WHERE id = $1 FOR UPDATE`,
@@ -211,12 +208,7 @@ async function assertRevertedAcceptFits(client: pg.PoolClient, resp: ResponseRow
   }
 }
 
-/**
- * Flip / un-send to an internal decision. Works from an unsent internal
- * decision AND from an already-SENT one (accepted/rejected) — the latter is
- * un-sent: decision_sent_at and any pending confirmation token are dropped
- * so staff can re-decide before re-sending.
- */
+/** Reverting an already sent decision un-sends it, so staff can re-decide before sending again. */
 async function revertToInternalDecision(
   client: pg.PoolClient,
   actorId: number,
@@ -231,13 +223,11 @@ async function revertToInternalDecision(
   }
   const newInternalStatus = newDecision === "accepted" ? "accepted_internal" : "rejected_internal";
   if (resp.status === newInternalStatus) {
-    if (resp.return_on_send === returnToDraft) return resp; // idempotent
+    if (resp.return_on_send === returnToDraft) return resp;
     return toggleReturnOnSend(client, actorId, resp, returnToDraft);
   }
   if (newDecision === "accepted") await assertRevertedAcceptFits(client, resp);
 
-  // If it had already been sent, un-send it: clear the sent marker, any
-  // pending confirmation token, and confirm/decline stamps.
   if (resp.confirmation_token_id) {
     await invalidateConfirmationToken(client, resp.confirmation_token_id);
   }
@@ -263,11 +253,7 @@ async function revertToInternalDecision(
   return updated.rows[0];
 }
 
-/**
- * Revert a decision — flip between accepted_internal and
- * rejected_internal, or send it back to review for re-review.
- * Reverting to accepted re-checks capacity. (H14)
- */
+/** H14: reverting to accepted re-checks capacity. */
 export async function revertDecision(
   actorId: number,
   responseId: number,
@@ -355,16 +341,13 @@ export async function sendDecisionsBatch(
   tokens: Array<{ responseId: number; token: string | null }>;
   skipped: Array<{ id: number; code: string; reason: string }>;
 }> {
-  // Validate the requested form before discovering candidates. Without this
-  // guard a typo/removed application looked like a successful empty batch.
+  // Without this a mistyped or removed application looks like a successful empty batch.
   const form = await requireApplication(pool, applicationId);
   const wave = include.wave ?? form.active_decision_wave;
   if (wave > form.last_decision_wave) throw new NotFoundError("Decision wave not found");
 
-  // Do not hold response locks while discovering the batch. Each individual
-  // sendDecision() reacquires the target user first, then the response, so an
-  // account entering removal_pending is skipped safely instead of receiving a
-  // decision or an email during the race.
+  // No response locks while discovering the batch: sendDecision() locks the user before the response,
+  // so an account entering removal_pending is skipped instead of getting a decision or an email.
   const statuses = [
     ...(include.accepted ? ["accepted_internal"] : []),
     ...(include.rejected ? ["rejected_internal"] : []),
@@ -387,8 +370,7 @@ export async function sendDecisionsBatch(
       tokens.push({ responseId: Number(row.id), token: result.confirmationToken });
     } catch (err) {
       if (err instanceof NotFoundError) {
-        // A target can enter removal_pending (or be finalized) after the
-        // candidate read. Treat that expected disappearance as a no-op.
+        // The target can enter removal_pending, or be removed, after the candidate read.
         continue;
       }
       if (err instanceof ConflictError) {
@@ -397,7 +379,6 @@ export async function sendDecisionsBatch(
         skipped.push({ id: Number(row.id), code: batchSkipCode(err), reason: err.message });
         continue;
       }
-      // Provider, transaction and other failures must reach the caller.
       throw err;
     }
   }
@@ -405,12 +386,8 @@ export async function sendDecisionsBatch(
 }
 
 /**
- * Resend an already-sent decision (H14/H15). For accepted/expired this
- * regenerates the confirmation token + email (also the expired applicant's
- * second chance); for rejected it just re-enqueues the rejection email. Always
- * an explicit, single-response action — never triggered as a side effect of
- * sending unsent decisions (see `batchSendDecisions`), which is what caused
- * rejection emails to go out twice.
+ * H14/H15: for expired this is the second chance. Always an explicit, single-response action:
+ * resending as a side effect of sending unsent decisions once mailed rejections twice.
  */
 export async function resendDecision(
   actorId: number,
@@ -452,14 +429,12 @@ export async function resendDecision(
       });
     }
     const app = await lockApplication(client, resp.application_id);
-    // An expired spot no longer counts towards capacity; taking it back must
-    // re-check it like re-accept does (H15).
+    // H15: an expired spot stopped counting towards capacity, so taking it back re-checks it.
     if (resp.status === "expired" && app.capacity != null) {
       await assertCapacityAvailable(client, resp.application_id, app.capacity);
     }
     const user = await loadUserComms(client, resp.user_id);
     const token = await issueConfirmationToken(client, resp, app, user.email);
-    // An expired response returns to 'accepted' — the org's explicit second chance.
     await client.query(
       `UPDATE application_responses SET status = 'accepted', decision_sent_at = now() WHERE id = $1`,
       [responseId],
@@ -480,11 +455,7 @@ export async function resendDecision(
   });
 }
 
-/**
- * Re-accept a declined, rejected, or expired response — moves it back to
- * `accepted` with a fresh confirmation token and applicant notification.
- * Admin operation (APPLICATIONS_DECIDE) that re-checks capacity.
- */
+/** Re-checks capacity. */
 export async function reAccept(
   actorId: number,
   responseId: number,
@@ -497,7 +468,7 @@ export async function reAccept(
       });
     }
 
-    // Serialize capacity checks with decide/revert on the same form (plan/07 §2).
+    // plan/07 §2: the same form lock as decide and revert.
     const app = await lockApplication(client, resp.application_id);
 
     if (app.capacity != null) {
@@ -533,15 +504,7 @@ export async function reAccept(
   });
 }
 
-/**
- * Revoke an already-sent acceptance — the "reject / decline spot" action that
- * must work EVEN AFTER the participant has confirmed (M2). Moves accepted or
- * confirmed → rejected: invalidates any pending confirmation token, frees the
- * capacity slot and notifies the applicant. A revoked spot is a normal
- * `rejected` row, so it can later be re-accepted like any other — dietary
- * data is left untouched precisely so a re-accept doesn't lose it.
- * Admin operation (APPLICATIONS_DECIDE).
- */
+/** Works after the participant confirmed. Dietary data is kept so a re-accept does not lose it. */
 export async function revokeSpot(actorId: number, responseId: number): Promise<ResponseRow> {
   let voidedPassIds: number[] = [];
   const result = await withTransaction(async (client) => {
@@ -577,11 +540,8 @@ export async function revokeSpot(actorId: number, responseId: number): Promise<R
       reason: resp.status === "confirmed" ? "revoked after confirmation" : "revoked before confirm",
     });
 
-    // A confirmed spot grants the roles configured on its form, and an accepted
-    // one can still hold them after an auto-accept return. Revoke those
-    // application-owned roles first, then reconcile the user's ticket from
-    // the complete remaining role set. This preserves access when another
-    // role or confirmed response still grants event access.
+    // An accepted response can still hold application-granted roles after an auto-accept return. Revoke
+    // those before reconciling the ticket, so another role or confirmed response still grants access.
     await revokeApplicationGrantedRoles(client, resp.user_id, resp.application_id, actorId);
     voidedPassIds = (await reconcileTicketAccess(client, resp.user_id)).voidedPassIds;
     return updated.rows[0] as ResponseRow;

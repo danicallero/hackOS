@@ -3,8 +3,7 @@ import { alert } from "@/lib/alert";
 import { useLocale } from "@/lib/i18n";
 import { useNfcSupported } from "@/lib/use-nfc-supported";
 
-// H22–H26: Android draws the same stacked iOS action sheet-style alert as every
-// other confirmation (lib/alert.ts + AlertHost) instead of a Material dialog.
+// H22–H26.
 export function BadgeReplacementDialog({
   visible,
   onSelect,

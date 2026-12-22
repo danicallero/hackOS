@@ -7,7 +7,7 @@ import { logisticsApi, type PublicScheduleItem } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
 import { EditableOwnersCell, EditableTextCell, EditableTimeCell } from "./schedule-cells";
 
-// #1118: owner add/remove failures must be reported, not left unhandled.
+// #1118
 
 vi.mock("@/lib/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/i18n")>()),

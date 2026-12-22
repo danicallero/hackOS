@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { PublicScheduleItem } from "@/lib/logistics";
 
-/** `GET /api/enterprises/:id/profile` (H44; challenges only once revealed, H45; activities by H59 visibility). */
+/** H44; challenges only once revealed (H45), activities by H59 visibility. */
 export interface CompanyProfile {
   id: number;
   name: string;
@@ -11,7 +11,7 @@ export interface CompanyProfile {
   logoNegativeUrl: string | null;
   website: string | null;
   description: string | null;
-  /** H44: per-language description; prefer it over `description` (see companyDescription). */
+  /** H44: prefer it over `description`. */
   descriptionTranslations?: Record<string, string>;
   representatives: {
     userId: number;
@@ -24,7 +24,7 @@ export interface CompanyProfile {
   activities: PublicScheduleItem[];
 }
 
-/** A company's description in the viewer's language, else its fallback text (H44). */
+/** H44. */
 export function companyDescription(
   company: { description: string | null; descriptionTranslations?: Record<string, string> },
   language: string,
@@ -43,16 +43,13 @@ export function fetchCompanyProfile(id: number, signal?: AbortSignal): Promise<C
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/**
- * Hero wash from a record's color, fading into the page. Strength comes from
- * `--hero-mix` so dark mode can soften it.
- */
+/** `--hero-mix` lets dark mode soften the wash. */
 export function heroGradient(color: string | null | undefined): string {
-  const base = color && HEX.test(color) ? color : "#007aff";
+  const base = color && HEX.test(color) ? color : "var(--hero-default)";
   return `linear-gradient(to bottom, color-mix(in srgb, ${base} var(--hero-mix, 40%), transparent) 0%, transparent 100%)`;
 }
 
-/** The hero's blurred image: the company's own logo, with its negative in dark mode (H44). */
+/** H44. */
 export function companyAmbient(logo: {
   logoUrl: string | null | undefined;
   logoNegativeUrl?: string | null;
@@ -63,7 +60,7 @@ export function companyAmbient(logo: {
   return { urls: [...new Set([light, dark])], active: light, activeDark: dark };
 }
 
-/** What a logo's pixels say (H44): whether its artwork reaches its edges. */
+/** H44. */
 interface LogoAnalysis {
   bleed: boolean;
 }
@@ -71,7 +68,7 @@ interface LogoAnalysis {
 const UNREADABLE: LogoAnalysis = { bleed: false };
 const analysisCache = new Map<string, LogoAnalysis>();
 
-/** Reads a 32px copy; unreadable (no bleed) when the canvas is tainted. */
+/** A tainted canvas reads as no bleed. */
 function sampleLogo(img: HTMLImageElement): LogoAnalysis {
   const size = 32;
   const canvas = document.createElement("canvas");
@@ -108,10 +105,7 @@ function readLogo(url: string): Promise<LogoAnalysis> {
   return promise;
 }
 
-/**
- * Warm the cache when a logo is shown in a list, off the critical path, so the
- * company page opens with its logo tile already sized. Deduped per URL.
- */
+/** So the company page opens with its logo tile already sized. */
 export function precomputeLogoColor(url: string | null | undefined): void {
   if (!url || analysisCache.has(url) || inFlight.has(url) || typeof window === "undefined") return;
   const run = () => void readLogo(url);
@@ -119,7 +113,6 @@ export function precomputeLogoColor(url: string | null | undefined): void {
   else setTimeout(run, 200);
 }
 
-/** Cached analysis of an image URL; undefined until read. */
 function useLogoAnalysis(url: string | null | undefined) {
   const [analysis, setAnalysis] = useState<{ url: string; value: LogoAnalysis } | null>(() => {
     const cached = url ? analysisCache.get(url) : undefined;
@@ -140,7 +133,7 @@ function useLogoAnalysis(url: string | null | undefined) {
   return analysis && analysis.url === url ? analysis.value : undefined;
 }
 
-/** True once a logo is known to run into its own edges, so its tile adds the margin (H44). */
+/** H44: such a logo needs a margin in its tile. */
 export function useLogoBleed(url: string | null | undefined): boolean {
   return useLogoAnalysis(url)?.bleed ?? false;
 }

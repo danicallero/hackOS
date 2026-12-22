@@ -15,11 +15,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
-import { ClaimLimitDialog } from "./claim-limit-dialog";
+import { ClaimLimitPanel } from "./claim-limit-panel";
 import { ScheduleExportDialog } from "./schedule-export-dialog";
 import type { TableConfig } from "./schedule-table-config";
 
-/** Title and page actions on one row, so the programme starts higher (H59, H70). */
+/** H59, H70 */
 export function ScheduleHeader({
   canEdit,
   onCreate,
@@ -30,7 +30,6 @@ export function ScheduleHeader({
   nav: React.ReactNode;
   canEdit: boolean;
   onCreate: () => void;
-  /** The rows currently shown, which is what the export holds. */
   items: PublicScheduleItem[];
   config: TableConfig;
 }) {
@@ -80,7 +79,7 @@ export function ScheduleHeader({
         secondaryActions={!isMobile && overflow}
       />
       {displayedDialog === "claimLimit" && (
-        <ClaimLimitDialog key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
+        <ClaimLimitPanel key={dialogKey} open={dialogOpen} onClose={() => setDialog(null)} />
       )}
       {displayedDialog === "export" && (
         <ScheduleExportDialog

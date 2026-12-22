@@ -73,8 +73,8 @@ export const SHEET_DOC: ComponentDoc = {
   ),
   props: [
     {
-      name: "side",
-      type: '"left" | "right" | "top" | "bottom"',
+      name: "SheetContent side",
+      type: '"left" | "right"',
       default: '"right"',
       description: "dsPropSheetSide",
     },
@@ -106,12 +106,17 @@ export const POPOVER_DOC: ComponentDoc = {
   ),
   props: [
     {
-      name: "align",
+      name: "PopoverContent align",
       type: '"start" | "center" | "end"',
       default: '"center"',
       description: "dsPropPopoverAlign",
     },
-    { name: "sideOffset", type: "number", default: "4", description: "dsPropPopoverOffset" },
+    {
+      name: "PopoverContent sideOffset",
+      type: "number",
+      default: "4",
+      description: "dsPropPopoverOffset",
+    },
   ],
   guidelines: [{ do: { text: "dsDocPopoverDo1" }, dont: { text: "dsDocPopoverDont1" } }],
   related: ["dropdown-menu", "info-hint", "tooltip"],
@@ -187,7 +192,7 @@ export const DROPDOWN_MENU_DOC: ComponentDoc = {
     },
     { name: "DropdownMenuSub", type: "component", description: "dsPropDropdownMenuSub" },
     {
-      name: "CheckboxItem / RadioGroup",
+      name: "DropdownMenuCheckboxItem / DropdownMenuRadioGroup",
       type: "checked / value",
       description: "dsPropDropdownMenuChoices",
     },

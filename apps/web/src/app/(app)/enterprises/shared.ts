@@ -1,10 +1,7 @@
-// Enterprise (sponsor) management — shared types & helpers (H43/H44).
-// The API returns enterprise rows in snake_case (apps/api/.../sponsors/service.ts
-// COLUMNS) while create/update bodies are camelCase — kept apart deliberately.
+// H43, H44: the API returns snake_case rows but takes camelCase bodies.
 
 import type { Visibility } from "@/lib/challenges";
 
-/** Row shape returned by GET /api/enterprises and /api/enterprises/:id. */
 export interface Enterprise {
   id: number;
   name: string;
@@ -12,7 +9,7 @@ export interface Enterprise {
   logo_url: string | null;
   logo_negative_url: string | null;
   description: string | null;
-  /** H44: per-language description; `description` mirrors its first non-empty translation. */
+  /** H44: `description` mirrors the first non-empty translation. */
   description_i18n: { en?: string; es?: string; gl?: string } | null;
   priority: number | null;
   kind: "sponsor" | "collaborator";
@@ -20,9 +17,9 @@ export interface Enterprise {
   visibility: Visibility;
   available_from: string | null;
   director_id: number | null;
-  /** #935: attendees can collect this stand by scanning it (staff-controlled). */
+  /** #935 */
   stand_scannable: boolean;
-  /** H43: most representatives the company may have; null is unlimited. */
+  /** H43: null is unlimited. */
   representative_limit: number | null;
   created_at: string;
 }
@@ -33,7 +30,7 @@ export function websiteLabel(website: string | null): string {
   return website?.replace(URL_SCHEME, "") ?? "";
 }
 
-/** Mirror of sponsors/schemas.ts LOGO_CONTENT_TYPES — accepted logo MIME types. */
+/** Mirrors LOGO_CONTENT_TYPES in the API's sponsors/schemas.ts. */
 export const LOGO_CONTENT_TYPES = [
   "image/png",
   "image/jpeg",
@@ -51,7 +48,7 @@ interface EnterpriseGroup {
   items: Enterprise[];
 }
 
-/** H45: one group per priority, lowest first (unset last); manual order, then creation order, inside. */
+/** H45: unset priority sorts last. */
 export function groupEnterprises(enterprises: Enterprise[]): EnterpriseGroup[] {
   const groups = new Map<number | null, EnterpriseGroup>();
   for (const e of enterprises) {
@@ -67,8 +64,6 @@ export function groupEnterprises(enterprises: Enterprise[]): EnterpriseGroup[] {
 }
 
 /**
- * Final order of the destination tier after dropping `activeId` on `overId`
- * (an enterprise, or `GROUP_PREFIX` + priority). Null when nothing moves.
  * Works on every enterprise, not only the filtered ones, because the API takes
  * the whole tier (H45).
  */

@@ -2,7 +2,7 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { LinkifiedText } from "@/components/common/linkified-text";
@@ -40,12 +40,15 @@ import { invalidateProjectReads, type NativeProject, nativeProjects } from "@/li
 import { projectsTitle } from "@/lib/nav";
 import { projectCoverUrl } from "@/lib/project-assets";
 import { useSessionContext } from "@/lib/session";
+import { toast } from "@/lib/toast";
 import { DeleteProjectAction } from "./delete-project-action";
 import { GithubActivity } from "./github-activity";
 import { GithubLink } from "./github-link";
 import { ProjectChallenges } from "./project-challenges";
 import { ProjectRecord, ProjectRecordHeader } from "./project-overview";
 import { ProjectVideo } from "./project-video";
+
+const UNDO_MS = 6_000;
 
 export function ProjectEditor({
   project: initialProject,
@@ -59,7 +62,6 @@ export function ProjectEditor({
   const { t, language } = useLocale();
   const { can, canAny } = useSessionContext();
   const [project, setProject] = useState(initialProject);
-  const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
   const [repoUrl, setRepoUrl] = useState(initialProject.githubUrl ?? "");
@@ -116,6 +118,8 @@ export function ProjectEditor({
       setBusy(false);
     }
   }
+  const latestSubmit = useRef(submit);
+  latestSubmit.current = submit;
   /** Submission flags (edit, withdraw) flip server-side, so the working copy is read again. */
   async function reloadAfterTransition(
     nextStatus: NativeProject["submissionStatus"],
@@ -126,16 +130,22 @@ export function ProjectEditor({
     setEditing(nextEditing);
     setProject(await api.get<NativeProject>(`/api/me/projects/${project.id}`));
   }
+  // H20/H21: withdrawing is undone by submitting again inside the same window, so it asks nothing.
   async function withdraw() {
     setBusy(true);
     setError(null);
     try {
       await nativeProjects.withdrawSubmission(project.id);
       await reloadAfterTransition("draft", true);
-      setWithdrawOpen(false);
+      toast.success(t("projectWithdrawDesc"), {
+        compactTitle: t("toastWithdrawSubmission"),
+        duration: UNDO_MS,
+        action: { label: t("undo"), onClick: () => void latestSubmit.current() },
+      });
     } catch (cause) {
-      setError(apiErrorText(cause, t, t("couldNotSaveDraft")));
-      setWithdrawOpen(false);
+      const message = apiErrorText(cause, t, t("couldNotSaveDraft"));
+      setError(message);
+      toast.error(message, t("toastWithdrawSubmission"));
     } finally {
       setBusy(false);
     }
@@ -286,7 +296,7 @@ export function ProjectEditor({
       {t(editing ? "viewProject" : "editProjectDetails")}
     </Button>
   ) : project.canWithdraw ? (
-    <Button variant="outline" disabled={busy} onClick={() => setWithdrawOpen(true)}>
+    <Button variant="outline" disabled={busy} loading={busy} onClick={() => void withdraw()}>
       {t("projectWithdrawCta")}
     </Button>
   ) : undefined;
@@ -355,16 +365,6 @@ export function ProjectEditor({
         />
       </AlertModal>
       <AlertModal
-        open={withdrawOpen}
-        onOpenChange={setWithdrawOpen}
-        title={t("projectWithdrawTitle")}
-        description={t("projectWithdrawDesc")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("projectWithdrawCta")}
-        pending={busy}
-        onConfirm={() => void withdraw()}
-      />
-      <AlertModal
         open={leaveOpen}
         onOpenChange={setLeaveOpen}
         title={t("leaveProjectTitle")}
@@ -395,8 +395,8 @@ export function ProjectEditor({
       {editing ? (
         <PageLayout>
           {header}
-          <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
-            <div className="min-w-0 space-y-6">
+          <div className="grid items-start gap-x-(--page-section-gap) gap-y-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+            <div className="min-w-0 space-y-(--page-section-gap)">
               <DetailsSection
                 title={project.sections.length ? undefined : t("projectDetailsTitle")}
               >
@@ -404,7 +404,7 @@ export function ProjectEditor({
                   <ContextualError message={draft.error} onRetry={() => void draft.save()} />
                 )}
                 {error && <ContextualError message={error} />}
-                <div className="space-y-8">
+                <div className="space-y-(--page-section-gap)">
                   {project.canEdit && (
                     <div className="space-y-2">
                       <Label htmlFor="project-edit-name">{t("projectNameLabel")}</Label>
@@ -428,7 +428,7 @@ export function ProjectEditor({
                   {groupApplicationFields(project.template, project.sections).map(
                     (group, index) => (
                       <section
-                        className="space-y-5 border-t border-border/60 pt-6 first:border-0 first:pt-0"
+                        className="space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap) first:border-0 first:pt-0"
                         key={group.section?.key ?? index}
                       >
                         {group.section && (
@@ -495,8 +495,8 @@ export function ProjectEditor({
                 </div>
               </DetailsSection>
             </div>
-            <div className="min-w-0 space-y-8">
-              <div className="min-w-0 space-y-8">
+            <div className="min-w-0 space-y-(--page-section-gap)">
+              <div className="min-w-0 space-y-(--page-section-gap)">
                 <PageSection
                   prominent
                   title={t("surfaceTeam")}

@@ -5,15 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 export const LIST_SEARCH_DEBOUNCE_MS = 250;
 
 /**
- * State for a list's `SearchField` (docs/ui-standard.md §3, H55): the field
- * updates at once, `query` settles 250 ms after typing stops and is mirrored
- * to `?<param>=` so a reload, Back or a shared link keeps the search.
- * Clearing applies immediately.
+ * docs/ui-standard.md §3, H55: the query is mirrored to `?<param>=` so reload, Back
+ * and shared links keep it.
  */
 export function useListSearch(param = "q") {
   const [value, setValueState] = useState("");
   const [query, setQuery] = useState("");
-  // The URL is read after mount so the server render and hydration agree.
+  // Read after mount so server render and hydration agree.
   const [restored, setRestored] = useState(false);
 
   useEffect(() => {

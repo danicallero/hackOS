@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import {
@@ -114,7 +114,7 @@ describe("presentation clock #926/#927", () => {
       paused.json().presentation_paused_at,
     );
     expect((await projection()).presentation_total_seconds).toBe(goal);
-    // Simulate a real elapsed pause with the DB clock, without sleeps.
+    // Elapses the pause on the DB clock, without sleeps.
     await pool.query(
       "UPDATE queue_entries SET presentation_paused_at=clock_timestamp()-interval '30 seconds' WHERE id=$1",
       [entry],
@@ -247,6 +247,25 @@ describe("presentation clock #926/#927", () => {
     const started = await action("start");
     expect(started.statusCode, started.body).toBe(200);
     expect(started.json().presentation_total_seconds).toBe(360);
+  });
+
+  it("logs an unexpected pace failure and still starts with the group target", async () => {
+    await pool.query("UPDATE challenges SET target_seconds_per_team=360 WHERE id=$1", [challenge]);
+    expect((await action("bring-in")).statusCode).toBe(200);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await pool.query("ALTER FUNCTION queue_group_pace RENAME TO queue_group_pace_off");
+    try {
+      const started = await action("start");
+      expect(started.statusCode, started.body).toBe(200);
+      expect(started.json().presentation_total_seconds).toBe(360);
+      expect(logged).toHaveBeenCalledWith(
+        `[queue] pace for entry ${entry} unavailable`,
+        expect.any(Error),
+      );
+    } finally {
+      await pool.query("ALTER FUNCTION queue_group_pace_off RENAME TO queue_group_pace");
+      logged.mockRestore();
+    }
   });
 
   it("does not charge the starting team's own preparation against a tight schedule", async () => {

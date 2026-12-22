@@ -3,10 +3,8 @@ import { withTransaction } from "../db/pool.js";
 import { observeUploadPhase, type UploadOperation, type UploadPhase } from "./metrics.js";
 
 /**
- * Timers for the file-upload routes (#934, H12, H54) feeding
- * `hackos_upload_phase_duration_seconds`; lib/metrics.ts owns the histogram and
- * its closed operation/phase/outcome labels. Instrumentation only observes:
- * the original result or error always propagates unchanged.
+ * H12, H54, #934. Instrumentation only observes: the original result or error
+ * always propagates unchanged.
  */
 function observe(
   operation: UploadOperation,
@@ -34,9 +32,8 @@ export function uploadPhaseTimer(operation: UploadOperation): PhaseTimer {
 }
 
 /**
- * `withTransaction` that also times the connection/BEGIN and the COMMIT
- * (after the callback returned). A failed callback rolls back without a
- * commit observation; its own phase already recorded the error.
+ * A failed callback rolls back without a commit observation; its own phase already
+ * recorded the error.
  */
 export async function withUploadTransaction<T>(
   operation: UploadOperation,
@@ -55,7 +52,6 @@ export async function withUploadTransaction<T>(
     observe(operation, "commit", callbackDoneAt ?? beganAt, "ok");
     return result;
   } catch (err) {
-    // The callback finished but COMMIT failed.
     if (callbackDoneAt !== null) observe(operation, "commit", callbackDoneAt, "error");
     throw err;
   }

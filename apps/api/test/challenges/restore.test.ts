@@ -11,7 +11,7 @@ import {
 } from "../helpers.js";
 import { createEntrant, createOwnedChallenge } from "./fixtures.js";
 
-/** H74: restoring one challenge version. */
+/** H74 */
 
 const getApp = useTestApp();
 const i18n = (t: string) => ({ en: t, es: `${t} es`, gl: `${t} gl` });
@@ -43,7 +43,6 @@ async function restore(user: number, challengeId: number, versionId: number) {
   });
 }
 
-/** An owned challenge with a first version to go back to and a later edit on top. */
 async function seedHistory() {
   const owner = await createUser();
   const admin = await createUserWithCapabilities([CAPABILITIES.CHALLENGES_MANAGE]);

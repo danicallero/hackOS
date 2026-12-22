@@ -171,7 +171,10 @@ simultaneous claim and edit serialize: an edit after a claim answers 409
 `help_request_already_claimed`, a claim after an edit takes the edited request.
 Editing sets `queued_at = now()` (end of the queue; `created_at` is unchanged),
 re-runs routing and notifies only helpers who were not already recipients.
-It is broadcast once; the requester's own edit is not an audit event.
+It is broadcast once; the requester's own edit is not an audit event. On the
+web, requesting and editing share one side panel; editing states that consequence
+beside Save instead of asking for a second confirmation, and closing a changed
+draft goes through the shared discard guard.
 
 **Lifecycle.**
 
@@ -201,7 +204,7 @@ request in the current edition), only while the requester
 shares their public profile; the requester's photo and CV routes open for the
 same viewers. A resolved request is a presence checkpoint at `resolved_at`
 for the claimer and the requester (see the logistics section of
-`docs/api-reference.md`): it never creates presence by itself.
+`docs/api/logistics.md`): it never creates presence by itself.
 
 Every transition a helper makes (claim, release, resolve) is audited
 (`help_request` entity) in the same transaction; the requesting side opening,

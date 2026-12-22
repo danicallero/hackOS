@@ -10,13 +10,7 @@ import type { CoverageDay, PlacedSlot } from "./coverage-model";
 
 const BAR_AREA = "h-16";
 
-/**
- * H67: helpers scheduled per time slot, one 24-hour row per event day on a
- * shared vertical scale. Each bar is a button in one roving tab stop per day
- * (arrow keys move), so every count is reachable without hover; the selected
- * slot's details render beside the chart. Slots in the range with nobody
- * scheduled show a gap marker; hours outside the range stay empty.
- */
+/** H67: one roving tab stop per day, so every count is reachable without hover. */
 export function CoverageTimeline({
   days,
   stepMinutes,
@@ -36,16 +30,16 @@ export function CoverageTimeline({
   const nowMs = Date.parse(nowAt);
   return (
     <figure className="min-w-0 space-y-3">
-      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-5 gap-y-1 text-xs">
-        <span className="inline-flex items-center gap-1.5">
+      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 text-xs">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-mark" />
           {t("helpDeskScheduledCount")}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-warning inline-block h-0.5 w-3 rounded-full" />
           {t("helpDeskNoHelpersScheduled")}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-foreground inline-block h-3 w-px" />
           {t("now")}
         </span>
@@ -69,7 +63,7 @@ export function CoverageTimeline({
                 language,
               )}: ${t("helpDeskHelpersCount", { count: slot.scheduled })}`
             }
-            summary={t("helpDeskDaySummary", { peak: day.peak, gaps: day.gaps })}
+            summary={t("helpDeskDaySummary", { peak: day.peak, count: day.gaps })}
           />
         ))}
       </div>
@@ -102,7 +96,6 @@ function DayRow({
 }) {
   const group = useRef<HTMLDivElement>(null);
   const width = (stepMinutes / DAY_MINUTES) * 100;
-  // Counts sit inside the bars while a slot is wide enough to hold one.
   const labelled = stepMinutes >= 60;
   const focusIndex = Math.max(
     0,

@@ -137,7 +137,7 @@ function ArtworkSlotEditor({
       )}
       <div className={isApple ? "grid items-start gap-3 sm:grid-cols-3" : "space-y-2"}>
         {scales.map((scale) => (
-          <div key={`${revision}-${scale}`} className="min-w-0 space-y-1.5">
+          <div key={`${revision}-${scale}`} className="min-w-0 space-y-(--space-related)">
             <Label htmlFor={`${id}-${scale}`}>
               {t("walletArtworkScale", {
                 scale,
@@ -164,6 +164,7 @@ function ArtworkSlotEditor({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
+            variant="outline"
             disabled={busy || !Object.keys(selected).length}
             onClick={() => void apply()}
           >
@@ -270,7 +271,7 @@ export function WalletRuntimeEditor({
   }, [operation?.id, operation?.queued, t]);
   const report = (err: unknown) =>
     toast.error(apiErrorText(err, t, t("walletOperationError")), t("toastWalletSettings"));
-  // H28: the Wallet category owns one Save; artwork and delivery retain their distinct lifecycle.
+  // H28: the Wallet category owns one Save; artwork and delivery keep their own lifecycle.
   useEffect(() => {
     onDirtyChange(dirty);
     registerSave(
@@ -366,7 +367,11 @@ export function WalletRuntimeEditor({
     );
   if (!settings) return <p role="status">{t("loading")}</p>;
   return (
-    <fieldset disabled={pending} hidden={view === "fields"} className="space-y-8 pt-8">
+    <fieldset
+      disabled={pending}
+      hidden={view === "fields"}
+      className="space-y-(--page-section-gap) pt-(--page-section-gap)"
+    >
       <TabsContent value="appearance" forceMount hidden={view !== "appearance"}>
         <form
           onSubmit={(event) => {
@@ -374,11 +379,11 @@ export function WalletRuntimeEditor({
             onSave();
           }}
           hidden={view !== "appearance"}
-          className="space-y-8"
+          className="space-y-(--page-section-gap)"
         >
           <button type="submit" hidden />
           <PageSection prominent title={t("walletAppearanceTitle")}>
-            <fieldset disabled={busy} className="space-y-6">
+            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="space-y-2 sm:max-w-72">
                 <Label htmlFor={`${id}-backgroundColor`}>{t("walletBackgroundColor")}</Label>
                 <Input
@@ -427,7 +432,7 @@ export function WalletRuntimeEditor({
             </fieldset>
           </PageSection>
           <PageSection prominent title={t("walletAppleDetailsTitle")}>
-            <fieldset disabled={busy} className="space-y-6">
+            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
                 {(
                   [
@@ -482,7 +487,7 @@ export function WalletRuntimeEditor({
             </details>
           </PageSection>
           <PageSection prominent title={t("walletGoogleDetailsTitle")}>
-            <fieldset disabled={busy} className="space-y-6">
+            <fieldset disabled={busy} className="space-y-(--page-section-gap)">
               <div className="grid items-start gap-4 sm:grid-cols-2">
                 {(
                   [
@@ -542,10 +547,15 @@ export function WalletRuntimeEditor({
           </Button>
         </div>
       </TabsContent>
-      <TabsContent value="artwork" forceMount hidden={view !== "artwork"} className="space-y-8">
+      <TabsContent
+        value="artwork"
+        forceMount
+        hidden={view !== "artwork"}
+        className="space-y-(--page-section-gap)"
+      >
         <PageSection prominent title={t("walletAppleArtworkTitle")}>
           <p className="pb-3 text-muted-foreground text-sm">{t("walletArtworkAppleHelp")}</p>
-          <div className="space-y-6">
+          <div className="space-y-(--page-section-gap)">
             {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith("apple")).map((slot) => (
               <ArtworkSlotEditor
                 key={slot}
@@ -560,7 +570,7 @@ export function WalletRuntimeEditor({
         </PageSection>
         <PageSection prominent title={t("walletGoogleArtworkTitle")}>
           <p className="pb-3 text-muted-foreground text-sm">{t("walletArtworkHelp")}</p>
-          <div className="space-y-6">
+          <div className="space-y-(--page-section-gap)">
             {WALLET_ARTWORK_SLOTS.filter((slot) => slot.startsWith("google")).map((slot) => (
               <ArtworkSlotEditor
                 key={slot}

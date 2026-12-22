@@ -62,12 +62,14 @@ import {
   shouldPresentProfileTasks,
 } from "@/lib/profile-tasks";
 import { registerForPushNotifications } from "@/lib/push";
+import { retryOnForeground } from "@/lib/retry-on-foreground";
 import { useRouterTabBarInsets } from "@/lib/router-tabs-inset";
 import { refreshScheduleCache } from "@/lib/schedule";
 import { useScheduleBackgroundRefresh } from "@/lib/schedule-background-task";
 import { useOrientationPolicy } from "@/lib/screen-orientation";
 import { startPersonalEventStream, subscribeToServerEvent } from "@/lib/server-events";
 import { sideRegionForInsets } from "@/lib/side-region";
+import { retryPendingRosterWipe } from "@/lib/storage-usage";
 import { canScanActivities, canUseHelpDesk, isOperator } from "@/lib/tabs";
 import { useUpgradeRequired } from "@/lib/upgrade-required";
 import { useHelperPreparationAccess } from "@/lib/use-helper-preparation-access";
@@ -76,12 +78,10 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { warmWalletCache } from "@/lib/wallet-cache";
 import { colors, navigationCanvas, radius, type } from "@/theme";
 
-export {
-  // Catch any errors thrown by the Layout component.
-  ErrorBoundary,
-} from "expo-router";
+export { ErrorBoundary } from "expo-router";
 
-// Prevent the splash screen from auto-hiding before asset loading is complete.
+import { zIndex } from "@/theme/tokens";
+
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -97,6 +97,12 @@ export default function RootLayout() {
   useEffect(() => {
     setNfcShield(true);
     return () => setNfcShield(false);
+  }, []);
+
+  useEffect(() => {
+    void retryPendingRosterWipe().catch((cause) =>
+      console.warn("Could not retry the roster wipe", cause),
+    );
   }, []);
 
   useEffect(() => {
@@ -286,7 +292,7 @@ function PersonalEventStream({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** Keeps the app's language in sync with the signed-in user's H7 preference. */
+/** H7 */
 function LanguageSync() {
   const { me } = useMeContext();
   const { setLanguage } = useLocale();
@@ -296,7 +302,7 @@ function LanguageSync() {
   return null;
 }
 
-/** Device-local activity reminders for an eligible signed-in user (H51, H59). */
+/** H51, H59 */
 function LocalReminders({ authenticated }: { authenticated: boolean }) {
   const { me } = useMeContext();
   useLocalReminders({ userId: me?.id ?? null, enabled: authenticated && !!me?.hasEventAccess });
@@ -307,7 +313,7 @@ function LocalReminders({ authenticated }: { authenticated: boolean }) {
 const PERMISSION_PROMPT_DELAY_MS = 1800;
 
 /**
- * Best-effort Expo push token registration once an eligible user signs in. A device that
+ * Expo push token registration once an eligible user signs in. A device that
  * already allowed notifications registers at once; one that has not is asked only after the
  * opening animation, and never here while the onboarding journey will ask in its own step.
  */
@@ -318,20 +324,27 @@ function PushRegistration({ authenticated }: { authenticated: boolean }) {
     if (!authenticated || !me?.hasEventAccess || !me.id || gate === "unknown") return;
     const userId = me.id;
     const register = (prompt: boolean) =>
-      registerForPushNotifications(userId, { prompt }).catch(() => {
-        // Permission denial and simulators without push must not block the app.
-      });
-    void register(false);
-    if (gate !== "free") return;
+      retryOnForeground(
+        () => registerForPushNotifications(userId, { prompt }),
+        "Push token registration failed",
+      );
+    let stop = register(false);
+    if (gate !== "free") return stop;
     const timer = setTimeout(() => {
-      InteractionManager.runAfterInteractions(() => void register(true));
+      InteractionManager.runAfterInteractions(() => {
+        stop();
+        stop = register(true);
+      });
     }, PERMISSION_PROMPT_DELAY_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, [authenticated, me?.hasEventAccess, me?.id, gate]);
   return null;
 }
 
-/** #966: Live Activities (iOS) / Live Updates (Android) for H38 and H25/H26. */
+/** #966, H38, H25/H26 */
 function LiveActivities({ authenticated }: { authenticated: boolean }) {
   const { me } = useMeContext();
   const { language } = useLocale();
@@ -343,7 +356,7 @@ function LiveActivities({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** Persist participant ticket details before a later connection outage (H28). */
+/** H28: ticket details must survive a later connection outage. */
 function WalletCacheWarmup({ authenticated }: { authenticated: boolean }) {
   const { me } = useMeContext();
 
@@ -373,7 +386,6 @@ function ScheduleCacheWarmup({ authenticated }: { authenticated: boolean }) {
   return null;
 }
 
-/** Routes queue-notification taps after the native navigator is ready. */
 function NotificationListeners() {
   const router = useRouter();
   const { me } = useMeContext();
@@ -521,9 +533,7 @@ function OnboardingPrompts({
 }
 
 /**
- * #933: opens the pending-profile-tasks sheet once per session after a fresh
- * /api/me, deferring while a scanner is open so it never interrupts a scan.
- * The sheet itself records the presentation when it mounts.
+ * #933: once per session after a fresh /api/me, never over a scanner.
  */
 function ProfileTasksPrompt({
   authenticated,
@@ -562,10 +572,7 @@ function ProfileTasksPrompt({
   return null;
 }
 
-/**
- * H51: opens the first-run notification channel sheet once per session, after
- * the profile sheet and never over a scanner.
- */
+/** H51: once per session, after the profile sheet and never over a scanner. */
 function NotificationOnboardingPrompt({
   authenticated,
   sessionPending,
@@ -625,7 +632,6 @@ function PendingCompanyTagResume({ authenticated }: { authenticated: boolean }) 
   return null;
 }
 
-/** Signs ordinary applicants back out before they can enter event-day routes. */
 type HelperPreparationAccess = ReturnType<typeof useHelperPreparationAccess>;
 
 function MobileAccessGate({
@@ -712,7 +718,6 @@ function RootLayoutNav({
     title: t("scannerPeople"),
   } as const;
   const noSidePadding = { ...page, paddingLeft: 0, paddingRight: 0 };
-  // An Account page drawn on its onboarding step's wash (`WashPage`): Back alone, light, in the bar.
   const washPageOptions = {
     ...transparentDetailHeaderOptions,
     contentStyle: noSidePadding,
@@ -821,7 +826,6 @@ function RootLayoutNav({
             // The page draws its own title on the onboarding's wash; the bar keeps only Back.
             options={washPageOptions}
           />
-          {/* As the RSVP page: their own title on the onboarding step's wash, Back alone in the bar. */}
           <Stack.Screen name="others/notification-settings/index" options={washPageOptions} />
           <Stack.Screen name="others/notification-settings/[category]" options={washPageOptions} />
           <Stack.Screen
@@ -889,7 +893,6 @@ function RootLayoutNav({
           <Stack.Screen
             name="companies/[id]"
             options={{
-              // Hero over a transparent native header; the name joins the bar on scroll.
               ...profileOptions,
               headerShown: process.env.EXPO_OS === "ios",
             }}
@@ -969,7 +972,7 @@ function DevelopmentIndicator() {
       accessibilityLabel="Development server active"
       style={{
         alignItems: "center",
-        backgroundColor: "#d70015",
+        backgroundColor: colors.destructiveFill,
         borderCurve: "continuous",
         borderRadius: radius.full,
         paddingHorizontal: 9,
@@ -983,12 +986,12 @@ function DevelopmentIndicator() {
               right: besideCamera ? 4 : sideInsets.right + 12,
               ...(besideCamera ? { bottom: 8 } : { top: insets.top - indicatorHeight - 4 }),
             }),
-        zIndex: 10,
+        zIndex: zIndex.control,
       }}
     >
       <Text
         style={{
-          color: "#ffffff",
+          color: colors.onBadge,
           fontSize: type.caption.fontSize,
           fontWeight: "700",
           letterSpacing: 0.5,

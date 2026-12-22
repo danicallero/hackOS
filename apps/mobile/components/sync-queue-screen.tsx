@@ -48,7 +48,6 @@ import { useOperatorListColumn } from "@/theme/layout-screens";
 
 type QueueFilter = "all" | "errors" | "waiting" | "confirmed";
 
-/** Full local reconciliation and replay-error history for scanner staff. */
 export default function SyncQueueScreen() {
   const listColumn = useOperatorListColumn();
   const { t } = useLocale();
@@ -103,9 +102,7 @@ export default function SyncQueueScreen() {
   }, [filters, sync.queue]);
   const onlyErrors = filters.length === 1 && filters[0] === "errors";
 
-  // O(1) lookups shared by every row instead of each one scanning the full
-  // roster/activity list/queue on its own — this screen can show hundreds of
-  // queued scans after a device was offline for a while.
+  // Shared by every row: the queue can hold hundreds of scans.
   const peopleIndex = useMemo(() => buildPeopleIndex(people), [people]);
   const activitiesById = useMemo(
     () => new Map(activities.map((activity) => [activity.id, activity])),
@@ -386,10 +383,8 @@ const QueueRow = memo(function QueueRow({
   onDiscard,
 }: {
   scan: PendingScan;
-  /** Raw roster, only needed for `ManualLogDetails`'s own (rarer) lookups. */
   people: ScannerPerson[];
   peopleIndex: PeopleLookup;
-  /** Raw activities, only needed for `ManualLogDetails`'s own (rarer) lookups. */
   activities: ScannerActivity[];
   activitiesById: Map<number, ScannerActivity>;
   canManage: boolean;
@@ -415,7 +410,7 @@ const QueueRow = memo(function QueueRow({
             numberOfLines={2}
             style={{ ...type.footnote, color: colors.secondaryLabel, lineHeight: 18 }}
           >
-            {scannerOperationLabel(scan, t)} · {detailLabel(scan, activitiesById, t)}
+            {scannerOperationLabel(scan, t)}, {detailLabel(scan, activitiesById, t)}
           </Text>
         </View>
         <StatusPill tone={status.tone}>{status.label}</StatusPill>
@@ -423,7 +418,7 @@ const QueueRow = memo(function QueueRow({
       <Text style={{ ...type.caption, color: colors.secondaryLabel, paddingLeft: 29 }}>
         {formatDateTime(scan.createdAt, "")}
         {scan.attempts > 0
-          ? ` · ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
+          ? `, ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
           : ""}
       </Text>
       {scan.lastError ? (
@@ -475,7 +470,7 @@ const ErrorHistoryRow = memo(function ErrorHistoryRow({
 }) {
   const { t } = useLocale();
   const context = scan
-    ? `${subjectLabel(scan, peopleIndex) ?? scannerOperationLabel(scan, t)} · ${detailLabel(scan, activitiesById, t)}`
+    ? `${subjectLabel(scan, peopleIndex) ?? scannerOperationLabel(scan, t)}, ${detailLabel(scan, activitiesById, t)}`
     : null;
   return (
     <View style={{ gap: 5, padding: 16 }}>

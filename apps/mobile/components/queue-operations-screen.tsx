@@ -26,6 +26,7 @@ import { startQueueEventStream, subscribeToServerEvent } from "@/lib/server-even
 import { canOperateQueues, isPadIdiom } from "@/lib/tabs";
 import { useCachedApi } from "@/lib/use-cached-api";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
+import { useHeldList } from "@/lib/use-held-list";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -45,7 +46,7 @@ function actionErrorMessage(cause: unknown, t: ReturnType<typeof useLocale>["t"]
   return t("requestError");
 }
 
-/** H29-H35 mobile operator view: room state, door queue, queue head, and re-notification. */
+/** H29-H35 */
 export function QueueOperationsScreen() {
   useColorScheme();
   const { t } = useLocale();
@@ -131,13 +132,15 @@ export function QueueOperationsScreen() {
     });
   }, [headerNavigation, roomFilters, selectRoomFilter, t, usesListTitle, barTitle]);
 
-  const visibleRooms = useMemo(
-    () =>
-      rooms.filter((room) => {
-        if (roomFilters.length === 0) return true;
-        return roomFilters.includes(room.state?.is_paused === true ? "paused" : "live");
-      }),
-    [roomFilters, rooms],
+  // H31: pausing or resuming a room keeps its card until the filter changes.
+  const { items: visibleRooms } = useHeldList(
+    rooms.filter(
+      (room) =>
+        roomFilters.length === 0 ||
+        roomFilters.includes(room.state?.is_paused === true ? "paused" : "live"),
+    ),
+    (room) => room.room.id,
+    { scope: roomFilters.join(), source: rooms },
   );
   const searchActive = query.trim().length > 0;
   const searchResults = useMemo(
@@ -157,8 +160,7 @@ export function QueueOperationsScreen() {
     }, [load, realtimeConnected]),
   );
 
-  // H29/H31: mark a just-called entry so it stands out on the board without
-  // waiting for the next poll.
+  // H29/H31: don't wait for the next poll to mark a just-called entry.
   useFocusEffect(
     useCallback(() => {
       if (!canOperate) return;
@@ -419,7 +421,6 @@ function statusTone(status: string): "neutral" | "accent" | "success" | "warning
   return "warning";
 }
 
-/** Result count under the search bar, so the operator knows the scope of what they are seeing. */
 function SearchResultCount({ count }: { count: number }) {
   const { t } = useLocale();
   return (
@@ -435,7 +436,6 @@ function SearchResultCount({ count }: { count: number }) {
   );
 }
 
-/** Same card the participant sees on their own My Queue screen, plus the rooms and a tap-through to more detail. */
 const TeamQueueCard = memo(function TeamQueueCard({
   result,
   highlighted,
@@ -506,7 +506,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
             style={{ ...type.subhead, color: colors.onSuccessSurface, flex: 1, fontWeight: "700" }}
           >
             {calledRoom.name}
-            {calledRoom.location ? ` · ${calledRoom.location}` : ""}
+            {calledRoom.location ? `, ${calledRoom.location}` : ""}
           </Text>
         </View>
       ) : (
@@ -590,7 +590,6 @@ function QueueMetric({
   );
 }
 
-/** Mirrors the participant My Queue room chip (app/(tabs)/queue.tsx). */
 function RoomChip({ room }: { room: QueueRoom }) {
   return (
     <View

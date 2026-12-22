@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { ProjectEditor } from "@/components/projects/project-editor";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,8 @@ export default function StaffProjectPage() {
   );
   const reviewsError = reviews.error;
   const reloadReviews = reviews.reload;
-  // A toast, not an inline block: the error arrives after first paint and must not push the editor down (H72).
+  // A toast, not an inline block: the error arrives after first paint and must not push the editor
+  // down (H72).
   useEffect(() => {
     if (!reviewsError) return;
     showErrorToast(reviewsError, t("couldNotLoadReviews"), {
@@ -58,8 +59,9 @@ export default function StaffProjectPage() {
   if (!allowed) return <AccessDenied ask={t("projectAccessDeniedDesc")} />;
   if (resource.error)
     return (
-      <ContextualError
-        message={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
+      <PageState
+        title={t("couldNotLoadProject")}
+        description={apiErrorText(resource.error, t, t("couldNotLoadProject"))}
         onRetry={canRetry(resource.error) ? resource.reload : undefined}
       />
     );

@@ -7,7 +7,8 @@ import { ConnectionsView } from "./connections-view";
 
 const { getTvConnections } = vi.hoisted(() => ({ getTvConnections: vi.fn() }));
 
-vi.mock("@/lib/tv", () => ({ getTvConnections }));
+vi.mock("@/lib/tv", () => ({ getTvConnections, DEFAULT_LIVE_CONFIG: {} }));
+vi.mock("./live-screen", () => ({ CountdownHeader: () => null }));
 vi.mock("@/lib/i18n", () => ({
   useLocale: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
@@ -21,7 +22,7 @@ vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));
-vi.mock("@/components/common/brand", () => ({ Brand: () => <span /> }));
+vi.mock("@/components/common/brand", () => ({ EventLockup: () => <span /> }));
 vi.mock("./connections-graph", () => ({
   ConnectionsGraph: ({ nodes, edges }: { nodes: unknown[]; edges: unknown[] }) => (
     <div data-testid="graph" data-nodes={nodes.length} data-edges={edges.length} />
@@ -62,7 +63,7 @@ describe("ConnectionsView", () => {
     document.body.append(container);
     root = createRoot(container);
     getTvConnections.mockReset();
-    // The poll interval is jittered 15-30 s; pin it so one advance fires exactly one poll.
+    // The poll interval is jittered; pin it so one advance fires exactly one poll.
     vi.spyOn(Math, "random").mockReturnValue(1);
   });
   afterEach(() => {
@@ -78,11 +79,13 @@ describe("ConnectionsView", () => {
     expect(container.querySelector("[aria-busy=true]")).not.toBeNull();
   });
 
-  it("renders the graph without a stats row", async () => {
+  it("renders the graph beside the totals", async () => {
     getTvConnections.mockResolvedValue(snapshot());
     await render();
     expect(container.querySelector("[data-testid=graph]")?.getAttribute("data-nodes")).toBe("2");
     expect(container.querySelector("[data-testid=graph]")).not.toBeNull();
+    expect(container.textContent).toContain("connectionsTotalPeople");
+    expect(container.textContent).toContain("connectionsTotalLinks");
     expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
@@ -95,10 +98,10 @@ describe("ConnectionsView", () => {
     expect(container.querySelector("[data-testid=graph]")).toBeNull();
   });
 
-  it("notes truncated snapshots", async () => {
+  it("does not call out a truncated snapshot: the totals already say what exists", async () => {
     getTvConnections.mockResolvedValue(snapshot({ truncated: true }));
     await render();
-    expect(container.textContent).toContain("connectionsTruncated");
+    expect(container.textContent).not.toContain("connectionsTruncated");
   });
 
   it("shows an error only when nothing was ever loaded", async () => {

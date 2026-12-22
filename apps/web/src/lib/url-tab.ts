@@ -6,9 +6,8 @@ import { useCallback, useState } from "react";
 interface UrlTabOptions<T extends string> {
   values: readonly T[];
   defaultValue: T;
-  /** Legacy values remain valid deep links while the UI uses the new grouping. */
+  /** Old values stay valid deep links. */
   aliases?: Partial<Record<string, T>>;
-  /** Query parameter that holds the selection. */
   param?: string;
 }
 
@@ -22,10 +21,8 @@ export function resolveUrlTab<T extends string>(
 }
 
 /**
- * Keeps peer views shareable without making the tab control own navigation.
- * Invalid values render the safe default and are left in the URL so an old
- * bookmark remains inspectable; the next explicit selection writes the
- * canonical value (UX-03, H8/H55).
+ * An invalid value renders the default but stays in the URL, so an old bookmark remains
+ * inspectable until the next selection (UX-03, H8/H55).
  */
 export function useUrlTab<T extends string>({
   values,
@@ -38,12 +35,9 @@ export function useUrlTab<T extends string>({
   const valuesKey = values.join("\u0000");
   const resolved = resolveUrlTab(requested, { values, defaultValue, aliases });
 
-  // Commit the selection immediately while Next synchronizes useSearchParams.
+  // Local state commits the selection before Next synchronizes useSearchParams.
   const [tab, setTabState] = useState<T>(resolved);
-  // Adjust state during render (React's documented alternative to an effect
-  // for "reset state when a prop changes"): catches external URL changes —
-  // back/forward, a pasted link — without the extra render tick a useEffect
-  // reset would add, which would reopen a window for the same race.
+  // Adjusted during render: an effect would add a tick that reopens the race.
   const [trackedResolved, setTrackedResolved] = useState(resolved);
   if (resolved !== trackedResolved) {
     setTrackedResolved(resolved);
@@ -57,14 +51,13 @@ export function useUrlTab<T extends string>({
       const url = new URL(window.location.href);
       if (url.searchParams.get(param) === next) return;
       url.searchParams.set(param, next);
-      // Peer panels already live on this route (H55). A router navigation would
-      // request a new server payload just to synchronize the query string.
+      // router navigation would request a new server payload just to sync the query (H55).
       window.history.replaceState(null, "", url);
     },
     [valuesKey, param],
   );
 
-  // Header view nav links to each view; the other query parameters stay (H55).
+  // H55
   const hrefFor = useCallback(
     (next: T) => {
       const params = new URLSearchParams(searchParams.toString());

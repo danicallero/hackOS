@@ -23,7 +23,6 @@ export interface ScanLogPage {
   total: number;
 }
 
-/** Team-wide scan-log feed for the caller's own scans (Part 2, `docs/mobile.md`). */
 export function fetchScanLog(limit: number, offset: number): Promise<ScanLogPage> {
   return apiFetch<ScanLogPage>(`/api/logistics/scan-log?limit=${limit}&offset=${offset}`);
 }
@@ -51,7 +50,6 @@ export interface ScanHourBucket {
   count: number;
 }
 
-/** The caller's own scan counts, shown on the staff Statistics page (Part 3). */
 export function fetchMyScanStats(): Promise<MyScanStats> {
   return apiFetch<MyScanStats>("/api/me/logistics/stats");
 }

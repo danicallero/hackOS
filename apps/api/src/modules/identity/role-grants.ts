@@ -2,35 +2,13 @@ import type pg from "pg";
 import { type AuditEntry, auditMany } from "../../lib/audit.js";
 import { assertActiveWildcardHolder, rolesGrantWildcard } from "./role-authority.js";
 
-/**
- * Optional context a trigger event fired FOR — today, just the enterprise a
- * sponsor/judge event concerns. Passed through to the rule lookup so an
- * admin-configured rule can be scoped to that one enterprise instead of (or
- * in addition to) applying globally (H8).
- */
 export interface RoleGrantContext {
   enterpriseId?: number;
 }
 
 /**
- * Generic automatic role grant/revoke rules (H8), decoupled from any
- * specific domain: `role_grant_rules` maps a `trigger_event` string to one
- * or more (role, action) pairs, each optionally scoped to a single
- * `enterprise_id` (NULL = applies to every occurrence of that trigger). Call
- * this from the SAME transaction as the domain event it's reacting to (e.g.
- * sponsors/service.ts's addEnterpriseMember/addEnterpriseJudge,
- * identity/routes/invites.ts's sponsor-invite acceptance branch) instead of
- * writing to user_roles ad hoc at each call site — every automatic grant
- * routes through here so the rule table stays the single source of "what
- * triggers what". Pass `context.enterpriseId` whenever the event concerns a
- * specific enterprise so both a global AND an enterprise-scoped rule for the
- * same trigger_event can match and both apply.
- *
- * `triggerEvent` should always be one of TRIGGER_EVENTS
- * (packages/shared/src/role-grant-triggers.ts) — the admin-facing CRUD
- * routes validate against that registry, but this function itself trusts
- * its caller since every call site here is developer-authored, not
- * user-supplied.
+ * H8: call inside the domain event's transaction. `triggerEvent` is developer-authored
+ * (TRIGGER_EVENTS), so it is not validated here.
  */
 export async function applyRoleGrantRule(
   client: pg.PoolClient,
@@ -93,22 +71,8 @@ export async function applyRoleGrantRule(
 }
 
 /**
- * Role-assignment-as-trigger side of role_grant_rules (H8): a rule may fire
- * off ANOTHER role being assigned/removed instead of a domain trigger_event
- * — `source_role_id` is the admin-chosen "which role" parameter, so unlike
- * applyRoleGrantRule above (a fixed, developer-defined trigger_event string)
- * this reads `source_role_id = assignedRoleId` instead. Call this from the
- * SAME transaction as the role assignment it's reacting to
- * (identity/routes/roles.ts's POST .../users/:userId), immediately after the
- * INSERT into user_roles for `assignedRoleId` succeeds.
- *
- * Only `action = 'grant'` rows apply here — grant is unconditional (mirrors
- * applyRoleGrantRule: ON CONFLICT DO NOTHING, so re-assigning an already-held
- * source role is a no-op). The `source` column on the resulting user_roles
- * row is `role_assigned:<sourceRoleId>` so applyRoleAssignmentRevokeRules can
- * later tell an automatic grant apart from a manual one when deciding
- * whether it's still safe to revoke. All rules act on the scoped edition
- * (protected roles are global).
+ * H8: call inside the assigning transaction. `source = role_assigned:<id>` lets the revoke side
+ * tell automatic grants from manual ones.
  */
 export async function applyRoleAssignmentGrantRules(
   client: pg.PoolClient,
@@ -149,18 +113,8 @@ export async function applyRoleAssignmentGrantRules(
 }
 
 /**
- * The removal-side counterpart of applyRoleAssignmentGrantRules: when
- * `removedRoleId` is removed from a user, revoke every role an ENABLED
- * `action = 'revoke'` rule keyed on that source role names — but ONLY if no
- * OTHER currently-held role of the user still justifies it, i.e. either
- * another role the user still holds has its own enabled grant-type rule
- * targeting the same role, or the user's row for that role was assigned
- * `source = 'manual'` (an admin gave it to them directly, for an unrelated
- * reason) — either path means blindly revoking would strip access the user
- * still has a legitimate claim to. applyRoleGrantRule's revoke branch above
- * has neither guard: it removes the role whatever its `source`. Its callers
- * (sponsor/judge unlink) fire it only once the last such relationship of the
- * current edition is gone.
+ * H8: keeps a role the user holds manually or that another held role still implies. Unlike this,
+ * applyRoleGrantRule's revoke removes the role whatever its `source`.
  */
 export async function applyRoleAssignmentRevokeRules(
   client: pg.PoolClient,
@@ -177,11 +131,8 @@ export interface RoleRemoval {
 }
 
 /**
- * Batched applyRoleAssignmentRevokeRules with the result of running it for
- * each removal in order. Removals of different users never interact, so each
- * wave takes the next removal of every user in one statement; a user's own
- * removals stay sequential because an earlier cascade can delete a role that
- * justified a later removal's target. Audit rows follow input order.
+ * A user's removals stay sequential because an earlier cascade can delete the role that
+ * justified a later one. Audit rows follow input order.
  */
 export async function applyRoleAssignmentRevokeRulesMany(
   client: pg.PoolClient,
@@ -200,8 +151,6 @@ export async function applyRoleAssignmentRevokeRulesMany(
   });
   const revoked: { idx: number; userId: number; roleId: number; removedRoleId: number }[] = [];
   for (const wave of waves) {
-    // One DELETE applies the per-target guards: not held manually, and no other
-    // held role still carries an enabled grant rule for the same target.
     const { rows } = await client.query<{ idx: number; user_id: number; role_id: number }>(
       `DELETE FROM user_roles ur
         USING unnest($1::int[], $2::int[], $3::int[]) AS removal(idx, user_id, removed_role_id)
@@ -231,8 +180,7 @@ export async function applyRoleAssignmentRevokeRulesMany(
         wave.map((entry) => entry.removal.removedRoleId),
       ],
     );
-    // Deletions only shrink the holder set, so a violation after any wave
-    // implies one after the last: checking per wave is equivalent to per removal.
+    // Deletions only shrink the holder set, so checking per wave equals checking per removal.
     if (
       await rolesGrantWildcard(
         client,

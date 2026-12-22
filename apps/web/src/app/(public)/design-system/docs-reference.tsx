@@ -30,7 +30,7 @@ const NOOP = () => {};
 function PageHeaderSlots() {
   return (
     <div className="space-y-6">
-      <MatrixRow label="title · count · description">
+      <MatrixRow label="title, count, description">
         <div className="w-full">
           <PageHeader
             headingLevel={2}
@@ -42,7 +42,7 @@ function PageHeaderSlots() {
           />
         </div>
       </MatrixRow>
-      <MatrixRow label="leading · state · meta">
+      <MatrixRow label="leading, state, meta">
         <div className="w-full">
           <PageHeader
             headingLevel={2}
@@ -60,7 +60,7 @@ function PageHeaderSlots() {
           />
         </div>
       </MatrixRow>
-      <MatrixRow label="tabTitle · narrowTitle · mobileAction · nav">
+      <MatrixRow label="tabTitle, narrowTitle, mobileAction, nav">
         <div className="w-full">
           <PageHeader
             headingLevel={2}
@@ -120,6 +120,13 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
     },
     { name: "mobileAction", type: "ReactNode", description: "dsPropPageHeaderMobileAction" },
     { name: "nav", type: "ReactNode", description: "dsPropPageHeaderNav" },
+    { name: "headingLevel", type: "1 | 2", default: "1", description: "dsPropPageHeaderLevel" },
+    {
+      name: "reserveNavigation",
+      type: "boolean",
+      default: "true",
+      description: "dsPropPageHeaderReserve",
+    },
   ],
   related: ["underline-nav", "page-layout", "count-chip"],
 };
@@ -191,6 +198,12 @@ export const LIST_TOOLBAR_DOC: ComponentDoc = {
     { name: "scope / scopeSelector", type: "ReactNode", description: "dsPropListToolbarScope" },
     { name: "selection", type: "ListSelection", description: "dsPropListToolbarSelection" },
     { name: "feedback", type: "ReactNode", description: "dsPropListToolbarFeedback" },
+    {
+      name: "scrollFilterChips",
+      type: "boolean",
+      default: "false",
+      description: "dsPropListToolbarScroll",
+    },
   ],
   related: ["page-toolbar", "filter-menu", "segmented-control", "search-field"],
 };
@@ -321,8 +334,8 @@ export const LABEL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "htmlFor", type: "string", description: "dsPropLabelHtmlfor", required: true },
-    { name: "children", type: "ReactNode", description: "dsPropChildren", required: true },
+    { name: "htmlFor", type: "string", description: "dsPropLabelHtmlfor" },
+    { name: "children", type: "ReactNode", description: "dsPropChildren" },
   ],
   related: ["input", "form-rows", "form"],
 };
@@ -394,7 +407,6 @@ export const TABS_DOC: ComponentDoc = {
       name: "value / onValueChange",
       type: "string",
       description: "dsPropTabsValue",
-      required: true,
     },
     {
       name: "TabsContent value",
@@ -438,7 +450,7 @@ export const COLLAPSIBLE_DOC: ComponentDoc = {
       description: "dsPropCollapsibleTrigger",
     },
   ],
-  related: ["disclosure", "page-instructions"],
+  related: ["disclosure"],
 };
 
 export const AVATAR_DOC: ComponentDoc = {
@@ -676,7 +688,7 @@ export const VERSION_HISTORY_DOC: ComponentDoc = {
         entries={HISTORY}
         loading={false}
         onRestore={async () => {}}
-        description="Earlier versions of this record."
+        description="The record goes back to this version."
         recordName="Sample"
         trigger={<Button variant="outline">{"History"}</Button>}
       />
@@ -693,6 +705,29 @@ export const VERSION_HISTORY_DOC: ComponentDoc = {
       name: "loading / error / onRetry",
       type: "boolean / ReactNode",
       description: "dsPropVersionHistoryLoading",
+      required: true,
+    },
+    {
+      name: "description",
+      type: "string",
+      description: "dsPropVersionHistoryDescription",
+      required: true,
+    },
+    {
+      name: "recordName",
+      type: "string",
+      description: "dsPropVersionHistoryRecordName",
+      required: true,
+    },
+    {
+      name: "restoreWarning",
+      type: "string",
+      description: "dsPropVersionHistoryWarning",
+    },
+    {
+      name: "onLoadMore / loadingMore",
+      type: "() => void / boolean",
+      description: "dsPropVersionHistoryMore",
     },
     {
       name: "onRestore",

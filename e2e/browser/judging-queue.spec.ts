@@ -21,7 +21,7 @@ const entry = {
 test("propagates an external judging transition without a page reload", async ({ page }) => {
   let status: "waiting" | "called" = "waiting";
 
-  // The web client reads realtime scopes over one fetch stream, never EventSource.
+  // The client reads realtime over a fetch stream, not EventSource.
   await page.addInitScript(() => {
     const originalFetch = window.fetch.bind(window);
     const controllers = new Set<ReadableStreamDefaultController<Uint8Array>>();

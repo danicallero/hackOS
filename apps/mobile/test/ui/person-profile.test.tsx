@@ -268,7 +268,6 @@ it("keeps Report available when the diary read fails (H18)", async () => {
   expect(screen.queryByRole("button", { name: /diaryRemoveFromDiary/ })).toBeNull();
 });
 
-/** Lays the page out in an 852 pt viewport and reads the scroll content's minimum height. */
 async function layOutProfile(insets: { top: number }) {
   await renderMobile(<PersonProfileScreen />, { insets });
   await screen.findByText("Ana Souto");
@@ -340,7 +339,6 @@ it("opens the CV straight in Quick Look, with the button busy while it downloads
     ),
   );
   expect(screen.queryByTestId("cv-viewer")).toBeNull();
-  // Nothing is shared until the reader asks for the file.
   expect(mockShare).not.toHaveBeenCalled();
 });
 

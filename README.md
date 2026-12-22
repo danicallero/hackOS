@@ -138,8 +138,7 @@ Creating or granting refuses to add a second superadmin unless you pass
 `--allow-existing-admin`, and revoking refuses to remove the last one. Every
 change is written to the audit log. On a deployed host use
 `/opt/hackos/services.sh <environment> superadmin`
-([`deploy/README.md`](deploy/README.md)); the design rationale is in
-[`docs/audits/access-control-audit-plan.md`](docs/audits/access-control-audit-plan.md).
+([`deploy/README.md`](deploy/README.md)).
 
 ### Demo data
 

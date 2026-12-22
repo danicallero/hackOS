@@ -50,12 +50,11 @@ import { colors, radius, space } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE } from "@/theme/screen-title";
 
-/** The queue statuses where the team must act now. */
 function queueGroupNeedsAction(status: string) {
   return status === "called" || status === "in_room" || status === "presenting";
 }
 
-/** H19: why creating is not offered, in the words the event's own dates support. */
+/** H19 */
 function useCreationHoldText(held: boolean): string | null {
   const { t, language } = useLocale();
   const { me } = useMeContext();
@@ -78,7 +77,7 @@ function useCreationHoldText(held: boolean): string | null {
   });
 }
 
-/** H19-H21: every project the user belongs to, with its live queue brief. */
+/** H19-H21 */
 export function MyProjectsScreen() {
   const { t } = useLocale();
   const readable = useParticipantLayout("list");
@@ -98,7 +97,7 @@ export function MyProjectsScreen() {
     () => apiFetch<{ invites: ProjectInvite[] }>("/api/me/projects/invites"),
     [],
   );
-  // Same cache entry as My queue, so either screen warms the other offline.
+  // Shares My queue's cache entry, so either screen warms the other offline.
   const fetchQueue = useCallback(async () => {
     const entries = await apiFetch<ProjectQueueEntry[]>("/api/queue/me");
     return Array.isArray(entries) ? entries : [];
@@ -171,7 +170,6 @@ export function MyProjectsScreen() {
   const androidHeader = process.env.EXPO_OS === "android";
   const androidTopInset = useAndroidTopInset();
   useLayoutEffect(() => {
-    // Android draws its own header (same as Schedule), below.
     if (androidHeader) {
       navigation.setOptions({ headerShown: false });
       return;
@@ -179,8 +177,6 @@ export function MyProjectsScreen() {
     navigation.setOptions({
       ...(glassAvailable ? fixedScrollHeaderOptions(t("projects")) : barTitle),
       headerShown: true,
-      // iOS 26 gets native glass toolbar circles below; elsewhere the same
-      // actions are 44 pt circles in the header.
       headerRight: glassAvailable
         ? undefined
         : () => (
@@ -228,7 +224,7 @@ export function MyProjectsScreen() {
       />
     );
     const subtitle = project.challenges.map((challenge) => challenge.title).join(", ") || undefined;
-    // Most urgent first, so the entry that must be acted on survives the ellipsis.
+    // Most urgent first, so it survives the ellipsis.
     const ordered = [
       ...mine.filter((entry) => queueGroupNeedsAction(entry.status)),
       ...waiting.sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9)),
@@ -419,7 +415,6 @@ export function MyProjectsScreen() {
       />
       <QueueReveal
         reveal={queueReveal}
-        // The create circle sits between the queue item and the edge.
         toolbar={glassAvailable ? { edge: "right", trailing: canCreate ? 56 : 0 } : undefined}
       />
     </View>

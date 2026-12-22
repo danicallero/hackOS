@@ -180,10 +180,10 @@ export function CreateProjectPanel({
       <form
         id="staff-create-project"
         onSubmit={create}
-        className="grid items-start gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
+        className="grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(16rem,1fr)]"
         noValidate
       >
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           <div className="space-y-2">
             <Label htmlFor="staff-project-name">{t("projectNameLabel")}</Label>
             <Input
@@ -211,7 +211,7 @@ export function CreateProjectPanel({
           {groupApplicationFields(fields, definition.data?.sections ?? []).map((group, index) => (
             <section
               key={group.section?.key ?? index}
-              className="space-y-5 border-t border-border/60 pt-6"
+              className="space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap)"
             >
               {group.section && (
                 <h2 className="type-section-title text-balance">
@@ -249,7 +249,7 @@ export function CreateProjectPanel({
             (field) => field.kind === "file" || field.kind === "images",
           ) && <p className="text-sm text-muted-foreground">{t("projectFilesAfterCreation")}</p>}
         </div>
-        <div className="min-w-0 space-y-8">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           <section className="space-y-3">
             <Label htmlFor="staff-project-member">{t("surfaceTeam")}</Label>
             <ul className="divide-y divide-border/60">
@@ -335,7 +335,7 @@ export function CreateProjectPanel({
               .filter((challenge) => challenge.mandatory)
               .map((challenge) => (
                 <p key={challenge.challengeId} className="text-sm text-muted-foreground">
-                  {challengeTitle(challenge)} · {t("required")}
+                  {challengeTitle(challenge)}, {t("required")}
                 </p>
               ))}
           </div>

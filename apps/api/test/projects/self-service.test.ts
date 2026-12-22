@@ -7,15 +7,8 @@ import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../h
 import { admitParticipant, createChallenge, setHackingWindow } from "./fixtures.js";
 
 /**
- * H19/H20 self-service on an EXISTING project: edit metadata, invite/accept
- * /decline teammates, leave, delete as the sole remaining member. Every
- * mutation is additionally gated by the hacking window
- * (assertWithinHackingWindow) and, for invites, by "admitted participant"
- * eligibility on the invitee (hasEventAccess) — see service.ts.
- *
- * Projects here are seeded through the staff-side POST /api/repos (H18) so
- * each test controls the hacking window independently of H19's creation
- * policy, which is a separate, unrelated gate from the one under test.
+ * H19/H20: projects are seeded through the staff route (H18) so the H19 creation policy does not
+ * interfere.
  */
 
 const getApp = useTestApp();
@@ -24,7 +17,6 @@ beforeEach(async () => {
   await pool.query(`UPDATE queue_settings SET schedule_start_at = NULL WHERE id = 1`);
 });
 
-/** Staff-created repo with `memberUserIds` as ACTIVE (default status) members. */
 async function seedRepo(name: string, memberUserIds: number[]): Promise<number> {
   const server = await getApp();
   const editor = await createUserWithCapabilities([CAPABILITIES.PROJECTS_EDIT]);
@@ -36,7 +28,7 @@ async function seedRepo(name: string, memberUserIds: number[]): Promise<number> 
   });
   expect(res.statusCode).toBe(200);
   const id = res.json().id as number;
-  // Participants edit drafts only; a submitted project is frozen (H20, H21).
+  // H20, H21
   await pool.query(`UPDATE repos SET submission_status='draft', submitted_at=NULL WHERE id=$1`, [
     id,
   ]);
@@ -151,7 +143,6 @@ describe("POST /api/me/projects/:id/invites (H19/H20)", () => {
     expect(outbox.rows.length).toBeGreaterThan(0);
     expect(outbox.rows.every((r: { category: string }) => r.category === "project")).toBe(true);
 
-    // Still pending, not yet an active member: doesn't show in myProjects.
     const mine = await server.inject({
       method: "GET",
       url: "/api/me/projects",
@@ -330,8 +321,7 @@ describe("POST /api/me/projects/:id/invites (H19/H20)", () => {
     expect(blocked.statusCode).toBe(429);
     expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
 
-    // Simulate expiry without a minute-long test: a 429 must not poison the
-    // idempotency key, so retrying the original request can now succeed.
+    // Expiry is simulated: a 429 must not poison the idempotency key.
     const { valkey } = await import("../../src/lib/valkey.js");
     await valkey.del(`ratelimit:project-invite-recipient:${owner}:${invitee}`);
     expect((await server.inject(request)).statusCode).toBe(200);
@@ -572,8 +562,7 @@ describe("DELETE /api/me/projects/:id (H19/H20 sole-member delete)", () => {
     ).toBe(0);
     expect(await valkey.get(`sse:seq:${SSE_TOPICS.QUEUE}`)).toBe(String(queueBefore + 1));
     expect(await valkey.get(`sse:seq:${SSE_TOPICS.PUBLIC_TV}`)).toBe(String(publicTvBefore + 1));
-    // Queue invalidation plus targeted session/navigation refresh (#892). The
-    // latter is broadcast from the onResponse hook, after inject() may resolve.
+    // #892: the session refresh is broadcast from onResponse, possibly after inject() resolves.
     await vi.waitFor(async () =>
       expect(await valkey.get(`sse:seq:${SSE_TOPICS.USER_PREFIX}${owner}`)).toBe(
         String(userQueueBefore + 2),
@@ -585,7 +574,7 @@ describe("DELETE /api/me/projects/:id (H19/H20 sole-member delete)", () => {
     const invalidation = await getQueue(QUEUE_PARTICIPANT_INVALIDATIONS).getJob(
       `group-${queueGroupId}`,
     );
-    expect(invalidation?.data).toEqual({ challengeId, queueGroupId });
+    expect(invalidation?.data).toMatchObject({ challengeId, queueGroupId });
   });
 
   it("rejects deletion before touching a project with mixed queue markers", async () => {

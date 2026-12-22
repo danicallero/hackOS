@@ -8,9 +8,9 @@ import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
-import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { PageTitle } from "@/components/common/page-title";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { RecordLayout } from "@/components/common/record-layout";
@@ -41,7 +41,6 @@ import { type DiaryEntry, PersonActions, useDiaryMutations } from "../diary-acti
 
 const TOPICS_SHOWN = 4;
 
-/** The scanned profile wins; the helper's fills what only they publish. */
 function mergeHelper(
   entry: DirectoryEntry | null | undefined,
   helper: HelperDetail<DirectoryEntry> | null,
@@ -58,11 +57,7 @@ function mergeHelper(
   };
 }
 
-/**
- * One opted-in person from `GET /api/directory/:userId` (#934, #935): only
- * someone the reader saved in their diary by scanning; the API answers the
- * same 404 for anyone else.
- */
+/** #934, #935: the API answers the same 404 for anyone the reader did not save by scanning. */
 export function PersonDetail({ userId, companyId }: { userId: number; companyId?: number }) {
   return <PersonReader userId={userId} companyId={companyId} />;
 }
@@ -80,7 +75,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: ["directory", "person", userId], enabled: validId },
   );
-  // H63: a published helper reads the same from a contact, a talk or the help desk.
+  // H63
   const helperRead = useServerResource(
     ["directory", "helper", userId],
     (signal) =>
@@ -94,7 +89,6 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
     { enabled: validId },
   );
   const helper = helperRead.data?.profile ? helperRead.data : null;
-  // The reader's own diary entry for this person: favorite, note and removal.
   const { data: diary } = useLiveQuery(
     fetchDiary<DiaryEntry>,
     domainScope(SSE_TOPICS.DIRECTORY),
@@ -116,8 +110,7 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
       invalidateDiary();
     }, []),
   });
-  // Hidden and missing profiles share the 404, so both read as "not found"; a
-  // published helper is still readable without a scan.
+  // Hidden and missing profiles share the 404; a published helper is still readable without a scan.
   const hidden = isNotFoundError(error);
   const profile = hidden ? helper?.profile : mergeHelper(entry, helper);
   const missing = !validId || (hidden && !helper && !helperRead.loading);
@@ -130,26 +123,26 @@ function PersonReader({ userId, companyId }: { userId: number; companyId?: numbe
     <BackLink href="/people" label={t("diary")} />
   );
 
-  if (!profile || missing) {
+  if (missing || (!profile && error && !hidden)) {
+    const origin = fromCompany
+      ? { href: `/companies/${companyId}`, label: company?.name ?? t("helpDeskCompany") }
+      : { href: "/people", label: t("diary") };
+    return (
+      <PageState
+        art={missing ? "lost" : "warning"}
+        title={missing ? t("personNotFound") : t("couldNotLoadPerson")}
+        description={missing ? undefined : apiErrorText(error, t, t("couldNotLoadPerson"))}
+        back={origin}
+        onRetry={missing ? undefined : () => void refetch()}
+      />
+    );
+  }
+  if (!profile) {
     return (
       <PageLayout width="reading">
-        {!missing && (!error || hidden) ? (
-          <SkeletonRegion>
-            <SkeletonIdentity />
-          </SkeletonRegion>
-        ) : (
-          <>
-            <PageHeader context={back} title={missing ? t("personNotFound") : t("columnPeople")} />
-            {missing ? (
-              <EmptyState art="warning" title={t("personNotFound")} />
-            ) : (
-              <ContextualError
-                message={apiErrorText(error, t, t("couldNotLoadPerson"))}
-                onRetry={() => refetch()}
-              />
-            )}
-          </>
-        )}
+        <SkeletonRegion>
+          <SkeletonIdentity />
+        </SkeletonRegion>
       </PageLayout>
     );
   }
@@ -193,7 +186,7 @@ function PersonProfileHeader({
 }) {
   const { t } = useLocale();
   return (
-    <header className="space-y-5">
+    <header className="space-y-(--page-section-gap)">
       <PageTitle title={entry.displayName} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         {context}
@@ -258,11 +251,7 @@ function ProfileIdentityLinks({ entry }: { entry: DirectoryEntry }) {
   );
 }
 
-/**
- * A person's public profile as the people allowed to read it see it: the same
- * component for contacts, speakers, representatives and the help desk (H63),
- * with the helper's own facts when the person is one.
- */
+/** H63: one profile for contacts, speakers, representatives and the help desk. */
 export function PersonProfile({
   entry,
   helper,
@@ -272,7 +261,6 @@ export function PersonProfile({
   present,
   actions,
 }: {
-  /** Trailing controls of the top row (favorite, menu). */
   actions?: React.ReactNode;
   visibleRole?: string | null;
   present?: boolean;
@@ -318,7 +306,7 @@ export function PersonProfile({
       wide
       backdrop={{
         color: entry.photoColor ?? mascotAvatarChoice(entry.userId).background,
-        // The avatar's own URL and request, so the private photo is cached only as the avatar is (#934).
+        // Same URL and request as the avatar, so the private photo is cached only once (#934).
         ambient: photo ? { urls: [photo], active: photo } : undefined,
       }}
       header={

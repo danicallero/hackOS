@@ -47,7 +47,7 @@ export function WritingLanguageMenu({
           variant="ghost"
           size={size}
           disabled={disabled}
-          className="text-muted-foreground gap-1.5"
+          className="text-muted-foreground gap-(--space-related)"
         >
           <TranslateIcon aria-hidden="true" className="size-4" />
           <span className="sr-only">{t("writingLanguage")}: </span>

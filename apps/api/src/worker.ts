@@ -1,8 +1,4 @@
-/**
- * Dedicated worker entrypoint for production deploys (docker: run
- * `node dist/src/worker.js` in its own container). Registers every module's
- * processors, then starts BullMQ workers — no HTTP listener.
- */
+/** Production entrypoint (`node dist/worker.js`), no HTTP listener. */
 import { config } from "./config.js";
 import { pool } from "./db/pool.js";
 import { captureProcessCrashes } from "./lib/logging.js";

@@ -1,7 +1,6 @@
 "use client";
 
-// Event identity and project participation settings (EVENT_MANAGE, H19).
-// Their dates live in the dates section (dates-tab.tsx).
+// H19
 
 import { Controller } from "react-hook-form";
 import { z } from "zod";
@@ -41,7 +40,7 @@ const createSchema = (t: Translate) =>
 
 type Values = z.infer<ReturnType<typeof createSchema>>;
 
-/** A stored value outside the select's options would render blank and mark the form dirty on load. */
+/** A stored value outside the options renders blank and marks the form dirty on load. */
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return allowed.includes(value as T) ? (value as T) : fallback;
 }

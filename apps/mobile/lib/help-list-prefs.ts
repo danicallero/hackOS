@@ -9,13 +9,11 @@ export interface HelpListPrefs {
   sort: RequestSort | null;
   statuses: HelpRequest["status"][];
   challengeIds: number[];
-  /** Collapsed section keys for this view. */
   collapsed: string[];
   /** Sections: by state (live, then closed) or by challenge. */
   groupBy: "status" | "challenge";
 }
 
-/** The help view starts in the queue's own order; one's own requests start newest first. */
 export function defaultHelpListPrefs(view: HelpListView): HelpListPrefs {
   return {
     sort: view === "help" ? null : "newest",
@@ -72,8 +70,8 @@ export function hydrateHelpListPrefs(): Promise<void> {
           session.set(view, validPrefs(view, parsed[view]));
         }
       }
-    } catch {
-      // An unreadable saved choice falls back to the defaults.
+    } catch (error) {
+      console.warn("Could not read saved help list choices", error);
     }
     for (const listener of listeners) listener();
   })();

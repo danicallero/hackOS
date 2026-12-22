@@ -2,10 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import type { SheetScope } from "@/components/common/sponsor-sheet/scope";
 import {
@@ -29,7 +28,7 @@ import CompaniesTab from "./companies-tab";
 import { RsvpTab } from "./rsvp-tab";
 import { useSponsorLogistics } from "./tabs";
 
-/** The company portal keeps its header in the layout and gates each view by capability (H55, H73). */
+/** H55, H73 */
 export default function SponsorLogisticsPage() {
   const { current } = useSponsorLogistics();
   const requestedCompanyId = Number(useSearchParams().get("company")) || undefined;
@@ -43,7 +42,7 @@ export default function SponsorLogisticsPage() {
   return <CompanyView key={tab} tab={tab} />;
 }
 
-/** `?company=<enterpriseId>` opens the view on that company, once: the address must not keep reapplying it. */
+/** Applied once: the address must not keep reapplying it. */
 function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
   const router = useRouter();
   const requested = Number(useSearchParams().get("company")) || undefined;
@@ -54,7 +53,7 @@ function useLinkedCompany(tab: SponsorLogisticsTab): number | undefined {
   return companyId;
 }
 
-/** The companies the person represents, each named once there are several (H44, H68, H72). */
+/** H44, H68, H72 */
 function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) {
   const { t } = useLocale();
   const linked = useLinkedCompany(tab);
@@ -69,13 +68,14 @@ function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) 
       );
     const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
     return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
+      <PageState
+        title={t("couldNotLoadYourEnterprise")}
+        description={apiErrorText(error, t, t("couldNotLoadYourEnterprise"))}
         onRetry={transient ? () => void refetch() : undefined}
       />
     );
   }
-  if (data.length === 0) return <EmptyState art="shop" title={t("noEnterpriseAssigned")} />;
+  if (data.length === 0) return <PageState art="shop" title={t("noEnterpriseAssigned")} />;
   const companies = data.map(({ id, name }) => ({ id, name }));
   const companyId = companies.some((company) => company.id === linked) ? linked : undefined;
   if (tab === "schedule") return <CompanyTalks companies={companies} companyId={companyId} />;
@@ -90,7 +90,7 @@ function CompanyView({ tab }: { tab: Exclude<SponsorLogisticsTab, "company"> }) 
 
 type Company = { id: number; name: string };
 
-/** Talks are booked for one company at a time, picked in the header when there are several (H44, H68). */
+/** H44, H68 */
 function CompanyTalks({ companies, companyId }: { companies: Company[]; companyId?: number }) {
   const { t } = useLocale();
   const [chosen, setChosen] = usePersistedState<number | null>("sponsor-talks:company", null);

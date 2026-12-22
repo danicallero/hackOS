@@ -1,36 +1,45 @@
 #!/usr/bin/env node
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
+import ts from "typescript";
 
 /**
- * Lightweight guard for the #196 copy rules (docs/DESIGN.md §10):
- * every i18n entry has all three locales, and no entry leaks story
- * identifiers or raw capability-key syntax into user-facing copy.
- *
- * TypeScript already enforces the `{ es, gl, en }` shape at compile time for
- * well-formed dict entries; this script is the cheap net for the things the
- * compiler can't see (identical/untranslated fallbacks, banned patterns) and
- * runs without a full typecheck, so it's cheap to wire into `pnpm lint` or a
- * pre-push hook.
- *
- * Resources live as i18next JSON under packages/shared/locales/{lng}/{ns}.json
- * (web, mobile, common, email — the last nested by template name, e.g.
- * mail.auth.verify.subject) since the i18next migration (H7); this walks
- * every string leaf across the three locale files per namespace.
- *
- * It also cross-checks call sites: every static t("...") key referenced from
- * apps/web/src or apps/mobile must resolve in that app's namespace-fallback
- * chain (web -> common, mobile -> common), catching typos and wrong-namespace
- * keys that the internal-consistency check above can't see (#459).
+ * Guards the copy rules TypeScript cannot see (docs/DESIGN.md §10, #196, #459).
+ * Cheap enough for `pnpm lint`: no typecheck needed.
  */
 
 const LANGS = ["en", "es", "gl"];
 const NAMESPACES = ["common", "web", "mobile", "email"];
 const LOCALES_DIR = "packages/shared/locales";
 
-// Story identifiers (H7, H29-H40) and raw capability-key syntax (queue:admin).
 const STORY_ID_RE = /\bH\d{1,3}(?:-H\d{1,3})?\b/;
 const CAP_KEY_RE = /\b[a-z][a-z_]{2,}:[a-z][a-z_]{2,}\b/;
+
+// UI text never joins parts with a middot: not in locale strings, not in source.
+const MIDDOT = "\u00b7";
+const COPY_ROOTS = ["apps/web/src", "apps/mobile", "apps/api/src", "packages/shared/src"];
+// docs/ui-standard.md §3: empty values are blank. The design-system reference tables and the
+// fixed metric slots of native Live Activities and widgets are not values in a screen.
+const DASH_EXEMPT = [
+  "apps/web/src/app/(public)/design-system/",
+  "apps/mobile/widgets/",
+  "apps/mobile/lib/live-activities/",
+];
+/** An em dash on its own, or an en dash used as a fallback; an en dash between two times is a range. */
+function isDashPlaceholder(node) {
+  // A spaced dash inside a template joins two parts; only the dash alone stands for a value.
+  const text = ts.isJsxText(node) ? node.text.trim() : node.text;
+  if (text === "\u2014") return true;
+  if (text !== "\u2013") return false;
+  const parent = node.parent;
+  return (
+    ts.isConditionalExpression(parent) ||
+    (ts.isBinaryExpression(parent) &&
+      [ts.SyntaxKind.QuestionQuestionToken, ts.SyntaxKind.BarBarToken].includes(
+        parent.operatorToken.kind,
+      ))
+  );
+}
 
 // Focused guards for the audited UI surfaces (H55). This is intentionally
 // small and evidence-based: broad JSX-literal matching would flag technical
@@ -48,8 +57,7 @@ const RAW_COPY_GUARDS = [
     message: "the university example must use i18n",
   },
   {
-    // Accreditation's check-in method select merged into the unified
-    // logistics scan page (H22, H24).
+    // H22, H24
     file: "apps/web/src/app/(app)/logistics/presence/page.tsx",
     pattern: /<SelectItem value=["'](?:qr|nfc)["']>\s*(?:QR|NFC)\s*<\//,
     message: "scanner method labels must use i18n",
@@ -66,14 +74,13 @@ const RAW_COPY_GUARDS = [
 function isPlausiblyUntranslated(a, b, minLen) {
   if (a.length < minLen) return false;
   if (a !== b) return false;
-  if (/^[\d\s.,:;!?%€$#{}()\-–—/]*$/.test(a)) return false; // punctuation/number-only
+  if (/^[\d\s.,:;!?%€$#{}()\-–—/]*$/.test(a)) return false;
   if (/^https?:\/\//.test(a)) return false;
   if (/\{\{?[a-zA-Z]+\}?\}/.test(a) && a.replace(/\{\{?[a-zA-Z]+\}?\}/g, "").trim().length < minLen)
     return false;
   return true;
 }
 
-/** Flatten a (possibly nested, e.g. email.json's mail.auth.verify.subject) resource object to dot-path -> string. */
 function flatten(obj, prefix = "") {
   const out = {};
   for (const [key, value] of Object.entries(obj)) {
@@ -108,6 +115,9 @@ for (const ns of NAMESPACES) {
 
     const values = Object.fromEntries(LANGS.map((lang) => [lang, flattened[lang][key]]));
     for (const [locale, text] of Object.entries(values)) {
+      if (text.includes(MIDDOT)) {
+        failures.push(`${ns}/${key}.${locale} joins text with a middot: ${JSON.stringify(text)}`);
+      }
       if (STORY_ID_RE.test(text)) {
         failures.push(`${ns}/${key}.${locale} leaks a story identifier: ${JSON.stringify(text)}`);
       }
@@ -156,7 +166,6 @@ function walk(dir, out = []) {
   return out;
 }
 
-/** Advance past a quoted string literal starting at src[i] (the opening quote), honoring backslash escapes. */
 function skipString(src, i, quote) {
   i++;
   while (i < src.length) {
@@ -170,7 +179,6 @@ function skipString(src, i, quote) {
   return i;
 }
 
-/** Find every `t(...)` call site and return its raw argument text (balanced on parens/strings). */
 function findTCalls(src) {
   const calls = [];
   const re = /\bt\(/g;
@@ -316,6 +324,34 @@ for (const guard of RAW_COPY_GUARDS) {
   const src = readFileSync(guard.file, "utf8");
   if (guard.pattern.test(src)) {
     failures.push(`${guard.file}: ${guard.message}`);
+  }
+}
+
+for (const dir of COPY_ROOTS) {
+  for (const file of walk(dir)) {
+    if (/\.test\.|\/test\//.test(file)) continue;
+    const src = readFileSync(file, "utf8");
+    const source = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true);
+    const visit = (node) => {
+      const literal =
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node) ||
+        ts.isJsxText(node);
+      if (literal) {
+        const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+        if (node.text.includes(MIDDOT) || node.text.includes("&middot;")) {
+          failures.push(`${file}:${line}: joins text with a middot; use commas or layout`);
+        }
+        if (!DASH_EXEMPT.some((path) => file.startsWith(path)) && isDashPlaceholder(node)) {
+          failures.push(`${file}:${line}: empty values are blank, never a dash`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
   }
 }
 

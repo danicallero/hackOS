@@ -102,10 +102,7 @@ const certificateSchema = z.object({
   edition: editionSchema,
 });
 
-/**
- * #1083: the public routes answer by code. Codes are 24 random characters, so guessing is
- * hopeless; the limit per client address still stops anyone from iterating at speed.
- */
+/** #1083: codes are 24 random characters; the per-address limit still stops fast iteration. */
 async function limitVerification(req: FastifyRequest): Promise<void> {
   const result = await consumeRateLimit("certificate-verify", req.ip, {
     windowSeconds: 60,
@@ -116,7 +113,7 @@ async function limitVerification(req: FastifyRequest): Promise<void> {
   }
 }
 
-/** #1083: attendance certificates. Staff routes need `presence:manage`, the capability behind verified hours. */
+/** #1083 */
 export function registerCertificateRoutes(app: FastifyInstance): void {
   registerCertificateTypeRoutes(app);
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -298,7 +295,7 @@ export function registerCertificateRoutes(app: FastifyInstance): void {
   r.post(
     "/api/me/certificates",
     {
-      // A participant may obtain their certificate after the edition closed.
+      // Closed editions still let participants obtain their certificate.
       config: {
         routeAccessPolicy: { kind: "authenticated" as const, edition: "self-service" as const },
       },

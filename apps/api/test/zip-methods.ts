@@ -1,6 +1,6 @@
 import yauzl from "yauzl";
 
-/** ZIP compression method per entry: 0 is stored, 8 is deflate. */
+/** 0 is stored, 8 is deflate. */
 export function readZipMethods(buf: Buffer): Promise<Record<string, number>> {
   return new Promise((resolve, reject) => {
     const methods: Record<string, number> = {};

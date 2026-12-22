@@ -5,11 +5,8 @@ import SOCIAL_GLYPH_PATHS from "@/lib/social-glyph-paths.json";
 import { colors } from "@/theme";
 
 /**
- * #934, #935: monochrome network glyphs for profile links. SF Symbols has no
- * brand marks, so these are Phosphor Icons' regular weight (MIT), inlined to
- * avoid bundling the whole set. The iOS system menu shows the same marks
- * from asset-catalog images built by `plugins/withIosSocialGlyphs.js`
- * (`socialGlyphAsset`).
+ * #934, #935: SF Symbols has no brand marks; these are Phosphor Icons regular (MIT), inlined to
+ * avoid bundling the set. `plugins/withIosSocialGlyphs.js` builds the iOS menu images from them.
  */
 const PATHS: Record<SocialKind, string> = SOCIAL_GLYPH_PATHS;
 
@@ -31,7 +28,6 @@ export function SocialGlyph({
   );
 }
 
-/** The glyph on a neutral rounded tile, the row's leading icon (no brand colors). */
 export function SocialTile({ kind }: { kind: SocialKind }) {
   return (
     <Svg width={SOCIAL_TILE_SIZE} height={SOCIAL_TILE_SIZE} viewBox="0 0 30 30" accessible={false}>
@@ -48,7 +44,7 @@ export function SocialTile({ kind }: { kind: SocialKind }) {
   );
 }
 
-/** The iOS asset-catalog image of a network mark, for system menus (#934, #935). */
+/** #934, #935 */
 export function socialGlyphAsset(kind: SocialKind): string {
   return `social.${kind}`;
 }

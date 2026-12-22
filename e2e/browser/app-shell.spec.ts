@@ -26,13 +26,13 @@ test("keeps mobile shell notifications and page heading visible together", async
   expect(triggerBox).not.toBeNull();
   expect(headingBox).not.toBeNull();
   expect(headingBox?.x).toBeGreaterThan((triggerBox?.x ?? 0) + (triggerBox?.width ?? 0));
-  // Heading rows trim the h1 box to cap height (H47), so compare vertical centres.
+  // The h1 box is trimmed to cap height (H47), so compare centres.
   const centre = (box: { y: number; height: number } | null) =>
     (box?.y ?? 0) + (box?.height ?? 0) / 2;
   expect(Math.abs(centre(headingBox) - centre(triggerBox))).toBeLessThanOrEqual(2);
 });
 
-// H55: a route snapshot may still be animating when the next sidebar click arrives.
+// H55
 test("keeps the sidebar clickable during a native view transition", async ({ page }) => {
   test.skip(
     !["chromium", "webkit"].includes(test.info().project.name),

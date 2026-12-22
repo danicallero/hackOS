@@ -15,8 +15,7 @@ import { bumpAllAppleWalletUpdateTags, listActiveWalletPassIds } from "./wallet-
 import { deploymentDefaults, ensureWalletSettings, readWalletSettings } from "./wallet-settings.js";
 import { enqueueWalletSync } from "./wallet-sync.js";
 
-// H28: settings writes enqueue the sync worker; reads stay in wallet-settings.ts
-// so provider builders never import wallet-sync.
+// H28: reads stay in wallet-settings.ts so provider builders never import wallet-sync.
 async function assertRealOperator(actorId: number): Promise<void> {
   if (await isSyntheticOperator(pool, actorId))
     throw new BadRequestError("Review accounts cannot change event-wide Wallet settings");

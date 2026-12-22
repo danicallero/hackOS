@@ -10,9 +10,8 @@ import { type SaveState, saveStateLabel } from "@/lib/save-state";
 import { cn } from "@/lib/utils";
 
 /**
- * Icon + label for a save scope's current state. Empty until the first change;
- * the live region stays mounted so screen readers announce what follows. Give it
- * a `key` when one instance serves several records.
+ * The live region stays mounted so screen readers announce changes. Give it a `key` when one
+ * instance serves several records.
  */
 export function SaveStatus({
   state,
@@ -37,7 +36,7 @@ export function SaveStatus({
       role="status"
       aria-live="polite"
       className={cn(
-        "inline-flex min-h-4 items-center gap-1.5 text-xs font-medium",
+        "inline-flex min-h-4 items-center gap-(--space-related) text-xs font-medium",
         state === "error" ? "text-destructive" : "text-muted-foreground",
         className,
       )}

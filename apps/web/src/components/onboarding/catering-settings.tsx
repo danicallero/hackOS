@@ -24,7 +24,6 @@ import {
   settingsToDraft,
 } from "@/lib/rsvp";
 
-/** What the host needs to fold the RSVP settings into its own Save. */
 export interface RsvpSaveController {
   enabled: boolean;
   dirty: boolean;
@@ -34,14 +33,8 @@ export interface RsvpSaveController {
 }
 
 /**
- * Organizer RSVP editor for one schedule entry (schedule:manage): enable the
- * RSVP, who is asked, name/description/date overrides and live counts. Answers
- * are always optional. Meals can never ask participants.
- *
- * It has no Save of its own: the settings use a separate endpoint from the
- * entry, so the host (the schedule editor) calls `controller.save()` from its
- * own Save and uses `dirty`/`invalid` for its unsaved-changes guard and
- * disabled state.
+ * schedule:manage. Meals can never ask participants. It has no Save of its own because the settings
+ * use a separate endpoint: the host calls `controller.save()` from its Save.
  */
 export function CateringSettingsPanel({
   scheduleId,
@@ -101,7 +94,7 @@ function SettingsForm({
   const patch = (next: Partial<RsvpSettingsDraft>) => setDraft((d) => ({ ...d, ...next }));
 
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-(--page-section-gap)">
       <RowGroup>
         <SwitchRow
           id={`${baseId}-enabled`}
@@ -130,7 +123,7 @@ function SettingsForm({
               {t("rsvpCustomize")}
             </Button>
           </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-5 pt-3">
+          <CollapsibleContent className="space-y-(--page-section-gap) pt-3">
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor={`${baseId}-date`}>{t("rsvpDate")}</Label>
@@ -211,11 +204,10 @@ function LocalizedFields({
   );
 }
 
-/** Live headcounts for one activity: answers and who is still missing. */
 export function RsvpCounts({ counts }: { counts: RsvpSummary }) {
   const { t } = useLocale();
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-1 text-sm sm:grid-cols-4">
       <Count label={t("rsvpYes")} value={counts.attending} />
       <Count label={t("rsvpNo")} value={counts.notAttending} />
       <Count label={t("rsvpUnsure")} value={counts.unsure} />

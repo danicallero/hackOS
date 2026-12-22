@@ -39,6 +39,7 @@ import {
   EDITABLE_ROW_ACTIONS_DOC,
   INLINE_SELECT_CELL_DOC,
   INLINE_TEXT_CELL_DOC,
+  PROPERTY_LIST_DOC,
   SORTABLE_ITEM_DOC,
 } from "./docs-editing";
 import {
@@ -71,6 +72,7 @@ import {
   MULTI_SELECT_DOC,
   PASSWORD_INPUT_DOC,
   PHONE_INPUT_DOC,
+  RADIO_GROUP_DOC,
   SEARCH_FIELD_DOC,
   TIMEZONE_PICKER_DOC,
 } from "./docs-inputs";
@@ -115,7 +117,7 @@ import { InboxSpecimen, IndexSpecimen } from "./list-specimens";
 import { ConsoleSpecimen, DashboardSpecimen } from "./live-specimens";
 import { RecordSpecimen, SettingsSpecimen } from "./record-specimens";
 
-const COMPONENT_DOCS: Record<string, ComponentDoc> = {
+export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   button: BUTTON_DOC,
   "icon-button": ICON_BUTTON_DOC,
   "status-badge": STATUS_BADGE_DOC,
@@ -172,6 +174,7 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "language-select": LANGUAGE_SELECT_DOC,
   "timezone-picker": TIMEZONE_PICKER_DOC,
   "choice-card": CHOICE_CARD_DOC,
+  "radio-group": RADIO_GROUP_DOC,
   "markdown-field": MARKDOWN_FIELD_DOC,
   "form-rows": FORM_ROWS_DOC,
   form: FORM_DOC,
@@ -184,6 +187,7 @@ const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   progress: PROGRESS_DOC,
   "connection-indicator": CONNECTION_DOC,
   "chart-panel": CHART_PANEL_DOC,
+  "property-list": PROPERTY_LIST_DOC,
   "inline-text-cell": INLINE_TEXT_CELL_DOC,
   "inline-select-cell": INLINE_SELECT_CELL_DOC,
   "editable-row-actions": EDITABLE_ROW_ACTIONS_DOC,
@@ -259,7 +263,6 @@ export const PATTERN_SPECIMENS: Record<string, () => React.ReactNode> = {
   console: ConsoleSpecimen,
 };
 
-/** What an entry renders, and the anchors of its "On this page" list. */
 export function viewOf(id: string): {
   body: React.ReactNode;
   purpose: MessageKey | null;

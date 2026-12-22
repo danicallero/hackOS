@@ -18,11 +18,7 @@ import {
   resetJudgingWindow,
 } from "./fixtures.js";
 
-/**
- * #966 read model for the configurable kinds: gating (configuration, roles,
- * intrinsic capability/data), the attendee (H59), deadline (H19/H20) and
- * accreditation (H22/H24) states, H54 isolation and the per-device cut.
- */
+/** #966, H59, H19/H20, H22/H24, H54 */
 
 beforeEach(async () => {
   await truncateAll();
@@ -54,7 +50,6 @@ async function db() {
   return (await import("../../src/db/pool.js")).pool;
 }
 
-/** A participant: queue:status through a role with event access. */
 async function participant(): Promise<number> {
   const userId = await createUser();
   await assignRole(userId, await createRole([CAPABILITIES.QUEUE_STATUS], { eventAccess: true }));
@@ -98,12 +93,12 @@ describe("configuration gates", () => {
     const helper = await createUser();
     await createScannableActivity({ startsInMinutes: 5 });
 
-    // No configuration at all: fails closed.
+    // Fails closed.
     expect((await mine(staff)).activities).toEqual([]);
 
     const roleId = await allowLiveActivities();
     expect((await mine(staff)).activities).toHaveLength(1);
-    // The role alone grants nothing: activity:scan is still required (H8).
+    // H8
     expect((await mine(helper)).activities).toEqual([]);
 
     await pool.query(
@@ -120,7 +115,6 @@ describe("configuration gates", () => {
     );
     expect((await mine(staff)).activities).toEqual([]);
 
-    // A soft-deleted role no longer counts.
     await pool.query(
       `INSERT INTO live_activity_kind_roles (kind, role_id) VALUES ('activity', $1)`,
       [roleId],
@@ -137,7 +131,6 @@ describe("configuration gates", () => {
 
     await allowLiveActivities({ maxConcurrent: 2 });
     let result = await mine(userId);
-    // Attendee items outrank the queue by default: two slots, both theirs.
     expect(result.attendeeActivities.map((a) => a.rank)).toEqual([0, 1]);
     expect(result.queue).toBeNull();
 
@@ -208,7 +201,6 @@ describe("configured lead time (H25, H26, H59)", () => {
     await createScannableActivity({ startsInMinutes: 40 });
     await allowLiveActivities();
 
-    // No override: the deployment default (15 min) applies.
     expect((await mine(attendee)).attendeeActivities).toEqual([]);
     expect((await mine(staff)).activities).toEqual([]);
 
@@ -220,7 +212,6 @@ describe("configured lead time (H25, H26, H59)", () => {
     const near = await scheduleItem({ title: "Soon", startsInMinutes: 10 });
     expect((await mine(attendee)).attendeeActivities.map((a) => a.scheduleId)).not.toContain(near);
 
-    // 0: only items that already started.
     await setLead(0);
     const started = await scheduleItem({ title: "Started", startsInMinutes: -1 });
     expect((await mine(attendee)).attendeeActivities.map((a) => a.scheduleId)).toEqual([started]);
@@ -279,7 +270,6 @@ describe("configured deadline and accreditation timings (H19, H20, H22)", () => 
     const pool = await db();
     const desk = await createUserWithCapabilities([CAPABILITIES.ACCREDIT_SCAN]);
     await allowLiveActivities();
-    // Event opens in 3 h, hacking starts in 4 h: closed under the default 60 min lead.
     await pool.query(
       `UPDATE event_config SET event_starts_at = now() + interval '3 hours',
               hacking_starts_at = now() + interval '4 hours' WHERE id = 1`,
@@ -288,7 +278,6 @@ describe("configured deadline and accreditation timings (H19, H20, H22)", () => 
     await setTimings({ accreditation_lead_minutes: 240 });
     expect((await mine(desk)).accreditation).toMatchObject({ kind: "accreditation" });
 
-    // Hacking started 90 min ago: closed under the default 60 min tail.
     await setTimings({ accreditation_lead_minutes: null });
     await pool.query(
       `UPDATE event_config SET event_starts_at = now() - interval '3 hours',
@@ -303,7 +292,7 @@ describe("configured deadline and accreditation timings (H19, H20, H22)", () => 
 describe("submission deadline (H19, H20)", () => {
   async function deadlineIn(minutes: number) {
     const pool = await db();
-    // #966: use the API clock, not PostgreSQL's potentially skewed clock.
+    // #966: the API clock, not PostgreSQL's possibly skewed one.
     const now = Date.now();
     await pool.query(
       `UPDATE event_config SET hacking_starts_at = $1, hacking_ends_at = $2 WHERE id = 1`,
@@ -321,18 +310,15 @@ describe("submission deadline (H19, H20)", () => {
     );
     await allowLiveActivities();
 
-    // Hacking has not started: no countdown yet, however close the deadline.
     await pool.query(
       `UPDATE event_config SET hacking_starts_at = now() + interval '1 minute',
               hacking_ends_at = now() + interval '2 hours' WHERE id = 1`,
     );
     expect((await mine(userId)).deadline).toBeNull();
 
-    // Hacking started: shown long before the old 3-hour lead (here 30 h out).
     await deadlineIn(30 * 60);
     expect((await mine(userId)).deadline).toMatchObject({ kind: "deadline", phase: "open" });
 
-    // Without a start, only within LIVE_ACTIVITY_DEADLINE_LEAD_MINUTES (180).
     await pool.query(
       `UPDATE event_config SET hacking_starts_at = NULL,
               hacking_ends_at = now() + interval '400 minutes' WHERE id = 1`,
@@ -343,7 +329,7 @@ describe("submission deadline (H19, H20)", () => {
     );
     expect((await mine(userId)).deadline).toMatchObject({ kind: "deadline", startsAt: null });
 
-    // Just over two hours: a few seconds under would read `1h 59m`.
+    // A few seconds under would read `1h 59m`.
     await deadlineIn(125);
     const result = await mine(userId, "gl");
     expect(result.deadline).toMatchObject({
@@ -353,7 +339,7 @@ describe("submission deadline (H19, H20)", () => {
       projectName: null,
       url: "hackos://project",
       labels: { title: "Peche de entregas", closesIn: "Pecha en" },
-      // #966: two hours left, so the widget shows `2h 5m` (one-digit minutes).
+      // #966
       countdownUnderHour: false,
       countdownShortMinutes: true,
       countdownUnderTenMinutes: false,
@@ -397,7 +383,6 @@ describe("submission deadline (H19, H20)", () => {
 
     await deadlineIn(10);
     expect((await mine(drafter)).deadline?.phase).toBe("closing");
-    // #966: under an hour the flag flips, so the widget re-renders as `9m`.
     expect((await mine(drafter)).deadline?.countdownUnderHour).toBe(true);
     expect((await mine(drafter)).deadline?.countdownShortMinutes).toBe(false);
     await deadlineIn(9);
@@ -407,14 +392,14 @@ describe("submission deadline (H19, H20)", () => {
     expect((await mine(drafter)).deadline?.countdownLastFiveMinutes).toBe(true);
     expect((await mine(submitter)).deadline?.countdownLastFiveMinutes).toBe(true);
     expect((await mine(drafter)).deadline?.countdownLastMinute).toBe(false);
-    // Below a minute, rather than racing the strict 60-second boundary.
+    // Stays clear of the strict 60-second boundary.
     await deadlineIn(0.5);
     expect((await mine(drafter)).deadline?.countdownLastMinute).toBe(true);
     expect((await mine(submitter)).deadline?.countdownLastMinute).toBe(true);
     expect((await mine(drafter)).deadline?.countdownLastTenSeconds).toBe(false);
     await deadlineIn(0.1);
     expect((await mine(drafter)).deadline?.countdownLastTenSeconds).toBe(true);
-    // H19: a participant without a project has no submission status.
+    // H19
     expect((await mine(withoutProject)).deadline).toMatchObject({
       phase: "open",
       submission: null,
@@ -432,7 +417,7 @@ describe("accreditation desk (H22, H24)", () => {
     await pool.query(`UPDATE users SET badge_id = 'B-' || id WHERE id = ANY($1::int[])`, [
       people.slice(0, 2),
     ]);
-    // Set separately: assigning a badge stamps badge_assigned_at itself.
+    // Set separately: assigning a badge stamps badge_assigned_at.
     await pool.query(
       `UPDATE users SET badge_assigned_at = now() - interval '30 minutes' WHERE id = $1`,
       [people[1]],
@@ -449,7 +434,6 @@ describe("accreditation desk (H22, H24)", () => {
               hacking_starts_at = now() + interval '2 hours' WHERE id = 1`,
     );
     const result = await mine(desk);
-    // The desk's own role (createUserWithCapabilities) also grants event access.
     expect(result.accreditation).toMatchObject({
       kind: "accreditation",
       phase: "live",
@@ -460,8 +444,7 @@ describe("accreditation desk (H22, H24)", () => {
       scanUrl: "hackos://scan",
     });
 
-    // A synthetic operator counts its people finder's roster only (synthetic
-    // participant fixtures, not other synthetic accounts), without presence.
+    // H54
     const fixture = await createUser();
     await grantAttendeeRole(fixture, "participant");
     await pool.query(`UPDATE users SET badge_id = 'B-F' WHERE id = $1`, [fixture]);
@@ -469,7 +452,6 @@ describe("accreditation desk (H22, H24)", () => {
       [desk, fixture, people[0]],
     ]);
     expect((await mine(desk)).accreditation).toMatchObject({ accredited: 1, inside: null });
-    // Without accredit:scan nothing shows, whatever the role list says.
     expect((await mine(people[2]!)).accreditation).toBeNull();
   });
 });

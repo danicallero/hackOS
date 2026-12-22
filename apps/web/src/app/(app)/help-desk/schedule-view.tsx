@@ -17,14 +17,12 @@ import {
 
 const TICKS = [0, 6, 12, 18, 24];
 
-/** "Sat, 27 Feb" for an event day key. */
 export function useDayLabel() {
   const { language } = useLocale();
   const zone = useEventTimeZone();
   return (day: string) => formatEventDate(dayInstant(day, zone), language, "weekdayDayMonthText");
 }
 
-/** "10:00–13:00", with "+1" when it ends the next day. */
 export function useIntervalLabel() {
   const { language } = useLocale();
   return (interval: Pick<DayInterval, "startsAt" | "endsAt" | "nextDay">) =>
@@ -33,11 +31,7 @@ export function useIntervalLabel() {
     }`;
 }
 
-/**
- * Planned availability (H62) as readable rows per event day, each day with a
- * 24-hour track that previews when the person is around. With `onRemove`
- * every interval gets its own labeled Remove action.
- */
+/** H62 */
 export function ScheduleDays({
   intervals,
   onRemove,
@@ -49,7 +43,6 @@ export function ScheduleDays({
   intervals: AvailabilityInterval[];
   onRemove?: (interval: AvailabilityInterval) => void;
   onEdit?: (interval: AvailabilityInterval) => void;
-  /** Event days (`yyyy-MM-dd`) shown even without ranges, each with an Add action. */
   plannedDays?: string[];
   onAddDay?: (day: string) => void;
   disabled?: boolean;
@@ -72,7 +65,7 @@ export function ScheduleDays({
         <section
           key={day}
           aria-label={dayLabel(day)}
-          className="grid min-w-0 gap-x-6 gap-y-2 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
+          className="grid min-w-0 gap-x-(--page-section-gap) gap-y-2 py-3 sm:grid-cols-[9rem_minmax(0,1fr)]"
         >
           <h4 className="type-subheading tabular-nums">{dayLabel(day)}</h4>
           <div className="min-w-0 space-y-2">
@@ -135,7 +128,6 @@ export function ScheduleDays({
   );
 }
 
-/** A 24-hour track with the day's intervals filled in; decorative beside the rows. */
 function DayTrack({ intervals, labels }: { intervals: DayInterval[]; labels: boolean }) {
   return (
     <div aria-hidden="true" className="space-y-1">
@@ -163,7 +155,6 @@ function DayTrack({ intervals, labels }: { intervals: DayInterval[]; labels: boo
   );
 }
 
-/** A hairline at the current time on a day-wide track; nothing on any other day. */
 export function NowLine({ day, zone }: { day: string; zone: string }) {
   const now = new Date().toISOString();
   if (eventDay(now, zone) !== day) return null;

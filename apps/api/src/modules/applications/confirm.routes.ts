@@ -18,14 +18,8 @@ import {
 } from "./service.js";
 
 /**
- * H15: confirm/decline a spot via three audited routes —
- *   via=email_link : public POST with the token from the acceptance email
- *   via=web        : authenticated owner action on their own response
- *   via=admin_override : staff (APPLICATIONS_DECIDE) acting on behalf
- * Email links are single-use; a replay with the same Idempotency-Key returns
- * the stored result. Declining just
- * moves status → declined; dietary data is left in place so the applicant
- * can be re-accepted later without losing it.
+ * H15: email-link confirms are single-use; a replay with the same Idempotency-Key returns the stored
+ * result. Declining keeps dietary data so the applicant can be re-accepted later.
  */
 export function registerConfirmRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -62,7 +56,7 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── authenticated owner via email link ───────────────────────────────────────────────────
+  // H15
   r.post(
     "/api/applications/confirm",
     {
@@ -91,7 +85,7 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── public decline via email link ──────────────────────────────────────────
+  // H15
   r.post(
     "/api/applications/decline",
     {
@@ -117,7 +111,6 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── authenticated owner (web) ───────────────────────────────────────────────
   r.post(
     "/api/me/responses/:responseId/confirm",
     {
@@ -162,7 +155,6 @@ export function registerConfirmRoutes(app: FastifyInstance): void {
     },
   );
 
-  // ── admin override ──────────────────────────────────────────────────────────
   r.post(
     "/api/responses/:responseId/confirm",
     {

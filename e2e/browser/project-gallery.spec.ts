@@ -2,8 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { expect, shellUser, test } from "./fixtures";
 
-// SSR must receive fixtures through HTTP: browser request interception cannot
-// exercise the server's audience forwarding or rendering-cache boundary (H17/H60).
+// H17/H60: browser interception cannot reach server rendering, so fixtures are served over HTTP.
 test.describe("server-rendered gallery", () => {
   test.skip(
     !process.env.E2E_GALLERY_API_PORT,
@@ -182,11 +181,11 @@ test.describe("server-rendered gallery", () => {
     const closed = await page.request.get("/gallery");
     const closedHtml = await closed.text();
     expect(closedHtml).not.toContain("Neural Beans");
-    // #1013: API server copy never reaches the page; the localized reason does.
+    // #1013
     expect(closedHtml).not.toContain("Gallery closed");
     expect(closedHtml).toContain("No tienes permiso para hacer esto.");
     opened = true;
-    // The filter lists the full catalogue even though the page's project has no challenges.
+    // The filter lists the whole catalogue, not only the page's challenges.
     const listing = await (await page.request.get("/gallery")).text();
     expect(listing).toContain("Mejor hack");
     expect(listing).toContain("Más útil");
@@ -268,7 +267,6 @@ test.describe("server-rendered gallery", () => {
     await expect(page).toHaveURL(/challengeId=2/);
     await expect(page.getByRole("button", { name: /Retos: Más útil/ })).toBeVisible();
     await page.getByRole("searchbox").fill("Neural");
-    await page.getByRole("button", { name: "Buscar", exact: true }).click();
     await expect(page).toHaveURL(/search=Neural/);
     await expect(page.getByRole("heading", { name: "Open Routes", exact: true })).toHaveCount(0);
     await page.screenshot({
@@ -277,7 +275,7 @@ test.describe("server-rendered gallery", () => {
     });
     revealed = true;
     await page.goto("/gallery");
-    await expect(page.getByText("Mejor hack · Puesto 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Mejor hack, Puesto 1", { exact: true })).toBeVisible();
     await page.screenshot({
       path: `${screenshots}/winner-list-${info.project.name}.png`,
       fullPage: true,
@@ -298,7 +296,7 @@ test.describe("server-rendered gallery", () => {
       page.getByText("Coffee roasting with machine learning.", { exact: true }),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Mejor hack", exact: true })).toBeVisible();
-    await expect(page.getByText("Best hack · Puesto 1", { exact: true })).toBeVisible();
+    await expect(page.getByText("Best hack, Puesto 1", { exact: true })).toBeVisible();
     await expect(page.getByText("En el dispositivo", { exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Guía.pdf", exact: true })).toBeVisible();
     await expect(page.getByRole("link", { name: "Resultados.pdf", exact: true })).toBeVisible();

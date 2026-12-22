@@ -57,7 +57,6 @@ export function CreateEnterpriseModal({
   const darkPreview = useObjectUrl(darkLogo);
   const [scheduledPublish, setScheduledPublish] = useState(false);
 
-  // Reset the form each time the modal opens so stale input never lingers.
   useEffect(() => {
     if (open) {
       reset();
@@ -75,8 +74,6 @@ export function CreateEnterpriseModal({
 
   async function onSubmit(values: EnterpriseFormValues) {
     try {
-      // POST /api/enterprises (createEnterpriseBody). Empty strings → null so
-      // optional fields are omitted; availableFrom is coerced to a Date server-side.
       const created = await api.post<Enterprise>("/api/enterprises", {
         name: values.name,
         website: values.website || null,
@@ -117,10 +114,10 @@ export function CreateEnterpriseModal({
         <form
           id="create-enterprise-form"
           onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-5"
+          className="space-y-(--page-section-gap)"
         >
           <EnterpriseProfileFields form={form} />
-          <div className="grid items-start gap-5 border-t pt-5 sm:grid-cols-2">
+          <div className="grid items-start gap-(--page-section-gap) border-t pt-5 sm:grid-cols-2">
             <LogoSlot
               form={form}
               variant="default"
@@ -140,7 +137,7 @@ export function CreateEnterpriseModal({
               onRemove={() => setDarkLogo(null)}
             />
           </div>
-          <div className="space-y-5 border-t pt-5">
+          <div className="space-y-(--page-section-gap) border-t pt-5">
             <EnterpriseKindPriorityFields form={form} />
             <PublicationFormFields
               id="enterprise-publication"

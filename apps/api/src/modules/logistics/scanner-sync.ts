@@ -6,10 +6,8 @@ import type { Language } from "../notifications/translate/index.js";
 import { scannableActivitySql, scannableCategoriesParam } from "./scannable.js";
 
 /**
- * Who may read the scanner roster. The photo route admits the same holders to
- * every photo the roster links, so both read this one list. Staff identify the
- * person in front of them, so the roster photo does not depend on the public
- * profile's photo switch (#934).
+ * The photo route admits the same holders as the roster. Staff identify the person in front of
+ * them, so the public-profile photo switch does not apply (#934).
  */
 export const SCANNER_ROSTER_CAPABILITIES = [
   CAPABILITIES.ACCREDIT_SCAN,
@@ -57,8 +55,7 @@ function snapshotActivity(row: any) {
     category: row.category as string,
     requiresScan: Boolean(row.requires_scan),
     startsAt: isoOrNull(row.starts_at),
-    // H50 extension: mirrors the linked schedule item's translations (H25/H26
-    // scanner stations), same fields as schedule's own snapshot read.
+    // H25/H26
     primaryLanguage: (row.primary_language as Language | null) ?? "es",
     nameI18n: (row.name_i18n as Record<string, string> | null) ?? {},
     descriptionI18n: (row.description_i18n as Record<string, string | null> | null) ?? {},
@@ -66,28 +63,15 @@ function snapshotActivity(row: any) {
 }
 
 /**
- * H22-H26 scanner seed/sync payload. Native scanners keep this deliberately
- * small dataset in SQLite: identity/card data needed at the point of scan,
- * current and historical badge mappings, scannable activities and per-person
- * scan counts. Mutations still go through the existing server
- * endpoints and are replayed with Idempotency-Key headers.
- *
- * The payload is a full snapshot rather than a cursor delta. Badge history has
- * no per-value timestamp, and treating the response as replace-all makes a
- * missed sync harmless: every successful refresh converges to server truth.
+ * H22-H26: a full replace-all snapshot, not a delta: badge history has no per-value timestamp,
+ * and a missed sync then costs nothing.
  */
 export async function scannerSnapshot(actorId?: number) {
   const fixtureOnly = actorId != null && (await isSyntheticOperator(pool, actorId));
-  // Synthetic review staff must only see the three synthetic participant
-  // fixtures. Real event scanners, however, need every active attendee type
-  // (mentors, sponsors, judges and capability holders included); the role
-  // stats read model and the mobile role filter already use that full roster.
+  // Synthetic review staff see only the synthetic fixtures; real scanners need every attendee
+  // type.
   const subjectScope = scannerSubjectScope(fixtureOnly);
-  // The snapshot is replace-all. Retired credentials are represented by
-  // keyed digests centrally and are intentionally not sent back to every
-  // scanner as raw bearer values. A stale queued mutation is rejected by the
-  // server; the local roster still includes per-person historical badge ids
-  // for immediate operator feedback.
+  // Retired credentials are never distributed: the server rejects stale queued mutations.
   const [peopleResult, activitiesResult, statesResult] = await Promise.all([
     pool.query(
       `SELECT u.id, u.email, u.name, u.surname, u.dni,
@@ -193,8 +177,7 @@ export async function scannerSnapshot(actorId?: number) {
       activityId: row.activity_id as number,
       count: row.scan_count as number,
     })),
-    // Kept as empty compatibility fields for older clients. Raw global
-    // retired credentials are never distributed by the central snapshot.
+    // Empty, kept for older clients.
     revokedBadgeIds: [],
     revokedTicketTokens: [],
   };

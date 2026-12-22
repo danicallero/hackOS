@@ -12,16 +12,9 @@ const glassLightSurface = "#ffffff";
 const glassDarkSurface = "#1e1e20";
 
 /**
- * Android renders the same palette iOS does, as an explicit light/dark pair.
- *
- * Material You (`Color.android.dynamic.*`) was tried first and is not a fit:
- * its neutral roles are lavender-tinted with almost no contrast between
- * `surface` and `surfaceContainer` (grouped cards vanished into the page), its
- * `*Container` roles are nothing like this app's tinted banner surfaces, and
- * because each token is a native call resolved when it is *read*, screens that
- * froze a token at module scope could end up mixing a light and a dark palette
- * in one frame. Fixed pairs make Android look like iOS and resolve from one
- * source of truth: the current scheme.
+ * Fixed light/dark pairs rather than Material You (`Color.android.dynamic.*`): its neutral
+ * roles barely contrast (grouped cards vanish into the page), and each token resolves when
+ * read, so a module-scope read could mix both palettes in one frame.
  */
 function schemeHex(light: string, dark: string) {
   return Appearance.getColorScheme() === "dark" ? dark : light;
@@ -30,6 +23,9 @@ function schemeHex(light: string, dark: string) {
 /** H55: navigation requires string colors; these match the semantic page canvas. */
 export const navigationCanvas = { light: "#f2f2f7", dark: "#000000" } as const;
 
+/** A native bar item's title: resolved per scheme because UIKit flips a dynamic label with what scrolls behind it. */
+export const fixedTitle = { light: "#000000", dark: "#ffffff" } as const;
+
 interface ColorSpec {
   ios: () => ColorValue;
   android: () => ColorValue;
@@ -37,16 +33,12 @@ interface ColorSpec {
 }
 
 /**
- * Platform semantic tokens: UIKit on iOS, the matching fixed pair on Android,
- * fixed fallbacks on web. Android entries are thunks so `colors` can resolve
- * them per access against the *current* scheme (memoized per scheme below) —
- * UIKit's dynamic colors re-resolve themselves, Android's cannot, and reading
- * them once at module load froze the palette to whatever scheme the app
- * launched in.
+ * Android entries are resolved per access against the current scheme (memoized per scheme):
+ * unlike UIKit's dynamic colors they cannot re-resolve themselves, and reading them at module
+ * load froze the launch palette.
  *
- * `on…Surface` tokens are the foreground for the matching tinted `…Surface`
- * background (banner, pill, filled button); the base tone is for a tinted
- * mark on the ordinary page background.
+ * `on…Surface` tokens are the foreground for the matching `…Surface` background; the base
+ * tone is for a mark on the plain page.
  */
 const SPECS = {
   label: {
@@ -308,6 +300,10 @@ type Palette = { [K in keyof typeof SPECS]: ColorValue } & {
   passMutedInk: string;
   /** The camera cutout's black that a profile photo is drawn into, and the photo viewer's ground (H55). */
   cutout: string;
+  /** The ground behind a live camera preview, black in both appearances. */
+  cameraGround: string;
+  /** Native drop shadows stay black in both appearances. */
+  shadow: string;
   glassLightSurface: string;
   glassDarkSurface: string;
 };
@@ -344,6 +340,8 @@ function buildPalette(): Palette {
     passInk: "#000000",
     passMutedInk: "#6c6c70",
     cutout: "#000000",
+    cameraGround: "#000000",
+    shadow: "#000000",
     glassLightSurface,
     glassDarkSurface,
   } as Palette;
@@ -364,5 +362,4 @@ function buildPalette(): Palette {
   return palette;
 }
 
-/** Platform semantic colors: UIKit on iOS, Material You on Android, fixed fallbacks on web. */
 export const colors = buildPalette();

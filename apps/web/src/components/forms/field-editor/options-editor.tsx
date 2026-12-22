@@ -1,7 +1,5 @@
 "use client";
 
-// Editable option list for choice questions.
-
 import type { I18nText } from "@hackos/shared/questions";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -76,7 +74,7 @@ export function OptionsEditor({
               </summary>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {LOCALES.filter((locale) => locale !== primaryLocale).map((locale) => (
-                  <div key={locale} className="space-y-1.5">
+                  <div key={locale} className="space-y-(--space-related)">
                     <Label htmlFor={`option-${i}-${locale}`}>{locale.toUpperCase()}</Label>
                     <Input
                       id={`option-${i}-${locale}`}
@@ -85,7 +83,7 @@ export function OptionsEditor({
                     />
                   </div>
                 ))}
-                <div className="space-y-1.5">
+                <div className="space-y-(--space-related)">
                   <Label htmlFor={`option-value-${i}`}>{t("valueLabel")}</Label>
                   <Input
                     id={`option-value-${i}`}

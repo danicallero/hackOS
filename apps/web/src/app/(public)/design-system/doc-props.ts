@@ -9,9 +9,7 @@ import type { Surface } from "@/components/ui/surface";
 import type { Tone } from "@/lib/tones";
 
 /**
- * The variants each documented component accepts, typed against the component's
- * own props: a variant added or removed there fails the type check here until
- * the list (and so the page) is updated.
+ * Adding or removing a variant on a component fails the type check until its list here follows.
  */
 type Listed<All, List extends readonly All[]> = [Exclude<All, List[number]>] extends [never]
   ? true

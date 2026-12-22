@@ -1,19 +1,14 @@
 /**
- * Client-side photo compression (#934, H16): every photo leaves the browser at
- * or under the upload cap, so a large camera photo is shrunk instead of
- * refused. Files already within the cap in a stored format pass through
- * untouched; anything else is decoded and re-encoded (JPEG by default),
- * lowering quality and then dimensions until it fits. Formats the browser
- * decodes but the API does not store (HEIC, AVIF) are converted the same way.
+ * #934, H16: large photos are shrunk instead of refused; formats the API does not
+ * store (HEIC, AVIF) are converted.
  */
 
-/** Upload cap for every photo, matching the API's photo limits. */
+/** Must match the API's photo limits. */
 export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 
-/** Formats the API stores as photos (sniffed server-side). */
+/** Sniffed server side. */
 export const STORED_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-/** Formats a picker offers: the stored ones plus common camera formats converted on device. */
 export const PICKABLE_PHOTO_TYPES = [
   ...STORED_PHOTO_TYPES,
   "image/heic",
@@ -54,7 +49,7 @@ export async function compressPhoto(
       const context = canvas.getContext("2d");
       if (!context) throw new UnsupportedPhotoError(file.type);
       if (output === "image/jpeg") {
-        // JPEG has no alpha: transparent areas become white instead of black.
+        // JPEG has no alpha: transparent areas would turn black.
         context.fillStyle = "#fff";
         context.fillRect(0, 0, width, height);
       }
@@ -91,7 +86,6 @@ const EXTENSIONS: Record<string, string> = {
   "image/webp": "webp",
 };
 
-/** Keep the original name, with the extension of the format actually produced. */
 function asFile(blob: Blob, name: string): File {
   const base = name.replace(/\.[^.]+$/, "") || "photo";
   return new File([blob], `${base}.${EXTENSIONS[blob.type] ?? "jpg"}`, { type: blob.type });

@@ -13,7 +13,6 @@ import {
 } from "@/lib/storage-usage";
 import { isOperator } from "@/lib/tabs";
 
-/** Device-storage controls. Staff metrics live on the separate Statistics page. */
 export default function StorageScreen() {
   const { t } = useLocale();
   const { me, loading, error, refetch } = useMeContext();
@@ -87,17 +86,20 @@ export default function StorageScreen() {
       <Section title={t("storageDataTitle")} footer={t("storageFooter")}>
         <InfoRow
           label={t("storageOfflineData")}
-          value={storageUsage ? formatBytes(storageUsage.offlineDataBytes) : "—"}
+          value={storageUsage ? formatBytes(storageUsage.offlineDataBytes) : ""}
+          loading={!storageUsage}
         />
         <Separator />
         <InfoRow
           label={t("storageDownloadedFiles")}
-          value={storageUsage ? formatBytes(storageUsage.downloadedFilesBytes) : "—"}
+          value={storageUsage ? formatBytes(storageUsage.downloadedFilesBytes) : ""}
+          loading={!storageUsage}
         />
         <Separator />
         <InfoRow
           label={t("storageTotal")}
-          value={storageUsage ? formatBytes(storageUsage.totalBytes) : "—"}
+          value={storageUsage ? formatBytes(storageUsage.totalBytes) : ""}
+          loading={!storageUsage}
         />
         <Separator />
         <ActionButton

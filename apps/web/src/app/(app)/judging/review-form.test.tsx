@@ -182,7 +182,6 @@ it("does not reload local edits when the room read model refreshes (H36)", async
   await act(async () => fireEvent.click(getByRole(document.body, "button", { name: "saveDraft" })));
   expect(queue.saveReview).toHaveBeenCalledWith(501, { scores: { score: 6 }, submit: false });
 });
-/** Presses Submit and accepts the confirmation an incomplete evaluation asks for. */
 async function submitAnyway() {
   await act(async () =>
     fireEvent.click(getByRole(document.body, "button", { name: "submitReview" })),

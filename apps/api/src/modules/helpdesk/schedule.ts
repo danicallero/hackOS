@@ -7,8 +7,7 @@ import { BadRequestError, ConflictError } from "../../lib/errors.js";
 import { suggestedAvailability } from "./helpers.js";
 import type { ScheduleInput } from "./schemas.js";
 
-// H64: the windows in which the help desk accepts NEW requests. No rows means
-// always open. Only creating a request is gated (see `assertHelpdeskOpen`).
+// H64: no windows means always open. Only creating a request is gated.
 
 /** Serializes concurrent replacements of the whole set. */
 const SCHEDULE_LOCK = 640_001;
@@ -30,7 +29,7 @@ function isOpen(rows: Row[], now: Date): boolean {
   return rows.length === 0 || rows.some((r) => r.starts_at <= now && now < r.ends_at);
 }
 
-/** The next instant `open` flips; touching windows count as one continuous opening. */
+/** Touching windows count as one continuous opening. */
 function nextChange(rows: Row[], now: Date): Date | null {
   if (rows.length === 0) return null;
   const current = rows.find((r) => r.starts_at <= now && now < r.ends_at);
@@ -40,7 +39,6 @@ function nextChange(rows: Row[], now: Date): Date | null {
   return end;
 }
 
-/** Whether requests are limited to people with event access (default: yes). */
 export async function eventAccessOnly(db: Queryable = pool): Promise<boolean> {
   const { rows } = await db.query<{ only: boolean }>(
     "SELECT helpdesk_event_access_only AS only FROM event_config WHERE id = 1",
@@ -68,7 +66,6 @@ export async function getSchedule(db: Queryable = pool): Promise<HelpdeskSchedul
   };
 }
 
-/** Throws 409 `helpdesk_closed` when windows exist and now is outside all of them. */
 export async function assertHelpdeskOpen(db: Queryable): Promise<void> {
   const { rows, now } = await readWindows(db);
   if (!isOpen(rows, now)) {
@@ -79,7 +76,7 @@ export async function assertHelpdeskOpen(db: Queryable): Promise<void> {
   }
 }
 
-/** Complete replacement; an empty list clears the schedule (always open). */
+/** An empty list clears the schedule (always open). */
 export async function replaceSchedule(
   actorId: number,
   input: ScheduleInput,

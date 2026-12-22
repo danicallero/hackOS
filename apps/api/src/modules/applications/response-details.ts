@@ -13,12 +13,12 @@ import type { FormSection, TemplateField } from "./schemas.js";
 
 import type { ResponseRow } from "./types.js";
 
-/** H13/H14: a rejection the response went through before returning as a draft. */
+/** H13/H14 */
 interface PreviousRejection {
   reason: string | null;
-  /** The applicant was told (sent rejection or sent reject-and-return). */
+  /** Sent rejection or sent reject-and-return. */
   notified: boolean;
-  /** The applicant was invited to resubmit with it (reject-and-return). */
+  /** Reject-and-return. */
   returned: boolean;
   rejected_by_name: string | null;
   rejected_at: string;
@@ -29,7 +29,7 @@ interface ResponseDetail {
   user: {
     name: string | null;
     email: string;
-    /** Applicant language: the rejection reason should be written in it. */
+    /** The rejection reason should be written in it. */
     language: string | null;
     shirt_size: string | null;
     food_intolerances: number[];
@@ -39,9 +39,7 @@ interface ResponseDetail {
   application: {
     id: number;
     name: string;
-    /** H8: the name of this form's highest-position granted role
-     *  (see granted_role_name doc in admin.routes.ts), or null if the
-     *  form grants no role — replaces the retired static `type` field. */
+    /** H8 */
     granted_role_name: string | null;
     template: TemplateField[];
     sections: FormSection[];
@@ -74,7 +72,6 @@ const ACTIONS_BY_STATUS: Record<string, string[]> = {
   expired: ["re-accept"],
 };
 
-/** Available staff actions for a response based on its current status. */
 export function computeAvailableActions(status: string): string[] {
   return ["staff-notes", ...(ACTIONS_BY_STATUS[status] ?? [])];
 }
@@ -143,10 +140,8 @@ export async function getResponseDetail(
   const avgScore = scoreRows[0]?.avg_score ?? null;
   const reviewCount = scoreRows[0]?.review_count ?? 0;
 
-  // Raw (un-enriched) template + the logistics flags/sections, matching what
-  // GET /api/applications/:id returns — the web builds the shirt-size/dietary
-  // rows itself (grouped under a synthetic Logistics section) so this and the
-  // applications-tab review flow render identically (H11).
+  // Raw (un-enriched) template, as GET /api/applications/:id returns it: the web builds the
+  // shirt-size and dietary rows itself (H11).
   return {
     response,
     user: {
@@ -190,9 +185,8 @@ export async function editResponse(
       [response.application_id],
     );
     if (!applicationRows[0]) throw new NotFoundError("Application not found");
-    // Staff correction renders the current form, not the response's immutable
-    // submission snapshot. Match its field kinds and validation rules exactly;
-    // shirt size and dietary data remain on the user row.
+    // Staff correct against the current form, not the response's submission snapshot; shirt size and
+    // dietary data stay on the user row.
     validateResponses(applicationRows[0].template, responses);
     const storedResponses = stripDietaryResponses(responses);
 

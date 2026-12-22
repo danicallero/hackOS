@@ -7,7 +7,7 @@ Gallery-consent updates emit a payload-free public invalidation so open gallery
 list/detail views recheck the current consent; invitation and private roster
 writes remain private. Gallery views (web and mobile) refetch from these streams plus `domain:projects` and
 `domain:directory` after a random 0–3 s delay, and the API serves the refetches from
-its shared cache (`docs/api-reference.md` § Shared read cache); there is no timer
+its shared cache (`docs/api/realtime.md` § Shared read cache); there is no timer
 polling while a stream is connected, and server-side TTLs cover scheduled phase
 boundaries that emit no event. Wall displays use a 250 ms spread because the live
 queue changes at any moment; per-user queue reads are never cached or delayed.

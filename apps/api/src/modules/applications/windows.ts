@@ -17,7 +17,7 @@ export async function readApplicationWindows(db: Queryable): Promise<Application
   return (await db.query<ApplicationWindow>(`${SELECT_WINDOWS} ORDER BY id`)).rows;
 }
 
-/** Moves a form's opening and closing in the caller's transaction (H11, H53). */
+/** H11, H53 */
 export async function saveApplicationWindow(
   client: Queryable,
   actorId: number | null,

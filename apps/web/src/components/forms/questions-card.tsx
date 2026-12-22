@@ -1,8 +1,6 @@
 "use client";
 
-// Question builder (H11): sections and the fields nested inside them, with
-// drag-and-drop reordering (dnd-kit) mirroring the up/down buttons — drag is
-// the fast path, the buttons are the keyboard-reliable fallback.
+// H11. Drag is the fast path; the up/down buttons are the keyboard-reliable fallback.
 
 import {
   type CollisionDetection,
@@ -31,7 +29,7 @@ import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { FieldEditor } from "@/components/forms/field-editor/field-editor";
 import { AddFieldMenu } from "@/components/forms/field-editor/field-kinds";
 import { SectionEditor } from "@/components/forms/field-editor/section-editor";
-import { FieldPreviewRow, FormPreviewModal } from "@/components/forms/form-preview";
+import { FieldPreviewRow, FormPreviewSheet } from "@/components/forms/form-preview";
 import {
   DragHandle,
   DroppableBlock,
@@ -39,6 +37,7 @@ import {
   SortableField,
   SortableSection,
 } from "@/components/forms/questions-dnd";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Surface } from "@/components/ui/surface";
@@ -62,9 +61,10 @@ import type { SaveState } from "@/lib/save-state";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
-/** A field/section with a stable client-only identity for drag reordering —
- *  `key` can transiently collide while editing (auto-generated from the
- *  label), so it isn't safe as a dnd-kit sortable id. Never sent to the API. */
+/**
+ * `key` is generated from the label and can collide while editing, so it cannot be the sortable
+ * id. Never sent to the API.
+ */
 interface EditableField extends TemplateField {
   _id: string;
 }
@@ -72,8 +72,7 @@ interface EditableSection extends FormSection {
   _id: string;
 }
 
-/** Copy for each `RESERVED_FIELD_KEYS` entry (H11/H12) — new reserved keys
- *  need an entry here, alongside the i18n message it points to. */
+/** H11/H12: new reserved keys need an entry here. */
 const RESERVED_KEY_DESC: Record<string, MessageKey> = {
   dni: "reservedKeyDni",
 };
@@ -108,8 +107,7 @@ function newSection(index: number): EditableSection {
   };
 }
 
-/** One visual block: a section and its member fields, or the "no section"
- *  bucket (`section: null`). Ungrouped always renders first. */
+/** `section: null` is the ungrouped bucket, rendered first. */
 interface Block {
   id: string;
   section: EditableSection | null;
@@ -173,7 +171,7 @@ export function QuestionsCard({
 }: {
   form: Pick<ApplicationForm, "id" | "name" | "template" | "sections"> &
     Partial<Pick<ApplicationForm, "ask_shirt_size" | "ask_food_intolerances">>;
-  /** H16: projects persist the same form schema through their own endpoint. */
+  /** H16 */
   saveDefinition?: (definition: {
     template: TemplateField[];
     sections: FormSection[];
@@ -188,12 +186,8 @@ export function QuestionsCard({
   const [fields, setFields] = useState<EditableField[]>(() => withIds(form.template));
   const originalFieldsRef = useRef(new Map<string, { key: string; kind: string }>());
   const [sections, setSections] = useState<EditableSection[]>(() => withIds(form.sections));
-  // Only the question you're editing expands into the full editor; every
-  // other question just shows its live preview.
   const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
-  // Set only while a question/section is being dragged, so the "drop here"
-  // empty placeholder only shows up during a drag instead of sitting there
-  // always, and the DragOverlay clone knows which item to render.
+  // Set only while dragging: drives the drop placeholders and the DragOverlay clone.
   const [dragActive, setDragActive] = useState<{ id: string; type: "field" | "section" } | null>(
     null,
   );
@@ -213,12 +207,10 @@ export function QuestionsCard({
   );
   const [preview, setPreview] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [missingReservedKeys, setMissingReservedKeys] = useState<string[] | null>(null);
   const { intolerances } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
   const dndSensors = useSortableSensors();
 
-  // Re-seed if the form reloads (e.g. after a metadata save).
   useEffect(() => {
     if (saveState !== "saved") return;
     const seededFields = withIds(form.template);
@@ -233,12 +225,8 @@ export function QuestionsCard({
     onDirtyChange?.(saveState !== "saved" || libraryDirty);
   }, [saveState, onDirtyChange, libraryDirty]);
 
-  // What the applicant actually sees: custom questions plus whatever
-  // shirt-size/dietary fields Form settings' logistics toggles add at submit
-  // (mirrors the server's enrichTemplate — H12). Previewing only `fields`
-  // would silently hide the very fields those toggles turn on. Those synthetic
-  // fields are tagged with the reserved Logistics section, so they group under
-  // their own header instead of dangling as ungrouped fields.
+  // Mirrors the server's enrichTemplate (H12): previewing only `fields` would hide the shirt-size
+  // and dietary fields the logistics toggles add at submit.
   const hasLogisticsFields = Boolean(form.ask_shirt_size || form.ask_food_intolerances);
   const previewFields = [
     ...fields,
@@ -250,6 +238,13 @@ export function QuestionsCard({
     ),
   ];
   const previewSections = withLogisticsSection(sections, hasLogisticsFields);
+
+  // H11/H12: a form without the reserved profile keys still saves; it only stops syncing them.
+  const presentKeys = new Set(fields.map((f) => f.key.trim().toLowerCase()));
+  const missingReservedKeys =
+    saveDefinition || fields.length === 0
+      ? []
+      : RESERVED_FIELD_KEYS.map((r) => r.key).filter((k) => !presentKeys.has(k));
 
   const blocks = buildBlocks(fields, sections);
   const ungroupedBlock = blocks[0];
@@ -368,8 +363,6 @@ export function QuestionsCard({
     setSaveState("unsaved");
     const removedKey = sections.find((s) => s._id === id)?.key;
     setSections((prev) => prev.filter((s) => s._id !== id));
-    // Unassign fields that pointed at the removed section instead of leaving
-    // a dangling section_key.
     setFields((prev) =>
       prev.map((f) => ({
         ...f,
@@ -388,7 +381,6 @@ export function QuestionsCard({
     const field = fields.find((f) => f._id === id);
     updateUnsaved(id, {
       kind,
-      // Options only exist for select/multiselect; seed one when switching in.
       options: OPTION_KINDS.includes(kind)
         ? field?.options?.length
           ? field.options
@@ -452,8 +444,7 @@ export function QuestionsCard({
     setSections((prev) => {
       const oldIndex = prev.findIndex((s) => s._id === activeId);
       if (oldIndex === -1) return prev;
-      // Dropped past the last section — nothing below it to register as
-      // `over`, so this dedicated trailing zone stands in for "move to end".
+      // Past the last section there is nothing to register as `over`; this zone means "move to end".
       if (overId === "sections-end") return arrayMove(prev, oldIndex, prev.length - 1);
       const newIndex = prev.findIndex((s) => s._id === overId);
       if (newIndex === -1) return prev;
@@ -522,26 +513,13 @@ export function QuestionsCard({
       toast.error(err, t("saveQuestions"));
       return;
     }
-    // Nudge (not block) toward wiring up the reserved profile-autofill keys
-    // (H11/H12) — a form missing them still works, it just won't sync DNI etc.
-    // with the applicant's profile, so this is skippable.
-    const presentKeys = new Set(fields.map((f) => f.key.trim().toLowerCase()));
-    const missing = RESERVED_FIELD_KEYS.map((r) => r.key).filter((k) => !presentKeys.has(k));
-    if (!saveDefinition && missing.length > 0) {
-      setMissingReservedKeys(missing);
-      return;
-    }
     void doSave();
   }
 
   async function doSave() {
-    setMissingReservedKeys(null);
     setSaving(true);
     setSaveState("saving");
     try {
-      // PATCH /api/applications/:id { template, sections } (APPLICATIONS_MANAGE).
-      // The server re-validates with templateSchema/sectionsSchema (unique
-      // keys, option kinds, every field.section_key resolves to a section).
       const definition = {
         template: fields.map(serializeApplicationField),
         library_deletions: libraryDeletions,
@@ -636,7 +614,7 @@ export function QuestionsCard({
             projectMode={Boolean(saveDefinition)}
             onSelect={(kind) => requestLibraryAction(() => add(kind))}
           />
-          <FormPreviewModal
+          <FormPreviewSheet
             open={preview}
             onOpenChange={setPreview}
             name={form.name}
@@ -703,17 +681,6 @@ export function QuestionsCard({
             </CollapsibleContent>
           </Collapsible>
         )}
-        <AlertModal
-          open={missingReservedKeys !== null}
-          onOpenChange={(open) => !open && setMissingReservedKeys(null)}
-          title={t("missingReservedKeyTitle")}
-          description={t("missingReservedKeyDesc", {
-            keys: missingReservedKeys?.join(", ") ?? "",
-          })}
-          cancelLabel={t("back")}
-          confirmLabel={t("saveAnyway")}
-          onConfirm={() => void doSave()}
-        />
         {fields.length === 0 && sections.length === 0 ? (
           <EmptyState
             art="list"
@@ -735,7 +702,7 @@ export function QuestionsCard({
             onDragCancel={() => setDragActive(null)}
           >
             {
-              // biome-ignore lint/a11y/noStaticElementInteractions: click-outside-to-collapse convenience only, every field stays reachable via its own controls
+              // biome-ignore lint/a11y/noStaticElementInteractions: pointer shortcut to collapse; every field stays reachable through its own controls
               // biome-ignore lint/a11y/useKeyWithClickEvents: same as above
               <div
                 className="@container space-y-4"
@@ -773,7 +740,8 @@ export function QuestionsCard({
                               aria-label={section.title[language] || section.key}
                               className={cn(
                                 "space-y-4",
-                                sectionIdx > 0 && "border-t border-border/60 pt-6",
+                                sectionIdx > 0 &&
+                                  "border-t border-border/60 pt-(--page-section-gap)",
                               )}
                             >
                               <SectionEditor
@@ -877,6 +845,14 @@ export function QuestionsCard({
           </DndContext>
         )}
       </div>
+      {missingReservedKeys.length > 0 && (
+        <Alert variant="warning" role="status" className="mt-(--space-within-section)">
+          <AlertTitle>{t("missingReservedKeyTitle")}</AlertTitle>
+          <AlertDescription>
+            {t("missingReservedKeyDesc", { keys: missingReservedKeys.join(", ") })}
+          </AlertDescription>
+        </Alert>
+      )}
       <ActionGroup className="form-action-footer justify-end">
         <SaveStatus state={saving ? "saving" : saveState} showIcon={!saving} className="mr-auto" />
         {libraryDirty && (

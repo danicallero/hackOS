@@ -34,15 +34,11 @@ export function AlertModal({
   onOpenChange?: (open: boolean) => void;
   onConfirm: () => void;
   children?: React.ReactNode;
-  /** Optional trigger for a self-managed confirmation dialog. */
   trigger?: React.ReactNode;
-  /** Close immediately after confirmation; async callers normally stay open while pending. */
   autoClose?: boolean;
   /**
-   * Put the destructive action where Cancel normally sits, and vice versa,
-   * for a rarer/higher-stakes confirmation (e.g. self-service account
-   * deletion) where the usual "confirm is on the right" muscle memory is a
-   * risk rather than a convenience.
+   * Swaps the destructive action and Cancel for higher-stakes confirmations, where "confirm is on
+   * the right" muscle memory is a risk.
    */
   reverseActions?: boolean;
 }) {
@@ -104,7 +100,7 @@ export function AlertModal({
               </AlertDialog.Description>
             </div>
             {children}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
               {reverseActions && confirmButton}
               <AlertDialog.Cancel asChild>
                 <Button variant="outline" disabled={pending}>

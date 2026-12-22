@@ -14,7 +14,7 @@ import {
   sanitizeTableConfig,
 } from "./schedule-table-config";
 
-// H48/H59 + #966: roster CSV export and the Live Activity column.
+// H48, H59, #966
 
 const t = ((key: string) => key) as Translate;
 const ctx = {

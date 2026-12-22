@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
-import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -20,6 +20,7 @@ import { SCAN_LOG_ROUTES } from "@/lib/scan-log-navigation";
 import { listScannerActivities, listScannerPeople } from "@/lib/scanner-db";
 import { scannerQueueHealth, scannerTransactionState } from "@/lib/scanner-state";
 import type { PendingScan, ScannerActivity, ScannerPerson } from "@/lib/scanner-types";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
@@ -63,16 +64,10 @@ function ClockSkewBanner() {
   );
 }
 
-/**
- * O(1) alternative to scanning `people` per lookup — built once per roster
- * snapshot (see `buildPeopleIndex`) so a screen rendering many scans (e.g.
- * sync-queue-screen.tsx's full offline queue) doesn't rescan the whole
- * roster for every row.
- */
+/** Built once per roster snapshot so rows don't each rescan the roster. */
 export interface PeopleLookup {
   byTicketToken(token: string): ScannerPerson | undefined;
   byUserId(userId: number): ScannerPerson | undefined;
-  /** Matches either a person's current `badgeId` or one of their `revokedBadgeIds`. */
   byBadgeId(badgeId: string): ScannerPerson | undefined;
 }
 
@@ -170,25 +165,25 @@ export function detailLabel(
   switch (p.kind) {
     case "accreditation":
     case "accreditation_user":
-      return `${p.badgeId} · ${p.method}`;
+      return `${p.badgeId}, ${p.method}`;
     case "badge_rotation":
       return `${p.currentBadgeId} → ${p.newBadgeId}`;
     case "badge_removal":
       return p.reason;
     case "presence":
-      return `${p.badgeId} · ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
+      return `${p.badgeId}, ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
     case "activity": {
       const activity = findActivityById(activities, p.activityId);
-      return `${p.badgeId} · ${activity?.name ?? `#${p.activityId}`}`;
+      return `${p.badgeId}, ${activity?.name ?? `#${p.activityId}`}`;
     }
     case "presence_signal":
-      return `#${p.userId} · ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
+      return `#${p.userId}, ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
     case "presence_signal_activity":
-      return `#${p.userId} · ${findActivityById(activities, p.activityId)?.name ?? `#${p.activityId}`}`;
+      return `#${p.userId}, ${findActivityById(activities, p.activityId)?.name ?? `#${p.activityId}`}`;
     case "presence_signal_edit_door":
-      return `${t("edit")} · #${p.logId}`;
+      return `${t("edit")}, #${p.logId}`;
     case "presence_signal_edit_activity":
-      return `${t("edit")} · #${p.logId}`;
+      return `${t("edit")}, #${p.logId}`;
     case "presence_signal_delete": {
       const context =
         p.source === "door"
@@ -208,7 +203,7 @@ export function detailLabel(
         p.badgeId ? `${t("scannerFieldBadge")}: ${p.badgeId}` : null,
       ]
         .filter(Boolean)
-        .join(" · ");
+        .join(", ");
     }
   }
 }
@@ -238,10 +233,8 @@ export function scannerOperationLabel(
 }
 
 /**
- * Everything an operator needs to manually replicate a permanently rejected
- * scan in the web admin panel before discarding it from the device queue —
- * the queue's local `scannerPeople`/`activities` cache can resolve a badge
- * ID or user ID to the person's name/email even if the admin lookup can't.
+ * What staff need to replicate a rejected scan by hand before discarding it; the local cache
+ * resolves IDs the admin lookup can't.
  */
 function manualLogDetails(
   scan: PendingScan,
@@ -460,12 +453,7 @@ export function ManualLogDetails({
   );
 }
 
-/**
- * The action panel revealed by swiping a failed scan's row left, matching
- * the OS notification center's swipe-to-clear gesture: swiping only reveals
- * the button, and the scan is discarded on the deliberate follow-up tap —
- * never by the swipe distance alone, so a stray swipe can't delete data.
- */
+/** Discards only on the follow-up tap, so a stray swipe can't delete data. */
 function DeleteRevealAction({
   progress,
   onDelete,
@@ -506,7 +494,6 @@ function DeleteRevealAction({
   );
 }
 
-/** Wraps a failed scan's row in the swipe-to-reveal-delete gesture; other statuses render inert. */
 function SwipeableQueueRow({
   deletable,
   onDelete,
@@ -519,16 +506,11 @@ function SwipeableQueueRow({
   if (!deletable) return <>{children}</>;
   return (
     <Swipeable
+      {...swipeGestureProps()}
       renderRightActions={(progress) => (
         <DeleteRevealAction progress={progress} onDelete={onDelete} />
       )}
       rightThreshold={40}
-      // Default RNGH activation threshold is 10px — on Android that's easy
-      // to trip from the horizontal drift of a vertical scroll through this
-      // modal's plain ScrollView (no scroll/pan simultaneity wiring here),
-      // which partially opens the row and leaves its red delete background
-      // showing behind the content. iOS doesn't need the wider threshold.
-      dragOffsetFromRight={Platform.OS === "android" ? -32 : undefined}
     >
       {children}
     </Swipeable>
@@ -540,7 +522,7 @@ export function ScannerTransactionStatus({
   bare = false,
 }: {
   scan?: PendingScan | null;
-  /** Renders as a plain icon+text row with no card chrome, for use inside a row that's already card-framed (e.g. the device queue list). */
+  /** For use inside an already card-framed row. */
   bare?: boolean;
 }) {
   const { t } = useLocale();
@@ -639,10 +621,8 @@ export function ScannerQueueStatus({
   fillWidth?: boolean;
   nativeToolbar?: boolean;
   toolbarAccessory?: ReactElement;
-  /** The queue sheet's state, owned by the caller (a pane header item opens it). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Render only the sheet: the caller draws the trigger as a native bar item. */
   triggerless?: boolean;
 }) {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
@@ -897,9 +877,9 @@ export function ScannerQueueStatus({
                             </Text>
                           </View>
                           <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                            {scannerOperationLabel(scan, t)} · {detailLabel(scan, activities, t)}
+                            {scannerOperationLabel(scan, t)}, {detailLabel(scan, activities, t)}
                             {scan.attempts > 1
-                              ? ` · ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
+                              ? `, ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
                               : ""}
                           </Text>
                           {deletable ? (
@@ -918,12 +898,7 @@ export function ScannerQueueStatus({
                                 people={people}
                                 activities={activities}
                               />
-                              {/* Discarding this entry is only reachable by swiping the row
-                                  (above) — a second, always-visible delete button here was
-                                  redundant with it. This stays the always-visible action for
-                                  a single entry instead: a retry that doesn't wait for
-                                  "Retry rejected scans" to sweep every failed scan in the
-                                  queue. */}
+                              {/* Retries this entry without sweeping every failed scan; discard is the row swipe. */}
                               <PressableFeedback
                                 feedback="scale"
                                 accessibilityRole="button"

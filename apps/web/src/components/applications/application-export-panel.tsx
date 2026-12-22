@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { api, apiDownload, parseExportFailures } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -18,7 +19,7 @@ import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n"
 import { normalizeSearchText } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
 
-/** Statuses by where an application is in the funnel; the group order is the funnel order. */
+/** Group order is funnel order. */
 const STATUS_GROUPS = [
   { key: "progress", label: "applicationExportStatusGroupProgress", statuses: ["draft", "review"] },
   {
@@ -42,7 +43,7 @@ const EXPORT_STATUSES = STATUS_GROUPS.flatMap((group) => group.statuses);
 
 type ExportStatus = (typeof STATUS_GROUPS)[number]["statuses"][number];
 
-/** Mirrors the API's personal-data columns; the API refuses them in a personal-data-free export. */
+/** Mirrors the API's personal-data columns, which it refuses in a personal-data-free export. */
 const PERSONAL_FIELD_IDS = new Set(
   [
     "profile::name",
@@ -150,15 +151,15 @@ export function ApplicationExportPanel({
   onExportingChange,
   responseIds,
 }: {
-  /** The trigger, or a function of the export state so it can show the spinner while a download is being built. */
+  /** A function receives the export state, to show a spinner. */
   trigger?: ReactNode | ((state: { exporting: boolean }) => ReactNode);
   applicationId?: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onCloseAutoFocus?: React.ComponentProps<typeof SidePanelEditor>["onCloseAutoFocus"];
-  /** Reports while an export is being built, also after the panel was closed. */
+  /** Also fires after the panel is closed. */
   onExportingChange?: (exporting: boolean) => void;
-  /** The responses the person is looking at (selection or filtered list); offered as the default scope. */
+  /** Offered as the default scope. */
   responseIds?: number[];
 }) {
   const { language, t } = useLocale();
@@ -194,7 +195,6 @@ export function ApplicationExportPanel({
       });
       setCatalog(next);
       const all = allFieldIds(next);
-      // Reopen on the last choice; fields that no longer exist are dropped.
       let remembered: { fields?: string[]; noPii?: boolean; documents?: DocumentScope } | null =
         null;
       try {
@@ -367,7 +367,7 @@ export function ApplicationExportPanel({
           JSON.stringify({ fields: selectedFields, noPii: withoutPersonalData, documents }),
         );
       } catch {
-        // Remembering the choice is a convenience; storage may be unavailable.
+        // Storage may be unavailable; only the remembered choice is lost.
       }
       const report = parseExportFailures<MissingFileReport>(headers);
       setMissingFiles(report);
@@ -420,7 +420,11 @@ export function ApplicationExportPanel({
         </>
       }
     >
-      <form id="application-export-form" onSubmit={handleExport} className="space-y-6">
+      <form
+        id="application-export-form"
+        onSubmit={handleExport}
+        className="space-y-(--page-section-gap)"
+      >
         {catalogLoading && <p className="text-muted-foreground text-sm">{t("loading")}</p>}
 
         {catalogError && (
@@ -446,7 +450,7 @@ export function ApplicationExportPanel({
                 <ul className="list-disc ps-5">
                   {missingFiles.items.slice(0, 5).map((item) => (
                     <li key={`${item.responseId}-${item.fieldKey}`}>
-                      {item.email} · {item.fieldKey}
+                      {item.email}, {item.fieldKey}
                     </li>
                   ))}
                 </ul>
@@ -606,7 +610,7 @@ export function ApplicationExportPanel({
                   </Button>
                 </div>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-(--space-related)">
                 <Label htmlFor="application-export-field-search">
                   {t("applicationExportFieldSearch")}
                 </Label>
@@ -738,40 +742,31 @@ export function ApplicationExportPanel({
               </div>
             </fieldset>
 
-            <fieldset className="space-y-3">
-              <legend className="type-meta font-medium text-foreground">
-                {t("applicationExportFiles")}
-              </legend>
-              <div className="space-y-2">
-                {(
-                  [
-                    ["none", "applicationExportFilesNone", "applicationExportFilesNoneDesc"],
-                    ["all", "applicationExportFilesAll", "applicationExportFilesAllDesc"],
-                    ["shared", "applicationExportFilesShared", "applicationExportFilesSharedDesc"],
-                  ] as const
-                ).map(([value, labelKey, descriptionKey]) => (
-                  <label
-                    key={value}
-                    className="flex items-start gap-3 rounded-control border border-border px-3 py-2.5 hover:bg-muted/50"
-                  >
-                    <input
-                      type="radio"
-                      name="application-export-documents"
-                      value={value}
-                      checked={documents === value}
-                      onChange={() => setDocuments(value)}
-                      className="mt-1 size-4 shrink-0 accent-primary focus-visible:ring-2 focus-visible:ring-ring"
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-medium">{t(labelKey)}</span>
-                      <span className="text-muted-foreground block text-sm text-pretty">
-                        {t(descriptionKey)}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <RadioGroup
+              label={t("applicationExportFiles")}
+              showLabel
+              labelClassName="type-meta text-foreground"
+              name="application-export-documents"
+              variant="card"
+              value={documents}
+              onValueChange={setDocuments}
+            >
+              <RadioOption
+                value="none"
+                label={t("applicationExportFilesNone")}
+                description={t("applicationExportFilesNoneDesc")}
+              />
+              <RadioOption
+                value="all"
+                label={t("applicationExportFilesAll")}
+                description={t("applicationExportFilesAllDesc")}
+              />
+              <RadioOption
+                value="shared"
+                label={t("applicationExportFilesShared")}
+                description={t("applicationExportFilesSharedDesc")}
+              />
+            </RadioGroup>
 
             {catalog.applications.length === 0 && (
               <p className="text-muted-foreground text-sm">

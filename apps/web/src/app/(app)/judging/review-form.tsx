@@ -1,17 +1,15 @@
 "use client";
 
-// Collaborative evaluation form (H36): field-level last-write-wins saves,
-// conflict reconciliation, judge presence and offline handling. The rules it
-// shares with the reviews-overview detail live in lib/attempt-review.ts.
+// H36
 
 import { EVENTS } from "@hackos/shared/events";
 import type { Question } from "@hackos/shared/questions";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -41,19 +39,18 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { EMPTY_PANEL, entryLabel } from "./helpers";
 import { JUDGING_ANCHORS, judgingAnchor } from "./judging-anchors";
-import { JudgingEmptyState } from "./judging-empty-state";
 import { type JudgingApi, useJudgingSource } from "./judging-source";
 
-/** Quiet period after the last edit before a draft is saved (H36). */
+/** H36 */
 const AUTOSAVE_DEBOUNCE_MS = 800;
-/** Refresh cadence of the focused field lease; the server expires an abandoned one in 30 s. */
+/** The server expires an abandoned lease in 30 s. */
 const LEASE_REFRESH_MS = 10_000;
 
 function isTextQuestion(question: Question): boolean {
   return question.kind === "short_text" || question.kind === "long_text";
 }
 
-/** Fields whose save needs a lease: notes and free-text criteria (H36, #850). */
+/** H36, #850 */
 function leasedFields(pending: Map<string, unknown>, panel: Question[]): string[] {
   return [...pending.keys()].filter(
     (field) =>
@@ -63,9 +60,8 @@ function leasedFields(pending: Map<string, unknown>, panel: Question[]): string[
 }
 
 /**
- * Saves edits still pending when the form leaves an entry (#1014), so moving
- * to another team never drops them. One attempt only: a field leased by
- * another judge rejects it, and the caller reports that instead of retrying.
+ * #1014. One attempt only: a field leased by another judge rejects it, and the
+ * caller reports that.
  */
 async function flushPendingEdits(
   api: JudgingApi,
@@ -102,22 +98,15 @@ export function ReviewForm({
   entry: QueueEntry;
   challenge: Challenge | null;
   /**
-   * The room's own judging form (H46). A room serving a shared queue scores
-   * every team with one merged form, whichever of the group's challenges they
-   * applied to, so it wins over the challenge's own panel; for a
-   * one-challenge queue the two are the same list.
+   * H46: a shared queue's room scores every team with one merged form, which wins
+   * over the challenge's own panel.
    */
   panel?: Question[] | null;
   roomId: number | null;
   canJudge: boolean;
-  /** Shows a close button; omit when the form is always on the page. */
   onClose?: () => void;
-  /** Rendered alone in its own window, without the project beside it. */
   standalone?: boolean;
-  /**
-   * Reports edits that cannot be saved right now (failed save, conflict or
-   * offline), so the page can confirm before switching entries (#1014).
-   */
+  /** #1014 */
   onUnsavedEditsAtRisk?: (atRisk: boolean) => void;
 }) {
   const { t, language } = useLocale();
@@ -140,8 +129,7 @@ export function ReviewForm({
   const pendingFieldsRef = useRef(new Map<string, unknown>());
   const savingRef = useRef(false);
   const reviewStampRef = useRef<string | null>(null);
-  // The entry this instance currently shows; async results requested for any
-  // other entry are dropped (#1014).
+  // Async results for any other entry are dropped (#1014).
   const currentEntryRef = useRef<number | undefined>(undefined);
   const panelRef = useRef(panel);
   panelRef.current = panel;
@@ -238,8 +226,7 @@ export function ReviewForm({
     return () => {
       cancelled = true;
       currentEntryRef.current = undefined;
-      // #1014: leaving the entry (switch or unmount) saves what the autosave
-      // debounce or a failed save still holds instead of discarding it.
+      // #1014
       const pending = new Map(pendingFieldsRef.current);
       pendingFieldsRef.current.clear();
       dirtyRef.current = false;
@@ -303,8 +290,8 @@ export function ReviewForm({
     [api, entryId, refreshLeases],
   );
 
-  // Refresh only the focused lease. PostgreSQL owns expiry, so this stops on
-  // an abandoned tab and another judge can acquire the field within 30s.
+  // Only the focused lease: PostgreSQL expires it, so another judge can take an
+  // abandoned field.
   useEffect(() => {
     if (!entryId || !focusedField || !ownedFields.has(focusedField)) return;
     const timer = window.setInterval(() => void acquireField(focusedField), LEASE_REFRESH_MS);
@@ -324,9 +311,8 @@ export function ReviewForm({
       setSaving(true);
       setSaveError(null);
       try {
-        // H36: send only local edits so untouched fields never require a
-        // lease or overwrite another judge's answers. Reclaim expired leases
-        // before retrying; an active owner still blocks the write.
+        // H36: only local edits are sent, so untouched fields never need a lease or overwrite
+        // another judge. Expired leases are reclaimed; an active owner still blocks.
         const pending = new Map(pendingFieldsRef.current);
         const scorePatch: Answers = {};
         if (submit) {
@@ -391,8 +377,7 @@ export function ReviewForm({
     return () => window.clearTimeout(timer);
   }, [canJudge, conflict, dirty, online, save, saveError, saving, notes]);
 
-  // #1014: a failed save stays visible (and pauses autosave) until a save
-  // succeeds, rather than clearing on the next keystroke and retrying silently.
+  // #1014: a failed save stays visible and pauses autosave until one succeeds.
   const atRisk = dirty && (saveError != null || conflict || !online);
   useEffect(() => {
     if (!onUnsavedEditsAtRisk) return;
@@ -419,8 +404,6 @@ export function ReviewForm({
   };
   const textFieldReadOnly = (field: string) => canJudge && !ownedFields.has(field);
 
-  // Same shape as the application review: the project in a centered window and
-  // the evaluation docked beside it on wide screens, below it on narrow ones.
   const renderPanel = (floating: boolean, fill = false, column = false) => (
     <aside
       {...judgingAnchor(JUDGING_ANCHORS.review, entryId)}
@@ -455,9 +438,9 @@ export function ReviewForm({
         >
           {fill ? entryLabel(entry, t) : t("scoring")}
         </h2>
-        {/* H36: who else is scoring this card right now. */}
+        {/* H36 */}
         {sessions.length > 0 && (
-          <ul aria-label={t("activeJudges")} className="flex -space-x-1.5">
+          <ul aria-label={t("activeJudges")} className="flex -space-x-(--space-related)">
             {sessions.map((session) => {
               const name = `${session.name ?? t("judgeFallback")} ${session.surname ?? ""}`.trim();
               return (
@@ -496,13 +479,9 @@ export function ReviewForm({
             <SkeletonForm fields={3} />
           </SkeletonRegion>
         ) : panel.length === 0 ? (
-          <JudgingEmptyState
-            className="flex-1"
-            icon={ListChecksIcon}
-            title={t("noJudgingCriteria")}
-          />
+          <EmptyState inline className="flex-1" title={t("noJudgingCriteria")} />
         ) : (
-          <div className="space-y-5">
+          <div className="space-y-(--page-section-gap)">
             <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
               {panel.map((question) => (
                 <QuestionField
@@ -569,7 +548,7 @@ export function ReviewForm({
                       <span className="text-foreground font-medium">
                         {`${version.name ?? t("judgeFallback")} ${version.surname ?? ""}`.trim()}
                       </span>{" "}
-                      · {formatEventDate(version.created_at, language, "dateTime")} ·{" "}
+                      , {formatEventDate(version.created_at, language, "dateTime")},{" "}
                       {version.changed_fields.map(fieldLabel).join(", ")}
                     </li>
                   ))}
@@ -629,11 +608,11 @@ export function ReviewForm({
             </p>
           )}
         </div>
-        {/* H36: the save state and what is left sit by the buttons they concern. */}
+        {/* H36 */}
         <span
           role="status"
           aria-live="polite"
-          className="text-muted-foreground mr-auto inline-flex items-center gap-1.5 text-sm"
+          className="text-muted-foreground mr-auto inline-flex items-center gap-(--space-related) text-sm"
         >
           {syncState === "offline" && <WifiSlashIcon aria-hidden="true" className="size-4" />}
           {(syncState !== "saved" || saveMade) && syncLabel}

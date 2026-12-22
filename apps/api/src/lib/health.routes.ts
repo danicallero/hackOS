@@ -7,7 +7,6 @@ import { refreshOperationalMetrics } from "./operational-metrics.js";
 import { isDraining } from "./shutdown.js";
 import { valkey } from "./valkey.js";
 
-/** Infrastructure probes: liveness, maintenance status, readiness and the Prometheus scrape. */
 export function registerHealthRoutes(app: FastifyInstance): void {
   app.get(
     "/healthz",

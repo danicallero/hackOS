@@ -1,4 +1,5 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import Stack from "expo-router/stack";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -45,7 +46,7 @@ import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { searchBarTextHandlers } from "@/lib/use-header-search";
 import { isSyncConflict, useScannerSync } from "@/lib/use-scanner";
 import { useTrueTopScroll } from "@/lib/use-true-top-scroll";
-import { colors } from "@/theme/colors";
+import { colors, fixedTitle } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { screenGutter } from "@/theme/layout";
 import { PANE_TITLE_TOP, useActivityPaneLayout } from "@/theme/layout-activity-pane";
@@ -53,14 +54,9 @@ import { useParticipantLayout } from "@/theme/layout-participant";
 import { SCREEN_TITLE, TWO_PANE_BAND } from "@/theme/screen-title";
 import { radius, type } from "@/theme/tokens";
 
-/** How often the "Now"/"Next" marker re-evaluates which row it belongs to. */
 const MARKER_TICK_MS = 60_000;
 
-/**
- * Activities directory. A window with room for two panes (`useActivityPaneLayout`) keeps the list
- * on the left and the selected activity's scanner on the right; narrower windows push the scanner
- * route. `deepLink` selects an activity named by a route, `nonce` making a repeat select again.
- */
+/** `nonce` makes a repeated deep link to the same activity select it again. */
 export function ActivitiesScreen({
   deepLink,
 }: {
@@ -153,19 +149,13 @@ export function ActivitiesScreen({
     if (sync.lastSync) void load();
   }, [load, sync.lastSync]);
 
-  // Keeps the marker on the right row as the event moves on, without
-  // reloading anything.
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), MARKER_TICK_MS);
     return () => clearInterval(id);
   }, []);
 
-  // Deliberately not folding `sync.error` into this screen's own load error:
-  // that reflects the background scan-queue sync (retried every 15s / on
-  // app resume), whose transient failures shouldn't flash an error over an
-  // already-loaded list. It gets its own banner below, and only appears
-  // once auto-retry has actually given up (a single blip self-heals quietly
-  // on the next tick) — see useScannerSync's autoRetryPaused.
+  // `sync.error` is the background queue sync, retried every 15s: it gets its own banner, only once
+  // auto-retry gives up, instead of flashing over a loaded list.
   const loadError = sync.serverSnapshot ? null : error;
   const syncError = sync.autoRetryPaused ? sync.error : null;
   // Offline from the start: the local backup is all there is, and it must say so
@@ -229,35 +219,13 @@ export function ActivitiesScreen({
     [filterItems, selectKind, selectedKinds.length, t],
   );
 
-  // This is intentionally the same native composition as Schedule. In
-  // particular, the search affordance must remain `headerSearchBarOptions`;
-  // putting a magnifying-glass Pressable inside GlassView produces a static
-  // surface on iOS 26 and loses UIKit's Liquid Glass search transition.
+  // Same native composition as Schedule: a Pressable inside GlassView is static on iOS 26 and loses
+  // UIKit's search transition.
   useLayoutEffect(() => {
-    const headerRight = () => filterMenu;
-
-    if (twoPane) {
-      // Each pane draws its own bar (native stacks on iOS, in-page bands elsewhere), so the route
-      // has none: a transparent native header over both panes swallowed touches in the pane band.
+    // Two panes and the fallback draw their own bar: a transparent native header above either one
+    // swallows the touches under it.
+    if (twoPane || !glassAvailable) {
       navigation.setOptions({ headerShown: false });
-      return;
-    }
-
-    if (!glassAvailable) {
-      // Keep the options available to the fallback/native test harness while
-      // the actual visible control is LegacyScreenHeader below.
-      navigation.setOptions({
-        headerShown: false,
-        headerRight,
-        headerSearchBarOptions: {
-          placeholder: t("scannerActivitiesSearchPlaceholder"),
-          autoCapitalize: "none",
-          hideWhenScrolling: true,
-          allowToolbarIntegration: false,
-          placement: "integratedButton",
-          ...searchBarTextHandlers(setQuery),
-        },
-      });
       return;
     }
 
@@ -272,10 +240,8 @@ export function ActivitiesScreen({
         ...searchBarTextHandlers(setQuery),
       },
     });
-  }, [glassAvailable, filterMenu, navigation, t, twoPane]);
+  }, [glassAvailable, navigation, t, twoPane]);
 
-  // The list pane's native bar: the shared title plus the filter menu, each its own glass circle,
-  // and the integrated search.
   const listOptions = useMemo(
     () => ({
       ...fixedScrollHeaderOptions(t("tabActivities")),
@@ -292,7 +258,6 @@ export function ActivitiesScreen({
             accessibilityLabel: t("scheduleFilter"),
             active: selectedKinds.length > 0,
             onSelect: selectKind,
-            // The native menu takes the SF Symbol of each row.
             rows: filterItems.map((row) => {
               const icon = "icon" in row ? row.icon : undefined;
               const symbol = typeof icon === "string" ? icon : icon?.ios;
@@ -366,7 +331,6 @@ export function ActivitiesScreen({
           searchOpen={searchOpen}
           searchPlaceholder={t("scannerActivitiesSearchPlaceholder")}
           searchQuery={query}
-          // Two panes draw their own titles in each column's band.
           title={twoPane ? "" : t("tabActivities")}
           topInset={legacyTopInset}
         />
@@ -375,8 +339,7 @@ export function ActivitiesScreen({
       <View style={{ flex: 1, flexDirection: "row" }}>
         <Animated.View style={[{ flex: twoPane ? 0 : 1 }, twoPane ? listPaneStyle : null]}>
           {twoPane && !nativePane ? (
-            // The list's own top band, in the page color: rows stop at its bottom edge, the way
-            // they stop under the bar on a phone.
+            // Rows stop at the band's bottom edge, as they stop under the bar on a phone.
             <View
               pointerEvents="none"
               style={{
@@ -516,7 +479,7 @@ export function ActivitiesScreen({
                     // A fixed color, not the dynamic label: iOS 26 flips a bar
                     // item's light/dark appearance with what scrolls behind it,
                     // which turned the title white for a moment.
-                    color: colorScheme === "dark" ? "#ffffff" : "#000000",
+                    color: fixedTitle[colorScheme === "dark" ? "dark" : "light"],
                     fontSize: type.title.fontSize,
                     fontWeight: "700",
                   }}
@@ -545,10 +508,8 @@ const ActivityRow = memo(function ActivityRow({
 }: {
   item: ScannerActivity;
   language: ScannerActivity["primaryLanguage"];
-  /** "now" on the activity currently running, "next" on the one about to start. */
   marker: "now" | "next" | null;
   onPress: (item: ScannerActivity) => void;
-  /** The activity whose scanner is open in the pane beside the list. */
   selected: boolean;
   t: ReturnType<typeof useLocale>["t"];
 }) {
@@ -631,12 +592,14 @@ const ActivityRow = memo(function ActivityRow({
           </View>
         ) : null}
       </View>
-      <StatusPill
-        tone={isMealActivityKind(item.category) ? "warning" : "accent"}
-        style={{ alignSelf: "center" }}
-      >
-        {scheduleTypeLabel(item.category, t)}
-      </StatusPill>
+      {scheduleTypeMeta(item.category, t) ? (
+        <StatusPill
+          tone={isMealActivityKind(item.category) ? "warning" : "accent"}
+          style={{ alignSelf: "center" }}
+        >
+          {scheduleTypeMeta(item.category, t)}
+        </StatusPill>
+      ) : null}
       <SymbolView name="chevron.right" tintColor={colors.tertiaryLabel} size={15} />
     </Pressable>
   );

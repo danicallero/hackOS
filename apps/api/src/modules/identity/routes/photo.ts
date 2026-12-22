@@ -44,14 +44,7 @@ import { helperPhotoShown, mayOpenHelper, mayOpenRequester } from "../../helpdes
 import { SCANNER_ROSTER_CAPABILITIES } from "../../logistics/scanner-sync.js";
 import { hasEventAccess } from "../role.js";
 
-/**
- * Account photo (#934). The owner uploads it to private object storage; it
- * is never served from a public bucket URL. `GET /api/users/:id/photo`
- * re-checks access on every request: the person, staff who can read users,
- * a scanner operator (whose roster links every photo) and, while the person
- * shows the photo on their public profile, an attendee who saved the person
- * in their diary (#935).
- */
+/** #934: never served from a public bucket URL; access is rechecked on every request. */
 
 const photoParams = z.object({ id: z.coerce.number().int().positive() });
 const ownPhotoQuery = z.object({ showOnProfile: z.enum(["true", "false"]).default("false") });
@@ -67,7 +60,6 @@ async function isStaffReader(req: FastifyRequest): Promise<boolean> {
   );
 }
 
-/** Staff and scanner operators stop at the fixture boundary; no other grant applies to them. */
 async function staffMaySee(readerId: number, subjectId: number): Promise<boolean> {
   try {
     await assertFixtureSubjectScope(pool, readerId, subjectId);
@@ -78,26 +70,23 @@ async function staffMaySee(readerId: number, subjectId: number): Promise<boolean
   }
 }
 
-/** Grants for readers who are not staff, checked in order. */
 const READER_PHOTO_GRANTS: PhotoGrant[] = [
-  // #935: an attendee who saved the person, while their profile shows the photo.
   async (_req, readerId, subjectId) =>
     (await savedByReader(pool, readerId, subjectId)) &&
     (await hasEventAccess(pool, readerId)) &&
     (await photoPublishedInDirectory(pool, subjectId)),
-  // H44, H48: a speaker's or company representative's shared photo, on the
-  // schedule and company pages every signed-in user can open.
+  // H44, H48
   (_req, _readerId, subjectId) => photoPublishedOnPublicSurface(pool, subjectId),
-  // H63: a published helper's card photo, for anyone who may browse helpers.
+  // H63
   async (req, _readerId, subjectId) =>
     (await mayOpenHelper(req, pool, subjectId)) && (await helperPhotoShown(pool, subjectId)),
-  // H64, H66: a requester's shared photo, for the helpers their request reached.
+  // H64, H66
   async (req, _readerId, subjectId) =>
     (await photoPublishedInDirectory(pool, subjectId)) &&
     (await mayOpenRequester(req, pool, subjectId)),
 ];
 
-/** Everyone else gets the same 404, so a photo's existence cannot be probed. */
+/** 404 for everyone else, so a photo's existence cannot be probed. */
 async function canSeePhoto(req: FastifyRequest, subjectId: number): Promise<boolean> {
   const readerId = req.userId as number;
   if (readerId === subjectId) return true;
@@ -108,11 +97,7 @@ async function canSeePhoto(req: FastifyRequest, subjectId: number): Promise<bool
   return false;
 }
 
-/**
- * Lock the active owner; H54 removal takes the same row lock. `missing` is
- * what an absent account answers: 401 for the caller's own session, 404 for a
- * staff target.
- */
+/** H54 removal takes the same row lock. */
 async function lockPhotoOwner(
   db: Queryable,
   userId: number,
@@ -131,7 +116,7 @@ async function lockPhotoOwner(
   return rows[0].photo_key;
 }
 
-/** Who is changing whose photo: the owner themself, or user staff (H8). Only staff changes are audited (H53). */
+/** H8, H53 */
 interface PhotoChange {
   actorId: number;
   subjectId: number;
@@ -139,7 +124,6 @@ interface PhotoChange {
   missing: () => AppError;
 }
 
-/** Store a new photo for the subject; staff changes are audited in the same transaction (H53). */
 async function replacePhoto(req: FastifyRequest, change: PhotoChange, showOnProfile = false) {
   const { actorId, subjectId, source, missing } = change;
   const timed = uploadPhaseTimer("profile_photo");
@@ -177,7 +161,6 @@ async function replacePhoto(req: FastifyRequest, change: PhotoChange, showOnProf
   return { image: photoUrl(subjectId, key) };
 }
 
-/** Clear the subject's photo; removing when there is none changes nothing. */
 async function clearPhoto(req: FastifyRequest, change: PhotoChange) {
   const { actorId, subjectId, source, missing } = change;
   const removed = await withTransaction(async (db) => {
@@ -214,7 +197,6 @@ function ownChange(req: FastifyRequest): PhotoChange {
   };
 }
 
-/** Staff change: the same synthetic-account boundary as every user edit (H8). */
 async function staffChange(req: FastifyRequest, subjectId: number): Promise<PhotoChange> {
   const actorId = req.userId as number;
   await assertFixtureSubjectScope(pool, actorId, subjectId);

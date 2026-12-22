@@ -8,6 +8,11 @@ import { resetServerStateForTests } from "@/lib/server-state";
 
 const env = vi.hoisted(() => ({ eventSource: vi.fn() }));
 
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
+vi.mock("@/lib/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/session")>()),
+  useSessionContext: () => ({ status: "authenticated" }),
+}));
 vi.mock("@/lib/api", () => ({
   api: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   ApiError: class ApiError extends Error {
@@ -21,7 +26,10 @@ vi.mock("@/lib/api", () => ({
   },
   isNotFoundError: (err: unknown) => (err as { status?: number } | null)?.status === 404,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/people/42",
+  useRouter: () => ({ back: vi.fn() }),
+}));
 vi.mock("@/hooks/use-event-source", () => ({
   useEventSource: (...args: unknown[]) => {
     env.eventSource(...args);
@@ -127,7 +135,6 @@ describe("PersonDetail (#934, #935)", () => {
       (section) => section.querySelector("h2")?.textContent === "profileAbout",
     );
     expect(about?.querySelector('a[href="https://ana.dev/"]')).not.toBeNull();
-    // The CV opens in the in-app viewer, not as a link to a new tab.
     expect(container.querySelector("a[href$='/cv']")).toBeNull();
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal("fetch", fetchMock);
@@ -249,7 +256,15 @@ describe("PersonDetail (#934, #935)", () => {
     });
     await render();
     expect(container.querySelectorAll("a[href^='/timetable?activity=']")).toHaveLength(3);
-    expect(container.textContent).toContain("listSeeAll");
+    const toggle = [...container.querySelectorAll("button")].find(
+      (button) => button.textContent === "listSeeAll",
+    );
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => toggle?.click());
+    expect(container.querySelectorAll("a[href^='/timetable?activity=']")).toHaveLength(4);
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle?.textContent).toBe("showLess");
+    expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(container.querySelector("a[href='/gallery/3']")?.parentElement?.textContent).toContain(
       "Mejor hack",
     );
@@ -258,7 +273,7 @@ describe("PersonDetail (#934, #935)", () => {
   it("keeps a failed load in place with a retry", async () => {
     person = new ApiError(500, "internal", "Server down");
     await render();
-    expect(container.querySelector("[role=alert]")?.textContent).toContain("apiErrorServer");
+    expect(container.querySelector("[data-page-state]")?.textContent).toContain("apiErrorServer");
     person = entry({ displayName: "Back again" });
     const retry = [...container.querySelectorAll("button")].find((b) => b.textContent === "retry");
     await act(async () => retry?.click());
@@ -282,11 +297,9 @@ describe("shared helper identity (H63)", () => {
         />,
       );
     await act(async () => renderProfile(true));
-    // The role is a property of the person, not part of the title row.
     expect(container.querySelector("header")?.textContent).not.toContain("Mentor");
     expect(container.querySelector("aside dl")?.textContent).toContain("colRoleMentor");
     expect(container.querySelector('img[src$="/api/enterprises/7/logo"]')).not.toBeNull();
-    // The company opens its page, as everywhere else the profile is shown.
     expect(container.querySelector('a[href="/companies/7"]')?.textContent).toContain("QA Corp");
     expect([...container.querySelectorAll("section > h2")].map((el) => el.textContent)).toEqual([
       "helpDeskCompany",

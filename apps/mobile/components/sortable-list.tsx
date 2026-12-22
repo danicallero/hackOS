@@ -13,13 +13,12 @@ import Animated, {
 import { useInk } from "@/components/form-ink";
 import { SymbolView } from "@/components/symbol";
 import { haptic } from "@/lib/haptics";
+import { zIndex } from "@/theme/tokens";
 
 type Slots = Record<string, number>;
 
-/** The scrolling host of a sortable list stops scrolling while a row is dragged. */
 export const SortableScrollLock = createContext<(dragging: boolean) => void>(() => {});
 
-/** `order` with `key` moved `delta` places (clamped to the list). */
 export function moveKey<K extends string>(order: readonly K[], key: K, delta: number): K[] {
   const from = order.indexOf(key);
   const to = Math.min(order.length - 1, Math.max(0, from + delta));
@@ -39,13 +38,12 @@ export interface SortableHandleText {
   moveDown: string;
 }
 
-/** Width of the drag handle, for callers' separator insets. */
+/** For callers' separator insets. */
 export const SORTABLE_HANDLE_WIDTH = 44;
 
 /**
- * Rows reordered by dragging their handle (or with the VoiceOver move actions). The handle leads,
- * away from the side a thumb scrolls with, unless the list is in a mode only for reordering. Every
- * row has the same `height`, so a drag maps to a slot by division.
+ * Rows share one `height`, so a drag maps to a slot by division. The handle sits away from the
+ * scrolling thumb.
  */
 export function SortableList<K extends string>({
   keys,
@@ -61,11 +59,9 @@ export function SortableList<K extends string>({
   keys: readonly K[];
   height: number;
   onReorder: (order: K[]) => void;
-  /** The row's content, laid out beside the handle. */
   renderRow: (key: K) => ReactNode;
   handleText: (key: K, index: number) => SortableHandleText;
   separatorInset: number;
-  /** The list follows another row, so the first one has a separator too. */
   separateFirst?: boolean;
   rowStyle?: ViewStyle;
   handleSide?: "leading" | "trailing";
@@ -132,7 +128,6 @@ function SortableRow({
   children,
 }: {
   id: string;
-  /** Saved position; `slots` also tracks it live during a drag. */
   index: number;
   count: number;
   height: number;
@@ -154,7 +149,6 @@ function SortableRow({
   const startTop = useSharedValue(0);
   const duration = reducedMotion ? 0 : 180;
 
-  // Neighbors slide into the slot the dragged row leaves.
   useAnimatedReaction(
     () => slots.value[id] ?? index,
     (next) => {
@@ -197,7 +191,7 @@ function SortableRow({
     const lifted = active.value === id;
     return {
       transform: [{ translateY: top.value }],
-      zIndex: lifted ? 1 : 0,
+      zIndex: lifted ? zIndex.raised : 0,
     };
   });
   // The shadow is a layer whose opacity animates: an animated `boxShadow` never settled back.

@@ -18,10 +18,7 @@ import { ProjectAnswers } from "./project-answers";
 import { projectGallery } from "./project-carousel";
 import { ProjectTeam } from "./project-team";
 
-/**
- * T2 header of a project record (docs/ui-standard.md §1; H18, H20, H21): the
- * way back, the name and one state, the edition as a key fact.
- */
+/** docs/ui-standard.md §1; H18, H20, H21 */
 export function ProjectRecordHeader({
   name,
   back,
@@ -60,10 +57,8 @@ export function ProjectRecordHeader({
 }
 
 /**
- * H18/H20/H21: one reading record for gallery, team, staff and the judging
- * demo. The answers fill the main column; team, challenges and links are the
- * record's properties. `asideExtra` follows the properties; `footer` closes the
- * main column, so a destructive action never sits above the answers on mobile.
+ * H18/H20/H21. `footer` closes the main column, so a destructive action never sits above the
+ * answers on mobile.
  */
 export function ProjectRecord({
   project,
@@ -92,7 +87,7 @@ export function ProjectRecord({
       backdrop={{ ambient }}
       header={header}
       aside={
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           <ProjectProperties project={project} showQueue={showQueue} />
           {asideExtra}
         </div>
@@ -167,7 +162,7 @@ function ProjectProperties({ project, showQueue }: { project: NativeProject; sho
                   href={link.href}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 hover:underline"
+                  className="inline-flex items-center gap-(--space-related) hover:underline"
                 >
                   {link.label}
                   <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />

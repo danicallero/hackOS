@@ -1,5 +1,3 @@
-/** Shared doubles for tests that render the `RouterTabs` shell. Use from `jest.mock` factories. */
-
 import type React from "react";
 
 export function expoRouterUiMock() {

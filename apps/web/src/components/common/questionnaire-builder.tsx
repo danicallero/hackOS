@@ -185,7 +185,7 @@ export function PrizeBuilder({
   return (
     <div className="space-y-2">
       {value.map((prize, index) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: rows are positional; a stable id would remount inputs and drop focus.
+        // biome-ignore lint/suspicious/noArrayIndexKey: prizes have no id and every input is controlled.
         <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
           <Input
             value={prize.name}
@@ -217,15 +217,8 @@ export function PrizeBuilder({
   );
 }
 
-/** Opens the demo with the questions as they stand, saved or not (H39, H44). */
-export function TryJudgingForm({
-  title,
-  questions,
-}: {
-  /** The challenge or shared queue the form belongs to. */
-  title?: string;
-  questions: Question[];
-}) {
+/** H39, H44 */
+export function TryJudgingForm({ title, questions }: { title?: string; questions: Question[] }) {
   const { t } = useLocale();
 
   function open() {
@@ -248,11 +241,10 @@ export function TryJudgingForm({
   );
 }
 
-/** Judging panel builder (H30/H44) — mirrors the application form editor's
- *  row pattern (`FieldEditor` in components/forms/field-editor/field-editor.tsx): a
- *  collapsed preview row that expands into the full editor on click, plus
- *  drag-and-drop reordering, minus that editor's sections feature (a
- *  judging panel is always a flat list, issue #423). */
+/**
+ * H30/H44, #423: a judging panel is always a flat list, without the sections of the form field
+ * editor.
+ */
 export function JudgingPanelBuilder({
   value,
   onChange,
@@ -401,8 +393,6 @@ export function JudgingPanelBuilder({
   );
 }
 
-/** Collapsed-row content, also reused as the floating `DragOverlay` clone
- *  while a question is being dragged. */
 function QuestionRowPreview({ question, index }: { question: Question; index: number }) {
   const { t, language } = useLocale();
   return (
@@ -413,7 +403,9 @@ function QuestionRowPreview({ question, index }: { question: Question; index: nu
           {question.label[language]?.trim() || question.label.en || `Field ${index + 1}`}
         </div>
         <div className="text-muted-foreground text-xs">
-          {questionTypeLabel(question.kind, t)}, {t(question.required ? "required" : "optional")}
+          {[questionTypeLabel(question.kind, t), t(question.required ? "required" : "optional")]
+            .filter(Boolean)
+            .join(", ")}
         </div>
       </div>
     </div>
@@ -561,7 +553,7 @@ function JudgingQuestionRow({
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`question-${index}-label-${loc}`}>
                   {t("labelField")} ({loc.toUpperCase()})
                 </Label>
@@ -576,7 +568,7 @@ function JudgingQuestionRow({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`question-${index}-description-${loc}`}>
                   {t("descriptionLabel")} ({loc.toUpperCase()})
                 </Label>
@@ -753,7 +745,7 @@ function OptionsBuilder({
           LOCALES.filter((language) => Boolean(option.label[language].trim())),
         );
         return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: options are positional; a stable id would remount inputs and drop focus.
+          // biome-ignore lint/suspicious/noArrayIndexKey: options have no id, their value is editable, and inputs are controlled.
           <div key={index} className="space-y-3 rounded-control border p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground text-xs">
@@ -772,12 +764,22 @@ function OptionsBuilder({
                   variant="ghost"
                   label={t("removeOptionAria", { index: index + 1 })}
                   disabled={disabled}
-                  onClick={() =>
+                  onClick={() => {
+                    setWritingLanguages((state) =>
+                      Object.fromEntries(
+                        Object.entries(state)
+                          .filter(([key]) => Number(key) !== index)
+                          .map(([key, language]) => [
+                            Number(key) - Number(Number(key) > index),
+                            language,
+                          ]),
+                      ),
+                    );
                     onChange({
                       ...question,
                       options: question.options.filter((_, i) => i !== index),
-                    })
-                  }
+                    });
+                  }}
                 >
                   <TrashIcon aria-hidden="true" className="size-4" />
                 </IconButton>
@@ -861,11 +863,7 @@ export function MultilingualInput({
   );
 }
 
-/**
- * A single input/textarea with a small caption above it — the language (English,
- * Spanish, Galician) for a translation, or a field name like "Value". The caption
- * stays visible once the input is filled, so you always know which value is which.
- */
+/** The caption stays visible once filled, so each translation or value stays identifiable. */
 function TaggedControl({
   tag,
   hint,
@@ -888,7 +886,7 @@ function TaggedControl({
   const Control = textarea ? Textarea : Input;
   return (
     <div className="space-y-1">
-      <div className="flex min-h-5 items-center gap-1.5">
+      <div className="flex min-h-5 items-center gap-(--space-related)">
         <span className="text-muted-foreground text-xs font-medium">{tag}</span>
         {hint && <FieldHint text={hint} />}
       </div>
@@ -916,7 +914,7 @@ function Field({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex min-h-5 items-center gap-1.5">
+      <div className="flex min-h-5 items-center gap-(--space-related)">
         <Label htmlFor={id}>{label}</Label>
         {hint && <FieldHint text={hint} />}
       </div>
@@ -925,7 +923,6 @@ function Field({
   );
 }
 
-/** A small "?" affordance that reveals an explanation on hover, focus or tap. */
 function FieldHint({ text }: { text: string }) {
   const { t } = useLocale();
   return (

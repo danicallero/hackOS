@@ -7,13 +7,10 @@ import { LegacyHeaderIconButton } from "@/components/native-ui";
 import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useLocale } from "@/lib/i18n";
 import { CONTROL_INSET, colors, radius, space, type } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 const TITLE_BAND = space.xxxl * 2;
 
-/**
- * A two-stop glass sheet whose title stays over content blurring beneath it, with Close on the
- * leading edge (Apple HIG, Sheets).
- */
 export function TitledGlassSheet({
   title,
   onClose,
@@ -45,7 +42,7 @@ export function TitledGlassSheet({
             right: 0,
             textAlign: "center",
             top: space.xxl,
-            zIndex: 6,
+            zIndex: zIndex.bandContent,
           },
         ]}
       >
@@ -56,7 +53,7 @@ export function TitledGlassSheet({
           left: CONTROL_INSET,
           position: "absolute",
           top: CONTROL_INSET - space.xxs,
-          zIndex: 7,
+          zIndex: zIndex.bandControl,
         }}
       >
         <GlassView

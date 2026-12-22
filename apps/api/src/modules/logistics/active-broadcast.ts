@@ -12,12 +12,8 @@ export function logisticsTopicForFixture(isSynthetic: boolean): string {
 }
 
 /**
- * Publish an identity-bearing logistics event while holding a share lock on
- * the participant row. Account removal takes the same row lock before moving
- * the account to removal_pending, so either the event is published first or
- * the account is removed first and the event is suppressed. This closes the
- * post-commit/pre-broadcast window without adding an event-outbox subsystem
- * (H54).
+ * H54: the share lock on the participant row (account removal locks the same row) closes the
+ * post-commit/pre-broadcast window without an event outbox.
  */
 export async function broadcastForActiveUser<T>(
   userId: number,
@@ -40,7 +36,7 @@ export async function broadcastForActiveUser<T>(
   });
 }
 
-/** Same guard for an aggregated event containing several participant IDs. */
+/** H54: aggregated events carrying several participant ids. */
 export async function broadcastForActiveUsers<T>(
   userIds: readonly number[],
   topic: string,

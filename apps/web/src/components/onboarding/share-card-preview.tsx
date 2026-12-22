@@ -13,11 +13,8 @@ import { getPublicEvent } from "@/lib/public-content";
 import type { PublicEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// The share card's event facts (public feed, no session needed) and its
-// read-only preview. Kept apart from the onboarding steps so public pages
-// such as the confirmation landing don't pull in the whole journey.
+// Kept apart from the onboarding steps so public pages do not pull in the whole journey.
 
-/** The public event feed: name, tagline and dates exactly as the organizer configured them. */
 export function useEventFacts(): PublicEvent | null {
   const [event, setEvent] = useState<PublicEvent | null>(null);
   useEffect(() => {
@@ -32,7 +29,6 @@ export function useEventFacts(): PublicEvent | null {
   return event;
 }
 
-/** Whole hours of the hacking window ("36 hours of development"); undefined without a window. */
 export function hackingHours(
   event: Pick<PublicEvent, "hackingStartsAt" | "hackingEndsAt"> | null,
 ): number | undefined {
@@ -41,7 +37,6 @@ export function hackingHours(
   return ms > 0 ? Math.round(ms / 3_600_000) : undefined;
 }
 
-/** "5 Jan 2026" or "5 Jan – 7 Jan 2026", only from configured instants; "" when unset. */
 export function eventDateRange(
   event: Pick<PublicEvent, "hackingStartsAt" | "hackingEndsAt" | "timezone"> | null,
   language: "es" | "gl" | "en",
@@ -54,7 +49,6 @@ export function eventDateRange(
   return end && end !== start ? `${start} – ${end}` : start;
 }
 
-/** The event as the share card prints it, from the public feed; null until it loads. */
 export function useShareEvent(): SocialSharingEvent | null {
   const { language } = useLocale();
   const event = useEventFacts();
@@ -76,14 +70,9 @@ export function useShareEvent(): SocialSharingEvent | null {
   };
 }
 
-/** The sample attendee: Emilia, the event's seagull ("gaivota" in Galician). */
 const SAMPLE_NAME = "Emilia Gaivota";
 
-/**
- * H15: a sample of the card people get to share, shown before they are signed
- * in (the confirmation landing). Decorative: hidden while it loads or if
- * drawing fails, so it never stands between the person and the next step.
- */
+/** H15. Decorative: hidden while loading or if drawing fails, so it never blocks the next step. */
 export function ShareCardPreview({ className }: { className?: string }) {
   const event = useShareEvent();
   if (!event) return null;
@@ -97,7 +86,6 @@ function ShareCardPreviewImage({
   event: SocialSharingEvent;
   className?: string;
 }) {
-  // The public page has no profile photo: Emilia, the event's seagull, stands in for it.
   // Absolute, so the drawing fetches it from this web origin rather than the API.
   const attendee = {
     displayName: SAMPLE_NAME,

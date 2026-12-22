@@ -2,8 +2,6 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-
 import { AppState, Linking } from "react-native";
 import OnboardingJourneyScreen from "@/components/onboarding-journey-screen";
 
-// The native journey: only steps still awaiting an answer, one at a time, each answer persisted.
-
 const mockBack = jest.fn();
 const mockPush = jest.fn();
 const mockApiFetch = jest.fn();

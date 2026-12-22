@@ -8,15 +8,17 @@ import { cn } from "@/lib/utils";
 import type { PublicSponsor } from "./public-types";
 
 /**
- * H45: enterprise priority is ascending (1 is primary), shared by both event
- * surfaces. A logo opens the company page for signed-in viewers (H44; the page
- * needs a session) and the company's website otherwise.
+ * H45: enterprise priority is ascending (1 is primary). The company page
+ * needs a session, so signed-out viewers get the company's website (H44).
  */
 export function SponsorGrid({
   sponsors,
+  boxed = false,
   className,
 }: {
   sponsors: PublicSponsor[];
+  /** Draws each tile's edge, so it shares a top with the cards beside it. */
+  boxed?: boolean;
   className?: string;
 }) {
   const { status } = useSessionContext();
@@ -40,7 +42,10 @@ export function SponsorGrid({
           name
         );
         return (
-          <li key={sponsor.enterpriseId}>
+          <li
+            key={sponsor.enterpriseId}
+            className={cn(boxed && "rounded-surface border border-border/60 bg-card")}
+          >
             {signedIn ? (
               <Button
                 asChild

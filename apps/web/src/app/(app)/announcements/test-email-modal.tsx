@@ -1,7 +1,6 @@
 "use client";
 
-// H52: individual email notice from the no-reply sender, to check delivery and
-// rendering. Gated by notifications:send; POST /api/notifications/test-email.
+// H52
 
 import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimple";
 import { useState } from "react";

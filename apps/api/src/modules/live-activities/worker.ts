@@ -40,59 +40,25 @@ import {
 import { liveStateHash } from "./state.js";
 
 /**
- * Live Activity push worker (#966; H38, H25, H26, H59, H19, H22).
- * Every tick compares the desired Live Activities of each enabled device —
- * the user's candidates (candidates.ts: kind configuration, role and
- * intrinsic gates) cut to the device's `maxConcurrent` — with the sessions
- * the server knows about and sends the difference:
- *
- * - desired, no session (or one the server finished, or one the user
- *   dismissed in a different phase) + a start path
- *   (iOS push-to-start token, Android Expo token) → start;
- * - desired, open session, visible state changed → update (counter updates
- *   of staff/attendee activities, the deadline and the accreditation desk
- *   are throttled to one per 30 s per session; queue changes, phase changes
- *   and rescheduling go out immediately, and so do the countdown format
- *   flags (#966), which exist to re-render the widget on time);
- * - desired, open iOS session near ActivityKit's 8-hour limit → end it at
- *   once and push-start a fresh one, so a long window (the hacking period)
- *   stays on screen;
- * - open session no longer desired (window closed, team finished, activity
- *   over, kind disabled or not allowed, outranked by a higher-priority kind,
- *   device disabled) → end; a dismissed one no longer relevant → finished, so
- *   the subject's next run starts again.
- *
- * Concurrency: a session-level advisory lock admits one tick at a time
- * across worker replicas, and every send is preceded by an atomic row claim
- * (INSERT … ON CONFLICT for starts, conditional UPDATE … RETURNING for
- * updates/ends), so a retried or overlapping tick never sends twice. A failed
- * send reverts its claim so the next tick retries it.
+ * #966: counter updates are throttled to one per 30 s per session; queue, phase, schedule and
+ * countdown-format changes are not. A session-level advisory lock admits one tick across
+ * replicas, and every send is preceded by an atomic row claim, so a retried tick never sends
+ * twice. A failed send reverts its claim.
  */
 
 const TICK_EVERY_MS = 20_000;
 const ACTIVITY_UPDATE_THROTTLE_SECONDS = 30;
-/** Arbitrary constant for pg_try_advisory_lock; unique among this codebase's advisory keys. */
+/** Unique among this codebase's advisory keys. */
 const TICK_LOCK_KEY = 966_001;
-/**
- * An unchanged queue state is re-sent after this long, so a team waiting
- * without any visible change is not grayed out (its `stale-date` is 30 min
- * ahead, `liveActivityStaleDate`).
- */
+/** Re-sent so a long unchanged queue wait is not grayed out by its `stale-date`. */
 const OPEN_ENDED_REFRESH_MS = LIVE_ACTIVITY_OPEN_ENDED_STALE_MS / 2;
-/**
- * ActivityKit ends an activity after 8 h and removes it from the Lock Screen
- * at most 4 h later. An iOS session the server could never address (no
- * per-activity token) is gone from the device by then.
- */
+/** ActivityKit ends an activity after 8 h and removes it at most 4 h later. */
 const IOS_ACTIVITY_LIFETIME_MS = 12 * 60 * 60 * 1000;
 /**
- * An iOS activity still desired this close to ActivityKit's 8-hour limit is
- * replaced (ended at once, push-started again) before the system ends it:
- * the deadline runs for the whole hacking period (H19), which can be longer.
+ * H19: the deadline can outlast ActivityKit's 8 h, so it is replaced before the system ends it.
  */
 const IOS_ACTIVITY_ROTATE_MS = (8 * 60 - 15) * 60 * 1000;
 
-/** Kinds whose every change goes out immediately (no counter throttle). */
 const URGENT_KINDS = new Set<LiveActivityKind>(["queue"]);
 const OPEN_ENDED_KINDS = new Set<LiveActivityKind>(["queue"]);
 
@@ -129,7 +95,7 @@ interface Desired {
 }
 
 export interface LiveActivityTickDeps {
-  /** null = APNs not configured; undefined = build the real HTTP/2 transport. */
+  /** null = APNs not configured; undefined = build the real transport. */
   apns?: ApnsTransport | null;
   android?: AndroidLiveUpdateTransport;
 }
@@ -163,11 +129,8 @@ function timeRange(props: { startsAt: string; endsAt: string }, timezone: string
 }
 
 /**
- * The alert iOS requires on a remote start (shown without sound), and the
- * only alerting updates (HIG: essential changes only): the team being called
- * (queue) and submissions entering their last minutes while the team's
- * project is unsubmitted (deadline). The queue.called notification (H51,
- * non-optional) already rings, so no alert carries a sound.
+ * H51: iOS requires an alert on remote start. Only being called and a closing unsubmitted
+ * deadline alert, without sound: queue.called already rings.
  */
 function alertFor(props: LiveActivityProps, timezone: string): ApnsAlert {
   switch (props.kind) {
@@ -191,7 +154,7 @@ function activityAlert(
   timezone: string,
 ): ApnsAlert {
   const range = timeRange(props, timezone);
-  return { title: props.name, body: props.location ? `${range} · ${props.location}` : range };
+  return { title: props.name, body: props.location ? `${range}, ${props.location}` : range };
 }
 
 function deadlineAlert(
@@ -200,12 +163,12 @@ function deadlineAlert(
 ): ApnsAlert {
   const closes = `${props.labels.closesIn} ${clock(props.endsAt, timezone)}`;
   if (props.phase === "submitted") {
-    return { title: props.labels.title, body: `${props.labels.submitted} · ${closes}` };
+    return { title: props.labels.title, body: `${props.labels.submitted}, ${closes}` };
   }
   const status = props.phase === "closing" ? props.labels.notSubmitted : null;
   return {
     title: props.labels.title,
-    body: [status, props.projectName, closes].filter(Boolean).join(" · "),
+    body: [status, props.projectName, closes].filter(Boolean).join(", "),
   };
 }
 
@@ -214,18 +177,14 @@ function queueAlert(props: Extract<LiveActivityProps, { kind: "queue" }>): ApnsA
   if (props.phase === "waiting") {
     const position = props.position != null ? `${labels.position} #${props.position}` : "";
     const eta = props.etaMinutes != null ? `~${props.etaMinutes} ${labels.minutes}` : "";
-    return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(" · ") };
+    return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(", ") };
   }
   const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");
   const prefix = props.phase === "called" ? labels.goTo : labels.inRoom;
   return { title: props.challengeTitle, body: room ? `${prefix} ${room}` : prefix };
 }
 
-/**
- * The item itself moved or was renamed (a schedule or event-timing edit, H25,
- * H59, H19): the countdown must follow now, so it is not throttled like a
- * counter.
- */
+/** H25, H59, H19: a moved or renamed item is not throttled like a counter. */
 function rescheduled(previous: LiveActivityProps | null, next: LiveActivityProps): boolean {
   if (!previous || previous.kind !== next.kind) return false;
   const before = previous as unknown as Record<string, unknown>;
@@ -233,26 +192,18 @@ function rescheduled(previous: LiveActivityProps | null, next: LiveActivityProps
   return ["startsAt", "endsAt", "name", "location"].some((field) => before[field] !== after[field]);
 }
 
-/** The one update that alerts, if this transition is it. */
 function updateAlert(props: LiveActivityProps, previousPhase: string | null): boolean {
   if (props.kind === "queue") return props.phase === "called" && previousPhase !== "called";
   if (props.kind === "deadline") return props.phase === "closing" && previousPhase !== "closing";
   return false;
 }
 
-/**
- * The next instants a desired activity changes on its own: the start while
- * upcoming, the end while live and a deadline's end (H19, H25, H26, H59), and the next countdown format
- * boundary (#966: one-digit minutes or seconds, colon notation, the hour), so
- * the precision flags flip, and the widget re-renders, on time.
- */
+/** #966, H19, H25, H26, H59 */
 function boundaryInstants(props: LiveActivityProps, now: Date): Date[] {
   if (props.kind !== "activity" && props.kind !== "attendee_activity" && props.kind !== "deadline")
     return [];
   const out: Date[] = [];
-  // The instant it changes phase or ends (a deadline ends at `endsAt`): the
-  // tick lands right then and the activity is removed at 0:00, not on the next
-  // 20 s repetition.
+  // A deadline ends at `endsAt`: ticking then removes it at 0:00.
   const target =
     props.kind !== "deadline" && props.phase === "upcoming" ? props.startsAt : props.endsAt;
   const phaseAt = new Date(target);
@@ -262,7 +213,7 @@ function boundaryInstants(props: LiveActivityProps, now: Date): Date[] {
   return out;
 }
 
-/** Whether a countdown format flag changed: its update must not wait out the counter throttle. */
+/** Must not wait out the counter throttle. */
 function precisionChanged(previous: LiveActivityProps | null, next: LiveActivityProps): boolean {
   if (!previous || previous.kind !== next.kind) return false;
   const before = previous as unknown as Record<string, unknown>;
@@ -356,8 +307,7 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
     [...sessions.values()].filter((s) => s.ended_at === null).map((s) => s.device_id),
   );
 
-  // Only devices that can receive something this tick are worth computing:
-  // a start path, or an activity already open on them.
+  // Skip devices with neither a start path nor an open activity.
   const actionable = devices.filter(
     (d) => d.eligible && (hasOpenSession.has(d.id) || pushStartToken(d) !== null),
   );
@@ -379,7 +329,6 @@ async function tick(deps: LiveActivityTickDeps, summary: LiveActivityTickSummary
   );
   const sendCtx: SendContext = { apns, android, now, timezone, summary, foreground };
 
-  // Phase boundaries of the desired activities, each ticked on time.
   const boundaries = new Map<number, Date>();
   try {
     const actionableIds = new Set(actionable.map((d) => d.id));
@@ -491,7 +440,7 @@ interface SendContext {
   now: Date;
   timezone: string;
   summary: LiveActivityTickSummary;
-  /** iOS devices whose app is starting its own activities right now (foreground.ts). */
+  /** Their app is starting activities itself (foreground.ts). */
   foreground: Set<number>;
 }
 
@@ -503,7 +452,7 @@ interface SendInput {
   token: string | null;
   alert?: ApnsAlert;
   priority: 5 | 10;
-  /** End only: remove it from the Lock Screen at once (a rotation). */
+  /** A rotation. */
   dismissNow?: boolean;
 }
 
@@ -582,11 +531,7 @@ async function forgetDeviceToken(device: DeviceRow): Promise<void> {
   }
 }
 
-/**
- * Idempotent claim: only the tick whose INSERT (or restart of a session the
- * server finished, or one dismissed in another phase) succeeds may send the
- * start.
- */
+/** Only the winner of this claim may send the start. */
 async function claimStart(
   device: DeviceRow,
   want: Desired,
@@ -619,7 +564,6 @@ async function startSession(
 ): Promise<void> {
   const token = pushStartToken(device);
   if (!token || (device.platform === "ios" && !ctx.apns)) return;
-  // The app in the foreground starts it itself; a push now would duplicate it.
   if (ctx.foreground.has(device.id)) return;
   const hash = liveStateHash(want.props);
   const claim = await claimStart(device, want, hash);
@@ -644,10 +588,8 @@ async function startSession(
 }
 
 /**
- * Release the claim so a later tick can retry — unless the app already
- * registered the activity it started itself in the meantime. A restart
- * goes back to the ended row it claimed (`restoreTo`), so a dismissal keeps
- * its phase.
+ * A restart goes back to the ended row it claimed, so a dismissal keeps its phase; a session
+ * the app registered meanwhile is left alone.
  */
 async function releaseStartClaim(
   sessionId: number,
@@ -692,7 +634,6 @@ function openEndedRefreshDue(
   );
 }
 
-/** False when another tick got there first or the update is throttled. */
 async function claimUpdate(
   session: SessionRow,
   want: Desired,
@@ -737,14 +678,12 @@ async function restoreUpdateClaim(session: SessionRow, hash: string): Promise<vo
   );
 }
 
-/** Null when the session can't be reached by an update. */
 function updateToken(ctx: SendContext, device: DeviceRow, session: SessionRow): string | null {
   if (device.platform !== "ios") return device.expo_push_token;
-  // iOS can't be updated until the app reports the activity's own token.
+  // iOS can't be updated until the app reports the activity's token.
   return ctx.apns ? session.activity_push_token : null;
 }
 
-/** How soon and how loudly a changed state must reach the device. */
 function updateDelivery(session: SessionRow, want: Desired) {
   const previousPhase = session.props?.phase ?? null;
   const phaseChanged = previousPhase !== want.props.phase;
@@ -805,12 +744,9 @@ async function updateSession(
 }
 
 /**
- * The token is dead: on iOS the activity is gone from the device (the user
- * removed it), so treat it as dismissed in the phase the device last showed.
- * `session` is the snapshot from before this tick's claim: an update claim
- * has already written the new props, and recording *that* phase would
- * suppress the very phase change (e.g. waiting → called) that should bring
- * the activity back.
+ * A dead token means the user removed it. `session` predates this tick's claim on purpose:
+ * recording the newly claimed phase would suppress the change that should bring the activity
+ * back.
  */
 async function markGone(device: DeviceRow, session: SessionRow): Promise<void> {
   if (device.platform === "android") {
@@ -839,17 +775,14 @@ function dueForRotation(ctx: SendContext, device: DeviceRow, session: SessionRow
     ctx.apns !== null &&
     session.activity_push_token !== null &&
     device.push_to_start_token !== null &&
-    // The app in the foreground starts its own; leave the swap to a later tick.
     !ctx.foreground.has(device.id) &&
     ctx.now.getTime() - new Date(session.started_at).getTime() >= IOS_ACTIVITY_ROTATE_MS
   );
 }
 
 /**
- * Replaces an iOS activity about to hit ActivityKit's 8-hour limit: ends it
- * with an immediate dismissal, then push-starts the same subject. If the end
- * fails the session stays open and the next tick retries; if the user had
- * already removed it (dead token) it is not started again.
+ * A failed end retries next tick; a dead token means the user removed it, so it is not
+ * restarted.
  */
 async function rotateSession(
   ctx: SendContext,
@@ -868,22 +801,16 @@ async function rotateSession(
 }
 
 function iosEndMustWait(ctx: SendContext, session: SessionRow): boolean {
-  // Without APNs nothing can reach this activity: keep it open rather than
-  // record an end that never happened, so a configured APNs still ends it.
+  // Keep it open rather than record an end that never happened.
   if (!ctx.apns && session.activity_push_token) return true;
-  // No per-activity token yet (a push-to-start the app has not reported,
-  // or a local start whose token is pending): the activity is still on
-  // the device and only that token can end it. Keep the session open, so
-  // the tick after the app reports the token ends it, and a returning
-  // subject is updated instead of push-started a second time. Past
-  // ActivityKit's lifetime the activity is gone and the row is closed.
+  // Without the per-activity token only the app's later report can end it, so keep the session
+  // open (and avoid a second push-to-start) until ActivityKit's lifetime passes.
   return (
     !session.activity_push_token &&
     ctx.now.getTime() - new Date(session.started_at).getTime() < IOS_ACTIVITY_LIFETIME_MS
   );
 }
 
-/** True when the device was told to end it. */
 async function endSession(
   ctx: SendContext,
   device: DeviceRow,
@@ -931,9 +858,7 @@ async function endSession(
 
 export async function handleLiveActivitiesJob(jobName: string): Promise<void> {
   const summary = await runLiveActivitiesTick();
-  // Another replica's tick held the lock and may have read the state before
-  // the change (or the phase boundary) this job is for: try again shortly
-  // rather than wait 20 s.
+  // Another replica may have read state before this job's change: retry shortly.
   if (
     summary.skipped &&
     (jobName === LIVE_ACTIVITIES_KICK_JOB || jobName === LIVE_ACTIVITIES_BOUNDARY_JOB)

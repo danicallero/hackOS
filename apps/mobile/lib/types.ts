@@ -63,7 +63,6 @@ export interface Me {
 
 export type ProfileTask = "dietary" | "meal_plan" | "rsvp";
 
-/** Anonymous event details shown before sign-in. */
 export interface PublicEvent {
   name: string | null;
   tagline: string | null;

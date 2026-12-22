@@ -31,9 +31,15 @@ import { Surface } from "@/components/ui/surface";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { booleanProp, type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
 import { EDITOR_SIZES, MODAL_SIZES, SURFACE_PADDINGS, union } from "./doc-props";
-import { ConfirmationModal, DecisionModal, EditorTrigger, ToastDemo } from "./overlay-demos";
+import {
+  ConfirmationModal,
+  DecisionModal,
+  EditorTrigger,
+  InlineConfirmationDemo,
+  ToastDemo,
+} from "./overlay-demos";
 
 function ModalSizes() {
   return (
@@ -99,6 +105,7 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
   preview: (
     <Preview>
       <ConfirmationModal />
+      <InlineConfirmationDemo />
     </Preview>
   ),
   props: [
@@ -120,32 +127,12 @@ export const ALERT_MODAL_DOC: ComponentDoc = {
       description: "dsPropAlertModalOnconfirm",
       required: true,
     },
-    {
-      name: "destructive",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalDestructive",
-    },
-    { name: "pending", type: "boolean", default: "false", description: "dsPropAlertModalPending" },
-    {
-      name: "confirmDisabled",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalConfirmDisabled",
-    },
-    {
-      name: "autoClose",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalAutoClose",
-    },
+    booleanProp("destructive", "dsPropAlertModalDestructive"),
+    booleanProp("pending", "dsPropAlertModalPending"),
+    booleanProp("confirmDisabled", "dsPropAlertModalConfirmDisabled"),
+    booleanProp("autoClose", "dsPropAlertModalAutoClose"),
     { name: "trigger / children", type: "ReactNode", description: "dsPropAlertModalTrigger" },
-    {
-      name: "reverseActions",
-      type: "boolean",
-      default: "false",
-      description: "dsPropAlertModalReverseactions",
-    },
+    booleanProp("reverseActions", "dsPropAlertModalReverseactions"),
   ],
   guidelines: [{ do: { text: "dsDocAlertModalDo1" }, dont: { text: "dsDocAlertModalDont1" } }],
 };
@@ -170,18 +157,12 @@ export const SIDE_PANEL_DOC: ComponentDoc = {
     },
     {
       name: "open / onOpenChange",
-      type: "controlled (required)",
+      type: "controlled",
       description: "dsPropSidePanelOpenOnopenchange",
-      required: true,
     },
     { name: "footer", type: "ReactNode", description: "dsPropSidePanelFooter" },
     { name: "description / icon", type: "string / Icon", description: "dsPropSidePanelHeader" },
-    {
-      name: "openHeader",
-      type: "boolean",
-      default: "false",
-      description: "dsPropSidePanelOpenHeader",
-    },
+    booleanProp("openHeader", "dsPropSidePanelOpenHeader"),
     {
       name: "back",
       type: "{ onClick; label }",
@@ -205,7 +186,7 @@ function EmptyStates({ withArt }: { withArt?: boolean }) {
         action={<Button>{t("designSystemSampleInvite")}</Button>}
       />
       <EmptyState
-        art={withArt ? "filters" : undefined}
+        art={withArt ? "search" : undefined}
         title={t("noResultsLabel")}
         action={<Button variant="outline">{t("clearFilters")}</Button>}
       />
@@ -232,7 +213,7 @@ export const EMPTY_STATE_DOC: ComponentDoc = {
     { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
     { name: "description", type: "string", description: "dsPropEmptyStateDescription" },
     { name: "action", type: "ReactNode", description: "dsPropEmptyStateAction" },
-    { name: "inline", type: "boolean", default: "false", description: "dsPropEmptyStateInline" },
+    booleanProp("inline", "dsPropEmptyStateInline"),
     { name: "art", type: "EmptyArtKind", description: "dsPropEmptyStateArt" },
   ],
   guidelines: [{ do: { text: "dsDocEmptyStateDo1" }, dont: { text: "dsDocEmptyStateDont1" } }],
@@ -362,6 +343,7 @@ export const SKELETON_DOC: ComponentDoc = {
       name: "SkeletonIdentity avatar / lines, SkeletonTile avatar",
       type: "string (the real avatar's size classes) / 2 | 3",
       description: "dsPropSkeletonIdentity",
+      required: true,
     },
     {
       name: "SkeletonRegion delayed",
@@ -431,8 +413,13 @@ export const TOAST_DOC: ComponentDoc = {
   props: [
     {
       name: "toast.success / info / error",
-      type: "(title, options?) => void",
+      type: "(title, options?) => string",
       description: "dsPropToastToastSuccessInfoError",
+    },
+    {
+      name: "toast.warning / loading / promise / dismiss",
+      type: "functions",
+      description: "dsPropToastOther",
     },
     { name: "options.description", type: "string", description: "dsPropToastOptionsDescription" },
     { name: "options.action", type: "{ label, onClick }", description: "dsPropToastOptionsAction" },
@@ -467,7 +454,7 @@ function RowVariants() {
           <PageRow href={null} title="Static row" trailing="12" />
         </RowList>
       </MatrixRow>
-      <MatrixRow label="compact · live">
+      <MatrixRow label="compact, live">
         <RowList>
           <PageRow href={null} compact title="Belongs to the row above" />
           <PageRow href={null} live title="Room 2" subtitle="Running late" />
@@ -499,16 +486,12 @@ export const PAGE_SECTION_DOC: ComponentDoc = {
     { name: "title", type: "string (required)", description: "dsPropTitle", required: true },
     { name: "action", type: "ReactNode", description: "dsPropPageSectionAction" },
     { name: "anchor", type: "string", description: "dsPropPageSectionAnchor" },
-    {
-      name: "prominent",
-      type: "boolean",
-      default: "false",
-      description: "dsPropPageSectionProminent",
-    },
+    booleanProp("prominent", "dsPropPageSectionProminent"),
     {
       name: "PageRow href / leading / trailing",
       type: "string | null / ReactNode",
       description: "dsPropPageRowSlots",
+      required: true,
     },
     {
       name: "PageRow compact / live / prominent",

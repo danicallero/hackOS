@@ -1,7 +1,7 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// Destination feedback and keyboard persistence for issue #849.
+// #849
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`statistics destination and preview (${reducedMotion})`, async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "chromium", "Desktop sortable grid");
@@ -50,8 +50,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.goto("/logistics/stats?tab=before");
     const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
     if (await notice.isVisible()) await notice.locator("button").click();
-    await page.getByRole("button", { name: "More actions", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Customize panel", exact: true }).click();
+    await page.getByRole("button", { name: "Customize layout", exact: true }).click();
     const handles = page.getByRole("button", { name: /Reorder statistics panel/ });
     await expect(handles).toHaveCount(2);
     if (await notice.isVisible()) await notice.locator("button").click();
@@ -184,7 +183,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.keyboard.press("Escape");
     await expect(placeholder).toHaveCount(0);
     await expect(handles.first().locator("../../..")).toContainText("Last name");
-    // #849: exercise pointer dragging from a fresh sensor/layout state.
+    // #849: pointer dragging needs a fresh sensor and layout state.
     await page.reload();
     await expect(handles).toHaveCount(3);
     if (await notice.isVisible()) await notice.locator("button").click();

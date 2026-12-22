@@ -42,10 +42,7 @@ import {
   scheduleStatusLabel,
 } from "./schedule-model";
 
-// The inline editors of the Manage Schedule table (H59): one cell per column,
-// each owning its own open/saving state and committing through the row's
-// `save*` callbacks. Extracted from page.tsx, which the page-size ratchet
-// keeps to the page itself.
+// H59
 
 export function StatusPill({
   item,
@@ -65,12 +62,8 @@ export function StatusPill({
 }
 
 /**
- * Status cell (H59): reads as the plain state badge (Hidden / Scheduled /
- * Shown) and opens a two-option menu so staff can flip an item
- * between shown and hidden without opening the editor. Deliberately a bare
- * badge rather than a bordered `<Select>` — a pill nested inside a second box
- * with its own chevron reads as two controls, and this column is scanned far
- * more often than it's edited (docs/DESIGN.md § container hierarchy).
+ * H59: a bare badge, as a bordered select inside the cell reads as two controls
+ * (docs/ui-standard.md §3).
  */
 export function EditableStatusCell({
   item,
@@ -159,12 +152,8 @@ export function EditableTextCell(props: {
 }
 
 /**
- * Plain HH:MM text field, not the native `<input type="time">` — that
- * control's AM/PM-vs-24h rendering follows the OS locale, not this app's
- * locale, so it can't guarantee a 24-hour clock across browsers/systems.
- * What's typed is read leniently (parseTimeOfDay: "9", "9:0", "930" all mean
- * 09:00/09:30) and committed canonical, so a run-of-show can be typed at
- * speed without four digits and a colon every time.
+ * Not `<input type="time">`: its 12/24h rendering follows the OS locale, so it cannot guarantee
+ * a 24-hour clock.
  */
 export function EditableTimeCell({
   value,
@@ -381,7 +370,6 @@ export function EditableScannableCell({
   disabled?: boolean;
   disabledHint?: string;
   fieldLabel: string;
-  /** Toast heading naming the edited field; defaults to the scanning one. */
   errorTitle?: string;
   onSave: (next: boolean) => Promise<CellSaveResult>;
 }) {
@@ -437,7 +425,7 @@ export function EditablePublishDateCell({
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!editing) setDraft(toDatetimeLocal(value)); // Resync local draft to latest server value while not mid-edit.
+    if (!editing) setDraft(toDatetimeLocal(value));
   }, [value, editing]);
 
   async function commit(nextDraft = draft): Promise<boolean> {
@@ -516,7 +504,7 @@ export function EditablePublishDateCell({
   );
 }
 
-/** Responsible-person editor (H59), a compact popover version of the schedule editor's OwnersField. */
+/** H59 */
 export function EditableOwnersCell({
   item,
   onUpdate,
@@ -557,7 +545,7 @@ export function EditableOwnersCell({
       setFreeTextName("");
       await refresh();
     } catch (err) {
-      // #1118: surface failures instead of an unhandled rejection.
+      // #1118
       toast.error(apiErrorText(err, t, t("couldNotAddUser")), t("toastAddOwner"));
     } finally {
       setBusy(false);

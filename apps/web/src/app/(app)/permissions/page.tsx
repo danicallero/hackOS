@@ -49,9 +49,7 @@ import { permissionTemplateName } from "./helpers";
 import { RoleList } from "./role-list";
 import { useRoles } from "./use-roles";
 
-// H8: the role hierarchy (T1s); each role opens its record at
-// /permissions/[roleId]. Grant rules belong to their role; the Rules view
-// lists them all read-only and opens each rule's role.
+// H8: grant rules belong to their role; the Rules view here is read-only.
 
 const createSchema = (t: Translate) =>
   z.object({
@@ -251,7 +249,11 @@ function PermissionsPageContent() {
         }
       >
         <Form {...form}>
-          <form id="create-role-form" onSubmit={form.handleSubmit(onCreate)} className="space-y-5">
+          <form
+            id="create-role-form"
+            onSubmit={form.handleSubmit(onCreate)}
+            className="space-y-(--page-section-gap)"
+          >
             <FormField
               control={form.control}
               name="name"

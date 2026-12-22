@@ -19,9 +19,8 @@ import { cn } from "@/lib/utils";
 import type { FieldValue, MyResponseDetail } from "../lib";
 
 /**
- * The applicant's five steps (H12, H15): done steps are ticked, the step the
- * application is at is filled, and later steps stay outlined, so a confirmed
- * place reads as finished rather than five identical dots.
+ * H12, H15: later steps stay outlined so a confirmed place reads as finished rather than
+ * identical dots.
  */
 export function ApplicationTimeline({ response }: { response: MyResponseDetail | null }) {
   const { t } = useLocale();
@@ -51,7 +50,7 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
             key={step.label}
             aria-current={current ? "step" : undefined}
             className={cn(
-              "relative flex min-w-0 flex-col items-center gap-1.5 text-center text-xs sm:text-sm",
+              "relative flex min-w-0 flex-col items-center gap-(--space-related) text-center text-xs sm:text-sm",
               index > 0 &&
                 "before:absolute before:top-3 before:right-1/2 before:h-px before:w-full before:bg-border",
               index > 0 && index <= currentStep && "before:bg-primary",
@@ -87,7 +86,6 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
   );
 }
 
-/** Fallback for older responses without an available immutable form snapshot. */
 export function ReadOnlyAnswers({ responses }: { responses: Record<string, unknown> }) {
   const { t } = useLocale();
   const entries = Object.entries(responses);
@@ -110,11 +108,7 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
   );
 }
 
-/**
- * A submitted application read back as question and answer pairs (H12): the
- * answers can no longer change, so they read as text, not disabled inputs.
- * Unanswered optional questions are left out.
- */
+/** H12: submitted answers cannot change, so they read as text rather than disabled inputs. */
 export function ApplicationAnswers({
   template,
   sections,
@@ -133,7 +127,7 @@ export function ApplicationAnswers({
     .filter((group) => group.fields.length > 0);
   if (groups.length === 0) return <EmptyState art="list" inline title={t("noAnswersSaved")} />;
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       {groups.map((group, i) => (
         <div key={group.section?.key ?? `ungrouped-${i}`} className="min-w-0 space-y-1">
           {group.section && (
@@ -141,7 +135,7 @@ export function ApplicationAnswers({
               {pickText(group.section.title, language)}
             </h3>
           )}
-          <dl className="grid gap-x-10 lg:grid-cols-2">
+          <dl className="grid gap-x-(--page-section-gap) lg:grid-cols-2">
             {group.fields.map((field) => (
               <div key={field.key} className="border-border/60 min-w-0 space-y-0.5 border-b py-2.5">
                 <dt className="text-meta leading-5 text-muted-foreground text-pretty">
@@ -239,7 +233,6 @@ function formatAnswerDate(value: string, language: Language) {
   return new Intl.DateTimeFormat(language, { dateStyle: "long", timeZone: "UTC" }).format(day);
 }
 
-/** Degree and university answers store an id; the public catalogue names it. */
 function CatalogueName({ catalogue, id }: { catalogue: "degrees" | "universities"; id: string }) {
   const [name, setName] = useState<string | null>(null);
   useEffect(() => {
@@ -262,7 +255,6 @@ function CatalogueName({ catalogue, id }: { catalogue: "degrees" | "universities
   return name ?? <SkeletonInline />;
 }
 
-/** The form's questions, grouped under their sections (H12). */
 export function ApplicationFields({
   applicationId,
   template,

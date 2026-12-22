@@ -13,7 +13,6 @@ import type {
   ContextualResourceLocator,
 } from "../../lib/route-policy.js";
 
-/** How a user was allowed to touch an enterprise. */
 export type EnterpriseAccess = "admin" | "owner";
 
 export interface EnterpriseResource {
@@ -28,7 +27,6 @@ function enterpriseIdFrom(request: FastifyRequest, locator: ContextualResourceLo
   return Number(value);
 }
 
-/** True when `userId` holds a sponsor row on `enterpriseId`. */
 async function ownsEnterprise(userId: number, enterpriseId: number): Promise<boolean> {
   const { rowCount } = await pool.query(
     `SELECT 1 FROM sponsors s JOIN enterprises e ON e.id = s.enterprise_id
@@ -39,11 +37,8 @@ async function ownsEnterprise(userId: number, enterpriseId: number): Promise<boo
 }
 
 /**
- * H43-H44: org admins (SPONSORS_MANAGE) manage every enterprise; linked sponsor
- * reps may edit the profile of the enterprise they belong to. The sponsor row
- * is the access grant for the representative themselves.
- * Returns how access was granted so the caller can restrict which fields an
- * owner (vs. an admin) is allowed to change.
+ * H43-H44: the sponsor row is the representative's grant. Returns how access was granted so callers
+ * can restrict the fields an owner may change.
  */
 export async function assertCanEditEnterprise(
   context: AuthorizationContext,
@@ -69,10 +64,8 @@ export async function assertCanEditEnterprise(
 }
 
 /**
- * DELTA(Hxx): the judge roster is enterprise-scoped, so managing it belongs to
- * a global queue/sponsor administrator or to the enterprise's own
- * representatives — never a room-level grant, and deliberately NOT open to the
- * roster judges themselves (a judge cannot recruit further judges).
+ * H46: the judge roster is enterprise-scoped, so only global queue/sponsor administrators or the
+ * enterprise's representatives manage it; roster judges cannot recruit judges.
  */
 export function requireEnterpriseJudgeManager(
   locator: ContextualResourceLocator,
@@ -88,12 +81,7 @@ export function requireEnterpriseJudgeManager(
   };
 }
 
-/**
- * The grant behind {@link requireEnterpriseJudgeManager}, callable directly by
- * routes whose enterprise is derived from the row being written (a room's
- * queue_group) rather than named in params or body. Same rule, one place:
- * global queue/sponsor administrators, or the enterprise's own reps.
- */
+/** For routes whose enterprise comes from the row being written, not from params or body. */
 export async function assertCanManageEnterpriseJudging(
   request: FastifyRequest,
   enterpriseId: number,
@@ -112,7 +100,7 @@ export async function assertCanManageEnterpriseJudging(
   throw new ForbiddenError("Not allowed to manage this enterprise's judging", { enterpriseId });
 }
 
-/** Shared H43/H44 enterprise resolver used by sponsor and challenge routes. */
+/** H43/H44 */
 export const enterpriseAccessPolicy: ContextualPolicyResolver<EnterpriseResource> = {
   name: "enterprise-access",
   async resolve(request, locator) {
@@ -129,7 +117,7 @@ export const enterpriseAccessPolicy: ContextualPolicyResolver<EnterpriseResource
   },
 };
 
-/** Named reusable preHandler; route metadata names the matching policy. */
+/** Route metadata names the matching policy. */
 export function requireEnterpriseAccess(locator: ContextualResourceLocator): preHandlerHookHandler {
   return async (request) => {
     const enterprise = await enterpriseAccessPolicy.resolve(request, locator);
@@ -146,14 +134,7 @@ export function enterpriseAccessFor(request: FastifyRequest): EnterpriseAccess {
   return result;
 }
 
-/**
- * H58: the sponsor FAQ is sponsor-only, not public and not everyone with
- * SPONSORS_MANAGE-adjacent access (unlike challenge-directory in the
- * challenges module, judges are deliberately excluded here — this is
- * logistics for companies attending as sponsors, not for the judging pool).
- * Org admins (SPONSORS_MANAGE) can always read it too, since they're the ones
- * writing it.
- */
+/** H58: judges are deliberately excluded; this is logistics for sponsor companies. */
 export const requireSponsorPortalAccess: preHandlerHookHandler = async (request) => {
   if (request.userId == null) throw new UnauthorizedError();
   const { rowCount: activeCount } = await pool.query(

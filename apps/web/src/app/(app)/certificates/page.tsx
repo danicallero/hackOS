@@ -1,7 +1,6 @@
 "use client";
 
-// The register of issued certificates (H24): verify, download and revoke.
-// It belongs to the certificates view of People, whose gear opens it.
+// H24
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
@@ -20,19 +19,23 @@ export default function IssuedCertificatesPage() {
   const allowed = useCan(CAPABILITIES.PRESENCE_MANAGE);
   if (!allowed) return <AccessDenied ask={t("noEventSettingsAccessDesc")} />;
   return (
-    <PageLayout>
-      <PageHeader
-        title={t("certificateIssuedRegister")}
-        context={<BackLink href="/users?view=certificates" label={t("certificates")} />}
-        secondaryActions={
-          <IconButton asChild label={t("certificateSettingsTitle")} variant="outline">
-            <Link href="/certificates/settings">
-              <GearSixIcon aria-hidden="true" />
-            </Link>
-          </IconButton>
-        }
+    <PageLayout width="workspace">
+      <IssuedCertificates
+        header={(create) => (
+          <PageHeader
+            title={t("certificateIssuedRegister")}
+            context={<BackLink href="/users?view=certificates" label={t("certificates")} />}
+            primaryAction={create}
+            secondaryActions={
+              <IconButton asChild label={t("certificateSettingsTitle")} variant="outline">
+                <Link href="/certificates/settings">
+                  <GearSixIcon aria-hidden="true" />
+                </Link>
+              </IconButton>
+            }
+          />
+        )}
       />
-      <IssuedCertificates />
     </PageLayout>
   );
 }

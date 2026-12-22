@@ -36,17 +36,16 @@ const LOOK: Record<
   done: { symbol: "checkmark.circle", tone: "neutral", ink: colors.secondaryLabel },
 };
 
-/** Wide enough for a three digit position at the figure size and for its caption in every language. */
+/** Fits three digits and the caption in every language. */
 export const QUEUE_LEAD_WIDTH = 72;
 
-/** The size is a pure function of the digit count, never of a measurement: shrink-to-fit froze at a tiny size in animated rows (R55). */
+/** A pure function of the digit count: shrink-to-fit froze at a tiny size in animated rows (R55). */
 function positionType(position: number) {
   const digits = String(position).length;
   if (digits <= 3) return type.largeTitle;
   return digits === 4 ? type.title : type.title2;
 }
 
-/** Only the symbol breathes, so the card itself stays still; Reduce Motion freezes it. */
 function Breathing({ active, children }: { active: boolean; children: ReactNode }) {
   const reduced = useReducedMotion();
   const level = useSharedValue(1);
@@ -66,7 +65,6 @@ function Breathing({ active, children }: { active: boolean; children: ReactNode 
   return <Animated.View style={style}>{children}</Animated.View>;
 }
 
-/** The state, always in this one shape: tinted capsule, hue on the symbol, label ink on the text. */
 function StateCapsule({ step }: { step: QueueStep }) {
   const { t } = useLocale();
   const look = LOOK[step];
@@ -97,7 +95,6 @@ function StateCapsule({ step }: { step: QueueStep }) {
 
 type Translate = (key: MessageKey, vars?: Record<string, string>) => string;
 
-/** What to do at the room, in one short line; Presenting has nothing to ask. */
 function cardAction(step: QueueStep, t: Translate) {
   switch (step) {
     case "goToDoor":
@@ -109,7 +106,6 @@ function cardAction(step: QueueStep, t: Translate) {
   }
 }
 
-/** The tutorial's pointer: a number in the row beside the fact a note below explains. */
 export function QueueMark({ n }: { n: number }) {
   return (
     <View
@@ -135,11 +131,7 @@ export function QueueMark({ n }: { n: number }) {
 
 export type QueueMarks = Partial<Record<"position" | "eta" | "rooms", number>>;
 
-/**
- * One queue of one project. Every state has one anatomy: a step at the room is a card whose first
- * line is what to do, the others are hairline rows led by the position. The tutorial draws this
- * same component per step (H38).
- */
+/** H38: the tutorial draws this same component per step. */
 export const QueueRow = memo(function QueueRow({
   item,
   step,
@@ -149,7 +141,6 @@ export const QueueRow = memo(function QueueRow({
 }: {
   item: QueueEntry;
   step: QueueStep;
-  /** Set by the tutorial only, to number the facts its notes explain. */
   marks?: QueueMarks;
   hideHint?: boolean;
   onPress?: () => void;
@@ -337,7 +328,7 @@ export const QueueRow = memo(function QueueRow({
   );
 });
 
-/** Placeholder rows with the real row's geometry, so loading never shifts the list. */
+/** Same geometry as the real row, so loading never shifts the list. */
 export function QueueRowsSkeleton({ rows = 3 }: { rows?: number }) {
   return (
     <SkeletonGroup testID="queue-skeleton">

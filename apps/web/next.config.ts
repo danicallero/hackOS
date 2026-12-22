@@ -2,6 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 import { INDEXABLE_PUBLIC_PATHS } from "./src/lib/public-paths";
+import { PUBLISHED_URL_REDIRECTS } from "./src/lib/redirects";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -14,7 +15,7 @@ const nextConfig: NextConfig = {
   // compile it as part of the app build.
   transpilePackages: ["@hackos/shared"],
   // Route changes are React transitions; <ViewTransition> in (app)/template.tsx
-  // crossfades the content region (docs/DESIGN.md §2 "Route transitions").
+  // crossfades the content region (docs/design-web.md, route transitions).
   experimental: { viewTransition: true },
   // Link previewers read only <head>; streamed metadata would arrive after it.
   htmlLimitedBots: /.*/,
@@ -28,6 +29,7 @@ const nextConfig: NextConfig = {
     // The public schedule used to live at its own route; it is now /timetable for everyone.
     return [
       { source: "/horario", destination: "/timetable", permanent: true },
+      ...PUBLISHED_URL_REDIRECTS,
       // H51: notification settings moved from an inbox tab to the page behind its gear.
       {
         source: "/inbox",

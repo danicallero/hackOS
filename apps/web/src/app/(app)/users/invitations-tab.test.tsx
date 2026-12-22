@@ -160,7 +160,6 @@ describe("invitations workspace paging", () => {
       setValue.call(input, "ana");
       input?.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    // Nothing is requested per keystroke, only after the debounce.
     expect(directoryCalls()).toHaveLength(before);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
@@ -168,5 +167,31 @@ describe("invitations workspace paging", () => {
     await flush();
     expect(directoryCalls().at(-1)).toMatchObject({ q: "ana", offset: 0 });
     expect(directoryCalls()).toHaveLength(before + 1);
+  });
+});
+
+describe("invitation inspector", () => {
+  const panelButton = (name: string) =>
+    [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === name) as
+      | HTMLButtonElement
+      | undefined;
+
+  it("asks to withdraw inside the panel, not in a second dialog, then withdraws", async () => {
+    const post = vi.mocked(api.post);
+    post.mockResolvedValue({});
+    await act(async () => container.querySelector<HTMLElement>("tbody tr")?.click());
+    await flush();
+    await act(async () => panelButton("withdrawInvitation")?.click());
+    expect(document.body.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(document.body.textContent).toContain("withdrawInvitationDesc");
+
+    await act(async () => panelButton("cancel")?.click());
+    expect(document.body.textContent).not.toContain("withdrawInvitationDesc");
+    expect(post).not.toHaveBeenCalled();
+
+    await act(async () => panelButton("withdrawInvitation")?.click());
+    await act(async () => panelButton("withdrawInvitation")?.click());
+    await flush();
+    expect(post).toHaveBeenCalledWith("/api/invites/1/expire");
   });
 });

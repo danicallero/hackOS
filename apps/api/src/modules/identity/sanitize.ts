@@ -26,10 +26,8 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Application answers are user-controlled. Even when an administrator has
- * explicitly opted a field into anonymous audit retention, direct identity
- * tokens are rejected from string values. A false positive drops one optional
- * audit value; a false negative would create a new identity copy (H54).
+ * H54: a false positive drops one optional value; a false negative copies identity into the
+ * anonymous dataset.
  */
 function safeDemographicText(
   value: unknown,
@@ -83,8 +81,7 @@ function ageFromDate(value: unknown, asOf: Date): number | null {
   return age >= 0 && age <= 150 ? age : null;
 }
 
-/** A birth year intentionally has no day/month precision. Age therefore uses
- * the event year, matching the aggregate application-statistics transform. */
+/** A birth year has no day precision, so age uses the event year, as application statistics do. */
 function ageFromBirthYear(value: unknown, asOf: Date): number | null {
   const year = numericValue(value);
   if (year == null) return null;
@@ -107,14 +104,12 @@ async function applicationUniversityValue(
       );
       cachedNames.set(id, rows[0]?.name ?? null);
     }
-    // Do not retain an unresolved directory key as if it were the required
-    // university value. It is an internal identifier, not an audit label.
+    // An unresolved directory key is an internal id, not an audit label.
     return safeDemographicText(cachedNames.get(id), 200, identity);
   }
   return safeDemographicText(value, 200, identity);
 }
 
-/** Plausible integer ranges for numeric answers that feed a demographic dimension. */
 const NUMBER_RANGES: Record<string, { min: number; max: number }> = {
   age: { min: 0, max: 150 },
   graduation_year: { min: 1900, max: 2200 },
@@ -177,8 +172,7 @@ async function sanitizeAnonymousAuditValue(
   universityNames: Map<number, string | null>,
   asOf: Date,
 ): Promise<AnonymousAuditValue | null> {
-  // Personal files are never copied into the permanent anonymous dataset,
-  // even if a future admin accidentally enables retention on a file field.
+  // Files never enter the anonymous dataset, even if a field is marked for retention.
   if (field.kind === "file" || field.kind === "images") return null;
 
   if (field.kind === "university") {
@@ -204,7 +198,6 @@ function sanitizeScalarOrList(
   return null;
 }
 
-/** The snapshot's fields an administrator explicitly opted into anonymous audit retention. */
 function retainedTemplateFields(template: unknown): TemplateField[] {
   if (!Array.isArray(template)) return [];
   return template.filter(
@@ -217,19 +210,12 @@ function retainedTemplateFields(template: unknown): TemplateField[] {
   );
 }
 
-/**
- * Copy only explicitly retained fields from the immutable form snapshot tied
- * to each submitted response. Missing answers are skipped; no current mutable
- * form, label, or hardcoded demographic list participates in this decision.
- */
+/** Read from each response's immutable form snapshot, never the current form. */
 export async function extractAnonymousAuditFields(
   client: pg.PoolClient,
   user: UserRemovalRow,
 ): Promise<AnonymousAuditField[]> {
-  // Email changes are intentionally retained only in this transient table so
-  // cleanup can find legacy denormalized copies. They are also identity
-  // tokens: an old address must not be copied into a supposedly anonymous
-  // demographic answer after the current users.email has changed (H54).
+  // H54: former addresses are identity tokens too.
   const { rows: historicalEmailRows } = await client.query<{ email: string }>(
     `SELECT email FROM user_email_history WHERE user_id = $1`,
     [user.id],

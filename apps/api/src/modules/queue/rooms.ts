@@ -20,14 +20,10 @@ import { placeGroupsOnTop } from "./ordering.js";
 
 import type { QueueEntryRow } from "./types.js";
 
-// ── H35: pause / resume a room ───────────────────────────────────────────────
-
 /**
- * Pause (H35, plan/07 §4): `called` entries of the room are reinjected into
- * `waiting` at the TOP of their challenge's shared queue, preserving arrival
- * order — whoever has been called longest ends up topmost. in_room/presenting
- * finish normally (untouched); the pump skips paused rooms. No call_count
- * penalty (this is the org's fault, not the team's).
+ * H35, plan/07 §4: `called` entries return to the TOP of their shared queue, longest-called
+ * topmost. in_room/presenting finish normally. No call_count penalty: this is the
+ * organization's doing, not the team's.
  */
 export async function pauseRoom(roomId: number, actorId: number): Promise<void> {
   let scopedMarker: boolean | null = null;
@@ -39,7 +35,7 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
     if (stateRes.rowCount === 0) throw new NotFoundError("Room not found", { roomId });
     const fixtureMarker = await assertQueueRoomScope(client, actorId, roomId);
     scopedMarker = fixtureMarker;
-    if (stateRes.rows[0].is_paused) return; // idempotent no-op
+    if (stateRes.rows[0].is_paused) return;
 
     await client.query(`UPDATE room_queue_state SET is_paused = true WHERE room_id = $1`, [roomId]);
     await audit(client, {
@@ -63,15 +59,11 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
       [roomId, fixtureMarker],
     );
 
-    // Group by queue_group — "top" is relative to the group's shared queue,
-    // which is the ordering key space positions live in (ordering.ts). One
-    // group per challenge today, so this partitions exactly as it used to.
+    // Positions live per queue_group, so "top" is relative to the group.
     const byGroup = new Map<number, QueueEntryRow[]>();
     for (const e of calledEntries as Array<QueueEntryRow & { queue_group_id: number | null }>) {
       const groupId = e.queue_group_id;
-      // A managed challenge should always have a group row, but a
-      // negative synthetic key keeps such a row in its own partition rather
-      // than silently merging every ungrouped entry together.
+      // A negative key keeps an ungrouped entry from merging with other ungrouped ones.
       const key = groupId ?? -e.challenge_id;
       const list = byGroup.get(key) ?? [];
       list.push(e);
@@ -103,10 +95,7 @@ export async function pauseRoom(roomId: number, actorId: number): Promise<void> 
         })),
       );
     }
-    // The room-level pause itself isn't a queue_entries transition; the one
-    // pause action maps to one QUEUE_ROOM_CHANGED broadcast (below) and one
-    // history row per reinjected entry (needed by the per-entry history
-    // endpoint, H34).
+    // One broadcast for the pause, but one history row per reinjected entry (H34).
   });
 
   await afterCommit(`room ${roomId} pause broadcast`, () =>

@@ -54,8 +54,7 @@ export function OverviewTab() {
     { ...presenceQuery, resourceKey: ["logistics", "presence", "conflicts"] },
   );
 
-  // H24/H27: each read model keeps its own failure and retry path so one
-  // outage cannot make another operational dataset look empty or unknown.
+  // H24/H27: separate failure and retry per read, so one outage cannot make other data look empty.
   const loadError = (
     query: { error: unknown; refetch: () => void },
     fallback = t("attendanceDataUnavailable"),
@@ -77,7 +76,7 @@ export function OverviewTab() {
           {
             id: "accredited",
             label: t("accredited"),
-            value: accreditation.data?.reduce((total, item) => total + item.count, 0) ?? "—",
+            value: accreditation.data?.reduce((total, item) => total + item.count, 0) ?? null,
             href: "/logistics/presence?tab=people",
           },
         ]
@@ -87,7 +86,7 @@ export function OverviewTab() {
           {
             id: "present",
             label: t("presentEstimate"),
-            value: estimate.data?.presentCount ?? "—",
+            value: estimate.data?.presentCount ?? null,
             context: estimate.connected ? undefined : t("reconnectsAutomatically"),
             href: canScanDoor ? "/logistics/presence?tab=hours" : undefined,
           },

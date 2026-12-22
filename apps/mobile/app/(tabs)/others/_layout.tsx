@@ -49,7 +49,6 @@ export default function OthersLayout() {
         }}
       />
       <Stack.Screen name="scan-log" />
-      {/* Compact title over the scrolling queue, like Open-source licenses; iPad keeps its large title. */}
       <Stack.Screen
         name="queue"
         options={

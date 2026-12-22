@@ -2,7 +2,7 @@
 
 Living documentation for how the current code implements the product. The
 normative functional source of truth remains `plan/historias-hackos.md`
-(stories H1–H74) and `plan/07-datos-relevantes-ers.md` (hard invariants);
+(stories H1–H75) and `plan/07-datos-relevantes-ers.md` (hard invariants);
 this folder explains *how* the code implements the relevant slices. If a doc
 here disagrees with `plan/`, the plan wins and the doc (or the code) is the bug.
 
@@ -34,9 +34,13 @@ One line per doc. Each topic has one home: link to it instead of restating it.
 |---|---|
 | [Branding and licensing](../BRANDING.md) | What the AGPL does not cover (HackUDC/GPUL brand and artwork) and where each brand asset lives |
 | [API reference](./api-reference.md) | What each `apps/api` module owns and the conventions shared by all of them |
+| API modules | [access](./api/access.md), [applications](./api/applications.md), [errors](./api/errors.md), [identity](./api/identity.md), [logistics](./api/logistics.md), [notifications](./api/notifications.md), [projects-and-queue](./api/projects-and-queue.md), [realtime](./api/realtime.md), [reporting](./api/reporting.md), [sponsors](./api/sponsors.md) |
 | [Architecture & infrastructure](./architecture.md) | Services, network boundary, state ownership, scaling and the big decisions |
 | [Database schema](./database-schema.md) | Generated ERD and the migration identity/checksum rules |
-| [Design system, UI & UX](./DESIGN.md) | Tokens, colour, type, brand, accessibility and copy rules for every surface |
+| [Design system, UI & UX](./DESIGN.md) | Cross-surface principles, domain states, accessibility and copy rules |
+| [Web design rules](./design-web.md) | Edition, tokens, brand, layout, overlays and other web rules |
+| [Mobile design rules](./design-mobile.md) | Component contract, tokens, editors, wallet, Live Activities |
+| [TV design rules](./design-tv.md) | Venue and kiosk screens |
 | [Web UI standard](./ui-standard.md) | The web component contract: page types, sizes, components, action intention, motion, enforced bans |
 | [Navigation](./navigation.md) | Capability-to-workspace mapping on web and tabs on mobile |
 | [Test coverage and execution](./testing.md) | Suite inventory, coverage map and runtime policy |
@@ -64,6 +68,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 |---|---|
 | [Sponsor planning](./sponsor-planning.md) | Claimable schedule slots, company activities and how they stay in sync (H68, H69) |
 | [Account deletion](./account-deletion.md) | Data inventory, retention boundary and anonymization flows (H54) |
+| Account removal detail | [data lifecycle by table](./account-deletion/data-lifecycle.md), [assumptions ledger](./account-deletion/assumptions.md) |
 | [Attendance certificates](./certificates.md) | Policy, variants, PDF, verification code, override and revoke |
 | [Catering and activity RSVPs](./catering-rsvp.md) | Per-activity answers, options, exclusions and headcounts |
 | [Content reports](./content-reports.md) | Reports of projects and profiles, and the organizer inbox (H18) |
@@ -75,7 +80,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Help desk client contract](./help-desk-contract.md) | Request/response contract the web and mobile clients rely on |
 | [Judging timing](./project-lifecycle-audit.md) | Track targets, preparation allowances, timing rules (H30, H33–H37) |
 | [Live Activities / Live Updates](./live-activities.md) | State builders, device registry, push worker, APNs/Android formats (#966) |
-| [Multi-edition support](./multi-edition-plan.md) | Editions, roles per edition, `X-Edition`, read-only closed editions, closing effects (Spanish) |
+| [Multi-edition support](./multi-edition-plan.md) | Editions, roles per edition, `X-Edition`, read-only closed editions, closing effects |
 | [Native projects](./projects.md) | Drafts, snapshots, phases, gallery, invitations, winners |
 | [Notifications & announcements](./notifications.md) | Announcement model, targeting, and the outbox/dispatch pipeline (H50–H53) |
 | [Onboarding](./onboarding.md) | Edition identity, resumable steps, RSVP answers, mentor publication |
@@ -98,7 +103,8 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | Doc | Read it for |
 |---|---|
 | [Accessibility audit](./accessibility-audit.md) | The 2026-11-01 audit: fixed defects, per-route coverage, limits |
-| [Usability audit](./usability-audit.md) | The 2026-12-14 walkthrough by actor: prioritized problems, proposals, effort (Spanish) |
+| [Usability audit](./usability-audit.md) | Open items and decisions from the 2026-12-14 walkthrough |
+| Web conventions by topic | [accounts](./web/accounts.md), [applications](./web/applications.md), [components](./web/components.md), [feedback](./web/feedback.md), [forms](./web/forms.md), [layout](./web/layout.md), [page-structure](./web/page-structure.md), [project-screens](./web/project-screens.md), [public-pages](./web/public-pages.md), [schedule-screens](./web/schedule-screens.md), [server-state](./web/server-state.md), [tables](./web/tables.md) |
 | [Logistics, web](./logistics-web.md) | Overview, person corrections and what is left to the mobile app (H22–H26) |
 | [Help desk, web](./help-desk-web.md) | Web screens for helpers, requests, inbox and coverage |
 | [Onboarding, web](./onboarding-web.md) | The `/onboarding` journey and organizer settings |
@@ -108,7 +114,8 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 
 | Doc | Read it for |
 |---|---|
-| [Mobile app](./mobile.md) | Auth, tabs, participant and operator screens, scanners, story status |
+| [Mobile app](./mobile.md) | App-wide rules and the map of areas |
+| Mobile by area | [shell](./mobile/shell.md), [adaptive](./mobile/adaptive.md), [ui](./mobile/ui.md), [auth](./mobile/auth.md), [account](./mobile/account.md), [profiles](./mobile/profiles.md), [diary](./mobile/diary.md), [wallet](./mobile/wallet.md), [projects](./mobile/projects.md), [schedule](./mobile/schedule.md), [notifications](./mobile/notifications.md), [help-desk](./mobile/help-desk.md), [scanner](./mobile/scanner.md), [nfc](./mobile/nfc.md), [operator](./mobile/operator.md), [live-activities](./mobile/live-activities.md), [live-updates-android](./mobile/live-updates-android.md), [api](./mobile/api.md), [testing](./mobile/testing.md) |
 | [Mobile surface states](./mobile-surface-states.md) | Loading/empty/error/refresh matrix per route and sheet |
 | [RouterTabs](./router-tabs.md) | The reusable tab shell: API, Liquid Glass, overflow, safe areas |
 | [Builds and release](./mobile-release.md) | Index of the three runbooks below |
@@ -127,7 +134,3 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Observability and incidents](./observability.md) | Alerts and their runbooks, public probe, error logs, fault drills, launch checklist |
 | [Production capacity](./production-capacity.md) | The 500-connection model, RAM ceilings, Grafana signals |
 | [Big-event readiness](./big-event-readiness.md) | Pre-event checklist for ~600 concurrent identities |
-
-### Historical
-
-Closed audits and task plans, not required reading: [`audits/README.md`](./audits/README.md).

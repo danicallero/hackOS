@@ -13,10 +13,8 @@ type PhoneInputProps = Omit<
 };
 
 /**
- * Telephone field on the shared Input scale. Groups digits while typing and,
- * on blur, rewrites a valid number in international form (`+34 600 11 12 22`).
- * Numbers without a prefix are read as Spanish; validity is checked by the
- * form (`normalizePhone`), never by verifying the line.
+ * Numbers without a prefix are read as Spanish. The form validates with
+ * `normalizePhone`; the line itself is never verified.
  */
 function PhoneInput({ value, onChange, onBlur, ...props }: PhoneInputProps) {
   return (

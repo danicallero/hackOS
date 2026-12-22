@@ -39,10 +39,8 @@ export function FormModalShell({
   title,
   visible,
 }: {
-  /** Painted behind the whole sheet, form and overlay alike. */
   ambient?: ReactNode;
   children: ReactNode;
-  /** A whole-screen card that rises from the bottom, with floating controls and a painted backdrop. */
   immersive?: boolean;
   /** Floats under the header's buttons, such as an error toast; `top` is where they end. */
   notice?: (top: number) => ReactNode;

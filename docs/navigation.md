@@ -16,8 +16,10 @@ organizers with `presence:manage`; the issued register is `/certificates`.
 The section owns one Save for automatic/review thresholds, presentation
 requirement and issuer name. **People → Certificates**
 (`/users?view=certificates`, `presence:manage`) provides the review
-queue, full evidence timeline, explicit certified-hour awards and university
-filters. CSV exports require `logistics:stats`.
+queue and university filters; each person opens on their record's Attendance
+view (`/users/{id}?tab=attendance`) with the full evidence timeline and the
+explicit certified-hour award. `presence:manage` alone admits that reduced
+record. CSV exports require `logistics:stats`.
 
 ## Contents
 
@@ -57,8 +59,8 @@ nav gated on `role` instead. The mobile My Projects tab needs only event access 
 The personal sidebar exposes, in this order, **Home**, **Help desk** (with a help desk
 capability), **Projects**, **Contacts**, **My applications** and **My profile**.
 The **Workspaces** group (label and divider) only renders when at least one workspace has a visible item. Home opens Event (`/event`) and groups Schedule (`/timetable`)
-and Inbox (`/inbox`) in a shared internal navigation row. The inbox's All and
-Unread filter (`/inbox`, `/inbox?view=unread`) and its notification settings
+and Inbox (`/inbox`) in a shared internal navigation row. The inbox's "Unread
+only" toggle (`/inbox?view=unread`) and its notification settings
 gear (`/inbox/preferences`; the old `/inbox?tab=preferences` redirects there)
 sit in one control row above the messages.
 Schedule opens on today, else the next day with activities, else the event's
@@ -77,8 +79,9 @@ states. Record titles and route-specific controls sit below those tracks.
 
 A **pure applicant** has no role-derived event access, operational capability,
 or room-judge/sponsor-rep association (`isPureApplicant` in `session.tsx`).
-Contacts and the profile's Wallet section hide; Home omits Inbox and Projects opens the gallery instead of
-requesting a private team list. Projects itself hides while the gallery has no
+Contacts and the profile's Wallet section hide; Home omits Inbox and the personal Projects entry links
+straight to `/gallery` (`personalProjectsNavItem`, applied by the sidebar and quick search), so no
+client redirect flashes `/my-project` first; a direct visit to `/my-project` still lands on the gallery. Projects itself hides while the gallery has no
 public opening (`hideWithoutGallery`), since it would lead nowhere; `/gallery`
 then says that a project needs a confirmed place and links to My applications.
 API audience and capability checks still govern every destination.
@@ -106,7 +109,7 @@ applicant, Certificates and Public profile with current event access, Roles
 with at least one role; a section left empty is dropped. One section is
 mounted at a time: editable ones save from the `ContextualSaveBar`, and
 leaving one with unsaved edits asks first.
-`/wallet` redirects to `?tab=wallet`, keeping the email's `add=apple|google`.
+`/wallet` redirects to `?tab=wallet`, keeping the email's `add=` (Next forwards the query).
 
 `/event` is the default landing destination after sign-in and verification.
 It answers "what now?" in this order, and each part disappears when it has
@@ -153,7 +156,7 @@ never over-grants access.
 | Workspace | Items | Visible when |
 | --- | --- | --- |
 | Overview | Overview (`/logistics/stats`) | `logistics:stats`, `statistics:manage` or a shared Statistics panel |
-| People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings`) |
+| People | Directory (`/users`, with its views), Applications, Manage projects (Projects for readers without `projects:*`) | Directory: any capability of one of its views (below); Applications: `applications:review`, `applications:decide` or `applications:manage`; Manage projects: `projects:read`, `projects:edit`, or an assigned-judge/sponsor-rep association, exactly what the page admits (`judge:panel` without a room opens nothing there; the project form and rules live in `/projects/settings` only: the settings search entries point there, and `/projects/form` and `/settings/event?tab=projects` redirect to it) |
 | Companies | Company portal (`/sponsor-logistics`) | Sponsor reps or any capability that opens one of its staff views (see [Sponsor logistics](#sponsor-logistics)); company and challenge management live in this portal |
 | Judging | Queue operations (`/queue`, *Queues* in the sidebar), Judging desk | Queue operations: `queue:operate`, `queue:admin`, `judge:panel`, `sponsors:manage` or a sponsor-rep association (Room configuration tab: `queue:admin` only); Judging desk: `queue:operate`, `queue:admin`, `judge:panel` or an assigned-judge association |
 | Programme | Activities (`/schedule`, with its views), Announcements, Screens (`/tv/control`) | Activities: any capability of one of its views (below); Announcements: `announcements:manage`; Screens: `tv:control`. Representatives without a staff view book their hours from their portal; `/schedule` takes them there (H68) |
@@ -179,6 +182,10 @@ with no view at all the page denies access.
 | | RSVP and diets (`rsvp`) | `logistics:stats` or `meal-plans:export` |
 | | Company talks (`talks`) | `schedule:manage` or `sponsors:manage` |
 | Enterprises `/enterprises` | All (none), Merchandising (`merch`), Stands (`stands`) | Reached from the Company portal |
+
+Moved addresses that need no logic are listed in `apps/web/src/lib/redirects.ts` and served by `next.config.ts` `redirects()`
+(query strings are forwarded); a `page.tsx` stub remains only where a redirect rewrites a query value, reads a path
+parameter or the session (`/logistics/presence`, `/logistics/rsvps`, `/sponsor-merch`, `/logistics`).
 
 Old addresses redirect to their view: `/logistics/presence?tab=` overview to
 `presence`, hours to `hours`, people to All, certificates to `certificates`;
@@ -252,9 +259,10 @@ gets the same place in the navigation: **My companies**, right after Home,
 opening the Company tab's list (`useOwnCompanies` gives `"several"`); see
 [Sponsors](./sponsors.md#representatives-of-several-companies-h44-h68-h72).
 A representative does not see the personal **Projects** entry unless they are
-also building a project, nor **My applications** unless they have an
-application (`hideForSponsorRepWithout`): their company's projects and the
-gallery live in the Projects workspace, and they attend through their company.
+also building a project (`hideForSponsorRepWithout`): their company's projects
+and the gallery live in the Projects workspace. **My applications** stays for
+everyone, so a representative can always reach or start an application.
+Page instructions longer than 280 characters start folded (`PageInstructions`).
 For the same reason the public page shows its apply button and open
 applications only to visitors who are signed out or may still need a place. Everyone else's navigation is unchanged.
 
@@ -329,7 +337,7 @@ every workspace and every item (`apps/web/src/lib/session.tsx`).
   independent filter by activity kind (`components/public/schedule-kind-filter.tsx`)
   is grouped in the same FilterMenu whenever the feed spans more than one `ACTIVITY_KINDS`
   value, mirroring the mobile app's kind filter (open to everyone there too —
-  `docs/mobile.md`'s Schedule/Horario section). The Manage Schedule table
+  `docs/mobile/schedule.md`). The Manage Schedule table
   (`app/(app)/schedule/schedule-dialogs.tsx`'s `useScheduleFilters`) offers the
   same filter over the full, unfiltered `ACTIVITY_KINDS` list rather than what
   happens to be present, since a staff editor also needs to find kinds with
@@ -380,7 +388,7 @@ hidden destinations stay routable:
   Statistics destination is the staff operations hub for the person finder,
   scan history, and sync reconciliation. Holders of `sponsors:manage` (with or
   without a scanner capability) also get Account → Staff → Company tags, to
-  link NFC tags and wristbands to companies (#935, `mobile.md`); it is not a
+  link NFC tags and wristbands to companies (#935, `mobile/diary.md`); it is not a
   tab. Company-tag links `/s/<code>` (`app/s/[code].tsx`) open outside the
   session guard and resume after sign-in.
 - **Queue-only operator** (`queue:operate`, `queue:admin`, or `*`, without a

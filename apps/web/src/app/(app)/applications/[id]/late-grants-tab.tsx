@@ -1,7 +1,6 @@
 "use client";
 
-// Late submission permits (H10, H12): let an existing account, with no response
-// or only a draft, submit this form once outside its window.
+// H10, H12
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
@@ -109,7 +108,7 @@ export function LateGrantsTab({ id }: { id: number }) {
       cell: (row) => (
         <div className="min-w-0">
           <div className="truncate font-medium">
-            {[row.name, row.surname].filter(Boolean).join(" ") || "—"}
+            {[row.name, row.surname].filter(Boolean).join(" ")}
           </div>
           <div className="text-muted-foreground truncate text-xs">{row.email}</div>
         </div>
@@ -216,7 +215,7 @@ export function LateGrantsTab({ id }: { id: number }) {
         rowName={(row) => [row.name, row.surname].filter(Boolean).join(" ") || row.email}
         rowActions={rowActions}
         renderMobileRow={(row) => (
-          <div className="flex items-start justify-between gap-2.5 px-2 py-3">
+          <div className="flex items-start justify-between gap-3 px-2 py-3">
             <div className="min-w-0 space-y-1">
               {columns.map((column) => (
                 <div key={column.id} className="wrap-anywhere text-sm">

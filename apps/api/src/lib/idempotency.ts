@@ -6,7 +6,7 @@ import { pool } from "../db/pool.js";
 import { ConflictError } from "./errors.js";
 
 /**
- * Idempotency contract (plan/03 Fase 0; plan/07 §2). Critical mutations —
+ * Idempotency contract (plan/07 §2). Critical mutations —
  * scanner flows (H22, H25, H26), queue transitions, spot confirmation —
  * accept an `Idempotency-Key` header. Same key + same request target/body replays
  * the stored response instead of re-executing; same key with a DIFFERENT
@@ -21,16 +21,6 @@ import { ConflictError } from "./errors.js";
  * route parameters so target-bearing admin routes cannot cross-replay.
  */
 
-/**
- * A "first execution" that never reaches `idempotencyOnSend` (dropped
- * connection, backgrounded app mid-request, server restart) would otherwise
- * leave `response_status` NULL forever — every retry with that key (mobile
- * scanners reuse the persisted scan id as the key, so this is exactly the
- * offline scan-queue replay path) then 409s as "still in flight" permanently,
- * jamming that scan and everything queued behind it (H22, H25, H26). Past
- * this age, a still-NULL row is treated as abandoned and reclaimed instead
- * of blocking forever.
- */
 const STALE_IN_FLIGHT_MS = 30_000;
 
 /**
@@ -43,7 +33,6 @@ const STALE_IN_FLIGHT_MS = 30_000;
 const IDEMPOTENCY_IN_FLIGHT_RETENTION_DAYS = 1;
 const PURGE_BATCH = 1000;
 
-/** Batched purge of expired rows; returns the number deleted. */
 export async function purgeExpiredIdempotencyKeys(): Promise<number> {
   let total = 0;
   for (;;) {
@@ -89,7 +78,7 @@ declare module "fastify" {
       scope: string;
       hash: string;
       replayed: boolean;
-      /** H54: keep a pending self-removal marker across a 5xx. */
+      /** H54 */
       preserveOnFailure?: boolean;
     };
   }
@@ -129,7 +118,7 @@ async function reclaimStaleInFlight(
  */
 export async function idempotencyGuard(req: FastifyRequest, reply: FastifyReply): Promise<void> {
   const key = req.headers["idempotency-key"];
-  if (!key || typeof key !== "string") return; // header optional; without it the route runs normally
+  if (!key || typeof key !== "string") return;
 
   const scope =
     req.idempotencyScope ??
@@ -146,7 +135,7 @@ export async function idempotencyGuard(req: FastifyRequest, reply: FastifyReply)
 
   if (inserted.rowCount === 1) {
     req.idempotency = { key, scope, hash, replayed: false };
-    return; // first execution; onSend hook stores the response
+    return;
   }
 
   const existing = await pool.query(
@@ -167,9 +156,8 @@ export async function idempotencyGuard(req: FastifyRequest, reply: FastifyReply)
     });
   }
   req.idempotency = { key, scope, hash, replayed: true };
-  // Returning the sent reply is significant: merely calling send() from an
-  // async pre-handler still lets Fastify continue to the route handler, which
-  // would repeat side effects despite returning the stored response.
+  // Calling send() alone from an async pre-handler lets Fastify continue to the
+  // route handler, repeating side effects.
   return reply
     .code(row.response_status)
     .header("idempotency-replayed", "true")
@@ -214,7 +202,6 @@ export async function replayCompletedIdempotency(
   return true;
 }
 
-/** Registered globally in app.ts: persists responses for first executions. */
 export async function idempotencyOnSend(
   req: FastifyRequest,
   reply: FastifyReply,

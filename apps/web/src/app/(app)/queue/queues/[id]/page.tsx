@@ -1,10 +1,6 @@
 "use client";
 
-// One judging queue, as a page (H46). This is a record's own detail — the
-// queue itself, its teams in call order, the rooms working it — so it is a
-// route, not a dialog (DESIGN.md §5 "Is it a dialog at all?"): a live,
-// scannable list that operators link to, keep open beside the judging panel,
-// and come back to.
+// H46: a route, not a dialog: operators link to it and keep it open beside the judging panel.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
@@ -20,6 +16,7 @@ import { MultiSelect } from "@/components/common/multi-select";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
@@ -32,6 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLiveReload } from "@/hooks/use-live-reload";
+import { isNotFoundError } from "@/lib/api";
 import { canAccessSponsorWorkspace, textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -85,7 +83,7 @@ export default function QueueDetailPage() {
   const [dragOver, setDragOver] = useState<{ entryId: number; side: "before" | "after" } | null>(
     null,
   );
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [name, setName] = useState("");
   const [doorBuffer, setDoorBuffer] = useState("");
   const [busy, setBusy] = useState(false);
@@ -111,14 +109,14 @@ export default function QueueDetailPage() {
         setRoomIds(found.rooms.map((room) => room.id));
       }
       setStatus("ready");
-    } catch {
-      setStatus("error");
+    } catch (err) {
+      setStatus(isNotFoundError(err) ? "missing" : "error");
     }
   }, [queueGroupId]);
 
   useEffect(() => {
     if (!Number.isFinite(queueGroupId)) {
-      setStatus("error");
+      setStatus("missing");
       return;
     }
     void load();
@@ -144,12 +142,15 @@ export default function QueueDetailPage() {
     return <SkeletonRecord aside={false} />;
   }
 
-  if (status === "error" || !queue) {
+  if (status !== "ready" || !queue) {
+    const failed = status === "error";
     return (
-      <div className="space-y-6">
-        <BackLink href="/queue?tab=queues" label={t("judgingQueues")} />
-        <EmptyState art="warning" title={t("queueNotFound")} />
-      </div>
+      <PageState
+        art={failed ? "warning" : "lost"}
+        title={t(failed ? "couldNotLoadQueueSetup" : "queueNotFound")}
+        back={{ href: "/queue?tab=queues", label: t("judgingQueues") }}
+        onRetry={failed ? () => void load() : undefined}
+      />
     );
   }
 
@@ -246,7 +247,7 @@ export default function QueueDetailPage() {
     setEditingPosition(null);
     setBusy(true);
     try {
-      // The API clamps out-of-range ranks to the queue's last position.
+      // The API clamps out-of-range ranks to the last position.
       await moveQueueEntry(entryId, 1_000_000_000);
       await load();
       toast.success(t("queueTeamSentToEnd"), { compactTitle: t("sendToEnd") });
@@ -283,9 +284,7 @@ export default function QueueDetailPage() {
       return;
     }
 
-    // A called team has no waiting-line rank (it already entered the waiting
-    // room) — dropping onto one means "send to the front of the waiting
-    // line," matching the same `?? 1` default the position button below uses.
+    // A called team has no rank; dropping onto one means the front of the waiting line.
     const targetPosition = target.position ?? 1;
     const side =
       event.clientY >
@@ -305,7 +304,7 @@ export default function QueueDetailPage() {
         meta={queue.group.enterprise_name}
       />
 
-      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="grid gap-(--page-section-gap) lg:grid-cols-[2fr_1fr]">
         <PageSection prominent title={t("queueTeams")}>
           {queue.entries.length > 0 && (
             <SearchField
@@ -323,7 +322,7 @@ export default function QueueDetailPage() {
             </div>
           ) : filteredEntries.length === 0 ? (
             <EmptyState
-              art="filters"
+              art="search"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => setSearch("")}>
@@ -335,9 +334,8 @@ export default function QueueDetailPage() {
             <ol className="divide-border divide-y">
               {filteredEntries.map((entry) => {
                 const movable = entry.status === "waiting" || entry.status === "called";
-                // A called team has already entered the waiting room, so it
-                // has no waiting-line position. Keep its position control
-                // editable, but don't show a fabricated rank in the list.
+                // A called team has no rank: keep the control editable without showing a made-up
+                // one.
                 const displayPosition = entry.position;
                 const fallbackPosition = displayPosition ?? 1;
                 const requestedPosition = movePositions[entry.id] ?? String(fallbackPosition);
@@ -442,7 +440,7 @@ export default function QueueDetailPage() {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/projects/${entry.repo_id}`}
-                        className="truncate type-label hover:underline"
+                        className="block truncate type-label hover:underline"
                       >
                         {entry.repo_name}
                       </Link>
@@ -470,7 +468,7 @@ export default function QueueDetailPage() {
           )}
         </PageSection>
 
-        <div className="space-y-6">
+        <div className="space-y-(--page-section-gap)">
           <PageSection prominent title={t("queueName")}>
             <div className="space-y-2">
               <Label htmlFor="queue-name" className="sr-only">

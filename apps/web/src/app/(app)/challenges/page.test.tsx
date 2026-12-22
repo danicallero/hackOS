@@ -30,7 +30,7 @@ vi.mock("@/lib/i18n", () => {
 });
 vi.mock("@/lib/session", () => ({
   useMe: () => ({ id: 1 }),
-  // A queue admin: sees every challenge, without the sponsor page settings (H71).
+  // H71
   useSessionContext: () => ({
     canAny: (...capabilities: string[]) => capabilities.includes("queue:admin"),
     me: { isSponsorRep: false },
@@ -72,7 +72,6 @@ const challenge = (id: number) => ({
   enterprise_id: 1,
 });
 
-/** The challenge list reads in order; the company list is always available. */
 const list = vi.fn();
 
 describe("challenges sheet background refresh (#1012)", () => {
@@ -85,7 +84,6 @@ describe("challenges sheet background refresh (#1012)", () => {
     });
   }
   async function refresh() {
-    // A server event schedules a debounced refetch of the list.
     const before = vi.mocked(api.get).mock.calls.length;
     await act(async () => {
       stream.onEvent?.({});

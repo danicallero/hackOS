@@ -35,13 +35,12 @@ async function assertTicketNotRevoked(
 
 export type CheckInMethod = "qr" | "manual" | "nfc";
 
-// ── H22: lookup by ticket ─────────────────────────────────────────────────
+// H22
 
 export async function resolveByTicket(db: pg.Pool | pg.PoolClient, token: string): Promise<number> {
   await assertTicketNotRevoked(db, token);
-  // Tokens are globally unique, but a ticket only admits its own edition: the
-  // edition comes from the row and a token of another edition is refused
-  // clearly rather than reported as unknown (multi-edition plan §9).
+  // Ticket editions come from the row: another edition's token is refused clearly, not reported
+  // as unknown (H22, multi-edition plan §9).
   const ticket = await db.query(
     `SELECT user_id, event_key = current_edition() AS in_current_edition
        FROM tickets WHERE token = $1`,
@@ -54,25 +53,19 @@ export async function resolveByTicket(db: pg.Pool | pg.PoolClient, token: string
   return ticket.rows[0].user_id as number;
 }
 
-/**
- * Resolve an entrance-QR ticket token to the person card staff needs to
- * accredit: name, confirmed-spot flag, intolerances, notes, and whether they
- * are already accredited (with the current badge). Never a mutation.
- */
+/** H22 */
 export async function lookupByTicket(token: string, actorId?: number) {
   return lookupByUserId(await resolveByTicket(pool, token), actorId);
 }
 
 export async function lookupByUserId(userId: number, actorId?: number) {
-  // Independent reads: sequential round-trips made this card the slowest part of opening a profile.
+  // Parallel: sequential round-trips made this card the slowest part of opening a profile.
   const [card, u, confirmed, eventAccess, ticket] = await Promise.all([
     (async () => {
       if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
       return loadPersonCard(pool, userId);
     })(),
-    // Identity-verification fields staff needs at the door (H22): the badge is
-    // handed to a physical person, so the card carries DNI, email and shirt
-    // size on top of the shared scanner card.
+    // H22: the badge goes to a physical person, so the card carries DNI, email and shirt size.
     pool.query(
       `SELECT CASE WHEN badge_event_key = current_edition() THEN badge_id END AS badge_id,
               email, dni, shirt_size
@@ -99,11 +92,8 @@ export async function lookupByUserId(userId: number, actorId?: number) {
     shirtSize: (row.shirt_size ?? null) as string | null,
     confirmed: confirmed.rows.length > 0,
     hasTicket: eventAccess && ticket,
-    // Distinct from `confirmed`: any role may grant event access without a
-    // confirmed application, and a formerly-entitled person can have a
-    // permanent `tickets` row but no current access. `checkIn`/`checkInUser`
-    // refuse the latter — surfaced here so staff see it before attempting the
-    // badge assignment, not as a bare 403 after.
+    // Distinct from `confirmed`: a role can grant access without a confirmed application, and a
+    // ticket outlives lost access. Surfaced so staff see it before the check-in is refused.
     hasEventAccess: eventAccess,
     alreadyAccredited: badge != null,
     currentBadge: badge,
@@ -118,15 +108,10 @@ async function hasTicket(userId: number): Promise<boolean> {
   return ticket.rows.length > 0;
 }
 
-// ── H22: check-in (assign badge) ──────────────────────────────────────────
+// H22
 
 /**
- * Assign `badgeId` to the ticket's owner and write the check-in log, all in
- * one transaction. Server confirmation is the source of truth: the scanner
- * waits for this OK, and idempotency-key replays make its retries safe.
- *
- * Conflicts (409): the badge already belongs to someone else, or the user is
- * already accredited (returns their current badge so staff can resolve).
+ * H22: the scanner waits for this server confirmation; idempotency replays make retries safe.
  */
 export async function checkIn(
   actorId: number,
@@ -142,7 +127,7 @@ export async function checkIn(
   });
 }
 
-/** A ticket QR must never become a badge id — they identify different physical items (H22/H23). */
+/** H22/H23: a ticket QR and a badge identify different physical items. */
 async function assertNotTicketToken(client: pg.PoolClient, badgeId: string): Promise<void> {
   const ticket = await client.query(
     `SELECT 1
@@ -160,9 +145,7 @@ async function assertNotTicketToken(client: pg.PoolClient, badgeId: string): Pro
   }
 }
 
-/** A credential retired with an account must not be assigned again. Ordinary
- * badge rotation is allowed through the current assignment timestamp fence
- * before account retirement (H54/F07). */
+/** H54/F07: a credential retired with an account is never assigned again. */
 async function assertBadgeNotRevoked(client: pg.PoolClient, badgeId: string): Promise<void> {
   const revoked = await client.query(
     `SELECT 1 FROM scanner_revoked_badges
@@ -252,7 +235,7 @@ export async function checkInUser(
     badgeId: string;
     method: CheckInMethod;
     attendeeRole?: "participant" | "mentor";
-    /** Offline accreditation: when the operator assigned the badge (H54, bounded). */
+    /** H54: when the offline operator assigned the badge; bounded by pinBadgeAssignmentTime. */
     assignedAt?: Date;
   },
 ) {
@@ -278,11 +261,8 @@ export async function checkInUser(
       });
     }
 
-    // The `tickets` row is permanent (plan/07 invariant 7), so a captured
-    // QR/token — screenshotted, printed, or already sitting in an installed
-    // Wallet pass — never itself expires. Gate the physical door the same
-    // way the served QR and wallet exposure already are (H43): a ticket
-    // whose owner no longer holds event access must not badge someone in.
+    // The `tickets` row is permanent (plan/07 invariant 7), so a captured QR never expires: the
+    // door is gated on current event access (H43).
     if (!(await hasEventAccess(client, input.userId))) {
       throw new ForbiddenError("This ticket's owner no longer has event access", {
         userId: input.userId,
@@ -313,9 +293,8 @@ export async function checkInUser(
       [input.userId, input.badgeId, input.method, actorId, input.assignedAt ?? null],
     );
 
-    // Optional event policy: accreditation is also the presence entry signal.
-    // Early check-ins are scheduled for the configured common entry instant;
-    // late check-ins use their real accreditation time.
+    // Event policy: accreditation is also the presence entry signal, never before the common
+    // entry instant.
     const automaticPresence = await client.query(
       `INSERT INTO time_logs (user_id, kind, scanned_at, scanned_by, notes)
        SELECT $1, 'in', GREATEST($2::timestamptz, ec.presence_auto_entry_at), $3,
@@ -353,9 +332,7 @@ export async function checkInUser(
     EVENTS.LOGISTICS_ACCREDITED,
     result,
   );
-  // H28: the participant's own wallet screen only refetches on this event —
-  // without it, a first-time badge assignment silently never reaches their
-  // device until they happen to reopen the wallet tab.
+  // H28: the wallet screen only refetches on this event.
   await broadcastForActiveUser(
     result.userId,
     `${SSE_TOPICS.USER_PREFIX}${result.userId}`,
@@ -368,13 +345,11 @@ export async function checkInUser(
   return result;
 }
 
-// ── H23: badge rotation ───────────────────────────────────────────────────
+// H23
 
 /**
- * Rotate a lost badge: the old id is appended to `badge_id_history` (so later
- * scans of it return "badge revoked"), the new one becomes active, and any
- * Apple/Google badge passes are voided (H28 hook). 409 if the new badge is
- * already assigned. Before/after audited.
+ * H23/H28: the old code stays in history so later scans of it read as revoked; badge passes are
+ * voided.
  */
 export async function rotateBadge(
   actorId: number,
@@ -400,8 +375,7 @@ export async function rotateBadge(
     );
     if (!u.rows[0]) throw new NotFoundError("User not found");
     const user = u.rows[0];
-    // Only the current edition's badge is "the old badge"; one kept from a
-    // previous edition is released to that edition's history first (H23).
+    // H23
     let oldBadge = user.badge_id as string | null;
     await assertFixtureSubjectScope(client, actorId, userId);
     // H23: checked under the row lock, so only one rotation of a badge wins.
@@ -441,8 +415,7 @@ export async function rotateBadge(
       await recordReleasedBadge(client, userId, oldBadge, user.badge_event_key as string);
     }
 
-    // H28: badge passes are voided on rotation, both Apple and Google (not
-    // filtered by platform), and pushed to their devices after commit below.
+    // H28: voided passes are pushed to devices after commit.
     voidedPassIds = await voidBadgePasses(client, userId);
 
     await audit(client, {
@@ -481,7 +454,7 @@ export async function rotateBadge(
   return result;
 }
 
-/** Remove an active accreditation; the old code moves to the edition's history and is audited. */
+/** H23 */
 export async function removeBadge(actorId: number, input: { userId: number; reason?: string }) {
   let voidedPassIds: number[] = [];
   const result = await withTransaction(async (client) => {

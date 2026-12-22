@@ -8,15 +8,13 @@ import type { SponsorActivity, SponsorSlot, SponsorWorkspace } from "@/lib/spons
 import { cn } from "@/lib/utils";
 import { hourRange } from "./sponsor-hours";
 
-/** What a company gives: a booked hour, the talk written for it, or both (H68, H69). */
+/** H68, H69 */
 export interface SponsorTalk {
-  /** Named where talks of several companies are listed together. */
   company?: string;
   slot: SponsorSlot | null;
   activity: SponsorActivity | null;
 }
 
-/** A company's booked hours, then the talks still without one. */
 export function companyTalks({ enterpriseId, slots, activities }: SponsorWorkspace): SponsorTalk[] {
   return [
     ...slots
@@ -50,7 +48,7 @@ export function SponsorTalks({
         return (
           <li
             key={slot ? `slot-${slot.id}` : `talk-${activity?.id}`}
-            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-6"
+            className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-(--page-section-gap)"
           >
             <div className="min-w-0 space-y-3">
               <div className="space-y-0.5">

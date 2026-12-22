@@ -14,7 +14,7 @@ import type { Language } from "@/lib/types";
 import { ProjectCarousel } from "./project-carousel";
 import { ProjectVideo } from "./project-video";
 
-/** H16: public project content keeps the organizer's section order and hides unanswered questions. */
+/** H16: keeps the organizer's section order and hides unanswered questions. */
 export function ProjectAnswers({
   project,
   language,
@@ -23,7 +23,6 @@ export function ProjectAnswers({
 }: {
   project: NativeProject;
   language: Language;
-  /** Name of the project description, shown when the form has no description question. */
   descriptionLabel?: string;
   /** Answers the surrounding view already shows, so they are not repeated. */
   omitFieldKeys?: string[];
@@ -42,7 +41,7 @@ export function ProjectAnswers({
   });
   if (!visible.length && (description || !project.description)) return null;
   return (
-    <div className="min-w-0 space-y-8">
+    <div className="min-w-0 space-y-(--page-section-gap)">
       {!description && project.description && (
         <div className="min-w-0 space-y-2">
           {descriptionLabel && (
@@ -57,7 +56,9 @@ export function ProjectAnswers({
         <section
           key={group.section?.key ?? index}
           className={
-            index > 0 ? "min-w-0 space-y-5 border-t border-border/60 pt-6" : "min-w-0 space-y-5"
+            index > 0
+              ? "min-w-0 space-y-(--page-section-gap) border-t border-border/60 pt-(--page-section-gap)"
+              : "min-w-0 space-y-(--page-section-gap)"
           }
         >
           {group.section && (
@@ -71,7 +72,7 @@ export function ProjectAnswers({
               className="mb-4 block text-sm text-muted-foreground"
             />
           )}
-          <dl className="space-y-6">
+          <dl className="space-y-(--page-section-gap)">
             {group.fields.map((field) => {
               const value = project.responses[field.key];
               const label = field.label[language] || field.label.en;

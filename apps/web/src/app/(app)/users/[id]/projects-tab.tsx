@@ -1,6 +1,6 @@
 "use client";
 
-// The person's projects and their queue state across challenges (H16-H17).
+// H16-H17
 
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import Link from "next/link";
@@ -136,6 +136,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
         getRowId={(project) => String(project.id)}
         getRowHref={(project) => `/projects/${project.id}`}
         loading={resource.loading}
+        empty={{ title: t("noProjectsYet") }}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
       />

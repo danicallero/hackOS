@@ -36,27 +36,16 @@ import { TopicField } from "./primitives";
 
 const HOUR = 3_600_000;
 
-/** Which requests alert the helper: every one, their company's challenges, or a chosen list. */
 type AlertScope = "all" | "own" | "some";
 
-/** One stated stretch being added or changed in the sheet. */
 interface Draft {
-  /** The day line it was opened from. */
   label: string;
-  /** Position in the saved intervals; null for a new one. */
   index: number | null;
   startsAt: Date;
   endsAt: Date;
 }
 
-/**
- * H61, H62: the help desk part of the public profile editor, below the card
- * (which supplies the bio and identity), in the order a helper decides:
- * Available to mentor (and, for sponsors, only their own challenges), what they
- * can help with, and the hours they plan to be around: one 24-hour line per
- * hacking day, as on the web. Touching a line adds a stretch there and touching
- * a stretch opens it, in a sheet that sets it by clock. Every change saves at once.
- */
+/** H61, H62. */
 export function HelperProfileSection({
   onProfileChange,
 }: {

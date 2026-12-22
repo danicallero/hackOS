@@ -1,12 +1,11 @@
 "use client";
 
-// A demo project on its own page, where "Open project" leads (H18, H39).
+// H18, H39
 
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { ProjectRecord, ProjectRecordHeader } from "@/components/projects/project-overview";
@@ -33,13 +32,14 @@ export default function DemoProjectPage() {
   if (!canUse) return <AccessDenied ask={t("judgingAccessDeniedDesc")} />;
   if (form.error)
     return (
-      <ContextualError
-        message={apiErrorText(form.error, t, t("couldNotLoadProject"))}
+      <PageState
+        title={t("couldNotLoadProject")}
+        description={apiErrorText(form.error, t, t("couldNotLoadProject"))}
         onRetry={canRetry(form.error) ? form.reload : undefined}
       />
     );
   if (!form.data) return <SkeletonRecord />;
-  if (!project) return <EmptyState art="warning" title={t("couldNotLoadProject")} />;
+  if (!project) return <PageState title={t("couldNotLoadProject")} />;
   return (
     <ProjectRecord
       project={project}

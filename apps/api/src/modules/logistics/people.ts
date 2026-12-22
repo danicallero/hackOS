@@ -3,15 +3,11 @@ import { fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { likeContains, likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause, UNPAGED } from "../../lib/pagination.js";
 
-// ── H22/H23: unified person lookup ─────────────────────────────────────────
+// H22/H23
 
 export type PersonMatch = "ticket" | "badge" | "badge_history" | "profile";
 
-/**
- * User fields a caller may ask the person search to return, mapped to their
- * SQL expression. Whitelist — the schema enum is derived from these keys, so
- * nothing outside this map can ever be selected.
- */
+/** Whitelist: the schema enum derives from these keys. */
 const PERSON_FIELD_SQL = {
   email: "u.email",
   badgeId: "CASE WHEN u.badge_event_key = current_edition() THEN u.badge_id END",
@@ -37,25 +33,16 @@ export interface PersonSearchResult {
 }
 
 /**
- * One search box for any logistics station. Every comparison is
- * case-insensitive. `q` is tried, in order, as:
- *   1. an exact ticket token,
- *   2. the CURRENT badge of someone (a rotated-away badge never shadows the
- *      person who holds that id now),
- *   3. a rotated-away badge (matchedBy "badge_history", so callers can tell),
- *   4. a name / surname / "name surname" / "surname name" / email / DNI substring.
- * Exact identifier hits short-circuit the fuzzy search so a scanned QR always
- * resolves to exactly one person. `fields` picks which extra user fields come
- * back (see PERSON_FIELDS). Read-only.
+ * H22/H23: match order matters: ticket token, current badge (a rotated-away one never shadows
+ * its new holder), badge history, then fuzzy. Exact hits short-circuit so a scanned QR resolves
+ * to one person.
  */
 export async function searchPeople(
   q: string,
   fields: PersonField[] = DEFAULT_PERSON_FIELDS,
   actorId?: number,
 ): Promise<PersonSearchResult[]> {
-  // Collapse "Ana   Perez" / "Perez " down to "Ana Perez" so run-on spacing
-  // between names or a trailing space still matches the single-space
-  // concatenation used below.
+  // Collapse spacing so it matches the single-space name concatenation.
   const needle = q.trim().replace(/\s+/g, " ");
   if (!needle) return [];
   const fixtureFilter = await fixtureReadFilter(pool, actorId, "u");
@@ -136,13 +123,8 @@ export interface RosterEntry {
 }
 
 /**
- * Active roster for a client-side people finder (mirrors the mobile scanner's
- * offline-synced directory, apps/mobile/lib/scanner-db.ts). Without `page` it
- * returns every active person, uncapped, for callers that filter locally; with
- * `page` it returns one page of the (optionally `q`-filtered) roster and the
- * filtered `total`. `role`/`present` reuse the same read models as
- * scanner-sync.ts's snapshot (H8 effective role name; ground-truth last door
- * scan, not an estimate).
+ * Uncapped without `page`: callers filter locally (mirrors apps/mobile/lib/scanner-db.ts).
+ * `present` is the ground-truth last door scan, not the estimate (H24).
  */
 export async function listPeople(
   actorId: number | undefined,

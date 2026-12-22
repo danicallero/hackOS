@@ -7,10 +7,6 @@ import { cn } from "@/lib/utils"
 
 const DEFAULT_MAX = 100
 
-/**
- * Without a `value` the bar is indeterminate: it slides instead of filling,
- * and stays still under reduced motion.
- */
 function Progress({
   className,
   value,

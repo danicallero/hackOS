@@ -1,7 +1,6 @@
 "use client";
 
-// Form sections shared by the create panel and the enterprise detail editor
-// (#1135), so both surfaces keep identical fields, validation and wiring.
+// #1135
 
 import type { UseFormReturn } from "react-hook-form";
 import { z } from "zod";
@@ -47,7 +46,7 @@ export const enterpriseFormSchema = z.object({
 });
 export type EnterpriseFormValues = z.infer<typeof enterpriseFormSchema>;
 
-/** Per-language description to send (H44): null clears it; empty translations default to English. */
+/** H44: null clears it; empty translations default to English. */
 export function descriptionPayload(value: EnterpriseFormValues["description"]) {
   const en = value.en.trim();
   const es = value.es.trim();
@@ -68,7 +67,7 @@ export function EnterpriseProfileFields({
   const { t } = useLocale();
   return (
     <>
-      <div className="grid items-start gap-5 sm:grid-cols-2">
+      <div className="grid items-start gap-(--page-section-gap) sm:grid-cols-2">
         <FormField
           control={form.control}
           name="name"

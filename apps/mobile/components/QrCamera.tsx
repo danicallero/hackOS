@@ -34,7 +34,7 @@ import CameraCapabilities from "@/modules/camera-capabilities";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 import { type OperatorLayout, scanFrameSize } from "@/theme/layout-screens";
-import { radius, type } from "@/theme/tokens";
+import { radius, type, zIndex } from "@/theme/tokens";
 
 export function QrCamera({
   onValue,
@@ -59,7 +59,6 @@ export function QrCamera({
   nfcFirst?: boolean;
   hideNfc?: boolean;
   onOpenPeople?: () => void;
-  /** Stats and notices shown above the NFC-first surface (they scroll with it). */
   surfaceHeader?: (layout: OperatorLayout) => ReactNode;
 }) {
   const shouldAutoStartNfc = autoStartNfc || (nfcFirst && Platform.OS === "android");
@@ -223,7 +222,6 @@ function CameraPreview({
     });
   }, [requestPermission]);
   const frameSize = scanFrameSize(width, height);
-  // Use the same edge for the cutout and the corner strokes throughout the pulse.
   const frame = useDerivedValue(() => {
     const frameScale = idleScale.value;
     const size = frameSize * frameScale;
@@ -429,9 +427,7 @@ function CameraPreview({
       {isFocused || closing ? (
         <CameraView
           active={isFocused || closing}
-          // The preview only scans barcodes; it must never win hit-testing
-          // over the controls rendered above it (toolbar, queue, flashlight,
-          // and manual-entry buttons) on iOS 18's native camera surface.
+          // iOS 18: the camera preview must never win hit-testing over the controls above it.
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
           facing="back"
@@ -569,7 +565,7 @@ function CameraPreview({
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 const FRAME_RADIUS = 28;
 const styles = StyleSheet.create({
-  black: { backgroundColor: "#000", flex: 1 },
+  black: { backgroundColor: colors.cameraGround, flex: 1 },
   hint: {
     color: "white",
     fontSize: type.callout.fontSize,
@@ -580,20 +576,20 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   cameraControl: {
-    borderRadius: 30,
+    borderRadius: radius.full,
     height: 60,
     position: "absolute",
     right: 22,
-    zIndex: 20,
+    zIndex: zIndex.overlay,
     width: 60,
   },
   cameraControlLeft: { left: 22, right: undefined },
   backControl: {
-    borderRadius: 22,
+    borderRadius: radius.full,
     height: 44,
     left: 16,
     position: "absolute",
-    zIndex: 20,
+    zIndex: zIndex.overlay,
     width: 44,
   },
   cameraControlPressable: {

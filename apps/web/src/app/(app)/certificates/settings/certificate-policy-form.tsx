@@ -69,7 +69,7 @@ const fromSettings = (settings: CertificateSettings): Values => ({
   issuerTaxId: settings.issuerTaxId ?? "",
 });
 
-/** The certificate policy (H24, #1083): when certificates are issued and by whom. */
+/** H24, #1083 */
 export function CertificatePolicyForm({
   settings,
   onSaved,
@@ -126,7 +126,7 @@ export function CertificatePolicyForm({
         onDiscard={() => form.reset(fromSettings(settings))}
       >
         {error && <ContextualError message={error} />}
-        <fieldset disabled={form.formState.isSubmitting} className="space-y-6">
+        <fieldset disabled={form.formState.isSubmitting} className="space-y-(--page-section-gap)">
           <FormField
             control={form.control}
             name="automatic"

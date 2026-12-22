@@ -1,7 +1,7 @@
 import ReactMarkdown from "react-markdown";
 import { cn } from "@/lib/utils";
 
-/** Authored Markdown as page text, keeping line breaks as typed (H45). */
+/** H45: line breaks stay as typed. */
 export function Markdown({ children, className }: { children: string; className?: string }) {
   return (
     <div

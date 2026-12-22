@@ -5,12 +5,7 @@ import { runWithRequestContext } from "../lib/request-context.js";
 import { classifyRequestLane } from "../lib/request-lanes.js";
 import { isProbePath, pathOf } from "../lib/request-path.js";
 
-/**
- * Opens an AsyncLocalStorage context for the request's IP/user-agent, so
- * `audit()` (src/lib/audit.ts, H53) can fill those fields for every call
- * site automatically instead of each of the ~35 sensitive-mutation routes
- * threading `req` through to pass them explicitly.
- */
+/** Lets `audit()` (H53) fill IP and user-agent without every route passing `req` through. */
 export const requestContextPlugin = fp(async (app: FastifyInstance) => {
   app.addHook("onRequest", (req, _reply, done) => {
     runWithRequestContext(

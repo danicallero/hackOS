@@ -1,7 +1,7 @@
 # Sponsors
 
 Sponsor routes and request/response contracts are listed in the
-[`API reference`](./api-reference.md#sponsors-h43h45-h58-h71-h72-h74). Sponsor
+[`API reference`](./api/sponsors.md#sponsors-h43h45-h58-h72-h74). Sponsor
 representatives are identified by their `sponsors` membership rows. The
 `sponsors:manage` capability grants organization-wide management. Staff can
 open only the Company portal views granted by their capabilities; a sponsor
@@ -84,8 +84,9 @@ company, on the hour it takes, and nothing more; they cannot edit them.
 
 Challenges and merchandising are two instances of one sheet,
 `apps/web/src/components/common/sponsor-sheet/`: one row per record, grouped by
-company, with inline editors for short values, a labelled detail view per row and
-quick row creation. `ChallengesSheet` and `MerchSheet` are content only, so a
+company, with inline editors for short values, a labelled detail side panel per row and
+quick row creation (on phones, or without inline editing, the new row is a side
+panel too). `ChallengesSheet` and `MerchSheet` are content only, so a
 hosting page supplies layout and heading; `scope` is `"all"` for the
 organisation or `{ companies }`, the companies the person represents, which
 makes only those companies' rows editable. A host passes `header` to put the instructions, history and settings gear

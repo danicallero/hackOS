@@ -1,8 +1,6 @@
 "use client";
 
-// Application forms directory (H11-H14): manage, review, and decision holders
-// share the protected list. Only applications:manage can create a form or
-// reach the builder controls on its detail page.
+// H11-H14: access to this list does not imply builder permission.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -32,10 +30,7 @@ export default function ApplicationsPage() {
   const isMobile = useIsMobile();
   const canManage = useCan(CAPABILITIES.APPLICATIONS_MANAGE);
   const canExport = useCan(CAPABILITIES.EXPORTS_RUN);
-  // Soft, in-place refresh when another admin creates/edits a form elsewhere.
-  // The API admits manage, review, and decide holders; it never infers builder
-  // permission merely from access to this directory. A failed background
-  // refetch keeps the list (#1012).
+  // A failed background refetch keeps the list (#1012).
   const { data, error, loading, stale, refetch } = useLiveQuery(
     (signal) =>
       fetchListResource<{ applications: ApplicationForm[] }>(applicationsResource, signal),
@@ -164,7 +159,7 @@ export default function ApplicationsPage() {
             return (
               <Link
                 href={`/applications/${form.id}`}
-                className="button-interaction block min-w-0 space-y-1.5 rounded-control px-2 py-3"
+                className="button-interaction block min-w-0 space-y-(--space-related) rounded-control px-2 py-3"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                   <span className="font-semibold wrap-anywhere">{form.name}</span>

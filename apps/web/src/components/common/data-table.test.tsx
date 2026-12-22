@@ -14,10 +14,7 @@ import {
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
 
-// DataTable calls useRouter() to navigate on a row click. jsdom mounts no App
-// Router, so without this every render throws "invariant expected app router to
-// be mounted" before any assertion runs. Exposing push as a spy also makes the
-// row-click navigation path assertable instead of merely unblocked.
+// jsdom mounts no App Router, so useRouter() would throw on every render.
 const routerPush = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -43,7 +40,7 @@ vi.mock("@/lib/i18n", () => ({
         clearFilters: "Clear filters",
         nothingToShow: "Nothing to show",
         tablePagination: "Table pagination",
-        paginationSummary: "{start}–{end} of {total}. Page {page} of {pages}.",
+        rangeOfTotal: "{start}–{end} of {total}",
         previous: "Previous",
         next: "Next",
         selectionCount: "{count} rows selected",
@@ -110,6 +107,7 @@ describe("DataTable accessibility and interactions", () => {
   it("closes every page with the totals of its columns, aligned with them (H43)", () => {
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={[
           { id: "name", header: "Name", cell: (row: Row) => row.name, footer: "Total" },
           { id: "id", header: "Id", cell: (row: Row) => row.id, footer: rows.length },
@@ -136,6 +134,7 @@ describe("DataTable accessibility and interactions", () => {
     const user = userEvent.setup();
     render(
       <DataTable
+        empty={{ title: "empty" }}
         grid="demo"
         columns={[
           {
@@ -173,6 +172,7 @@ describe("DataTable accessibility and interactions", () => {
   it("spaces the column after a right-aligned one (H46)", () => {
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={[{ id: "score", header: "Score", align: "right", cell: () => 7 }, ...columns]}
         data={rows}
         getRowId={(row) => row.id}
@@ -192,6 +192,7 @@ describe("DataTable accessibility and interactions", () => {
         <>
           <output>{visible.map((row) => row.name).join(",")}</output>
           <DataTable
+            empty={{ title: "empty" }}
             columns={[...columns]}
             data={data}
             getRowId={(row) => row.id}
@@ -207,7 +208,6 @@ describe("DataTable accessibility and interactions", () => {
     render(<ReviewTable />);
     const sortButton = container.querySelector("th button") as HTMLButtonElement;
     await act(async () => sortButton.click());
-    // Ascending leaves the sequence unchanged; descending changes it once.
     expect(report).toHaveBeenCalledTimes(1);
     await act(async () => sortButton.click());
     expect(report).toHaveBeenCalledTimes(2);
@@ -221,6 +221,7 @@ describe("DataTable accessibility and interactions", () => {
   it("makes the first cell the row's real link, with no chevron column", async () => {
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -278,7 +279,14 @@ describe("DataTable accessibility and interactions", () => {
       clientWidth: widths(1),
       scrollWidth: widths(60),
     });
-    render(<DataTable columns={presenceColumns} data={rows} getRowId={(row) => row.id} />);
+    render(
+      <DataTable
+        empty={{ title: "empty" }}
+        columns={presenceColumns}
+        data={rows}
+        getRowId={(row) => row.id}
+      />,
+    );
     delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
     delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
 
@@ -290,7 +298,14 @@ describe("DataTable accessibility and interactions", () => {
       clientWidth: { configurable: true, get: () => 20 },
       scrollWidth: { configurable: true, get: () => 120 },
     });
-    render(<DataTable columns={presenceColumns} data={rows} getRowId={(row) => row.id} />);
+    render(
+      <DataTable
+        empty={{ title: "empty" }}
+        columns={presenceColumns}
+        data={rows}
+        getRowId={(row) => row.id}
+      />,
+    );
 
     expect(container.querySelector("tbody td")?.getAttribute("title")).toBe("Ada mentor");
   });
@@ -300,13 +315,19 @@ describe("DataTable accessibility and interactions", () => {
       clientWidth: { configurable: true, get: () => 20 },
       scrollWidth: { configurable: true, get: () => 120 },
     });
-    render(<DataTable columns={columns} data={rows} getRowId={(row) => row.id} />);
+    render(
+      <DataTable
+        empty={{ title: "empty" }}
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+      />,
+    );
 
     const cell = container.querySelector<HTMLTableCellElement>("tbody td");
     expect(cell?.getAttribute("tabindex")).toBe("0");
     expect(cell?.getAttribute("aria-label")).toBeNull();
     expect(cell?.textContent).toBe("Ada");
-    // Hover shows it too, on the same <td> the overflow was measured on.
     expect(cell?.getAttribute("title")).toBe("Ada");
     expect(cell?.isConnected).toBe(true);
     act(() => cell?.focus());
@@ -326,6 +347,7 @@ describe("DataTable accessibility and interactions", () => {
     const onRowClick = vi.fn();
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -338,7 +360,6 @@ describe("DataTable accessibility and interactions", () => {
     await act(async () => {
       await userEvent.click(cell as Element);
     });
-    // getRowHref wins over onRowClick when both are supplied.
     expect(routerPush).toHaveBeenCalledExactlyOnceWith("/people/2");
     expect(onRowClick).not.toHaveBeenCalled();
   });
@@ -346,6 +367,7 @@ describe("DataTable accessibility and interactions", () => {
   it("renders an accessible mobile drill-down row when configured", () => {
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -390,6 +412,7 @@ describe("DataTable accessibility and interactions", () => {
     const mount = () =>
       render(
         <DataTable
+          empty={{ title: "empty" }}
           columns={columns}
           data={rows}
           getRowId={(row) => row.id}
@@ -424,6 +447,7 @@ describe("DataTable accessibility and interactions", () => {
   it("lets narrow lists reverse the shared sort without column headers", async () => {
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -447,6 +471,7 @@ describe("DataTable accessibility and interactions", () => {
     const onRowClick = vi.fn();
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -468,6 +493,7 @@ describe("DataTable accessibility and interactions", () => {
     const select = vi.fn();
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -555,6 +581,7 @@ describe("DataTable accessibility and interactions", () => {
   it("updates sort direction and pagination announcements with the visible page", () => {
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -575,13 +602,13 @@ describe("DataTable accessibility and interactions", () => {
     act(() => sort?.click());
     expect(header?.getAttribute("aria-sort")).toBe("none");
     expect(container.querySelector('nav[aria-label="Table pagination"]')?.textContent).toContain(
-      "Page 1 of 2",
+      "1–1 of 2",
     );
     const next = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "Next",
     );
     act(() => next?.click());
-    expect(container.textContent).toContain("Page 2 of 2");
+    expect(container.textContent).toContain("2–2 of 2");
     expect(container.textContent).toContain("Grace");
     expect(container.textContent).not.toContain("Ada");
   });
@@ -591,6 +618,7 @@ describe("DataTable accessibility and interactions", () => {
       const [selected, setSelected] = useState<Set<string>>(new Set());
       return (
         <DataTable
+          empty={{ title: "empty" }}
           columns={columns}
           data={rows}
           getRowId={(row) => row.id}
@@ -612,6 +640,7 @@ describe("DataTable accessibility and interactions", () => {
     const retry = vi.fn();
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={[]}
         getRowId={(row) => row.id}
@@ -633,6 +662,7 @@ describe("DataTable accessibility and interactions", () => {
     const retry = vi.fn();
     render(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -673,7 +703,14 @@ describe("DataTable accessibility and interactions", () => {
         sortValue: (r) => r.published,
       },
     ];
-    render(<DataTable columns={gradedColumns} data={graded} getRowId={(r) => r.id} />);
+    render(
+      <DataTable
+        empty={{ title: "empty" }}
+        columns={gradedColumns}
+        data={graded}
+        getRowId={(r) => r.id}
+      />,
+    );
     const column = (index: number) =>
       [...container.querySelectorAll("tbody tr")].map(
         (tr) => tr.querySelectorAll("td")[index]?.textContent,
@@ -694,12 +731,10 @@ describe("DataTable accessibility and interactions", () => {
     expect(button("Published").getAttribute("aria-label")).toBe(
       "Sort by Published (key 2, Ascending)",
     );
-    // The hint tooltip must not remount the header button (keeps keyboard focus).
     expect(button("Grade")).toBe(grade);
     const headers = container.querySelectorAll("th");
     expect(headers[0]?.getAttribute("aria-sort")).toBe("descending");
     expect(headers[1]?.getAttribute("aria-sort")).toBe("none");
-    // A plain click goes back to sorting by that column alone.
     act(() => button("Published").click());
     expect(button("Published").getAttribute("aria-label")).toBe("Sort by Published");
   });
@@ -769,12 +804,20 @@ describe("constantColumnIds (docs/ui-standard.md §3)", () => {
     const root = createRoot(container);
     const headers = () => [...container.querySelectorAll("thead th")].map((th) => th.textContent);
     act(() =>
-      root.render(<DataTable columns={personColumns} data={people} getRowId={(p) => p.name} />),
+      root.render(
+        <DataTable
+          empty={{ title: "empty" }}
+          columns={personColumns}
+          data={people}
+          getRowId={(p) => p.name}
+        />,
+      ),
     );
     expect(headers()).toContain("Group");
     act(() =>
       root.render(
         <DataTable
+          empty={{ title: "empty" }}
           columns={personColumns}
           data={people}
           getRowId={(p) => p.name}
@@ -834,7 +877,14 @@ describe("emptyColumnIds (docs/ui-standard.md §3)", () => {
     document.body.append(container);
     const root = createRoot(container);
     act(() =>
-      root.render(<DataTable columns={repoColumns} data={repos} getRowId={(r) => r.name} />),
+      root.render(
+        <DataTable
+          empty={{ title: "empty" }}
+          columns={repoColumns}
+          data={repos}
+          getRowId={(r) => r.name}
+        />,
+      ),
     );
     const headers = [...container.querySelectorAll("thead th")].map((th) => th.textContent);
     expect(headers).not.toContain("Commits");
@@ -856,7 +906,14 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
 
   it("shows eight skeleton rows while loading", () => {
     const { container, unmount } = mount(
-      <DataTable columns={columns} data={[]} getRowId={(row) => row.id} loading pageSize={50} />,
+      <DataTable
+        empty={{ title: "empty" }}
+        columns={columns}
+        data={[]}
+        getRowId={(row) => row.id}
+        loading
+        pageSize={50}
+      />,
     );
     expect(container.querySelectorAll("tbody tr")).toHaveLength(8);
     unmount();
@@ -864,7 +921,14 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
 
   it("holds the pagination footer while rows load so they do not push the page down", () => {
     const { container, unmount } = mount(
-      <DataTable columns={columns} data={[]} getRowId={(row) => row.id} loading pageSize={50} />,
+      <DataTable
+        empty={{ title: "empty" }}
+        columns={columns}
+        data={[]}
+        getRowId={(row) => row.id}
+        loading
+        pageSize={50}
+      />,
     );
     const nav = container.querySelector("nav");
     expect(nav).not.toBeNull();
@@ -875,6 +939,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
   it("hides the row menu until the row is hovered or focused, except on touch", () => {
     const { container, unmount } = mount(
       <DataTable
+        empty={{ title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
@@ -895,7 +960,12 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
 
   it("sizes rows at 40 px with a 13 px muted header", () => {
     const { container, unmount } = mount(
-      <DataTable columns={columns} data={rows} getRowId={(row) => row.id} />,
+      <DataTable
+        empty={{ title: "empty" }}
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.id}
+      />,
     );
     expect(container.querySelector("tbody td")?.className).toContain("h-10");
     expect(container.querySelector("thead th")?.className).toContain("text-meta");

@@ -2,7 +2,7 @@
  * Size-class aware layout tokens (H55, H59). Everything keys off the window the app
  * actually has (see `lib/window-size.ts`), never a device model or `Platform`, so a
  * folded cover, a split-screen half, an iPad window and a resized Mac window all
- * resolve the same way. `docs/DESIGN.md` §12 explains how they fit the other tokens.
+ * resolve the same way. `docs/design-mobile.md` explains how they fit the other tokens.
  */
 import {
   maxContentWidth,
@@ -24,7 +24,6 @@ export function sizeClassValue<T>(sizeClass: WindowSizeClass, values: SizeClassV
   return values.compact;
 }
 
-/** The value for the current window's size class; re-renders on fold, rotate and resize. */
 export function useSizeClassValue<T>(values: SizeClassValues<T>): T {
   return sizeClassValue(useWindowSizeClass().sizeClass, values);
 }

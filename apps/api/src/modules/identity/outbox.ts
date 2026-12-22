@@ -1,23 +1,15 @@
 import type { Queryable } from "../../db/pool.js";
 
 /**
- * All auth emails (verification H1-H3, reset H5, invites H9/H10) are queued
- * here instead of sent synchronously — the notifications workstream (H50-H52)
- * owns actual delivery via its outbox dispatcher. `category: "auth"` and the
- * template names below match the registry in
- * src/modules/notifications/templates.ts (auth.verify / auth.reset / auth.invite)
- * so the dispatcher renders them with per-user i18n
- * (users.language) without this module knowing anything about email
- * rendering or providers.
+ * H1-H5, H9, H10: auth email is never sent inline; the notifications dispatcher delivers the
+ * outbox.
  */
 export async function enqueueAuthEmail(
   db: Queryable,
   userId: number,
   template: string,
   vars: Record<string, unknown>,
-  // `recipient` overrides users.email for messages sent before the target
-  // address belongs to a user row, such as invitations. `language` overrides
-  // users.language when known.
+  // `recipient` covers addresses that belong to no user row yet, such as invitations.
   opts: { recipient?: string; language?: string } = {},
 ): Promise<void> {
   const payload: Record<string, unknown> = { template, vars };

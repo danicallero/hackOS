@@ -10,11 +10,7 @@ import {
   getEntry,
 } from "./fixtures.js";
 
-/**
- * Release-review scoping (H8, H29, H46): by-id queue resources of another
- * edition answer 404 from the viewed edition, the bulk queue generation only
- * touches the viewed edition, and the queue reset is a current-edition action.
- */
+/** H8, H29, H46 */
 
 const getApp = useTestApp();
 
@@ -29,7 +25,6 @@ async function createEdition(key: string) {
   );
 }
 
-/** A user holding `capabilities` in the current edition and in `e2`. */
 async function staffInBoth(capabilities: string[]): Promise<number> {
   const userId = await createUser();
   const roleId = await createRole(capabilities);
@@ -109,7 +104,6 @@ describe("bulk queue generation (H29)", () => {
     const queued = await pool.query(`SELECT challenge_id FROM queue_entries`);
     expect(queued.rows.map((r) => r.challenge_id)).toEqual([c1]);
 
-    // A caller-supplied challenge of another edition is not found, with no entry written.
     const foreign = await app.inject({
       method: "POST",
       url: `/api/queue/challenges/${c2}/enqueue`,
@@ -119,7 +113,6 @@ describe("bulk queue generation (H29)", () => {
     expect(foreign.statusCode).toBe(404);
     expect((await pool.query(`SELECT 1 FROM queue_entries`)).rowCount).toBe(1);
 
-    // From the other edition the same bulk call only covers its own challenge.
     const viewed = await app.inject({
       method: "POST",
       url: "/api/queue/challenges/enqueue-all",
@@ -204,7 +197,6 @@ describe("by-id queue resources of another edition (H8, H29, H46)", () => {
       "Room E2",
     );
 
-    // Same-edition resources of the current edition keep working.
     const room = await createRoom({ name: "Room current" });
     const challenge = await createChallenge();
     const entry = await enqueueRepo(challenge, (await createRepoWithTeam()).repoId, 1);

@@ -14,6 +14,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
@@ -21,11 +22,11 @@ import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
-/** `dueDate` is the organisation's deadline for the page, `YYYY-MM-DD` (H71, H73). */
+/** `YYYY-MM-DD` (H71, H73). */
 export type SponsorPage = { body: I18nText; shared: boolean; dueDate: string | null };
 export type SponsorPageKey = "challenges" | "merch" | "schedule";
 
-/** H71: the header gear holding a planning page's sharing switch, and its instructions and deadline editor. */
+/** H71 */
 export function SponsorPageSettings({
   page,
   settings,
@@ -79,15 +80,6 @@ export function SponsorPageSettings({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuCheckboxItem
-            checked={settings.shared}
-            disabled={pending}
-            onCheckedChange={share}
-            // Stays open so the new state is visible where it was set.
-            onSelect={(event) => event.preventDefault()}
-          >
-            {t("visibleToOtherCompanies")}
-          </DropdownMenuCheckboxItem>
           <DropdownMenuItem
             className="pl-8"
             onSelect={() => {
@@ -100,6 +92,16 @@ export function SponsorPageSettings({
             <PencilSimpleIcon aria-hidden="true" className="absolute left-2" />
             {t("sponsorPageEditInstructions")}
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem
+            checked={settings.shared}
+            disabled={pending}
+            onCheckedChange={share}
+            // Stays open so the new state is visible where it was set.
+            onSelect={(event) => event.preventDefault()}
+          >
+            {t("visibleToOtherCompanies")}
+          </DropdownMenuCheckboxItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Modal

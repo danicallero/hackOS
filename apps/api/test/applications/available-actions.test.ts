@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { createApplication, createResponse } from "./fixtures.js";
 
-/** H13: staff only see the next actions their response's status allows. */
+/** H13 */
 
 const getApp = useTestApp();
 

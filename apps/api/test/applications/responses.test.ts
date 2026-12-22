@@ -9,7 +9,7 @@ import {
   sampleTemplate,
 } from "./fixtures.js";
 
-/** H12: draft, submit, verified-email gate, sensitive-data-to-user, privacy notice. */
+/** H12 */
 
 const getApp = useTestApp();
 
@@ -141,7 +141,7 @@ describe("application responses (H12)", () => {
     const a = await getApp();
     const appId = await createApplication();
     const user = await createUser({ emailVerified: true });
-    await saveDraft(a, appId, user, {}); // motivation missing
+    await saveDraft(a, appId, user, {});
 
     const res = await a.inject({
       method: "POST",
@@ -155,7 +155,7 @@ describe("application responses (H12)", () => {
 
   it("requires shirt size when the form asks for it (ask_shirt_size)", async () => {
     const a = await getApp();
-    const appId = await createApplication({ type: "participant" }); // fixture defaults ask_shirt_size true for participant
+    const appId = await createApplication({ type: "participant" }); // The participant fixture asks for a shirt size.
     const user = await createUser({ emailVerified: true });
     await saveDraft(a, appId, user, { motivation: "x" });
 
@@ -225,7 +225,7 @@ describe("application responses (H12)", () => {
     expect(res.json().response.status).toBe("review");
     expect(typeof res.json().privacy_notice).toBe("string");
     expect(res.json().privacy_notice.length).toBeGreaterThan(10);
-    // The decision comes from the transactional sender; the applicant is told which (H12, H14).
+    // H12, H14: the applicant is told the transactional sender.
     const { config } = await import("../../src/config.js");
     expect(res.json().decision_sender).toBe(
       config.MAIL_AUTH_FROM_ADDRESS || config.MAIL_FROM_ADDRESS,
@@ -495,7 +495,7 @@ describe("application responses (H12)", () => {
       })),
     });
     const user = await createUser({ emailVerified: true });
-    // Inputs that took seconds against the earlier backtracking patterns.
+    // Long enough that a backtracking pattern would take seconds.
     const dots = ".".repeat(100_000);
     await saveDraft(a, appId, user, { contact: `a@${dots} `, site: `a${dots} ` });
 

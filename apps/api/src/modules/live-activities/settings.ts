@@ -13,14 +13,8 @@ import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { BadRequestError } from "../../lib/errors.js";
 
-/**
- * Organizer configuration of Live Activity kinds (#966; H8, H53): which kinds
- * are on, their priority on a device that has more candidates than
- * `maxConcurrent`, and which roles may receive each. The role list narrows
- * the audience; it never replaces a kind's intrinsic gate below.
- */
+/** H8, H53: the role list narrows the audience and never replaces a kind's capability gate. */
 
-/** The capability a kind still requires on top of its role list (null = data-gated only). */
 export const LIVE_ACTIVITY_REQUIRED_CAPABILITY: Record<LiveActivityConfigKind, string | null> = {
   activity: CAPABILITIES.ACTIVITY_SCAN,
   attendee_activity: null,
@@ -31,13 +25,7 @@ export const LIVE_ACTIVITY_REQUIRED_CAPABILITY: Record<LiveActivityConfigKind, s
 
 const DEFAULT_MAX_CONCURRENT = 2;
 
-/**
- * Minutes before a schedule item starts that its staff or attendee Live
- * Activity appears (H25, H26, H59). An organizer override wins; without one
- * the deployment's `LIVE_ACTIVITY_LEAD_MINUTES` applies (R018: only intentional
- * overrides are stored). The deadline and accreditation leads are separate
- * overrides (`readLiveActivityTimings`): they anchor to the hacking window.
- */
+/** H25, H26, H59. R018: only intentional overrides are stored. */
 export async function readLeadMinutes(db: Queryable = pool): Promise<number> {
   const { rows } = await db.query<{ lead_minutes: number | null }>(
     `SELECT lead_minutes FROM live_activity_settings WHERE id = 1`,
@@ -45,7 +33,7 @@ export async function readLeadMinutes(db: Queryable = pool): Promise<number> {
   return rows[0]?.lead_minutes ?? config.LIVE_ACTIVITY_LEAD_MINUTES;
 }
 
-/** Column and deployment default of each timing besides the schedule lead (R018). */
+/** R018 */
 const TIMINGS: Record<LiveActivityTimingKey, { column: string; fallback: () => number }> = {
   deadlineLead: {
     column: "deadline_lead_minutes",
@@ -83,10 +71,7 @@ async function readTimingRows(
   return timings;
 }
 
-/**
- * The effective deadline and accreditation timings (H19, H22): organizer
- * override, else the deployment default.
- */
+/** H19, H22 */
 export async function readLiveActivityTimings(
   db: Queryable = pool,
 ): Promise<Record<LiveActivityTimingKey, number>> {
@@ -97,12 +82,7 @@ export async function readLiveActivityTimings(
   >;
 }
 
-/**
- * The stored configuration, sorted by priority. Missing rows (never in a
- * migrated database, but possible after a manual cleanup) read as a disabled
- * kind with no roles, ranked after the configured ones in the default order,
- * so a gap fails closed rather than showing a surface to everyone.
- */
+/** Missing rows read as a disabled kind with no roles, so a gap fails closed. */
 export async function readLiveActivitySettings(
   db: Queryable = pool,
 ): Promise<LiveActivitySettings> {
@@ -147,8 +127,7 @@ export async function readLiveActivitySettings(
     defaultLeadMinutes: config.LIVE_ACTIVITY_LEAD_MINUTES,
     leadMinutesCustom: settingsRows[0]?.lead_minutes != null,
     timings: await readTimingRows(db),
-    // Priorities are reported as consecutive ranks, so the UI and the
-    // ranking never see gaps.
+    // Consecutive ranks, so the UI never sees gaps.
     kinds: kinds.map(({ order: _order, ...kind }, index) => ({ ...kind, priority: index })),
     roles: allRoles,
   };
@@ -156,11 +135,11 @@ export async function readLiveActivitySettings(
 
 export interface LiveActivitySettingsInput {
   maxConcurrent: number;
-  /** Lead time in minutes; `undefined` keeps the stored value, `null` returns to the deployment default. */
+  /** `undefined` keeps, `null` resets to the deployment default. */
   leadMinutes?: number | null;
-  /** Per timing: `undefined` keeps it, `null` (or the default itself) clears the override. */
+  /** `undefined` keeps, `null` or the default clears the override. */
   timings?: Partial<Record<LiveActivityTimingKey, number | null>>;
-  /** Every configurable kind exactly once; array order is the priority (index 0 = highest). */
+  /** Array order is the priority. */
   kinds: { kind: LiveActivityConfigKind; enabled: boolean; roleIds: number[] }[];
 }
 
@@ -189,7 +168,7 @@ async function writeSettingsScalars(
     input.maxConcurrent,
   ]);
   if (input.leadMinutes !== undefined) {
-    // R018: a value equal to the deployment default is stored as "no override".
+    // R018
     const override =
       input.leadMinutes === null || input.leadMinutes === config.LIVE_ACTIVITY_LEAD_MINUTES
         ? null
@@ -201,7 +180,7 @@ async function writeSettingsScalars(
   for (const key of TIMING_KEYS) {
     const requested = input.timings?.[key];
     if (requested === undefined) continue;
-    // R018: a value equal to the default is stored as "no override".
+    // R018
     const override = requested === TIMINGS[key].fallback() ? null : requested;
     await client.query(
       `UPDATE live_activity_settings SET ${TIMINGS[key].column} = $1 WHERE id = 1`,
@@ -238,13 +217,13 @@ async function writeKindSettings(
   );
 }
 
-/** Replaces the whole configuration in one transaction, audited (H53). */
+/** H53 */
 export async function saveLiveActivitySettings(
   actorId: number,
   input: LiveActivitySettingsInput,
 ): Promise<LiveActivitySettings> {
   return withTransaction(async (client) => {
-    // Serialize concurrent saves on the singleton row.
+    // Serialize concurrent saves.
     await client.query(
       `INSERT INTO live_activity_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
     );

@@ -3,8 +3,7 @@ import { expect, shellUser, test } from "./fixtures";
 
 async function fixture(page: Page, authenticated = true) {
   await page.addInitScript(() => {
-    // Exclude Next's development toolbar, which is absent from production and
-    // traps Firefox keyboard traversal inside its shadow root.
+    // Next's development toolbar traps Firefox keyboard traversal in its shadow root.
     const ignoreDevToolbar = () => {
       for (const portal of document.querySelectorAll<HTMLElement>("nextjs-portal"))
         portal.inert = true;
@@ -52,8 +51,7 @@ async function fixture(page: Page, authenticated = true) {
 const tabKey = () => (test.info().project.name === "webkit" ? "Alt+Tab" : "Tab");
 
 async function tabTo(page: Page, target: Locator) {
-  // Traverse backwards to earlier controls rather than depending on browser-chrome
-  // Tab wrapping, which differs between headless engines.
+  // Backwards, because headless engines differ on Tab wrapping through browser chrome.
   const backwards = await target.evaluate((element) => {
     const active = document.activeElement;
     return (
@@ -95,7 +93,7 @@ test("public sections have keyboard jump links and unobscured focus targets", as
     await expect(heading).toBeFocused();
     const box = await heading.boundingBox();
     expect(box?.y).toBeGreaterThanOrEqual(64);
-    // The jump must bring the heading into view, not only focus it off-screen.
+    // Focus alone could leave the heading off-screen.
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(page.viewportSize()!.height);
   }
   await expect(page.getByRole("main")).toHaveCount(1);
@@ -108,7 +106,6 @@ test("expanded and icon sidebar reach every Control child with Tab", async ({ pa
   await page.setViewportSize({ width: 1280, height: 600 });
   await fixture(page);
   await page.goto("/inbox");
-  // Every workspace starts open; its label folds it while no row in it is current.
   const disclosure = page.getByRole("button", { name: "Control", exact: true });
   await expect(disclosure).toHaveAttribute("aria-expanded", "true");
   for (const name of ["Reports", "Audit log"]) {
@@ -167,7 +164,7 @@ test("320px sidebar sheet exposes all destinations and closes on keyboard naviga
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  // Focus lands on the sheet's own toggle, whose tooltip takes the first Escape (WCAG 1.4.13).
+  // The focused toggle's tooltip takes the first Escape (WCAG 1.4.13).
   const tooltip = page.getByRole("tooltip");
   await expect(tooltip).toBeVisible();
   await page.keyboard.press("Escape");
@@ -178,7 +175,6 @@ test("320px sidebar sheet exposes all destinations and closes on keyboard naviga
   await expect(trigger).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(dialog).toBeVisible();
-  // The sheet shows every row, so its workspace labels do not fold.
   await expect(dialog.getByRole("button", { name: "Control", exact: true })).toBeDisabled();
   for (const name of ["Reports", "Audit log"]) {
     const link = dialog.getByRole("link", { name, exact: true });
@@ -250,7 +246,7 @@ test("landing section links reflow and clear the wrapped header with enlarged te
   expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(headerBottom);
   for (const control of await page.getByRole("link").all()) {
     if (!(await control.isVisible())) continue;
-    // The skip link stays clipped (sr-only) until it receives focus.
+    // The skip link stays sr-only until focused.
     if (await control.evaluate((element) => element.matches(".sr-only:not(:focus)"))) continue;
     const bounds = await control.boundingBox();
     expect(bounds?.x).toBeGreaterThanOrEqual(-1);
@@ -262,8 +258,7 @@ test("landing section links reflow and clear the wrapped header with enlarged te
   });
 });
 
-// #1504: the jump must not depend on the header's ResizeObserver having run since
-// the text size changed. Enlarging and activating in one task guarantees it has not.
+// #1504: enlarging text and activating in one task guarantees the header's ResizeObserver has not run.
 test("landing section jump measures a header that has only just grown", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await fixture(page, false);

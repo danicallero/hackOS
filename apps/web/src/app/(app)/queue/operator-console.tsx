@@ -30,11 +30,6 @@ type OperatorAction =
   | "absent"
   | "top";
 
-/**
- * The operator's default view is room-first. Normal communication stays
- * visible on the team row; exceptional queue changes stay in the overflow
- * menu so the room board remains easy to scan.
- */
 export function QueueOperatorConsole({
   rooms,
   canOperate,
@@ -48,9 +43,7 @@ export function QueueOperatorConsole({
   canOperate: boolean;
   connected: boolean;
   hasConnected?: boolean;
-  /** The console's own controls at the live bar's end: search, arrival hints. */
   toolbar?: React.ReactNode;
-  /** Rendered between the live bar and the lanes, such as an open search. */
   above?: React.ReactNode;
   onChanged: () => void;
 }) {
@@ -136,14 +129,14 @@ export function QueueOperatorConsole({
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-(--page-section-gap)">
       <LiveBar
         className="flex-wrap"
         connected={connected}
         hasConnected={hasConnected}
         action={toolbar}
       >
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
           {figures.map((figure) =>
             figure.value === undefined ? (
               <span key={figure.id} data-figure={figure.id} className="font-semibold tabular-nums">
@@ -153,7 +146,7 @@ export function QueueOperatorConsole({
               <span
                 key={figure.id}
                 data-figure={figure.id}
-                className="inline-flex items-baseline gap-1.5 whitespace-nowrap"
+                className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap"
               >
                 <span className="text-muted-foreground">{figure.label}</span>
                 <span className="font-semibold tabular-nums">{figure.value}</span>
@@ -165,7 +158,7 @@ export function QueueOperatorConsole({
       {above}
       {activeRooms.length > 0 && (
         <LaneSection title={t("roomStateActive")} count={activeRooms.length}>
-          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {activeRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -191,7 +184,7 @@ export function QueueOperatorConsole({
             </Button>
           }
         >
-          <div className="grid gap-x-8 gap-y-10 pt-2 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-x-(--page-section-gap) gap-y-(--page-section-gap) pt-2 md:grid-cols-2 xl:grid-cols-3">
             {pausedRooms.map((room) => (
               <RoomLane
                 key={room.room.id}
@@ -210,10 +203,7 @@ export function QueueOperatorConsole({
   );
 }
 
-/**
- * One room as a T6 lane: its door, then its queue. Rooms start paused, so a
- * room never opened stays on the board beside the active ones (H35, #1675).
- */
+/** Rooms start paused, so a never-opened room stays on the board (H35, #1675). */
 function RoomLane({
   room,
   matchingEntryIds,
@@ -286,7 +276,6 @@ function RoomLane({
   );
 }
 
-/** The rows of a lane section, as on the judging desk: one line per team, actions at the end. */
 function LaneRows({
   entries,
   numbered = false,

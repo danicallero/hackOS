@@ -306,7 +306,8 @@ punctuation normalization, or (for a question with no label) when their keys
 match. Keys are preserved wherever possible, since `attempt_review.scores` is
 keyed by them; only a key claimed by two genuinely different questions is
 renamed (`nota` → `nota-2`). Nothing semantic is attempted — the admin's
-review step is what catches near-misses, and the merge is refused after
+review of the merged form, shown in the same side panel as the challenge
+choice, is what catches near-misses, and the merge is refused after
 the first evaluation is submitted precisely so no existing answer can be
 orphaned by a rename.
 

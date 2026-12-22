@@ -60,7 +60,7 @@ export default function ProjectsPage() {
   const { t, language } = useLocale();
   const { can, canAny, me } = useSessionContext();
   const canEdit = can(CAPABILITIES.PROJECTS_EDIT);
-  // Same audience as the reviews API: queue admins and sponsor representatives (H46).
+  // Same audience as the reviews API (H46).
   const canReviews = can(CAPABILITIES.QUEUE_ADMIN) || Boolean(me?.isSponsorRep);
   const allowed =
     canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT) ||
@@ -68,7 +68,7 @@ export default function ProjectsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [submission, setSubmission] = useState("");
-  // A challenge record links here already filtered to that challenge (H40).
+  // H40
   const linkedChallenge = useSearchParams()?.get("challenge");
   const [challengeId, setChallengeId] = useState(linkedChallenge ?? "");
   const [evaluationFilter, setEvaluationFilter] = useState("");
@@ -367,16 +367,20 @@ export default function ProjectsPage() {
             )}
             {can(CAPABILITIES.PROJECTS_READ) && (
               <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubCommits")}</dt>
-                  <dd className="tabular-nums">{activityOf.get(project.id)?.commits ?? "–"}</dd>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubPullRequests")}</dt>
-                  <dd className="tabular-nums">
-                    {activityOf.get(project.id)?.pullRequests ?? "–"}
-                  </dd>
-                </div>
+                {(
+                  [
+                    ["githubCommits", activityOf.get(project.id)?.commits],
+                    ["githubPullRequests", activityOf.get(project.id)?.pullRequests],
+                  ] as const
+                ).map(
+                  ([label, value]) =>
+                    value != null && (
+                      <div key={label} className="flex items-baseline gap-2">
+                        <dt className="text-muted-foreground">{t(label)}</dt>
+                        <dd className="tabular-nums">{value}</dd>
+                      </div>
+                    ),
+                )}
               </dl>
             )}
           </>

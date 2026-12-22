@@ -7,18 +7,14 @@ import { normalizeLanguage } from "../notifications/templates.js";
 import { formatConfirmationDeadline } from "./decision-delivery.js";
 
 /**
- * Spot-confirmation reminders (H15). An accepted applicant who has not
- * confirmed gets up to three emails, each when the time left reaches a
- * threshold: half the confirmation window, 48 hours, and 24 hours (the last
- * chance). Thresholds that do not fit a short window are dropped: one at or
- * above half the window, or within 12 hours of the previous one, would arrive
- * right after the decision or the reminder before it.
+ * Spot-confirmation reminders (H15). An accepted applicant who has not confirmed gets up to three
+ * emails as the time left reaches half the confirmation window, 48 hours and 24 hours. A threshold
+ * that does not fit a short window is dropped: it would arrive right after the decision or the
+ * reminder before it.
  *
- * Only rows owed a reminder count towards the batch limit.
- * If the sweep falls behind (worker down), only the latest threshold reached
- * is mailed. Rows are claimed FOR UPDATE SKIP LOCKED and the level advances
- * in the transaction that queues the email, so overlapping ticks never
- * double-send.
+ * If the sweep falls behind (worker down), only the latest threshold reached is mailed. Rows are
+ * claimed FOR UPDATE SKIP LOCKED and the level advances in the transaction that queues the email,
+ * so overlapping ticks never double-send.
  */
 
 const TWO_DAYS_HOURS = 48;
@@ -26,7 +22,6 @@ const LAST_CHANCE_HOURS = 24;
 const MIN_GAP_HOURS = 12;
 const BATCH_SIZE = 200;
 
-/** Hours-before-deadline thresholds for a window, in the order they are reached. */
 export function reminderThresholds(windowHours: number): number[] {
   const half = windowHours / 2;
   const kept = [half];
@@ -57,7 +52,6 @@ type Progress = Pick<
   "window_hours" | "decision_sent_at" | "expires_at" | "level" | "basis"
 >;
 
-/** Thresholds reached now, and how many of them were already mailed for this offer. */
 function reminderProgress(row: Progress) {
   const thresholds = reminderThresholds(row.window_hours);
   const hoursLeft = (row.expires_at.getTime() - Date.now()) / 3_600_000;

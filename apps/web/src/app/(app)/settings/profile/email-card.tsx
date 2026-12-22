@@ -7,7 +7,6 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/** Account row: the primary email and its verification state. */
 export function EmailRow() {
   const { me } = useSessionContext();
   const { t } = useLocale();

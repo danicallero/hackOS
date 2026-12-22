@@ -25,10 +25,7 @@ import { PeopleTab } from "./views/people-tab";
 import { ScanPeopleView } from "./views/scan-people";
 import { queryLoadError } from "./views/shared";
 
-/**
- * People: one list, several views (object-first IA, H8). Each view is gated by
- * its own capabilities; a caller lands on the first view they may open.
- */
+/** Each view is gated by its own capabilities (H8). */
 export default function PeoplePage() {
   const { t } = useLocale();
   const { canAny } = useSessionContext();
@@ -110,7 +107,7 @@ function ViewFrame({
 
 const PRESENCE_EVENTS = [EVENTS.LOGISTICS_PRESENCE_SCAN, EVENTS.LOGISTICS_ACTIVITY_SCAN];
 
-/** Who is inside and what needs a repair (H24). */
+/** H24 */
 function PresenceView({ nav }: { nav: React.ReactNode }) {
   return (
     <ViewFrame nav={nav} actions={<PresenceExport />}>
@@ -119,7 +116,7 @@ function PresenceView({ nav }: { nav: React.ReactNode }) {
   );
 }
 
-/** Each person's hours (H24). */
+/** H24 */
 function HoursView({ nav }: { nav: React.ReactNode }) {
   const { t } = useLocale();
   const hours = useLiveQuery<PresenceHours[]>(

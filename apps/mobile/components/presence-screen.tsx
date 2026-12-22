@@ -41,9 +41,6 @@ export function PresenceScreen() {
           : undefined
       : undefined;
 
-  // Presence is reachable from several stacks. Keep the native navigation
-  // chrome transparent and title-less in each one, leaving only its back
-  // action visible.
   useLayoutEffect(() => {
     navigation.setOptions(transparentDetailHeaderOptions);
   }, [navigation]);
@@ -87,10 +84,7 @@ export function PresenceScreen() {
         </Text>
       ) : null}
 
-      {/* This subpage always shows the summary + timeline, unlike the
-            compact link on the profile which hides for an unaccredited
-            person with no signals yet — reaching here already implies
-            there's something to look at. */}
+      {/* Unlike the profile's compact link, shown even for an unaccredited person with no signals. */}
       <PresenceManagement
         accredited
         badgeId={personBadgeId}

@@ -7,7 +7,7 @@ const companies = Array.from({ length: 8 }, (_, i) => ({
   activities: [],
 }));
 
-// H68: a list opened from a short dialog is bounded by the window, never by the dialog.
+// H68
 for (const size of [
   { width: 390, height: 844 },
   { width: 1440, height: 900 },

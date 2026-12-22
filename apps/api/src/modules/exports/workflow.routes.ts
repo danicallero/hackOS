@@ -26,23 +26,14 @@ import {
 } from "./schemas.js";
 import { enqueueDataSubjectRequest } from "./worker.js";
 
-/**
- * H54 staff workflow: file/track export or deletion requests for any user.
- * Creating a "deletion" request additionally requires ADMIN_ALL on top of the
- * route's EXPORTS_RUN guard — it's irreversible PII destruction, and the
- * existing direct anonymize route already reserves that action for ADMIN_ALL.
- */
+/** H54: deletion additionally requires ADMIN_ALL because it is irreversible PII destruction. */
 export function registerWorkflowRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
-  // EXPORTS_RUN itself is enforced by requireCapability below; this handler
-  // only adds the request-specific scoping on top (fixture subject scope,
-  // ADMIN_ALL for deletions).
   const requireExportRequestScope: preHandlerHookHandler = async (req) => {
     const userId = req.userId as number;
     const subjectUserId = (req.body as { subjectUserId?: number } | undefined)?.subjectUserId;
     if (subjectUserId !== undefined) {
-      // H54: DSR/export targets are subject data, so the synthetic fixture
-      // boundary applies before the request row is created.
+      // H54: the fixture boundary applies before the request row is created.
       await assertFixtureSubjectScope(pool, userId, subjectUserId);
     }
     if (
@@ -112,8 +103,7 @@ export function registerWorkflowRoutes(app: FastifyInstance): void {
     async (req) => serializeRequest(await getRequest(req.params.id, { includeSynthetic: false })),
   );
 
-  // Proxied bundle download (not a presigned URL) — the EXPORTS_RUN check
-  // runs on THIS request, mirroring apps/api/src/modules/applications/upload.routes.ts.
+  // Proxied rather than presigned, so the EXPORTS_RUN check runs on this request.
   typed.get(
     "/api/exports/requests/:id/download",
     {

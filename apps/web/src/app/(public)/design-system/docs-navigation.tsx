@@ -61,13 +61,13 @@ export const FILTER_MENU_DOC: ComponentDoc = {
       required: true,
     },
     {
-      name: "type",
+      name: "filters[].type",
       type: '"single" | "multiple"',
       description: "dsPropFilterMenuType",
       required: true,
     },
     {
-      name: "options",
+      name: "filters[].options",
       type: "{ value, label, tone?, count? }[]",
       description: "dsPropFilterMenuOptions",
       required: true,

@@ -2,14 +2,11 @@
 
 import { useEffect } from "react";
 
-// Radix popovers/selects/dropdowns render their content in a portal outside
-// the trigger's DOM subtree, so a naive "outside the ref" check would treat
-// picking an option as a click outside — ignore anything landing in one.
+// Radix content is portaled outside the trigger's subtree, so picking an option
+// would otherwise count as a click outside.
 const PORTAL_CONTENT_SELECTOR = '[data-slot$="-content"]';
 
-/** Collapses an expanded card/row when the user clicks anywhere outside it
- *  (H11 question builder, judging panel builder — issue reported: expanded
- *  cards had no way to collapse except opening another one). */
+/** H11. */
 export function useClickOutside<T extends HTMLElement>(
   ref: React.RefObject<T | null>,
   onOutside: () => void,

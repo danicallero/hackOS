@@ -12,8 +12,6 @@ import {
 } from "../helpers.js";
 import { seedEventConfig } from "../rsvp-helpers.js";
 
-/** #933: sponsor meal plans, explicit dietary confirmation and pendingProfileTasks. */
-
 const getApp = useTestApp();
 
 beforeEach(async () => {
@@ -26,7 +24,6 @@ async function db() {
 
 const HOUR = 3_600_000;
 
-/** A user with event access (an event-bearing role), optionally a sponsor rep. */
 async function attendee(options: { sponsor?: boolean } = {}): Promise<number> {
   const userId = await createUser();
   await assignRole(userId, await createRole([], { eventAccess: true }));
@@ -105,7 +102,6 @@ function putPlan(
   );
 }
 
-/** Collects the logistics-topic events published while `run` executes. */
 async function logisticsEvents(
   run: () => Promise<unknown>,
 ): Promise<{ type: string; data: unknown }[]> {
@@ -117,7 +113,6 @@ async function logisticsEvents(
     const line = message.split("\n").find((l) => l.startsWith("data: "));
     if (!line) return;
     const event = JSON.parse(line.slice("data: ".length));
-    // The RSVP event is covered by the rsvps suite; this one pins the legacy meal event.
     if (event.type === EVENTS.LOGISTICS_MEAL_PLAN_UPDATED) events.push(event);
   });
   await sub.subscribe(`sse:${config.SSE_NAMESPACE}:${SSE_TOPICS.LOGISTICS}`);
@@ -232,7 +227,6 @@ describe("PUT /api/me/meal-plan (#933)", () => {
     expect(incomplete.statusCode).toBe(400);
     expect(incomplete.json().error.details.code).toBe("meal_plan_incomplete");
 
-    // A locked meal that was never answered is ignored, not refused.
     const unansweredLocked = await putPlan(sponsor, [
       { activityId: lunch, attending: true },
       { activityId: soon, attending: true },
@@ -240,11 +234,9 @@ describe("PUT /api/me/meal-plan (#933)", () => {
     expect(unansweredLocked.statusCode).toBe(200);
     expect(await storedPlan(sponsor)).toEqual({ [lunch]: true });
 
-    // Omitting a locked meal is fine.
     const ok = await putPlan(sponsor, [{ activityId: lunch, attending: false }]);
     expect(ok.statusCode).toBe(200);
 
-    // Once lunch locks, echoing its stored answer passes; changing it does not.
     await (await db()).query(
       `UPDATE schedule SET starts_at = now() + interval '1 hour', ends_at = now() + interval '2 hours'
         WHERE id = (SELECT schedule_id FROM activities WHERE id = $1)`,
@@ -348,7 +340,6 @@ describe("PUT /api/me/meal-plan (#933)", () => {
     );
     expect(after).toEqual(before);
 
-    // The logistics topic sequence advanced once per event (RSVP + meal plan) for the first call only.
     const { broadcast } = await import("../../src/lib/sse.js");
     const probe = await broadcast(SSE_TOPICS.LOGISTICS, "test.probe", {});
     expect(Number(probe?.id)).toBe(3);
@@ -497,7 +488,6 @@ describe("dietary confirmation and pendingProfileTasks (#933)", () => {
     await meal({ startsInHours: 100 });
     expect((await me(sponsor)).pendingProfileTasks).toEqual(["meal_plan"]);
 
-    // A locked, unanswered meal can no longer be answered — it does not nag.
     await (await db()).query(`DELETE FROM activities WHERE id <> $1`, [lunch]);
     await meal({ startsInHours: 3 });
     expect((await me(sponsor)).pendingProfileTasks).toEqual([]);
@@ -520,7 +510,7 @@ describe("dietary confirmation backfill (#933, migration 0502)", () => {
     const askedEmpty = await createUser();
     const askedDraft = await createUser();
     const notAsked = await createUser();
-    await createUser(); // never answered anything
+    await createUser();
     await pool.query(
       `UPDATE users SET dietary_data_state = 'present', food_intolerance_notes = 'Vegan'
         WHERE id = $1`,
@@ -580,7 +570,6 @@ describe("meal plan cutoff setting (#933)", () => {
     );
     expect(rows[0].after.mealPlanCutoffHours).toBe(48);
 
-    // A 48 h cutoff locks a meal 30 h away.
     const sponsor = await attendee({ sponsor: true });
     await meal({ startsInHours: 30 });
     const plan = await a.inject({
@@ -619,7 +608,6 @@ describe("meal plan privacy (#933, H54)", () => {
     const lunch = await meal();
     expect((await putPlan(sponsor, [{ activityId: lunch, attending: true }])).statusCode).toBe(200);
     const pool = await db();
-    // Operational history forces anonymization rather than plain deletion.
     await pool.query(`UPDATE users SET badge_id = 'B-MEAL-PLAN' WHERE id = $1`, [sponsor]);
     await pool.query(
       `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-MEAL-PLAN', $2)`,

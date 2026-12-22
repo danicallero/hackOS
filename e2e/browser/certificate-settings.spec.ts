@@ -2,7 +2,7 @@ import webEn from "../../packages/shared/locales/en/web.json" with { type: "json
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
 import { expect, shellUser, test } from "./fixtures";
 
-// #1083: organisers can enable, configure and disable self-service certificates.
+// #1083
 test("saves the certificate policy and disables automatic issuance", async ({ page }) => {
   let policy = {
     minHours: null as number | null,
@@ -42,7 +42,6 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     if (path === "/api/exports/activities/catalog") body = { activities: [] };
     await route.fulfill({ json: body });
   });
-  // Certificate settings live behind the certificates view's gear; old Event settings links land there.
   await page.goto("/settings/event?tab=certificates&view=policy");
   await expect(page).toHaveURL(/\/certificates\/settings\?tab=policy$/);
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');

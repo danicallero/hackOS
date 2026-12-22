@@ -50,7 +50,7 @@ const tvControlPolicy = {
 
 const scopedRefreshQuery = z.object({ topic: scopedRefreshTopic });
 
-/** Read APIs (H38-H42): scoped queue data, TV snapshots and SSE isolation. */
+/** H38-H42 */
 export function registerReadsRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 
@@ -243,8 +243,8 @@ export function registerReadsRoutes(app: FastifyInstance): void {
     "/api/tv/connections",
     {
       config: { routeAccessPolicy: { kind: "public", anonymousCategory: "public-tv" } },
-      // The wall shows the current edition only: an `X-Edition` override must not
-      // publish a past edition's named graph to anonymous callers (nor split the cache).
+      // An `X-Edition` override must not publish a past edition's named graph to anonymous
+      // callers, nor split the cache.
       preHandler: async () => {
         const ctx = getRequestContext();
         if (ctx) ctx.edition = undefined;
@@ -258,8 +258,8 @@ export function registerReadsRoutes(app: FastifyInstance): void {
     () => sharedCache("tv", "connections", 15, tvConnections),
   );
 
-  // Raw queue events contain operational room and team data. Public walls use
-  // the invalidation streams below and refetch their sanitized read models.
+  // Raw queue events carry operational data; public walls refetch sanitized read models on
+  // invalidation instead.
   typed.get(
     "/api/queue/stream",
     {

@@ -1,7 +1,6 @@
 "use client";
 
-// Presence policy category (H24): the certainty window behind automatic presence
-// estimation. Keep the policy's consequence beside its control (H24).
+// H24
 
 import { z } from "zod";
 import { FieldRow, RowGroup } from "@/components/common/form-rows";

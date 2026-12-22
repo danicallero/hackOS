@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { JudgingExportPanel } from "@/components/exports/judging-export-panel";
@@ -42,9 +43,7 @@ export default function QueueOperationsPage() {
     canManageSponsors: can(CAPABILITIES.SPONSORS_MANAGE),
     isSponsorRep: Boolean(me?.isSponsorRep),
   });
-  // Two projections of the same thing, as header views (docs/ui-standard.md §3):
-  // rooms working queues, and the queues themselves. A queue no room serves is
-  // only reachable from the second.
+  // A queue no room serves is only reachable from the queues view.
   const { tab: requestedTab, hrefFor } = useUrlTab({
     values: canAdmin
       ? (["rooms", "queues", "configuration"] as const)
@@ -56,7 +55,7 @@ export default function QueueOperationsPage() {
   const isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  // Stored as "1"/"0" before it was JSON; either reads back truthy/falsy.
+  // Older clients stored "1"/"0".
   const [storedArrivalHints, setArrivalHints] = usePersistedState<boolean | 0 | 1>(
     "queue-ops-arrival-hints",
     false,
@@ -88,7 +87,7 @@ export default function QueueOperationsPage() {
       const data = event.data as Record<string, unknown>;
       const team = typeof data.team_name === "string" ? data.team_name : t("challengeFallback");
       const room = typeof data.room_name === "string" ? data.room_name : null;
-      toast.info(room ? `${team} · ${room}` : team, {
+      toast.info(room ? `${team}, ${room}` : team, {
         compactTitle: t("toastNotifyEntry"),
         description: t("teamAskedToEnter"),
         duration: 5_000,
@@ -144,14 +143,11 @@ export default function QueueOperationsPage() {
 
   if (canViewRooms && roomViews.error) {
     return (
-      <PageLayout>
-        <PageHeader title={t("queueOperations")} />
-        <EmptyState
-          art="warning"
-          title={t("couldNotLoadQueueOps")}
-          description={errorText(roomViews.error, t, t("tryAgain"))}
-        />
-      </PageLayout>
+      <PageState
+        title={t("couldNotLoadQueueOps")}
+        description={errorText(roomViews.error, t, t("tryAgain"))}
+        onRetry={() => void roomViews.refetch()}
+      />
     );
   }
 
@@ -236,7 +232,6 @@ export default function QueueOperationsPage() {
             above={searchPanel}
             toolbar={
               <>
-                {/* A preference of this console, so it sits with its figures, not with the page's actions. */}
                 <label
                   className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap"
                   htmlFor="arrival-hints"
@@ -258,7 +253,6 @@ export default function QueueOperationsPage() {
           />
         ))}
       {tab === "queues" && (
-        // docs/ui-standard.md §1, T1s: a short grouped list sits at reading width.
         <div className="max-w-(--page-width-reading)">
           <QueuesPanel />
         </div>

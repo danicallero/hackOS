@@ -13,7 +13,6 @@ vi.mock("@/lib/session", () => ({ useCan: () => true }));
 vi.mock("@/components/exports/user-roster-export-panel", () => ({
   UserRosterExportPanel: () => null,
 }));
-vi.mock("./review-fixtures-dialog", () => ({ ReviewFixturesDialog: () => null }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -46,4 +45,12 @@ it("leaves Invite to its own button on wider screens", async () => {
   await openMenu();
   expect(queryByRole(document.body, "menuitem", { name: "inviteUser" })).toBeNull();
   expect(getByRole(document.body, "menuitem", { name: "export" })).toBeTruthy();
+});
+
+it("opens review accounts as their own page", async () => {
+  await act(async () => root.render(<UsersActions users={[]} />));
+  await openMenu();
+  expect(
+    getByRole(document.body, "menuitem", { name: "reviewFixturesButton" }).getAttribute("href"),
+  ).toBe("/users/review-accounts");
 });

@@ -9,12 +9,7 @@ import {
   queueGroupOf,
 } from "./fixtures.js";
 
-/**
- * Reviews overview (H46 gap-fill): admins see every challenge's evaluations;
- * a sponsor rep sees ONLY their own enterprise's — never another sponsor's,
- * never a global cross-event view. This is the confidentiality rule the
- * product owner called out explicitly.
- */
+/** H46 confidentiality: a sponsor rep sees ONLY their own enterprise's evaluations. */
 
 const getApp = useTestApp();
 
@@ -91,7 +86,6 @@ describe("GET /api/queue/reviews (confidentiality)", () => {
     const a1 = reviews.find((r: { repoName: string }) => r.repoName === "Team A1");
     expect(a1).toMatchObject({ status: "submitted", nota: 8, roomName: "Room A" });
 
-    // Room filter narrows correctly.
     const filtered = await server.inject({
       method: "GET",
       url: `/api/queue/reviews?roomId=${roomB}`,
@@ -364,7 +358,6 @@ describe("GET /api/queue/reviews (confidentiality)", () => {
     expect(reviews).toHaveLength(1);
     expect(reviews[0].repoName).toBe("Team A1");
 
-    // Explicitly asking for another sponsor's challenge 403s.
     const forbidden = await server.inject({
       method: "GET",
       url: `/api/queue/reviews?challengeId=${challengeB}`,
@@ -458,7 +451,6 @@ describe("GET /api/queue/reviews (confidentiality)", () => {
     );
     expect(auditRows.rows.map((r: { action: string }) => r.action)).toContain("review.update");
 
-    // An answer outside the panel's type/range is rejected, same as in the room.
     const invalid = await server.inject({
       method: "PATCH",
       url: `/api/queue/reviews/${entryId}`,

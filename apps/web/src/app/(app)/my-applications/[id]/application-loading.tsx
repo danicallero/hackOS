@@ -11,7 +11,7 @@ import {
 } from "@/components/common/skeletons";
 import { useLocale } from "@/lib/i18n";
 
-/** The real header with the body's placeholders, so the application lands without moving the title (H55, H72). */
+/** H55, H72 */
 export function ApplicationLoading() {
   const { t } = useLocale();
   return (

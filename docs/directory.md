@@ -18,7 +18,7 @@ location note, bio, links and CV) from My profile
 is uploaded at the top of the Personal details section of the Account tab, because it
 is the account's photo everywhere, not only on the public profile; the Public profile tab offers the same upload at its top. The mobile app
 edits the same photo from the Account avatar and the networking profile editor
-(`docs/mobile.md`).
+(`docs/mobile/profiles.md`).
 
 **A photo added from the public profile is shown on it.** Adding or replacing the
 photo in the public profile editor (web tab, web onboarding step, mobile networking
@@ -114,7 +114,7 @@ Tests: `apps/api/test/directory/mentor-profile.test.ts`.
 ## Mobile and the confirmation invite
 
 The mobile app edits the same profile from Account ("Edit networking profile",
-see [`mobile.md`](./mobile.md)): it opens on the `preview` card exactly as
+see [`mobile/profiles.md`](./mobile/profiles.md)): it opens on the `preview` card exactly as
 scanners see it, with the opt-in switch always available, and a pencil edits it
 in place (headline, location note, bio, and an eye on the surname, photo,
 project and CV that greys what is hidden). Social links are edited in place too (type and address, up to six; empty rows are omitted on save). GitHub remains managed by the linked account. The CV follows

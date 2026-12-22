@@ -16,7 +16,6 @@ import { readLiveActivityState, updateLiveActivityState } from "./store";
  * calls here: Android's headless notification task uses it too.
  */
 export interface ApplyResult {
-  /** Running surfaces by key after applying. */
   running: Map<string, RunningActivity>;
   /**
    * Dismissals the API still has to hear about (key → phase at dismissal),
@@ -123,7 +122,6 @@ export function applyDesiredActivities(
   });
 }
 
-/** Ends every surface now (sign-out, opt-out) and forgets their state. */
 export function endAllActivities(): Promise<void> {
   return serialized(async () => {
     const host = liveActivityHost;
@@ -148,7 +146,6 @@ export function endAllActivities(): Promise<void> {
   });
 }
 
-/** After the API accepted a dismissal report: stop resending it. */
 export function markDismissalReported(key: string, phase: string): Promise<unknown> {
   return updateLiveActivityState((current) => {
     if (current.unreportedDismissals[key] !== phase) return current;

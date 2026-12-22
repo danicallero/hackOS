@@ -7,12 +7,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, buildTestApp, createUser, createUserWithCapabilities } from "../helpers.js";
 import { resetNotificationsState } from "./notif-helpers.js";
 
-/**
- * H50 automatic translation: an isolated, entirely optional provider
- * boundary (modules/notifications/translate/) — see announcements.md.
- * Google Translate is stubbed via `global.fetch`, mirroring the email
- * adapter's isolated network boundary; no live network call.
- */
+/** H50: the provider boundary is stubbed via `global.fetch`; no live calls. */
 
 let app: App;
 
@@ -132,7 +127,7 @@ describe("POST /api/announcements/translate", () => {
         en: { title: "Dinner is ready [EN]", body: "Head to the canteen [EN]" },
       },
     });
-    // Source language is skipped, never sent to the provider (it's already what it is).
+    // The source language is never sent to the provider.
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

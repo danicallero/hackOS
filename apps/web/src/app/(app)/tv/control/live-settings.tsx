@@ -15,11 +15,7 @@ import { fromDatetimeLocal, toDatetimeLocal } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import type { LiveScreenConfig, TimerTarget } from "@/lib/tv";
 
-/**
- * Editor for the combined live screen's blocks (H42). The same control edits
- * the operator's selected live mode, so the wall has one direct, editable
- * configuration.
- */
+/** H42 */
 
 const TIMER_TARGET_KEYS = {
   auto: "timerTargetAuto",

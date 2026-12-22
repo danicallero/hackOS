@@ -10,6 +10,7 @@ import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/comm
 import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
 import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -48,13 +49,13 @@ export function reviewItems(
       problem: "duplicate" as const,
       since: row.from,
     })),
-    // A session without a person is someone waiting for account removal (H54).
+    // A session without a person belongs to an account awaiting removal (H54).
     ...sessions
       .filter((row) => row.userId == null || row.stale)
       .map((row) => ({
         id: row.userId == null ? `pending:${row.sessionId}` : `stale:${row.userId}`,
         userId: row.userId ?? null,
-        name: row.userId == null ? "—" : fullName(row) || `#${row.userId}`,
+        name: row.userId == null ? "" : fullName(row) || `#${row.userId}`,
         problem: row.userId == null ? ("pendingRemoval" as const) : ("noSignals" as const),
         since: row.since,
       })),
@@ -67,7 +68,7 @@ const PROBLEMS = {
   pendingRemoval: { label: "pendingRemoval", tone: "neutral" },
 } as const;
 
-/** H24: everything on the door record that a person has to fix. */
+/** H24 */
 export function ReviewList({
   items,
   loading,
@@ -85,7 +86,7 @@ export function ReviewList({
   const timeFmt = eventDateFormat(language, "dayMonthTime");
   const [recordingExit, setRecordingExit] = useState(false);
   const { open: exitOpen, value: exiting, key: exitKey } = useOverlayPresence(recordingExit);
-  // A second list shares this page with open sessions, so it keeps its own URL key.
+  // Open sessions share this page, so this list needs its own URL key.
   const search = useListSearch("review");
   const failed = errors.filter((error) => error !== undefined);
   const since = (row: ReviewItem) => timeFmt.format(new Date(row.since));
@@ -104,6 +105,11 @@ export function ReviewList({
   const visible = items.filter((row) =>
     matchesSearch(`${row.userId ?? ""} ${row.name}`, search.query),
   );
+  const held = useHeldList(visible, (row) => row.id, {
+    scope: search.query,
+    source: items,
+    reading: selectedKey,
+  });
 
   return (
     <section className="space-y-3">
@@ -116,13 +122,13 @@ export function ReviewList({
           <SkeletonToolbar filters={0} />
           <SkeletonRows rows={4} meta />
         </SkeletonRegion>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && held.items.length === 0 ? (
         failed.length === 0 && <EmptyState art="list" inline title={t("nothingToReview")} />
       ) : (
         <SplitView
           label={t("toReview")}
           storageKey="presence-review"
-          items={visible}
+          items={held.items}
           getKey={(row) => row.id}
           selectedKey={selectedKey}
           onSelectedKeyChange={setSelectedKey}
@@ -138,7 +144,7 @@ export function ReviewList({
           empty={
             <EmptyState
               inline
-              art="filters"
+              art="search"
               title={t("noResultsLabel")}
               action={
                 <Button variant="outline" onClick={() => search.setValue("")}>
@@ -149,7 +155,9 @@ export function ReviewList({
           }
           renderItem={(row) => (
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="type-label wrap-anywhere">{row.name}</span>
+              <span className="type-label wrap-anywhere">
+                {row.name || t("diaryPersonUnavailable")}
+              </span>
               <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-meta">
                 {problem(row)}
                 <span className="tabular-nums">{since(row)}</span>
@@ -162,7 +170,9 @@ export function ReviewList({
               <div className="space-y-(--page-section-gap)">
                 <header className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <h3 className="type-section-title wrap-anywhere">{row.name}</h3>
+                    <h3 className="type-section-title wrap-anywhere">
+                      {row.name || t("diaryPersonUnavailable")}
+                    </h3>
                     <KeyFacts>
                       <span key="problem">{problem(row)}</span>
                       <span key="since" className="tabular-nums">
@@ -194,6 +204,8 @@ export function ReviewList({
           open={exitOpen}
           onClose={() => setRecordingExit(false)}
           onSaved={() => {
+            // Registering the exit resolves the problem: the person asked for it to leave the list.
+            if (selectedKey !== null) held.release(selectedKey);
             setRecordingExit(false);
             onExitRecorded();
           }}

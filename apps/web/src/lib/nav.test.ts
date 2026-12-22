@@ -7,6 +7,7 @@ import {
   type NavVisibilityContext,
   ownCompanyPortalNavItem,
   PERSONAL_NAV,
+  personalProjectsNavItem,
   projectsNavItem,
   readCollapsedGroups,
   visibleNavGroups,
@@ -26,7 +27,6 @@ function contextFor(
     hasProject?: boolean;
     hasQueueItems?: boolean;
     hasGallery?: boolean;
-    hasApplications?: boolean;
   } = {},
 ): NavVisibilityContext {
   const caps = new Set<string>(capabilities);
@@ -40,7 +40,6 @@ function contextFor(
     hasProject: associations.hasProject ?? true,
     hasQueueItems: associations.hasQueueItems ?? true,
     hasGallery: associations.hasGallery ?? true,
-    hasApplications: associations.hasApplications ?? false,
   };
 }
 
@@ -131,8 +130,12 @@ describe("accounts without current role-derived event access", () => {
       "/my-applications",
       "/settings/profile",
     ]);
-    // A representative without an application of their own is not sent to apply (H55).
-    expect(visible(sponsor)).toEqual(["/event", "/my-project", "/settings/profile"]);
+    expect(visible(sponsor)).toEqual([
+      "/event",
+      "/my-project",
+      "/my-applications",
+      "/settings/profile",
+    ]);
     expect(visibleWorkspaceIds(judge)).toContain("judging");
     expect(visibleWorkspaceIds(sponsor)).toContain("companies");
   });
@@ -158,30 +161,28 @@ describe("personal projects (issue #424, #852)", () => {
     const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, participant)).map(
       (item) => item.href,
     );
-    // #852 planning happens before a project exists, so its shared entry
-    // must remain reachable for every admitted participant.
+    // #852: planning happens before a project exists.
     expect(visible).toContain("/my-project");
     expect(visible).not.toContain("/my-queue");
   });
 
   it("leaves a sponsor representative their company's places, not an attendee's (#424, H55)", () => {
-    const visibleFor = (hasProject: boolean, hasApplications: boolean) =>
+    const visibleFor = (hasProject: boolean) =>
       PERSONAL_NAV.filter((item) =>
         isNavItemVisible(
           item,
-          contextFor([], { isSponsorRep: true, hasProject, hasApplications, hasQueueItems: false }),
+          contextFor([], { isSponsorRep: true, hasProject, hasQueueItems: false }),
         ),
       ).map((item) => item.href);
-    expect(visibleFor(false, false)).not.toContain("/my-project");
-    expect(visibleFor(false, false)).not.toContain("/my-applications");
-    expect(visibleFor(true, false)).toContain("/my-project");
-    expect(visibleFor(false, true)).toContain("/my-applications");
+    expect(visibleFor(false)).not.toContain("/my-project");
+    expect(visibleFor(true)).toContain("/my-project");
+    expect(visibleFor(false)).toContain("/my-applications");
   });
 
   it("keeps My applications for everyone else, with or without one (H12)", () => {
-    const visible = PERSONAL_NAV.filter((item) =>
-      isNavItemVisible(item, contextFor([], { hasApplications: false })),
-    ).map((item) => item.href);
+    const visible = PERSONAL_NAV.filter((item) => isNavItemVisible(item, contextFor([]))).map(
+      (item) => item.href,
+    );
     expect(visible).toContain("/my-applications");
   });
 
@@ -387,14 +388,8 @@ describe("route stability (deep links, issue #187)", () => {
       "/projects",
       "/queue",
       "/judging",
-      // /my-queue, /wallet, /logistics/accreditation and /logistics/meals are deliberately
-      // gone from here: their content was merged into a single destination and the old hrefs now
-      // redirect server-side (see their page.tsx files) instead of being
-      // live nav items — deep links still resolve, just not via nav.
-      // /logistics/activities, /logistics/rsvps and /logistics/presence became
-      // People and Programme views (object-first IA); they redirect there.
-      // Enterprise and challenge lists are Company portal views, not separate
-      // sidebar destinations; their existing record URLs remain routable (H73).
+      // Merged pages redirect server-side (lib/redirects.ts) and are not nav items.
+      // Enterprise and challenge lists are Company portal views (H73).
       "/logistics/stats",
       "/schedule",
       "/tv/control",
@@ -485,7 +480,7 @@ describe("cross-capability navigation in every locale (issue #303)", () => {
   });
 });
 
-// H18: subpages retain their stable URLs without adding sidebar entries.
+// H18
 describe("grouped personal destinations", () => {
   it("keeps gallery inside Projects and inbox/event inside Home", () => {
     expect(PERSONAL_NAV.find((item) => item.href === "/my-project")?.activePaths).toContain(
@@ -562,7 +557,7 @@ describe("quick search sub-destinations (#1182)", () => {
   });
 });
 
-// H61-H67 are additive to the personal area, with independent capability gates.
+// H61-H67
 describe("help desk navigation", () => {
   const item = PERSONAL_NAV.find((item) => item.href === "/help-desk")!;
   it("hides the desk without access and shows it for each help capability", () => {
@@ -605,6 +600,21 @@ describe("the projects workspace named for its reader (H55)", () => {
   it("leaves other items alone", () => {
     const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
     expect(projectsNavItem(profile, false)).toBe(profile);
+  });
+});
+
+describe("the personal Projects entry for a pure applicant (H17, H19)", () => {
+  const mine = PERSONAL_NAV.find((i) => i.href === "/my-project")!;
+  it("opens the gallery directly, staying active on both routes", () => {
+    const item = personalProjectsNavItem(mine, true);
+    expect(item.href).toBe("/gallery");
+    expect(item.activePaths).toContain("/my-project");
+  });
+
+  it("leaves it alone for everyone else", () => {
+    expect(personalProjectsNavItem(mine, false)).toBe(mine);
+    const profile = PERSONAL_NAV.find((i) => i.href === "/settings/profile")!;
+    expect(personalProjectsNavItem(profile, true)).toBe(profile);
   });
 });
 

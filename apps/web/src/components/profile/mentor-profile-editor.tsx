@@ -35,12 +35,8 @@ import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
 /**
- * Mentoring: one publication switch for being a mentor, which publishes both the
- * mentor profile (what a badge scan shows) and, for a helper, the help desk
- * profile (H61). It edits the areas, and in My profile the help desk's challenge
- * alerts and categories; availability is passed in `extra`. Bio, headline, photo
- * and links stay in the public profile. Publication does not depend on the
- * networking opt-in. Renders nothing for someone who can do neither.
+ * H61: one switch publishes both the mentor profile and, for a helper, the help desk profile.
+ * Publication does not depend on the networking opt-in.
  */
 type AlertScope = "all" | "own" | "some";
 
@@ -57,18 +53,12 @@ export function MentorProfileEditor({
 }: {
   onSaved?: (profile: MentorProfile) => void;
   onDirtyChange?: (dirty: boolean) => void;
-  /** Extra trailing actions (onboarding's Skip / Later). */
   actions?: React.ReactNode;
-  /** Guided flow: one always-enabled primary action instead of Save. */
   submitLabel?: string;
-  /** More to fill in before the actions (the onboarding step adds the venue plan). */
   extra?: React.ReactNode;
   /** User management: edit this person's profile instead of the caller's. */
   subjectId?: number;
-  /**
-   * Onboarding splits the form into parts shown one at a time (the rest stay mounted, so
-   * nothing typed is lost) and drops the switch and the actions: the host owns the buttons.
-   */
+  /** Parts not shown stay mounted, so nothing typed is lost. */
   guidedPhase?: "what" | "when";
   /** Saving publishes: in the guided flow reaching the end is the opt-in. */
   publishOnSave?: boolean;
@@ -194,7 +184,11 @@ export function MentorProfileEditor({
   }
 
   return (
-    <form onSubmit={save} className="space-y-5" aria-label={t("mentorProfileTitle")}>
+    <form
+      onSubmit={save}
+      className="space-y-(--page-section-gap)"
+      aria-label={t("mentorProfileTitle")}
+    >
       {!guidedPhase && (
         <ShareToggleCard
           checked={shownPublished}
@@ -205,7 +199,7 @@ export function MentorProfileEditor({
         />
       )}
       {saveBar && viewPublished && <div>{viewPublished}</div>}
-      <div hidden={guidedPhase === "when"} className="space-y-5">
+      <div hidden={guidedPhase === "when"} className="space-y-(--page-section-gap)">
         {helper && (
           <div className="space-y-2">
             <div className="flex items-center gap-1">

@@ -8,14 +8,9 @@ import { type RowAction, RowActions } from "@/components/common/row-actions";
 import type { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 
-/** `rowControl` width that fits the edit action and its menu, or three icons. */
 export const EDITABLE_ROW_ACTIONS_WIDTH = "w-28";
 
-/**
- * Trailing cell of an editable table: the edit action, if the row has one, then the rest.
- * Labelled edit and a menu by default; `icons` shows every action side by side, for rows
- * with so few that a menu would only hide them.
- */
+/** `icons` suits rows with so few actions that a menu would only hide them. */
 export function EditableRowActions({
   grid,
   name,
@@ -30,7 +25,7 @@ export function EditableRowActions({
 } & ({ href: string } | { onEdit?: (trigger: HTMLButtonElement) => void })) {
   const { t } = useLocale();
   const label = t("editRowAria", { name });
-  // docs/ui-standard.md §3: every row shows the same pencil, then "⋯"; a word here varied by row and language.
+  // docs/ui-standard.md §3: an icon, because a word varied in width by row and language.
   const content = <PencilIcon aria-hidden="true" />;
   const editButton = (props: Omit<React.ComponentProps<typeof Button>, "variant" | "size">) => (
     <IconButton

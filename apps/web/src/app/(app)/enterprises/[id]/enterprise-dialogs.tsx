@@ -1,7 +1,6 @@
 "use client";
 
-// Editing a company (H43, H44): one short dialog per concern. sponsors:manage
-// edits everything, a representative only their own presentation fields.
+// H43, H44
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
@@ -53,7 +52,7 @@ function toFormValues(e: Enterprise): EnterpriseFormValues {
   };
 }
 
-/** The fields a dialog owns: saving never sends, or is blocked by, another's. */
+/** Saving never sends, or is blocked by, another dialog's fields. */
 function dialogKeys(kind: EnterpriseDialogKind, canManage: boolean) {
   if (kind === "logo") return ["logoUrl", "logoNegativeUrl"] as const;
   return canManage
@@ -157,13 +156,18 @@ export function EnterpriseDialog({
       }
     >
       <Form {...form}>
-        <form id="enterprise-dialog" onSubmit={submit} noValidate className="space-y-5 pb-1">
+        <form
+          id="enterprise-dialog"
+          onSubmit={submit}
+          noValidate
+          className="space-y-(--page-section-gap) pb-1"
+        >
           {kind === "details" && (
             <>
               <EnterpriseProfileFields form={form} nameDisabled={!canManage} />
               {canManage && (
                 <>
-                  <div className="grid items-start gap-5 sm:grid-cols-2">
+                  <div className="grid items-start gap-(--page-section-gap) sm:grid-cols-2">
                     <EnterpriseKindPriorityFields form={form} />
                     <EnterpriseRepresentativeLimitField form={form} />
                   </div>

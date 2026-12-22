@@ -34,7 +34,6 @@ import { clearQueueGroup, enqueueQueueGroup } from "./service.js";
 const enterpriseParam = { source: "params", field: "id" } as const;
 const enterpriseIdParam = idParams;
 
-/** Scope, existence and enterprise-manager checks shared by every queue-group route. */
 async function authorizeQueueGroup(req: FastifyRequest, queueGroupId: number): Promise<boolean> {
   const fixtureMarker = await assertQueueGroupScope(pool, req.userId as number, queueGroupId);
   const enterpriseId = await queueGroupEnterpriseId(pool, queueGroupId);
@@ -44,10 +43,8 @@ async function authorizeQueueGroup(req: FastifyRequest, queueGroupId: number): P
 }
 
 /**
- * Queue-group configuration (H46): merging an enterprise's challenges into
- * one shared judging queue, splitting them back apart, and reviewing the
- * merged judging form. Enterprise-scoped and gated by the same grant as the
- * judge roster — a global queue/sponsor admin, or the enterprise's own reps.
+ * H46: gated like the judge roster, to global queue/sponsor admins or the enterprise's
+ * own reps.
  */
 export function registerQueueGroupRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();

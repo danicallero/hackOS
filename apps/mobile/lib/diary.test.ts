@@ -53,7 +53,6 @@ describe("diary ordering (#935)", () => {
       createdAt: new Date(item.createdAt) as unknown as string,
     }));
     expect(sortDiaryEntries(revived).map((item) => item.id)).toEqual([2, 1]);
-    // Un-favouriting keeps the entry; only its position changes.
     const updated = upsertDiaryEntry(revived, { ...revived[1], starred: false });
     expect(updated.map((item) => [item.id, item.starred])).toEqual([
       [2, false],

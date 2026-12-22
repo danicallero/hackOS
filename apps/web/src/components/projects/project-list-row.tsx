@@ -8,7 +8,7 @@ import type { NativeProject } from "@/lib/native-projects";
 import { projectSummary } from "@/lib/project-text";
 import { cn } from "@/lib/utils";
 
-/** The first photo of the project's first photo field, as a list thumbnail (H16). */
+/** H16 */
 function coverPhoto(project: NativeProject) {
   for (const field of project.template)
     if (field.kind === "images") {
@@ -20,7 +20,7 @@ function coverPhoto(project: NativeProject) {
   return null;
 }
 
-/** H20: one project in a participant's list — name, state, a clipped summary and context. */
+/** H20 */
 export function ProjectListRow({
   project,
   href,
@@ -39,7 +39,7 @@ export function ProjectListRow({
         ? challenge.title
         : challenge.title[language] || challenge.title.en,
     )
-    .join(" · ");
+    .join(", ");
   const team = project.members
     .filter((member) => member.status === "active" && member.name)
     .map((member) => member.name)
@@ -73,7 +73,7 @@ export function ProjectListRow({
         )}
         {(challenges || team) && (
           <p className="text-muted-foreground truncate text-xs">
-            {[challenges, team].filter(Boolean).join("  ·  ")}
+            {[challenges, team].filter(Boolean).join(", ")}
           </p>
         )}
       </div>

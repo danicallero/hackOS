@@ -95,7 +95,6 @@ beforeEach(() => {
     return { challenges: rows };
   }) as typeof api.get);
   container = document.createElement("div");
-  // The desktop table, not the phone list.
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
   document.body.append(container);
   root = createRoot(container);

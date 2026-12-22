@@ -10,11 +10,7 @@ export interface WheelOption {
   value: number;
 }
 
-/**
- * One column of UIKit's picker wheel for Android (H55, H59): snapping rows
- * with a rounded selection band. Replaces the Material date/time dialogs.
- * Controlled by `selectedIndex`; `onChange` fires when a scroll settles.
- */
+/** H55, H59: replaces the Material date/time dialogs. */
 export function WheelPicker({
   options,
   selectedIndex,

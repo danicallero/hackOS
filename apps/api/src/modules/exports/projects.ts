@@ -5,7 +5,7 @@ import { audit } from "../../lib/audit.js";
 import { toCsv } from "../../lib/csv.js";
 import { userUniversityIdSql } from "../../lib/user-university.js";
 
-/** H16/H54: export the configured form, with submitted answers tied to their immutable version. */
+/** H16/H54: submitted answers stay tied to their immutable form version. */
 export async function exportProjectsCsv(actorId: number): Promise<string> {
   return withTransaction(async (db) => {
     const current = await db.query(

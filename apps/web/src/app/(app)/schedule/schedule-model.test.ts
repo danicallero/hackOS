@@ -60,9 +60,7 @@ describe("scheduleStatus", () => {
 
   it("ignores the item's own time window — a run-of-show lists past and future alike", () => {
     for (const window of [
-      // Running right now.
       { startsAt: "2026-07-22T11:00:00.000Z", endsAt: "2026-07-22T13:00:00.000Z" },
-      // Long over.
       { startsAt: "2026-07-22T10:00:00.000Z", endsAt: "2026-07-22T12:00:00.000Z" },
     ]) {
       expect(scheduleStatus(item({ visibility: "shown", ...window }), NOW)).toBe("public");
@@ -93,7 +91,6 @@ describe("keyboard grid navigation", () => {
   it("leaves the horizontal arrows to the caret while a cell is being edited", () => {
     expect(editingNavigationDirection({ key: "ArrowLeft" })).toBeNull();
     expect(editingNavigationDirection({ key: "ArrowRight" })).toBeNull();
-    // Everything else still commits and moves.
     expect(editingNavigationDirection({ key: "ArrowUp" })).toBe("previousInColumn");
     expect(editingNavigationDirection({ key: "ArrowDown" })).toBe("nextInColumn");
     expect(editingNavigationDirection({ key: "Tab" })).toBe("next");
@@ -119,7 +116,6 @@ describe("timeInputValue / withTimeOfDay", () => {
     const next = withTimeOfDay(original, "14:30");
     expect(next).not.toBeNull();
     expect(timeInputValue(next as string)).toBe("14:30");
-    // The calendar date itself is untouched.
     expect(new Date(next as string).toDateString()).toBe(new Date(original).toDateString());
   });
 
@@ -162,7 +158,7 @@ describe("parseTimeOfDay", () => {
 });
 
 describe("withTimeOfDayAcrossMidnight", () => {
-  // Local wall-clock fixtures on purpose: the cell edits a clock, not an instant.
+  // Local wall-clock fixtures: the cell edits a clock, not an instant.
   const startsAt = new Date("2026-08-28T23:00:00").toISOString();
   const endsAt = new Date("2026-08-28T23:30:00").toISOString();
 
@@ -188,8 +184,6 @@ describe("withTimeOfDayAcrossMidnight", () => {
   });
 
   it("pushes the end over midnight when the start moves past it", () => {
-    // A 01:00-02:00 item re-timed to start at 22:00 is a night session: the
-    // end is the side that crosses over, giving 22:00 -> 02:00.
     const lateNight = new Date("2026-08-29T01:00:00").toISOString();
     const lateNightEnd = new Date("2026-08-29T02:00:00").toISOString();
     const next = ok(withTimeOfDayAcrossMidnight(lateNight, lateNightEnd, "startsAt", "22:00"));
@@ -217,12 +211,11 @@ describe("withTimeOfDayAcrossMidnight", () => {
   it("refuses a roll past the cap — a mistyped time must not move an item to another day", () => {
     const morning = new Date("2026-08-28T09:00:00").toISOString();
     const evening = new Date("2026-08-28T17:00:00").toISOString();
-    // "09:00 to 07:00" is a slip, not a 22-hour activity.
     expect(withTimeOfDayAcrossMidnight(morning, evening, "endsAt", "07:00")).toEqual({
       ok: false,
       reason: "rolledWindowTooLong",
     });
-    // An end equal to the start would mean a 24 h item; also refused.
+    // An end equal to the start would mean a 24 h item.
     expect(withTimeOfDayAcrossMidnight(morning, evening, "endsAt", "09:00")).toEqual({
       ok: false,
       reason: "rolledWindowTooLong",
@@ -237,8 +230,6 @@ describe("withTimeOfDayAcrossMidnight", () => {
   });
 
   it("rejects a malformed time", () => {
-    // Out-of-range digits ("24:99") are the cell's job — TIME_24H_PATTERN
-    // rejects them before this is ever called.
     expect(withTimeOfDayAcrossMidnight(startsAt, endsAt, "endsAt", "not-a-time")).toEqual({
       ok: false,
       reason: "invalidTime",
@@ -263,7 +254,6 @@ describe("scheduleDayKey / withDate", () => {
 });
 
 describe("draftWindowBetween", () => {
-  /** Local wall-clock ISO, so the test reads the same way the table does. */
   const at = (day: string, hours: number, minutes = 0) =>
     new Date(`${day}T00:00:00`).setHours(hours, minutes, 0, 0);
   const iso = (ms: number) => new Date(ms).toISOString();

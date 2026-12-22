@@ -33,8 +33,9 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { booleanProp, type ComponentDoc, Preview } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 function PasswordDemo() {
@@ -172,6 +173,19 @@ export const DATETIME_INPUT_DOC: ComponentDoc = {
       description: "dsPropDateTimeInputNull",
     },
     { name: "min / max", type: "string", description: "dsPropDateTimeInputRange" },
+    {
+      name: "size",
+      type: '"default" | "lg"',
+      default: '"default"',
+      description: "dsPropDateTimeInputSize",
+    },
+    {
+      name: "clearable / onClear",
+      type: "boolean / () => void",
+      description: "dsPropDateTimeInputClear",
+    },
+    { name: "suggestedDate", type: "string", description: "dsPropDateTimeInputSuggested" },
+    { name: "disabled", type: "boolean", description: "dsPropDateTimeInputDisabled" },
   ],
   related: ["input", "timezone-picker"],
 };
@@ -267,7 +281,7 @@ export const TIMEZONE_PICKER_DOC: ComponentDoc = {
       description: "dsPropTimezonePickerValue",
       required: true,
     },
-    { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
+    booleanProp("disabled", "dsPropDisabled"),
   ],
   related: ["select", "datetime-input"],
 };
@@ -313,9 +327,67 @@ export const CHOICE_CARD_DOC: ComponentDoc = {
     },
     { name: "checked", type: "boolean", description: "dsPropChoiceCardChecked" },
     { name: "onSelect", type: "() => void", description: "dsPropChoiceCardSelect", required: true },
-    { name: "loading", type: "boolean", default: "false", description: "dsPropLoading" },
+    booleanProp("loading", "dsPropLoading"),
   ],
   related: ["select", "segmented-control"],
+};
+
+function RadioGroupDemo() {
+  const { t } = useLocale();
+  const [value, setValue] = useState<"now" | "later">("now");
+  return (
+    <RadioGroup
+      label={t("designSystemSampleChoice")}
+      showLabel
+      value={value}
+      onValueChange={setValue}
+      className="w-full max-w-md"
+    >
+      <RadioOption value="now" label={t("designSystemSampleChoiceNow")} />
+      <RadioOption value="later" label={t("designSystemSampleChoiceLater")} />
+    </RadioGroup>
+  );
+}
+
+export const RADIO_GROUP_DOC: ComponentDoc = {
+  purpose: "dsDocRadioGroupPurpose",
+  usage: "dsDocRadioGroupUsage",
+  accessibility: "dsDocRadioGroupA11y",
+  preview: (
+    <Preview>
+      <RadioGroupDemo />
+    </Preview>
+  ),
+  props: [
+    { name: "label", type: "ReactNode", description: "dsPropRadioGroupLabel", required: true },
+    {
+      name: "value",
+      type: "string | number | null",
+      description: "dsPropRadioGroupValue",
+      required: true,
+    },
+    {
+      name: "onValueChange",
+      type: "(value) => void",
+      description: "dsPropRadioGroupChange",
+      required: true,
+    },
+    {
+      name: "variant",
+      type: '"list" | "card"',
+      default: '"list"',
+      description: "dsPropRadioGroupVariant",
+    },
+    booleanProp("disabled", "dsPropDisabled"),
+    {
+      name: "layout",
+      type: '"stack" | "inline" | "grid"',
+      default: '"stack"',
+      description: "dsPropRadioGroupLayout",
+    },
+    booleanProp("showLabel", "dsPropRadioGroupShowLabel"),
+  ],
+  related: ["choice-card", "segmented-control"],
 };
 
 function MarkdownDemo() {
@@ -353,7 +425,7 @@ export const MARKDOWN_FIELD_DOC: ComponentDoc = {
       required: true,
     },
     { name: "action", type: "ReactNode", description: "dsPropMarkdownFieldAction" },
-    { name: "bare", type: "boolean", default: "false", description: "dsPropMarkdownFieldBare" },
+    booleanProp("bare", "dsPropMarkdownFieldBare"),
   ],
   related: ["textarea", "markdown", "writing-language-menu"],
 };

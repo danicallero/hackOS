@@ -1,7 +1,7 @@
-/* Shared page and overlay geometry. Colors follow the active edition/theme. */
 :root {
   --page-width-content: 80rem;
   --page-width-reading: 56rem;
+  --page-width-record: 47.5rem;
   --page-section-gap: 1rem;
   --editor-width: 32rem;
   --editor-width-wide: 42rem;
@@ -15,7 +15,7 @@
 .form-action-footer {
   position: sticky;
   bottom: var(--cookie-notice-inset, 0px);
-  z-index: 10;
+  z-index: var(--z-raised);
   min-height: 3.5rem;
   /* Pages sit on the shell; a form inside a card sets --form-footer-bg to the card. */
   background: var(--form-footer-bg, var(--hackos-shell));
@@ -44,8 +44,7 @@ body {
   padding-bottom: var(--cookie-notice-inset, 0px);
 }
 
-/* Edge shadows on a table's scroller that appear only toward the side it can
-   still scroll, so a clipped table reads as scrollable (#1178). */
+/* Shadows show only toward the side that can still scroll (#1178). */
 .table-scroll-cue > [data-slot="table-container"] {
   background:
     linear-gradient(to right, var(--color-shell) 30%, transparent) left center / 1.5rem 100%

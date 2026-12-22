@@ -10,7 +10,7 @@ import type { Language } from "@/lib/types";
 
 export const LANGUAGES = ["es", "gl", "en"] as const;
 
-/** The title and description in the language being written (H50). */
+/** H50 */
 export function useScheduleContent({
   values,
   setValues,
@@ -45,7 +45,7 @@ export function useScheduleContent({
     };
   }, []);
 
-  // Automatic translation only fills a blank locale: redoing one means clearing it by hand first.
+  // Automatic translation only fills a blank locale: redoing one means clearing it first.
   const blankTargetLanguages = LANGUAGES.filter(
     (language) => language !== accountLanguage && !translations[language]?.title,
   );

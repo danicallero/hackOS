@@ -1,8 +1,6 @@
 "use client";
 
-// H50 announcement administration: create/edit/delete, recipients, publish/expiry
-// window and current/scheduled/expired status. Gated by announcements:manage;
-// consumes the CRUD API in apps/api/src/modules/notifications/routes/announcements.ts.
+// H50
 
 import { announcementLacksDestination, announcementToForm } from "@hackos/shared/announcement-form";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
@@ -27,6 +25,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { StatusBadge } from "@/components/common/status-badge";
 import type { UserOption } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -101,7 +100,7 @@ function Delivery({ announcement }: { announcement: Announcement }) {
   // docs/ui-standard.md §3: no notification leaves the cell blank.
   if (state === "none") return null;
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <span className="inline-flex items-center gap-(--space-related)">
       {state === "delivered" ? (
         <CheckCircleIcon className="text-success size-3.5" aria-hidden="true" />
       ) : (
@@ -126,8 +125,7 @@ export default function AnnouncementsPage() {
   const [editingItem, setEditingItem] = useState<Announcement | null>(null);
   const { open: editOpen, value: edited, key: editKey } = useOverlayPresence(editingItem);
 
-  // Soft, in-place refresh when another admin publishes/edits/deletes an
-  // announcement elsewhere (H50). A failed background refetch keeps the list (#1012).
+  // H50. A failed background refetch keeps the list (#1012).
   const {
     data,
     error,
@@ -171,6 +169,13 @@ export default function AnnouncementsPage() {
       setBusy(false);
     }
   }
+
+  // H55: an edit that stops matching the search keeps its row.
+  const held = useHeldList(
+    items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query)),
+    (a) => a.id,
+    { scope: search.query, source: items },
+  );
 
   if (!canManage) {
     return <AccessDenied ask={t("announcementsDeniedDesc")} />;
@@ -236,10 +241,9 @@ export default function AnnouncementsPage() {
     },
   });
   const openCreate = () => setCreateOpen(true);
-  const visible = items.filter((a) => matchesSearch(`${a.title} ${a.body}`, search.query));
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       {stale && <StaleDataNotice onRetry={() => load()} />}
       <PageHeader
         title={t("announcements")}
@@ -270,7 +274,7 @@ export default function AnnouncementsPage() {
         <DataTable
           tableClassName="min-w-[40rem]"
           columns={columns}
-          data={visible}
+          data={held.items}
           getRowId={(a) => String(a.id)}
           skeletonMeta
           loading={loading}

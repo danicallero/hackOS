@@ -4,11 +4,7 @@ import { CountChip } from "@/components/common/count-chip";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/**
- * T6 live console bar: what is being operated (a room, a screen), the live
- * figures, whether the live feed is connected, and the one state action. It stays
- * pinned while the lanes below scroll (docs/ui-standard.md §1).
- */
+/** docs/ui-standard.md §1, T6 */
 export function LiveBar({
   scope,
   connected,
@@ -18,15 +14,12 @@ export function LiveBar({
   className,
   ...props
 }: {
-  /** The scope selector: room, screen or door. */
   scope?: React.ReactNode;
-  /** `undefined` when the page has no live feed to report. */
+  /** `undefined` when the page has no live feed. */
   connected?: boolean;
-  /** Avoid showing a reconnection state before the first successful connection. */
+  /** Avoids a reconnection state before the first successful connection. */
   hasConnected?: boolean;
-  /** Inline live figures. */
   children?: React.ReactNode;
-  /** The state action (Pause / Resume, Show on screens). */
   action?: React.ReactNode;
   className?: string;
   "data-judging-anchor"?: string;
@@ -36,7 +29,7 @@ export function LiveBar({
       {...props}
       data-slot="live-bar"
       className={cn(
-        "bg-shell sticky top-0 z-sticky flex min-h-14 items-center sm:flex-wrap gap-x-5 gap-y-2 border-b py-2",
+        "bg-shell sticky top-0 z-sticky flex min-h-14 items-center sm:flex-wrap gap-x-(--page-section-gap) gap-y-2 border-b py-2",
         className,
       )}
     >
@@ -48,7 +41,6 @@ export function LiveBar({
   );
 }
 
-/** A live feed's state: a steady green dot when connected, amber while it reconnects. */
 export function ConnectionIndicator({
   connected,
   hasConnected = true,
@@ -63,7 +55,7 @@ export function ConnectionIndicator({
       role="status"
       title={t(connected ? "live" : "liveReconnecting")}
       data-connected={connected}
-      className="text-muted-foreground inline-flex shrink-0 items-center gap-1.5 text-sm whitespace-nowrap"
+      className="text-muted-foreground inline-flex shrink-0 items-center gap-(--space-related) text-sm whitespace-nowrap"
     >
       <span
         aria-hidden="true"
@@ -74,13 +66,14 @@ export function ConnectionIndicator({
   );
 }
 
-/**
- * A T6 lane: a column of counted sections, each a hairline list of rows. No
- * card per item and no box around the lane.
- */
+/** No card per item and no box around the lane. */
 export function Lane({ children, className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div {...props} data-slot="lane" className={cn("flex min-h-0 flex-col gap-6", className)}>
+    <div
+      {...props}
+      data-slot="lane"
+      className={cn("flex min-h-0 flex-col gap-(--page-section-gap)", className)}
+    >
       {children}
     </div>
   );
@@ -98,7 +91,6 @@ export function LaneSection({
   title: string;
   count?: React.ReactNode;
   headingLevel?: 2 | 3 | 4;
-  /** One control at the heading's end, such as a search toggle. */
   action?: React.ReactNode;
   children: React.ReactNode;
   className?: string;

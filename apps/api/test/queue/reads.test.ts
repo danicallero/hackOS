@@ -21,7 +21,7 @@ import {
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
-/** Read APIs: progress (H40), room/TV views (H41), participant status (H38), pace (H39), TV mode (H42). */
+/** H38-H42 */
 
 let app: App;
 let operatorId: number;
@@ -216,7 +216,6 @@ describe("room view (H41)", () => {
     expect(body.called).toHaveLength(1);
     expect(body.next).toHaveLength(2);
 
-    // The bulk read returns exactly the per-room view for every visible room.
     const bulk = await app.inject({
       method: "GET",
       url: "/api/queue/rooms/views",
@@ -228,7 +227,7 @@ describe("room view (H41)", () => {
       (await app.inject({ method: "GET", url: "/api/queue/rooms/views" })).statusCode,
     ).toBeGreaterThanOrEqual(401);
 
-    const tv = await app.inject({ method: "GET", url: "/api/tv/rooms" }); // no auth
+    const tv = await app.inject({ method: "GET", url: "/api/tv/rooms" }); // No auth.
     expect(tv.statusCode).toBe(200);
     expect(tv.json()).toHaveLength(1);
     expect(tv.json()[0].active.status).toBe("presenting");
@@ -240,7 +239,7 @@ describe("room view (H41)", () => {
     const roomId = await createRoom({ maxInWaitingArea: 2 });
     await assignChallengeToRoom(roomId, challengeId);
     const { pool } = await import("../../src/db/pool.js");
-    // A fresh challenge already has its own 1:1 queue_group (backfill trigger).
+    // The backfill trigger gives every challenge its own 1:1 queue_group.
     const challengeGroupId = (
       await pool.query(
         `SELECT queue_group_id FROM queue_group_challenges WHERE challenge_id = $1`,
@@ -606,7 +605,6 @@ describe("pace (H39)", () => {
       await enqueueRepo(challengeId, repoId, i);
     }
     const { pool } = await import("../../src/db/pool.js");
-    // 30 minutes left, 6 teams x 10 min = 60 needed
     await pool.query(
       `UPDATE queue_settings SET schedule_end_at = now() + interval '30 minutes' WHERE id = 1`,
     );
@@ -623,7 +621,6 @@ describe("pace (H39)", () => {
     expect(body.insufficientTime).toBe(true);
     expect(body.suggestedMinutesPerTeam).toBeLessThan(10);
 
-    // plenty of time -> no flag
     await pool.query(
       `UPDATE queue_settings SET schedule_end_at = now() + interval '10 hours' WHERE id = 1`,
     );
@@ -647,7 +644,7 @@ describe("called-too-long threshold (H34, #203)", () => {
       url: `/api/queue/rooms/${roomId}/pace`,
       headers: asUser(operatorId),
     });
-    expect(defaultPace.json().calledTooLongThresholdMinutes).toBe(10); // migration default
+    expect(defaultPace.json().calledTooLongThresholdMinutes).toBe(10); // Migration default.
 
     const adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
     const patch = await app.inject({
@@ -678,7 +675,7 @@ describe("called-too-long threshold (H34, #203)", () => {
 
 describe("TV mode (H42)", () => {
   it("defaults to rooms, PATCH requires TV_CONTROL, changes persist in Valkey and broadcast on tv", async () => {
-    const initial = await app.inject({ method: "GET", url: "/api/tv/mode" }); // public
+    const initial = await app.inject({ method: "GET", url: "/api/tv/mode" }); // Public.
     expect(initial.statusCode).toBe(200);
     expect(initial.json()).toMatchObject({ mode: "rooms", payload: null });
 
@@ -699,7 +696,7 @@ describe("TV mode (H42)", () => {
       payload: { mode: "live", payload: null },
     });
     expect(res.statusCode).toBe(200);
-    expect(await broadcastCount("tv")).toBe(before + 1); // TV_MODE_CHANGED
+    expect(await broadcastCount("tv")).toBe(before + 1);
 
     const read = await app.inject({ method: "GET", url: "/api/tv/mode" });
     expect(read.json()).toMatchObject({
@@ -714,7 +711,7 @@ describe("TV mode (H42)", () => {
 
 describe("TV display language (H42)", () => {
   it("defaults to null, PATCH requires TV_CONTROL, persists in event_config and broadcasts on tv", async () => {
-    const initial = await app.inject({ method: "GET", url: "/api/tv/config" }); // public
+    const initial = await app.inject({ method: "GET", url: "/api/tv/config" }); // Public.
     expect(initial.statusCode).toBe(200);
     expect(initial.json()).toMatchObject({ language: null });
 
@@ -736,12 +733,11 @@ describe("TV display language (H42)", () => {
     });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ language: "gl" });
-    expect(await broadcastCount("tv")).toBe(before + 1); // TV_CONFIG_CHANGED
+    expect(await broadcastCount("tv")).toBe(before + 1);
 
     const read = await app.inject({ method: "GET", url: "/api/tv/config" });
     expect(read.json()).toMatchObject({ language: "gl" });
 
-    // Clearing the override goes back to null (the TV's own default).
     const cleared = await app.inject({
       method: "PATCH",
       url: "/api/tv/config",
@@ -757,7 +753,7 @@ describe("SSE streams (H41/H42)", () => {
     const anonymousQueue = await app.inject({ method: "GET", url: "/api/queue/stream" });
     expect(anonymousQueue.statusCode).toBe(401);
 
-    // inject with payloadAsStream so the never-ending SSE body doesn't hang the test
+    // payloadAsStream keeps the never-ending SSE body from hanging the test.
     for (const { url, headers } of [
       { url: "/api/queue/stream", headers: asUser(operatorId) },
       { url: "/api/tv/stream", headers: undefined },

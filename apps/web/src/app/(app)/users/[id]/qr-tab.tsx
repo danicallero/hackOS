@@ -1,6 +1,6 @@
 "use client";
 
-// Accreditation QR / badge (H22-H23, H28).
+// H22-H23, H28
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -39,7 +39,7 @@ export function QrTab({ user }: { user: UserDetail }) {
     return (
       <SkeletonRegion>
         <SkeletonSection prominent>
-          <div className="grid max-w-3xl gap-8 sm:grid-cols-2 sm:items-start">
+          <div className="grid max-w-3xl gap-(--page-section-gap) sm:grid-cols-2 sm:items-start">
             <SkeletonQrCode />
             <SkeletonQrCode />
           </div>
@@ -60,7 +60,7 @@ export function QrTab({ user }: { user: UserDetail }) {
 
   return (
     <PageSection prominent title={t("ticketAndBadgeQr")}>
-      <div className="grid max-w-3xl gap-8 sm:grid-cols-2 sm:items-start">
+      <div className="grid max-w-3xl gap-(--page-section-gap) sm:grid-cols-2 sm:items-start">
         <QrCode variant="plain" value={payload?.ticketToken} label={t("entranceTicket")} />
         <QrCode variant="plain" value={payload?.badgeId} label={t("currentBadge")} />
       </div>

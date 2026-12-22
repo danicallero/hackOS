@@ -8,7 +8,7 @@ import { routeAccessOption as routeAccess } from "../../../lib/route-policy.js";
 import { queryAuditActionVocabulary, queryAuditLog, queryAuditLogById } from "../audit-service.js";
 import { auditIdParamsSchema, auditQuerySchema } from "../schemas.js";
 
-/** H53 audit surface: filtered, paginated read view over audit_log. */
+/** H53 */
 export function registerAuditRoutes(app: FastifyInstance): void {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 

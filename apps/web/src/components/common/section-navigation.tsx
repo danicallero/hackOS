@@ -4,10 +4,12 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { ChartBarIcon } from "@phosphor-icons/react/dist/csr/ChartBar";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
+import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { UserCircleIcon } from "@phosphor-icons/react/dist/csr/UserCircle";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import type { HelperCard } from "@/app/(app)/help-desk/model";
+import { usePublishProfileHref } from "@/app/(app)/help-desk/publish-profile-notice";
 import { HelpdeskClosedNotice } from "@/app/(app)/help-desk/requests/closed-notice";
 import { RequestHelpAction } from "@/app/(app)/help-desk/requests/request-help-action";
 import { loadHelpers, useHelpdesk } from "@/app/(app)/help-desk/shared";
@@ -23,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useHelpdeskSchedule } from "@/hooks/use-helpdesk-schedule";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useUnreadCount } from "@/hooks/use-unread-count";
 import { useLocale } from "@/lib/i18n";
@@ -31,8 +34,8 @@ import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
 /**
- * Sibling routes of one workspace share this view-transition name, so the
- * title and tabs stay put while only the content below crossfades.
+ * Sibling routes share this view-transition name, so title and tabs stay put while the content
+ * crossfades.
  */
 export const SECTION_HEADER_TRANSITION = { viewTransitionName: "section-header" } as const;
 
@@ -97,7 +100,6 @@ function HomeNavigation() {
   return <UnderlineNav label={t("home")} items={items} />;
 }
 
-/** Shared parent headers keep the same title, width and navigation tracks on sibling routes. */
 export function HomeSectionHeader() {
   const { t } = useLocale();
   const pathname = usePathname();
@@ -163,7 +165,7 @@ export function ProjectsSectionHeader({
   );
 }
 
-/** H64: why Request help is disabled, shown to the people who would use it. */
+/** H64 */
 function HelpDeskClosed() {
   const allowed = useSessionContext().can(CAPABILITIES.HELPDESK_REQUEST);
   const hours = useHelpdeskSchedule(allowed);
@@ -183,7 +185,7 @@ function HelpDeskNavigation() {
   );
   const canRequest = can(CAPABILITIES.HELPDESK_REQUEST);
   const helper = can(CAPABILITIES.HELPDESK_OFFER) && profile.data?.eligible === true;
-  // H64-H66: helping and asking are the request list's two views, beside the team.
+  // H64-H66
   const onRequests =
     pathname === "/help-desk" ||
     pathname.startsWith("/help-desk/requests") ||
@@ -259,12 +261,20 @@ function HelpDeskNavigation() {
   );
 }
 
-/** H61/H67: Hours, Coverage and the caller's own support profile live in the header's options menu. */
-function HelpDeskOptions() {
+/** H61/H67 */
+function HelpDeskOptions({ withPublish = false }: { withPublish?: boolean }) {
   const { t } = useLocale();
   const { can } = useSessionContext();
   const own = useOwnHelperProfile();
+  const publishHref = usePublishProfileHref();
+  const publish = withPublish ? publishHref : null;
   const entries = [
+    {
+      href: publish ?? "",
+      label: t("helpDeskPublishProfile"),
+      icon: UploadSimpleIcon,
+      visible: publish !== null,
+    },
     {
       href: "/help-desk/hours",
       label: t("helpDeskHours"),
@@ -278,7 +288,7 @@ function HelpDeskOptions() {
       visible: can(CAPABILITIES.HELPDESK_COVERAGE),
     },
     {
-      // Eligibility covers accepted mentors before their role is assigned.
+      // Accepted mentors are eligible before their role is assigned.
       href: "/settings/profile?tab=mentoring",
       label: t("helpDeskMySupportProfile"),
       icon: UserCircleIcon,
@@ -289,8 +299,14 @@ function HelpDeskOptions() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <IconButton label={t("helpDeskOptions")} variant="outline">
+        <IconButton label={t("helpDeskOptions")} variant="outline" className="relative">
           <GearSixIcon aria-hidden="true" />
+          {publish && (
+            <span
+              aria-hidden="true"
+              className="absolute top-1 right-1 size-2 rounded-full bg-warning"
+            />
+          )}
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -307,7 +323,7 @@ function HelpDeskOptions() {
   );
 }
 
-/** H61-H67: the help desk's title and sibling routes, the same on each of its lists. */
+/** H61-H67 */
 export function HelpDeskSectionHeader({
   meta,
   actions,
@@ -316,18 +332,22 @@ export function HelpDeskSectionHeader({
   actions?: React.ReactNode;
 }) {
   const { t } = useLocale();
+  const isMobile = useIsMobile();
   return (
     <div className="space-y-(--page-section-gap)" style={SECTION_HEADER_TRANSITION}>
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}
-        secondaryActions={
-          <>
-            {actions}
-            <HelpDeskOptions />
-          </>
+        secondaryActions={!isMobile && <HelpDeskOptions withPublish={Boolean(actions)} />}
+        primaryAction={!isMobile && <RequestHelpAction />}
+        mobileAction={
+          isMobile && (
+            <div className="flex items-center gap-2">
+              <HelpDeskOptions withPublish={Boolean(actions)} />
+              <RequestHelpAction compact />
+            </div>
+          )
         }
-        primaryAction={<RequestHelpAction />}
         nav={<HelpDeskNavigation />}
       />
       <HelpDeskClosed />

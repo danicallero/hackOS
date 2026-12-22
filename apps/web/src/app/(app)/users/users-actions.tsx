@@ -20,10 +20,8 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { useCan } from "@/lib/session";
 import type { UserListItem } from "@/lib/types";
-import { ReviewFixturesDialog } from "./review-fixtures-dialog";
 
-// H8/H10: directory actions are separate from search, filters and display fields.
-// On a phone the title row holds one menu, so Invite joins it (`onInvite`).
+// H8/H10
 export function UsersActions({
   users,
   onInvite,
@@ -36,7 +34,6 @@ export function UsersActions({
   const canInvite = useCan(CAPABILITIES.INVITES_MANAGE);
   const canReview = useCan(CAPABILITIES.ADMIN_ALL);
   const [exportOpen, setExportOpen] = useState(false);
-  const [reviewOpen, setReviewOpen] = useState(false);
   if (!onInvite && !canExport && !canInvite && !canReview) return null;
   return (
     <>
@@ -70,9 +67,11 @@ export function UsersActions({
           {canReview && (
             <>
               {(canInvite || canExport) && <DropdownMenuSeparator />}
-              <DropdownMenuItem onSelect={() => setReviewOpen(true)}>
-                <ShieldCheckIcon aria-hidden="true" />
-                {t("reviewFixturesButton")}
+              <DropdownMenuItem asChild>
+                <Link href="/users/review-accounts">
+                  <ShieldCheckIcon aria-hidden="true" />
+                  {t("reviewFixturesButton")}
+                </Link>
               </DropdownMenuItem>
             </>
           )}
@@ -81,7 +80,6 @@ export function UsersActions({
       {canExport && (
         <UserRosterExportPanel users={users} open={exportOpen} onOpenChange={setExportOpen} />
       )}
-      {canReview && <ReviewFixturesDialog open={reviewOpen} onOpenChange={setReviewOpen} />}
     </>
   );
 }

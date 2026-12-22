@@ -15,9 +15,8 @@ interface PublishedWinner {
 const NO_WINNERS: PublishedWinner[] = [];
 
 /**
- * H60: only the published projection may feed public screens; never private
- * editor caches. A failed read is reported in `error` instead of reading as
- * "no winners".
+ * H60: public screens use only the published projection. A failed read is `error`,
+ * never "no winners".
  */
 export function usePublishedWinners(path: string): {
   winners: PublishedWinner[];
@@ -29,7 +28,8 @@ export function usePublishedWinners(path: string): {
     (signal) =>
       api.get<{ winners?: PublishedWinner[] }>(path, {
         cache: "no-store",
-        credentials: "include",
+        // The wall shows what everyone may see, never what the signed-in viewer could.
+        credentials: path.startsWith("/api/tv/") ? "omit" : "include",
         signal,
       }),
     REALTIME_SCOPES.PUBLIC_TV,

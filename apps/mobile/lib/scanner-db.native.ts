@@ -22,20 +22,11 @@ import type {
 } from "./scanner-types";
 
 /**
- * Two physical SQLite files, deliberately kept apart:
- *
- * - The roster (this event's people/badges/activities) lives in the default
- *   document SQLite directory so staff can use it after a cold offline
- *   restart. It is wiped in full on sign-out (wipeAttendanceRoster) or when
- *   the operator clears offline data; a fresh GET /api/scanner/snapshot can
- *   reconstruct it after either intentional removal.
- * - The offline scan queue is durable (the only record of a not-yet-synced
- *   transaction), so it stays in the default document directory and is
- *   never wiped on logout — see queue.native.ts-style ownership notes below.
- *
- * Every sensitive field is stored AES-256-GCM encrypted (scanner-crypto.ts);
- * only the columns needed for O(1) scan lookups (ticket_token, badge_id,
- * created_by_user_id) stay in plaintext.
+ * Two SQLite files, deliberately apart: the session-bound roster is wiped on sign-out and rebuilt
+ * from GET /api/scanner/snapshot; the offline scan queue is the only record of an unsynced
+ * transaction, so sign-out never wipes it. Sensitive fields are AES-256-GCM encrypted
+ * (scanner-crypto.ts); only the lookup columns (ticket_token, badge_id, created_by_user_id) stay
+ * plaintext.
  */
 
 const ROSTER_DATABASE_NAME = "hackos-scanner-roster.db";
@@ -1135,7 +1126,6 @@ export async function retryFailedScans(ownerUserId: number): Promise<void> {
   });
 }
 
-/** Same as retryFailedScans, scoped to a single scan the operator picked from the queue. */
 export async function retryScan(id: string, ownerUserId: number): Promise<void> {
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
@@ -1197,7 +1187,6 @@ export async function wipeAllOfflineScanQueues(): Promise<void> {
   await Promise.all(ownerIds.map((ownerUserId) => resetQueueKey(ownerUserId)));
 }
 
-/** Returns every replay error for this operator, newest first. */
 export async function syncErrorHistory(ownerUserId: number): Promise<ScannerSyncErrorEntry[]> {
   const rows = await (await queueDb(ownerUserId)).getAllAsync<{
     id: number;

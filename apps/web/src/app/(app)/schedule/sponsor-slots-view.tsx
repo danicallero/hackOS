@@ -22,7 +22,6 @@ import { type HourLook, SponsorHours } from "./sponsor-hours";
 import { SponsorTalkPanel } from "./sponsor-talk-panel";
 import { companyTalks, type SponsorTalk, SponsorTalks } from "./sponsor-talks";
 
-/** The one thing open over the page. */
 type Open =
   | { kind: "talk"; talk: SponsorTalk }
   | { kind: "cancel"; slot: SponsorSlot }
@@ -33,12 +32,7 @@ interface Company {
   name: string;
 }
 
-/**
- * H68/H69: a company books an hour and says what it gives there. Content only,
- * so whatever hosts it supplies the page and the heading. `company` is the one
- * being planned for; `siblings` are the other companies the same person
- * represents, whose hours `onCompany` switches to (H44).
- */
+/** H68, H69, H44: content only; the host supplies page and heading. */
 export function SponsorScheduleTab({
   company,
   siblings = [],
@@ -84,7 +78,6 @@ export function SponsorScheduleTab({
     if (shared && data) refetchOthers();
   }, [shared, data, refetchOthers]);
 
-  // A switch shows the chosen company's hours only once they have arrived.
   const arrived = Boolean(data) && data?.enterpriseId === company.id;
   if (!arrived || !instructions.settled) {
     if (!error || arrived)
@@ -189,46 +182,44 @@ export function SponsorScheduleTab({
   const booked = shownTalk?.slot?.claimedBy?.id === enterpriseId;
 
   return (
-    <div ref={top} className="space-y-10">
+    <div ref={top} className="space-y-(--page-section-gap)">
       {instructions.notice}
       {talks.length > 0 && (
-        <div className="max-w-(--page-width-reading)">
-          <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
-            <SponsorTalks
-              talks={talks}
-              actions={(next) => {
-                const { slot, activity } = next;
-                return (
-                  <>
-                    <Button
-                      variant={slot && activity ? "outline" : "default"}
-                      disabled={busy}
-                      onClick={() => setOpen({ kind: "talk", talk: next })}
-                    >
-                      {t(
-                        !slot
-                          ? "sponsorChooseHour"
-                          : activity
-                            ? "sponsorTalkEdit"
-                            : "sponsorTalkWrite",
-                      )}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => {
-                        if (slot) setOpen({ kind: "cancel", slot });
-                        else if (activity) setOpen({ kind: "delete", activity });
-                      }}
-                    >
-                      {t(slot ? "sponsorCancelBooking" : "deleteAction")}
-                    </Button>
-                  </>
-                );
-              }}
-            />
-          </PageSection>
-        </div>
+        <PageSection prominent title={t("sponsorYourTalks", { count: talks.length })}>
+          <SponsorTalks
+            talks={talks}
+            actions={(next) => {
+              const { slot, activity } = next;
+              return (
+                <>
+                  <Button
+                    variant={slot && activity ? "outline" : "default"}
+                    disabled={busy}
+                    onClick={() => setOpen({ kind: "talk", talk: next })}
+                  >
+                    {t(
+                      !slot
+                        ? "sponsorChooseHour"
+                        : activity
+                          ? "sponsorTalkEdit"
+                          : "sponsorTalkWrite",
+                    )}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      if (slot) setOpen({ kind: "cancel", slot });
+                      else if (activity) setOpen({ kind: "delete", activity });
+                    }}
+                  >
+                    {t(slot ? "sponsorCancelBooking" : "deleteAction")}
+                  </Button>
+                </>
+              );
+            }}
+          />
+        </PageSection>
       )}
 
       {slots.length === 0 ? (
@@ -245,7 +236,13 @@ export function SponsorScheduleTab({
             </span>
           }
         >
-          <SponsorHours slots={slots} references={data.references} busy={busy} look={hourLook} />
+          <SponsorHours
+            companyKey={String(enterpriseId)}
+            slots={slots}
+            references={data.references}
+            busy={busy}
+            look={hourLook}
+          />
         </PageSection>
       )}
 

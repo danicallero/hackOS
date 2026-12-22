@@ -269,7 +269,7 @@ async function exportPresenceLogCsv(): Promise<string> {
   return toCsv(header, recordsToCsv(header, rows as Record<string, unknown>[]));
 }
 
-/** H54: configurable activity attendance and raw presence-register exports. */
+/** H54 */
 export function registerLogisticsExportRoutes(app: FastifyInstance): void {
   const typed = app.withTypeProvider<ZodTypeProvider>();
 

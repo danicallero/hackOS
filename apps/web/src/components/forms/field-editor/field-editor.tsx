@@ -1,6 +1,6 @@
 "use client";
 
-// Editor card for one application question (H11): label, kind, options, validation, retention.
+// H11
 
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
@@ -89,7 +89,7 @@ export function FieldEditor({
   primaryLocale: Language;
   existingKeys: string[];
   dragHandle?: React.ReactNode;
-  /** H16: project forms reuse this engine without application-only controls (retention, statistics, CV, sponsor sharing). */
+  /** H16: project forms have no retention, statistics, CV or sponsor sharing. */
   projectMode?: boolean;
   active: boolean;
   onActivate: () => void;
@@ -240,7 +240,7 @@ export function FieldEditor({
       {topRow}
 
       <div className="grid items-start gap-3 @lg:grid-cols-[minmax(0,1fr)_12rem_9rem]">
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor={`field-label-${uid}`}>
             {t(projectMode ? "projectQuestionLabel" : "primaryApplicantLabel")}
           </Label>
@@ -252,7 +252,7 @@ export function FieldEditor({
             className="text-base font-medium"
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor={`field-kind-${uid}`}>{t("kindLabel")}</Label>
           <Select value={field.kind} onValueChange={(v) => onKind(v as FieldKind)}>
             <SelectTrigger id={`field-kind-${uid}`} className="w-full">
@@ -270,7 +270,7 @@ export function FieldEditor({
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor={`required-${uid}`}>{t("required")}</Label>
           <div className="flex items-center py-2">
             <Switch
@@ -283,7 +283,7 @@ export function FieldEditor({
       </div>
 
       {availableSections.length > 0 && (
-        <div className="space-y-1.5">
+        <div className="space-y-(--space-related)">
           <Label htmlFor={`field-section-${uid}`}>{t("sections")}</Label>
           <Select
             value={
@@ -369,7 +369,7 @@ export function FieldEditor({
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`question-${uid}-${loc}`}>
                   {t(projectMode ? "projectQuestionLabel" : "primaryApplicantLabel")} (
                   {loc.toUpperCase()})
@@ -385,7 +385,7 @@ export function FieldEditor({
           {field.help_text !== undefined && (
             <div className="grid gap-3 sm:grid-cols-2">
               {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-                <div key={loc} className="space-y-1.5">
+                <div key={loc} className="space-y-(--space-related)">
                   <Label htmlFor={`question-help-${uid}-${loc}`}>
                     {t("descriptionLabel")} ({loc.toUpperCase()})
                   </Label>
@@ -401,7 +401,7 @@ export function FieldEditor({
           {TYPED_KINDS.has(field.kind) && field.placeholder !== undefined && (
             <div className="grid gap-3 sm:grid-cols-2">
               {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-                <div key={loc} className="space-y-1.5">
+                <div key={loc} className="space-y-(--space-related)">
                   <Label htmlFor={`question-placeholder-${uid}-${loc}`}>
                     {t("placeholderTextLabel")} ({loc.toUpperCase()})
                   </Label>
@@ -414,7 +414,7 @@ export function FieldEditor({
               ))}
             </div>
           )}
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`field-key-${uid}`}>{t("fieldKeyLabel")}</Label>
             <Input
               id={`field-key-${uid}`}
@@ -437,7 +437,7 @@ export function FieldEditor({
           )}
           {!projectMode && (
             <>
-              <div className="space-y-1.5">
+              <div className="space-y-(--space-related)">
                 <Label htmlFor={`retention-mode-${uid}`}>{t("anonymousAuditRetentionLabel")}</Label>
                 <Select
                   value={field.retention_mode ?? "none"}
@@ -465,7 +465,7 @@ export function FieldEditor({
                   <FieldError className="pb-0 text-pretty">
                     {t("anonymousAuditRetentionWarning")}
                   </FieldError>
-                  <div className="space-y-1.5">
+                  <div className="space-y-(--space-related)">
                     <Label htmlFor={`audit-dimension-${uid}`}>
                       {t("anonymousAuditDimensionLabel")}
                     </Label>
@@ -503,7 +503,7 @@ export function FieldEditor({
               </div>
               {statisticsEnabled && (
                 <div className="grid gap-3 border-t pt-4 @md:grid-cols-3">
-                  <div className="space-y-1.5">
+                  <div className="space-y-(--space-related)">
                     <Label htmlFor={`statistics-visualization-${uid}`}>
                       {t("statisticsVisualizationLabel")}
                     </Label>
@@ -534,7 +534,7 @@ export function FieldEditor({
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-(--space-related)">
                     <Label htmlFor={`statistics-transformation-${uid}`}>
                       {t("statisticsTransformationLabel")}
                     </Label>
@@ -562,7 +562,7 @@ export function FieldEditor({
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-(--space-related)">
                     <Label htmlFor={`statistics-aggregation-${uid}`}>
                       {t("statisticsAggregationLabel")}
                     </Label>
@@ -589,7 +589,7 @@ export function FieldEditor({
                     </Select>
                   </div>
                   {field.statistics?.transformation === "study_level" && (
-                    <div className="space-y-1.5 @md:col-span-3">
+                    <div className="space-y-(--space-related) @md:col-span-3">
                       <Label htmlFor={`statistics-program-years-${uid}`}>
                         {t("statisticsProgramYearsLabel")}
                       </Label>

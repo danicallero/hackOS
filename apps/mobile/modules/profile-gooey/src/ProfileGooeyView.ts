@@ -2,7 +2,7 @@ import { requireNativeView, requireOptionalNativeModule } from "expo";
 import type { ComponentType } from "react";
 import { Platform, type ViewProps } from "react-native";
 
-/** All values are dp in the view's own coordinates (see `profileGooeyFrame`). */
+/** dp in the view's own coordinates (see `profileGooeyFrame`). */
 export type ProfileGooeyViewProps = ViewProps & {
   holeX: number;
   holeY: number;

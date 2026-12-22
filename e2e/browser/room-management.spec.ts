@@ -101,7 +101,7 @@ for (const entry of ["/queue/rooms", "/queue?tab=configuration"]) {
       await editor.getByRole("button", { name: "Cancel", exact: true }).click();
       await expect(create).toBeFocused();
     }
-    // docs/ui-standard.md §3: the row opens the room's side panel; nothing is edited in place.
+    // docs/ui-standard.md §3
     const opener = page.getByRole("button", { name: "North room", exact: true });
     if (test.info().project.name === "chromium" && entry.includes("?")) {
       await expect(opener).toBeVisible();

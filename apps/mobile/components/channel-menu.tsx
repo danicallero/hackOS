@@ -8,7 +8,6 @@ export interface ChannelMenuProps {
   offLabel: string;
   onToggle: (id: string) => void;
   onOff: () => void;
-  /** The row's trailing summary, which opens the menu. */
   children: ReactElement;
 }
 

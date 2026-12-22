@@ -9,13 +9,8 @@ import { enqueueAuthEmail } from "./outbox.js";
 import { valkeyRateLimitStorage } from "./rate-limit-storage.js";
 
 /**
- * Return the raw Better Auth session token represented by a request cookie.
- *
- * Better Auth does not store the raw token in the browser: the cookie value is
- * `${token}.${HMAC-SHA256(token)}` (URL encoded), and production may prefix the
- * cookie name with `__Secure-`.  The auth handler verifies this value before it
- * looks up the session; removal must use the same token when it binds the
- * pending-exit deadline to the session that initiated the request.
+ * The browser cookie is `${token}.${HMAC-SHA256(token)}`, not the raw token. Removal must bind
+ * its deadline to the same token the auth handler verifies.
  */
 export async function getBetterAuthSessionToken(headers: Headers): Promise<string | null> {
   const signedCookie = getSessionCookie(headers, {
@@ -29,15 +24,8 @@ export async function getBetterAuthSessionToken(headers: Headers): Promise<strin
 
   const token = signedCookie.slice(0, separator);
   const signature = signedCookie.slice(separator + 1);
-  try {
-    const expected = await makeSignature(token, config.BETTER_AUTH_SECRET);
-    return constantTimeEqual(expected, signature) ? token : null;
-  } catch {
-    // Treat malformed/invalid cookies as unauthenticated for this helper. The
-    // normal Better Auth resolver remains authoritative for request auth; a
-    // removal deadline simply uses its bounded legacy/no-token fallback.
-    return null;
-  }
+  const expected = await makeSignature(token, config.BETTER_AUTH_SECRET);
+  return constantTimeEqual(expected, signature) ? token : null;
 }
 
 async function pendingRemovalDeadlineForUser(userId: string | number): Promise<Date | null> {
@@ -75,17 +63,11 @@ function capSessionExpiry(expiresAt: Date | undefined, deadline: Date | null): D
 }
 
 /**
- * Origins Better Auth accepts on state-changing auth requests. This is a
- * SEPARATE check from CORS: even with permissive CORS, Better Auth 403s a
- * sign-in whose Origin isn't trusted ("Invalid origin"). The web app runs on a
- * different origin than the API, so it must be listed here. We derive it from
- * the same CORS_ORIGINS the proxy/CORS layer uses (so ops configure one list),
- * plus the API's own base URL and, in dev, the local Next server (:3001).
+ * Better Auth 403s state-changing requests whose Origin is not trusted, independently of CORS.
+ * Derived from CORS_ORIGINS so operators configure one list.
  */
-// Normalize to a bare origin (no trailing slash): Better Auth's callbackURL
-// check compares `trustedOrigins entry === new URL(callbackURL).origin`, so a
-// trailing slash in WEB_URL/CORS_ORIGINS would fail the match and 403 with
-// INVALID_CALLBACK_URL / Invalid origin.
+// Better Auth compares entries to `new URL(callbackURL).origin`, so a trailing slash never
+// matches.
 const stripSlash = (s: string) => s.replace(/\/+$/, "");
 const WEB_URL = stripSlash(config.WEB_URL);
 const webOrigins = config.CORS_ORIGINS.split(",")
@@ -96,28 +78,19 @@ const trustedOrigins = [
   WEB_URL,
   ...webOrigins,
   ...(config.isProd ? [] : ["http://localhost:3001"]),
-  // The Expo mobile app has no real browser origin; the expo() plugin below
-  // stamps this custom scheme on the Origin header of its requests instead.
+  // The Expo app has no browser origin; the expo() plugin sends this scheme as Origin.
   `${config.MOBILE_APP_SCHEME}://`,
 ];
 
-/**
- * Keep the verification token in the fragment so GET scanners and request
- * logs never receive it. The landing page submits it to the guarded POST;
- * Better Auth still owns the actual verification and session issuance.
- */
+/** The token travels in the fragment so GET scanners and request logs never receive it. */
 function withFrontendCallback(token: string, path: string): string {
-  // The emailed link opens a web page that asks for a click before calling the
-  // API: link scanners (Microsoft Safe Links, antivirus gateways) GET every URL
-  // in a message, and a direct GET to the API verified accounts on their own.
+  // Link scanners GET every URL in a message, so a direct API link would verify accounts on its
+  // own.
   const params = new URLSearchParams({ callback: path });
   return `${WEB_URL}/verify-email?${params.toString()}#token=${encodeURIComponent(token)}`;
 }
 
-/**
- * Minted outside Better Auth's send endpoint, which would queue the sign-up
- * template, for reminder emails (H1) and invite acceptance (H10).
- */
+/** H1, H10: minted outside Better Auth's send endpoint, which would queue the sign-up template. */
 export async function createVerificationReminderLink(
   email: string,
   expiresInSeconds: number,
@@ -131,25 +104,14 @@ export async function createVerificationReminderLink(
   return withFrontendCallback(token, "/verify-email?verified=1");
 }
 
-/**
- * Same-origin guard (#188) for the `next` destination a client asked to be
- * returned to after verification. Only a relative path is accepted — never
- * an absolute URL or a protocol-relative `//host`, which browsers resolve as
- * absolute and would let a crafted sign-up/resend request redirect a user
- * off-site after they click the emailed link.
- */
+/** #188: blocks open redirects, including protocol-relative `//host`. */
 function isSafeReturnPath(path: string): boolean {
   return path.startsWith("/") && !path.startsWith("//") && !/[\\\p{Cc}]/u.test(path);
 }
 
 /**
- * Better Auth bakes the caller's requested `callbackURL` (sign-up/resend's
- * `body.callbackURL` — the web app's own `/verify-email?verified=1&next=...`
- * path) into the `url` it hands `sendVerificationEmail`, itself pointed at
- * the API's own verify endpoint, e.g.
- * `${baseURL}/verify-email?token=...&callbackURL=<encoded>`. We ignore that
- * `url` and build our own via `withFrontendCallback`, so to carry the
- * caller's intended frontend destination through we pull it back out here.
+ * We discard Better Auth's `url` and build our own, so the caller's `callbackURL` has to be
+ * recovered from it.
  */
 function frontendPathFromBetterAuthUrl(url: string): string | undefined {
   const callbackURL = new URL(url).searchParams.get("callbackURL");
@@ -158,53 +120,13 @@ function frontendPathFromBetterAuthUrl(url: string): string | undefined {
 }
 
 /**
- * Better Auth instance (H1-H5), mounted inside the Fastify API under
- * /api/auth/* (src/modules/identity/index.ts). Design decisions:
- *
- * - `database: pool` — the raw `pg.Pool` shared with the rest of the app.
- *   Better Auth detects it as a node-postgres pool (duck-typed on `.connect`)
- *   and wraps it in its own Kysely PostgresDialect internally; we never hand
- *   it a second connection pool.
- * - `user.modelName: "users"` + `fields` — Better Auth's user model is NOT a
- *   separate table. It's pointed at the EXISTING `users` table in the
- *   consolidated baseline, with camelCase fields mapped to snake_case columns.
- *   `additionalFields` covers only what Better Auth itself writes at
- *   sign-up/verification time (surname, language); shirt size, food
- *   intolerances, dni, badge id etc. live on the same table but are only
- *   ever touched by this module's own /me and staff routes (profile.ts),
- *   never by Better Auth.
- * - `advanced.database.generateId: "serial"` is the 1.6.x spelling of what
- *   older Better Auth docs call `useNumberId: true` — it defers id
- *   generation to Postgres's own `GENERATED ALWAYS AS IDENTITY`, matching
- *   every other table in this schema instead of Better Auth's default
- *   random-string ids.
- * - `sessions` / `accounts` / `verifications` are hand-written in
- *   the consolidated baseline; the `fields` maps below must match those
- *   schema columns exactly.
- * - `emailAndPassword.autoSignIn: false` is what turns on Better Auth's
- *   built-in generic-duplicate-response path on sign-up (see
- *   node_modules/better-auth dist/api/routes/sign-up.mjs
- *   `shouldReturnGenericDuplicateResponse`): signing up with an email that
- *   already exists returns the exact same `{ token: null, user }` shape as a
- *   real sign-up, so the response never reveals whether the account existed
- *   (H1). Same mechanism is built into `/request-password-reset` (H5) with
- *   no configuration needed.
- * - `revokeSessionsOnPasswordReset: true` is the whole of H5's "resetting my
- *   password closes all my old sessions" requirement.
- * - `sendVerificationEmail` / `sendResetPassword` never send mail directly:
- *   they enqueue a `notification_outbox` row (outbox.ts) for the
- *   notifications workstream to actually deliver.
- * - `disabledPaths` `/update-user` — profile edits go exclusively through
- *   this module's own GET/PATCH /me and staff routes (H7), which apply
- *   field-level restrictions, capability guards and audit() that Better
- *   Auth's generic update-user endpoint doesn't know about.
- * - `plugins: [expo()]` (H4, H55) is the official Better Auth integration for
- *   the mobile app (`apps/mobile`): it overrides the Origin header on Expo's
- *   requests to `MOBILE_APP_SCHEME://` (see trustedOrigins above) and adds the
- *   `/expo-authorization-proxy` endpoint the client's `expoClient()` plugin
- *   needs for its deep-link auth redirect. Session storage on-device is
- *   `expo-secure-store`, driven entirely by the client plugin — nothing else
- *   changes here.
+ * H1, H5:
+ * - A duplicate sign-up answers like a new one only while `autoSignIn` is false (enumeration
+ * safety).
+ * - `generateId: "serial"` defers ids to Postgres identity columns.
+ * - `fields` maps must match the baseline schema columns exactly.
+ * - `/update-user` is disabled because it bypasses the H7 field restrictions, capability guards
+ * and audit.
  */
 export const auth = betterAuth({
   appName: "hackOS",
@@ -239,31 +161,17 @@ export const auth = betterAuth({
   },
   advanced: {
     database: { generateId: "serial" },
-    // In production the web app and API live on different origins (and often
-    // different sites), so the session cookie must be cross-site: SameSite=None
-    // requires Secure, which the HTTPS proxy provides. In dev everything is
-    // http://localhost, where None+Secure wouldn't be stored — keep the Lax
-    // default there.
+    // Web and API are cross-site in production, which needs SameSite=None with Secure;
+    // http://localhost would not store such a cookie.
     ...(config.isProd
       ? { defaultCookieAttributes: { sameSite: "none" as const, secure: true } }
       : {}),
-    // Better Auth's rate limiter (below) keys on client IP read from this
-    // header. `betterAuthPassthrough` (index.ts) always overwrites it with
-    // Fastify's own `request.ip` — already resolved correctly per
-    // `config.trustProxy` — before forwarding the request here, so pinning
-    // to exactly this one header (instead of the library's wider
-    // multi-header default) means we're the sole source of truth for it;
-    // an untrusted client can't spoof its way past the limiter (#538).
+    // #538: the pass-through overwrites this header with `request.ip`, so trusting only it
+    // prevents spoofing.
     ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
   },
-  // #538, #559: distributed (Valkey-backed) rate limiting for every /api/auth/*
-  // path. Limits are deliberately more generous than Better Auth's built-in
-  // defaults (3/10s for sign-in/sign-up) because hackathon venues commonly
-  // put many legitimate attendees behind one NAT'd IP — see
-  // docs/rate-limiting.md for the full rationale. Sign-in also has a stricter
-  // per-account layer in index.ts; this generous IP ceiling catches clients
-  // rotating through accounts without letting one attacked account consume a
-  // venue's normal shared-IP budget.
+  // #538, #559: limits exceed Better Auth's defaults because venues put many attendees behind one
+  // NAT (docs/rate-limiting.md). Sign-in also has a per-account limit in index.ts.
   rateLimit: {
     enabled: true,
     customStorage: valkeyRateLimitStorage,
@@ -274,8 +182,7 @@ export const auth = betterAuth({
       "/sign-up/email": { window: 3600, max: 30 },
       "/request-password-reset": { window: 3600, max: 10 },
       "/reset-password": { window: 900, max: 20 },
-      // #847: Requiring the current credential does not remove the need to
-      // bound guessing attempts against an authenticated-but-compromised session.
+      // #847: a hijacked session must not be able to guess the current password without bound.
       "/change-password": { window: 900, max: 20 },
       "/verify-email": { window: 3600, max: 30 },
     },
@@ -302,10 +209,8 @@ export const auth = betterAuth({
     },
   },
   session: {
-    // H28: Better Auth gates list-sessions behind a "fresh" session (created
-    // within freshAge, default 1 day) and 403s SESSION_NOT_FRESH otherwise,
-    // so Active devices broke for anyone signed in for more than a day.
-    // Revoking asks for the password on a stale session (index.ts).
+    // H28: any fresh-age makes list-sessions 403 SESSION_NOT_FRESH for long-lived sessions;
+    // revocation is guarded in index.ts instead.
     freshAge: 0,
     modelName: "sessions",
     fields: {
@@ -343,10 +248,7 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: false,
-    // H1 is deliberately sign-in-friendly: an unverified account may create
-    // a session and browse/save preparation work. The shared route-policy
-    // verification boundary blocks event mutations instead of changing this
-    // Better Auth setting, which would also block the allowed sign-in flow.
+    // H1: unverified accounts may sign in and prepare; the route policy blocks event mutations.
     requireEmailVerification: false,
     minPasswordLength: 8,
     revokeSessionsOnPasswordReset: true,
@@ -359,14 +261,8 @@ export const auth = betterAuth({
   },
   emailVerification: {
     sendOnSignUp: true,
-    // Clicking the verification link establishes a session and lands the user
-    // logged in — they don't have to sign in again after verifying.
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, token, url }) => {
-      // Point the browser at the web app's /verify-email page after the API
-      // verifies the token (shows a real success page, logged in). If the
-      // caller (sign-up or resend-verification) asked to be returned to a
-      // specific same-origin destination, honor it (#188).
       const frontendPath = frontendPathFromBetterAuthUrl(url) ?? "/verify-email?verified=1";
       await enqueueAuthEmail(pool, Number(user.id), "auth.verify", {
         name: user.name,

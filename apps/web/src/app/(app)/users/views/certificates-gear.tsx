@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n";
 
-/** H24, owner decision 3: the certificates' own register and settings sit behind their gear. */
+/** H24 */
 export function CertificatesGear() {
   const { t } = useLocale();
   return (

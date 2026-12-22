@@ -8,11 +8,10 @@ export type SystemTabBarItem = {
   symbol: string;
   selectedSymbol: string;
   testID: string;
-  /** A round picture shown instead of the symbol. */
   picture?: { uri: string; headers: Record<string, string>; fallbackUri: string };
 };
 
-/** Where the bar's glass stands, in the view's coordinates. */
+/** View coordinates. */
 export type SystemTabBarGlass = { x: number; y: number; width: number; height: number };
 
 type SystemBarProps = ViewProps & {
@@ -30,10 +29,8 @@ export type SystemTabBarViewProps = SystemBarProps & {
   onGlassLayout: (event: NativeSyntheticEvent<SystemTabBarGlass>) => void;
 };
 
-/** The overflow destinations of the side column, behind their own separate tab. */
 export type SystemOverflow = {
   title: string;
-  /** The ellipsis, or the symbol of the open destination. */
   symbol: string;
   testID: string;
   selected: boolean;
@@ -46,8 +43,8 @@ export type SystemSideBarViewProps = SystemBarProps & {
 };
 
 /**
- * H55 (#1360): iOS-only; null elsewhere and on a binary built before the module
- * existed, so the tab bar keeps its JS cells. Callers also check Liquid Glass (iOS 26+).
+ * H55 (#1360): null off iOS and on a binary built before the module existed, so
+ * the tab bar keeps its JS cells. Callers also check Liquid Glass (iOS 26+).
  */
 function nativeView<Props>(name: string): ComponentType<Props> | null {
   return Platform.OS === "ios" && requireOptionalNativeModule(name)

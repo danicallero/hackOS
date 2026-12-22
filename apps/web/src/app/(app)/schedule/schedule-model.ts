@@ -21,20 +21,11 @@ export const SCHEDULE_STATUS_TONES: Record<ScheduleStatus, Tone> = {
   public: "info",
 };
 
-/**
- * A program item's status is purely *who can see it*: shown, hidden, or
- * hidden-until-a-publish-date (H47, H48). Manage Schedule is a run-of-show —
- * a full rundown of every activity, past and future alike — so whether an
- * item happens to be running right now is not a status and is deliberately
- * not derived here; the times are already in the Starts/Ends columns.
- */
+/** H47, H48: status is only who can see the item; whether it is running now is not part of it. */
 export function scheduleStatus(item: PublicScheduleItem, now = Date.now()): ScheduleStatus {
   if (item.visibility === "shown") return "public";
-  // `visibility` is the answer, not a hint: a *past* publishAt on a hidden
-  // item is spent (the publisher worker flips visibility itself when the date
-  // comes due, and it leaves publish_at behind), so treating "due" as public
-  // would make hiding an already-published item look like it did nothing.
-  // Only a publish date still in the future means "scheduled to reveal".
+  // A past publishAt on a hidden item is spent (the publisher flips visibility and leaves
+  // publish_at), so only a future one means scheduled.
   const publishAtMs = item.publishAt ? new Date(item.publishAt).getTime() : null;
   return publishAtMs !== null && publishAtMs > now ? "scheduled" : "draft";
 }
@@ -48,11 +39,7 @@ export function scheduleStatusLabel(status: ScheduleStatus, t: Translate): strin
   return labels[status];
 }
 
-/**
- * H59: who a live item is shown to, independent of visibility/publishAt: the
- * roles it names, or everyone when it names none. Staff always sees
- * everything implicitly and is never a stored value.
- */
+/** H59: staff always see everything and are never a stored audience. */
 export function scheduleAudienceLabel(
   audience: ScheduleAudience,
   t: Translate,
@@ -62,7 +49,7 @@ export function scheduleAudienceLabel(
   return (roleId !== null ? roleNames?.get(roleId) : undefined) ?? t("rolesTitle");
 }
 
-// --- Keyboard grid navigation (H59) ---------------------------------------
+// H59
 
 type ScheduleNavigationDirection =
   | "next"
@@ -72,7 +59,6 @@ type ScheduleNavigationDirection =
   | "nextInColumn"
   | "previousInColumn";
 
-/** Which way a keypress moves the focused cell, or null if it isn't navigation. */
 export function scheduleNavigationDirection(event: {
   key: string;
   shiftKey?: boolean;
@@ -85,13 +71,7 @@ export function scheduleNavigationDirection(event: {
   return null;
 }
 
-/**
- * The same, minus the horizontal arrows, for a cell that is *open for
- * editing*: inside a text field Left/Right belong to the caret (and inside a
- * native date field, to its segments), so stealing them for column navigation
- * would make a typo unfixable without reaching for the mouse. Tab, Enter and
- * the vertical arrows still commit and move, the way a spreadsheet behaves.
- */
+/** While editing, Left/Right belong to the caret or native date segments. */
 export function editingNavigationDirection(event: {
   key: string;
   shiftKey?: boolean;
@@ -100,10 +80,8 @@ export function editingNavigationDirection(event: {
   return direction === "nextInRow" || direction === "previousInRow" ? null : direction;
 }
 
-// Every calendar day and clock reading below is the EVENT's (H45/H47), so a
-// roster opened from another time zone shows the same run-of-show.
+// Days and clock readings are the event's (H45, H47).
 
-/** Short "Fri 22/08" style day label for a run-of-show table (H59). */
 export function scheduleDayLabel(
   iso: string,
   language: Language,
@@ -112,12 +90,10 @@ export function scheduleDayLabel(
   return formatEventDate(iso, language, "weekdayDayMonth", timeZone);
 }
 
-/** Stable event-zone calendar key used to group schedule rows (H59). */
 export function scheduleDayKey(iso: string, timeZone: string = getEventTimeZone()): string {
   return instantToWallClock(iso, timeZone).slice(0, 10);
 }
 
-/** "08:00" time-of-day for a run-of-show table's separate Start/End columns (H59). */
 export function scheduleTimeOfDay(
   iso: string,
   language: Language,
@@ -126,29 +102,17 @@ export function scheduleTimeOfDay(
   return formatEventDate(iso, language, "clock24", timeZone);
 }
 
-/** "1:30" h:mm duration between two ISO timestamps, auto-computed (H59). */
 export function scheduleDuration(startsAt: string, endsAt: string): string {
   return formatHoursMinutes((new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60_000);
 }
 
-/** HH:mm (event time) for populating a `<input type="time">` from an ISO timestamp. */
 export function timeInputValue(iso: string, timeZone: string = getEventTimeZone()): string {
   return instantToWallClock(iso, timeZone).slice(11, 16);
 }
 
 /**
- * Reads whatever a hurried typist put in a time cell and returns canonical
- * "HH:mm", or null if it isn't a time at all (H59). A run-of-show is typed
- * fast, and demanding four digits and a colon for every cell is friction with
- * no payoff: "9:0", "9", "930" and "9.30" all say a time unambiguously.
- *
- *   "9"     -> "09:00"      "930"   -> "09:30"
- *   "9:0"   -> "09:00"      "0930"  -> "09:30"
- *   "9:5"   -> "09:05"      "9.30"  -> "09:30"
- *   "23:45" -> "23:45"      "9h30"  -> "09:30"
- *
- * Out-of-range values ("25:00", "9:75") are rejected rather than wrapped —
- * a wrapped time is a wrong time nobody asked for.
+ * H59: lenient, e.g. "9", "930", "9.30" or "9h30"; out-of-range values are rejected rather than
+ * wrapped.
  */
 export function parseTimeOfDay(raw: string): string | null {
   const cleaned = raw
@@ -157,7 +121,6 @@ export function parseTimeOfDay(raw: string): string | null {
     .replace(/:$/, "");
   const match =
     /^(\d{1,2})(?::(\d{1,2}))?$/.exec(cleaned) ??
-    // Digits only, no separator: the last two are the minutes ("930", "0930").
     /^(\d{1,2})(\d{2})$/.exec(cleaned.replace(/:/g, ""));
   if (!match) return null;
 
@@ -168,7 +131,6 @@ export function parseTimeOfDay(raw: string): string | null {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 }
 
-/** Re-applies a new HH:mm to an existing ISO timestamp's date, keeping the date unchanged. */
 export function withTimeOfDay(
   iso: string,
   hhmm: string,
@@ -180,7 +142,7 @@ export function withTimeOfDay(
   return wallClockToInstant(`${wall.slice(0, 10)}T${hhmm}`, timeZone);
 }
 
-/** The same event-zone clock reading `days` calendar days later (a DST day is not 24 h). */
+/** A DST day is not 24 h. */
 function addWallDays(ms: number, days: number, timeZone: string = getEventTimeZone()): number {
   const wall = instantToWallClock(new Date(ms).toISOString(), timeZone, true);
   const [y, m, d] = wall.slice(0, 10).split("-").map(Number);
@@ -190,13 +152,8 @@ function addWallDays(ms: number, days: number, timeZone: string = getEventTimeZo
 }
 
 /**
- * How long a window the inline time cells will roll into the next day. A
- * midnight crossing typed into a table with no date field is only ever a
- * night session (a talk that ends at 01:00, breakfast at 05:00); anything
- * longer is far more likely a typo — "09:00 to 07:00" is a slip, not a 22-hour
- * activity — and silently moving that item onto another date is the kind of
- * mistake nobody notices until the run-of-show is wrong. Past this, the edit
- * is refused and the item's real dates are set in the full editor (H59).
+ * H59: a midnight crossing in the inline cells is only a night session; a longer roll is far
+ * more likely a typo that would silently move the item to another date.
  */
 export const MAX_INLINE_ROLLED_HOURS = 12;
 
@@ -205,16 +162,8 @@ type ScheduleTimeEdit =
   | { ok: false; reason: "invalidTime" | "rolledWindowTooLong" };
 
 /**
- * Applies a new HH:mm to one end of a schedule window, rolling the *other*
- * side into the next day when the edit would otherwise invert it (H59).
- *
- * Typing "00:00" as the end of a 23:00 item means "midnight tonight", not
- * "midnight this morning" — an inline time cell has no field for the date, so
- * a run-of-show that runs past midnight was impossible to enter without
- * opening the full editor. The same reading applies from the other side: move
- * a start past its end and the end is the one that crosses over. The roll is
- * capped at MAX_INLINE_ROLLED_HOURS so a mistyped time can't quietly push an
- * item onto another day.
+ * H59: "00:00" as the end of a 23:00 item means midnight tonight, since an inline cell has no
+ * date field.
  */
 export function withTimeOfDayAcrossMidnight(
   startsAt: string,
@@ -240,7 +189,6 @@ export function withTimeOfDayAcrossMidnight(
     };
   }
 
-  // Inverted: the end is the side that crosses midnight, whichever one moved.
   const rolledEnd = addWallDays(end, 1);
   if (rolledEnd - start > MAX_INLINE_ROLLED_HOURS * 60 * 60 * 1000) {
     return { ok: false, reason: "rolledWindowTooLong" };
@@ -253,12 +201,6 @@ export function withTimeOfDayAcrossMidnight(
   };
 }
 
-/**
- * Re-applies a new calendar date (year/month/day) to an existing ISO
- * timestamp, keeping its time-of-day unchanged — the counterpart to
- * withTimeOfDay, used to drag a schedule item onto a different day without
- * disturbing when it starts/ends during that day.
- */
 export function withDate(
   iso: string,
   targetDateIso: string,
@@ -267,8 +209,7 @@ export function withDate(
   const wall = instantToWallClock(iso, timeZone);
   if (!wall) return null;
 
-  // A YYYY-MM-DD value is a calendar date, not a UTC timestamp: use it as is
-  // rather than reading it as an instant (H59).
+  // A YYYY-MM-DD value is a calendar date, not a UTC instant (H59).
   const calendarMatch = /^(\d{4}-\d{2}-\d{2})$/.exec(targetDateIso);
   const targetDate = calendarMatch
     ? calendarMatch[1]
@@ -277,16 +218,11 @@ export function withDate(
   return wallClockToInstant(`${targetDate}T${wall.slice(11)}`, timeZone);
 }
 
-// --- Inline row creation (H59) --------------------------------------------
-
-/** Length a freshly inserted row gets when nothing constrains it. */
 export const DRAFT_DEFAULT_MINUTES = 30;
-/** Where a row lands on a day that has no items yet. */
 const DRAFT_DEFAULT_START_HOUR = 9;
 
 const MINUTE_MS = 60_000;
 
-/** Event-zone midnight of a `YYYY-MM-DD` day key, as a timestamp. */
 function dayStartMs(dayKey: string, timeZone: string = getEventTimeZone()): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) return null;
   const iso = wallClockToInstant(`${dayKey}T00:00`, timeZone);
@@ -294,15 +230,8 @@ function dayStartMs(dayKey: string, timeZone: string = getEventTimeZone()): numb
 }
 
 /**
- * The start/end a row inserted at a given point in the table should get,
- * derived from the rows it lands between (H59 inline row creation).
- *
- * The whole point of inserting *there* rather than opening the form is that
- * the position already says when the activity happens: it starts when the
- * row above ends, and it stops at the row below if the gap is shorter than
- * the default. Gaps of zero (or rows that already overlap) still produce a
- * default-length row — the table shows overlaps rather than forbidding them,
- * and a zero-length activity would be rejected by the API.
+ * H59: zero gaps and overlaps still get a default length because the API rejects zero-length
+ * activities.
  */
 export function draftWindowBetween(
   previousEndsAt: string | null,
@@ -327,8 +256,7 @@ export function draftWindowBetween(
   }
 
   if (!Number.isNaN(next)) {
-    // Inserting above the day's first row: back off from it, but never into
-    // the previous day — that would drop the row into another group.
+    // Never back into the previous day, which would move the row to another group.
     const start = Math.max(next - defaultMs, dayStart);
     if (start >= next) {
       return {
@@ -350,8 +278,6 @@ export function draftWindowBetween(
   };
 }
 
-// --- Grouping and ordering (H59) -------------------------------------------
-
 export function ownerDisplayName(owner: {
   name: string | null;
   surname: string | null;
@@ -370,16 +296,14 @@ export function ownerNames(item: PublicScheduleItem): string {
 
 export interface DayGroup {
   label: string;
-  /** Local YYYY-MM-DD key; unlike the label it stays unique across locales. */
   date: string;
   items: PublicScheduleItem[];
 }
 
-/** A row typed into the table but not created yet (H59 inline row creation). */
+/** H59 */
 export interface ScheduleDraft {
-  /** Local YYYY-MM-DD key of the day section it belongs to. */
   dayKey: string;
-  /** Slot between that day's rows: 0 is above the first, `items.length` below the last. */
+  /** 0 is above the first row, `items.length` below the last. */
   index: number;
   startsAt: string;
   endsAt: string;
@@ -405,12 +329,7 @@ export function compareScheduleItems(a: PublicScheduleItem, b: PublicScheduleIte
   return startDelta || a.id - b.id;
 }
 
-/**
- * The Manage Schedule table's combined search/audience/kind filter,
- * chronologically sorted (H59). Extracted from the page component so the
- * filtering rule is independently testable rather than only exercisable
- * through the full table render.
- */
+/** H59 */
 export function filterScheduleItems(
   items: PublicScheduleItem[],
   {
@@ -443,19 +362,11 @@ export function filterScheduleItems(
       kindFilter.has(toActivityKind(item.type) ?? DEFAULT_ACTIVITY_KIND),
     );
   }
-  // groupByDay merges same-day items only when they're adjacent in this
-  // list — sort chronologically first so every day forms exactly one
-  // contiguous (and correctly ordered) group.
+  // groupByDay only merges adjacent items, so sort first.
   return [...list].sort(compareScheduleItems);
 }
 
-/**
- * Title and description only need to exist in ONE language (H48, H50
- * extension): every viewer falls back to English, then the authored language.
- * When the editor left their own language blank, the first filled translation
- * becomes the canonical text and `titleLanguage` tells the API which language
- * that is. Returns null when no language has a title.
- */
+/** H48, H50: one language is enough; returns null when none has a title. */
 
 export const SPONSORSHIP_STATES = ["free", "held", "noActivity", "reference"] as const;
 export type SponsorshipState = (typeof SPONSORSHIP_STATES)[number];
@@ -474,7 +385,7 @@ export const SPONSORSHIP_TONES: Record<SponsorshipState, Tone> = {
   reference: "info",
 };
 
-/** Which sponsor-planning marks an item carries (H68). */
+/** H68 */
 export function sponsorshipStates(item: PublicScheduleItem): SponsorshipState[] {
   const states: SponsorshipState[] = [];
   if (item.sponsorSlot) states.push(item.claimedBy ? "held" : "free");

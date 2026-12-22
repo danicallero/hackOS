@@ -16,15 +16,11 @@ import { cn } from "@/lib/utils";
 
 interface ItemBase {
   label: string;
-  /** Shown as a `CountChip` when above zero. */
   count?: number;
-  /** Replaces the plain count, e.g. a count with its own state dot. */
   badge?: ReactNode;
-  /** The view holds edits not saved yet. */
   unsaved?: boolean;
 }
 
-/** A sibling view with its own URL (a route or `?tab=`). */
 export interface UnderlineNavLink extends ItemBase {
   href: string;
   current: boolean;
@@ -41,9 +37,8 @@ type Props<V extends string> = { label: string; className?: string } & (
 );
 
 const ITEM =
-  "relative inline-flex h-10 shrink-0 items-center gap-1.5 type-label whitespace-nowrap text-muted-foreground outline-none transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground [&_svg]:size-4 [&_svg]:shrink-0";
+  "relative inline-flex h-10 shrink-0 items-center gap-(--space-related) type-label whitespace-nowrap text-muted-foreground outline-none transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground [&_svg]:size-4 [&_svg]:shrink-0";
 const GAP = 24;
-/** Below this width the row scrolls instead of folding views into More. */
 const NARROW = 768;
 
 function ItemContent({ item }: { item: ItemBase }) {
@@ -62,11 +57,9 @@ function ItemContent({ item }: { item: ItemBase }) {
 }
 
 /**
- * A view of the same route (`?tab=`, `?view=`) switches through the History API,
- * which Next mirrors into `useSearchParams`. A router navigation would treat the
- * new query as a new page: the route's loading fallback would replace the title,
- * the view row and the record until the payload returned (H55). Modified clicks
- * still open a new tab.
+ * Same-route views switch through the History API, which Next mirrors into `useSearchParams`. A
+ * router navigation would show the route's loading fallback over the title, view row and record
+ * until the payload returned (H55). Modified clicks still open a new tab.
  */
 function switchInPlace(event: MouseEvent<HTMLAnchorElement>) {
   if (
@@ -95,13 +88,7 @@ const sameRoute = (href: string) =>
 const keyOf = (item: UnderlineNavLink | UnderlineNavTab) =>
   "href" in item ? item.href : item.value;
 
-/**
- * The only view switcher (docs/ui-standard.md §1, §3): a 40 px row of sibling
- * views under the page title, a 2 px indicator under the current one and a
- * hairline across the canvas. Views that do not fit move into "More"; on
- * phones the row scrolls instead and keeps the current view in sight.
- * Links carry `aria-current`; in-page tabs use the tablist pattern.
- */
+/** The only view switcher (docs/ui-standard.md §1, §3). */
 export function UnderlineNav<V extends string = string>(props: Props<V>) {
   const { label, items, className } = props;
   const { t } = useLocale();
@@ -122,7 +109,6 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
       const widths = [...ruler.children].map((child) => (child as HTMLElement).offsetWidth);
       const more = widths.pop() ?? 0;
       const available = container.clientWidth;
-      // Not laid out yet (hidden or detached): nothing to fold.
       if (available === 0) return setFit(items.length);
       const total = widths.reduce((sum, width, index) => sum + width + (index ? GAP : 0), 0);
       if (total <= available) return setFit(items.length);
@@ -142,9 +128,8 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
     return () => observer.disconnect();
   }, [items]);
 
-  // A deep link to a view must not land with that view scrolled out of sight.
-  // The row scrolls itself: Chromium's scrollIntoView also moves the keyboard's
-  // starting point, so the first Tab would skip past "Skip to content".
+  // The row scrolls itself: Chromium's scrollIntoView also moves the keyboard's starting point,
+  // so the first Tab would skip past "Skip to content".
   // biome-ignore lint/correctness/useExhaustiveDependencies: reveal when the current view changes.
   useLayoutEffect(() => {
     const container = row.current;
@@ -159,7 +144,6 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
     else if (item.right > bounds.right) container.scrollLeft += item.right - bounds.right;
   }, [currentIndex]);
 
-  // The current view always stays in the row, replacing the last one that fits.
   const shownIndexes = items.map((_, index) => index).slice(0, fit);
   if (currentIndex >= fit && fit > 0) shownIndexes[fit - 1] = currentIndex;
   const hidden = items.filter((_, index) => !shownIndexes.includes(index));
@@ -212,7 +196,7 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
   );
 
   const rowClass = cn(
-    "flex min-w-0 items-stretch gap-6 overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
+    "flex min-w-0 items-stretch gap-(--page-section-gap) overflow-x-auto overscroll-x-contain scrollbar-none [&::-webkit-scrollbar]:hidden",
   );
 
   return (

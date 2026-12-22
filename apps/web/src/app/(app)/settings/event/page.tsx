@@ -1,11 +1,7 @@
 "use client";
 
-// Event configuration (H19, H24, H28, H42, H45, H47-H50, #932, #966), on the
-// settings template (docs/ui-standard.md §1 T4): `?tab=<section>` opens one
-// section beside the section navigation. Only event-wide configuration lives
-// here; an object's own settings sit behind its gear (projects, certificates).
-//
-// Each category retains its own capability and save scope (H8, H39).
+// H19, H24, H28, H42, H45, H47-H50, #932, #966, H8, H39: only event-wide configuration lives here;
+// each category keeps its own capability and save scope.
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { redirect, useSearchParams } from "next/navigation";
@@ -26,8 +22,7 @@ import { ResetJudgingDataTab } from "./reset-judging-data-tab";
 import { VenueTab } from "./venue-tab";
 import { WalletTab } from "./wallet-tab";
 
-// Grouped by what an organizer is trying to change, not by the module that
-// stores it: every event date and deadline sits in "dates".
+// Grouped by what an organizer is trying to change, not by module.
 const GROUPS = [
   {
     id: "general",
@@ -41,14 +36,14 @@ const GROUPS = [
 type Category = (typeof GROUPS)[number]["categories"][number];
 const CATEGORIES = GROUPS.flatMap((g) => g.categories) as Category[];
 
-/** Links saved before sections were merged open the same content. */
+/** Links saved before sections were merged. */
 const LEGACY_TABS: Record<string, Category> = {
   schedule: "dates",
   judging: "notifications",
   liveActivities: "notifications",
 };
 
-/** Sections that moved to their object (owner decision 3): old links land there. */
+/** Old links to sections that moved to their object. */
 function movedSection(tab: string | null, view: string | null): string | null {
   if (tab === "projects" || tab === "projectForm")
     return tab === "projectForm" || view === "form"
@@ -65,7 +60,6 @@ function movedSection(tab: string | null, view: string | null): string | null {
 
 type SectionProps = { onDirtyChange: (dirty: boolean) => void };
 
-// One renderer per category: the section body, wired to the shared dirty report.
 const SECTIONS: Record<Category, (props: SectionProps) => ReactNode> = {
   event: ({ onDirtyChange }) => <EventTab view="general" onDirtyChange={onDirtyChange} />,
   editions: () => <EditionsTab />,
@@ -113,9 +107,7 @@ export default function EventSettingsPage() {
     danger: t("dangerZone"),
   };
 
-  // The URL is the only source of truth: no local mirror, so there is nothing
-  // to write back and nothing to loop on (R003). A `?tab=` the caller cannot
-  // manage falls back to the index.
+  // The URL is the only source of truth, so nothing writes back and loops (R003).
   const tab = searchParams.get("tab");
   const moved = movedSection(tab, searchParams.get("view"));
   const requested = (tab && LEGACY_TABS[tab]) ?? tab;

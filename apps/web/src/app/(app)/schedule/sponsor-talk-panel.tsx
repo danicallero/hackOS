@@ -44,7 +44,7 @@ import type { SponsorTalk } from "./sponsor-talks";
 const KINDS = ACTIVITY_KINDS.filter((kind) => !isMealActivityKind(kind));
 const NEW_TALK = "new";
 
-/** H68/H69: the talk and the hour it takes, saved together. */
+/** H68, H69 */
 export function SponsorTalkPanel({
   open,
   talk,
@@ -60,13 +60,10 @@ export function SponsorTalkPanel({
 }: {
   open: boolean;
   talk: SponsorTalk;
-  /** The company already holds the hour; otherwise saving books it. */
+  /** Otherwise saving books the hour. */
   booked: boolean;
-  /** Hours the talk can take, its current one included. */
   hours: SponsorSlot[];
-  /** Talks already written that the hour being booked can be for. */
   withoutHour: SponsorActivity[];
-  /** The company the talk is for. */
   company: string;
   representatives: { userId: number; name: string }[];
   onTalk: (activity: SponsorActivity | null) => void;
@@ -164,7 +161,7 @@ export function SponsorTalkPanel({
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-(--page-section-gap)">
         {error && <ContextualError message={error} />}
 
         <RowGroup>

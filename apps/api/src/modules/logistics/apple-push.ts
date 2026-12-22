@@ -2,11 +2,8 @@ import { connect } from "node:http2";
 import { config } from "../../config.js";
 
 /**
- * APNs push for pass updates (H28: "se empuja la actualización cuando
- * cambia mi estado"). Apple ties push authorization for a Pass Type ID to
- * that identifier's own certificate, so this reuses the same cert/key pair
- * `wallet.ts` signs manifests with — mutual TLS via node:http2, no separate
- * push certificate and no new dependency.
+ * H28: Apple ties push authorization to the Pass Type ID certificate, so the pass signing cert
+ * is reused over mutual TLS; there is no separate push certificate.
  */
 
 const APNS_HOSTS = {
@@ -14,14 +11,14 @@ const APNS_HOSTS = {
   sandbox: "https://api.sandbox.push.apple.com",
 } as const;
 
-/** Thrown when APNs reports the token as gone (410) — caller should stop tracking the device. */
+/** APNs 410: stop tracking the device. */
 export class ApplePushUnregisteredError extends Error {}
 
 function decodePem(base64: string): string {
   return Buffer.from(base64, "base64").toString("utf8");
 }
 
-/** No-ops when Apple Wallet isn't configured — badge rotation must never fail on this. */
+/** H28: badge rotation must not depend on Apple Wallet being configured. */
 export async function sendApplePush(pushToken: string, passTypeIdentifier: string): Promise<void> {
   if (!config.appleWalletConfigured) {
     console.warn("wallet: skipping APNs push, Apple Wallet is not configured");
@@ -36,21 +33,16 @@ export async function sendApplePush(pushToken: string, passTypeIdentifier: strin
   try {
     await new Promise<void>((resolve, reject) => {
       session.on("error", reject);
-      // Pass-update pushes are "alert" type with an empty payload (Apple's
-      // PassKit web service spec) — "background" pushes are app wake-ups
-      // that APNs throttles and iOS may silently drop, which showed up as
-      // event-config changes never reaching installed passes.
+      // PassKit wants "alert" pushes with an empty payload; APNs throttles "background" ones
+      // and iOS may drop them.
       const req = session.request({
         ":method": "POST",
         ":path": `/3/device/${pushToken}`,
         "apns-topic": passTypeIdentifier,
         "apns-push-type": "alert",
       });
-      // Network and DNS failures are emitted by the individual HTTP/2
-      // request stream, not necessarily by the session. Without this
-      // listener a transient APNs resolver failure (for example EAI_AGAIN)
-      // becomes an uncaught EventEmitter error and terminates the whole
-      // worker process instead of allowing BullMQ to retry this job.
+      // Network and DNS failures surface on the stream, not the session; unhandled they crash
+      // the worker instead of letting BullMQ retry.
       req.once("error", reject);
       req.setTimeout(15_000, () => {
         req.destroy(new Error("APNs request timed out"));

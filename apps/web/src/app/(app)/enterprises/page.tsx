@@ -21,6 +21,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { SegmentedControl } from "@/components/common/segmented-control";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Button } from "@/components/ui/button";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -64,7 +65,7 @@ export default function EnterprisesPage() {
   if (view?.id === "stands") return <StandsView nav={nav} />;
   if (view?.id === "merch") {
     return (
-      <PageLayout>
+      <PageLayout width="workspace">
         <MerchSheet
           scope="all"
           companyId={linkedCompany}
@@ -83,7 +84,7 @@ export default function EnterprisesPage() {
   return <ManagedEnterprises canManage={canManage} nav={nav} />;
 }
 
-/** `?company=<enterpriseId>` opens a view on that company, once: the address must not keep reapplying it. */
+/** Applied once: the address must not keep reapplying it. */
 function useLinkedCompany(): number | undefined {
   const router = useRouter();
   const params = useSearchParams();
@@ -101,8 +102,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
   const { t } = useLocale();
   const router = useRouter();
   const isMobile = useIsMobile();
-  // Soft, in-place refresh when another admin creates/edits an enterprise
-  // elsewhere. A failed background refetch keeps the list and selection (#1012).
+  // A failed background refetch keeps the list and selection (#1012).
   const {
     data,
     error,
@@ -131,7 +131,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
     [],
   );
   const [reordering, setReordering] = useState(false);
-  // Keep the admin's selection across live refreshes; drop deleted rows (#1012).
+  // Keep the selection across live refreshes (#1012).
   const [syncedData, setSyncedData] = useState(data);
   if (data !== syncedData) {
     setSyncedData(data);
@@ -164,6 +164,11 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
           priorityFilter.includes(e.priority == null ? NONE : String(e.priority))),
     );
   }, [enterprises, query, kindFilter, priorityFilter]);
+  // H55: moving or hiding a company keeps its row until the filters change.
+  const held = useHeldList(visible, (e) => e.id, {
+    scope: JSON.stringify([query, kindFilter, priorityFilter]),
+    source: enterprises,
+  });
   const hasFilters = Boolean(query.trim()) || kindFilter !== ALL || priorityFilter.length > 0;
   const clearFilters = () => {
     setQuery("");
@@ -235,7 +240,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         count={enterprises.length > 0 ? enterprises.length : undefined}
         nav={nav}
         secondaryActions={
-          <IconButton asChild variant="outline" label={t("sponsorPortalSettings")}>
+          <IconButton asChild variant="outline" label={t("companyFaqTitle")}>
             <Link href="/sponsor-faq">
               <GearSixIcon aria-hidden="true" />
             </Link>
@@ -330,17 +335,17 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             ]}
             feedback={
               <p role="status" className="sr-only">
-                {!loading && !loadError && t("tableResultCount", { count: visible.length })}
+                {!loading && !loadError && t("tableResultCount", { count: held.items.length })}
               </p>
             }
           />
         )}
 
         <div>
-          {view === "priority" && visible.length > 0 ? (
+          {view === "priority" && held.items.length > 0 ? (
             <GroupedEnterprises
               enterprises={enterprises}
-              visible={visible}
+              visible={held.items}
               columns={columns}
               busy={reordering}
               onMove={reorder}
@@ -350,7 +355,7 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
             <DataTable
               tableClassName={ENTERPRISE_TABLE_CLASS}
               columns={columns}
-              data={visible}
+              data={held.items}
               getRowId={(e) => String(e.id)}
               getRowHref={enterpriseHref}
               hideConstantColumns

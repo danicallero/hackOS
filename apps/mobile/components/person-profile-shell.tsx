@@ -15,18 +15,15 @@ import { useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, type } from "@/theme";
 import { profileHeroMargins, SCAN_DETAIL_TOP_GAP } from "@/theme/layout-scan-pane";
 import { useOperatorListColumn } from "@/theme/layout-screens";
+import { zIndex } from "@/theme/tokens";
 
 export const PROFILE_CONTENT_PADDING = 16;
 const ANDROID_HEADER_CLEARANCE = 68;
 
-/** Last measured widths: the shell and the loaded profile start from them, so the hero never re-measures. */
+/** Keeps the hero from re-measuring between shell and loaded profile. */
 export const profileWidths = { header: 0, viewport: 0 };
 
-/**
- * H22, H55: the scanner profile's first frame — hero, avatar, name and email from what the list
- * already knew, with skeleton sections below. It is light enough to be the first render of the
- * route, so the push transition starts immediately; the full screen replaces it in the same frame.
- */
+/** H22, H55: light enough to be the route's first render, so the push transition starts at once. */
 export function PersonProfileShell({
   userId,
   embedded = false,
@@ -110,7 +107,7 @@ export function PersonProfileShell({
             profileWidths.header = event.nativeEvent.layout.width;
             setHeaderWidth(profileWidths.header);
           }}
-          style={{ gap: 2, zIndex: 1 }}
+          style={{ gap: 2, zIndex: zIndex.raised }}
         >
           {!embedded ? (
             <View

@@ -43,7 +43,7 @@ const querySchema = z.object({
     .pipe(z.array(scopeSchema).min(1).max(REALTIME_LIMITS.MAX_SCOPES)),
 });
 
-/** Reuse the canonical route guards; scope names never expose broker topics (#892). */
+/** #892: scope names never expose broker topics. */
 export async function authorizeRealtimeScopes(
   req: FastifyRequest,
   scopes: readonly string[],
@@ -56,7 +56,7 @@ export async function authorizeRealtimeScopes(
     );
     if (!rowCount) throw new UnauthorizedError();
   }
-  // Each check gets a fresh snapshot, including long-lived connection reauthorization.
+  // Long-lived connections are reauthorized, so each check needs a fresh snapshot.
   const fresh = Object.create(req) as FastifyRequest;
   fresh.authorizationContext = createAuthorizationContext(req.userId);
   const context = fresh.authorizationContext;

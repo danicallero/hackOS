@@ -1,0 +1,1038 @@
+# hackOS design: web
+
+Web rules that [`ui-standard.md`](./ui-standard.md) does not own. That file is
+the component contract (page templates, sizes, `PageHeader`, `UnderlineNav`,
+toolbar, tables, in-place editing, overlays, empty and loading states, motion
+tokens, enforced bans) and wins on any conflict. Cross-surface rules:
+[`DESIGN.md`](./DESIGN.md). Live specimens: `/design-system`.
+
+| Section | Answers |
+| --- | --- |
+| [Edition standard](#edition-standard-hackudc-2027) | Palette, type, the three token layers |
+| [Web tokens](#web-tokens) | Type, spacing, controls, radius, elevation, z-index |
+| [Motion and system preferences](#motion-and-system-preferences) | Transitions, reduced motion, no flash |
+| [Web button standard](#web-button-standard) | Variants, states, row links |
+| [List filter standard](#list-filter-standard) | `FilterMenu` |
+| [Web icon standard](#web-icon-standard) | Phosphor |
+| [Shell, navigation and page header](#shell-navigation-and-page-header) | Canvas, sidebar, titles, actions |
+| [Public surfaces](#public-surfaces-one-top-bar) | Signed-out top bar and footer |
+| [Page layout](#page-layout) | Spacing, aligned columns, stable height |
+| [Overlays](#overlays) | Dialog or route, which component, geometry |
+| [Lists that open](#lists-that-open-select-menu-combobox) | Select, menu, combobox |
+| [Tables and lists](#tables-and-lists) | What the contract does not cover, the Rooms reference |
+| [Forms and saving](#forms-and-saving) | Validation, save bars, feedback |
+| [Empty, error and status](#empty-error-and-status) | Empty art, denied pages, toasts |
+| [Builders and application review](#builders-and-application-review) | Drag and drop, review modal |
+| [Accessibility (web)](#accessibility-web) | Landmarks, focus, shortcuts |
+| [Code conventions](#code-conventions) | Primitives, errors, models |
+| [Schedule and inbox](#schedule-and-inbox-composition) | Category colors, sibling routes |
+| [Branding, previews and email](#branding-a-deployment) | Forks, `/og`, email, next edition |
+
+## Edition standard: HackUDC 2027
+
+The web UI follows the [HackUDC 2027 landing](https://github.com/gpul-org/hackudc-2027).
+Its [brand guidelines](https://github.com/gpul-org/hackudc-2027/blob/9d51fe26600238fceeebab43e1ca6f902e181bce/BRAND_GUIDELINES.md)
+and [CSS palette](https://github.com/gpul-org/hackudc-2027/blob/9d51fe26600238fceeebab43e1ca6f902e181bce/src/styles/global.css)
+at commit `9d51fe26600238fceeebab43e1ca6f902e181bce` define the edition palette and geometry.
+The current edition's display face is [Arvo from Google Fonts](https://fonts.google.com/specimen/Arvo).
+The landing is an independent Astro application: this repo implements its
+identity through the existing shadcn contract, rather than copying its layout.
+Changes here do not automatically update that repository or the native app.
+
+There are three layers, with one owner per concern:
+
+| Layer | Owner | Change here for |
+| --- | --- | --- |
+| Edition | `apps/web/src/styles/theme.css` | Palette, light/dark semantic aliases, typefaces, title weights/sizes, spacing, control sizes, radii, elevation |
+| Tailwind/shadcn contract | `apps/web/src/app/globals.css` | Semantic utility mappings (`bg-primary`, `rounded-button`, `font-display`, etc.) and shared type classes |
+| Components | `components/ui/*` + `components/common/*` | Structure, behavior, variants and composition; no edition-specific colors |
+
+`components.json` `baseColor: zinc` is the CLI's scaffolding preset, not the
+product palette. Don't regenerate the library to change an edition.
+
+| Landing foundation | Edition token | Web application |
+| --- | --- | --- |
+| Ink `#030846` | `--brand-ink` | Text in light mode, primary actions and light outlines; brand accent |
+| Cream `#fafafa` | `--brand-cream` | Light canvas/surfaces; dark text |
+| Blue `#a3d5ff` | `--brand-blue` | Secondary and active surfaces; dark primary actions |
+| Red `#bf2100` | `--brand-red` | Errors and destructive actions; lighter derived destructive color on ink |
+| Yellow `#f5dc8f` | `--brand-yellow` | Warning marker/wash, paired with normal foreground text |
+| Inter | `--brand-sans` | Body, labels, navigation and dense data; loaded by `next/font` in the root layout |
+| Arvo | `--brand-display` | The `h1` (`type-page-title`), full-page state titles, the onboarding stage title, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
+
+The edition follows the **system appearance** for new visitors; `next-themes`
+keeps an existing preference. Dark mode uses a near-black canvas and charcoal
+surfaces.
+
+- Decorative cards and dividers use the quiet `--border`; interactive field and
+  unchecked-checkbox boundaries use `--input`, at least 3:1 against background,
+  card, shell and secondary surfaces in both themes. Don't darken decorative
+  framing to meet control requirements.
+- `Input`, `Textarea` and native date/time values use `--field-foreground`, so
+  Safari follows the same field palette (H55).
+- Green is success, red danger, yellow warning, blue information. Components
+  request `tone` or semantic utilities, never raw brand swatches or chart-series
+  tokens for status. Red is never an ordinary hover or focus color.
+- Flat color blocks: no decorative gradients, glows or glass on auth and public
+  surfaces. Keep the hackOS product wordmark; an event's logo belongs to its
+  configured event identity.
+
+## Web tokens
+
+Edition values live in `apps/web/src/styles/theme.css`, Tailwind mappings in
+`apps/web/src/app/globals.css`, tones in `apps/web/src/lib/tones.ts`. Control
+heights, row heights and radius by use are in
+[`ui-standard.md` §2](./ui-standard.md#2-sizes).
+
+| Text role | Value | Use |
+| --- | --- | --- |
+| `type-page-title` | 24/32 Arvo regular | Every `<h1>`, once per page, including auth, public and system pages. Never inside cards |
+| `type-section-title` | 16/24 semibold | Prominent `PageSection`, dialog and panel titles |
+| `type-subheading` | 14/20 semibold | The h2-h4 grouping fields or rows inside a card, panel or dialog; not landing headings |
+| `type-label` | 13/18 medium | Form labels, control captions, table headings (muted) |
+| body | 14/20 | Default; also `StatusBadge` text |
+| `type-meta`, `text-meta` | 13/18 muted | Timestamps, counts, secondary facts |
+| `text-xs` | 12/16 | Table cells, chips and dense metadata; nothing is smaller |
+
+Never add `tracking-*` to headings or metadata.
+
+- **Spacing.** 4, 8, 12, 16, 24, 32, 48 px. `--space-related` (8) between related
+  controls, `--space-within-section` (16) inside a section, `--page-section-gap`
+  (16, `surfaces.css`) between sections. `PageLayout`, `RecordLayout` and
+  `SettingsLayout` own the stack, so pages add no `space-y-*`. Component-internal
+  rhythm may use `gap-1/2/3/4` and `space-y-1/2/3/4`.
+- **Targets.** Use component `size` variants, never one-off heights. `Textarea`
+  has its own 64 px minimum. Every target is at least 24×24 CSS px
+  (`--target-min`, WCAG 2.2 AA 2.5.8): checkboxes and switches paint a smaller
+  box inside a 24 px button, and inline links in lists use
+  `min-h-(--target-min)`. On coarse pointers the control-height tokens become
+  44 px (`--target-touch`), and checkboxes, switches and sort headings extend
+  their hit area with the `touch-target` class instead of growing.
+- **Radius.** `rounded-control` (6: fields, toolbar buttons, menu items),
+  `rounded-surface` (8: surfaces, row washes, bubbles), `rounded-overlay` (8),
+  `rounded-frame` (12: framed media), `rounded-mark` (3: chart bars, checkbox
+  corners), `rounded-full` (chips, avatars, dots, pill buttons).
+  `rounded-button` appears only in `components/ui/button.tsx`. No t-shirt scale.
+- **Token-only classes.** `pnpm check:patterns` rejects, outside TV and the
+  design-system docs: z-index above 2 (use
+  `z-raised/sticky/pinned/nav/overlay/docked`; `z-composer` and `z-drag` for the
+  review windows), arbitrary text sizes and radii, generic shadows (use
+  `shadow-floating` above the page, `shadow-overlay` for dialogs), palette colors
+  and `bg-white/black` (use `bg-scrim`/`text-on-scrim` on photos, `bg-print` for
+  QR and logo plates), opacity steps outside 0, 5, 10, 20…90, off-scale gaps and
+  `h-[var(--control-height-*)]`. CSS uses `var(--z-*)`, never a number; `z-1`
+  and `z-2` are only for stacking inside one component. Palettes drawn outside
+  CSS (share-card canvas, TV connections graph) keep their literals in one named
+  constant.
+- **No shadow for inline grouping**: surfaces are border-only. Only the sidebar,
+  menus, sheets and dialogs are elevated.
+- Status washes are translucent. Text on a warning wash uses the surface's own
+  foreground, checked at 4.5:1 on the composited surface, nested buttons included.
+
+### Elevation ladder (H72, H55)
+
+**Higher is lighter in dark, and darker or shadowed in light.** Each layer is
+separated by a surface step, a hairline and a shadow, never one alone. A new
+surface picks a rung, not a color; canvas is never pure black, ink never pure
+white. Values are in `theme.css`.
+
+| Token | Mapped to | Use | Pairing |
+| --- | --- | --- | --- |
+| `--surface-canvas` | `--background`, `--hackos-shell` | Page, fields | none |
+| `--surface-1` | `--card`, `--sidebar` | `Surface`, sidebar | `border` |
+| `--surface-2` | utility `bg-surface-2` | Raised bars inside a surface | `border` |
+| `--surface-overlay` | `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
+| `--surface-inset` | `--muted`, dark `--secondary` | Count chips, tracks, selected and hover washes | `border` when it is a chip |
+
+`styles/surface-ladder.test.ts` fails when a rung stops stepping in its theme's
+direction, when `--foreground` or `--muted-foreground` drops under 4.5:1 on a
+surface, or `--input` under 3:1.
+
+### Shared details
+
+- **Scroll regions.** Chrome (top bar, sidebar, toolbars) never scrolls with the
+  page. A workspace screen is `h-dvh overflow-hidden` and only the panes with
+  content scroll (`min-h-0 overflow-y-auto`), each on its own; the design-system
+  docs do this from `lg` up.
+- **Title rows** align icons and counters to the cap height (`heading-row`);
+  a title with a `CountChip` is a `heading-pair`, which centres the digits on the
+  title's x-height (`globals.css`). Section icons sit in the title row, and an
+  icon alone never creates a header.
+- **Buttons.** Anything that looks like a button is a `Button`/`IconButton`; a
+  row, cell or card that is also an action uses `PlainButton`.
+- **Single-answer choices.** `RadioGroup` + `RadioOption` (plain, inline, or
+  `card` tiles when each answer carries a consequence), `ChoiceRow` inside form
+  rows, `SegmentedControl` (a native radio group, not tabs) for 2–4 options that
+  switch representation.
+- **Big numbers.** Dashboards use `KpiStrip`; a numeral inside a section or
+  sentence is `text-2xl font-semibold tabular-nums`. No `text-3xl` outside TV.
+- **Selected editor.** `border-primary/60` plus `ring-1 ring-primary/30`, never a
+  colored left stripe. Placeholders use `Skeleton`, never `animate-pulse` blocks.
+
+## Motion and system preferences
+
+Durations and easings are tokens ([`ui-standard.md` §5](./ui-standard.md#5-motion)).
+The system preferences are handled globally, in `globals.css` and `theme.css`:
+
+- `prefers-reduced-motion: reduce` removes every `animate-in`/`animate-out`
+  overlay animation (dialog, sheet, menus, popover, select, tooltip) and the
+  `animate-pulse`/`animate-spin` loops globally, so a primitive needs no
+  `motion-reduce:` variant. A spinner stays visible, only static.
+- Tab panels crossfade on selection: `TabsContent` plays `animate-tab-panel-in`
+  (opacity and a 4 px `translateY`, `--motion-base` with `--ease-out`); the
+  global reduced-motion rule removes it. Animate only opacity/transform/height.
+- `prefers-contrast: more` darkens `--border` and `--muted-foreground` and
+  makes `--ring` the full foreground color, in both themes.
+- `prefers-reduced-transparency: reduce` makes blurred or translucent surfaces
+  (public top bar, notification trigger) opaque. The dimming scrim
+  behind modals is not a surface and stays. Side panels are opaque like
+  dialogs: page text and hairlines showing through a panel read as its own.
+- **Route transitions** crossfade the content region only
+  (`(app)/template.tsx` with `<ViewTransition>`, timed in `globals.css`); shell,
+  sidebar and skip link stay still. Animate only `opacity`/`transform`, keep
+  `default="none"` so dialogs, filters and Suspense don't trigger it, and close
+  dialogs before navigating (the snapshot paints above overlays). Instant under
+  reduced motion; `(public)` and `(auth)` have none.
+- **No flash between pages.** A list already seen paints at once and
+  revalidates in the background (`apps/web/README.md` § Browser server state);
+  skeletons appear only for a first, uncached read, after 300 ms
+  (`.loading-delayed`), with the real geometry ([Page layout](#page-layout)).
+  Shared title or tab bars (Home) live in a route-group `layout.tsx` and stay
+  mounted; loading fallbacks never replace shared chrome. Sidebar links and rows
+  prefetch on hover and focus, and sidebar links warm the list cache
+  (`lib/list-resources.ts`).
+
+- Tooltips open after 500 ms (instantly for an adjacent one) and on keyboard
+  focus, through the shared `TooltipProvider`; do not set a shorter delay per
+  provider.
+
+## Web button standard
+
+`components/ui/button.tsx` and `styles/buttons.css` own action appearance and
+interaction; `theme.css` owns the `--button-*` state tokens. `Button`,
+`IconButton`, `SubmitButton`, dialog header actions and `buttonVariants()` share
+this contract; `/design-system` shows every variant, state and size
+(`data-preview-state` is for those specimens only).
+
+| Variant | Purpose | Default appearance |
+| --- | --- | --- |
+| `default` | One primary action per scope | Ink/cream in light mode; blue/dark text in dark mode; slight shadow |
+| `secondary` | Supporting action that benefits from a filled surface | Quiet filled semantic secondary surface |
+| `outline` | Supporting action alongside the primary | Canvas surface and a solid, contrasting outline |
+| `ghost` | Toolbar, overflow, and low-emphasis action | Transparent surface; text/icon remains visible |
+| `destructive` | Confirm a destructive operation | Semantic danger fill; keep `AlertModal` for confirmation |
+| `link` | Text action, or navigation composed with `asChild` | Semantic primary text; underline on interaction |
+
+- Hover only applies inside `(hover: hover) and (pointer: fine)` and is never
+  required to discover an action. Pressed is darker than hover in both themes.
+- Focus is a solid 2 px `--ring` perimeter, inset on native rows and cells;
+  forced colors use `Highlight`. Never red.
+- Reduced motion removes transitions and press scaling. Drag handles opt out of
+  press scaling with `button-static`.
+
+Use `loading` on the action performing a request; a neighboring Cancel or menu
+trigger is merely disabled while that request runs. `SubmitButton` maps its
+existing `pending` prop into this same primitive; do not hand-code a spinner in
+another action. Keep labels specific to the action rather than replacing them
+with generic “Loading”. Icon-only actions use `IconButton` with a localized
+`label`; loading replaces the glyph without changing the accessible name.
+
+Native composite controls (editable cells, row disclosures, sort headings,
+picker options) use `button-interaction`. Official Apple/Google Wallet artwork
+stays intact, never a generic pill button.
+
+A whole list row that navigates (a challenge, person, company, repository or
+activity in an open section) uses `row-link`: the hover wash runs past the text
+by the same amount it is outdented, so the label stays aligned with the section
+heading while the row clearly reads as clickable. The wash is a foreground tint,
+so it shows on plain pages and over tinted or image heroes alike. Rows leading
+to another page add a trailing `ArrowRight` that nudges on hover. Do not use a
+ghost `Button` with zero padding for this; its wash hugs the text.
+
+```tsx
+<Button loading={saving} disabled={!hasChanges} onClick={save}>
+  {t("save")}
+</Button>
+<SubmitButton pending={form.formState.isSubmitting}>{t("save")}</SubmitButton>
+<IconButton label={t("remove")} variant="ghost" loading={removing}>
+  <TrashIcon aria-hidden="true" />
+</IconButton>
+<Button asChild variant="outline"><Link href="/schedule">{t("schedule")}</Link></Button>
+```
+
+## List filter standard
+
+Use `components/common/filter-menu.tsx` (`FilterMenu`) for management toolbars
+with several categorical filters. Users, review history and the schedule use
+this shared control instead of one dropdown per property. Keep text search
+separate, and keep filtering, persistence and API parameters owned by the page.
+Every text search uses `normalizeSearchText` on both query and matched text;
+server substring searches use parameterized `unaccent(column) ILIKE unaccent($n)`.
+
+- One **Filters** button opens the category menu; desktop categories open
+  adjacent submenus. Below 768px, options replace the category list in the
+  same panel, with a **Back** action and focus moved into the new panel.
+- Single-choice filters declare a `resetValue` and use radio items. Multiple
+  choices use checkboxes and keep the menu open while selecting; every option
+  shows its box, checked or not.
+- Options mirror the values the list actually displays (same labels, same
+  status `tone` dot), never synthetic buckets that overlap each other. Offer
+  only values present in the data (plus any already selected), and give each a
+  `count` of the rows it would match under the other active categories.
+- Categories combine with AND; options inside one category combine with OR.
+- Show selected values as removable chips next to the button. Removing a chip
+  clears only that value and returns focus to the trigger. The trigger count
+  represents selected values; **Clear filters** resets all categories.
+  A multiple-choice category row names its value when one is selected (a count
+  otherwise), and its panel starts with **Clear** to reset just that category.
+  A list's status dropdown, if it has one, is a `FilterMenu` category too, not a
+  standalone `Select` (Invitations).
+- Use localized category/option labels, Phosphor category icons, and the shared
+  shadcn dropdown, button and semantic theme tokens. Menus support keyboard
+  navigation and scroll when options exceed the available space.
+
+Form fields still use their appropriate `Select` or searchable entity picker.
+
+## Web icon standard
+
+Use [Phosphor](https://github.com/phosphor-icons/react) via `@phosphor-icons/react`
+for navigation, actions, statuses and shadcn primitives. `components.json` sets
+`iconLibrary: phosphor` for future generated components. Use native `*Icon` names
+and Phosphor's `Icon` type (aliased as `PhosphorIcon` where needed).
+
+Import individual icons from `@phosphor-icons/react/dist/csr/<Name>` inside
+client modules and `@phosphor-icons/react/dist/ssr/<Name>` in server-compatible
+modules. These direct imports avoid compiling the entire catalog in Next.js.
+Server variants do not read React context; their default weight is `regular`.
+Client defaults live in `components/providers.tsx`'s `IconContext`: `regular`,
+24 px, `currentColor`. Keep existing `size-*` utilities for contextual sizing:
+usually 16 px in controls/navigation, 14 px beside compact metadata, 20–24 px
+for prominent states. Icons beside a text label or inside a
+`Button`/`IconButton` of default size or larger are 16 px (`size-4`, the button default);
+14 px is only for icons beside `text-xs` metadata and 12 px only inside `xs` and
+`icon-xs` controls, status labels (which size their own `icon`) and sort arrows. Use `weight="fill"` for selected dots; preserve `animate-spin`
+on `SpinnerGapIcon`. Use `weight`, not Lucide's `strokeWidth`, to change the style.
+
+An icon must help identify an action, state, content type or real identity.
+Remove symbols that only decorate a form or repeat an obvious heading; never
+leave an isolated symbol above fields. Visual navigation cues may accompany
+labels when they help recognition. Hiding a symbol from assistive technology
+does not justify displaying it: `aria-hidden` prevents duplicate announcements
+for useful icons whose meaning is already expressed in nearby text. Give
+icon-only controls localized accessible labels. Icons inherit semantic text
+colors. Activity registry icon
+keys remain stable and map to Phosphor components in `schedule-model.ts`.
+
+## Shell, navigation and page header
+
+Canvas, sidebar geometry, grouping and title position are in
+[`ui-standard.md` §1](./ui-standard.md#1-seven-page-templates); destinations and
+capability gates in [`navigation.md`](./navigation.md).
+
+- **One canvas.** `SidebarProvider` and `SidebarInset` use the shell tone and the
+  content has no border, shadow or radius: never a second card beside the
+  sidebar, no global workspace bar.
+- **Shell notices** (`ShellBanner`: verify email, finish onboarding) are bordered
+  notices on the page gutters, never full-bleed bands.
+- **Sibling views keep their geometry**: same content width and header tracks,
+  with a reserved scrollbar gutter.
+- **Phones.** The sidebar control shares the title's top band; `PageHeader`
+  reserves room for it in the title row only, and `state`, `meta` and
+  `description` return to the page edge. `mobileAction` shares the title row.
+
+### Sidebar
+
+- The brand anchors the header and is not a second sidebar toggle. Personal
+  destinations come first, then one divider, then capability workspaces.
+- A folded group animates height and opacity (faster closing; not under reduced
+  motion) and is remembered per account
+  (`hackos-sidebar-collapsed:<userId>`). Phones and the icon rail never fold, and
+  every destination stays reachable there.
+- A longer page title gets a short `navTitle`. Route overlaps select the deepest
+  matching leaf. Hrefs are stable: don't move routes for IA reasons.
+- The footer holds identity (`UserAvatar`, or the deterministic mascot) and the
+  appearance control; the account menu holds Profile, language and Sign out. On
+  the icon rail the account action stays a labeled control.
+
+### Page header
+
+`PageHeader` anatomy: the way back (`context`) → optional `leading` (avatar or
+logo on records) → title with optional `count` or `titleState` → a line with
+`state` then `meta` → actions. A status never sits beside the title as bare
+text; a status capsule may use `aside`. Record pages use this same header, never
+a hand-rolled one.
+
+- **The way back is one `BackLink`** in `context`: an arrow named after its
+  target. It returns to the known in-app origin, cross-links included, with
+  search, filters, page and scroll intact; a direct visit uses the canonical
+  parent. No hand-rolled arrows or "Back to…" buttons. Tab changes inside a
+  record use `replace`, so Back leaves the record at once.
+- **Descriptions are exceptional**: a policy, risk, consequence or unfamiliar
+  state only.
+- **Page-wide settings** sit in one gear menu before the primary action, shown
+  only to people who can change something. Page instructions are Markdown above
+  the content, collapsible per account.
+- Where title, sibling navigation and actions don't fit, `PageHeader` moves the
+  navigation to its own row.
+- Destructive styling appears only on the destructive action and its
+  confirmation. A disabled transactional action shows its blocking reason next
+  to it (`aria-describedby`).
+
+## Public surfaces: one top bar
+
+Every surface a signed-out visitor can open (landing, schedule, gallery,
+challenge pages, terms/privacy, certificate verification, company-tag
+landing, sign-in/sign-up flows) shares one `PublicTopBar`
+(`components/layout/public-top-bar.tsx`). Do not hand-roll a `<header>`.
+
+- **Sticky, at least 64 px, hairline bottom border.** The header wraps at narrow
+  widths and enlarged text, and publishes its measured height for unobscured
+  skip/section targets; a script that scrolls to a section calls
+  `syncPublicHeaderHeight()` first, because the observer behind that value
+  runs a frame late. `sticky top-0` with a blurred
+  `background` wash so content scrolls beneath it; it never hides on scroll.
+  Pages that own the viewport (certificate PDF) keep it as a fixed row.
+- **Wordmark leading, controls trailing.** `Brand` at the default size, always
+  linking home; then language, theme and one session button — "Log in" when
+  signed out (returning to the current page), "Go to app" when signed in.
+  Sign-in/sign-up screens and the company-tag landing pass `access={false}`.
+  Inner width `max-w-7xl`, 16/24 px gutter, aligned with the app content
+  canvas, regardless of how narrow the page body is.
+- **Language and theme are ghost controls.** Language is a globe + code menu
+  (radio list of names), theme an icon menu; both sit after the session button
+  with 8/12 px gaps. A language field inside a form (signup, invite claim) drives
+  the page language too. The first Tab stop is a "Skip to content" link targeting the
+  page's `main#main-content`.
+- **One footer.** `PublicFooter` (legal links, same container as the bar) closes
+  landing, legal and auth pages; do not inline another.
+- **Branding only.** The bar carries the product, never the page: no event
+  name, page title, back button or breadcrumb. Titles, the event name and
+  navigation live in the page content under it, with a single `h1`.
+- **One route per destination.** A page that exists in the app (schedule at
+  `/timetable`, gallery, challenges) is the same route for everyone. Signed-in
+  viewers get the app shell with the sidebar; signed-out viewers get this bar
+  and the same content without personal-area navigation
+  (`PublicContentShell`). Never fork a public copy of an app page.
+
+## Page layout
+
+Containers are defined in [`ui-standard.md` §3](./ui-standard.md#3-components):
+choose layout and spacing first, and add a box only for a bounded unit. Public
+marketing surfaces may use more whitespace but keep the same radius and color
+tokens; auth screens use `AuthCard`.
+
+The shell supplies horizontal margins (16 px, 32 px from `md`) and top clearance
+(12 px, 24 px from `md`). Page blocks share `--page-section-gap`: rows and
+headings carry their own padding, so sections are not spaced further apart.
+Within a block use `--space-within-section`, between closely related controls
+`--space-related`. Don't add a second inset wrapper around a `PageLayout` or
+override its width by eye, and check a table's last column is visible at normal
+desktop widths.
+
+Align label and control tracks, not the bottom of helper text: multi-column field
+grids use start alignment (`grid items-start`). A single-line control is never
+paired in a row with a `Textarea`. Field grids follow the column's width with
+container queries (`@container`, `@xl:`), not viewport breakpoints.
+
+### Side-by-side columns share one baseline (hard rule)
+
+Whenever sections, cards or panels sit beside each other (a page's main and
+side columns, a two-column grid, a list next to its detail), their headings,
+heading rules (hairlines), box edges and first rows start at the same height in
+**every state**: with and without a heading action, loading, empty, failed
+(an error box replaces the rows, not the heading) and at every width where the
+columns are side by side. A heading's height never depends on what it holds:
+`PageSection` fixes it inside the rule, so an action button cannot push one
+column's hairline down. Form fields side by side follow the same rule: a
+field's error or hint grows only its own cell, and `FormItem` packs its label,
+control and message to the top (`content-start`) so a taller neighbour never
+pushes them apart. Check a new side-by-side composition by measuring the
+rules in a running browser, in each state, and keep a Playwright check
+(`e2e/browser/company-section-alignment.spec.ts` and the password fields in
+`e2e/browser/settings-layout.spec.ts` are the models).
+
+### Stable page height and single frames (hard rule)
+
+The page never resizes by itself after first paint; only a user action may
+change its height.
+
+- **Late arrivals reserve their room.** Anything that resolves after the
+  surrounding content (a second fetch, a status line, a header action, a
+  stale-data or error notice, a count) renders its slot from the first frame:
+  a skeleton or disabled control in the real geometry, `min-h-*` on an empty
+  live region (`SaveStatus` keeps `min-h-4`), or a position that is out of
+  flow. Never mount it in normal flow above content that is already visible.
+- **Skeletons match what they replace**: same row height (including two-line
+  rows), same count of rows and sections, same toolbar and pager. A bare
+  `Spinner` stands in for content only inside a control, a `SaveStatus` or an
+  auth/shell screen before the shell exists; never for a page, a tab, a panel
+  or a list. Placeholders come from `components/common/skeletons.tsx`:
+  `SkeletonRegion` (the one "loading" announcement and the 300 ms fade-in),
+  `SkeletonSection`, `SkeletonRows` (`meta`, `compact`, `trailing`, `framed`),
+  `SkeletonProperties`, `SkeletonForm`, `SkeletonToolbar`, `SkeletonKpiStrip`,
+  `SkeletonChartPanel`, `SkeletonCardGrid`, `SkeletonIdentity`, `SkeletonTile`,
+  `SkeletonCell`, `SkeletonInline`, and the whole-page `SkeletonPageHeader`,
+  `SkeletonPage` and `SkeletonRecord` (`SkeletonQrCode` lives in `qr-code.tsx`).
+  Each box takes its height from a constant the real component exports
+  (`ROW_CLASS`, `PROPERTY_ROW`, `ROW_CELL`, `KPI_*`, `CHART_TITLE_ROW`,
+  `CHART_PLOT_HEIGHT`, `TOOLBAR_SEARCH`, `GALLERY_GRID`, `QR_SIZE`), so they
+  cannot drift; a new primitive exports its constant the same way and gets a
+  parity test. `check:patterns` rejects `<Skeleton className="h-<n>">` outside
+  `skeletons.tsx`. A page that knows its title renders the real `PageHeader`
+  and skeletons only the body; `SkeletonPage` is for routes that do not know
+  it yet. A workspace screen keeps its header and chrome and skeletons the
+  body. `DataTable` takes `skeletonMeta` when its rows have a `ROW_META` line,
+  and `SectionRecords` takes `skeletonRows` and `skeletonMeta`.
+- **One frame, fixed shape.** Media keeps one aspect ratio (`aspect-video`,
+  `aspect-[4/3]`); never resize a frame to the loaded image. Reloading after a
+  save keeps the form and scroll in place (`load(false)`); only the first
+  load replaces the page.
+- **A background failure is not a layout event.** An error that arrives
+  without user action is reported where it does not move content (toast, or a
+  slot reserved for it), not inserted above the page.
+- **One boundary between neighbours (hard rule).** Two adjacent elements share
+  one hairline: a `divide-y` list or a last row inside a frame does not also
+  carry `border-b`, and a section's `border-t` does not stack on the previous
+  section's `border-b`.
+- **Box inside a box (advice).** Prefer spacing and one hairline to a second
+  frame, for example a disclosure inside a card open with a top hairline.
+  A nested box is fine when it marks an independent or selectable object (a
+  preview, a code sample, a chosen option) and removing it would lose that.
+
+## Overlays
+
+Sizes and the basic choice are in
+[`ui-standard.md` §3](./ui-standard.md#3-components). Decide *whether* something
+is a dialog before deciding which.
+
+### Is it a dialog at all?
+
+A dialog steals focus, hides the page, can't be linked or resumed and has no
+room to grow. Stop at the first match:
+
+| The content is | Use | Not |
+| --- | --- | --- |
+| A record's own detail: several sections, something to link to or return to | A **route** (or a detail pane beside the list) | A `Modal`, however big |
+| Secondary detail that belongs with a section | Inline disclosure (`Collapsible` / `Accordion`) | A dialog opened from a row |
+| Another view of the same subject | `UnderlineNav` | A dialog per view |
+| Editing a record with the list kept visible | `SidePanelEditor` | A scrolling modal |
+| One short decision or small form | `Modal` / `AlertModal` | A route for a two-field form |
+
+A dialog that scrolls on a laptop, or holds its own tabs, list and form, should
+be a route. Never put a table, live list or a record's primary content in one.
+Live meal and activity statistics are routes
+(`/logistics/stats/{meals,activities}/:id`).
+
+**One overlay at a time.** A `Modal` or `AlertModal` never opens from another
+overlay, even when its JSX sits beside the panel's. A confirmation started there
+is an `InlineConfirm` in that surface, next to its object, with Cancel focused
+and Escape cancelling it first. In a side panel it takes the footer's cell
+(`variant="bar"`, `active`); in the review dialog it floats over the top of the
+body and disables Decide. It is a neutral box, and a failed action keeps it
+open. `components/common/modal-nesting.test.ts` enforces this; its baseline only
+shrinks.
+
+**Reversible actions undo, they do not confirm** ([`ui-standard.md`
+§4](./ui-standard.md#4-action-intention)). Undo uses
+`toast.success(message, { action: { label: t("undo"), onClick } })`, names the
+consequence, goes through the same checks, and shows its error if it fails.
+Never offer an Undo the API can't honour.
+
+### Geometry and dismissal
+
+- Dialogs and panels use `bg-popover` over `bg-scrim` at `z-overlay`, no blur.
+  Place them with insets, never a resting `transform`.
+- Modal height is capped at `100dvh - 32px`, width at the viewport minus 32 px;
+  only the body scrolls. Side panels keep a 12 px desktop inset and take the full
+  viewport below `sm`, respecting the bottom safe area. Header controls wrap
+  rather than cover the title. A short editor sets `fitContent`, so the panel
+  ends with its footer.
+- Modal `lg` and `xl` are only for the specialized review tools under Maintained
+  exceptions: wanting more than `md` means a `SidePanelEditor` or a route.
+- The CV viewer is a read-only document view, up to 1152 px wide, full screen
+  below `sm`.
+- Footer actions read Cancel, then the confirming action, at every width
+  (stacked in that order on phones).
+- Outside click, Escape, X and Cancel dismiss through the same handler and
+  restore focus to the trigger. A backdrop click on a confirmation is Cancel. A
+  pending mutation can't be dismissed or submitted twice, a failed save doesn't
+  close, and a dirty editor keeps its input or uses the discard guard.
+
+### Which component
+
+| Job | Use | Not |
+| --- | --- | --- |
+| Failed load or submit, in place | `ContextualError` (+ retry) | A toast alone |
+| Notice about the surrounding content | `Alert` (`destructive`, `warning`, `success`) with `AlertTitle`/`AlertDescription`; `role="status"` when not urgent | Hand-rolled tinted boxes |
+| Completed action | Toast (Sileo) | A modal |
+| Adjacent actions | `ActionGroup` | Per-page flex wrappers |
+| Searchable or multi-select inside an overlay | `MultiSelect`, `UniversityPicker`, `UserPicker`, `EntityCombobox` | A hand-rolled `absolute` list, which the scroller cuts |
+| One row from a table-backed set | `UserPicker` (server search) or `EntityCombobox` (already fetched) | A `Select` listing every row |
+| Same-shaped objects to drill into | `PageRow`, `DataTable` `renderMobileRow` | A horizontally scrolling table |
+| Application-template fields | `TemplateFieldControl`, for applicants and reviewers | A second renderer |
+| Permission gate | `useCan(cap)` | Checking `me.role` |
+
+## Lists that open (select, menu, combobox)
+
+A list belongs to the window, not to the panel that holds its trigger. It may
+extend past a dialog's edges; it is never squeezed, cut or given its own tiny
+scroll because the dialog is short.
+
+- Use `Select`, `DropdownMenu`, `Popover` or the shared pickers. Never position a
+  list by hand (`absolute` + `z-50`).
+- Every trigger that opens a list of options (`Select`, `MultiSelect`,
+  `EntityCombobox`, `UserPicker` and the other pickers) draws the same field: input
+  border and shadow, `h-control`, 12 px inset and one down caret
+  (`selectChevron`/`pickerTrigger` in `components/ui/field-styles.ts`). A field
+  wrapping a `Select` uses `grid content-start gap-2` (as `FormItem` does), not
+  `space-y-*`, which adds a gap after the trigger for Radix's hidden native select.
+- The overlay only provides the focus and scroll-lock scope (the portal
+  container). Never pass it as `collisionBoundary`.
+- A panel that hosts lists is `overflow-visible`; its body scrolls, the panel
+  does not. Center or dock a panel with insets (`inset-0 m-auto`, unequal
+  `left`/`right`), never a resting `transform`: a transform makes the panel the
+  containing block of its lists.
+- A `Select` in a dialog, confirmation or side panel uses item alignment, so a
+  list that fits neither above nor below its trigger covers the trigger and
+  still fits the window. In a popover or menu it is trigger-anchored.
+- A list is capped by the window (Radix's `available-height` and
+  `available-width`), and long option names wrap.
+- Verify in a real browser at 390 px and desktop, from the **shortest** dialog
+  that uses the control, with a long option name
+  (`e2e/browser/overlay-lists.spec.ts`). jsdom has no layout and cannot see this.
+
+## Tables and lists
+
+Row behavior, cells, columns, sorting, row actions, selection, paging and
+in-place editing are in [`ui-standard.md` §3](./ui-standard.md#3-components).
+
+### Rooms, the reference table
+
+`components/queue/rooms-table.tsx` (on `/queue/rooms`) is the reference for how a
+table looks. A T1s page (reading width, create action in the header, no search)
+holding an open `DataTable`: hairlines, no frame, no controls in cells; the name
+in medium weight, supporting columns as text (location muted), state as a dot
+and label in a narrow column; `hideConstantColumns`; the row opens the side
+panel; Delete sits in `⋯`; phones get a `MobileRow` with the same facts.
+
+Editable and larger tables keep that look. One export button per view; search,
+filters and create share one toolbar row; when the container gets tight, hide
+the least useful column before scrolling. The programme sheet keeps its own
+frame, sticky header and frozen columns. Totals close a table in one row under a
+heavier rule (`TOTALS_ROW`), never in the header.
+
+### Behavior
+
+- No two columns share a header, or sorting is ambiguous (#299).
+- Shift+click on a heading adds (or flips, removes) a tiebreaker. With several
+  keys each sorted heading shows its priority and a tooltip explains Shift+click;
+  `aria-sort` stays on the primary key.
+- `DataTable` switches to `renderMobileRow` when its **container** is under
+  48 rem, adding a field picker and direction toggle that share the persisted
+  sort. A fixed-layout table keeps a minimum width (14 rem per unsized column, 9
+  per percentage column) and scrolls instead of collapsing a flexible column.
+  Size status columns for their longest translation.
+- Grouped sibling tables declare column widths so they line up.
+- Overflowing free text shows in full on hover, focus or press. Wrap or clamp
+  where the column allows it.
+- User tables lead the name with a small decorative `UserAvatar`.
+- Bulk actions state the set they affect; partial batch failures leave a durable
+  result panel (rows and reasons), not only a toast.
+- A `DataTable` with `editable` columns or a `grid` navigates like a
+  spreadsheet: arrows move, Tab/Enter commit and move, Escape reverts; checkbox
+  and row actions are cells too. While editing, horizontal arrows belong to the
+  caret, and finishing returns focus to the cell. A cell that can't be edited now
+  renders as text and leaves the navigation order.
+- Where order carries meaning (a run-of-show), a "+" on the hairline between two
+  rows inserts a draft that inherits the slot's start and end. Every mouse
+  gesture keeps a keyboard equivalent.
+- A long table that grows by creating keeps that action reachable (a sticky
+  button over its bottom corner, with padding so it never covers rows); a table
+  that scrolls sideways uses `.table-scroll-cue`.
+
+## Forms and saving
+
+- Labels stay visible; placeholders hold examples, never instructions.
+- Validate fields on blur, including telephone numbers and compound pickers. Do not wait for Submit or interrupt the initial typing. Revalidate on blur after correction; submission still validates the full form and focuses the first invalid control.
+- Errors appear next to the field and are announced.
+- Uncommon or technical settings go behind progressive disclosure ("More
+  options"); internal keys are generated from the primary label, never asked
+  for.
+- Long forms keep persistent save state (saved / unsaved / saving / conflict /
+  offline) and sticky actions.
+- Put a live preview beside configuration whenever the user is shaping a
+  visible artifact (Wallet pass, TV mode, application form).
+- An optional date/time whose absence has behavioral meaning ("opens
+  immediately", "never closes", "no end date") gets an explicit checkbox
+  (`DateTimeInput`'s `nullOption`) that states the meaning in its label —
+  never a hint telling the user to "leave it blank" or "clear it" to get that
+  behavior. The input keeps a min-width floor so the native date/time text
+  never clips inside a narrow grid or flex slot.
+
+### Persistent actions and save feedback
+
+| Situation | Action placement / feedback |
+| --- | --- |
+| Short form fully visible with its submit action | Normal-flow footer. No floating bar needed. |
+| Long page editor/settings category | Sticky footer inside the owning form (`.form-action-footer` around `FormActions`), opaque surface and top hairline. Save and persistent `SaveStatus` travel together. Respect safe areas and allow focused final fields to scroll clear. |
+| Side editor / fixed operational pane | Fixed footer outside the scrolling body; no nested sticky bar. |
+| Long, frequently extended operational table | Keep its existing compact trailing sticky create action (Schedule/Rooms). Do not add a floating create button to every short/paginated catalog. |
+| Immediate cell edit / autosave | Show saving/saved/error at the cell or its shared scope, not a page-level claim that unrelated data is saved. |
+
+The first-visit cookie notice floats over the viewport, so it publishes its
+footprint as `--cookie-notice-inset` on `<html>`. The page reserves that space
+(`body` bottom padding), and anything sticky or floating at the bottom edge
+adds it to its offset (`.form-action-footer`, Schedule's create button), so a
+primary action is never hidden behind the notice at any width (#1179).
+
+`FormActions` places the scope's current save status at the leading edge;
+secondary actions (Cancel/Reset) and the primary Save follow at the trailing
+edge, with Save last. At narrow widths the groups wrap without changing this
+reading order. The button owns the pending spinner; the adjacent state text
+does not duplicate it. Autosave without a button keeps its own indicator.
+This is the shared action-bar anatomy, not a per-page choice.
+Nothing is shown until the first change, also when a saved draft is reopened: a
+"Saved" nobody caused reads as a claim about work not yet done. A real edit becomes
+unsaved; request start becomes saving; only a successful response becomes saved.
+`useSaveMade` owns this rule for `SaveStatus` and the judging form, and the
+live region stays mounted while empty so later states are announced. Failure retains the
+input and shows an inline error, plus optional toast. Never show saved merely
+because the button was clicked. A category's sections share one form,
+transaction and dirty guard; independently saved resources retain their own
+owner. Do not attach an independent save button to each cosmetic subsection.
+Unsaved navigation uses the established guard. Conflict/offline feedback may
+only claim these states when the underlying save flow detects them; it must
+explain the available retry/reload path, never silently overwrite another edit.
+
+## Empty, error and status
+
+The `EmptyState` and `PageState` contract is in
+[`ui-standard.md` §3](./ui-standard.md#3-components).
+
+- A failed region keeps its error and retry in that region; toasts are never
+  the only channel for a critical failure.
+- Sticky and opaque bars (live bar, sticky save footer, frozen columns, schedule
+  headers) are filled with the shell canvas, never the card fill, so no white
+  band shows under them.
+- An empty state adds an action only when the page has no other way out (#299).
+- `EmptyState` takes no icon and no tinted container. The one exception is `art`: a page or panel whose
+  whole content is the empty state may show one `EmptyArt` doodle (original
+  hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) and is then centred in the room
+  left; inline and in-section empties show the same doodle at a smaller size. Every
+  kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone` and `trophy` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance), is drawn
+  with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
+  nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Empty-state art foundation. Pick the
+  closest existing kind before drawing a new one; `search` is for a list emptied
+  by a search or filters, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
+  completed the form."), not that something "will appear here". A bordered
+  drop destination in a builder is a target, not an empty state, and keeps its
+  dashed outline. A section that is empty under its own heading (landing and
+  Home: challenges, sponsors) uses `<EmptyState inline>`: left-aligned quiet
+  text with no vertical padding, so sibling sections never mix centered blocks
+  with plain paragraphs.
+- Confirmation and error pages (sign-up, verify email, link expired, account
+  deleted) lead with their heading; they do not stack an icon in a tinted circle
+  above it. Circles are for avatars, initials, presence dots and timeline markers.
+- **Capability-denied pages render `<AccessDenied ask={t("…")} />` and nothing
+  else** (`components/common/access-denied.tsx`, issue #298). The heading is
+  the same everywhere because the fact is the same everywhere; the only
+  per-page string is the ask, which names the access to request ("Ask an
+  administrator for project access."). Never hand-roll a lock `EmptyState`, and
+  never name a capability key in it. It is a rendering component, not a gate —
+  the page keeps its own capability check and the API still enforces it.
+- Non-capability empty states (no results, nothing yet, failed load) stay
+  bespoke `EmptyState`s; `AccessDenied` is only for "you may not see this".
+
+### Status and toasts
+
+- A `StatusBadge` has one marker: the tone dot, or an `icon` in its place when a
+  glyph names the state better. No border, background or capsule.
+- Static names, dates, preferences, roles, flags and quantities are text; filter
+  chips are controls. When an action already names the state (**Discard
+  draft**), show the action instead of a badge.
+- Actions inside a row stop row navigation; hover never reveals the only route
+  to an action.
+- Toasts don't move focus. One with an action, or a long explanation, opens
+  expanded and stays long enough to use; touch never needs hover. Actions are
+  real Undo, Retry or a destination. An Undo for a workspace or side-panel change
+  sits at `bottom-center`, clear of header and close controls. Critical failures,
+  conflicts and partial results also stay inline.
+- Headings identify the action, bodies the outcome. No per-page toast renderers.
+
+## Builders and application review
+
+A builder distinguishes ownership from presentation: a section bounds its
+questions; each question has a compact toolbar (drag handle, field type and
+secondary actions) above its editable content. A subtle dashed section boundary
+is a drop destination, not an extra decorative card. Empty sections keep a
+visible destination. Use the existing Stats/questionnaire drag primitives,
+keyboard sorting, placeholder and floating preview rather than a second drag
+interaction. The section title editor is its header, with the handle beside it;
+never repeat it in a second title bar. A question opens from its whole card,
+while controls and drag handles retain their own interaction. Expanded editing
+does not duplicate a disabled answer preview; the explicit Preview action
+shows the applicant form. Respect reduced motion and keep input interactions separate from
+the drag handle. Standalone questions can live before all sections or after a
+section: `after_section_key` persists that anchor without assigning ownership.
+It is mutually exclusive with `section_key`. Builder, preview, applicant form
+and reviewer use the same ordering. A drop zone after a section clearly names
+that outside position. Removing a section clears its ownership and anchors.
+
+The reviewer file viewer uses the same dnd-kit sensors, handle, source-size
+preview and reduced-motion drop feedback as the builders. Docking is a fixed
+viewport interaction, so it does not scroll the page while crossing panes.
+The adjacent modal previews its new position during drag; Escape restores the
+committed position. Keep the viewer's empty state available.
+
+Status filters allow multiple values. Within a status group, selections are
+combined with OR; independent groups and the search query combine with AND.
+No selected status means all statuses. Show removable filter chips and a clear
+reset; do not silently replace one selection with another.
+
+On narrow application lists, show one readable record row with identity, status
+and relevant metadata instead of requiring a horizontal scroll through a single
+record. Keep bulk selection separate from the button that opens the record.
+Group related exports under one labeled menu; two identical download icons
+without context are not an adequate mobile adaptation.
+
+### Application review dialog
+
+The review modal and file viewer are a maintained exception, not a default for
+new detail workflows.
+
+- Application review puts mobile candidate navigation beside Close. At 360 px
+  and below, the name moves under that control row. Keep mobile names on one
+  line with ellipsis, retaining the full accessible name. Truncated labels use
+  normal text-box metrics so overflow clipping cannot cut descenders. Its action
+  row reserves space for state, then fits authorized commands using their actual
+  touch-target widths. Show commands directly when space permits; More actions contains
+  only overflow, recalculated after resizing or permission changes. In a list
+  toolbar narrower than 42 rem, Export is a square icon button that keeps its
+  accessible name; wider toolbars show the label. The score row places the accessible Reviewed by
+  you indicator beside the average and aligns permitted review access to the trailing edge on mobile.
+  It scrolls on the modal's own surface, without a second sticky background or a
+  bordered metadata box.
+  Answer sections use headings, spacing and quiet separators rather than nested cards.
+
+## Accessibility (web)
+
+Cross-surface rules: [`DESIGN.md` §9](./DESIGN.md#9-accessibility).
+
+- Landmarks: every page has exactly one `<main id="main-content" tabIndex={-1}>`,
+  owned by its shell (`AppShell`, `PublicContentShell`, the public pages).
+  `SidebarInset` and anything embedded in a shell are plain containers, never a
+  second `main`. Both shells start with `SkipLink` (`skipToContent`), the first
+  Tab stop, which moves focus to that main. The app sidebar is the
+  `navigationPrimary` `nav`; the cookie notice is a labeled `aside`.
+- Headings: one `h1` per destination and no skipped levels. A fixed workspace
+  without room for a `PageHeader` (Judging) keeps a visually hidden `h1`; an
+  open section that its tab already names (Profile) keeps a visually hidden
+  `h2` so the `h3`s inside it stay in order.
+- Tabs: the active trigger's panel is mounted in a `TabsContent`, so
+  `aria-controls` resolves; render tab bodies inside it, not as siblings of
+  `Tabs`. Table header cells always have a name — an action column gets a
+  visually hidden `actionsColumn`.
+- Focus after navigation: forward route changes move focus to the main
+  (`RouteFocus`); Back/Forward keep their scroll position. Same-page heading
+  targets accept programmatic focus, clear sticky chrome, and show a focus
+  indicator; static headings stay out of the Tab sequence. In scrollable
+  sidebar lists, keep the whole focus ring inside the row so overflow cannot
+  clip it.
+- Pointer targets meet the sizes in [Web tokens](#web-tokens); `axe`
+  `target-size` must report nothing on the dense tables (`/schedule`, `/users`).
+- Honor `prefers-reduced-motion`, `prefers-contrast: more` and
+  `prefers-reduced-transparency` through the global rules above, not per
+  component; verify with Chrome's media emulation in both themes.
+
+### Keyboard shortcuts (web, #1182)
+
+A deliberately small set, owned by `apps/web/src/lib/shortcuts.ts` and handled
+once by `CommandPalette` (mounted in `AppShell`). "⌘" means ⌘ on Apple
+platforms and Ctrl elsewhere; hints render in the matching form.
+
+| Keys | Action | Fires while typing? |
+| --- | --- | --- |
+| ⌘K | Open/close quick search (also the sidebar's search button under the brand): the caller's sidebar destinations (`lib/nav.ts`, same capability/association predicate as the sidebar), grouped by personal area and workspace, plus the views inside them and the sections, fields and actions within a view (`NavItem.subItems`, each with its own gate). A result opens `?tab=<view>&go=<message key of the label>`; `QuickArrival` finds that label on the page, scrolls and focuses it, and `do=click` also activates its row's button (e.g. Change password). To make something findable, add a `deep()` entry in `lib/nav.ts` using the label's existing message key. | Yes |
+| ⌘S | Submit the `FormActions` save owner that holds focus when it has unsaved changes (a focused clean editor still claims the key so the browser's "Save page" never opens). With focus outside any form, the only dirty owner in the active layer is saved; several dirty owners → the key does nothing. | Yes |
+| / | Focus the first list `SearchField` in the active layer (the open modal, otherwise the page). Without one, the browser keeps the key. | No |
+| ⌘B | Toggle the sidebar (`ui/sidebar.tsx`). | Yes |
+
+Rules:
+
+- Never claim a browser or screen-reader command: ⌘F stays the browser's find,
+  and ⌘L/⌘T/⌘W/⌘R/⌘P/⌘D are off limits. Extra modifiers (⌥, ⌘⇧, Ctrl on a
+  Mac) never match, and IME composition is ignored.
+- Single keys never fire while focus is in an input, textarea, select,
+  contenteditable or textbox/combobox role; only chorded keys may.
+- Save goes through the form's own submit (`requestSubmit`), so validation,
+  pending state and the unsaved-changes guard are unchanged; a pending or
+  disabled Save is never pressed.
+- Every control with a shortcut shows it on hover and keyboard focus, through
+  `components/common/shortcut-hint.tsx` (never a hand-written string):
+  `ShortcutTooltip` wraps the control in the shared `ui/tooltip` and sets its
+  `aria-keyshortcuts` from the same registry entry. A control with a label
+  tooltip (icon-only or collapsed: the sidebar toggle, the rail's search
+  button) reads "Toggle sidebar ⌘B"; a control whose visible text names it
+  (`FormActions` Save) shows just the chip. Shortcuts render as the
+  `ShortcutKbd` chip everywhere: tooltips, the palette footer, inline hints.
+- A visible hint replaces the tooltip rather than repeating it: the expanded
+  sidebar search button shows its chip inline (tooltip only in the icon
+  rail), and an empty `SearchField` shows `/` inside the field on fine
+  pointers, since a tooltip would cover the list while typing.
+- No workspace-switching shortcuts: the natural ⌘1–⌘9 switch browser tabs,
+  and ⌥digits type characters on Apple layouts. Quick search covers
+  jumping between workspaces.
+- Dialogs keep Radix's Return/Esc behavior; do not add per-dialog key handlers.
+- Add a shortcut only to the registry, with a test and a row here.
+
+## Code conventions
+
+General conventions: [`apps/web/README.md`](../apps/web/README.md) (including its
+"Page structure" rule for splitting a route).
+
+- Primitives (`components/ui/*`) come from the shadcn CLI
+  (`pnpm dlx shadcn@latest add <name> -y`) and are biome-ignored. Keep their
+  behavior and structure vendored; token-backed visual defaults may be maintained
+  there, domain behavior never. Compositions live in `components/common/`; a
+  widget needed twice moves there, configured by props, never forked.
+- API errors are never shown verbatim: `ApiError.message` is English server copy.
+  Use `apiErrorText` / `errorText` (`lib/api-error-text.ts`) with a translated
+  fallback, and offer Retry only when `canRetry` (R038).
+- Multilingual text fields show one writing locale at a time with the shared
+  `WritingLanguageMenu`; filled locales carry a marker and the active locale a
+  check. No expandable translation grids per form.
+- Domain models and pure logic live in `lib/<domain>.ts` with colocated tests;
+  visual behavior that encodes a state machine (workflow tabs, judging access,
+  nav gating) is unit-tested.
+
+### Design-system reference
+
+Every shared component in `components/ui|common|layout` needs an entry, enforced
+by `design-system/coverage.test.ts`: rendered by a docs page or listed in that
+test's `INTERNAL` allowlist with a one-line reason. A new component or token gets
+its entry in the same change, and changing a component's look or API means fixing
+every caller in that change. Component pages follow one anatomy (purpose, usage
+naming the alternatives, variants, states, props table, Do and Don't pairs with
+captions under ten words, accessibility note with reasons, related links);
+variant and size lists are typed against the component's props (`doc-props.ts`).
+`e2e/browser/design-system-contrast.spec.ts` checks text contrast in both themes.
+
+## Schedule and inbox composition
+
+Web schedule categories use dedicated `--schedule-*` tokens, never operational status
+colors: activity slate, meals green, workshops purple, talks blue, ceremonies gold,
+deadlines orange and other neutral gray. Category identity is stable across dates,
+filters, grid/agenda, light/dark themes, and never depends on audience or list order.
+Event metadata retains the category label; filter options repeat its color marker.
+On the compact mobile schedule, each timeline dot uses the leading color of its
+activity detail gradient; the card stays neutral and names the category.
+
+Sibling routes (Home, Projects) use `UnderlineNav` under the title. Inbox has no
+second view row: its "Unread only" toggle and settings control sit above the
+messages. Do not duplicate primary
+actions below this navigation: they belong beside the page title in PageHeader.
+
+The schedule current-time marker uses red as a temporal locator (time badge, dot
+and line), following the calendar convention; event categories retain their own
+colors and are never recolored because they overlap the current time.
+
+### Web onboarding
+
+The web onboarding takes the [mobile composition](./design-mobile.md#tokens-and-layout-rules) and keeps the web's look
+  (`components/onboarding/journey/`, `styles/journey.css`): one question per
+  screen, the large drifting symbol, progress segments and the docked actions come
+  from mobile; canvas, cards, fields and buttons are the web's own in both themes.
+  It speaks for the event, so its header carries the edition lockup
+  (`EventLockup`, `BRAND_EVENT_LOCKUP`) instead of the hackOS wordmark, alone:
+  no control sits beside it. A step's dock is its quiet ways out (Skip, Remind me
+  later, by step policy) at the leading edge, then Back and one primary at the
+  trailing edge, disabled until the step can be finished; declines are
+  single-choice cards answered with Continue, never extra footer links. The
+  overview has a quiet "Finish later" beside Start.
+  Each step tints the canvas flat with its `--schedule-*` category, which also
+  colours the symbol, the progress and the icons that explain a step; no gradient,
+  white-on-colour text or control variants. From 64rem the lockup, title,
+  progress and lead take a left column and the step the right one; below that it is
+  one column. The stage owns Back and the ways out, so they sit in the same place
+  even while a step loads or fails; a step supplies only its primary. In a window under 30rem high the dock scrolls with the content.
+
+## Branding a deployment
+
+A deployment's look comes from these places; change nothing else:
+
+| What | Where |
+|---|---|
+| Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--secondary`, `--muted`, `--hackos-shell`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
+| Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
+| Illustration on the auth screens (flyer, landmark, mascot) and on empty states (`emptyArt`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
+| Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |
+| Event lockup (onboarding header, link preview card) | `BRAND_EVENT_LOCKUP` in `apps/web/src/lib/brand-artwork.ts` (a single-colour SVG under `public/brand`, drawn in the text colour); the mobile journey reads the same-named entry in `apps/mobile/lib/brand-artwork.ts` (`assets/brand`, tinted to the backdrop ink). |
+| Link preview card (lockup, mark and display face) | `BRAND_SHARE` in `apps/web/src/lib/brand-artwork.ts`; its colors come from `theme.css`. |
+
+The mobile app's mark, in its icon and in the middle of the wallet code, is
+`apps/mobile/assets/images/iso.svg` (the icon bundles carry their own copy).
+
+Auth screens sit on the shell canvas with the card on the theme surface, so a
+new palette restyles them with no component change. The HackUDC brand and artwork are not
+open-licensed: see `BRANDING.md` for what a fork must replace.
+
+### Link previews
+
+A shared link previews where it goes (`/og`, 1200×630): the event lockup at the
+top left, the destination as one large headline, and at most one fact (a form's
+deadline, a challenge's sponsor, otherwise the event dates; the event's own card
+leads with the dates and adds the venue). A light oversized mark enters from the
+right at the card's full height, so its top and bottom strokes run along the
+edges and are never cut, until half of its lighthouse shows. The card stays
+readable at 500 px wide, with no description paragraph, feature list or domain.
+
+- `lib/share-destination.ts` maps every route to a destination; a new route
+  needs an entry there (its test fails otherwise).
+- Only anonymous public reads feed it. Private records preview as their section:
+  no person, id, token or code reaches the text or the image URL.
+- `src/proxy.ts` gives the root layout the requested path; a page that names its
+  own record calls `shareMetadata(destination)`.
+- Language: the visitor's preference, then `Accept-Language`, then Spanish
+  (crawlers send neither).
+
+### Transactional email
+
+Transactional email applies this edition through an email-safe wrapper
+(`notifications/templates.ts`, H52). Correspondence uses red/cream actions
+in both themes; this brand accent does not encode acceptance or rejection.
+Header and content share the theme's card surface without a decorative top rule.
+The email header uses the centered horizontal HackUDC 2027 marketing wordmark
+in red for light mail and cream for supported dark-mode clients, using PNG
+exports of the supplied edition SVGs (`public/email/hackudc-2027{,-dark}.*`);
+the app keeps its hackOS product wordmark (the onboarding journey, which speaks for the event, shows the edition lockup). Arvo headings, sans body
+text, pill actions and 8px surfaces retain the edition geometry. The acceptance
+heading names confirmation, the primary button confirms, and declining is a
+secondary outlined button. Copy leads with the outcome, shows the exact localized
+expiry in the event timezone before the action, then gives consequences or
+security notes. See [`notifications.md`](./notifications.md#transactional-email-theme-h7-h52).
+
+### Changing the next edition
+
+1. Read the new landing's brand guidelines. Update the palette and font stacks
+   at the top of `styles/theme.css`; add supplied font files and update its
+   `@font-face` declarations. A different interface font also needs its loader
+   changed in `app/layout.tsx`.
+2. Adjust semantic aliases and geometry in that same file when the new brand
+   needs a different action/surface hierarchy. Keep the semantic names stable.
+   Do not restyle individual management pages or replace shadcn primitives.
+3. Preview `/design-system`: it uses real `Button`, `Input`, `Textarea`,
+   `UnderlineNav`, `StatusBadge`, `PageSection`, `Surface`, `DataTable` and `Modal` components,
+   with synthetic data and no operational mutations. Check light/dark,
+   es/gl/en, narrow/wide layouts, keyboard focus and disabled controls. Also
+   inspect real auth, table/form and judging screens for content-specific fit.
+4. Run `pnpm lint`, web typecheck/tests and the Chromium UI smoke suite.
+   `src/styles/warning-contrast.test.ts` checks WCAG AA text on semantic surfaces
+   and status washes, plus 3:1 field-boundary contrast across adjacent surfaces in both themes.
+   Capture screenshots outside the source branch per `docs/ui-testing.md`.
+5. Update this edition section's reference and the web README in the same change.
+   Keep event names, dates, logos and copy in their existing configuration/i18n
+   owners; a visual refresh is not a reason to hardcode event content.
+
+The theme is a single **local** source of truth for the web. Synchronizing it
+with another repo or native tokens still requires an explicit update; there is
+no remote theme fetch or new theme-provider abstraction.

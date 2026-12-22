@@ -15,7 +15,6 @@ import {
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-/** The schedule category whose colour a step wears. */
 export type JourneyWash =
   | "activity"
   | "meal"
@@ -28,19 +27,12 @@ export type JourneyWash =
 export interface JourneySegment<Id extends string = string> {
   id: Id;
   label: string;
-  /** What the person already answered, e.g. "done"; read after the label. */
   status?: string;
   /** Answered (done, skipped or declined): what the bar fills. Put off is still open. */
   done: boolean;
 }
 
-/**
- * The full-screen frame every onboarding screen shares: the event lockup, tint,
- * symbol, title, progress, content and the dock. Changing `screen` plays the
- * transition and moves focus to the new title; `order` decides which way it
- * slides. Back belongs to the stage, so a step that is still loading or failed to
- * load can always be left the way it was entered.
- */
+/** Back belongs to the stage, so a step that is loading or failed can always be left. */
 export function JourneyStage<Id extends string>({
   screen,
   order,
@@ -66,7 +58,6 @@ export function JourneyStage<Id extends string>({
   current?: Id;
   onOpen?: (id: Id) => void;
   onBack?: () => void;
-  /** The shown step's ways out, offered beside its forward action. */
   exits?: readonly DockAction[];
   pending?: boolean;
   children: React.ReactNode;
@@ -105,7 +96,7 @@ export function JourneyStage<Id extends string>({
         <StepSymbol key={wash} weight="fill" className="journey-symbol" />
       </div>
       <div className="journey-body">
-        <header className="journey-header space-y-5">
+        <header className="journey-header space-y-(--page-section-gap)">
           <EventLockup className="h-6 lg:mb-8 lg:h-7" />
           <h1
             ref={heading}
@@ -160,7 +151,7 @@ function JourneyProgress<Id extends string>({
   const position = segments.findIndex((item) => item.id === current);
   return (
     <nav aria-label={t("onboardingProgress")}>
-      <ol className="flex gap-1.5">
+      <ol className="flex gap-(--space-related)">
         {segments.map((item, index) => (
           <li key={item.id} className="min-w-0 flex-1">
             <PlainButton
@@ -197,7 +188,6 @@ export function JourneyLoading() {
   );
 }
 
-/** Moves focus to a part's heading when a step changes part without changing screen. */
 export function usePartHeading(part: string) {
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(part);
@@ -210,12 +200,10 @@ export function usePartHeading(part: string) {
   return heading;
 }
 
-/** One card on the tinted canvas. */
 export function JourneyCard({ className, ...props }: React.ComponentProps<"div">) {
   return <div className={cn("journey-card", className)} {...props} />;
 }
 
-/** Icon, title and purpose in one card: the intro's steps and each step's reasons. */
 export function JourneyPoints({
   points,
 }: {
@@ -223,7 +211,7 @@ export function JourneyPoints({
 }) {
   return (
     <JourneyCard>
-      <ul className="space-y-5">
+      <ul className="space-y-(--page-section-gap)">
         {points.map(({ id, icon: PointIcon, title, body }) => (
           <li key={id} className="flex gap-4">
             <PointIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />

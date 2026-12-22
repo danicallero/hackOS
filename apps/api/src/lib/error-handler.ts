@@ -34,7 +34,6 @@ function overloadAsServiceUnavailable(err: unknown, log: FastifyBaseLogger): unk
   return new ServiceUnavailableError("The API is busy. Try again shortly.", undefined, 2);
 }
 
-/** Map AppError, validation and unexpected failures to the `{ error: { code, message } }` envelope. */
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((rawErr, req, reply) => {
     // The edition write guard trigger (migration 1001) is a business error.

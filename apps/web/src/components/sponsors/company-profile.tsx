@@ -43,12 +43,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { CompanyRecordHeader } from "./company-record-header";
 
-/**
- * A company's page (H44, H45, H59), as `GET /api/enterprises/:id/profile`
- * shows it to the caller: logo-tinted hero, description, website,
- * representatives, revealed challenges and the activities it takes part in.
- * Empty sections are omitted; a hidden or missing company reads as not found.
- */
+/** H44, H45, H59: a hidden or missing company reads as not found. */
 export function CompanyProfile({ id }: { id: number }) {
   const { t } = useLocale();
   const valid = Number.isSafeInteger(id) && id > 0;
@@ -61,7 +56,7 @@ export function CompanyProfile({ id }: { id: number }) {
   const missing = !valid || isNotFoundError(error);
   const { me } = useSessionContext();
   const router = useRouter();
-  // Owner decision 2: a company's own representatives work on its record, not on the attendee page.
+  // A company's own representatives work on its record, not on the attendee page.
   const ownCompany = Boolean(me && data?.representatives.some((person) => person.userId === me.id));
   useEffect(() => {
     if (ownCompany) router.replace(`/enterprises/${id}`);
@@ -70,6 +65,7 @@ export function CompanyProfile({ id }: { id: number }) {
   if (missing)
     return (
       <PageState
+        art="lost"
         title={t("companyNotFound")}
         description={t("companyNotFoundDesc")}
         back={{ href: "/event", label: t("eventInformation") }}
@@ -210,11 +206,11 @@ export function CompanyView({ company, context }: { company: Company; context: R
         className={cn(
           "relative z-raised min-w-0",
           showTwoColumns
-            ? "grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12"
-            : "space-y-10",
+            ? "grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+            : "space-y-(--page-section-gap)",
         )}
       >
-        <div className="min-w-0 space-y-10">
+        <div className="min-w-0 space-y-(--page-section-gap)">
           <AlertModal
             open={removing}
             onOpenChange={setRemoving}
@@ -258,13 +254,15 @@ export function CompanyView({ company, context }: { company: Company; context: R
           />
           {!showTwoColumns && representativesSection}
         </div>
-        {showTwoColumns && <div className="min-w-0 space-y-10">{representativesSection}</div>}
+        {showTwoColumns && (
+          <div className="min-w-0 space-y-(--page-section-gap)">{representativesSection}</div>
+        )}
       </div>
     </PageLayout>
   );
 }
 
-/** The reader's collected stand for this company, if it is in their album (#935). */
+/** #935. */
 function useCompanyAlbum(companyId: number) {
   const { t } = useLocale();
   const [busy, setBusy] = useState(false);
@@ -272,7 +270,7 @@ function useCompanyAlbum(companyId: number) {
     [...DIARY_SPONSORS_KEY, "company", companyId],
     (signal) =>
       api.get<SponsorCollection>("/api/me/diary/sponsors", { signal }).catch((cause) => {
-        // Readers without an album simply have no booth status.
+        // 401/403: this reader has no album, so there is no stand status to show.
         if (cause instanceof ApiError && (cause.status === 401 || cause.status === 403))
           return null;
         throw cause;

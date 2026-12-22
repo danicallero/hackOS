@@ -8,11 +8,7 @@ import { SkeletonPage } from "@/components/common/skeletons";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
 
-/**
- * Kept for shared links. Overview readers land on the live dashboard, the
- * Overview destination (T5); everyone else on the first People or Programme
- * view they can open.
- */
+/** Kept for shared links (T5). */
 const SCREENS: { href: string; capability: Capability }[] = [
   { href: "/logistics/stats?tab=during", capability: CAPABILITIES.LOGISTICS_STATS },
   { href: "/users?view=accreditation", capability: CAPABILITIES.ACCREDIT_SCAN },

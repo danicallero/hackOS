@@ -23,7 +23,6 @@ const exportQuerySchema = z.object({
   scope: z.enum(["all", "shared"]).default("all"),
 });
 
-/** Extension (including the dot) of a stored upload key's original filename, or "". */
 function keyExtension(key: string): string {
   const name = key.split("/").pop() ?? "";
   const dot = name.lastIndexOf(".");
@@ -43,9 +42,7 @@ interface ExportFailure {
   email: string;
 }
 
-/** Response headers can't grow unbounded — cap the inline failure list and
- *  let the count speak for the rest; every failure is still fully recorded
- *  in audit_log, not just this header. */
+/** Response headers cannot grow unbounded; audit_log keeps every failure. */
 const MAX_FAILURES_IN_HEADER = 50;
 
 function assertExportableFileField(
@@ -78,10 +75,21 @@ async function partitionReadable(
   return { goodRows, failures };
 }
 
+function unreadableAudit(actorId: number | null, responseId: number, fieldKey: string) {
+  return {
+    actorId,
+    entityType: "application_response",
+    entityId: responseId,
+    action: "export_file_unreadable",
+    reason: `Field '${fieldKey}' upload missing from storage during export`,
+  };
+}
+
 async function appendReadableFiles(
   archive: ZipArchive,
   rows: ExportRow[],
   fieldKey: string,
+  actorId: number | null,
   log: FastifyBaseLogger,
 ): Promise<void> {
   for (const row of rows) {
@@ -98,16 +106,12 @@ async function appendReadableFiles(
         { err, fieldKey, fileKey: row.file_key, email: row.email },
         "files-export: skipping a file that could not be read from storage",
       );
+      await audit(pool, unreadableAudit(actorId, row.response_id, fieldKey));
     }
   }
 }
 
-/**
- * H56: bulk-export every file uploaded to one "file" template field, or only
- * the ones applicants agreed to share with sponsors, zipped and named by
- * applicant email. Read-heavy, so it's gated by the same exports:run
- * capability as the other operational CSV exports (H54) rather than a new one.
- */
+/** H56: gated by exports:run like the other operational CSV exports (H54). */
 export function registerFilesExportRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
@@ -150,24 +154,13 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
         [applicationId, fieldKey, scope, consentKey],
       );
 
-      // Pre-flight: find out which files are actually readable BEFORE
-      // committing to the streamed zip response below. Past that point,
-      // headers are sent and an error can no longer become a clean HTTP
-      // response — a missing object would instead hang the connection (the
-      // proxy in front of this API sees that as a 502). Checking first lets
-      // every failure be reported (audit_log, per-response) and surfaced to
-      // the caller via a response header instead.
+      // Once the zip streams, headers are sent and a missing object can only hang the connection (a 502 at
+      // the proxy), so unreadable files are found and reported first.
       const { goodRows, failures } = await partitionReadable(rows);
 
       await auditMany(
         pool,
-        failures.map((failure) => ({
-          actorId: req.userId,
-          entityType: "application_response",
-          entityId: failure.responseId,
-          action: "export_file_unreadable",
-          reason: `Field '${fieldKey}' upload missing from storage during export`,
-        })),
+        failures.map((failure) => unreadableAudit(req.userId, failure.responseId, fieldKey)),
       );
       await audit(pool, {
         actorId: req.userId,
@@ -186,9 +179,7 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
       reply.header("content-type", "application/zip");
       reply.header("content-disposition", contentDisposition(filename));
       reply.header("cache-control", "private, no-store");
-      // Read by the web client to surface exactly which applications need
-      // manual attention (their upload is missing from storage) — set before
-      // reply.send() below since headers can't change once streaming starts.
+      // Set before reply.send(): headers cannot change once streaming starts.
       if (failures.length > 0) {
         reply.header(
           "x-export-file-failures",
@@ -200,12 +191,10 @@ export function registerFilesExportRoutes(app: FastifyInstance): void {
       }
 
       const archive = new ZipArchive({ zlib: { level: 9 } });
-      // Still defensive from here on: an object can vanish between the check
-      // above and this read (rare, but the same "one row's failure never
-      // aborts the rest" guard as before costs nothing to keep).
+      // An object can still vanish after the check above.
       const sent = reply.send(archive);
       try {
-        await appendReadableFiles(archive, goodRows, fieldKey, req.log);
+        await appendReadableFiles(archive, goodRows, fieldKey, req.userId, req.log);
         await archive.finalize();
       } catch (err) {
         req.log.error({ err, fieldKey }, "files-export: failed to finalize the zip");

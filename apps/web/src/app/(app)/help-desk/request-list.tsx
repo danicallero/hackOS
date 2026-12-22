@@ -21,6 +21,8 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
+import { useHeldList } from "@/hooks/use-held-list";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -42,7 +44,6 @@ const STATUS_COLOR = {
   cancelled: "text-muted-foreground",
 };
 
-/** Who the request is for: always its one requester. */
 function requestFor(request: HelpRequest, t: Translate) {
   return request.requester?.displayName ?? t("helpDeskRemovedAccount");
 }
@@ -51,10 +52,9 @@ function topicNames(request: HelpRequest, t: Translate) {
   return [
     ...request.topics.map((topic) => topic.name),
     ...(request.other ? [t("helpDeskOther")] : []),
-  ].join(" · ");
+  ].join(", ");
 }
 
-/** Challenge, topics and sponsor preference as one quiet line under the need. */
 function contextLine(request: HelpRequest, t: Translate, position?: number) {
   return [
     request.challenge?.name,
@@ -63,10 +63,10 @@ function contextLine(request: HelpRequest, t: Translate, position?: number) {
     position ? t("helpDeskQueuePosition", { position }) : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
-/** H66: the meeting arrangement the requesting side must act on. */
+/** H66 */
 function meetingText(request: HelpRequest, t: Translate, concise = false) {
   if (!request.claim) return null;
   if (concise && request.claim.mode === "on_my_way")
@@ -80,7 +80,6 @@ function meetingText(request: HelpRequest, t: Translate, concise = false) {
   });
 }
 
-/** Detail variant of the meeting line: the helper's name opens their profile. */
 function MeetingLine({ request, t, href }: { request: HelpRequest; t: Translate; href: string }) {
   const text = meetingText(request, t);
   const helper = request.claim?.helper;
@@ -98,7 +97,7 @@ function MeetingLine({ request, t, href }: { request: HelpRequest; t: Translate;
   );
 }
 
-/** H64: a helper opens the requester's public profile when they share one. */
+/** H64 */
 function RequesterLink({ request, source }: { request: HelpRequest; source?: string }) {
   return (
     <Link
@@ -120,12 +119,7 @@ export function RequestStatus({ request }: { request: HelpRequest }) {
   );
 }
 
-/**
- * H64-H66 dense request list, following the Users table: the need and its
- * topics lead each row, then state and time. Identity and location appear only
- * in the helper inbox. Rows open the
- * request; in the helper inbox an open request can be claimed in place.
- */
+/** H64-H66: identity and location appear only in the helper inbox. */
 export function RequestTable({
   requests,
   reload,
@@ -134,13 +128,11 @@ export function RequestTable({
   returnHref,
   meId,
 }: {
-  /** Helper view: offers to hide what other helpers took or closed. */
   meId?: number;
   requests: HelpRequest[];
   returnHref?: string;
   reload: () => void;
   onClaimed?: () => void;
-  /** `helper`: the inbox; `requester`: my requests. */
   audience: "helper" | "requester";
 }) {
   const { t, language } = useLocale();
@@ -229,12 +221,18 @@ export function RequestTable({
     setHandledBy("all");
   };
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  // H65: the inbox lists open requests in queue order, oldest first.
+  const held = useHeldList(rows, (request) => request.id, {
+    scope: JSON.stringify([needle, statuses, challenges, handledBy]),
+    source: requests,
+    reading: selectedKey,
+  });
+  // H65: queue order, oldest first.
   return (
     <SplitView
+      ruled={false}
       label={t("helpDeskAllRequests")}
       storageKey={`help-desk-${audience}`}
-      items={rows}
+      items={held.items}
       getKey={(request) => String(request.id)}
       selectedKey={selectedKey}
       onSelectedKeyChange={setSelectedKey}
@@ -252,7 +250,7 @@ export function RequestTable({
       empty={
         filtered ? (
           <EmptyState
-            art="filters"
+            art="search"
             title={t("noResultsLabel")}
             action={
               <Button variant="outline" onClick={clear}>
@@ -310,7 +308,6 @@ export function RequestTable({
   );
 }
 
-/** One request with everything the caller may do with it (detail page). */
 export function RequestDetail({
   request,
   reload,
@@ -382,7 +379,7 @@ export function RequestDetail({
     },
   ];
   return (
-    <article className="space-y-6">
+    <article className="space-y-(--page-section-gap)">
       <div className="space-y-3">
         <RequestStatus request={request} />
         <p className="whitespace-pre-line wrap-anywhere text-pretty">{request.description}</p>
@@ -424,7 +421,7 @@ export function RequestDetail({
               <span className="min-w-0">
                 <span className="block font-medium wrap-anywhere">{helper.displayName}</span>
                 <span className="text-muted-foreground block text-sm wrap-anywhere">
-                  {[helper.visibleRoleName, helper.affiliation].filter(Boolean).join(" · ")}
+                  {[helper.visibleRoleName, helper.affiliation].filter(Boolean).join(", ")}
                 </span>
               </span>
             </Link>
@@ -493,10 +490,7 @@ export function RequestDetail({
   );
 }
 
-/**
- * H66: Claim opens a short dialog: on my way to the stated location, or come
- * to a location I give. A lost concurrent claim stays visible and refreshes.
- */
+/** H66: a lost concurrent claim stays visible and refreshes. */
 export function ClaimAction({
   request,
   reload,
@@ -559,20 +553,15 @@ export function ClaimAction({
             <span className="text-muted-foreground block">{request.location}</span>
           </p>
           <fieldset disabled={pending} className="space-y-2">
-            <legend className="sr-only">{t("helpDeskClaim")}</legend>
-            {(["on_my_way", "meet_at"] as const).map((value) => (
-              <label key={value} className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name={`${id}-mode`}
-                  value={value}
-                  checked={mode === value}
-                  onChange={() => setMode(value)}
-                  className="accent-primary size-4"
-                />
-                {t(value === "on_my_way" ? "helpDeskOnWay" : "helpDeskMeetAt")}
-              </label>
-            ))}
+            <RadioGroup
+              label={t("helpDeskClaim")}
+              name={`${id}-mode`}
+              value={mode}
+              onValueChange={setMode}
+            >
+              <RadioOption value="on_my_way" label={t("helpDeskOnWay")} />
+              <RadioOption value="meet_at" label={t("helpDeskMeetAt")} />
+            </RadioGroup>
             {mode === "meet_at" ? (
               <div className="space-y-2 pt-2">
                 <Label htmlFor={`${id}-destination`}>{t("helpDeskDestination")}</Label>

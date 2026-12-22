@@ -2,13 +2,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// H72: the design system is the catalogue of every shared component. A shared component
-// is covered when a documentation file renders it (`<Name`) or when it is listed here
-// with the reason it cannot be shown on its own.
+// H72: a shared component is covered when a documentation file renders it (`<Name`) or it is listed
+// here with the reason it cannot be shown alone.
 const SRC = resolve(process.cwd(), "src");
 const DOCS = join(SRC, "app/(public)/design-system");
 
 const INTERNAL: Record<string, string> = {
+  FixedDigits: "fixed-width digit cells used only by the TV clock and countdown",
   AppShell: "authenticated shell: wraps every page, shown whole by the patterns",
   AuthGuard: "redirect gate with no markup of its own",
   MaintenanceGate: "swaps the whole app for the maintenance screen",
@@ -29,11 +29,18 @@ const INTERNAL: Record<string, string> = {
   EditionNotice: "edition-bound shell banner; the Banner page shows ShellBanner",
   PageState: "reads the session for its way back; the empty-state page shows its body",
   AccessDenied: "PageState with the shared title",
+  StateColumn: "layout behind PageState and FullPageError",
   PageInstructions: "reads the signed-in account to remember its open state",
   ObjectViewsNav: "session-bound view switcher; documented as UnderlineNav",
   HomeSectionHeader: "session-bound section header; documented as UnderlineNav",
   ProjectsSectionHeader: "session-bound section header; documented as UnderlineNav",
   HelpDeskSectionHeader: "session-bound section header; documented as UnderlineNav",
+  SortMenu: "narrow-list sort control of DataTable; shown through DataTable",
+  ComboboxShell: "popover frame of the pickers; shown through TimezonePicker and MultiSelect",
+  ComboboxTrigger: "trigger slot of ComboboxShell; shown through TimezonePicker",
+  ComboboxAnchor: "anchor slot of ComboboxShell; shown through MultiSelect",
+  ComboboxItem: "option row of ComboboxShell; shown through TimezonePicker",
+  Dot: "bare tone marker inside StatusDot; shown on the StatusDot page",
   DegreePicker: "loads the degree list for the session's university",
   UniversityPicker: "loads the university list from the API",
   CityPicker: "searches cities through the API",
@@ -51,7 +58,7 @@ const INTERNAL: Record<string, string> = {
   PublicationFormFields: "publication editor bound to the content model",
   FaqItemsDisplay: "sponsor FAQ model",
   TimeGridRows: "rows of TimeGrid",
-  TimeGrid: "scheduling grid fed by the schedule model; only the schedule pattern composes it",
+  TimeGrid: "planner canvas (T7 in docs/ui-standard.md), fed by schedule data",
   TemplateFieldControl:
     "needs an application template field definition; the application forms are its only use",
   QuestionField: "needs a judging question definition; the judging console is its only use",
@@ -65,12 +72,11 @@ const INTERNAL: Record<string, string> = {
   FileLink: "builds API download URLs and needs a stored file",
   GuestSpeakersField: "domain form bound to the speakers API",
   HeaderActions: "portals into the shell header, which the docs page does not have",
-  MultiSelectProperty: "variant of PropertyList saving through the API",
   SettingsLayout: "page-level layout with routing; the settings pattern shows it",
   DayHeading: "heading of TimeGrid",
-  FullPageError: "fills the whole window; the Error pages entry shows its copy and actions",
-  HeroBackdrop: "fixed to the window top; shown by the Record pattern",
-  AmbientBackdrop: "fixed to the window top; shown by the Record pattern",
+  FullPageError: "fills the whole window; rendered by the error routes",
+  HeroBackdrop: "fixed to the window top behind a record hero",
+  AmbientBackdrop: "fixed to the window top behind a record hero",
   OverlayClose: "close button of Dialog and Sheet, shown by them",
 };
 
@@ -117,7 +123,7 @@ describe("design-system coverage", () => {
 
   it("renders every shared component or explains why it cannot be shown", () => {
     const missing = modules.flatMap(({ dir, file, names }) => {
-      // Primitives are compound (Dialog, DialogContent…): one rendered part documents the file.
+      // Primitives are compound, so one rendered part documents the file.
       const open =
         dir === "components/ui"
           ? names.some((name) => rendered(name) || name in INTERNAL)

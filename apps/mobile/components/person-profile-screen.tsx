@@ -11,7 +11,6 @@ import { FavouriteStar } from "@/components/favourite-star";
 import { FloatingBackButton } from "@/components/floating-back-button";
 import { AvailabilityOverview } from "@/components/help-desk/availability-timeline";
 import { HelperCompany, HelperPresence } from "@/components/help-desk/rows";
-import { EmptyState } from "@/components/native-ui";
 import {
   PageRow,
   PageSection,
@@ -25,6 +24,7 @@ import { BareAction, QuietAction } from "@/components/profile-facts";
 import { ProfilePage, useProfilePage } from "@/components/profile-page";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { RolePill, rolePillWidth } from "@/components/role-pill";
+import { ScreenState } from "@/components/screen-state";
 import { SideBleed } from "@/components/side-bleed";
 import {
   RevealView,
@@ -61,16 +61,14 @@ import { useBarTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { accountAvatarDrop } from "@/lib/wallet-reveal";
 import { colors, MIN_TARGET, space, type } from "@/theme";
 import { useParticipantLayout } from "@/theme/layout-participant";
+import { zIndex } from "@/theme/tokens";
 
-/** The back circle and its gap: the docked title starts clear of it. */
 const BACK_ROOM = 16 + 44 + 8;
-/** Touches starting this close to the left edge still swipe the screen away. */
 const EDGE_SWIPE_WIDTH = 32;
 
 /**
- * The zoom transition from a list also closes the screen on a downward drag, the same drag that
- * opens the photo (H55). With a photo, only the edge swipe keeps closing it. The bounds wait for
- * the mount: expo-router drops bounds given before its transition registers, and never retries.
+ * H55: with a photo, only the edge swipe closes, since the downward drag opens the photo. Bounds
+ * wait for the mount: expo-router drops bounds given before the transition registers.
  */
 function PhotoPullDismissal({ hasPhoto }: { hasPhoto: boolean }) {
   const [mounted, setMounted] = useState(false);
@@ -84,7 +82,6 @@ function PhotoPullDismissal({ hasPhoto }: { hasPhoto: boolean }) {
 const notFound = () => new ApiError("Person not found", 404, "not_found");
 const profileUserId = (value: DirectoryEntry | HelperDetail<DirectoryEntry>) =>
   "profile" in value ? value.profile.userId : value.userId;
-/** A list's seed as the header's data: identity only, every section still empty. */
 const seedEntry = (seed: PersonSeed): DirectoryEntry => ({
   userId: seed.userId,
   displayName: seed.displayName,
@@ -105,11 +102,8 @@ type State =
   | { status: "error"; error: Error };
 
 /**
- * A saved person's profile (#934, #935), opened from a diary row. People get
- * into the diary only by a badge scan, so there is no Save here. The API
- * answers 404 for a hidden profile and for a person the reader may not open,
- * so both show the same unavailable state. The diary entry carries the
- * reader's favorite and note.
+ * #934, #935: no Save here, people enter the diary only by a badge scan. The API answers 404 for
+ * both a hidden and a forbidden profile.
  */
 
 export function PersonProfileScreen({
@@ -117,7 +111,6 @@ export function PersonProfileScreen({
   preview,
 }: {
   source?: "diary" | "helpDesk" | "requester";
-  /** The owner's look at their own card, exactly as a scan opens it: nothing here writes. */
   preview?: { person: DirectoryEntry; onClose: () => void };
 } = {}) {
   const avatarSize = isPadIdiom() ? 144 : 112;
@@ -162,9 +155,14 @@ export function PersonProfileScreen({
       setState({ status: "missing" });
       return;
     }
-    const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch(() => null);
     let personId = userId;
     setLoadError(null);
+    const diary = apiFetch<{ items: DiaryEntry[] }>("/api/me/diary").catch((cause) => {
+      if (request === requestId.current) {
+        setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
+      }
+      return null;
+    });
     // H63: the same person reads the same from a contact, an activity or a request, so where the
     // help desk would show this reader their helper profile, it joins in. A refusal means this
     // reader has no helper view of them.
@@ -299,7 +297,6 @@ export function PersonProfileScreen({
   const goBack = () => (preview ? preview.onClose() : safeBack(router, "/"));
   const person = state.status === "ready" ? state.person : null;
   const helper = state.status === "ready" ? state.helper : null;
-  // The header: the loaded profile, else the list's seed while it loads or failed.
   const shown =
     person ??
     (seed && (state.status === "loading" || state.status === "error") ? seedEntry(seed) : null);
@@ -322,7 +319,7 @@ export function PersonProfileScreen({
     hasStatus: Boolean(shown?.headline),
     onExpand: () => void onRefresh(),
   });
-  // H44/H48: the photo's colors, or the same color as the assigned mascot.
+  // H44/H48
   const noPhotoTint = mascotBackgroundRgb(shown?.userId, shown?.displayName);
   const nameColor = useImageHeroForeground(shown?.photoUrl, dark, noPhotoTint);
 
@@ -349,7 +346,7 @@ export function PersonProfileScreen({
         />
       ) : null}
       {state.status === "missing" ? (
-        <EmptyState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
+        <ScreenState icon="person.crop.circle" title={t("directoryPersonNotFound")} />
       ) : !shown ? (
         state.status === "error" ? (
           <RequestFeedback
@@ -473,12 +470,10 @@ export function PersonProfileScreen({
                   items={person?.activities ?? []}
                 />
 
-                {/* A helper's hours are why you opened them: above projects and talks. */}
                 {helper ? (
-                  // #935: on the wash, without a card: the alerts and the live state as lines,
-                  // the timeline drawn straight on the page.
+                  // #935
                   <View style={{ gap: space.sm }}>
-                    {/* Where they are now sits with when they plan to be there (#935). */}
+                    {/* #935 */}
                     <SectionTitle trailing={<HelperPresence helper={helper} />}>
                       {t("helpSchedule")}
                     </SectionTitle>
@@ -630,7 +625,7 @@ export function PersonProfileScreen({
             position: "absolute",
             right: 16 + side.right,
             top: barTop,
-            zIndex: 6,
+            zIndex: zIndex.bandContent,
           }}
         >
           <RolePill icon={iconForRole(roleName)} label={roleName} />

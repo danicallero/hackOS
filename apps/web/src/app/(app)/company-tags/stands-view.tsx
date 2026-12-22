@@ -1,8 +1,6 @@
 "use client";
 
-// Staff Company tags page (#935): decide which companies attendees can collect
-// by scanning, define each company's tags (NFC tags or wristbands by serial
-// number, QR codes) and print them. `sponsors:manage` only.
+// #935
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
@@ -38,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePersistedState } from "@/hooks/use-persisted-state";
@@ -87,7 +86,6 @@ function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
   );
 }
 
-/** A row after one more tag was created, with its counts and newest QR. */
 function withTag(stand: StandSummary, tag: StandTag): StandSummary {
   if (stand.tags.some((item) => item.id === tag.id)) return stand;
   return {
@@ -102,7 +100,7 @@ function withTag(stand: StandSummary, tag: StandTag): StandSummary {
 function TagList({ stand }: { stand: StandSummary }) {
   if (stand.tags.length === 0) return null;
   return (
-    <ul className="flex max-w-xl flex-wrap gap-1.5">
+    <ul className="flex max-w-xl flex-wrap gap-(--space-related)">
       {stand.tags.map((tag) => (
         <li key={tag.id} className="min-w-0 max-w-full">
           <CompanyTagChip tag={tag} />
@@ -225,7 +223,7 @@ function errorText(err: unknown, t: Translate, fallback: Parameters<Translate>[0
   return apiErrorText(err, t, t(fallback));
 }
 
-/** Companies › Stands: which companies attendees can collect, and their tags (#935). */
+/** #935 */
 export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const { t } = useLocale();
   const isMobile = useIsMobile();
@@ -394,7 +392,6 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
   const filtered = useMemo(() => {
     const query = normalizeSearchText(q);
     return stands.filter((stand) => {
-      // Staff also look a wristband up by its serial number or a tag by label.
       const haystack = normalizeSearchText(
         [stand.name, ...stand.tags.flatMap((tag) => [tag.code, tag.label ?? ""])].join(" "),
       );
@@ -421,6 +418,11 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       return true;
     });
   }, [stands, q, scanFilter, visibilityFilter, codeFilter]);
+  // H55: a row action that stops matching the filters keeps its row.
+  const held = useHeldList(filtered, (stand) => stand.enterpriseId, {
+    scope: JSON.stringify([q, scanFilter, visibilityFilter, codeFilter]),
+    source: stands,
+  });
 
   const hasFilters =
     q.trim().length > 0 ||
@@ -485,7 +487,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
       : t("standsGenerateMissingQr");
 
   return (
-    <PageLayout>
+    <PageLayout width="workspace">
       <PageHeader
         title={t("enterprises")}
         nav={nav}
@@ -591,7 +593,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         <DataTable
           tableClassName="min-w-[40rem]"
           columns={columns}
-          data={filtered}
+          data={held.items}
           getRowId={(s) => String(s.enterpriseId)}
           getRowHref={standHref}
           stateKey="stands-list"

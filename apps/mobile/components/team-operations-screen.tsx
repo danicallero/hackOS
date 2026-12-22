@@ -28,6 +28,7 @@ import {
 } from "@/components/native-ui";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScreenState } from "@/components/screen-state";
 import { SymbolView } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
@@ -35,6 +36,7 @@ import { formatDeviceClock } from "@/lib/clock-options";
 import { useLocale } from "@/lib/i18n";
 import { useMeContext } from "@/lib/me-context";
 import { nativeStackScreenOptions } from "@/lib/navigation";
+import { swipeGestureProps } from "@/lib/swipe-gesture";
 import { isPadIdiom } from "@/lib/tabs";
 import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
@@ -79,7 +81,6 @@ interface RoomView {
 }
 
 interface RepoChallenge {
-  /** The team's queue entry for this challenge. */
   entry_id: number;
   id: number;
   title: string;
@@ -112,10 +113,7 @@ const QUEUE_STAGE_RANK: Record<string, number> = {
   completed: 4,
 };
 
-/**
- * Challenges that share one queue are one place in line: every one of them
- * shows the team's furthest-along entry (status, rank, wait, room, calls).
- */
+/** Challenges sharing a queue are one place in line: each shows the furthest-along entry. */
 function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
   const canonical = new Map<number, RepoChallenge>();
   for (const challenge of challenges) {
@@ -149,7 +147,7 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
 
 type TeamLoadState = "loading" | "ready" | "missing" | "error";
 
-/** H21: search existing accounts before adding a team member. */
+/** H21 */
 function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled = true) {
   const [query, setQuery] = useState("");
   const [candidates, setCandidates] = useState<MemberCandidate[]>([]);
@@ -210,7 +208,7 @@ function useMemberCandidateSearch(t: ReturnType<typeof useLocale>["t"], enabled 
   };
 }
 
-/** H29/H31 operator team detail: the participant's own queue card, with the extra context an operator needs. */
+/** H29/H31 */
 export function TeamOperationsScreen() {
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   const listColumn = useOperatorListColumn();
@@ -513,7 +511,7 @@ export function TeamOperationsScreen() {
           justifyContent: "center",
         }}
       >
-        <EmptyState
+        <ScreenState
           icon="person.2"
           title={t("screenNotFoundTitle")}
           description={t("requestUnavailable")}
@@ -1029,6 +1027,7 @@ function SwipeableMemberRow({
   if (!enabled) return <>{children}</>;
   return (
     <Swipeable
+      {...swipeGestureProps()}
       enabled
       rightThreshold={40}
       renderRightActions={(progress) => (
@@ -1339,8 +1338,12 @@ function QueueDetailView({
                     {historyActionLabel(row, t)}
                   </Text>
                   <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                    {[row.actor_name, row.actor_surname].filter(Boolean).join(" ") || "—"} ·{" "}
-                    {formatDeviceClock(row.created_at, undefined)}
+                    {[
+                      [row.actor_name, row.actor_surname].filter(Boolean).join(" "),
+                      formatDeviceClock(row.created_at, undefined),
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                   </Text>
                   {row.reason ? (
                     <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>

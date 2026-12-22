@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-/** Current time in ms, re-read every `intervalMs`; pass `null` to stop ticking. */
+/** `null` stops ticking. */
 export function useNow(intervalMs: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {

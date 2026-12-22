@@ -2,13 +2,11 @@ import { createContext, type ReactNode, useContext } from "react";
 import type { ColorValue } from "react-native";
 import { colors } from "@/theme";
 
-/** What text and cards are painted with, so a form on a dark backdrop reads in either appearance. */
 export interface Ink {
   label: ColorValue;
   secondaryLabel: ColorValue;
   tertiaryLabel: ColorValue;
   separator: ColorValue;
-  /** A grouped card, a swipeable row inside one, and the creator's translucent card. */
   card: ColorValue;
   row: ColorValue;
   glass: ColorValue;
@@ -28,7 +26,6 @@ export const PAGE_INK: Ink = {
   glass: colors.glassCard,
 };
 
-/** White on the category's dark backdrop. */
 export const BACKDROP_INK: Ink = {
   label: colors.onBackdrop,
   secondaryLabel: colors.onBackdropSecondary,

@@ -8,7 +8,6 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* Five radii, one job each; Tailwind's t-shirt radii, shadows and the spacing keys below are the only scale. */
   --radius-*: initial;
   --shadow-*: initial;
 
@@ -22,7 +21,6 @@
   --shadow-floating: var(--hackos-shadow-floating);
   --shadow-overlay: var(--hackos-shadow-overlay);
 
-  /* Control heights as utilities: h-control, min-h-control, size-control-xs ... */
   --spacing-control-xs: var(--control-height-inline);
   --spacing-control: var(--control-height-default);
   --spacing-control-lg: var(--control-height-prominent);
@@ -82,6 +80,7 @@
   --color-surface-inset: var(--surface-inset);
   --color-print: var(--print);
   --color-print-dark: var(--print-dark);
+  --color-print-ink: var(--print-ink);
   --color-scrim: var(--scrim);
   --color-on-scrim: var(--on-scrim);
 
@@ -155,32 +154,31 @@
   }
 }
 
-/* One stacking scale; a component asks for a layer, never a number. */
+/* Components ask for a layer, never a number. */
 @utility z-raised {
-  z-index: 10;
+  z-index: var(--z-raised);
 }
 @utility z-sticky {
-  z-index: 20;
+  z-index: var(--z-sticky);
 }
 @utility z-pinned {
-  z-index: 30;
+  z-index: var(--z-pinned);
 }
 @utility z-nav {
-  z-index: 40;
+  z-index: var(--z-nav);
 }
 @utility z-overlay {
-  z-index: 50;
+  z-index: var(--z-overlay);
 }
 @utility z-docked {
-  z-index: 60;
+  z-index: var(--z-docked);
 }
 
-/* Meta size without meta colour, for text that keeps its own colour. */
 @utility z-composer {
-  z-index: 70;
+  z-index: var(--z-composer);
 }
 @utility z-drag {
-  z-index: 80;
+  z-index: var(--z-drag);
 }
 @utility z-1 {
   z-index: 1;
@@ -202,7 +200,7 @@
     background: var(--primary);
     color: var(--primary-foreground);
   }
-  /* WCAG 2.2 AA target size (2.5.8) for native checkboxes and radios; sized by class where a surface owns its geometry. */
+  /* WCAG 2.2 AA target size (2.5.8). */
   input[type="checkbox"],
   input[type="radio"] {
     min-width: var(--target-min);
@@ -220,9 +218,8 @@
 
 @layer components {
   /*
-   * Touch devices get a 44 px hit area without growing the painted control or
-   * the dense desktop layout: the control keeps its own geometry and a
-   * transparent pseudo-element extends the pointer target (WCAG 2.5.8 / HIG).
+   * A transparent pseudo-element gives a 44 px touch target without growing the control (WCAG 2.5.8
+   * / HIG).
    */
   .touch-target {
     position: relative;
@@ -271,7 +268,6 @@
     line-height: var(--line-height-meta);
   }
 
-  /* Align visible capitals across display titles, icons and sans-serif counts. */
   .heading-row {
     min-height: var(--line-height-section-title);
   }
@@ -291,7 +287,6 @@
     display: block;
   }
 
-  /* A title and the count or state beside it share one baseline; the pair is centred as a block. */
   .heading-pair {
     display: flex;
     min-width: 0;
@@ -300,8 +295,10 @@
     gap: var(--space-related);
   }
 
-  /* The digits' centre (0.3635 of the chip's 12 px, Inter) meets the centre of the title's
-     lowercase band (0.506 / 2 of its size, Arvo): the chip moves by the difference. */
+  /*
+   * Aligns the digits' centre (0.3635 of 12 px Inter) with the title's lowercase band (0.506 / 2 of
+   * its size, Arvo).
+   */
   .heading-pair-count {
     translate: 0 calc(0.3635 * 0.75rem - 0.253 * var(--font-size-page-title));
   }
@@ -310,14 +307,14 @@
     text-box: trim-both cap alphabetic;
   }
 
-  /* The state hangs off the baseline without making the pair taller than its title. */
+  /* Keeps the state from making the pair taller than its title. */
   .heading-pair > div {
     display: flex;
     align-items: baseline;
     margin-block: -0.375rem;
   }
 
-  /* A control has no text baseline of its own to share. */
+  /* A control has no text baseline to share. */
   .heading-pair > div:has(> button) {
     align-self: center;
   }
@@ -327,23 +324,17 @@
     text-box: trim-both cap alphabetic;
   }
 
-  /*
-   * docs/ui-standard.md §1 vertical rhythm: views → 16 → toolbar → 16 → content (one `--page-section-gap`).
-   * `space-y-*` spaces siblings with a zero-specificity margin, so these win
-   * wherever a page stacks its header, toolbar and content.
-   */
+  /* docs/ui-standard.md §1: `space-y-*` has zero specificity, so these rules win. */
   [data-slot="page-header"][data-views]:not(:last-child),
   :has(> [data-slot="page-header"][data-views]:last-child):not(:last-child) {
     margin-block-end: 1rem;
   }
 
-  /* Grouped app routes keep their horizontal geometry when content starts scrolling. */
+  /* Keeps the horizontal geometry when content starts scrolling. */
   html:has([data-slot="sidebar-wrapper"]) {
     scrollbar-gutter: stable;
   }
 
-  /* A restrained, themed scrollbar keeps long editor panels from introducing
-     platform-colored chrome into the workspace. */
   * {
     scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent;
     scrollbar-width: thin;
@@ -366,22 +357,14 @@
   }
 }
 
-/*
- * docs/ui-standard.md §2: every control in a toolbar shares the control radius
- * (search, filter, columns, segmented control); header and form actions keep
- * the brand pill. Unlayered so it beats the button's own radius utility.
- */
+/* docs/ui-standard.md §2. Unlayered so it beats the button's radius utility. */
 :is([data-slot="list-toolbar"], [data-slot="page-toolbar"]) :is(.button, [data-slot="tabs-list"]) {
   border-radius: var(--hackos-radius-control);
 }
 
 html[data-locale-ready="false"] body {
   visibility: hidden;
-  /*
-   * Normal hydration removes this gate before paint. Three seconds leaves
-   * room for a slow bundle while bounding inaccessible content if scripts
-   * are blocked or hydration fails before LocaleProvider mounts.
-   */
+  /* Three seconds allows a slow bundle but bounds hidden content if hydration never happens. */
   animation: locale-visibility-failsafe 0s 3s forwards;
 }
 
@@ -397,12 +380,7 @@ html[data-locale-ready="false"] body {
   }
 }
 
-/*
- * Sileo deliberately inverts its surface: a light app gets a dark toast and
- * a dark app gets a light toast. Keep each state color legible on that actual
- * surface instead of reusing the page tokens, which are tuned for the page
- * canvas and can look washed out on the inverse toast.
- */
+/* Sileo inverts its surface against the theme, so page tokens would look washed out. */
 [data-sileo-viewport][data-position][data-theme="dark"] {
   --sileo-state-success: oklch(0.48 0.14 155);
   --sileo-state-loading: oklch(0.43 0.01 286);
@@ -429,7 +407,7 @@ html[data-locale-ready="false"] body {
   text-transform: none;
 }
 
-/* The action fills the toast's width and shares its corner radius (sileo.tsx roundness). */
+/* Shares the toast's corner radius (sileo.tsx roundness). */
 [data-sileo-viewport][data-position] [data-sileo-button] {
   display: flex;
   align-items: center;
@@ -456,8 +434,7 @@ html[data-locale-ready="false"] body {
   text-wrap: pretty;
 }
 
-/* Sileo's package defaults use 50% white/black for descriptions. That is too
- * faint on the inverse surface, especially for multi-line validation errors. */
+/* Sileo's 50% default is too faint on the inverse surface. */
 [data-sileo-viewport][data-position][data-theme="dark"] [data-sileo-description] {
   color: oklch(0.34 0 0);
 }
@@ -466,9 +443,6 @@ html[data-locale-ready="false"] body {
   color: oklch(0.86 0 0);
 }
 
-/* Keep Sileo's header at the same optical size and baseline while its body
- * expands. The close control is part of this header, so it must not shrink or
- * jump when the toast is hovered. */
 [data-hackos-toast-boundary] [data-sileo-header] {
   /* Sileo owns the inline transform; this is the intentional override that
    * keeps the header and its close control at a stable scale and baseline. */
@@ -489,7 +463,7 @@ html[data-locale-ready="false"] body {
 [data-sileo-viewport][data-position] {
   --sileo-width: min(350px, calc(100vw - 2rem));
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  z-index: 100;
+  z-index: var(--z-toast);
 }
 
 [data-hackos-toast-close][data-theme="dark"] {
@@ -507,10 +481,8 @@ html[data-locale-ready="false"] body {
 [data-hackos-toast-close] {
   position: absolute;
   inset-block-start: 4px;
-  /* Match Sileo's 0.5rem header padding on the opposite side. The 32px
-   * hit area stays comfortably inside the pill instead of touching its edge. */
   inset-inline-end: 0.5rem;
-  z-index: 30;
+  z-index: var(--z-pinned);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -545,11 +517,7 @@ html[data-locale-ready="false"] body {
   background: var(--hackos-toast-close-background-active);
 }
 
-/*
- * docs/ui-standard.md §5: one timing for every overlay. Side panels and dialogs
- * decelerate in over 250 ms and accelerate out in 150 ms; menus, popovers and
- * tooltips are quicker. tw-animate-css reads `--tw-duration` and `--tw-ease`.
- */
+/* docs/ui-standard.md §5 */
 :is([data-slot="sheet-content"], [data-slot="dialog-content"])[data-state="open"] {
   --tw-duration: var(--motion-slow);
   --tw-ease: var(--ease-out);
@@ -584,10 +552,8 @@ html[data-locale-ready="false"] body {
 }
 
 /*
- * docs/ui-standard.md §5: content arriving after a load (cards, sections, empty
- * states) rises into place once, on mount. `backwards` leaves no transform
- * behind, so a fixed descendant keeps the viewport as its containing block.
- * Sorting and filtering reuse mounted elements, so they never replay it.
+ * docs/ui-standard.md §5. `backwards` leaves no transform, so a fixed descendant keeps the viewport
+ * as its containing block.
  */
 [data-enter] {
   animation: content-enter var(--motion-base) var(--ease-out) backwards;
@@ -613,7 +579,7 @@ html[data-locale-ready="false"] body {
   }
 }
 
-/* The judging demo's tour glides to the next control along with its ring (H39). */
+/* H39 */
 @media (prefers-reduced-motion: no-preference) {
   [data-radix-popper-content-wrapper]:has(> [data-judging-tour][data-gliding]) {
     transition: transform var(--motion-slow) var(--ease-out);
@@ -659,11 +625,8 @@ html[data-locale-ready="false"] body {
 }
 
 /*
- * iOS Safari sizes date/time inputs from the intrinsic width of their value
- * text and refuses to shrink below it, so a picker inside a dialog or grid
- * column widens its container and leaves the whole modal horizontally
- * scrollable (H59). Let the control shrink and left-align the value instead
- * of centring it in the leftover space.
+ * iOS Safari will not shrink date/time inputs below their value's width, which makes modals scroll
+ * sideways (H59).
  */
 input[type="date"],
 input[type="datetime-local"],
@@ -679,11 +642,7 @@ input[type="time"]::-webkit-date-and-time-value {
   color: var(--field-foreground);
 }
 
-/*
- * Native picker icons default to the far right edge, detached from the value
- * text. Lead the field with them instead, muted, so each input reads as one
- * unit; the Clear button keeps the trailing edge to itself.
- */
+/* Native picker icons default to the far edge, away from the value. */
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="time"]::-webkit-calendar-picker-indicator {
   order: -1;
@@ -701,11 +660,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 }
 
 /*
- * Reduced motion: overlay enter/exit animations (tw-animate-css `animate-in` /
- * `animate-out`, used by dialog, sheet, menus, popover, select and tooltip) and
- * decorative loops are dropped globally. Unlayered on purpose so it beats the
- * utility layer. Radix Presence unmounts immediately when no animation runs.
- * Spinners stay visible, just static, because the icon still signals loading.
+ * Unlayered so it beats utilities. Spinners stay visible because the icon still signals loading.
  */
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-in"],
@@ -715,19 +670,13 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
     animation: none;
   }
 
-  /* Tab panel crossfade (docs/DESIGN.md §2). */
   [data-slot="tabs-content"] {
     animation: none;
   }
 }
 
-/*
- * Route transitions (view transitions, (app)/template.tsx): the content region
- * crossfades with a 4px settle on arrival; the document root is not animated,
- * so the shell and sidebar stay still. Only opacity/transform animate. Under
- * reduced motion the swap is instant (the browser default).
- */
-/* The transition overlay spans the viewport, including the live sidebar (H55). */
+/* The document root is not animated, so the shell and sidebar stay still. */
+/* The overlay spans the viewport, including the live sidebar (H55). */
 ::view-transition {
   pointer-events: none;
 }
@@ -759,7 +708,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* Placeholder blocks breathe only where motion is welcome; otherwise they stay static. */
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-shimmer {
     animation: skeleton-breathe 1.6s var(--ease-out) infinite;
@@ -772,10 +720,7 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/*
- * Route skeletons stay invisible for the first 300 ms: a fast navigation lands
- * its content before anything flashes; only a slow one shows the placeholder.
- */
+/* Hidden for 300 ms so a fast navigation never flashes a skeleton. */
 .loading-delayed {
   opacity: 0;
   animation: loading-delayed-in var(--motion-fast) var(--ease-out) 300ms forwards;
@@ -795,23 +740,15 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/*
- * Reduced transparency: blurred or translucent washes become opaque surfaces.
- * Unlayered so it beats the utility layer; the scrim behind modals is a dim,
- * not a surface, and stays.
- */
+/* Unlayered so it beats utilities. The modal scrim is a dim, not a surface, and stays. */
 @media (prefers-reduced-transparency: reduce) {
   [class*="backdrop-blur"] {
     backdrop-filter: none;
     background-color: var(--background);
   }
-
-  [data-slot="sheet-content"] {
-    background-color: var(--popover);
-  }
 }
 
-/* H49/H55: anchors clear public sticky chrome and expose programmatic heading focus. */
+/* H49/H55 */
 #main-content,
 .landing-section-heading {
   scroll-margin-top: calc(var(--public-header-height, 0px) + 1rem);
@@ -822,7 +759,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   outline-offset: 4px;
 }
 
-/* Onboarding completion burst; the component renders nothing under reduced motion. */
 @keyframes onboarding-confetti-fall {
   from {
     translate: 0 -10vh;
@@ -841,5 +777,114 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 @media (prefers-reduced-motion: reduce) {
   .onboarding-confetti-piece {
     animation: none;
+  }
+}
+
+/* The list is rendered twice, so sliding by half its width loops seamlessly. */
+@keyframes tv-ticker {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes tv-progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@keyframes tv-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
+@keyframes tv-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes tv-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tv-view-out {
+  to {
+    opacity: 0;
+    transform: translateX(-8%) scale(0.98);
+    filter: blur(6px);
+  }
+}
+@keyframes tv-view-slide {
+  from {
+    opacity: 0;
+    transform: translateX(8%) scale(1.02);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+.tv-stagger [data-stagger] {
+  animation: tv-row-in var(--tv-motion-enter) var(--tv-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 250ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-stagger [data-stagger] {
+    animation: none;
+  }
+}
+
+@keyframes tv-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(2%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tv-wash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes tv-hop {
+  0% {
+    transform: translateY(0);
+  }
+  45% {
+    transform: translateY(-0.4em);
+  }
+  100% {
+    transform: translateY(0);
   }
 }

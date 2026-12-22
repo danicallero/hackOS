@@ -1,9 +1,6 @@
 "use client";
 
-// The judging desk's chrome (H29, H35, H39, H40): the room as a quiet select on
-// the title row, the room state with its one action, the rarer actions in one
-// menu, and the live figures pinned under the title. The figures stay visible
-// in View project, so the numbers never leave the screen.
+// H29, H35, H39, H40
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
@@ -22,6 +19,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -45,7 +43,6 @@ import { useJudgingSource } from "./judging-source";
 const roomLabel = (room: Room) =>
   room.queue_name ? `${room.name}, ${room.queue_name}` : room.name;
 
-/** The room on screen, as a quiet select beside the title. */
 export function JudgingRoomSelect({
   rooms,
   activeRoomId,
@@ -87,10 +84,7 @@ export function JudgingRoomSelect({
   );
 }
 
-/**
- * Demo mode and the room's pause/resume action stay visible; exports and view
- * preferences are secondary (H35, H40).
- */
+/** H35, H40 */
 export function JudgingHeaderActions({
   hasRoom,
   isPaused,
@@ -113,7 +107,6 @@ export function JudgingHeaderActions({
   canJudge: boolean;
   canExport: boolean;
   challengeId: number | null | undefined;
-  /** The form of the room on screen, for practising with it in the demo. */
   judgingForm: JudgingDemoForm | null;
   focusMode: boolean;
   onFocusModeChange: (next: boolean) => void;
@@ -160,7 +153,7 @@ export function JudgingHeaderActions({
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <IconButton
-            // The tour points View project here: it lives in this menu.
+            // The tour points at View project in this menu.
             {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
             variant="outline"
             label={t("moreActions")}
@@ -168,22 +161,28 @@ export function JudgingHeaderActions({
             <DotsThreeIcon aria-hidden="true" weight="bold" />
           </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuContent align="end" className="w-60">
           {canExport && challengeId && (
             <>
+              <DropdownMenuLabel className="text-muted-foreground">
+                {t("judgingMenuExport")}
+              </DropdownMenuLabel>
               <DropdownMenuItem asChild>
                 <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
-                  {t("evaluationsExport")}
+                  {t("judgingExportEvaluations")}
                 </a>
               </DropdownMenuItem>
             </>
           )}
           {canJudge && (
             <>
-              <DropdownMenuSeparator />
+              {canExport && challengeId && <DropdownMenuSeparator />}
+              <DropdownMenuLabel className="text-muted-foreground">
+                {t("judgingMenuView")}
+              </DropdownMenuLabel>
               <DropdownMenuCheckboxItem
                 checked={focusMode}
                 onCheckedChange={(checked) => onFocusModeChange(checked === true)}
@@ -196,7 +195,7 @@ export function JudgingHeaderActions({
                   checked={windowOnLinks}
                   onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
                 >
-                  {t("reviewWindowOnLinks")}
+                  {t("judgingLinksInWindow")}
                 </DropdownMenuCheckboxItem>
               )}
             </>
@@ -228,10 +227,7 @@ export function JudgingHeaderActions({
   );
 }
 
-/**
- * H39/H40 live figures: only the ones with data, the pace as a quiet editable
- * value, one warning when the time per team does not fit, and the feed state.
- */
+/** H39, H40 */
 export function JudgingLiveBar({
   trailing,
   connected,
@@ -241,7 +237,6 @@ export function JudgingLiveBar({
   challengeId,
   onTimingSaved,
 }: {
-  /** Replaces the feed state at the line's end, such as the demo's controls. */
   trailing?: React.ReactNode;
   connected: boolean;
   hasConnected?: boolean;
@@ -252,7 +247,7 @@ export function JudgingLiveBar({
 }) {
   const { t } = useLocale();
   const { api } = useJudgingSource();
-  // H29: refresh only the legacy ETA fallback; authoritative projections come from pace.
+  // H29: only the ETA fallback; authoritative projections come from pace.
   const now = useNow(30_000);
   const total = progress
     ? progress.waiting +
@@ -278,12 +273,11 @@ export function JudgingLiveBar({
       ? Math.max(0, Math.round(pace.requiredMinutes - pace.remainingMinutes))
       : 0;
   return (
-    // The room's progress as one bar with its figures; no band of its own (T6).
     <LiveBar
       {...judgingAnchor(JUDGING_ANCHORS.stats)}
       className="static min-h-0 flex-col items-stretch gap-y-2 border-0 bg-transparent py-0"
     >
-      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+      <div className="flex min-h-7 min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
         {progress && total > 0 && (
           <span className="font-semibold tabular-nums">
             {t("judgingEvaluatedOf", { done: progress.evaluated, total })}
@@ -324,7 +318,7 @@ export function JudgingLiveBar({
           </span>
         )}
         {shortfall > 0 && (
-          <span className="text-warning inline-flex items-center gap-1.5 font-medium">
+          <span className="text-warning inline-flex items-center gap-(--space-related) font-medium">
             <WarningIcon aria-hidden="true" className="size-4" />
             {t("judgingTimeShortfall", { count: shortfall })}
           </span>
@@ -333,7 +327,7 @@ export function JudgingLiveBar({
           {trailing ?? <ConnectionIndicator connected={connected} hasConnected={hasConnected} />}
         </span>
       </div>
-      {/* The track is always mounted so figures arriving later do not grow the bar (H72). */}
+      {/* Always mounted so late figures do not grow the bar (H72). */}
       <span aria-hidden="true" className="bg-border block h-1 w-full overflow-hidden rounded-full">
         {progress && total > 0 && (
           <span
@@ -358,7 +352,10 @@ function Figure({
   children: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex items-baseline gap-1.5 whitespace-nowrap" title={title}>
+    <span
+      className="inline-flex items-baseline gap-(--space-related) whitespace-nowrap"
+      title={title}
+    >
       <span className="text-muted-foreground">{label}</span>
       <span className={cn("font-semibold tabular-nums", className)}>{children}</span>
     </span>

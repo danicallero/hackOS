@@ -4,7 +4,6 @@ import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-k
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import {
@@ -29,7 +28,6 @@ import {
 } from "@/lib/timeline-geometry";
 import { toast } from "@/lib/toast";
 import type { PublicEvent } from "@/lib/types";
-import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { cn } from "@/lib/utils";
 import { dayInstant } from "../help-desk/schedule";
 import { CalendarItem } from "./calendar-item";
@@ -47,10 +45,9 @@ import {
   visualPiece,
 } from "./calendar-model";
 import { scheduleDayLabel } from "./schedule-model";
+import { offerRetimeUndo } from "./schedule-retime";
 
-/** Pointer travel below this, on both axes, is a click. */
 const CLICK_SLOP_PX = 4;
-/** Where an empty calendar opens. */
 const MORNING = 8;
 
 function useNow() {
@@ -118,9 +115,7 @@ export function ScheduleCalendar({
   const zone = useEventTimeZone();
   const [extraDay, setExtraDay] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [confirm, setConfirm] = useState<{ item: PublicScheduleItem; range: Range } | null>(null);
   const [refocus, setRefocus] = useState<{ id: number } | null>(null);
-  const { open: confirmOpen, value: confirmed, key: confirmKey } = useOverlayPresence(confirm);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
   const saving = useRef(false);
@@ -130,7 +125,7 @@ export function ScheduleCalendar({
   const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
   const rows = calendarLanes(items, rowDays, zone);
   const starts = rows.flat().map((piece) => piece.start);
-  // T7: hours with nothing on any day fold away; the hour either side stays to create or drag into.
+  // T7: empty hours fold away, keeping one either side to create or drag into.
   const axis = timeAxis(
     timeWindows(rows.flat(), { fallback: { from: MORNING * 60, to: 20 * 60 } }),
     HOUR_PX,
@@ -163,7 +158,7 @@ export function ScheduleCalendar({
     return () => window.removeEventListener("keydown", cancel, true);
   }, [dragging]);
 
-  // A retimed item can be remounted on another row, which drops focus to the body.
+  // A retimed item can remount on another row, dropping focus to the body.
   useEffect(() => {
     if (!refocus || document.activeElement !== document.body) return;
     root.current?.querySelector<HTMLElement>(`[data-item-id="${refocus.id}"]`)?.focus();
@@ -203,6 +198,7 @@ export function ScheduleCalendar({
     try {
       onUpdate?.(await logisticsApi.updateSchedule(item.id, range));
       setRefocus({ id: item.id });
+      if (item.visibility === "shown") offerRetimeUndo(t, item, (restored) => onUpdate?.(restored));
     } catch (err) {
       toast.error(apiErrorText(err, t, t("couldNotMoveScheduleItem")), t("toastMoveActivity"));
     } finally {
@@ -220,8 +216,7 @@ export function ScheduleCalendar({
       Date.parse(range.endsAt) === Date.parse(item.endsAt)
     )
       return;
-    if (item.visibility === "shown") setConfirm({ item, range });
-    else void save(item, range);
+    void save(item, range);
   }
   function finish(event: React.PointerEvent) {
     if (!drag) return;
@@ -263,10 +258,10 @@ export function ScheduleCalendar({
   const kinds = [...new Set(items.map((i) => toActivityKind(i.type) ?? DEFAULT_ACTIVITY_KIND))];
   return (
     <div ref={root} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-(--page-section-gap) gap-y-2">
         <ul className="type-label flex flex-wrap items-center gap-x-4 gap-y-1">
           {kinds.map((kind) => (
-            <li key={kind} className="inline-flex items-center gap-1.5">
+            <li key={kind} className="inline-flex items-center gap-(--space-related)">
               <span
                 aria-hidden="true"
                 className={cn("size-3 rounded-control border-l-4", SCHEDULE_CATEGORY_STYLES[kind])}
@@ -276,7 +271,10 @@ export function ScheduleCalendar({
           ))}
         </ul>
         {canEdit && (
-          <label htmlFor={extraDayId} className="flex items-center gap-2 text-sm">
+          <label
+            htmlFor={extraDayId}
+            className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap"
+          >
             {t("scheduleCalendarAddDay")}
             <DateTimeInput
               id={extraDayId}
@@ -372,27 +370,6 @@ export function ScheduleCalendar({
             }}
           />
         </fieldset>
-      )}
-      {confirmed && (
-        <AlertModal
-          key={confirmKey}
-          open={confirmOpen}
-          title={t("scheduleCalendarConfirmTitle")}
-          description={t("scheduleCalendarConfirmDescription")}
-          cancelLabel={t("cancel")}
-          confirmLabel={t("scheduleCalendarConfirm")}
-          onOpenChange={(open) => {
-            if (open) return;
-            setConfirm(null);
-            setRefocus({ id: confirmed.item.id });
-          }}
-          onConfirm={() => {
-            const { item, range } = confirmed;
-            setConfirm(null);
-            setRefocus({ id: item.id });
-            void save(item, range);
-          }}
-        />
       )}
     </div>
   );

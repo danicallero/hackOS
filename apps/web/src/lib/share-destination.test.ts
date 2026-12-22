@@ -4,7 +4,6 @@ import es from "@hackos/shared/locales/es/web.json";
 import { describe, expect, it } from "vitest";
 import { decodeDestination, destinationOf, encodeDestination } from "./share-destination";
 
-/** Every route of the app, as a URL with sample dynamic segments. */
 const routes = readdirSync(fileURLToPath(new URL("../app", import.meta.url)), {
   recursive: true,
   encoding: "utf8",
@@ -17,7 +16,6 @@ const routes = readdirSync(fileURLToPath(new URL("../app", import.meta.url)), {
       .replace(/\[[^\]]+\]/g, "7"),
   );
 
-/** Screens whose link previews as the event itself. */
 const EVENT_SCREENS = ["", "/event", "/onboarding", "/tv", "/design-system"];
 
 describe("share destinations (H11)", () => {

@@ -66,32 +66,23 @@ import type { Language, Me } from "@/lib/types";
 
 type ListedStep = OnboardingState["steps"][number];
 
-/** Whether deciding `action` on this step says something the server does not already hold. */
 function changesAnswer(step: ListedStep | undefined, action: OnboardingAction): boolean {
   if (!step || step.status === "pending" || step.status === "deferred") return true;
   if (step.step === "networking" && action === "decline") return true;
   return action === "complete" && (step.status !== "completed" || step.decided === false);
 }
 
-/**
- * The resumable onboarding journey. The server resolves every step's status and
- * allowed decisions; this renders one step at a time, persists each answer
- * (complete, skip, defer, decline) and lands on the next open step. Nothing
- * here gates event access: the shell stays reachable and the journey can be left
- * at any point and picked up again from /onboarding.
- */
+/** Nothing here gates event access: the journey can be left and resumed from /onboarding. */
 export function OnboardingFlow() {
   const { t, language } = useLocale();
   const router = useRouter();
   const params = useSearchParams();
   useGithubReturn();
   const { me, refresh } = useSessionContext();
-  // Where Later and Finish return: the page the person came for, else the app home.
   const leaveTo = safeReturnPath(params.get("next"), APP_HOME_PATH);
   const state = useServerResource(["me", "onboarding"], (signal) => readOnboarding(signal));
   const [busy, setBusy] = useState(false);
   const [local, setLocal] = useState<OnboardingStep | null>(null);
-  // The shown step's unsaved edits, and where the person was heading when they left it.
   const leave = useRef<LeaveHandle | null>(null);
   const heading = useRef<{ step: OnboardingStep; at: number } | null>(null);
   const [overview, setOverview] = useState<"entry" | "reopened" | null>(() =>
@@ -264,8 +255,7 @@ export function OnboardingFlow() {
     pending: busy,
     decide: (action, leaveFor) => void decide(step.step, action, leaveFor),
   };
-  // Someone who is not competing hears where requests arrive and that helping is not judging.
-  // The end's closing line stands where every step explains itself, beside the content.
+  // Non-competitors hear where requests arrive and that helping is not judging.
   const lead =
     step.step === "mentor_profile" && !attendsAsParticipant(me)
       ? "onboardingLeadMentorGuest"
@@ -339,7 +329,6 @@ function StepBody({
   }
 }
 
-/** Who the person joins as, and for a sponsor representative with which company. */
 function joiningLine(
   me: Me | null,
   companies: readonly { name: string }[],
@@ -368,11 +357,10 @@ function welcomeText(state: OnboardingState, language: Language): string {
   return message ? pickText({ es: "", gl: "", en: "", ...message }, language) : "";
 }
 
-/** Each step wears a schedule category and its symbol, matching the mobile journey. */
 /**
- * How each step can be left without finishing it (H59). A step whose answer the event
- * needs is only put off; sharing is the one truly optional step. Choice steps decline
- * in their cards, and notifications' defaults already finish it, so neither is skipped.
+ * H59. A step whose answer the event needs is only put off; sharing is the one truly optional step.
+ * Choice steps decline in their cards and notifications' defaults already finish it, so neither is
+ * skipped.
  */
 const STEP_EXITS: Record<OnboardingStep, readonly ("skip" | "defer")[]> = {
   welcome: [],
@@ -429,7 +417,7 @@ function Overview({
   const { me } = useSessionContext();
   return (
     <JourneyCard>
-      <ul className="space-y-5">
+      <ul className="space-y-(--page-section-gap)">
         {steps.map((item) => {
           const { icon: StepIcon } = STEP_LOOK[item.step];
           const description = STEP_DESCRIPTIONS[item.step];

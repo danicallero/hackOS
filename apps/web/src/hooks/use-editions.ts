@@ -8,10 +8,9 @@ import { useMe } from "@/lib/session";
 import { getViewedEdition, subscribeViewedEdition } from "@/lib/viewed-edition";
 import { useLiveQuery } from "./use-live-query";
 
-/** Editions the signed-in user can view, newest first, and the current one's key. */
 export function useEditions(): { editions: EditionSummary[]; current: string | null } {
   const me = useMe();
-  // An edition closed, reopened or activated changes what the list offers.
+  // Closing, reopening or activating an edition changes what the list offers.
   const { data } = useLiveQuery<MyEditionsResponse>(
     (signal) => api.get<MyEditionsResponse>("/api/me/editions", { signal }),
     domainScope(SSE_TOPICS.IDENTITY),
@@ -21,12 +20,11 @@ export function useEditions(): { editions: EditionSummary[]; current: string | n
   return { editions: data?.editions ?? [], current: data?.current ?? null };
 }
 
-/** The key of the edition being viewed (`null` until one is picked: the current edition). */
+/** `null` means the current edition. */
 export function useViewedEditionKey(): string | null {
   return useSyncExternalStore(subscribeViewedEdition, getViewedEdition, () => null);
 }
 
-/** The edition the session facts are scoped to, or null while unknown. */
 export function useViewedEdition(): Pick<EditionSummary, "eventKey" | "name" | "status"> | null {
   const me = useMe();
   const { editions, current } = useEditions();

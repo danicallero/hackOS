@@ -28,6 +28,7 @@ jest.mock("@/theme/colors", () => ({
     {},
     { get: (_target, key) => (key === "transparent" ? "transparent" : "#808080") },
   ),
+  fixedTitle: { light: "#000000", dark: "#ffffff" },
 }));
 // The iOS build mounts each pane as a native stack; jest renders its contract: the host's props.
 jest.mock("@/components/pane-native-stack", () => ({
@@ -124,7 +125,6 @@ describe("activities list pane as a native stack (H22, H55)", () => {
     // Only real native items (no custom view), so each draws and presses as a system bar button.
     expect(right.map((item) => item.type)).toEqual(["menu"]);
     expect(right[0]).not.toHaveProperty("hidesSharedBackground");
-    // The native menu selects a kind and the list filters.
     expect(await screen.findByText("Cena Sábado")).toBeTruthy();
     const talk = right[0]?.menu?.items.find((item) => item.state === "off");
     await act(async () => talk?.onPress());

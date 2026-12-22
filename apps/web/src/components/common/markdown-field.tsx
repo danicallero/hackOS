@@ -31,7 +31,7 @@ const TOOLS = [
   ["markdownLink", LinkSimpleIcon, insertLink],
 ] as const;
 
-/** A description authored in Markdown, with the same editing rules as the app (H48, H69). */
+/** H48, H69: same editing rules as the app. */
 export function MarkdownField({
   id,
   label,
@@ -46,9 +46,8 @@ export function MarkdownField({
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
-  /** Controls beside the label, such as the writing language. */
   action?: React.ReactNode;
-  /** The writing area is the whole view: no box, and the view's title is the visible label. */
+  /** The view's title is then the visible label. */
   bare?: boolean;
 }) {
   const { t } = useLocale();
@@ -56,7 +55,7 @@ export function MarkdownField({
   const textarea = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<Selection | null>(null);
 
-  // A rewritten value moves the cursor to the end, so the edit's selection is restored after it.
+  // A rewritten value moves the cursor to the end, so the selection is restored after it.
   useLayoutEffect(() => {
     if (!pending.current) return;
     textarea.current?.focus();

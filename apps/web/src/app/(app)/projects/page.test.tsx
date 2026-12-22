@@ -5,7 +5,7 @@ import { api } from "@/lib/api";
 import { resetServerStateForTests } from "@/lib/server-state";
 import ProjectsPage from "./page";
 
-// H46, H55: the projects table carries each project's evaluation for reviewers.
+// H46, H55
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api")>()),
@@ -107,7 +107,7 @@ beforeEach(() => {
         }
       : path === "/api/projects/estimates"
         ? [{ challengeId: 7, title: "Challenge" }]
-        : { teams: [] },
+        : { teams: [{ repoId: 1, commits: 12, pullRequests: 3 }] },
   );
   container = document.createElement("div");
   document.body.appendChild(container);

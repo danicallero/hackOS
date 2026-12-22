@@ -6,9 +6,8 @@ import { defineConfig, devices } from "@playwright/test";
 const configDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(configDirectory, "../..");
 
-// CI keeps the fixed port. Locally every checkout derives its own port from its
-// path, so `reuseExistingServer` can only attach to a server started from this
-// worktree and never to another worktree's Next dev server (#1487).
+// A local port per checkout stops `reuseExistingServer` from attaching to another worktree's
+// server (#1487).
 function defaultPort(): number {
   if (process.env.CI) return 3101;
   const hash = createHash("sha256").update(repositoryRoot).digest().readUInt16BE(0);
@@ -18,7 +17,6 @@ function defaultPort(): number {
 const port = Number(process.env.E2E_WEB_PORT ?? defaultPort());
 const baseURL = process.env.E2E_WEB_URL ?? `http://localhost:${port}`;
 
-// These checks stub the API and exercise application state or translated copy.
 // The degree conflict spec sets both narrow and wide viewports itself.
 const chromiumOnly = [
   "**/application-decisions.spec.ts",

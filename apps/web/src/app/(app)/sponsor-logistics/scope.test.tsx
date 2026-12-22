@@ -9,7 +9,9 @@ const session = vi.hoisted(() => ({
   companies: [{ id: 7, name: "Acme" }],
 }));
 const navigation = vi.hoisted(() => ({ search: "", replace: vi.fn() }));
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
   redirect: (url: string) => {
     throw new Error(url);
   },
@@ -87,7 +89,6 @@ async function open(search: string) {
   return result;
 }
 
-/** Staff views stay in the portal when the corresponding capability is present. */
 async function redirectOf(search: string) {
   navigation.search = search;
   const container = document.createElement("div");

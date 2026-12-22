@@ -21,10 +21,7 @@ import { PendingSections } from "./company-pending";
 
 type RecordsQuery = { data: unknown[] | null; error: unknown; refetch: () => unknown };
 
-/**
- * Each thing the company prepares for the event with where to do it, its
- * people, and the FAQ for its reps or the tags for staff (H58, H73).
- */
+/** H58, H73 */
 export function EnterpriseOverview({
   enterprise,
   canManage,
@@ -64,8 +61,8 @@ export function EnterpriseOverview({
 
   // Source order is the narrow layout; `lg` moves the members to a side column.
   return (
-    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-x-12">
-      <div className="min-w-0 space-y-10">
+    <div className="grid items-start gap-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-(--page-section-gap)">
         {items ? (
           <PendingSections items={items} />
         ) : (
@@ -140,7 +137,7 @@ export function EnterpriseOverview({
         )}
       </div>
 
-      <div className="min-w-0 space-y-10">
+      <div className="min-w-0 space-y-(--page-section-gap)">
         {members}
         {tags}
       </div>

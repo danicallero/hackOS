@@ -8,7 +8,7 @@ import { deadlineText, nextPending } from "@/lib/company-pending";
 import { useLocale } from "@/lib/i18n";
 import { NextStepsSection } from "./next-steps-section";
 
-/** H73: a representative of one company finds the next thing it needs on Home, and opens it. */
+/** H73 */
 export function ForYouSection({ next }: { next: ReturnType<typeof useNextSteps> }) {
   const companyId = useOwnCompanyId();
   return companyId === null ? (

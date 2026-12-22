@@ -9,7 +9,7 @@ import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
-/** H68/H71: the schedule page's instructions, for whoever the sponsor portal admits. */
+/** H68, H71 */
 export function useScheduleInstructions(enabled: boolean) {
   const { t } = useLocale();
   const { data, error, refetch } = useLiveQuery(
@@ -27,7 +27,7 @@ export function useScheduleInstructions(enabled: boolean) {
       onRetry={transient ? () => refetch() : undefined}
     />
   ) : null;
-  // `settled` lets a page hold its content until the notice can sit above it without pushing it down (H72).
+  // `settled` lets a page hold its content so the notice does not push it down (H72).
   const settled = !enabled || data !== null || error !== null;
   return { settings: data, notice, settled, refetch: () => refetch() };
 }

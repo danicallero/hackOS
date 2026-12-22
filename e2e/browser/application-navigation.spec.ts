@@ -99,8 +99,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     if (path === "/api/users") return route.fulfill({ json: { users: [], total: 0 } });
     return route.fulfill({ json: {} });
   });
-  // Narrow lists have no column headers: the same sort is a field picker plus a
-  // direction toggle (data-table.tsx), so the spec drives whichever the layout shows.
+  // Narrow lists have no column headers, so sorting goes through a field picker.
   const firstRow = isMobile
     ? page.getByRole("list").filter({ hasText: "Grace" }).locator("li").first()
     : page.locator('table:not([aria-label="Pending decisions by wave"]) tbody tr').first();
@@ -150,7 +149,7 @@ test("sorted review tables can navigate and use the shared statistics query", as
     { outcome: "Rejected", unsent: 3, counts: ["Wave 2 3"], excluded: ["Wave 1"] },
   ]) {
     const info = page.getByRole("button", {
-      name: `${outcome} · Pending decisions by wave`,
+      name: `${outcome}, Pending decisions by wave`,
       exact: true,
     });
     const subtotal = info.locator("..");
@@ -184,7 +183,6 @@ test("sorted review tables can navigate and use the shared statistics query", as
   await sortByApplicant(false);
   await expect(firstRow).toContainText("Ada");
   await page.screenshot({ path: testInfo.outputPath("review-after-sorting.png"), fullPage: true });
-  // On narrow viewports the navigation is an off-canvas sheet behind the toggle.
   if (isMobile) await page.getByRole("button", { name: "Toggle sidebar", exact: true }).click();
   await page.getByRole("link", { name: "Directory", exact: true }).click();
   await expect(page).toHaveURL(/\/users$/);
@@ -265,8 +263,7 @@ for (const isSponsorRep of [false, true]) {
       "Dietary notes",
       "Staff notes",
     ]);
-    // H13/#933: dev Strict Mode can replay the fetch effect. Eligibility is
-    // proved by rendered data for sponsors and no request for non-sponsors.
+    // H13/#933: dev Strict Mode can replay the fetch effect, so request counts are not asserted for sponsors.
     if (isSponsorRep) {
       await expect(page.getByText("Sponsor lunch", { exact: false })).toBeVisible();
     } else {
@@ -351,7 +348,7 @@ test("staff profile shows event access without a confirmed-spot row", async ({ p
   await expect(details.getByText("Yes", { exact: true }).first()).toBeVisible();
 });
 
-// H8, #935: a slow profile read must not hold up switching between a person's views.
+// H8, #935
 test("staff views stay responsive when the public profile stalls", async ({ page }, info) => {
   await page.clock.install();
   const viewRouteRequests: string[] = [];

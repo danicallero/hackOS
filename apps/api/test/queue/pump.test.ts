@@ -14,12 +14,7 @@ import {
   mergeChallengesIntoOneGroup,
 } from "./fixtures.js";
 
-/**
- * Pump (plan/07 §5.1): tops up `called` per active non-paused room from the
- * shared challenge queue, honoring priority/position, the H30 guard and
- * paused/inactive rooms; emits pre-call warnings (H38) exactly once.
- * pumpTick() is invoked directly — the BullMQ repeatable job just calls it.
- */
+/** plan/07 §5.1, H30, H38 */
 
 beforeEach(async () => {
   await truncateAll();
@@ -63,7 +58,7 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
 
     expect((await getEntry(entries[0]!)).status).toBe("called");
     expect((await getEntry(entries[1]!)).status).toBe("called");
-    expect((await getEntry(entries[2]!)).status).toBe("waiting"); // cap reached
+    expect((await getEntry(entries[2]!)).status).toBe("waiting");
     expect((await getEntry(entries[3]!)).status).toBe("waiting");
 
     const { pool } = await import("../../src/db/pool.js");
@@ -74,7 +69,6 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(history.rows).toHaveLength(1);
     expect(history.rows[0].actor_id).toBeNull(); // DELTA(H29): system actor
 
-    // a second tick is a no-op while the buffer is full
     await pump();
     expect((await getEntry(entries[2]!)).status).toBe("waiting");
   });
@@ -99,7 +93,7 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
       [challengeId],
     );
     const called = rows.filter((r: { status: string }) => r.status === "called");
-    expect(called).toHaveLength(2); // one per room, from the single shared queue
+    expect(called).toHaveLength(2);
     expect(new Set(called.map((r: { assigned_room_id: number }) => r.assigned_room_id)).size).toBe(
       2,
     );
@@ -256,7 +250,6 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     const statuses = [(await getEntry(eA)).status, (await getEntry(eB)).status].sort();
     expect(statuses).toEqual(["called", "waiting"]);
 
-    // Finish the called one; the next tick picks up the blocked sibling.
     const { pool } = await import("../../src/db/pool.js");
     await pool.query(
       `UPDATE queue_entries SET status = 'completed' WHERE status = 'called' AND id IN ($1, $2)`,
@@ -302,8 +295,7 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
 
     const entry = await getEntry(entryId);
     expect(entry.precalled_at).not.toBeNull();
-    // "queue" is mandatory (H51): notify() fans out to every default channel
-    // (in_app, email, push), not just push.
+    // H51: "queue" is mandatory, so every default channel gets it.
     const outbox = await pool.query(
       `SELECT * FROM notification_outbox WHERE user_id = $1 AND category = 'queue'`,
       [member],
@@ -313,9 +305,8 @@ describe("queue pump (H29, plan/07 §5.1)", () => {
     expect(push.payload.etaMinutes).toBeLessThanOrEqual(10);
     expect(push.payload.template).toBe("queue.precall");
     const { valkey } = await import("../../src/lib/valkey.js");
-    expect(await valkey.get(`sse:seq:user:${member}`)).toBe("1"); // immediate, not debounced
+    expect(await valkey.get(`sse:seq:user:${member}`)).toBe("1"); // Immediate, not debounced.
 
-    // second tick: no duplicate warning
     await pump();
     const again = await pool.query(
       `SELECT count(*)::int AS n FROM notification_outbox WHERE user_id = $1 AND category = 'queue'`,
@@ -462,7 +453,6 @@ describe("pump interplay with operators", () => {
     const { buildTestApp, asUser } = await import("../helpers.js");
     const app = await buildTestApp();
     try {
-      // fill to cap, then force one more over the cap
       await pump();
       const forced = await app.inject({
         method: "POST",
@@ -472,7 +462,7 @@ describe("pump interplay with operators", () => {
       });
       expect(forced.statusCode).toBe(200);
 
-      await pump(); // over cap already: must not call the third team
+      await pump();
       expect((await getEntry(entries[2]!)).status).toBe("waiting");
     } finally {
       await app.close();
@@ -493,13 +483,11 @@ describe("topUpRoom: immediate single-room refill (H29/H30/H35)", () => {
       entries.push(await enqueueRepo(challengeId, repoId, i));
     }
 
-    await topUpRoom(roomId); // fills to cap: teams 1 & 2 called, team 3 waits
+    await topUpRoom(roomId);
     expect((await getEntry(entries[0]!)).status).toBe("called");
     expect((await getEntry(entries[1]!)).status).toBe("called");
     expect((await getEntry(entries[2]!)).status).toBe("waiting");
 
-    // Free a called slot by bringing team 1 in, then top up again — team 3 is
-    // pulled in immediately (no pumpTick involved).
     const judge = await createUser();
     await bringIn(entries[0]!, judge);
     await topUpRoom(roomId);
@@ -514,7 +502,7 @@ describe("topUpRoom: immediate single-room refill (H29/H30/H35)", () => {
     const { repoId } = await createRepoWithTeam();
     const entryId = await enqueueRepo(challengeId, repoId, 1);
 
-    await topUpRoom(roomId); // paused: ConflictError swallowed, nobody called
+    await topUpRoom(roomId); // The ConflictError of a paused room is swallowed.
     expect((await getEntry(entryId)).status).toBe("waiting");
   });
 
@@ -542,7 +530,7 @@ describe("topUpRoom: immediate single-room refill (H29/H30/H35)", () => {
     const { buildTestApp, asUser } = await import("../helpers.js");
     const app = await buildTestApp();
     try {
-      await pump(); // teams 1 & 2 called, team 3 waiting (cap 2)
+      await pump();
       const res = await app.inject({
         method: "POST",
         url: `/api/queue/entries/${entries[0]!}/bring-in`,
@@ -550,8 +538,6 @@ describe("topUpRoom: immediate single-room refill (H29/H30/H35)", () => {
       });
       expect(res.statusCode).toBe(200);
 
-      // Test mode awaits scheduleTopUp, so the request cannot leave a refill
-      // task running into the next fixture.
       expect((await getEntry(entries[2]!)).status).toBe("called");
     } finally {
       await app.close();

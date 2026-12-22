@@ -14,10 +14,9 @@ import {
 import { useShirtSizes } from "@/hooks/use-shirt-sizes";
 import { useLocale } from "@/lib/i18n";
 
-/** Value of the "not set" option; strip it before sending. */
+/** Strip it before sending. */
 export const NO_SHIRT_SIZE = "__none__";
 
-/** The event's shirt sizes with a "not set" option and its own load-error retry. */
 export function ShirtSizeSelect({
   value,
   onValueChange,

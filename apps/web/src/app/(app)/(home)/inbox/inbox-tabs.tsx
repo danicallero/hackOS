@@ -1,14 +1,6 @@
 "use client";
 
-// H50/H51 participant surface: in-app inbox with read state, and the
-// notification preference matrix (incl. schedule-reminder opt-ins). Auth
-// only — no capability gate, everyone has an inbox.
-//
-// Realtime: in-app notifications broadcast on the per-user SSE topic
-// `user:<id>` (EVENTS.USER_NOTIFICATION). The only stream subscribed to that
-// exact topic today is /api/queue/me/stream (queue/reads.routes.ts) — it's a
-// generic "your own topic" stream despite living in the queue module, so we
-// reuse it here instead of adding a new route.
+// H50/H51: every signed-in user has an inbox, so no capability gate.
 
 import {
   ACTIVITY_KINDS,
@@ -30,9 +22,11 @@ import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
+import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Spinner } from "@/components/common/spinner";
+import { Dot } from "@/components/common/status-dot";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -41,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useNow } from "@/hooks/use-now";
 import { notifyNotificationsRead } from "@/hooks/use-unread-count";
@@ -76,11 +71,7 @@ function categoryLabelMap(t: Translate): Record<string, string> {
   };
 }
 
-/**
- * `schedule.type` labels (H51 kind-based reminders) — plural, from the shared
- * kind registry. Kinds are free text on the backend for rows created before a
- * category was retired, so an unrecognized one falls back to the raw string.
- */
+/** Kinds are free text on rows older than a retired category, so unknown ones show raw (H51). */
 function kindLabel(kind: string, t: Translate): string {
   const known = toActivityKind(kind);
   return known ? t(activityKindPluralKey(known)) : kind;
@@ -94,7 +85,7 @@ function channelLabelMap(t: Translate): Record<NotificationChannel, string> {
   };
 }
 
-/** Channels a fresh schedule-reminder opt-in writes explicitly, matching service.ts DEFAULT_CHANNELS. */
+/** Must match DEFAULT_CHANNELS in the API's notifications service. */
 const REMINDER_DEFAULT_CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
 
 function payloadField(payload: unknown, key: "subject" | "title" | "body"): string | null {
@@ -103,7 +94,7 @@ function payloadField(payload: unknown, key: "subject" | "title" | "body"): stri
   return typeof value === "string" && value.trim() ? value : null;
 }
 
-/** Internal to the notify() pipeline (see notifications/templates.ts) — not useful to show a reader. */
+/** Internal to the notify() pipeline (notifications/templates.ts). */
 const HIDDEN_PAYLOAD_KEYS = new Set([
   "subject",
   "title",
@@ -119,7 +110,6 @@ function humanizeKey(key: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
-/** Every other field the sender attached (e.g. roomName, challengeTitle) — the "all data" behind the rendered subject/body. */
 function payloadDetails(payload: unknown): Array<{ key: string; value: string }> {
   if (!payload || typeof payload !== "object") return [];
   return Object.entries(payload as Record<string, unknown>)
@@ -154,13 +144,11 @@ function categoryLabel(
 export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
   const { t, language } = useLocale();
   const [offset, setOffset] = useState(0);
-  // A new filter starts from the first page.
   const [seenFilter, setSeenFilter] = useState(unreadOnly);
   if (seenFilter !== unreadOnly) {
     setSeenFilter(unreadOnly);
     setOffset(0);
   }
-  // Which items are expanded to show the full body + every other payload field.
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [deleting, setDeleting] = useState<InboxItem | null>(null);
   const { open: deleteOpen, value: deleted, key: deleteKey } = useOverlayPresence(deleting);
@@ -179,9 +167,16 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     { queryKey: [unreadOnly, offset], resourceKey: ["notifications", "inbox", unreadOnly, offset] },
   );
 
+  // H50: a message being read stays in the unread list until the filter or page changes.
+  const held = useHeldList(data?.items ?? [], (item) => item.id, {
+    scope: `${unreadOnly}:${offset}`,
+  });
+
   async function markRead(item: InboxItem) {
+    held.hold(item);
     try {
       await notificationsApi.markInboxRead(item.id);
+      held.hold({ ...item, read_at: new Date().toISOString() });
       notifyNotificationsRead();
       refetch();
     } catch (err) {
@@ -189,8 +184,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     }
   }
 
-  // Desktop parity with mobile (apps/mobile notifications tab): opening an
-  // item marks it seen automatically, no separate "mark read" click needed.
+  // Parity with the mobile notifications tab: opening an item marks it read.
   function toggleExpanded(item: InboxItem) {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -207,6 +201,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     try {
       await notificationsApi.deleteInbox(item.id);
       notifyNotificationsRead();
+      held.release(item.id);
       setDeleting(null);
       refetch();
     } catch (err) {
@@ -218,7 +213,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
     }
   }
 
-  const items = data?.items ?? [];
+  const items = held.items;
   const total = data?.total ?? 0;
   const rangeEnd = Math.min(offset + LIMIT, total);
 
@@ -278,12 +273,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                         )}
                       >
                         {subject}
-                        {unread && (
-                          <span
-                            aria-hidden
-                            className="ms-2 inline-block size-2 rounded-full bg-primary align-middle"
-                          />
-                        )}
+                        {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
                       </h2>
                       <time
                         dateTime={item.created_at}
@@ -310,14 +300,14 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                 </PlainButton>
 
                 {isOpen && (
-                  <div id={`message-${item.id}`} className="mx-3 space-y-5 pb-4">
+                  <div id={`message-${item.id}`} className="mx-3 space-y-(--page-section-gap) pb-4">
                     {body && (
                       <p className="whitespace-pre-line wrap-break-word text-sm leading-relaxed">
                         {body}
                       </p>
                     )}
                     {details.length > 0 && (
-                      <dl className="grid max-w-xl gap-x-6 gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                      <dl className="grid max-w-xl gap-x-(--page-section-gap) gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {details.map((d) => (
                           <div key={d.key} className="contents">
                             <dt className="text-muted-foreground">{d.key}</dt>
@@ -545,10 +535,10 @@ export function PreferencesTab() {
 
   if (!prefs) {
     return (
-      <EmptyState
-        art="warning"
+      <PageState
         title={t("couldNotLoadPreferencesTitle")}
         description={t("couldNotLoadPreferencesDesc")}
+        onRetry={() => void load()}
       />
     );
   }
@@ -598,7 +588,7 @@ export function PreferencesTab() {
   ];
 
   return (
-    <div className="space-y-12">
+    <div className="space-y-(--page-section-gap)">
       <PageSection prominent title={t("notificationChannels")}>
         <div className="divide-y divide-border/60">
           {rows.map((row) => {
@@ -686,7 +676,7 @@ export function PreferencesTab() {
             title={t("addReminder")}
             icon={CalendarDotsIcon}
           >
-            <div className="space-y-6">
+            <div className="space-y-(--page-section-gap)">
               <div className="space-y-2">
                 <Label id="reminder-activity-label">{t("activityLabelShort")}</Label>
                 {addableActivities.length === 0 ? (
@@ -771,7 +761,7 @@ export function PreferencesTab() {
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {(removalState === "queued" || removalState === "removing") && (
-                        <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs">
+                        <span className="text-muted-foreground inline-flex items-center gap-(--space-related) text-xs">
                           <Spinner className="size-3.5" />
                           {t(removalState === "queued" ? "removalQueued" : "removingReminder")}
                         </span>

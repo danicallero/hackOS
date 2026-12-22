@@ -7,7 +7,7 @@ import { pool } from "../../src/db/pool.js";
 import { assignRole, createRole, createUser, useTestApp } from "../helpers.js";
 import { TEST_DATABASE_URL } from "../test-env.js";
 
-/** H8: scripts/revoke-superadmin.mjs follows the same invariants as the HTTP role paths. */
+/** H8 */
 useTestApp();
 
 const run = promisify(execFile);

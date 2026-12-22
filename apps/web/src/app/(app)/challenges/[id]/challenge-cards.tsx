@@ -81,9 +81,8 @@ const editSchema = z.object({
   mandatory: z.boolean(),
 });
 type EditValues = z.infer<typeof editSchema>;
-const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-6";
+const _CHALLENGE_BODY = "mx-auto w-full max-w-(--page-width-reading) space-y-(--page-section-gap)";
 const CHALLENGE_TABS = ["content", "judging", "queue", "reviews", "winners", "publish"] as const;
-/** Links to the tabs this editor used to have. */
 const CHALLENGE_TAB_ALIASES = { prizes: "content", history: "publish" } as const;
 
 function toFormValues(challenge: Challenge): EditValues {
@@ -114,12 +113,9 @@ export function EditCard({
   aside,
 }: {
   challenge: Challenge;
-  /** Its queue and reviews, for whoever may read them (queue admins, the company, H40, H46). */
+  /** H40, H46 */
   showJudgingRecord: boolean;
-  /**
-   * The record header. `preview` reads the unsaved values held here; `menuItems`
-   * are this record's rare actions for the header's menu.
-   */
+  /** `preview` reads the unsaved values held here. */
   renderHeader: (actions: {
     preview: React.ReactNode;
     menuItems: React.ReactNode;
@@ -173,8 +169,6 @@ export function EditCard({
   const { reset } = form;
   const _visibility = form.watch("visibility");
 
-  // Resync local edit state from the freshly reloaded challenge after a save,
-  // and on Discard.
   const resetEdits = useCallback(() => {
     reset(toFormValues(challenge));
     setScheduledPublish(challenge.visibility === "hidden" && Boolean(challenge.available_from));
@@ -223,10 +217,7 @@ export function EditCard({
             }
           : {}),
         observations,
-        // Only send judgingPanelCriteria when it actually changed — the API
-        // rejects any patch that touches it once judging has started (H44),
-        // and this field is otherwise always present since Content/Judging
-        // share one form (issue #423).
+        // The API rejects any patch that touches the criteria once judging has started (H44, #423).
         ...(questionsChanged ? { judgingPanelCriteria: normalizeQuestions(questions) } : {}),
         maxInWaitingArea: values.maxInWaitingArea ? Number(values.maxInWaitingArea) : null,
         ...(canAdmin
@@ -320,7 +311,7 @@ export function EditCard({
           {tab === "content" && (
             <div>
               {generalDisabled ? (
-                <div className="space-y-8 py-6">
+                <div className="space-y-(--page-section-gap) py-6">
                   <Alert>
                     <InfoIcon aria-hidden="true" />
                     <AlertDescription>{t("publicContentFrozenDesc")}</AlertDescription>
@@ -335,7 +326,7 @@ export function EditCard({
               ) : (
                 <>
                   <EditorSection title={t("challengeTextsTitle")}>
-                    <div className="space-y-5">
+                    <div className="space-y-(--page-section-gap)">
                       <MultilingualInput
                         label={t("titleLabel")}
                         value={titleI18n}
@@ -378,7 +369,7 @@ export function EditCard({
                 onChange={setQuestions}
               />
               <EditorSection title={t("judgingTimingTitle")}>
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="grid gap-(--page-section-gap) sm:grid-cols-2">
                   <div className="space-y-2">
                     <div className="flex items-center gap-1">
                       <p className="type-label">{t("presentationTimePerTeam")}</p>
@@ -389,7 +380,7 @@ export function EditCard({
                     <div className="flex items-center gap-2">
                       <span className="text-sm tabular-nums">
                         {t("judgingMinutes", {
-                          // 8 minutes is the queue's default for an unset track (H39).
+                          // 480 s is the queue's default for an unset track (H39).
                           minutes: String((challenge.target_seconds_per_team ?? 480) / 60),
                         })}
                       </span>
@@ -441,7 +432,7 @@ export function EditCard({
             <div>
               {canAdmin ? (
                 <EditorSection title={t("publicationTitle")} hint={t("hintPublication")}>
-                  <div className="space-y-5">
+                  <div className="space-y-(--page-section-gap)">
                     <PublicationFormFields
                       id="challenge-publication"
                       form={form}
@@ -476,7 +467,6 @@ export function EditCard({
             </div>
           )}
         </RecordLayout>
-        {/* Winners, queue and reviews own their data; the bar saves the other views' edits. */}
         {!ownsData && (
           <ContextualSaveBar
             dirty={hasUnsavedChanges}
@@ -511,7 +501,7 @@ export function EditCard({
   );
 }
 
-/** Notes to the organisation stay editable after the reveal: they are never public (H71). */
+/** Never public, so editable after the reveal (H71). */
 function NotesField({
   id,
   label,
@@ -537,7 +527,7 @@ function NotesField({
   );
 }
 
-// ── H21: bulk enroll/withdraw every project on this challenge (admin-only) ──
+// H21
 
 interface BulkChallengeResponse {
   total: number;
@@ -613,11 +603,7 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
   );
 }
 
-// ── H46: internal winner ranking (admin / owning sponsor only) ─────────────
-// Reaching this page at all means GET /api/challenges/:id already passed the
-// same admin-or-owning-sponsor check the winners endpoints enforce, so no
-// extra capability gate is needed here — only the caller who could edit this
-// challenge ever sees this tab rendered with real data.
+// H46
 
 interface Winner {
   rank: number;
@@ -640,9 +626,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   const winners = data?.winners ?? [];
 
   async function addWinner(repoId: number) {
-    // Selecting a team always appends the next placement. Reordering a winner
-    // is not a separate task from choosing one, so there is no unexplained
-    // rank field to fill in.
+    // Always appends the next free placement; there is no rank field.
     const occupied = new Set(winners.map((winner) => winner.rank));
     let rank = 1;
     while (occupied.has(rank)) rank += 1;
@@ -720,7 +704,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
               challengeId={challengeId}
               excludeIds={winners.map((winner) => winner.repoId)}
               disabled={busy}
-              onSelect={(repoId) => void addWinner(repoId)}
+              onChange={(repoId) => void addWinner(repoId)}
             />
           </div>
         </div>
@@ -729,10 +713,7 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
   );
 }
 
-/**
- * Winners concern a representative once there is something to award: a winner
- * already set or a project submitted to the challenge (H46). Staff always see them.
- */
+/** H46 */
 function useWinnersRelevant(challengeId: number, canAdmin: boolean): boolean {
   const winners = useServerResource(
     ["challenge", challengeId, "winners"],
@@ -749,10 +730,7 @@ function useWinnersRelevant(challengeId: number, canAdmin: boolean): boolean {
   return (winners.data?.winners.length ?? 0) > 0 || (submitted.data ?? 0) > 0;
 }
 
-/**
- * H45: the organisation reveals challenges; a representative reads when, not a
- * form they cannot use. The hero already shows the state.
- */
+/** H45 */
 function RevealNotice({ challenge }: { challenge: Challenge }) {
   const { t, language } = useLocale();
   const scheduled = isScheduled(challenge.available_from) && challenge.available_from;

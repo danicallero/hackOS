@@ -30,6 +30,7 @@ jest.mock("expo-router", () => ({
 }));
 
 const mockApiFetch = jest.fn();
+const mockChanges = new Set<() => void>();
 
 jest.mock("react-native-reanimated", () => {
   const ReactLib = require("react");
@@ -135,7 +136,10 @@ jest.mock("@/lib/notification-events", () => ({
   emitNotificationPreferenceChange: jest.fn(),
   subscribeToCategory: () => () => {},
   subscribeToNotificationPreferenceChanges: () => () => {},
-  subscribeToNotificationChanges: () => () => {},
+  subscribeToNotificationChanges: (listener: () => void) => {
+    mockChanges.add(listener);
+    return () => mockChanges.delete(listener);
+  },
 }));
 jest.mock("@/lib/server-events", () => ({ subscribeToServerEvent: () => () => {} }));
 jest.mock("@/lib/use-android-top-inset", () => ({ useAndroidTopInset: () => 0 }));
@@ -202,34 +206,40 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-describe("unread-only grace period (#489)", () => {
-  it("keeps a just-read notification visible until it is collapsed again", async () => {
-    const inbox = await renderMobile(<NotificationsScreen />);
-
-    // Press the header's Unread only action, as the native header would.
-    await act(async () => {
-      headerButton("headerRight", "Unread only").props.onPress();
+describe("unread only keeps what is being read (H50, #489)", () => {
+  it("keeps a read notification through refreshes until the filter changes", async () => {
+    let readOnServer = false;
+    mockApiFetch.mockImplementation((path: string, init?: { method?: string }) => {
+      if (init?.method === "POST") {
+        readOnServer = true;
+        return Promise.resolve({ id: 123, read_at: "2026-08-22T12:05:00.000Z" });
+      }
+      const gone = readOnServer && path.includes("unread=true");
+      return Promise.resolve(
+        gone ? { items: [], total: 0 } : { items: [{ ...unreadItem }], total: 1 },
+      );
     });
-
+    const inbox = await renderMobile(<NotificationsScreen />);
+    const toggle = () =>
+      act(async () => {
+        headerButton("headerRight", "Unread only").props.onPress();
+      });
+    await toggle();
     const row = await inbox.findByRole("button", { name: /Kickoff moved/ });
-
     await act(async () => {
       fireEvent.press(row);
     });
-    await waitFor(() =>
-      expect(mockApiFetch).toHaveBeenCalledWith(
-        "/api/me/notifications/123/read",
-        expect.objectContaining({ method: "POST" }),
-      ),
-    );
-
-    // Read, but still filtered in — the user hasn't closed it yet.
+    // The server's unread page no longer has it; closing it is not leaving the view.
+    await act(async () => {
+      for (const reload of mockChanges) reload();
+    });
+    await act(async () => {
+      fireEvent.press(row);
+    });
     expect(inbox.getByText("Kickoff moved")).toBeTruthy();
 
-    await act(async () => {
-      fireEvent.press(row);
-    });
-
+    await toggle();
+    await toggle();
     await waitFor(() => expect(inbox.queryByText("Kickoff moved")).toBeNull());
     expect(inbox.getByText("No unread notifications")).toBeTruthy();
   });

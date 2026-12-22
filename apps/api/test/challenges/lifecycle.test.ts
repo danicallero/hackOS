@@ -5,7 +5,7 @@ import { pool } from "../../src/db/pool.js";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import { groupOf } from "./fixtures.js";
 
-/** H43-H45: admin-created challenge templates, sponsor ownership, public reveal. */
+/** H43-H45 */
 
 const getApp = useTestApp();
 
@@ -161,7 +161,7 @@ describe("challenge lifecycle (H43-H45)", () => {
     const { rows } = await pool.query(`SELECT mandatory FROM challenges WHERE id = $1`, [id]);
     expect(rows[0].mandatory).toBe(false);
 
-    // H44: the single read names the owning company for the editor preview.
+    // H44
     const read = await server.inject({
       method: "GET",
       url: `/api/challenges/${id}`,
@@ -599,7 +599,6 @@ describe("challenge lifecycle (H43-H45)", () => {
       expect(created.statusCode).toBe(201);
       const id = created.json().id;
 
-      // Also reaches a challenge it doesn't own, unlike a plain sponsor rep.
       const otherId = await createOwnedChallenge(await createUser());
       const list = await server.inject({
         method: "GET",

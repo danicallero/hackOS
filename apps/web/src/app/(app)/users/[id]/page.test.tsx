@@ -8,6 +8,7 @@ import UserProfilePage from "./page";
 
 const state = vi.hoisted(() => ({ capabilities: new Set<string>(), requests: [] as string[] }));
 
+vi.mock("@/hooks/use-nav-visibility", () => ({ useNavVisibility: () => () => true }));
 vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "24" }),
   useSearchParams: () => new URLSearchParams(),
@@ -20,7 +21,11 @@ vi.mock("@/lib/i18n", async (original) => ({
 }));
 vi.mock("@/lib/session", () => ({
   useCan: (capability: string) => state.capabilities.has(capability),
-  useSessionContext: () => ({ can: (c: string) => state.capabilities.has(c), me: null }),
+  useSessionContext: () => ({
+    can: (c: string) => state.capabilities.has(c),
+    canAny: (...cs: string[]) => cs.some((c) => state.capabilities.has(c)),
+    me: null,
+  }),
 }));
 vi.mock("@/lib/api", async (original) => ({
   ...(await original<typeof import("@/lib/api")>()),
@@ -37,6 +42,8 @@ vi.mock("@/lib/api", async (original) => ({
           visibleRoleName: "Participant",
           confirmedSpot: true,
         };
+      if (path === "/api/users/24/certificate-evidence")
+        return { person: { name: "Grace", surname: "Hopper" }, signals: [], windows: [] };
       throw new Error(`unexpected ${path}`);
     }),
   },
@@ -66,7 +73,15 @@ vi.mock("@/lib/logistics", async (original) => ({
     presenceTimeline: vi.fn(async () => ({ person: null, signals: [] })),
   },
 }));
-vi.mock("./presence-tab", () => ({ PresenceSection: () => null }));
+vi.mock("./presence-tab", () => ({ PresenceSection: () => <p>presence-section</p> }));
+vi.mock("@/components/logistics/presence-timeline", () => ({
+  PresenceTimeline: () => <p>evidence-timeline</p>,
+}));
+vi.mock("@/components/certificates/certificates-panel", () => ({
+  CertificatesPanel: ({ staffUserId }: { staffUserId: number }) => (
+    <p>{`certificates-${staffUserId}`}</p>
+  ),
+}));
 
 describe("person record for scanning volunteers (H8, H22, H25)", () => {
   let container: HTMLDivElement;
@@ -119,5 +134,24 @@ describe("person record for scanning volunteers (H8, H22, H25)", () => {
     await render();
     expect(container.textContent).toContain("presenceDeniedDesc");
     expect(state.requests).toEqual([]);
+  });
+
+  it("opens the certificates review of a person for presence:manage alone (#1083)", async () => {
+    state.capabilities = new Set(["presence:manage"]);
+    await render();
+    expect(container.querySelector("h1")?.textContent).toBe("Grace Hopper");
+    expect(container.textContent).toContain("evidence-timeline");
+    expect(container.textContent).toContain("certificates-24");
+    expect(container.textContent).not.toContain("presence-section");
+    expect(container.textContent).not.toContain("presenceDeniedDesc");
+    expect(state.requests).toEqual(["/api/users/24/certificate-evidence"]);
+  });
+
+  it("keeps the presence section next to certificates when presence is readable", async () => {
+    state.capabilities = new Set(["presence:manage", "presence:scan"]);
+    await render();
+    expect(container.textContent).toContain("presence-section");
+    expect(container.textContent).toContain("certificates-24");
+    expect(state.requests).not.toContain("/api/users/24/certificate-evidence");
   });
 });

@@ -18,7 +18,7 @@ export interface RepositoryResource {
   id: number;
 }
 
-/** The exact challenge scope granted by project read access (H44/H46). */
+/** H44/H46 */
 export interface RepositoryAccessScope {
   fullAccess: boolean;
   challengeIds: number[];
@@ -33,11 +33,7 @@ function repoIdFrom(request: FastifyRequest, locator: ContextualResourceLocator)
   return Number(source?.[locator.field]);
 }
 
-/**
- * Central H20/H44/H46 project scope. `projects:read` (including `*`) is
- * global; relationship access remains only the caller's assigned/owned
- * challenges and never expands to another enterprise or room.
- */
+/** H20/H44/H46: relationship access never expands to another enterprise or room. */
 async function resolveRepositoryAccessScope(
   request: FastifyRequest,
 ): Promise<RepositoryAccessScope> {
@@ -67,7 +63,7 @@ export async function repositoryAccessForUser(
     };
   }
 
-  // H46: whoever judges a company reaches every challenge it authors.
+  // H46: judging a company reaches every challenge it authors.
   const { rows } = await pool.query<{ id: number }>(
     `SELECT DISTINCT c.id
        FROM enterprise_judge_links j
@@ -78,8 +74,7 @@ export async function repositoryAccessForUser(
   );
   const challengeIds = new Set(rows.map((row) => Number(row.id)));
   if (challengeIds.size === 0) {
-    // A declared judge/sponsor relation grants a valid empty project list;
-    // an unrelated authenticated account must still receive a 403.
+    // A declared judge or sponsor gets an empty list; an unrelated account gets 403.
     const relationship = await pool.query(
       `SELECT 1 FROM enterprise_judge_links j JOIN enterprises e ON e.id = j.enterprise_id
         WHERE j.user_id = $1 AND e.event_key = current_edition()
@@ -136,12 +131,10 @@ export const repositoryAccessPolicy: ContextualPolicyResolver<RepositoryResource
   },
 };
 
-/** Named preHandler for GET /repos; the handler consumes its resolved scope. */
 export const requireRepositoryListAccess: preHandlerHookHandler = async (request) => {
   scopes.set(request, await resolveRepositoryAccessScope(request));
 };
 
-/** Named preHandler for one repository; it validates the exact resource id. */
 export function requireRepositoryAccess(locator: ContextualResourceLocator): preHandlerHookHandler {
   return async (request) => {
     const repository = await repositoryAccessPolicy.resolve(request, locator);

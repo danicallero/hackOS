@@ -1,8 +1,6 @@
 "use client";
 
-// H48/H59: "Export CSV" for the staff roster. Client-side on purpose — the rows
-// are already loaded and filtered in the page, and a CSV of what the viewer can
-// already see on screen adds no data to audit (H53).
+// H48, H59: client-side on purpose; exporting rows already on screen adds no data to audit (H53).
 
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileCsvIcon } from "@phosphor-icons/react/dist/csr/FileCsv";
@@ -33,7 +31,7 @@ export function ScheduleExportDialog({
   const [selected, setSelected] = useState<Set<ColumnId>>(
     () => new Set(defaultExportColumns(config)),
   );
-  // Always in the roster's current column order, whatever the click order was.
+  // Roster column order, whatever the click order.
   const columns = config.order.filter((id) => selected.has(id));
 
   function exportCsv() {

@@ -1,9 +1,6 @@
 "use client";
 
-// docs/ui-standard.md §1 T4: one settings template. From lg up the section
-// navigation stays beside the open section; below it the navigation is the
-// page (an index) and each section opens on its own with a way back. Both
-// arrangements are CSS, so nothing flashes between them while hydrating.
+// docs/ui-standard.md §1 T4: both arrangements are CSS, so nothing flashes while hydrating.
 
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
@@ -23,12 +20,10 @@ export interface SettingsNavItem {
 
 export interface SettingsNavGroup {
   id: string;
-  /** Omitted for a page whose sections need no grouping. */
   label?: string;
   items: SettingsNavItem[];
 }
 
-/** The sections of one settings page, grouped; the current one is marked from lg up. */
 export function SettingsNav({
   label,
   groups,
@@ -37,14 +32,14 @@ export function SettingsNav({
 }: {
   label: string;
   groups: SettingsNavGroup[];
-  /** The section shown beside the navigation; null on the index. */
+  /** Null on the index. */
   current: string | null;
   className?: string;
 }) {
   const showGroupLabels = groups.length > 1;
   return (
     <nav aria-label={label} className={cn("min-w-0", className)}>
-      <div className="space-y-6 lg:space-y-5">
+      <div className="space-y-(--page-section-gap)">
         {groups.map((group) => (
           <SettingsNavSection
             key={group.id}
@@ -88,7 +83,6 @@ function SettingsNavSection({
                 aria-current={isCurrent ? "page" : undefined}
                 className={cn(
                   "flex min-w-0 items-center gap-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
-                  // Index rows on narrow screens; quiet 32 px entries beside the section on wide ones.
                   "max-lg:min-h-12",
                   "lg:min-h-8 lg:rounded-control lg:px-2 lg:hover:bg-accent",
                   isCurrent && "lg:bg-accent lg:font-medium",
@@ -108,10 +102,7 @@ function SettingsNavSection({
   );
 }
 
-/**
- * A settings page: header, section navigation and the open section. With a
- * single section the navigation is omitted and the section fills the column.
- */
+/** With a single section the navigation is omitted. */
 export function SettingsLayout({
   title,
   back,
@@ -124,17 +115,14 @@ export function SettingsLayout({
   children,
 }: {
   title: string;
-  /** The object these settings belong to (its gear's way back). */
   back?: { href: string; label: string };
   navLabel?: string;
   groups: SettingsNavGroup[];
-  /** The requested section; null shows the index below lg and the first section from lg. */
+  /** Null shows the index below lg and the first section from lg. */
   active: string | null;
-  /** The index's URL, where a narrow section page returns. */
   indexHref: string;
   primaryAction?: ReactNode;
   wide?: boolean;
-  /** The section to show: the requested one, else the first. */
   children: ReactNode;
 }) {
   const { t } = useLocale();
@@ -166,7 +154,12 @@ export function SettingsLayout({
         }
         primaryAction={primaryAction}
       />
-      <div className={cn("grid min-w-0 gap-8", withNav && "lg:grid-cols-[13.75rem_minmax(0,1fr)]")}>
+      <div
+        className={cn(
+          "grid min-w-0 gap-(--page-section-gap)",
+          withNav && "lg:grid-cols-[13.75rem_minmax(0,1fr)]",
+        )}
+      >
         {withNav && (
           <SettingsNav
             label={navLabel ?? t("sections")}
@@ -193,10 +186,6 @@ export function SettingsLayout({
   );
 }
 
-/**
- * One part of a settings section: an optional annotation (240 px) beside its
- * fields (528 px), stacked where the column is narrower than both.
- */
 export function AnnotatedSection({
   title,
   description,
@@ -204,7 +193,6 @@ export function AnnotatedSection({
   children,
 }: {
   title?: ReactNode;
-  /** Only when the purpose is not obvious from the title. */
   description?: string;
   className?: string;
   children: ReactNode;
@@ -215,8 +203,8 @@ export function AnnotatedSection({
       aria-labelledby={title ? id : undefined}
       data-enter=""
       className={cn(
-        "grid min-w-0 gap-3 border-t pt-6 first:border-t-0 first:pt-0",
-        "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-8",
+        "grid min-w-0 gap-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0",
+        "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-(--page-section-gap)",
         className,
       )}
     >
@@ -237,7 +225,6 @@ export function AnnotatedSection({
   );
 }
 
-/** The sections of one settings page, separated by a hairline each. */
 export function SettingsSections({
   children,
   className,
@@ -245,5 +232,5 @@ export function SettingsSections({
   children: ReactNode;
   className?: string;
 }) {
-  return <div className={cn("space-y-6", className)}>{children}</div>;
+  return <div className={cn("space-y-(--page-section-gap)", className)}>{children}</div>;
 }

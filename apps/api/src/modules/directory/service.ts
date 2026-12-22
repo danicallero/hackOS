@@ -15,38 +15,27 @@ import { readPublishedMentor } from "./mentor.js";
 import type { PublicProfileInput, SocialLink } from "./schemas.js";
 
 /**
- * Opt-in public profiles (#934, #935), shown to the attendees who scan the
- * person's badge; there is no browsable listing. Every field a reader can see is listed in
- * `entrySql`; anything else about a person (email, badge, intolerances,
- * presence, teammates, storage keys) never leaves this module. The one role
- * shown is the name of the highest visible one (H8), as on a badge.
+ * #934, #935: `entrySql` is the complete list of fields a reader can see; anything else about a
+ * person (email, badge, intolerances, presence, teammates, storage keys) must never leave this
+ * module.
  */
 export interface DirectoryEntry {
   userId: number;
   displayName: string;
-  /** Authenticated photo route; the object itself is private. */
   photoUrl: string | null;
   headline: string | null;
   bio: string | null;
   locationNote: string | null;
   socials: SocialLink[];
-  /** Name of the person's highest visible role (H8); null when they hold none. */
+  /** H8 */
   roleName: string | null;
-  /** Authenticated CV route, only while the person shares it. */
   cvUrl: string | null;
-  /** The person's shown repositories, each by id (#935). */
   projects: DirectoryProject[];
-  /** Deprecated: the first of `projects`, kept for app builds that predate it. */
+  /** Deprecated: app builds that predate `projects` read it. */
   project: DirectoryProject | null;
   challenges: { id: number; name: string }[];
-  /**
-   * Expertise of a published mentor profile whose owner still holds the
-   * capability; independent of the networking opt-in (onboarding contract §5).
-   */
   mentor: { expertise: string[] } | null;
-  /** H61: categories of a published helper profile; `[]` otherwise. */
   helpTopics: { id: number; name: string }[];
-  /** H48: shown schedule items the person speaks at, by start time. */
   activities: DirectoryActivity[];
   /** Every visible company the person represents, oldest membership first. */
   enterprises: {
@@ -69,7 +58,6 @@ export interface DirectoryProject {
   kind: "project";
   id: number;
   name: string;
-  /** The published `challenges` this project takes part in. */
   challengeIds: number[];
 }
 
@@ -91,12 +79,8 @@ interface EntryRow {
 }
 
 /**
- * Fragments over `p` (user_public_profiles) and `u` (users). The projects are
- * every active repository submission the person belongs to (#935: a person
- * can work on several); challenges are
- * the published ones any of them still takes part in (canceled/disqualified
- * queue entries excluded). Both are suppressed
- * when show_project is off.
+ * #935: canceled and disqualified queue entries do not count, and `show_project` off suppresses
+ * projects and challenges alike.
  */
 const SHOWN_REPOS_SQL = `
   SELECT r.id, r.name
@@ -118,22 +102,16 @@ const CHALLENGE_OF_PROJECTS = `c.visibility='visible' AND c.is_test_account=fals
  )`;
 
 /**
- * Labels or keys that name a CV in the three event languages (#935): "cv",
- * "curriculum", "currículum", "currículo", "resume", "résumé". Whole words
- * only (an underscore or digit may border them, as in `cv_file`), so "resumen"
- * does not match.
+ * #935: whole words only, with `_` and digits as borders (`cv_file`), so "resumen" does not
+ * match.
  */
 const CV_NAME_PATTERN =
   "(^|[^[:alpha:]])(cv|curriculum|curr[ií]culum|curr[ií]culo|resume|r[eé]sum[eé])([^[:alpha:]]|$)";
 
 /**
- * The person's application CV (#935, H11): a PDF uploaded to a file field of
- * their most recent submitted response, automatically, without any setup by
- * the organizer. The field the organizer marked `profile_cv` wins; otherwise
- * the first file field whose key or label names a CV. Other file fields (ID
- * documents, certificates) are never picked. It replaces any CV the person
- * uploaded on their profile and cannot be changed there; sharing it stays the
- * person's own choice. The key must sit under that response's own upload prefix.
+ * #935, H11: other file fields (ID documents, certificates) must never be picked. The
+ * `profile_cv` field wins over a CV-named one, and the key must sit under that response's own
+ * upload prefix.
  */
 function formCvSql(userId: string): string {
   return `
@@ -188,9 +166,8 @@ const DISPLAY_NAME_JOIN = `
   ) e`;
 
 /**
- * Every field a reader can see. The GitHub link is the member's linked GitHub account,
- * never typed text. `profiles` is the FROM item that binds `p`:
- * the stored table or the owner's unsaved preview.
+ * The GitHub link is the linked account, never typed text. `profiles` is the stored table or the
+ * owner's unsaved preview.
  */
 function entrySql(profiles: string, mentorOnly = false): string {
   return `
@@ -260,13 +237,11 @@ function entrySql(profiles: string, mentorOnly = false): string {
     LEFT JOIN LATERAL (${formCvSql("u.id")}) fcv ON true`;
 }
 
-/** Shared profiles: opted in, admitted to the event, never a test account. */
 const VISIBLE_WHERE = `
   p.directory_visible
   AND u.is_test_account = false
   AND EXISTS (SELECT 1 FROM user_event_access a WHERE a.user_id = u.id)`;
 
-/** `cvPath` differs for the owner's preview, which reads their own CV route. */
 function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): DirectoryEntry {
   const userId = Number(row.user_id);
   const projects = row.projects.map(({ kind, id, name, challengeIds }) => ({
@@ -307,19 +282,14 @@ function toEntry(row: EntryRow, cvPath = `/api/directory/${row.user_id}/cv`): Di
 }
 
 /**
- * A person who published a mentor profile but keeps the networking opt-in
- * off: only the name as they would show it by default (surname initial) and
- * the expertise; no photo, bio, links, CV, projects, talks or companies.
+ * A published mentor without the networking opt-in exposes only the default display name
+ * (surname initial) and expertise.
  */
 const MENTOR_ONLY_PROFILE = `(SELECT user_id, false AS directory_visible, false AS show_surname,
     false AS show_photo, false AS show_project, false AS show_github, NULL::text AS headline, NULL::text AS bio,
     NULL::text AS location_note, '[]'::jsonb AS socials, false AS share_cv, NULL::text AS cv_key
     FROM mentor_profiles WHERE published) p`;
 
-/**
- * Whether `userId`'s photo is published to profile readers: the same
- * shared-profile set as the cards, with the photo switch on (#934).
- */
 export async function photoPublishedInDirectory(db: Queryable, userId: number): Promise<boolean> {
   const { rows } = await db.query(
     `SELECT 1 FROM user_public_profiles p JOIN users u ON u.id = p.user_id
@@ -330,11 +300,7 @@ export async function photoPublishedInDirectory(db: Queryable, userId: number): 
 }
 
 /**
- * Whether the person's shared profile (opt-in on, admitted, not a test
- * account) is also on a public surface any attendee can open: a speaker of a
- * shown, published, participant-audience schedule item, or a representative of
- * a visible, non-synthetic company (H44, H48). The photo and the profile card
- * both follow this rule; `requirePhoto` adds the photo switch.
+ * H44, H48: these people are already listed publicly to attendees, so their profile card is too.
  */
 async function sharedOnPublicSurface(
   db: Queryable,
@@ -359,12 +325,10 @@ async function sharedOnPublicSurface(
   return (rowCount ?? 0) > 0;
 }
 
-/** The shared photo of a speaker or company representative, readable by any attendee. */
 export function photoPublishedOnPublicSurface(db: Queryable, userId: number): Promise<boolean> {
   return sharedOnPublicSurface(db, userId, true);
 }
 
-/** The shared profile of a speaker or company representative, readable by any attendee. */
 export function profilePublishedOnPublicSurface(db: Queryable, userId: number): Promise<boolean> {
   return sharedOnPublicSurface(db, userId, false);
 }
@@ -375,12 +339,7 @@ async function assertReaderAdmitted(userId: number): Promise<void> {
   }
 }
 
-/**
- * Whether the reader saved this person in their event diary (#935). There is
- * no browsable directory: a person's public profile is readable only by the
- * attendees who scanned them; visibility is still enforced by the caller's
- * query.
- */
+/** #935: there is no browsable directory. Visibility is still enforced by the caller's query. */
 export async function savedByReader(
   db: Queryable,
   readerId: number,
@@ -393,12 +352,7 @@ export async function savedByReader(
   return (rowCount ?? 0) > 0;
 }
 
-/**
- * Readers see the people they saved and the opted-in speakers and company
- * representatives anyone can already see on the schedule and company pages
- * (H44, H48); hidden, missing and other people are deliberately
- * indistinguishable (#934, #935).
- */
+/** #934, #935: hidden, missing and unreadable people are deliberately indistinguishable. */
 async function assertMayReadPerson(readerId: number, userId: number): Promise<boolean> {
   await assertReaderAdmitted(readerId);
   const saved = await savedByReader(pool, readerId, userId);
@@ -426,8 +380,7 @@ export async function getDirectoryEntry(readerId: number, userId: number): Promi
     if (!only[0]) throw new NotFoundError("Person not found");
     return { ...toEntry(only[0]), mentor };
   }
-  // The CV needs a scan: someone opened only as a speaker or representative
-  // exposes no CV (the CV route stays scan-only too).
+  // A CV requires a scan, so speakers and representatives opened from public pages expose none.
   const entry = toEntry(rows[0]);
   return { ...entry, cvUrl: saved ? entry.cvUrl : null, mentor };
 }
@@ -454,7 +407,6 @@ async function readSharedCv(
   return { key: rows[0].cv_key, filename: rows[0].cv_filename };
 }
 
-/** The shared CV of an opted-in person the reader saved (#935); a scan is required. */
 export async function getDirectoryCv(
   readerId: number,
   userId: number,
@@ -465,25 +417,22 @@ export async function getDirectoryCv(
 }
 
 /**
- * H61, H63: a published helper's CV for help desk readers, while the person's
- * own `share_cv` switch is on. Publishing the helper profile is the consent;
- * badge-scan sharing (`directory_visible`) is not required. The caller has
- * already checked the helper is listed and the reader may browse helpers.
+ * H61, H63: publishing the helper profile is the consent, so `directory_visible` is not
+ * required. The caller must have checked that the helper is listed and the reader may browse
+ * helpers.
  */
 export async function getHelperCv(userId: number): Promise<{ key: string; filename: string }> {
   return readSharedCv(userId, "u.is_test_account = false");
 }
 
-/** H64, H66: a requester's shared CV; needs a shared (visible) profile. The caller checked access. */
+/** H64, H66: the caller checks access. */
 export async function getRequesterCv(userId: number): Promise<{ key: string; filename: string }> {
   return readSharedCv(userId, VISIBLE_WHERE);
 }
 
 /**
- * H61, H63: a published helper's public profile exactly as people see it after
- * scanning their badge, honoring the per-field switches but independent of
- * `directory_visible` and diary saves. Creates nothing. The caller has
- * already checked the helper is listed.
+ * H61, H63: ignores `directory_visible` and diary saves; the caller must have checked that the
+ * helper is listed.
  */
 export async function helperProfileEntry(
   db: Queryable,
@@ -493,11 +442,7 @@ export async function helperProfileEntry(
   return preview(db, userId, await readProfile(db, userId), cvPath);
 }
 
-/**
- * Live cards of the given people that are visible right now, keyed by user id
- * (#935 event diary). Anyone hidden, missing or no longer admitted is simply
- * absent; no reader gate is applied here.
- */
+/** #935: no reader gate is applied here; the caller owns it. */
 export async function visibleDirectoryEntries(
   db: Queryable,
   userIds: number[],
@@ -548,15 +493,10 @@ const DEFAULT_PROFILE: ProfileRow = {
 
 export const OWN_CV_PATH = "/api/me/public-profile/cv";
 
-/** The staff CV route of user management (#935 moderation). */
 export function staffCvPath(userId: number): string {
   return `/api/users/${userId}/public-profile/cv`;
 }
 
-/**
- * Preview: the card exactly as readers would see it if visible. `cvPath` is
- * the route the previewer itself may download the CV from (owner or staff).
- */
 async function preview(db: Queryable, userId: number, profile: ProfileRow, cvPath: string) {
   const { rows } = await db.query<EntryRow>(
     `WITH p AS (
@@ -640,10 +580,8 @@ export async function getMyPublicProfile(userId: number) {
 }
 
 /**
- * Who writes a public profile: the owner, or user-management staff
- * moderating it (#935). Staff writes are audited with source `admin`, skip
- * the event-access gate (a profile can outlive the person's access) and can
- * never turn sharing on: opting in stays the person's own consent.
+ * #935: staff writes are audited as `admin`, skip the event-access gate (a profile can outlive
+ * the person's access) and can never turn sharing on: opting in is the person's own consent.
  */
 export interface ProfileActor {
   actorId: number;
@@ -658,7 +596,6 @@ function cvPathFor(userId: number, actor: ProfileActor): string {
   return actor.source === "admin" ? staffCvPath(userId) : OWN_CV_PATH;
 }
 
-/** Staff view of any user's profile, opted in or not (#935 moderation). */
 export async function getStaffPublicProfile(userId: number) {
   const { rows } = await pool.query(`SELECT 1 FROM users WHERE id = $1`, [userId]);
   if (!rows[0]) throw new NotFoundError("User not found");
@@ -682,8 +619,8 @@ const FIELD_COLUMNS = {
 
 const SETTINGS_FIELDS = Object.keys(FIELD_COLUMNS) as (keyof ProfileSettings)[];
 
-// H53: a person's own profile edit is audited only when it grants or withdraws
-// consent to share their data; the rest of their own content is not an audit event.
+// H53: a person's own edit is audited only when it grants or withdraws consent to share their
+// data.
 const CONSENT_FIELDS: ReadonlySet<keyof ProfileSettings> = new Set(["directoryVisible", "shareCv"]);
 
 const SHARING_FIELDS = [
@@ -700,10 +637,8 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * Locks the owner for a profile write: the user-row lock serializes writes to
- * this profile, including concurrent first writes that have no profile row to
- * lock yet. NO KEY UPDATE still lets unrelated FK checks through. H54
- * removal-pending accounts are refused explicitly; non-attendees get 403.
+ * The user-row lock also serializes concurrent first writes, which have no profile row to lock.
+ * NO KEY UPDATE lets unrelated FK checks through. H54.
  */
 async function lockProfileOwner(db: Queryable, userId: number): Promise<void> {
   const { rows: users } = await db.query<{ account_state: string }>(
@@ -718,11 +653,7 @@ async function lockProfileOwner(db: Queryable, userId: number): Promise<void> {
   }
 }
 
-/**
- * Staff lock (#935 moderation): the same user-row lock as the owner's, without
- * the event-access gate; unknown and anonymized accounts are 404 and accounts
- * being removed (H54) 409.
- */
+/** #935: no event-access gate, so staff can moderate profiles that outlived it. */
 async function lockProfileSubject(db: Queryable, userId: number): Promise<void> {
   const { rows } = await db.query<{ account_state: string }>(
     `SELECT account_state FROM users WHERE id = $1 AND anonymized_at IS NULL FOR NO KEY UPDATE`,
@@ -739,7 +670,6 @@ async function lockFor(db: Queryable, userId: number, actor: ProfileActor): Prom
   else await lockProfileOwner(db, userId);
 }
 
-/** `changed` is false when the request repeats the stored state (#934). */
 export async function updateMyPublicProfile(
   userId: number,
   input: PublicProfileInput & { completeOnboarding?: boolean },
@@ -756,7 +686,6 @@ export async function updatePublicProfile(
   return withTransaction(async (db) => {
     await lockFor(db, userId, actor);
     const before = await readProfile(db, userId);
-    // Omitted #935 fields keep their stored values.
     const next = Object.fromEntries(
       SETTINGS_FIELDS.map((field) => [
         field,
@@ -851,9 +780,8 @@ export async function updatePublicProfile(
 }
 
 /**
- * Stores the owner's CV (#935). `store` writes the object while the owner
- * row is locked, so H54 removal cannot run between the check and the write.
- * Returns the replaced object's key for deletion after commit.
+ * `store` runs while the owner row is locked so H54 removal cannot run between the check and the
+ * write. The caller deletes the returned old key after commit.
  */
 export async function setMyCv(
   userId: number,
@@ -883,9 +811,8 @@ export async function setMyCv(
 }
 
 /**
- * Turns on the photo switch of the owner's profile inside the photo upload's own
- * transaction (#934), so a failed upload leaves it untouched. It never touches
- * `directory_visible`: sharing the profile stays a separate consent.
+ * #934: runs in the photo upload's transaction. Never touches `directory_visible`: sharing is a
+ * separate consent.
  */
 export async function showPhotoOnMyProfile(db: Queryable, userId: number): Promise<void> {
   await lockProfileOwner(db, userId);
@@ -898,19 +825,16 @@ export async function showPhotoOnMyProfile(db: Queryable, userId: number): Promi
   );
 }
 
-/** While the application provides the CV, the profile cannot replace or remove it (#935). */
 async function assertNoFormCv(db: Queryable, userId: number): Promise<void> {
   if (await readFormCv(db, userId)) {
     throw new ConflictError("Your CV comes from your application and cannot be changed here");
   }
 }
 
-/** Removes the owner's CV and stops sharing it (#935). */
 export async function removeMyCv(userId: number) {
   return removeCv(userId, ownActor(userId));
 }
 
-/** Removes an uploaded CV and stops sharing it; staff use it to moderate (#935). */
 export async function removeCv(userId: number, actor: ProfileActor) {
   return withTransaction(async (db) => {
     await lockFor(db, userId, actor);
@@ -952,10 +876,6 @@ export async function removeCv(userId: number, actor: ProfileActor) {
   });
 }
 
-/**
- * The person's own CV (the application's when there is one), shared or not:
- * for the owner, and for user-management staff moderating it (#935).
- */
 export async function getMyCv(userId: number): Promise<{ key: string; filename: string }> {
   const formCv = await readFormCv(pool, userId);
   if (formCv) return { key: formCv.key, filename: formCv.filename };
@@ -964,10 +884,9 @@ export async function getMyCv(userId: number): Promise<{ key: string; filename: 
   return { key: profile.cv_key, filename: profile.cv_filename };
 }
 
-/** Staff moderation: hide the profile and clear its free text and links (#934, #935). */
 export async function moderatePublicProfile(actorId: number, userId: number, reason: string) {
   await withTransaction(async (db) => {
-    // The H54 trigger would refuse the write with a 500; answer explicitly.
+    // The H54 trigger would refuse the write with a 500.
     const { rows: users } = await db.query<{ account_state: string }>(
       `SELECT account_state FROM users WHERE id = $1 FOR NO KEY UPDATE`,
       [userId],

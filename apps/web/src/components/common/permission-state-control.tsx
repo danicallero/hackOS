@@ -16,7 +16,6 @@ export function permissionStateMessageKey(state: PermissionState): MessageKey {
       : "capabilityStateInherit";
 }
 
-/** Shared tri-state control for role capabilities and statistics panel ACLs. */
 export function PermissionStateControl({
   state,
   disabled = false,
@@ -25,7 +24,6 @@ export function PermissionStateControl({
 }: {
   state: PermissionState;
   disabled?: boolean;
-  /** What an option means, shown on hover where its one-word label is not enough. */
   hints?: Partial<Record<PermissionState, string>>;
   onChange: (state: PermissionState) => void;
 }) {

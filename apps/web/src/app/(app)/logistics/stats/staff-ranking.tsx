@@ -9,7 +9,7 @@ import { logisticsApi, type StaffScanRankingRow } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
 import { errorMessage } from "./model";
 
-/** H27: who scanned how much, under the after phase's Team topic. */
+/** H27 */
 export function StaffRanking() {
   const { t } = useLocale();
   const search = useListSearch();
@@ -91,6 +91,7 @@ export function StaffRanking() {
         data={rows.filter((row) => matchesSearch(`${row.name} ${row.surname}`, search.query))}
         getRowId={(row) => String(row.staffId)}
         loading={loading}
+        empty={{ title: t("noStaffScansYet") }}
         error={error ? { message: error, onRetry: load } : undefined}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}

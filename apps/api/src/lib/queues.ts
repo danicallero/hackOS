@@ -5,15 +5,8 @@ import { captureError } from "./logging.js";
 import { jobFailures } from "./metrics.js";
 
 /**
- * BullMQ scaffolding (plan/01: API = Fastify + BullMQ over Valkey).
- *
- * Modules declare queues + processors via `registerWorker`. In dev/test the
- * API process runs them inline (config.workersInline); in production the
- * dedicated worker entrypoint (src/worker.ts) runs them in a separate
- * container so heavy jobs never degrade request latency (plan/07 §2).
- *
- * Background processes expected here (plan/07 §5): queue pump, confirmation
- * expirer, scheduled-visibility publisher, notification dispatcher.
+ * Production runs workers in a separate process (src/worker.ts) so heavy jobs
+ * never degrade request latency (plan/07 §2).
  */
 
 /** BullMQ requires commands to wait across transient disconnects. Keep this
@@ -35,7 +28,7 @@ export function getQueue(name: string): Queue {
   return q;
 }
 
-/** Declare the processor for a queue. Actual Workers start via startWorkers(). */
+/** Only declares; startWorkers() creates the BullMQ Workers. */
 export function registerWorker(name: string, processor: Processor): void {
   if (processors.has(name)) throw new Error(`Worker already registered for queue "${name}"`);
   processors.set(name, processor);

@@ -57,8 +57,7 @@ export function PendingRemovalScreen({
       await onRefresh();
       setRefreshFailure(false);
     } catch {
-      // Keep the pending-removal surface mounted and make the retry affordance
-      // explicit. AuthGuard only redirects after a confirmed 401.
+      // A failed refresh is not a sign-out: AuthGuard redirects only on a confirmed 401.
       setRefreshFailure(true);
     } finally {
       refreshInFlight.current = false;
@@ -105,7 +104,7 @@ export function PendingRemovalScreen({
     setError(null);
     try {
       const result = await signOut();
-      if (result.error) throw new Error(result.error.message || t("couldNotSignOut"));
+      if (result.error) throw new Error(t("couldNotSignOut"));
       window.location.assign("/login");
     } catch (cause) {
       setError(errorText(cause, t, t("couldNotSignOut")));
@@ -117,7 +116,7 @@ export function PendingRemovalScreen({
     <main className="flex min-h-dvh items-center justify-center px-4 py-8">
       <section
         aria-labelledby="pending-removal-title"
-        className="w-full max-w-lg space-y-6 rounded-surface border bg-background p-6 shadow-floating"
+        className="w-full max-w-lg space-y-(--page-section-gap) rounded-surface border bg-background p-6 shadow-floating"
       >
         <div className="space-y-2">
           <p className="text-primary text-sm font-semibold">hackOS</p>

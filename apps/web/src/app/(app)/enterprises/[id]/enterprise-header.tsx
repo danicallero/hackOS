@@ -18,12 +18,7 @@ import { initials } from "@/lib/initials";
 import type { Enterprise } from "../shared";
 import type { EnterpriseDialogKind } from "./enterprise-dialogs";
 
-/**
- * The company record's header, the same anatomy attendees see on its page
- * (H43, H44, H73): logo (a control that replaces it), name, publication state
- * and key facts. Publication is staff's to set, so representatives don't see
- * it (H45). A representative's only company has no way back.
- */
+/** H43, H44, H73: publication is staff's to set, so representatives don't see it (H45). */
 export function EnterpriseHeader({
   enterprise,
   canManage,
@@ -55,7 +50,7 @@ export function EnterpriseHeader({
     </StatusBadge>
   );
   return (
-    <div className="grid items-start gap-x-12 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid items-start gap-x-(--page-section-gap) lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <CompanyRecordHeader
         company={{
           name: enterprise.name,
@@ -103,7 +98,7 @@ export function EnterpriseHeader({
   );
 }
 
-/** What the company says about itself, and the links to fill what is missing (H44, H73). */
+/** H44, H73 */
 export function EnterpriseAbout({ enterprise }: { enterprise: Enterprise }) {
   const { t, language } = useLocale();
   const [expanded, setExpanded] = useState(false);

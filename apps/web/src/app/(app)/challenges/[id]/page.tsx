@@ -5,10 +5,9 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useParams } from "next/navigation";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
+import { PageState } from "@/components/common/page-state";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRecord } from "@/components/common/skeletons";
@@ -39,10 +38,8 @@ export default function ChallengeDetailPage() {
     CAPABILITIES.CHALLENGES_MANAGE,
   );
   const canAlert = canAdmin || Boolean(me?.isSponsorRep);
-  // Staff return to the Challenges list; a representative to their portal.
   const backHref = canAdmin ? "/challenges" : sponsorLogisticsHref("challenges");
   const validId = Number.isFinite(id);
-  // Soft, in-place refresh when another admin edits this challenge elsewhere.
   // A failed background refetch keeps the loaded challenge (#1012).
   const {
     data: challenge,
@@ -64,23 +61,14 @@ export default function ChallengeDetailPage() {
   }
 
   if (!validId || shownError || !challenge) {
-    if (!notFound) {
-      return (
-        <ContextualError
-          message={errorMsg || t("couldNotLoadChallenge")}
-          onRetry={() => refetch()}
-        />
-      );
-    }
     return (
-      <div className="space-y-6">
-        <BackLink href={backHref} label={t("challenges")} />
-        <EmptyState
-          art="warning"
-          title={t("challengeNotFoundTitle")}
-          description={errorMsg || t("challengeNotLoadedDesc")}
-        />
-      </div>
+      <PageState
+        art={notFound ? "lost" : "warning"}
+        title={t(notFound ? "challengeNotFoundTitle" : "couldNotLoadChallenge")}
+        description={errorMsg || t("challengeNotLoadedDesc")}
+        back={{ href: backHref, label: t("challenges") }}
+        onRetry={notFound ? undefined : () => void refetch()}
+      />
     );
   }
 

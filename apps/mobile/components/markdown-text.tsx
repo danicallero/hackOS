@@ -10,7 +10,7 @@ const MONOSPACE = Platform.select({ ios: "Menlo", default: "monospace" });
 const OPENABLE_LINK = /^(https?:|mailto:)/i;
 const BODY = [noTextShadow, type.body, { lineHeight: 25 }];
 
-/** H45: Markdown drawn with native text, line breaks kept as typed. */
+/** H45: line breaks are kept as typed. */
 export function MarkdownText({ children }: { children: string }) {
   return <Blocks tokens={lexer(children, { breaks: true })} />;
 }
@@ -41,7 +41,6 @@ function Block({ token, first }: { token: Token; first: boolean }) {
           style={[
             noTextShadow,
             size ?? type.headline,
-            // A heading belongs to what follows, so it stands further from what precedes it.
             { color: ink.label, marginTop: first ? 0 : space.md },
           ]}
         >

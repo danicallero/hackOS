@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
@@ -25,15 +27,37 @@ globalThis.ResizeObserver ??= class {
 };
 Element.prototype.scrollIntoView ??= () => {};
 
-const { viewOf } = await import("./doc-views");
+const { COMPONENT_DOCS, viewOf } = await import("./doc-views");
 
-// H72: every foundation and component page renders and offers its anchors.
+// H72
 describe("design-system reference", () => {
   const documented = DESIGN_SYSTEM_ENTRIES.filter((entry) => entry.group !== "patterns");
 
   it("has unique entry ids", () => {
     const ids = DESIGN_SYSTEM_ENTRIES.map((entry) => entry.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("relates components only to entries that exist", () => {
+    const ids = new Set(DESIGN_SYSTEM_ENTRIES.map((entry) => entry.id));
+    const broken = Object.entries(COMPONENT_DOCS).flatMap(([id, doc]) =>
+      (doc.related ?? []).filter((other) => !ids.has(other)).map((other) => `${id}: ${other}`),
+    );
+    expect(broken).toEqual([]);
+  });
+
+  it("keeps no copy that no page shows", () => {
+    const src = resolve(process.cwd(), "src");
+    const code = readdirSync(src, { recursive: true, encoding: "utf8" })
+      .filter((file) => /(?<!\.test)\.tsx?$/.test(file))
+      .map((file) => readFileSync(join(src, file), "utf8"))
+      .join("\n");
+    const words = new Set(code.match(/\w+/g));
+    const locale = resolve(process.cwd(), "../../packages/shared/locales/en/web.json");
+    const unused = Object.keys(JSON.parse(readFileSync(locale, "utf8"))).filter(
+      (key) => /^(ds|designSystem)[A-Z]/.test(key) && !words.has(key),
+    );
+    expect(unused).toEqual([]);
   });
 
   it.each(

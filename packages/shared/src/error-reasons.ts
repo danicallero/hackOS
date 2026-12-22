@@ -21,19 +21,19 @@ export const ERROR_REASONS = {
   AVAILABILITY_BEFORE_WINDOW: "availability_before_window",
   /** 409: the scanned ticket was revoked. */
   TICKET_REVOKED: "ticket_revoked",
-  /** 409: a team member is busy in another judging room. */
   /** 409: a judge saves a text field without holding its editing lease. */
   REVIEW_FIELD_LEASE_REQUIRED: "review_field_lease_required",
+  /** 409: a team member is busy in another judging room. */
   TEAM_MEMBER_BUSY: "team_member_busy",
   /** 400: schedule item ends at or before it starts. */
   SCHEDULE_ENDS_BEFORE_STARTS: "schedule_ends_before_starts",
-  /** 409: certificates are not offered, or the participant is below the venue-hours threshold (#1083). */
+  /** 409: certificates are not offered for this edition (#1083). */
   CERTIFICATE_NOT_AVAILABLE: "certificate_not_available",
   /** 409: attendance is awaiting staff review (#1083). */
   CERTIFICATE_REVIEW_REQUIRED: "certificate_review_required",
   /** 409: the type requires having presented a project (#1083). */
   CERTIFICATE_DEMO_REQUIRED: "certificate_demo_required",
-  /** 409: the participant has no verified venue time yet (#1083). */
+  /** 409: verified venue hours are zero or below the threshold (#1083). */
   CERTIFICATE_HOURS_NOT_MET: "certificate_hours_not_met",
   /** 409: this type is only issued once the event has ended (#1083). */
   CERTIFICATE_EVENT_NOT_ENDED: "certificate_event_not_ended",
@@ -187,13 +187,11 @@ export const FIELD_ERROR_REASONS = {
 
 export type FieldErrorReason = (typeof FIELD_ERROR_REASONS)[keyof typeof FIELD_ERROR_REASONS];
 
-/** The reason in `details.code` of an API error body, or null when absent. */
 export function errorDetailsReason(details: unknown): string | null {
   const code = (details as { code?: unknown } | null | undefined)?.code;
   return typeof code === "string" ? code : null;
 }
 
-/** Values an API error's reason copy can interpolate, from its `details`. */
 export function errorDetailsValues(details: unknown): Record<string, string> {
   const maxMb = (details as { maxMb?: unknown } | null | undefined)?.maxMb;
   return typeof maxMb === "number" ? { maxMb: String(maxMb) } : {};
@@ -205,5 +203,5 @@ export function errorDetailsValues(details: unknown): Record<string, string> {
  * in all three locales when adding a reason that a user can trigger.
  */
 export function errorReasonCopyKey(reason: string): string {
-  return `apiError_${reason}`;
+  return `apiError_${reason.toLowerCase()}`;
 }

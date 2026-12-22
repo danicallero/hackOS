@@ -2,12 +2,10 @@ import type { SortKey } from "@/components/common/data-table";
 import { api } from "@/lib/api";
 import type { ResponseRow } from "@/lib/applications";
 
-// H13/H14: the review tables read one page at a time; filtering, sorting and
-// counting happen in the API over the whole filtered set.
+// H13, H14
 
 export const RESPONSES_PAGE_SIZE = 50;
 
-/** Table column id to the API's `sort` field. */
 export const SORT_FIELD_BY_COLUMN: Record<string, string> = {
   applicant: "name",
   status: "status",
@@ -18,7 +16,6 @@ export const SORT_FIELD_BY_COLUMN: Record<string, string> = {
 };
 
 export interface ResponseQuery {
-  /** The workspace's statuses, narrowed by the status filter when it has a selection. */
   statuses: string[];
   wave: number | null;
   search: string;
@@ -29,7 +26,6 @@ export interface ResponseQuery {
   score?: { op: "gt" | "lt" | "eq"; value: number };
 }
 
-/** Query string for the list, ids and counts routes; `{}` entries are left out. */
 export function responseQueryString(
   query: ResponseQuery,
   extra: Record<string, string | number | undefined> = {},
@@ -108,7 +104,6 @@ export function getResponseCounts(
   );
 }
 
-/** Every id of the filtered set, in the table's sort order. */
 export async function getResponseIds(
   applicationId: number,
   query: ResponseQuery,
@@ -121,7 +116,7 @@ export async function getResponseIds(
   return ids;
 }
 
-/** Keeps the selection of other pages while a page's checkboxes change (H14). */
+/** H14 */
 export function mergePageSelection(
   current: ReadonlySet<string>,
   pageIds: readonly string[],
@@ -133,7 +128,6 @@ export function mergePageSelection(
   return merged;
 }
 
-/** Selected ids in the table's order, ids outside the filtered set last. */
 export function orderSelection(selected: readonly number[], order: readonly number[]): number[] {
   const position = new Map(order.map((id, index) => [id, index]));
   return [...selected].sort(
@@ -155,7 +149,7 @@ export function hasActiveResponseFilters(
   );
 }
 
-/** Rows by id, in the list shape; ids outside the caller's reach are simply absent. */
+/** Ids outside the caller's reach are simply absent. */
 export async function fetchRowsByIds(
   applicationId: number,
   ids: readonly number[],

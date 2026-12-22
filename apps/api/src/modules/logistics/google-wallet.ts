@@ -23,13 +23,7 @@ import {
 } from "./wallet-passes.js";
 import { readWalletSettings, safeWalletLink, venueDirections } from "./wallet-settings.js";
 
-/**
- * Google Wallet (H28). Event tickets use Google's EventTicketClass and
- * EventTicketObject resources, embedded inline in the signed Save to Google
- * Wallet JWT. Badges remain Generic passes. Ticket classes are created and
- * approved separately; issuing a ticket embeds only the object in the JWT.
- * OAuth is used by the worker for class updates and expiration.
- */
+/** H28: ticket classes are approved separately, so the Save JWT embeds only the object. */
 
 const WALLET_API_BASE = "https://walletobjects.googleapis.com/walletobjects/v1";
 const OAUTH_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -157,7 +151,6 @@ function isoDate(value: string | Date | null): string | null {
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
-// `end` is only usable when it falls strictly after `start`.
 function eventWindow(event: GoogleEventConfig) {
   const start = isoDate(event.event_starts_at ?? event.hacking_starts_at);
   const end = isoDate(event.event_ends_at ?? event.hacking_ends_at);
@@ -202,8 +195,7 @@ function cardRows(paths: string[]) {
         ? { twoItems: { startItem: templateItem(paths[i]!), endItem: templateItem(paths[i + 1]!) } }
         : { oneItem: { item: templateItem(paths[i]!) } },
     );
-  // Google rejects a card template with more than three rows. Remaining
-  // visible fields still appear in the details template below.
+  // Google rejects a card template with more than three rows.
   return rows.slice(0, 3);
 }
 
@@ -276,10 +268,8 @@ function eventTicketClass(event: GoogleEventConfig) {
     linksModuleData: { uris: [] },
     appLinkData: googleAppLink(event.settings),
     dateTime: Object.keys(dateTime).length > 0 ? dateTime : null,
-    // EventVenue is what the built-in Wallet template reads for the title and
-    // detail sections. The event settings currently store a venue name (not a
-    // postal address), so use that value as the required address fallback
-    // until a separate postal-address field is introduced.
+    // The template reads EventVenue for its title; no postal address is stored, so the venue
+    // name fills the required address.
     venue: venueName ? { name: localized(venueName), address: localized(venueName) } : null,
     logo: logo ?? null,
     heroImage: heroImage ?? null,
@@ -288,9 +278,8 @@ function eventTicketClass(event: GoogleEventConfig) {
       cardTemplateOverride: { cardRowTemplateInfos },
       detailsTemplateOverride: { detailsItemInfos },
     },
-    // Google currently marks this legacy field as deprecated, but it remains
-    // part of EventTicketClass and is the only location shape represented by
-    // hackOS's existing venue model (name + coordinates).
+    // `locations` is deprecated by Google but is the only shape that fits a name plus
+    // coordinates.
     locations: hasVenueCoordinates(event)
       ? [{ latitude: event.venue_latitude, longitude: event.venue_longitude }]
       : [],
@@ -322,8 +311,7 @@ function googleBackModules(event: GoogleEventConfig) {
     ...event.pass_back_fields.filter((field) => !safeWalletLink(field.value)),
     { label: labels.organizedBy, value: ORGANIZATION_NAME },
   ];
-  // H28: Google displays at most ten text modules per class/object. Keep every
-  // configured field; group overflow into the final details block.
+  // H28: Google displays at most ten text modules per class/object.
   const modules = fields
     .slice(0, 9)
     .map((field, i) => ({ id: `back_${i}`, header: field.label, body: field.value }));
@@ -477,11 +465,7 @@ async function passContent(userId: number, purpose: Purpose): Promise<GooglePass
   };
 }
 
-/**
- * Ensures a `wallet_passes` row (platform=google) and returns a "Save to
- * Google Wallet" link. The approved Event Ticket class is referenced by ID;
- * the per-user object is carried by the signed JWT.
- */
+/** H28 */
 export async function buildGoogleSaveUrl(userId: number, purpose: Purpose): Promise<string> {
   requireConfigured();
 
@@ -499,8 +483,8 @@ export async function buildGoogleSaveUrl(userId: number, purpose: Purpose): Prom
   }
   const content = await passContent(userId, purpose);
 
-  // H28: materialize full content through REST, then sign an ID-only JWT so
-  // custom fields/artwork cannot exceed Google's recommended URL length.
+  // H28: content goes through REST and the JWT carries only ids, so it cannot exceed Google's
+  // URL length limit.
   await refreshGooglePassObject(pass, content);
   const payload =
     purpose === "ticket"
@@ -549,10 +533,7 @@ async function requestAccessToken(): Promise<string> {
   return cachedToken.token;
 }
 
-/**
- * Concurrent callers with an expired cache share one token exchange; a failed
- * exchange is not cached, so the next caller retries.
- */
+/** A failed exchange is not cached. */
 async function getAccessToken(): Promise<string> {
   if (cachedToken && cachedToken.expiresAt - 60_000 > Date.now()) return cachedToken.token;
   tokenRequest ??= requestAccessToken().finally(() => {
@@ -562,31 +543,18 @@ async function getAccessToken(): Promise<string> {
 }
 
 /**
- * Class-sync memo (H28). Every Save URL used to PATCH the shared class before
- * its object. The class body is derived from the same event content that is
- * about to be sent, so an identical body (by SHA-256) that Google already
- * accepted moments ago is redundant. A config edit changes the body and
- * therefore the fingerprint, so the next sync after the edit writes it. This
- * is not a freshness guarantee: the memo can hide an out-of-band class change
- * (console, another API instance) for up to CLASS_SYNC_TTL_MS, and another
- * instance may write a different body at any time.
- *
- * PATCHes for one class are serialized in start order, so the last write to
- * land is the last one started and the memo can say which body that was. The
- * memo is trusted only while nothing is queued or in flight (a pending PATCH
- * of another body would overwrite it), and it is cleared by any failure or
- * 404, whose effect on Google's state is unknown. Waiting only happens when
- * syncs of different bodies overlap, which is rare (config edits).
+ * H28: skips re-PATCHing a class body Google acknowledged within the TTL. Explicit refreshes
+ * bypass the memo, so a settings edit always reaches Google; the TTL bounds how long an
+ * out-of-band change (console, another instance) stays unrepaired. PATCHes are serialized per
+ * class so the memo matches the last write, and it is dropped on failure or 404.
  */
 const CLASS_SYNC_TTL_MS = 5 * 60_000;
 interface ClassSyncState {
   syncedFingerprint: string | null;
   syncedAt: number;
-  /** Attempts queued or running. */
   pending: number;
-  /** Body of the most recently queued attempt; joinable while pending > 0. */
   lastQueued: { fingerprint: string; promise: Promise<void> } | null;
-  /** Settles when the most recently queued attempt has finished (never rejects). */
+  /** Never rejects. */
   tail: Promise<void>;
 }
 const classSyncStates = new Map<string, ClassSyncState>();
@@ -595,7 +563,7 @@ function fingerprintOf(body: unknown): string {
   return createHash("sha256").update(JSON.stringify(body)).digest("hex");
 }
 
-/** `apply` resolves true when Google acknowledged the body, false on a 404 no-op. */
+/** `apply` resolves false on a 404 no-op. */
 async function syncClass(
   key: string,
   body: unknown,
@@ -622,8 +590,7 @@ async function syncClass(
       Date.now() - current.syncedAt < CLASS_SYNC_TTL_MS
     )
       return;
-    // The same body is already the last write queued: it lands after every
-    // other pending write, so waiting for it is equivalent to writing.
+    // The same body is queued last, so awaiting it equals writing.
     if (current.pending > 0 && current.lastQueued?.fingerprint === fingerprint)
       return current.lastQueued.promise;
   }
@@ -647,15 +614,11 @@ async function syncClass(
 }
 
 /**
- * Updates the shared EventTicketClass. Google propagates class changes to all
- * saved EventTicketObjects, so one PATCH is enough for an event-wide edit.
- * A class may not exist yet when a user only generated a link but did not save
- * it; that 404 is harmless and is intentionally treated as a no-op.
+ * H28: Google propagates the class to all saved objects. A 404 means nobody saved a ticket yet.
  */
 export async function refreshGoogleEventTicketClass(): Promise<void> {
   requireConfigured();
   const { reviewStatus: _reviewStatus, ...body } = eventTicketClass(await readEventConfig());
-  // Explicit refreshes (settings edits, manual sync) always write.
   await syncClass(eventTicketClassId(), body, () => patchEventTicketClass(body), { force: true });
 }
 
@@ -690,7 +653,7 @@ async function patchEventTicketClass(body: Record<string, unknown>): Promise<boo
   return true;
 }
 
-/** Marks a Google Wallet object expired (H28: rotation invalidates the old pass). */
+/** H28 */
 export async function expireGoogleObject(
   objectId: string,
   objectType: GoogleObjectType = "generic",
@@ -724,8 +687,6 @@ export async function refreshGooglePassObject(
   if (!pass.google_object_id) return;
   const data = content ?? (await passContent(pass.user_id, pass.purpose));
   if (pass.google_object_type === "event_ticket") {
-    // The approved class belongs to this deployment; sync it before issuance
-    // unless the identical body was just acknowledged (see syncClass).
     if (content) {
       const { reviewStatus: _reviewStatus, ...classBody } = eventTicketClass(data.event);
       await syncClass(eventTicketClassId(), classBody, () => patchEventTicketClass(classBody));
@@ -748,7 +709,6 @@ export async function refreshGooglePassObject(
       upsertGoogleResource("genericClass", classId(pass.purpose), genericClassBody).then(
         () => true,
       );
-    // Only Save URLs carry fresh content; worker refreshes always write.
     if (content) await syncClass(classId(pass.purpose), genericClassBody, sync);
     else await syncClass(classId(pass.purpose), genericClassBody, sync, { force: true });
     await upsertGoogleResource(
@@ -770,8 +730,7 @@ async function upsertGoogleResource(resource: string, id: string, body: unknown)
     method: "PATCH",
   });
   if (response.status === 404) {
-    // Null clears a field on PATCH, but optional nulls are omitted when a new
-    // object is inserted. Keep the same content source for both requests.
+    // PATCH clears a field with null, but inserts must omit optional nulls.
     const insertBody = Object.fromEntries(
       Object.entries(body as Record<string, unknown>).filter(([, value]) => value !== null),
     );

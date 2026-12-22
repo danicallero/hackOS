@@ -3,18 +3,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 /**
- * Fits `contentRef` inside `containerRef` with zero horizontal letterboxing:
- * the grid must always span the full screen width edge-to-edge (H41 — every
- * TV size/aspect ratio, not just a shrunken slice of a landscape design), and
- * only the height axis is allowed to drive scaling.
- *
- * `contentWidthPercent` is the CSS width (as a %, e.g. "125%") the caller
- * must apply to the *same* element before the `scale` transform: widening it
- * by `1 / scale` pre-transform means the transform brings it back to exactly
- * 100% of the container post-transform, instead of shrinking width along
- * with height under a single uniform `scale()`. This is safe because every
- * label in these cards is single-line `truncate` text, so natural height
- * never depends on width — no feedback loop between the two.
+ * H41: the grid spans the full width on every TV; only height drives scaling. Apply
+ * `contentWidthPercent` to the scaled element so `scale()` brings it back to 100%
+ * width. Safe only while every label is single-line, so height never depends on width.
  */
 export function useFitToViewport(maxScale = 1.4) {
   const containerRef = useRef<HTMLDivElement>(null);

@@ -276,8 +276,7 @@ export function TeamQueueSearch({
             <div className="divide-border divide-y border-y">
               {memberships.map((entry) => {
                 const eta = etaLabel(entry, t);
-                // #931: the API reports occupancy through shared members too,
-                // so the state is visible before a move is attempted (H30).
+                // #931, H30: occupancy includes shared members.
                 const { blocksMove, evaluating } = membershipBusyState(entry);
                 return (
                   <div
@@ -364,7 +363,7 @@ function TeamQueueActions({
   const canDisqualify = canAdmin && !["completed", "disqualified"].includes(entry.status);
   const busyReason = t("queueActionBlockedBusy");
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
+    <div className="flex shrink-0 flex-wrap items-center gap-(--space-related) sm:justify-end">
       {showManualCall && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -51,9 +51,8 @@ export async function collectExportPrefixes(
       WHERE subject_user_id = $1 AND type = 'export'`,
     [userId],
   );
-  // Export workers upload under this request-owned prefix. Keeping the
-  // prefix separate from storage_key closes the race where the bytes have
-  // been uploaded but markCompleted has not yet persisted the key.
+  // Uploads land under this prefix before markCompleted persists storage_key, so cleanup must not
+  // rely on the key.
   return rows.map((row) => `exports/${row.id}/`);
 }
 
@@ -147,9 +146,7 @@ export async function deleteStorageArtifacts(
 ): Promise<void> {
   try {
     await deleteSubjectUploadObjects(preparation.targetId);
-    // #934/#935: account photo and directory CV, including any object a
-    // replaced upload left behind. The users/profile rows holding their keys
-    // are deleted or scrubbed by the same removal.
+    // #934, #935: the prefix also holds objects left behind by replaced uploads.
     await deletePrefix(profilePrefix(preparation.targetId));
     for (const prefix of preparation.uploadPrefixes) await deletePrefix(prefix);
     for (const prefix of preparation.exportPrefixes) await deletePrefix(prefix);

@@ -5,7 +5,7 @@ import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { requireApplication } from "./forms.js";
 
-/** H10/H12: SQL condition for a grant that still lets its holder submit. */
+/** H10/H12 */
 export const ACTIVE_LATE_GRANT = `(g.expires_at IS NULL OR g.expires_at > now())`;
 
 export async function activeLateGrant(
@@ -21,7 +21,6 @@ export async function activeLateGrant(
   return rows[0];
 }
 
-/** Forms the user holds an active grant for. */
 export async function lateGrantedFormIds(db: Queryable, userId: number): Promise<Set<number>> {
   const { rows } = await db.query<{ application_id: number }>(
     `SELECT g.application_id FROM application_late_grants g
@@ -48,7 +47,6 @@ export async function listLateGrants(actorId: number, applicationId: number) {
   return rows;
 }
 
-/** Accounts that can be granted: active, with no response or only a draft. */
 export async function searchLateGrantCandidates(
   actorId: number,
   applicationId: number,
@@ -128,10 +126,7 @@ export async function grantLateSubmission(
   });
 }
 
-/**
- * H10: redeeming a participant link grants its form, reviewed like any other
- * submission. An account that already submitted it gets nothing.
- */
+/** H10: an account that already submitted the form gets nothing. */
 export async function grantLinkLateSubmission(
   client: Queryable,
   applicationId: number,

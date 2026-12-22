@@ -123,7 +123,7 @@ describe("availability replacement (H62)", () => {
     );
   });
 
-  /** Day lines 2400 px wide (100 px per hour), 60 px apart; the test fires their pointer events. */
+  /** 100 px per hour, lines 60 px apart. */
   function timeline() {
     const tracks = [...container.querySelectorAll<HTMLElement>("[data-track]")];
     for (const [row, track] of tracks.entries()) {
@@ -267,7 +267,7 @@ describe("availability replacement (H62)", () => {
     expect(dialog()).toBeTruthy();
   });
 
-  /** Drags the marked stretch (10:00-12:00, 1000-1200 px on the second line) from `from` to `to` px. */
+  /** 10:00-12:00 is 1000-1200 px on the second line. */
   async function dragSegment(from: number, to: number, toRow = 1) {
     const lines = timeline();
     const segment = container.querySelector<HTMLElement>(

@@ -11,7 +11,6 @@ import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-act
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
-import { PageSection } from "@/components/common/page-section";
 import { RangePager } from "@/components/common/range-pager";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -20,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useHeldList } from "@/hooks/use-held-list";
 import { usePagedResource } from "@/hooks/use-paged-resource";
 import { apiErrorText } from "@/lib/api-error-text";
 import {
@@ -31,13 +31,17 @@ import {
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
-import { IssueCertificateDialog } from "./issue-certificate-dialog";
+import { IssueCertificatePanel } from "./issue-certificate-panel";
 
 const PAGE_SIZE = 15;
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** #1083: named guest documents remain manageable after the issuance dialog closes. */
-export function IssuedCertificates() {
+/** #1083: guest documents stay manageable after the issuance dialog closes. */
+export function IssuedCertificates({
+  header,
+}: {
+  header: (create: React.ReactNode) => React.ReactNode;
+}) {
   const { t, language } = useLocale();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<IssuedQuery["status"]>("all");
@@ -59,6 +63,10 @@ export function IssuedCertificates() {
         signal,
       ),
   );
+  // H55: a revoked certificate stays in a "valid" list until the filters change.
+  const held = useHeldList(issued.data?.items ?? [], (c) => c.id, {
+    scope: JSON.stringify([filterKey, offset]),
+  });
   const [pending, setPending] = useState(false);
   const [revoking, setRevoking] = useState<Certificate | null>(null);
   const [reason, setReason] = useState("");
@@ -73,6 +81,9 @@ export function IssuedCertificates() {
       setPending(false);
     }
   }
+  const filtering = Boolean(q) || status !== "all" || scope !== "all";
+  // docs/ui-standard.md §3: a first-time empty replaces the table and its toolbar.
+  const firstTimeEmpty = !filtering && !search && issued.data?.total === 0;
   const statusOf = (c: Certificate) => (
     <StatusBadge tone={c.revokedAt ? "danger" : "success"}>
       {t(c.revokedAt ? "certificateRevoked" : "certificateValid")}
@@ -147,54 +158,62 @@ export function IssuedCertificates() {
     },
   ];
   return (
-    <PageSection
-      prominent
-      title={t("certificateIssuedRegister")}
-      action={<IssueCertificateDialog onIssued={issued.reload} />}
-    >
-      <ListToolbar
-        search={{
-          id: "issued-certificate-search",
-          label: t("certificateSearchIssued"),
-          value: search,
-          onValueChange: setSearch,
-        }}
-        filters={[
-          {
-            id: "recipients",
-            label: t("certificateRecipients"),
-            icon: UsersIcon,
-            type: "single",
-            value: scope,
-            resetValue: "all",
-            onChange: setScope,
-            options: [
-              { value: "all", label: t("certificateAllRecipients") },
-              { value: "guests", label: t("certificateGuestRecipients") },
-            ],
-          },
-          {
-            id: "status",
-            label: t("statusColumn"),
-            icon: SealCheckIcon,
-            type: "single",
-            value: status,
-            resetValue: "all",
-            onChange: (value) => setStatus(value as IssuedQuery["status"]),
-            options: [
-              { value: "all", label: t("certificateAllStatuses") },
-              { value: "valid", label: t("certificateValid") },
-              { value: "revoked", label: t("certificateRevoked") },
-            ],
-          },
-        ]}
-      />
+    <>
+      {header(<IssueCertificatePanel variant="default" onIssued={issued.reload} />)}
+      {!firstTimeEmpty && (
+        <ListToolbar
+          search={{
+            id: "issued-certificate-search",
+            label: t("certificateSearchIssued"),
+            value: search,
+            onValueChange: setSearch,
+          }}
+          filters={[
+            {
+              id: "recipients",
+              label: t("certificateRecipients"),
+              icon: UsersIcon,
+              type: "single",
+              value: scope,
+              resetValue: "all",
+              onChange: setScope,
+              options: [
+                { value: "all", label: t("certificateAllRecipients") },
+                { value: "guests", label: t("certificateGuestRecipients") },
+              ],
+            },
+            {
+              id: "status",
+              label: t("statusColumn"),
+              icon: SealCheckIcon,
+              type: "single",
+              value: status,
+              resetValue: "all",
+              onChange: (value) => setStatus(value as IssuedQuery["status"]),
+              options: [
+                { value: "all", label: t("certificateAllStatuses") },
+                { value: "valid", label: t("certificateValid") },
+                { value: "revoked", label: t("certificateRevoked") },
+              ],
+            },
+          ]}
+        />
+      )}
       <DataTable
         grid="issued-certificate"
         columns={columns}
-        data={issued.data?.items ?? []}
+        data={held.items}
         getRowId={(c) => String(c.id)}
         loading={issued.initialLoading}
+        empty={{ title: t("certificatesNone"), art: "diploma" }}
+        filteredEmpty={{
+          active: filtering,
+          onClear: () => {
+            setSearch("");
+            setStatus("all");
+            setScope("all");
+          },
+        }}
         sort={sort}
         onSortChange={setSort}
         error={
@@ -243,7 +262,9 @@ export function IssuedCertificates() {
                 const target = revoking;
                 if (!target) return;
                 void run(async () => {
+                  held.hold(target);
                   await certificatesApi.revoke(target.id, reason.trim());
+                  held.hold({ ...target, revokedAt: new Date().toISOString() });
                   setRevoking(null);
                 });
               }}
@@ -262,6 +283,6 @@ export function IssuedCertificates() {
           disabled={pending}
         />
       </Modal>
-    </PageSection>
+    </>
   );
 }

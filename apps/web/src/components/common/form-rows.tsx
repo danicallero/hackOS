@@ -1,7 +1,6 @@
 "use client";
 
-// The mobile creator's grouped rows (H48, H59): one bounded card per concern, a
-// leading symbol per row and hairlines that start where the text does.
+// H48, H59
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
@@ -16,17 +15,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-/** A field written straight on its row. */
 export const BARE_FIELD =
   "border-0 bg-transparent px-0 shadow-none hover:border-0 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent";
 
 type Variant = "grouped" | "settings";
 const VariantContext = createContext<Variant>("grouped");
 
-/**
- * Settings pages (docs/ui-standard.md §1 T4) draw the same rows open, with
- * each label above its field; elsewhere rows are grouped in a card.
- */
+/** docs/ui-standard.md §1 T4: settings pages draw the rows open. */
 export function FormRowsVariant({
   value,
   children,
@@ -63,7 +58,6 @@ export function Row({
   children,
 }: {
   icon?: PhosphorIcon;
-  /** Replaces the symbol in the leading column. */
   marker?: React.ReactNode;
   error?: string;
   errorId?: string;
@@ -89,7 +83,6 @@ export function Row({
   );
 }
 
-/** A labelled control: beside its label, or under it where there is no room. */
 export function FieldRow({
   id,
   label,
@@ -97,10 +90,10 @@ export function FieldRow({
   error,
   children,
 }: {
-  /** The control's id; hint and error are `${id}-hint` and `${id}-error`. */
+  /** Hint and error ids are `${id}-hint` and `${id}-error`. */
   id: string;
   label: string;
-  /** Only for a consequence that the label does not make obvious. */
+  /** Only for a consequence the label does not make obvious. */
   hint?: string;
   error?: string;
   children: React.ReactNode;
@@ -119,7 +112,7 @@ export function FieldRow({
   return (
     <FieldControlContext.Provider value={field}>
       {settings ? (
-        <div className="min-w-0 space-y-1.5 py-2">
+        <div className="min-w-0 space-y-(--space-related) py-2">
           <Label htmlFor={id}>{label}</Label>
           <div className="flex min-w-0 items-center gap-2 *:min-w-0">{children}</div>
           {hint && (
@@ -133,7 +126,7 @@ export function FieldRow({
         <Row
           error={error}
           errorId={`${id}-error`}
-          className="flex-col items-stretch gap-1.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          className="flex-col items-stretch gap-(--space-related) py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
         >
           <span className="min-w-0">
             <Label htmlFor={id} className="font-normal">
@@ -154,7 +147,6 @@ export function FieldRow({
   );
 }
 
-/** A row that says what a concern holds and opens its subview. */
 export function SummaryRow({
   id,
   icon,
@@ -168,7 +160,6 @@ export function SummaryRow({
   icon: PhosphorIcon;
   label: string;
   value?: string;
-  /** The label reads as a placeholder until the row has something to show. */
   muted?: boolean;
   error?: string;
   onOpen: () => void;
@@ -217,7 +208,6 @@ export function SwitchRow({
   );
 }
 
-/** A selectable row: a native radio or checkbox drawn as the app's round check. */
 export function ChoiceRow({
   label,
   hint,
@@ -226,7 +216,7 @@ export function ChoiceRow({
 }: { label: string; hint?: string } & Omit<React.ComponentProps<"input">, "className"> & {
     className?: string;
   }) {
-  // Round marks pick one, square marks pick any: the shape says which before trying.
+  // Round marks pick one, square marks pick any.
   const [Checked, Unchecked] =
     input.type === "checkbox" ? [CheckSquareIcon, SquareIcon] : [CheckCircleIcon, CircleIcon];
   const Mark = input.checked ? Checked : Unchecked;

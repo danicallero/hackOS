@@ -8,15 +8,9 @@ import { getRequestContext } from "../../lib/request-context.js";
 import { hasEventAccess } from "../identity/role.js";
 import { lockRoleGraph } from "../identity/role-authority.js";
 
-/**
- * Shared `wallet_passes` bookkeeping for both providers (H28). Apple and
- * Google issue their pass content very differently, but "does this user
- * still qualify" and "reuse the active row or issue a fresh one, audited"
- * are identical — factored out so the two provider modules don't duplicate
- * the SELECT ... FOR UPDATE / INSERT / audit dance.
- */
+/** H28 */
 
-// H28: owned here so the sync worker and Apple push senders need not import the pass builder.
+// H28: lives here so the sync worker and push sender need not import the pass builder.
 export const PASS_TYPE_IDENTIFIER = config.APPLE_PASS_TYPE_IDENTIFIER ?? "pass.local.hackos";
 
 export type Purpose = "ticket" | "badge";
@@ -58,9 +52,7 @@ export function resolvePassIdentity(
 
 async function assertEntitled(userId: number, purpose: Purpose): Promise<void> {
   if (purpose === "ticket") {
-    // Not a mere row check: `tickets` is permanent once issued (plan/07
-    // invariant 7), so re-issuing/refreshing a wallet pass must instead gate
-    // on whether the person currently holds real event access.
+    // H28: tickets are permanent (plan/07 invariant 7), so gate on current event access.
     if (!(await hasEventAccess(pool, userId))) throw new NotFoundError("Ticket not issued");
     const { rows } = await pool.query(
       `SELECT 1 FROM tickets WHERE user_id = $1 AND event_key = current_edition()`,
@@ -86,8 +78,7 @@ async function lockEntitledUser(
   purpose: Purpose,
 ): Promise<void> {
   await lockRoleGraph(client);
-  // H54: serialize pass issuance with account removal. The preflight above
-  // is only advisory; this row lock is the authoritative state check.
+  // H54: the preflight above is advisory; this row lock is authoritative.
   const activeUser = await client.query(
     `SELECT 1 FROM users
       WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
@@ -121,9 +112,7 @@ async function createPassRecord(
   googleObjectId: string | null,
   googleObjectType: GoogleObjectType | null,
 ): Promise<PassRow> {
-  // The serial is copied to an installed Wallet pass and may outlive the
-  // database row. Never encode the internal user id in that external
-  // identifier (H54); the random suffix is the only account correlation.
+  // H54: the serial outlives the row on installed passes, so it never encodes the user id.
   const serial = `${purpose}-${randomBytes(16).toString("hex")}`;
   const auth = randomBytes(24).toString("base64url");
   const created = await client.query(
@@ -145,8 +134,6 @@ async function createPassRecord(
     ],
   );
   await audit(client, {
-    // H53: a session download is the holder's own action; a scoped link acts
-    // for the pass owner; with no request, the system issued it.
     actorId: getRequestContext() ? userId : null,
     actorKind: getRequestContext()
       ? getRequestContext()?.getActorId?.()
@@ -161,12 +148,7 @@ async function createPassRecord(
   return created.rows[0];
 }
 
-/**
- * Returns the active pass row for (user, purpose, platform), issuing a fresh
- * one if none exists (the previous one may be `voided`, e.g. after badge
- * rotation — the partial unique index in 0500_logistics_offline_wallet_delta
- * allows exactly one non-voided row per (user, purpose, platform)).
- */
+/** The partial unique index allows one non-voided row per (user, purpose, platform). */
 export async function ensurePassRecord(
   userId: number,
   purpose: Purpose,
@@ -176,9 +158,8 @@ export async function ensurePassRecord(
   await assertEntitled(userId, purpose);
 
   return withTransaction(async (client) => {
-    // Role mutations and pass issuance use the same ordering (role graph,
-    // then user row), so a last-role removal cannot race this final
-    // entitlement check and issue a fresh ticket pass afterwards.
+    // Same lock order as role mutations, so a last-role removal cannot race into a fresh ticket
+    // pass.
     await lockEntitledUser(client, userId, purpose);
     const existing = await client.query(
       `SELECT id, user_id, purpose, platform, serial_number, authentication_token,
@@ -203,10 +184,8 @@ export async function ensurePassRecord(
 }
 
 /**
- * Returns a Google pass using the requested resource type. Rows created by
- * the original implementation have a GenericObject even for tickets; when
- * one of those tickets is requested again, retire that row and issue a fresh
- * EventTicketObject row so the old external object can be expired safely.
+ * Early rows made GenericObjects even for tickets; those are retired so the old external object
+ * expires.
  */
 export async function ensureGooglePassRecord(
   userId: number,
@@ -279,21 +258,13 @@ export async function ensureGooglePassRecord(
 }
 
 /**
- * Bumps every Apple pass's update_tag so `appleChangedSerials` reports them
- * changed on Wallet's next poll. Pass content (event name, venue, back
- * fields, ...) is regenerated fresh from the DB on every fetch (`wallet.ts`'s
- * `passPayload`), so bumping the tag is the only state change needed — the
- * caller still has to push (`enqueueWalletSync`) so devices refetch promptly
- * instead of waiting for their next scheduled poll. Includes voided passes:
- * they're still servable via the webservice re-fetch path and should reflect
- * up-to-date content too.
+ * Content is rebuilt on every fetch, so bumping the tag is the only state change; the caller
+ * must still `enqueueWalletSync`. Voided passes are included because they can still be
+ * re-fetched.
  */
 export async function bumpAllAppleWalletUpdateTags(db: Queryable = pool): Promise<number[]> {
-  // H28 / #896: a device cursor is the maximum tag across its passes.
-  // Advance beyond all existing Apple tags even when the DB clock lags
-  // issuance's Node clock; the row floor also protects concurrent bumps.
-  // Numeric casts accept fractional-second tags stored on older voided badge
-  // passes; the resulting tag is integer milliseconds.
+  // H28, #896: a device cursor is the max tag across its passes, so advance beyond every Apple
+  // tag even if the DB clock lags Node's. Numeric casts accept old fractional tags.
   const { rows } = await db.query(
     `UPDATE wallet_passes SET update_tag = GREATEST(
         (extract(epoch FROM clock_timestamp()) * 1000)::bigint,
@@ -307,7 +278,6 @@ export async function bumpAllAppleWalletUpdateTags(db: Queryable = pool): Promis
   return rows.map((r: { id: number }) => r.id);
 }
 
-/** Active passes whose provider should receive an event-wide Wallet refresh. */
 export async function listActiveWalletPassIds(): Promise<number[]> {
   const { rows } = await pool.query(
     `SELECT id FROM wallet_passes
@@ -317,9 +287,8 @@ export async function listActiveWalletPassIds(): Promise<number[]> {
 }
 
 /**
- * H28: voids a user's active passes of one purpose and returns only those. The
- * new tag is past every Apple device cursor (max tag) and at least one second
- * past the pass's own, so both the serial poll and `If-Modified-Since` see it.
+ * H28: the new tag passes every device cursor and is at least a second newer, so serial polls
+ * and `If-Modified-Since` both see it.
  */
 async function voidPasses(
   client: pg.PoolClient,
@@ -345,18 +314,12 @@ async function voidPasses(
   return rows.map((row) => row.id);
 }
 
-/** Badge passes die on badge rotation or removal (H23, H28). */
+/** H23, H28 */
 export function voidBadgePasses(client: pg.PoolClient, userId: number): Promise<number[]> {
   return voidPasses(client, [userId], "badge");
 }
 
-/**
- * Voids any active ticket-purpose wallet passes for a user who just lost
- * event access (declined/revoked after confirming). The underlying `tickets`
- * row is untouched (plan/07 invariant 7); this only closes off the wallet pass
- * representation, which the caller then pushes to devices via
- * `enqueueWalletSync`.
- */
+/** The `tickets` row is untouched (plan/07 invariant 7). */
 export function voidTicketPasses(client: pg.PoolClient, userId: number): Promise<number[]> {
   return voidPasses(client, [userId], "ticket");
 }

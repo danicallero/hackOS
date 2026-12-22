@@ -1,17 +1,15 @@
 "use client";
 
-// A company on one page (H43, H44, H73): everything is read here, short edits
-// open in dialogs.
+// H43, H44, H73
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BackLink } from "@/components/common/back-link";
-import { ContextualError } from "@/components/common/contextual-error";
-import { EmptyState } from "@/components/common/empty-state";
 import { HeroBackdrop } from "@/components/common/hero-backdrop";
 import { PageLayout } from "@/components/common/page-layout";
+import { PageState } from "@/components/common/page-state";
 import { SkeletonRecord } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -28,7 +26,7 @@ import { EnterpriseOverview } from "./enterprise-overview";
 import { MembersCard } from "./members-card";
 import { StandTagsCard } from "./stand-tags-card";
 
-/** Old `?tab=` links land on the section, or the dialog, that replaced the tab. */
+/** Keeps old `?tab=` links working. */
 const TAB_ANCHORS: Record<string, string> = {
   members: "enterprise-members",
   judges: "enterprise-members",
@@ -80,7 +78,6 @@ export default function EnterpriseDetailPage({
   const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
   const validId = Number.isFinite(id);
-  // Soft, in-place refresh when another admin edits this enterprise elsewhere.
   // A failed background refetch keeps the loaded enterprise (#1012).
   const {
     data: enterprise,
@@ -111,36 +108,23 @@ export default function EnterpriseDetailPage({
   }
 
   if (!validId || shownError || !enterprise) {
-    if (!notFound) {
-      const transient =
-        !(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500;
-      return (
-        <>
-          {embedded && backHref && (
-            <BackLink href={backHref} label={t("companies")} useOrigin={false} />
-          )}
-          <ContextualError
-            message={errorMsg || t("couldNotLoadEnterprise")}
-            onRetry={transient ? () => refetch() : undefined}
-          />
-        </>
-      );
-    }
+    const transient =
+      !notFound &&
+      (!(shownError instanceof ApiError) || shownError.status === 429 || shownError.status >= 500);
     return (
-      <div className="space-y-6">
-        {(!embedded || backHref) && (
-          <BackLink
-            href={backHref ?? "/enterprises"}
-            label={embedded ? t("companies") : t("enterprises")}
-            useOrigin={!embedded}
-          />
-        )}
-        <EmptyState
-          art="warning"
-          title={t("enterpriseNotFoundTitle")}
-          description={errorMsg || t("enterpriseNotLoadedDesc")}
-        />
-      </div>
+      <PageState
+        art={notFound ? "lost" : "warning"}
+        title={notFound ? t("enterpriseNotFoundTitle") : t("couldNotLoadEnterprise")}
+        description={errorMsg || t("enterpriseNotLoadedDesc")}
+        back={
+          backHref
+            ? { href: backHref, label: t("companies") }
+            : canManage
+              ? { href: "/enterprises", label: t("enterprises") }
+              : undefined
+        }
+        onRetry={transient ? () => refetch() : undefined}
+      />
     );
   }
 

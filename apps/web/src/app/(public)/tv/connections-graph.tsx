@@ -2,9 +2,7 @@
 
 import {
   detectSections,
-  namedPeople,
   type Section,
-  TV_NAMED_PER_SECTION,
   type TvConnectionEdge,
   type TvConnectionNode,
 } from "@hackos/shared/tv-connections";
@@ -30,44 +28,33 @@ import {
   spawnPoint,
 } from "./connections-layout";
 
-/** Camera timing: a calm overview, then one section at a time. */
-export const OVERVIEW_DWELL_MS = 6_000;
-export const SECTION_DWELL_MS = 10_000;
-export const MOVE_MS = 1_600;
-/** Labels fade out this long before the camera starts to move. */
+/** Steps follow the wall clock, so every screen shows the same group at the same moment. */
+export const STEP_MS = 12_000;
+export const MOVE_MS = 1_200;
 export const LABEL_LEAD_MS = 300;
-/** A data update with the camera at rest: new nodes grow in, removed ones fade, kept ones glide. */
 export const DATA_MS = 1_000;
 
-/**
- * org-roam-ui look, always dark: the wall graph draws its own flat canvas whatever
- * the OS or app theme, so logos use their negative variant and nothing needs a
- * light twin. One quiet node color, no glow, no gradient.
- */
+/** Brand rule: flat colors only, no glow or gradient. */
 const PALETTE = {
-  person: "#9aa8ff",
-  edge: "#a9b4e8",
-  foreground: "#e8ebff",
-  /** Light disc + ring behind a company without a (loadable) logo. */
-  neutral: "#e8ebff",
-  neutralRing: "#9aa8ff",
-  neutralText: "#161a33",
-  canvas: "#0b0c14",
+  person: "#a3d5ff",
+  edge: "#a3d5ff",
+  foreground: "#fafafa",
+  neutral: "#fafafa",
+  neutralRing: "#a3d5ff",
+  neutralText: "#030846",
+  halo: "#030846",
+  canvas: "#030846",
   dark: true,
 } as const;
 type Palette = typeof PALETTE;
 
-/**
- * The logo to draw for a company: the negative variant on dark canvases, the
- * plain one on light; a variant that failed to load falls back to the other
- * (same rule as SponsorLogo). Null = no usable logo, draw the neutral disc.
- */
+/** Same fallback rule as SponsorLogo. */
 export function logoCandidates(node: TvConnectionNode, dark: boolean): string[] {
   const urls = dark ? [node.logoNegativeUrl, node.logoUrl] : [node.logoUrl];
   return urls.filter((u, i, all): u is string => Boolean(u) && all.indexOf(u) === i);
 }
 
-/** Probes each company's logo off-DOM so a dead URL falls back instead of drawing a broken image. */
+/** Probed off-DOM so a dead URL falls back instead of drawing a broken image. */
 function useResolvedLogos(nodes: TvConnectionNode[], dark: boolean): Map<string, string | null> {
   const [resolved, setResolved] = useState<Map<string, string | null>>(new Map());
   const started = useRef(new Set<string>());
@@ -94,9 +81,25 @@ function useResolvedLogos(nodes: TvConnectionNode[], dark: boolean): Map<string,
   return resolved;
 }
 
+export function plateLines(name: string): string[] {
+  const text = name.trim();
+  if (text.length <= 12) return [text];
+  const words = text.split(/\s+/);
+  if (words.length < 2) return [`${text.slice(0, 11)}…`];
+  let best = 1;
+  for (let i = 1; i < words.length; i++)
+    if (
+      Math.abs(words.slice(0, i).join(" ").length - words.slice(i).join(" ").length) <
+      Math.abs(words.slice(0, best).join(" ").length - words.slice(best).join(" ").length)
+    )
+      best = i;
+  return [words.slice(0, best).join(" "), words.slice(best).join(" ")].map((l) =>
+    l.length > 14 ? `${l.slice(0, 13)}…` : l,
+  );
+}
+
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-/** Hidden tabs pause the camera; reduced motion keeps the steps but drops the animation. */
 function usePlayback(): { visible: boolean; reduced: boolean } {
   const [visible, setVisible] = useState(true);
   const [reduced, setReduced] = useState(false);
@@ -122,29 +125,33 @@ interface NodeState {
   y: number;
   o: number;
   s: number;
-  /** 0 = in focus, 1 = out of focus: drawn small (constant on-screen size) and faint. */
+  /** 0 = in focus, 1 = out of focus. */
   d: number;
 }
-/** Scale of a node's group: logos grow with sqrt(zoom), dimmed nodes keep their screen size. */
+/** Logos grow with sqrt(zoom); dimmed nodes keep their screen size. */
 export function nodeScale(st: NodeState, company: boolean, zoom: number): number {
-  const base = company ? zoom ** -0.5 : zoom ** -0.3;
+  const base = company ? zoom ** -0.75 : zoom ** -0.3;
   return st.s * (base + ((company ? 0.4 : 1) / zoom - base) * st.d);
 }
-const DIM_ALPHA = 0.07;
+const DIM_ALPHA = 0.28;
 interface EdgeState {
   o: number;
   w: number;
 }
+/** Below this many people the overview draws everyone. */
+const OVERVIEW_PEOPLE_MIN = 60;
 const NO_GHOSTS = { nodes: [] as TvConnectionNode[], edges: [] as TvConnectionEdge[] };
 
 export function ConnectionsGraph({
   nodes: inNodes,
   edges: inEdges,
   label,
+  onStep,
 }: {
   nodes: TvConnectionNode[];
   edges: TvConnectionEdge[];
   label: string;
+  onStep?: (focus: { slot: number; rotates: boolean }) => void;
 }) {
   const { ref, width, height } = useElementSize<HTMLDivElement>();
   const { visible, reduced } = usePlayback();
@@ -152,23 +159,20 @@ export function ConnectionsGraph({
   const worldRef = useRef<SVGGElement>(null);
   const camera = useRef<Camera | null>(null);
   const frame = useRef(0);
-  // Live state of every node (position, opacity, scale) and edge (opacity, width). The
-  // one rAF loop animates it straight on the DOM nodes (no React render per frame);
-  // React only reads it as the initial attributes of an element it (re)renders, so a
-  // re-render never resets a fade or a move.
+  // The rAF loop writes this straight to the DOM; React reads it only for initial attributes, so a
+  // re-render never resets a fade or move.
   const scene = useRef({
     nodes: new Map<string, NodeState>(),
     edges: new Map<string, EdgeState>(),
   });
   const palette: Palette = PALETTE;
-  const [cursor, setCursor] = useState(0);
-  // The camera the labels were laid out for; they show only while the real camera is there.
+  const [slot, setSlot] = useState(() => Math.floor(Date.now() / STEP_MS));
+  // Labels show only while the real camera is at the one they were laid out for.
   const [rest, setRest] = useState<{ step: number; camera: Camera } | null>(null);
   const [settled, setSettled] = useState(false);
-  // Nothing is painted until the first camera is in place.
   const [shown, setShown] = useState(false);
 
-  // A poll hands over fresh arrays every time; only a change of content is an update.
+  // A poll returns fresh arrays every time; only changed content is an update.
   const signature = useMemo(() => snapshotSignature(inNodes, inEdges), [inNodes, inEdges]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: identity follows content
   const incoming = useMemo<Snapshot>(() => ({ nodes: inNodes, edges: inEdges }), [signature]);
@@ -182,7 +186,6 @@ export function ConnectionsGraph({
   }, [incoming]);
   const { nodes, edges } = committed;
 
-  // Settled once per snapshot; the previous snapshot's positions seed the next.
   const positions = useMemo(() => {
     const next = layoutGraph(nodes, edges, previous.current);
     previous.current = next;
@@ -190,21 +193,19 @@ export function ConnectionsGraph({
   }, [nodes, edges]);
   const sections = useMemo(() => detectSections(nodes, edges), [nodes, edges]);
   const sequence = useMemo(() => buildSequence(sections.length), [sections.length]);
-  // The tour is a cursor into the sequence: when a data change removes the section
-  // being shown, the same slot now resolves to whatever section sits there, and the
-  // camera simply eases to it from where it is.
-  const step = sequence[cursor % sequence.length] ?? -1;
+  // If a data change removes the current section, the slot resolves to its successor and the camera
+  // eases there.
+  const step = sequence[slot % sequence.length] ?? -1;
   const section: Section | null = sections[step] ?? null;
   const shownSection: Section | null = rest ? (sections[rest.step] ?? null) : null;
 
   const unit = Math.max(0.5, Math.min(width, height) / 1000);
-  // Rescale the settled layout to its own bounds, padded by the biggest logo, so the
-  // first frame is centered and nothing is clipped whatever shape the force pass took.
   const world = useMemo(() => {
-    // ~6% margin, never less than a logo's radius, so nothing is clipped.
-    const logo = nodeRadius(0, "company", unit) * 1.1;
+    // Never less than the widest name plate (1.5 radii per side).
+    const logo = nodeRadius(Number.POSITIVE_INFINITY, "company", unit) * 1.6;
     const padX = Math.min(Math.max(logo, width * 0.06), width * 0.2);
-    const padY = Math.min(Math.max(logo, height * 0.06), height * 0.2);
+    const padTop = Math.min(Math.max(logo, height * 0.06), height * 0.2);
+    const padBottom = padTop + 70 * unit;
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
@@ -221,19 +222,29 @@ export function ConnectionsGraph({
     for (const [id, p] of positions)
       map.set(id, {
         x: padX + ((p.x - minX) / spanX) * (width - padX * 2),
-        y: padY + ((p.y - minY) / spanY) * (height - padY * 2),
+        y: padTop + ((p.y - minY) / spanY) * (height - padTop - padBottom),
       });
     return map;
   }, [positions, width, height, unit]);
 
-  // Advance the sequence; a hidden tab holds still and resumes where it was.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `cursor` re-arms the timer when the loop wraps from one overview onto the next (same `step`)
+  // A hidden tab holds still and rejoins the clock when shown.
   useEffect(() => {
     if (!visible || sequence.length < 2) return;
-    const dwell = step === -1 ? OVERVIEW_DWELL_MS : SECTION_DWELL_MS;
-    const timer = window.setTimeout(() => setCursor((c) => c + 1), dwell + MOVE_MS);
+    const current = Math.floor(Date.now() / STEP_MS);
+    if (current !== slot) {
+      setSlot(current);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => setSlot(Math.floor(Date.now() / STEP_MS)),
+      Math.max(50, (slot + 1) * STEP_MS - Date.now()),
+    );
     return () => window.clearTimeout(timer);
-  }, [visible, sequence.length, cursor, step]);
+  }, [visible, sequence.length, slot]);
+  const rotates = sequence.length > 1;
+  useEffect(() => {
+    onStep?.({ slot, rotates });
+  }, [onStep, slot, rotates]);
 
   const target = useMemo(
     () => cameraFor(section, world, width, height),
@@ -250,24 +261,34 @@ export function ConnectionsGraph({
   }, [edges]);
 
   const kinds = useMemo(() => new Map(nodes.map((n) => [n.id, n.kind])), [nodes]);
-  // Lit = the section's people and every company they connect to.
+  // A crowded overview shows only the best connected; a section brings back its quieter neighbors.
+  const hubs = useMemo(() => {
+    const people = nodes.filter((n) => n.kind === "person");
+    if (people.length <= OVERVIEW_PEOPLE_MIN) return null;
+    const keep = Math.max(OVERVIEW_PEOPLE_MIN, Math.ceil(people.length * 0.2));
+    return new Set(
+      [...people]
+        .sort((a, b) => b.degree - a.degree || (a.id < b.id ? -1 : 1))
+        .slice(0, keep)
+        .map((n) => n.id),
+    );
+  }, [nodes]);
   const lit = useMemo(() => {
     if (!section) return null;
     const set = new Set<string>([...section.people, ...section.companies]);
-    for (const id of section.people)
-      for (const other of adjacency.get(id) ?? [])
-        if (kinds.get(other) === "company") set.add(other);
+    for (const id of section.people) for (const other of adjacency.get(id) ?? []) set.add(other);
     return set;
-  }, [section, adjacency, kinds]);
+  }, [section, adjacency]);
   const members = useMemo(
     () => (section ? new Set([...section.people, ...section.companies]) : null),
     [section],
   );
 
-  const dark = true;
+  // Logos sit on a cream plate, where the plain variant reads.
+  const dark = false;
   const logos = useResolvedLogos(nodes, dark);
   const degrees = useMemo(() => new Map(nodes.map((n) => [n.id, n.degree])), [nodes]);
-  // Links fade by their most connected *person*: hub bundles stay faint.
+  // By the person end, so hub bundles stay faint.
   const personDegree = useCallback(
     (a: string, b: string) =>
       Math.max(
@@ -277,7 +298,6 @@ export function ConnectionsGraph({
     [kinds, degrees],
   );
 
-  // Degree of the company at either end of a link, undefined for person-person links.
   const companyDegree = useCallback(
     (a: string, b: string) =>
       kinds.get(a) === "company"
@@ -288,17 +308,15 @@ export function ConnectionsGraph({
     [kinds, degrees],
   );
 
-  // New nodes start (invisible, small) on their neighbors; the very first snapshot
-  // starts in place. Only ids the scene does not know yet are touched, so this is
-  // idempotent (StrictMode, re-renders).
+  // Only ids unknown to the scene are touched, so this is idempotent under StrictMode and
+  // re-renders.
   useMemo(() => {
     const sc = scene.current;
-    // Before the box is measured every world position is the origin: seeding then would
-    // park every node (logos first, as they mount late) in the top-left corner.
+    // Before the box is measured every position is the origin, and seeding would park nodes in the
+    // top-left corner.
     if (width === 0 || height === 0) return;
     const first = sc.nodes.size === 0 && !camera.current;
-    // An update that replaces (almost) every id, e.g. the hourly id rotation, is a
-    // crossfade in place: new nodes appear at their final spot, never growing or flying.
+    // When almost every id changes (the hourly rotation), crossfade in place.
     const known = nodes.filter((n) => sc.nodes.has(n.id)).length;
     const replaced = !first && known < nodes.length * 0.3;
     for (const node of nodes) {
@@ -306,7 +324,13 @@ export function ConnectionsGraph({
       const p = world.get(node.id);
       if (!p) continue;
       if (first) {
-        sc.nodes.set(node.id, { x: p.x, y: p.y, o: 0.92, s: 1, d: 0 });
+        sc.nodes.set(node.id, {
+          x: p.x,
+          y: p.y,
+          o: hubs && node.kind === "person" && !hubs.has(node.id) ? 0 : 0.92,
+          s: 1,
+          d: 0,
+        });
         continue;
       }
       const at = replaced
@@ -322,9 +346,8 @@ export function ConnectionsGraph({
     if (!first)
       for (const edge of edges)
         if (!sc.edges.has(edgeKey(edge))) sc.edges.set(edgeKey(edge), { o: 0, w: 0.7 * unit });
-  }, [nodes, edges, world, adjacency, unit, width, height]);
+  }, [nodes, edges, world, adjacency, unit, width, height, hubs]);
 
-  // Removed nodes and edges stay mounted (as "ghosts") while they fade out, then drop.
   const history = useRef<{ cur: Snapshot; prev: Snapshot | null }>({
     cur: committed,
     prev: null,
@@ -345,13 +368,9 @@ export function ConnectionsGraph({
   const [dropped, setDropped] = useState<Snapshot | null>(null);
   const ghosts = dropped === committed ? NO_GHOSTS : ghostSet;
 
-  // Own camera: ONE rAF loop that writes the world transform and every node's
-  // position, scale and opacity and every edge's opacity and width straight onto
-  // stable DOM nodes. Nothing here renders React, so a transition costs the browser one
-  // style/paint pass per frame, not a reconciliation of ~1500 elements. A section move,
-  // a data update or a poll retargets from the live camera and scene, so nothing snaps
-  // back mid-move; the rAF loop is the only writer.
-  // `logos` re-keys the effect when company elements are (re)drawn, so they get the camera.
+  // One rAF loop writes straight to stable DOM nodes, avoiding a React reconciliation of ~1500
+  // elements per frame. Retargeting starts from the live camera, so nothing snaps back. `logos`
+  // re-runs it when company elements are redrawn.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above
   useLayoutEffect(() => {
     const group = worldRef.current;
@@ -370,7 +389,6 @@ export function ConnectionsGraph({
       moves: boolean;
       fades: boolean;
     }
-    // Is a world point inside the frame the target camera will show (plus a margin)?
     const inFrame = (p: { x: number; y: number }, margin: number) => {
       const sx = (p.x - target.cx) * target.zoom + width / 2;
       const sy = (p.y - target.cy) * target.zoom + height / 2;
@@ -387,18 +405,20 @@ export function ConnectionsGraph({
       const w = world.get(id);
       let to: NodeState;
       if (ghost || !w) to = { x: st.x, y: st.y, o: 0, s: 0.3, d: st.d };
-      else if (!lit) to = { x: w.x, y: w.y, o: 0.92, s: 1, d: 0 };
-      else {
+      else if (!lit) {
+        const quiet = hubs && el.dataset.company === undefined && !hubs.has(id);
+        to = { x: w.x, y: w.y, o: quiet ? 0 : 0.92, s: 1, d: 0 };
+      } else {
         const company = el.dataset.company !== undefined;
         const r = nodeRadius(degrees.get(id) ?? 0, company ? "company" : "person", unit);
-        const seen = inFrame(w, (company ? r * target.zoom ** 0.5 : r * target.zoom) + 3);
+        const seen = inFrame(w, (company ? r * target.zoom ** 0.25 : r * target.zoom) + 3);
         if (company) {
-          // A logo is shown only whole, inside the frame, and only if the section reaches it.
           if (lit.has(id) && seen) to = { x: w.x, y: w.y, o: 1, s: 1, d: 0 };
           else to = { x: w.x, y: w.y, o: seen ? DIM_ALPHA : 0, s: 1, d: 1 };
         } else if (lit.has(id) && seen) to = { x: w.x, y: w.y, o: 1, s: 1, d: 0 };
-        // Out of focus, or cut by the frame edge: small and faint, or gone if it would be clipped.
-        else to = { x: w.x, y: w.y, o: seen ? DIM_ALPHA : 0, s: 1, d: 1 };
+        // Quiet people are never drawn faint: they exist only inside a group's view.
+        else
+          to = { x: w.x, y: w.y, o: seen && !(hubs && !hubs.has(id)) ? DIM_ALPHA : 0, s: 1, d: 1 };
       }
       focused.set(id, to.d === 0 && to.o > 0);
       const from = { ...st };
@@ -423,7 +443,7 @@ export function ConnectionsGraph({
       from: EdgeState;
       to: EdgeState;
       moves: boolean;
-      /** Opacity or width changes in this transition; unchanged edges are not rewritten per frame. */
+      /** Unchanged edges are not rewritten per frame. */
       dirty: boolean;
     }
     const edgeEntries: EdgeEntry[] = [];
@@ -435,7 +455,6 @@ export function ConnectionsGraph({
       if (!a || !b) continue;
       const key = `${aId}|${bId}`;
       const pd = personDegree(aId, bId);
-      // Full strength only between nodes that are both in focus, in frame and shown.
       const on = lit
         ? Boolean(focused.get(aId) && focused.get(bId)) &&
           Boolean(members?.has(aId) || members?.has(bId))
@@ -449,7 +468,10 @@ export function ConnectionsGraph({
       const to: EdgeState = ghost
         ? { o: 0, w: es.w }
         : {
-            o: linkAlpha(pd, lit ? (on ? "focus" : "dim") : "overview", companyDegree(aId, bId)),
+            o:
+              entryById.get(aId)?.to.o === 0 || entryById.get(bId)?.to.o === 0
+                ? 0
+                : linkAlpha(pd, lit ? (on ? "focus" : "dim") : "overview", companyDegree(aId, bId)),
             w: (on ? 1.4 : 0.7) * unit,
           };
       edgeEntries.push({
@@ -491,7 +513,7 @@ export function ConnectionsGraph({
         if (n.dirty) {
           n.es.o = n.from.o + (n.to.o - n.from.o) * e;
           n.es.w = n.from.w + (n.to.w - n.from.w) * e;
-          // stroke-opacity, not opacity: a group opacity per line forces an offscreen layer each.
+          // stroke-opacity, not opacity: group opacity per line forces an offscreen layer each.
           n.el.setAttribute("stroke-opacity", String(n.es.o));
           n.el.setAttribute("stroke-width", String(n.es.w));
         }
@@ -577,15 +599,15 @@ export function ConnectionsGraph({
     members,
     personDegree,
     companyDegree,
+    hubs,
     unit,
     logos,
     world,
     committed,
   ]);
 
-  // Render never depends on the camera or on which section is lit: elements keep their
-  // keys and DOM nodes for the life of a snapshot, and read their live attributes from
-  // the scene.
+  // Elements keep their DOM nodes for a whole snapshot, so render never depends on the camera or
+  // the lit section.
   // biome-ignore lint/correctness/useExhaustiveDependencies: `world` flips from unmeasured to measured after mount, and edges must redraw then
   const edgeEls = useMemo(() => {
     const sc = scene.current;
@@ -638,7 +660,7 @@ export function ConnectionsGraph({
       if (node.kind === "company") {
         const logo = logos.get(`${dark}|${node.id}`);
         const wanted = logoCandidates(node, dark).length > 0;
-        // Still probing: draw nothing yet rather than flashing the fallback.
+        // Draw nothing while probing, to avoid flashing the fallback.
         if (wanted && logo === undefined && !ghost) return null;
         return (
           <g
@@ -648,32 +670,51 @@ export function ConnectionsGraph({
             transform={`translate(${st.x} ${st.y}) scale(${nodeScale(st, true, zoom)})`}
           >
             {logo ? (
-              <image
-                href={logo}
-                x={-r}
-                y={-r}
-                width={r * 2}
-                height={r * 2}
-                preserveAspectRatio="xMidYMid meet"
-              />
-            ) : (
               <>
-                <circle
-                  r={r}
+                <rect
+                  x={-r}
+                  y={-r}
+                  width={r * 2}
+                  height={r * 2}
                   fill={palette.neutral}
                   stroke={palette.neutralRing}
-                  strokeWidth={r * 0.14}
+                  strokeWidth={r * 0.08}
                 />
-                <text
-                  dy="0.35em"
-                  textAnchor="middle"
-                  fontSize={r * 1.05}
-                  fontWeight={700}
-                  fontFamily="inherit"
-                  fill={palette.neutralText}
-                >
-                  {Array.from(node.label?.trim() ?? "")[0]?.toUpperCase() ?? ""}
-                </text>
+                <image
+                  href={logo}
+                  x={-r * 0.78}
+                  y={-r * 0.78}
+                  width={r * 1.56}
+                  height={r * 1.56}
+                  preserveAspectRatio="xMidYMid meet"
+                />
+              </>
+            ) : (
+              <>
+                <rect
+                  x={-r * 1.5}
+                  y={-r * 0.75}
+                  width={r * 3}
+                  height={r * 1.5}
+                  fill={palette.neutral}
+                  stroke={palette.neutralRing}
+                  strokeWidth={r * 0.1}
+                />
+                {plateLines(node.label ?? "").map((line, index, all) => (
+                  <text
+                    // biome-ignore lint/suspicious/noArrayIndexKey: two lines of a name may be equal.
+                    key={index}
+                    y={(index - (all.length - 1) / 2) * r * 0.62}
+                    dy="0.35em"
+                    textAnchor="middle"
+                    fontSize={r * 0.56}
+                    fontWeight={700}
+                    fontFamily="inherit"
+                    fill={palette.neutralText}
+                  >
+                    {line}
+                  </text>
+                ))}
               </>
             )}
           </g>
@@ -699,7 +740,6 @@ export function ConnectionsGraph({
     ];
   }, [nodes, ghosts, world, logos, unit]);
 
-  // Labels are laid out for the camera at rest, in the same projection as the dots.
   const placed = useMemo(() => {
     const cam = rest?.camera ?? cameraFor(null, world, width, height);
     const project = (id: string) => {
@@ -710,8 +750,10 @@ export function ConnectionsGraph({
     };
     const candidates: LabelCandidate[] = [];
     const obstacles: Obstacle[] = [];
-    // Every node of the view is an obstacle, named or not.
-    const named = new Set(shownSection ? namedPeople(shownSection) : []);
+    // Biggest first, so zooming into a group leaves room to name more of its people.
+    const named = new Set(
+      nodes.filter((node) => node.kind === "person" && node.label).map((node) => node.id),
+    );
     for (const node of nodes) {
       const at = project(node.id);
       if (!at) continue;
@@ -728,12 +770,13 @@ export function ConnectionsGraph({
         priority: node.degree,
       });
     }
-    const fontSize = Math.max(14, 17 * unit);
+    const em = ref.current ? Number.parseFloat(getComputedStyle(ref.current).fontSize) || 16 : 16;
+    const fontSize = Math.max(20, em * 1.9);
     return {
-      labels: selectLabels(candidates, width, height, fontSize, TV_NAMED_PER_SECTION, obstacles),
+      labels: selectLabels(candidates, width, height, fontSize, shownSection ? 14 : 8, obstacles),
       fontSize,
     };
-  }, [rest, shownSection, world, width, height, nodes, unit]);
+  }, [rest, shownSection, world, width, height, nodes, unit, ref]);
 
   return (
     <div
@@ -766,11 +809,21 @@ export function ConnectionsGraph({
             }}
             fontFamily="inherit"
             fontSize={placed.fontSize}
-            fontWeight={500}
-            fill={palette.foreground}
+            fontWeight={700}
+            fill="#f5dc8f"
           >
             {placed.labels.map((l) => (
-              <text key={l.id} x={l.x} y={l.y} dy="0.35em" textAnchor={l.anchor}>
+              <text
+                key={l.id}
+                x={l.x}
+                y={l.y}
+                dy="0.35em"
+                textAnchor={l.anchor}
+                stroke={palette.halo}
+                strokeWidth={placed.fontSize * 0.28}
+                strokeLinejoin="round"
+                paintOrder="stroke"
+              >
                 {l.text}
               </text>
             ))}

@@ -9,7 +9,7 @@ import {
 } from "../../lib/pdf-copy-footer.js";
 import { ADMISSION_LETTER } from "./admission-letter.js";
 
-/** #1083: what a certificate says, frozen when it was issued. */
+/** #1083: frozen at issue time. */
 export interface CertificateSnapshot {
   admissionLetter?: "hackudc-2027";
   name: string;
@@ -41,7 +41,7 @@ interface Copy {
   title: string;
   by: (issuer: string, taxId?: string) => string;
   certifies: string;
-  /** The identity document's label: account numbers may be any of the three. */
+  /** Account document numbers may be any of the three document types. */
   document: (passport: boolean) => string;
   person: (dni: string | null, passport?: boolean) => { before: string; after: string };
   took: (event: string, venue: string | null, from: string, to: string) => string;
@@ -113,7 +113,7 @@ const COPY: Record<CertificateLocale, Copy> = {
 
 const PAGE = { width: 595.28, height: 841.89 };
 const MARGIN = 64;
-/** Bottom margin: the copy footer (lib/pdf-copy-footer.ts) is stamped there on download. */
+/** lib/pdf-copy-footer.ts stamps the copy footer into the bottom margin at download. */
 const BOTTOM = COPY_FOOTER_RESERVE;
 const BLACK = rgb(0.07, 0.07, 0.07);
 
@@ -123,7 +123,6 @@ function formatDate(iso: string, locale: CertificateLocale, timezone: string): s
   );
 }
 
-/** Hours with at most one decimal, in the reader's number format. */
 function formatHours(hours: number, locale: CertificateLocale): string {
   return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(hours);
 }
@@ -138,10 +137,8 @@ export interface RenderInput {
 }
 
 /**
- * Whether the document states certified hours: only the Attendance hours
- * variant among the original three (awarded hours never leak onto the plain
- * Attendance or Activities documents), and custom-wording types that carry an
- * award. Shared with public verification so both say the same thing.
+ * Awarded hours must not leak onto the plain Attendance or Activities documents. Public
+ * verification shares this rule.
  */
 export function statesHours(
   snapshot: Partial<CertificateSnapshot>,
@@ -154,7 +151,6 @@ export function statesHours(
 
 type RichPart = { text: string; bold?: boolean };
 
-/** Top-to-bottom writer over a growing A4 document; the cursor and page live here. */
 async function createWriter(pdf: PDFDocument) {
   const regular = await embedDocumentFont(pdf, "regular");
   const bold = await embedDocumentFont(pdf, "bold");
@@ -176,7 +172,6 @@ async function createWriter(pdf: PDFDocument) {
     y -= gap;
   };
 
-  /** A paragraph whose pieces may be bold, wrapped as one flow. */
   const rich = (parts: RichPart[], size: number, gap: number, indent = 0) => {
     const words = parts.flatMap((part) => {
       const font = part.bold ? bold : regular;
@@ -209,7 +204,6 @@ async function createWriter(pdf: PDFDocument) {
     y -= gap;
   };
 
-  /** The organisation's logo, when its file is present, top right. */
   const logo = async () => {
     const file = await readFile(join(process.cwd(), "assets", "certificate", "logo.png")).catch(
       () => null,
@@ -280,7 +274,6 @@ function issuedLine(w: Writer, input: RenderInput) {
   w.paragraph(COPY[locale].issued(date), w.regular, 12, 22);
 }
 
-/** The wording names the person where its author put {recipient}: bold there, with their document beside it. */
 function writeCustomBody(w: Writer, input: RenderInput, body: string) {
   const { snapshot, variant, locale, dni } = input;
   const copy = COPY[locale];
@@ -339,11 +332,7 @@ function writeStandardBody(w: Writer, input: RenderInput) {
   issuedLine(w, input);
 }
 
-/**
- * #1083: the certificate PDF. One A4 page (a second only for a long activity
- * list), issued by the organization: no personal signature. The QR and code are
- * stamped once when the copy is generated (`stampCopyFooter`).
- */
+/** #1083: issued by the organization, so there is no personal signature. */
 export async function renderCertificatePdf(input: RenderInput): Promise<Uint8Array> {
   const { snapshot, locale, issuedAt } = input;
   const copy = COPY[locale];

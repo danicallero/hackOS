@@ -33,9 +33,8 @@ function stringifyUnsafe(value: unknown): string {
 }
 
 /**
- * One Expo push message. Data-only messages (no title/body) reach the app's
- * background notification task instead of the system tray — the Android
- * Live Update channel (#966) relies on that.
+ * #966: data-only messages (no title/body) reach the app's background task instead of the tray; the
+ * Android Live Update channel relies on that.
  */
 export interface ExpoPushMessage {
   to: string;
@@ -49,13 +48,7 @@ export interface ExpoPushMessage {
   _contentAvailable?: boolean;
 }
 
-/**
- * POSTs one batch to Expo's push API and returns its tickets, index-aligned
- * with `messages`. Shared by the notification channel (H51, H55) and the
- * Android Live Update sender (#966) so both get the same failure handling:
- * network errors become a fixed message (never the token, URL or body) and
- * non-2xx responses throw via assertOkResponse.
- */
+/** Shared with the Android Live Update sender (#966). Errors never carry the token, URL or body. */
 export async function postExpoPushMessages(
   messages: ExpoPushMessage[],
   log: { userId?: number; category?: string; payload?: unknown } = {},
@@ -68,9 +61,7 @@ export async function postExpoPushMessages(
     );
   }
 
-  // undici reports network/DNS failures as `TypeError: fetch failed`, with the
-  // code (EAI_AGAIN, ECONNRESET, …) on `.cause`. Only that code or the error
-  // name reaches the outbox `last_error`: no token, URL or body.
+  // Only the error code or name reaches the outbox `last_error`: no token, URL or body.
   const res = await fetch(EXPO_PUSH_URL, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
@@ -123,9 +114,7 @@ function buildMessages(
   payload: EmailPayload,
   category: string | undefined,
 ): ExpoPushMessage[] {
-  // `category`/`template` ride alongside the template vars so the mobile app
-  // can route a tap (e.g. queue.called -> queue tab) or trigger an immediate
-  // foreground refetch without having to guess from the vars shape alone.
+  // The mobile app routes a tap and refetches from these without guessing from the vars shape.
   const data = { ...(payload.vars ?? {}), category, template: payload.template };
   const timeSensitive =
     category === QUEUE_CATEGORY || category === QUEUE_STAFF_CATEGORY
@@ -155,7 +144,6 @@ interface TicketOutcome {
   staleToken?: string;
 }
 
-/** Per-token outcome: drops stale tokens and keeps the ticket whose receipt still needs checking. */
 function settleTicket(
   row: PushTokenRow,
   ticket: ExpoTicket | undefined,
@@ -226,21 +214,7 @@ function logOkTicket(ticket: ExpoTicket, platform: string, category: string | un
   });
 }
 
-/**
- * Expo Push adapter (H51, H55). Sends to every registered push_token of the
- * user in one batched request. A user with zero tokens is a no-op success —
- * they simply haven't installed/opened the mobile app, which isn't a
- * transient failure worth retrying 8 times. `DeviceNotRegistered` tickets
- * mean the token is stale (uninstalled, etc.) and are cleaned up here, or by
- * the delayed receipt check (push-receipts.ts).
- *
- * The outbox dispatcher retries a whole row by calling this again, which
- * resends to ALL of the user's current tokens (there's no per-token retry
- * state). So a batch only throws — and gets retried — when NOT A SINGLE
- * token was delivered; a partial failure (e.g. one token rate-limited while
- * others succeeded) is treated as delivered so already-notified devices
- * don't get the same push resent on every backoff retry.
- */
+/** H51, H55. A user with no tokens is a success: retrying cannot install the app. */
 export async function dispatchPush(
   db: Queryable,
   userId: number,
@@ -278,9 +252,7 @@ export async function dispatchPush(
     await schedulePushReceiptCheck({ userId, category, tickets: receiptTickets });
   }
 
-  // The outbox retries a failed row by resending to every current token
-  // again (no per-token retry tracking), so a batch counts as delivered as
-  // soon as ANY device got it — otherwise a single flaky/rate-limited ticket
-  // re-triggers the whole batch and spams the devices that already got it.
+  // A retry resends to every current token (no per-token retry state), so the batch only fails when no
+  // device got it; otherwise one rate-limited ticket would spam the others.
   if (firstError && delivered === 0) throw new Error(`Expo push ticket error: ${firstError}`);
 }

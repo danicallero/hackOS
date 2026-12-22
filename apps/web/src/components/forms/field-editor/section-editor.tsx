@@ -1,9 +1,5 @@
 "use client";
 
-// Editor for one form section (H11).
-
-// Editor for one form section (H11).
-
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -18,8 +14,7 @@ import { useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
 import type { Language } from "@/lib/types";
 
-/** A single section's editor: title/description (i18n), drag handle, delete.
- *  Its member fields render nested below it in `QuestionsCard`. */
+/** H11 */
 export function SectionEditor({
   section,
   index,
@@ -114,7 +109,7 @@ export function SectionEditor({
         <div className="mt-4 space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`section-${uid}-${loc}`}>
                   {t("sectionTitleLabel")} ({loc.toUpperCase()})
                 </Label>
@@ -128,7 +123,7 @@ export function SectionEditor({
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (
-              <div key={loc} className="space-y-1.5">
+              <div key={loc} className="space-y-(--space-related)">
                 <Label htmlFor={`section-desc-${uid}-${loc}`}>
                   {t("sectionDescriptionLabel")} ({loc.toUpperCase()})
                 </Label>
@@ -140,7 +135,7 @@ export function SectionEditor({
               </div>
             ))}
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-(--space-related)">
             <Label htmlFor={`section-key-${uid}`}>{t("fieldKeyLabel")}</Label>
             <Input
               id={`section-key-${uid}`}

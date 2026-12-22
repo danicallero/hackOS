@@ -2,10 +2,7 @@
 
 import { EmptyState } from "@/components/common/empty-state";
 
-// Shared schedule item create/edit modal (H48/H59) — used by the Manage
-// Schedule table (/schedule; click an item's title/description cell to open
-// it here for a full edit, including moving an item to a different day via
-// its full Starts date).
+// H48, H59
 
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
@@ -31,7 +28,6 @@ import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertModal } from "@/components/common/alert-modal";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import {
   BARE_FIELD,
@@ -80,14 +76,13 @@ import type { RsvpKind } from "@/lib/rsvp";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { LANGUAGES, useScheduleContent } from "./schedule-content-section";
 import { CoordinatorField, type PendingOwner, useCoordinators } from "./schedule-coordinator-field";
 import { ScheduleLinksFields, useScheduleLinks } from "./schedule-links-fields";
 import {
-  ConfirmSlotTakeaway,
   SponsorshipFields,
   sponsorMode,
+  takeawayLabel,
   useSlotAssignment,
 } from "./schedule-sponsorship-section";
 
@@ -111,12 +106,8 @@ export const EMPTY_SCHEDULE_FORM: ScheduleInput = {
 };
 
 /**
- * H50 extension: `title`/`description` always resolve into the *viewer's*
- * own language, not the item's stored primary — editing an item authored in
- * another language shows/edits that viewer's translation (blank if none
- * exists yet), never a foreign-language value under a mismatched label.
- * Saving re-anchors primary_language to the editor's language server-side
- * (see updateScheduleItem's reanchorPrimaryLanguage).
+ * H50: fields show the viewer's translation, never another language under a mismatched label;
+ * saving re-anchors primary_language server-side.
  */
 export function scheduleItemToForm(
   item: PublicScheduleItem,
@@ -146,7 +137,7 @@ export function scheduleDuplicateForm(
   return {
     ...form,
     title: form.title ? t("scheduleCopyTitle", { title: form.title }) : form.title,
-    // A duplicated item should not unexpectedly appear on the public agenda.
+    // A duplicated item must not appear on the public agenda unasked.
     visibility: "hidden",
     publishAt: null,
   };
@@ -180,7 +171,7 @@ function sameValue(left: unknown, right: unknown): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
 }
 
-/** Merge a live server snapshot into the schedule editor without replacing fields edited locally. */
+/** Live snapshots must not replace locally edited fields. */
 function mergeScheduleRefresh(
   current: ScheduleInput,
   previous: ScheduleInput,
@@ -195,7 +186,6 @@ function mergeScheduleRefresh(
   return merged;
 }
 
-/** Preserve edited translation fields while accepting untouched values from a live snapshot. */
 export function mergeScheduleTranslationsRefresh(
   current: ScheduleTranslations,
   previous: ScheduleTranslations,
@@ -227,7 +217,6 @@ type Section =
   | "sponsorship"
   | "staff";
 
-/** "Ada +2": enough to review a list without opening it. */
 const firstAndMore = (names: string[]) =>
   names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
 
@@ -241,7 +230,6 @@ const SECTION_GLYPHS = {
   staff: IdentificationBadgeIcon,
 } as const;
 
-/** The dots and dotted tail that join the start row to the end row. */
 function TimelineMarker({ end = false }: { end?: boolean }) {
   return (
     <span aria-hidden="true" className="relative w-5 shrink-0">
@@ -255,7 +243,6 @@ function TimelineMarker({ end = false }: { end?: boolean }) {
   );
 }
 
-/** Date and time as value chips at the trailing edge; below the label where there is no room. */
 function TimeRow({
   id,
   label,
@@ -269,7 +256,6 @@ function TimeRow({
   label: string;
   value: string;
   end?: boolean;
-  /** Start and end are joined; any other date just lines up with the rows around it. */
   timeline?: boolean;
   error?: string;
   onChange: (value: string) => void;
@@ -306,51 +292,31 @@ export function ScheduleFormModal({
   scheduleId,
   claim = null,
   onAssigned,
-  confirmTimeChange = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
   initial: ScheduleInput;
-  /**
-   * Present only when editing an existing item — same reason as scheduleId
-   * below. Already resolved into the *viewer's* language by
-   * scheduleItemToTranslations (H50 extension): editing an item authored in
-   * another language, this includes that original language as a normal
-   * translation entry.
-   */
   initialTranslations?: ScheduleTranslations;
-  /** Display data for the item's current speakers (ids live in `initial`). */
   initialSpeakers?: ScheduleSpeaker[];
   /**
-   * `pendingOwners` is only populated in create mode (no `scheduleId` yet)
-   * — the caller is responsible for assigning them to the newly created item
-   * (H59: the responsible-person picker needs to work before the row exists).
-   * The resolved id lets the modal persist any staged translations right
-   * after creation.
+   * H59: `pendingOwners` is only set when creating, and the caller assigns them to the new
+   * item; the returned id lets staged translations be saved.
    */
   onSubmit: (
     values: ScheduleInput,
     pendingOwners: PendingOwner[],
     rsvp?: { enabled: true; kinds: RsvpKind[]; roleIds: number[] },
   ) => Promise<{ id: number }>;
-  /** Present only when editing an existing item — owner assignment needs a real id. */
   scheduleId?: number;
-  /** H68: the company holding this slot. */
+  /** H68 */
   claim?: { id: number; name: string } | null;
-  /** H68: called after the slot changes hands, which happens after `onSubmit`. */
+  /** H68: runs after `onSubmit`. */
   onAssigned?: () => void;
-  confirmTimeChange?: boolean;
 }) {
   const { t, language: accountLanguage } = useLocale();
   const [values, setValues] = useState(initial);
   const [pending, setPending] = useState(false);
-  const [confirming, setConfirming] = useState<"retime" | "release" | null>(null);
-  const {
-    open: releaseOpen,
-    value: releasing,
-    key: releaseKey,
-  } = useOverlayPresence(confirming === "release");
   const [scheduledPublish, setScheduledPublish] = useState(Boolean(initial.publishAt));
   const coordinators = useCoordinators(scheduleId);
   const { resetPending } = coordinators;
@@ -360,20 +326,16 @@ export function ScheduleFormModal({
   const body = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<string | null>(null);
   const focusTarget = useRef<string | null>(null);
-  // Create mode only: mark the activity as asking attendance before it exists.
   const [rsvpEnabled, setRsvpEnabled] = useState(false);
   const [rsvpRoleIds, setRsvpRoleIds] = useState<number[]>([]);
-  // Edit mode: the embedded RSVP editor saves together with the item.
   const [rsvpController, setRsvpController] = useState<RsvpSaveController | null>(null);
-  // H50 extension: staged locally so translations can be filled in before
-  // the item even exists — persisted right after create/update below.
+  // H50
   const [translations, setTranslations] = useState<ScheduleTranslations>(initialTranslations ?? {});
   const [writingLanguage, setWritingLanguage] = useState<Language>(accountLanguage);
   const assignment = useSlotAssignment(
     initial.sponsorSlot === true ? scheduleId : undefined,
     claim,
   );
-  /** What the form said before an activity was chosen, to put back when none is. */
   const beforeActivity = useRef<{
     values: Partial<ScheduleInput>;
     translations: ScheduleTranslations;
@@ -388,7 +350,6 @@ export function ScheduleFormModal({
     const previous = previousInitialRef.current;
     const nextTranslations = initialTranslations ?? {};
     if (previous.scheduleId !== scheduleId) {
-      // Switching records resets the editor to that record's server snapshot.
       setValues(initial);
       setWritingLanguage(accountLanguage);
       setScheduledPublish(Boolean(initial.publishAt));
@@ -403,7 +364,6 @@ export function ScheduleFormModal({
       !sameValue(previous.initial, initial) ||
       !sameValue(previous.translations, nextTranslations)
     ) {
-      // Live refresh updates untouched fields while preserving local edits.
       setValues((current) => mergeScheduleRefresh(current, previous.initial, initial));
       setTranslations((current) =>
         mergeScheduleTranslationsRefresh(current, previous.translations, nextTranslations),
@@ -419,22 +379,11 @@ export function ScheduleFormModal({
     };
   }, [initial, initialTranslations, scheduleId, accountLanguage, resetPending]);
 
-  async function submit(confirmed: ReadonlySet<"retime" | "release"> = new Set()) {
+  const assigning = sponsorMode(values) === "slot" && assignment.dirty;
+  const takeaway = assigning ? takeawayLabel(assignment) : null;
+
+  async function submit() {
     if (showFirstError()) return;
-    const assigning = sponsorMode(values) === "slot" && assignment.dirty;
-    if (
-      !confirmed.has("retime") &&
-      confirmTimeChange &&
-      values.visibility !== "hidden" &&
-      (values.startsAt !== initial.startsAt || values.endsAt !== initial.endsAt)
-    ) {
-      setConfirming("retime");
-      return;
-    }
-    if (!confirmed.has("release") && assigning && assignment.takesSlotAway) {
-      setConfirming("release");
-      return;
-    }
     const prepared = prepareScheduleSubmission(values, translations);
     if (!prepared) return;
     setPending(true);
@@ -443,7 +392,7 @@ export function ScheduleFormModal({
         !scheduleId && rsvpEnabled
           ? ({ enabled: true, kinds: [] as RsvpKind[], roleIds: rsvpRoleIds } as const)
           : undefined;
-      // First: the item's content then reaches the activity now in the slot, not the one leaving it.
+      // First, so the item's content reaches the activity now in the slot, not the one leaving it.
       if (scheduleId && assigning) {
         try {
           await sponsorSlotsApi.assignAsStaff(scheduleId, {
@@ -479,7 +428,7 @@ export function ScheduleFormModal({
     }
   }
 
-  /** H69: the item says what the chosen activity says, and lists its company. */
+  /** H69 */
   function showSlotContent(enterpriseId: number | null, activityId: number | null) {
     const activity = assignment.companies
       ?.find((company) => company.id === enterpriseId)
@@ -575,7 +524,6 @@ export function ScheduleFormModal({
   };
   const shown = attempted ? errors : { title: undefined, time: undefined, attendance: undefined };
 
-  /** Takes the editor to the first invalid field, opening its group. */
   function showFirstError(): boolean {
     const target = errors.title
       ? { section: null, selector: "#schedule-title" }
@@ -721,7 +669,7 @@ export function ScheduleFormModal({
       hidden={section !== name}
       className="outline-none"
     >
-      <div className="space-y-5">{children}</div>
+      <div className="space-y-(--page-section-gap)">{children}</div>
     </section>
   );
 
@@ -750,15 +698,19 @@ export function ScheduleFormModal({
             <Button variant="outline" onClick={() => void requestClose(false)} disabled={pending}>
               {t("cancel")}
             </Button>
-            <SubmitButton pending={pending} onClick={() => void submit()}>
-              {t("save")}
+            <SubmitButton
+              variant={takeaway ? "destructive" : "default"}
+              pending={pending}
+              onClick={() => void submit()}
+            >
+              {t(takeaway ?? "save")}
             </SubmitButton>
           </>
         )
       }
     >
       <div hidden={section !== null}>
-        <div className="space-y-5">
+        <div className="space-y-(--page-section-gap)">
           <RowGroup>
             <div className="pr-2 pl-4">
               <div className="flex items-center gap-2">
@@ -1073,31 +1025,6 @@ export function ScheduleFormModal({
             </Row>
           </RowGroup>
         </>,
-      )}
-
-      <AlertModal
-        open={confirming === "retime"}
-        title={t("scheduleCalendarConfirmTitle")}
-        description={t("scheduleCalendarConfirmDescription")}
-        cancelLabel={t("cancel")}
-        confirmLabel={t("scheduleCalendarConfirm")}
-        onOpenChange={() => setConfirming(null)}
-        onConfirm={() => {
-          setConfirming(null);
-          void submit(new Set(["retime"]));
-        }}
-      />
-      {releasing && (
-        <ConfirmSlotTakeaway
-          key={releaseKey}
-          open={releaseOpen}
-          assignment={assignment}
-          onCancel={() => setConfirming(null)}
-          onConfirm={() => {
-            setConfirming(null);
-            void submit(new Set(["retime", "release"]));
-          }}
-        />
       )}
     </SidePanelEditor>
   );

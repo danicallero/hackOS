@@ -2,7 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { pool } from "../src/db/pool.js";
 import { assignRole, asUser, createRole, createUser } from "./helpers.js";
 
-/** Shared edition fixtures for project and sponsor isolation tests (H8). */
+/** H8 */
 export function scoped(userId: number, edition?: string): Record<string, string> {
   return { ...asUser(userId), ...(edition ? { "x-edition": edition } : {}) };
 }
@@ -19,7 +19,7 @@ export async function setup() {
   return { admin };
 }
 
-/** Seed a past edition while it is open, then close it (read-only). */
+/** Seeded while open: a closed edition rejects writes. */
 export async function closeOld(): Promise<void> {
   await pool.query(
     "UPDATE editions SET status = 'closed', closed_at = now() WHERE event_key = 'old'",

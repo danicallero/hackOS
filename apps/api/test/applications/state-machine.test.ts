@@ -6,11 +6,8 @@ import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../h
 import { createApplication, expireConfirmationWindow, getResponse } from "./fixtures.js";
 
 /**
- * H11-H15 state machine. Every staff/applicant action is tried from every
- * response status: legal sources must land on the documented target, every
- * other source must be a 409 that changes nothing (no status change, no audit
- * row, no notification). Each source status is reached through the real
- * transitions, so a broken edge also breaks the setup instead of hiding.
+ * H11-H15: every action from every status. Illegal ones must 409 and change nothing. Statuses are
+ * reached through real transitions, so a broken edge fails setup instead of hiding.
  */
 
 const STATUSES = [
@@ -50,7 +47,6 @@ async function owner(userId: number, url: string, payload?: Record<string, unkno
   return a.inject({ method: "POST", url, headers: asUser(userId), payload });
 }
 
-/** A fresh applicant whose response is driven to `status` through real transitions. */
 async function applicantAt(status: Status): Promise<{ userId: number; responseId: number }> {
   const a = await getApp();
   const userId = await createUser({ emailVerified: true });
@@ -133,7 +129,7 @@ async function sideEffects(userId: number, responseId: number) {
 
 interface Action {
   name: string;
-  /** Source status → resulting status. Every status not listed must be refused with a 409. */
+  /** Every status not listed must be refused with a 409. */
   allowed: Partial<Record<Status, Status>>;
   call: (ctx: { userId: number; responseId: number }) => Promise<{ statusCode: number }>;
 }

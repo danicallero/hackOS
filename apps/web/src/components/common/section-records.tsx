@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 
-/** A section's rows while loading, failed, empty or listed; Retry only when it can help. */
+/** Retry only when it can help. */
 export function SectionRecords<T>({
   query,
   failure,
@@ -18,7 +18,6 @@ export function SectionRecords<T>({
   query: { data: T[] | null; error: unknown; refetch: () => unknown };
   failure: string;
   empty: React.ReactNode;
-  /** Placeholder rows, so the section keeps its height when the records arrive. */
   skeletonRows?: number;
   skeletonMeta?: boolean;
   children: (rows: T[]) => React.ReactNode;

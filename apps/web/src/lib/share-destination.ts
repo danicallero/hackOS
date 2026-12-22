@@ -1,17 +1,13 @@
 import type { MessageKey } from "@/lib/i18n";
 import { safeReturnPath } from "@/lib/return-path";
 
-/**
- * Where a shared link leads, as far as its preview may say. Private records
- * resolve to their section only, and no token, code or person ever survives
- * into a destination, so none can reach a preview.
- */
+/** Private records resolve to their section only; no token, code or person can reach a preview. */
 export type Destination =
   | { kind: "home" }
   | { kind: "page"; page: MessageKey }
   | { kind: RecordKind; id: number };
 
-/** Records whose name an anonymous visitor may already read. */
+/** Names an anonymous visitor may already read. */
 type RecordKind = "form" | "challenge" | "project";
 
 const RECORDS: [RegExp, RecordKind][] = [
@@ -90,7 +86,7 @@ function destinationOfPath(path: string): Destination {
   return page ? { kind: "page", page } : { kind: "home" };
 }
 
-/** A sign-in or sign-up link is about the `?next=` page behind it (#188). */
+/** A sign-in or sign-up link previews the `?next=` page behind it (#188). */
 export function destinationOf(pathname: string, next: string | null): Destination {
   if ((pathname === "/login" || pathname === "/signup") && next) {
     const behind = destinationOfPath(safeReturnPath(next, "").split(/[?#]/)[0] ?? "");
@@ -99,14 +95,13 @@ export function destinationOf(pathname: string, next: string | null): Destinatio
   return destinationOfPath(pathname);
 }
 
-/** The `to` parameter of the share image. */
 export function encodeDestination(destination: Destination): string {
   if (destination.kind === "home") return "home";
   if (destination.kind === "page") return destination.page;
   return `${destination.kind}-${destination.id}`;
 }
 
-/** Only destinations this module can produce are drawn, never text from the URL. */
+/** Never draws text taken from the URL. */
 export function decodeDestination(value: string | null): Destination {
   const record = /^(form|challenge|project)-(\d{1,9})$/.exec(value ?? "");
   if (record) return { kind: record[1] as RecordKind, id: Number(record[2]) };

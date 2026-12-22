@@ -21,7 +21,7 @@ export interface ActivityLink {
 
 const SHOWN = 3;
 
-/** Schedule items on a profile or company page: what is on or coming first, then what is over. */
+/** H59. */
 export function ActivityLinkSection({ title, items }: { title: string; items: ActivityLink[] }) {
   const router = useRouter();
   const { t, language } = useLocale();

@@ -18,10 +18,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import type { RoleGrantRule } from "@/lib/types";
 import { ruleTriggerLabel } from "./helpers";
 
-/**
- * H8: every automatic rule in the system, whatever its role, read-only. A
- * rule is edited in its own role's Rules view, which each row opens.
- */
+/** H8: read-only; a rule is edited in its own role's Rules view. */
 export function GrantRulesOverview() {
   const { t } = useLocale();
   const {

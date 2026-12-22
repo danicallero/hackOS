@@ -112,7 +112,7 @@ describe("synchronizeScanner", () => {
     forgetSnapshot();
     mockApiFetch.mockReset();
     mockPendingScans.mockReset();
-    mockApplySnapshot.mockReset();
+    mockApplySnapshot.mockReset().mockResolvedValue(undefined);
     mockFailScan.mockReset();
     mockNoteRetryable.mockReset();
     mockGetClockSkewMs.mockReset().mockReturnValue(null);
@@ -344,7 +344,6 @@ describe("synchronizeScanner", () => {
     mockPendingScans.mockResolvedValue([badgeRemoval("scan-1"), badgeRemoval("scan-2")]);
     mockApiFetch
       .mockRejectedValueOnce(apiError(401, "Unauthorized"))
-      // snapshot fetch after the replay loop breaks
       .mockResolvedValueOnce({ generatedAt: "t0", people: [], activities: [], activityStates: [] });
 
     await synchronizeScanner(OWNER_USER_ID);
@@ -388,7 +387,7 @@ describe("synchronizeScanner", () => {
     mockPendingScans.mockResolvedValue([badgeRemoval("scan-1"), badgeRemoval("scan-2")]);
     mockApiFetch
       .mockRejectedValueOnce(apiError(409, "No badge to remove"))
-      .mockResolvedValueOnce({}) // scan-2 replay succeeds
+      .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ generatedAt: "t0", people: [], activities: [], activityStates: [] });
 
     await synchronizeScanner(OWNER_USER_ID);
@@ -446,7 +445,7 @@ describe("synchronizeScanner", () => {
     mockPendingScans.mockResolvedValue([scan]);
     mockApiFetch
       .mockRejectedValueOnce(futureTimestampError())
-      .mockResolvedValueOnce({}) // corrected retry succeeds
+      .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ generatedAt: "t0", people: [], activities: [], activityStates: [] });
 
     await synchronizeScanner(OWNER_USER_ID);

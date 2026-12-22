@@ -22,30 +22,24 @@
 export type PresenceEventKind = "in" | "out" | "activity" | "help";
 
 export interface PresenceEvent {
-  /** epoch milliseconds */
   t: number;
   kind: PresenceEventKind;
-  /** Name of the activity that produced this signal; only set when kind === "activity". */
+  /** Set only when kind === "activity". */
   activityName?: string;
 }
 
 export interface Interval {
-  /** epoch milliseconds */
   start: number;
   end: number;
-  /** True when `end` is a real door `out`; false for activity-backed/provisional time. */
   confirmed: boolean;
 }
 
 export interface PresenceBreakdownEntry {
-  /** epoch milliseconds */
   start: number;
   end: number;
-  /** True when `end` is a real door `out`; false for activity-backed/provisional time. */
   confirmed: boolean;
-  /** True when the window's certainty gap lapsed with no confirming signal — contributes zero hours. */
+  /** The certainty gap lapsed unconfirmed: zero hours. */
   expired: boolean;
-  /** Name of the activity that opened or closed this window, if any. */
   activityName: string | null;
 }
 
@@ -60,17 +54,15 @@ export interface CertaintyWindow {
   securedUntil: number | null;
   status: "secured" | "provisional" | "invalid";
   openedBy: "in" | "activity" | "help";
-  /** Name of the activity that opened this window, when openedBy === "activity". */
+  /** Set only when the opener/closer is an activity. */
   openedByActivity: string | null;
   closedBy: PresenceEventKind | null;
-  /** Name of the activity that closed this window, when closedBy === "activity". */
+  /** Set only when the opener/closer is an activity. */
   closedByActivity: string | null;
-  /** True when a second door `in` arrived before any exit/activity closed this window. */
   conflict: boolean;
 }
 
-// Default policy; event_config can override it.
-export const DEFAULT_SUSPICIOUS_GAP_MS = 12 * 60 * 60_000; // 12h
+export const DEFAULT_SUSPICIOUS_GAP_MS = 12 * 60 * 60_000;
 
 const KIND_ORDER: Record<PresenceEventKind, number> = { in: 0, activity: 1, help: 1, out: 2 };
 
@@ -107,7 +99,7 @@ function lapseIfExpired(active: CertaintyWindow | null, t: number): CertaintyWin
   return null;
 }
 
-/** Illegal in→in: the person was outside just before this scan, so the previous entry can't be trusted. */
+/** H24 */
 function flagConflict(previous: CertaintyWindow | undefined): void {
   if (!previous) return;
   previous.status = "invalid";
@@ -120,7 +112,7 @@ function settleOpenWindow(active: CertaintyWindow | null, cutoff: number): void 
   }
 }
 
-/** Explain the rolling certainty policy one window at a time for admin UI. */
+/** H24 */
 export function buildCertaintyWindows(
   events: PresenceEvent[],
   cutoff: number,
@@ -142,17 +134,16 @@ export function buildCertaintyWindows(
     }
 
     if (event.kind === "help") {
-      // A checkpoint without a live window proves nothing: skip it entirely.
+      // A checkpoint without a live window proves nothing.
       if (!active) continue;
       secureWindow(active, event);
-      // Renew like an activity, but keep the last door/activity kind.
       active = openWindow(event, gap, cutoff);
       windows.push(active);
       continue;
     }
 
     if (event.kind === "in" && prevKind === "in") {
-      // Zero credit until staff insert the missing exit/activity between the two entries.
+      // H24
       flagConflict(windows[windows.length - 1]);
       active = null;
     } else if (active) {
@@ -168,11 +159,7 @@ export function buildCertaintyWindows(
   return windows;
 }
 
-/**
- * Build credited intervals from signals at or before `cutoff`. An active
- * provisional interval is shown up to cutoff; after expiry it disappears
- * unless another signal validated part of it.
- */
+/** H24 */
 export function buildPresenceIntervals(
   events: PresenceEvent[],
   cutoff: number,
@@ -192,12 +179,7 @@ export function buildPresenceIntervals(
   });
 }
 
-/**
- * Full window breakdown for the CSV export (H24): unlike `buildPresenceIntervals`,
- * this also includes windows that expired with no confirming signal (`expired:
- * true`, contributing zero hours) so staff can audit what didn't count, and
- * attributes each window to the activity that opened/closed it, if any.
- */
+/** H24 */
 export function buildPresenceBreakdown(
   events: PresenceEvent[],
   cutoff: number,
@@ -221,7 +203,6 @@ export function buildPresenceBreakdown(
   });
 }
 
-/** Total presumed presence in ms up to `cutoff`. */
 export function totalPresenceMs(
   events: PresenceEvent[],
   cutoff: number,
@@ -231,11 +212,8 @@ export function totalPresenceMs(
 }
 
 /**
- * Time that is safe to carry into the permanent anonymous audit record.
- * Provisional live intervals are useful to staff but are intentionally not
- * retained: only a door exit or an activity inside the certainty window can
- * secure an interval. Invalid/conflicting and expired sessions contribute
- * zero, so anonymization cannot manufacture attendance time.
+ * H24: provisional intervals are never retained in the anonymous audit record, so anonymization
+ * cannot manufacture attendance time.
  */
 export function guaranteedPresenceMs(
   events: PresenceEvent[],
@@ -248,7 +226,6 @@ export function guaranteedPresenceMs(
   }, 0);
 }
 
-/** Whether the person is estimated present at instant `at` (for occupancy). */
 export function isPresentAt(
   events: PresenceEvent[],
   at: number,

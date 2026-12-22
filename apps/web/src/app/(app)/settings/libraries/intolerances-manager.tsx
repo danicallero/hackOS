@@ -1,10 +1,6 @@
 "use client";
 
-// Food-intolerance dictionary manager (H12/H25), rendered inside the Libraries
-// page's tab. Admins maintain the shared, i18n catalog used by the
-// registration/profile pickers and the application dietary field. There is no
-// admin GET — we list via the public endpoint — and mutate via the guarded
-// POST/PATCH/DELETE /api/food-intolerances (capability INTOLERANCES_MANAGE).
+// H12, H25: there is no admin GET; listed through the public endpoint.
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
@@ -29,6 +25,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { FOOD_INTOLERANCES_KEY, fetchFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { useHeldList } from "@/hooks/use-held-list";
 import { useLibraryList } from "@/hooks/use-library-list";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
@@ -44,8 +41,7 @@ import { LibraryToolbar } from "./library-toolbar";
 
 const FORM_ID = "intolerance-form";
 
-// i18nTextSchema requires all three locales for a label. Descriptions are
-// optional but all-or-nothing: the API rejects a partial {en,es,gl}.
+// Descriptions are all-or-nothing: the API rejects a partial {en,es,gl}.
 const schema = z
   .object({
     label: z.object({
@@ -115,7 +111,7 @@ export function IntolerancesManager() {
     "couldNotLoadDictionary",
   );
   const entries = data ?? [];
-  // `null` => closed; a partial with no id => create; with id => edit.
+  // `null`: create; with id: edit; undefined: closed.
   const [editing, setEditing] = useState<Intolerance | null | undefined>(undefined);
   const removal = useLibraryDelete<Intolerance>({
     path: "/api/food-intolerances",
@@ -135,9 +131,8 @@ export function IntolerancesManager() {
   });
   const { reset } = form;
 
-  // Prime the form whenever the create/edit modal opens.
   const isMobile = useIsMobile();
-  // A new entry is written in the table itself; phones have no room for that row.
+  // Phones have no room for the in-table create row.
   const inRow = editing === null && !isMobile;
   const formOpen = editing !== undefined && !inRow;
 
@@ -162,7 +157,6 @@ export function IntolerancesManager() {
         es: values.label.es.trim(),
         gl: values.label.gl.trim(),
       },
-      // Send null (not a partial) when blank — the schema requires all three otherwise.
       description: anyDesc ? { en: d.en.trim(), es: d.es.trim(), gl: d.gl.trim() } : null,
     };
     try {
@@ -196,13 +190,17 @@ export function IntolerancesManager() {
       id: "description",
       header: t("descriptionLabel"),
       className: "text-muted-foreground whitespace-normal",
-      cell: (row) => (row.description ? pickText(row.description, "es") : "—"),
+      cell: (row) => (row.description ? pickText(row.description, "es") : null),
     },
   ];
 
   const menuActions = (row: Intolerance) =>
     libraryRowActions(t, { onDelete: () => removal.request(row) });
-  const filteredEntries = filterIntolerancesBySearch(entries, search);
+  const held = useHeldList(filterIntolerancesBySearch(entries, search), (row) => row.id, {
+    scope: search,
+    source: entries,
+  });
+  const filteredEntries = held.items;
 
   return (
     <div className="space-y-4">
@@ -310,7 +308,11 @@ export function IntolerancesManager() {
         }
       >
         <Form {...form}>
-          <form id={FORM_ID} onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form
+            id={FORM_ID}
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-(--page-section-gap)"
+          >
             {(["label", "description"] as const).map((field) => (
               <div key={field} className="space-y-3">
                 <p className="type-label">

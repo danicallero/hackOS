@@ -16,11 +16,7 @@ import { IntervalDialog } from "./interval-dialog";
 import type { AvailabilityInterval, MyHelperProfile } from "./model";
 import { daysFrom, durationMinutes, eventDay, intervalProblem, mergeInterval } from "./schedule";
 
-/**
- * Planned availability (H62): the saved intervals as rows per event day, an
- * Add dialog (day, from, to) and a Remove action per row. Each change saves
- * the complete replacement immediately, so there is no draft to lose.
- */
+/** H62 */
 export function AvailabilityEditor({
   profile,
   onSaved,
@@ -28,7 +24,6 @@ export function AvailabilityEditor({
 }: {
   profile: MyHelperProfile;
   onSaved: (profile: MyHelperProfile) => void;
-  /** User management writes another person's availability through its own route. */
   path?: string;
 }) {
   const { t } = useLocale();
@@ -37,7 +32,7 @@ export function AvailabilityEditor({
   const [dayPrefill, setDayPrefill] = useState<AvailabilityInterval | null>(null);
   const [editing, setEditing] = useState<AvailabilityInterval | null>(null);
   const [pending, setPending] = useState(false);
-  // The intervals as the person just left them, shown until the server answers so a drop does not jump back.
+  // Shown until the server answers so a dropped stretch does not jump back.
   const [optimistic, setOptimistic] = useState<AvailabilityInterval[] | null>(null);
   const [error, setError] = useState<unknown>(null);
 
@@ -57,7 +52,6 @@ export function AvailabilityEditor({
     }
   }
 
-  /** A refused drag is a quick notice, not a failure that needs dismissing. */
   const rejectDrag = (problem: string) =>
     toast.warning(problem, { compactTitle: t("toastAvailability"), duration: 5_000 });
   const window = profile.suggestedInterval;
@@ -67,7 +61,6 @@ export function AvailabilityEditor({
   const endsAllowed = (interval: AvailabilityInterval) =>
     !notAfter || Date.parse(interval.endsAt) <= Date.parse(notAfter);
   const plannedDays = window ? hackingDays(window, zone) : [];
-  /** A drawn stretch joins what it overlaps, so the result covers both. */
   function place(interval: AvailabilityInterval, others: AvailabilityInterval[]) {
     if (!startsAllowed(interval)) return rejectDrag(t("helpDeskIntervalBeforeHacking"));
     if (!endsAllowed(interval)) return rejectDrag(t("helpDeskIntervalAfterLastDay"));
@@ -185,7 +178,7 @@ export function AvailabilityEditor({
   );
 }
 
-/** One line for each hacking day; stored out-of-window intervals cannot add lines. */
+/** Stored out-of-window intervals must not add lines. */
 function hackingDays(window: AvailabilityInterval, zone: string): string[] {
   return daysFrom(eventDay(window.startsAt, zone), eventDay(window.endsAt, zone));
 }
@@ -202,7 +195,7 @@ function AddIntervalDialog({
   onAdd,
   onRemove,
 }: {
-  /** Nobody is available before the hacking time (H62). */
+  /** H62 */
   notBefore?: string;
   notAfter?: string | null;
   existing: AvailabilityInterval[];
@@ -215,7 +208,6 @@ function AddIntervalDialog({
   onRemove?: () => void;
 }) {
   const { t } = useLocale();
-  // Prefilled with the event's hacking window, at most one interval long.
   const initial = suggested
     ? {
         startsAt: suggested.startsAt,

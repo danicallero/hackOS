@@ -11,8 +11,8 @@ import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
 import { PlainButton } from "@/components/common/plain-button";
+import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
@@ -39,32 +39,10 @@ import type { EnterpriseSummary, RoleGrantRule, RoleSummary } from "@/lib/types"
 import { ALL_TRIGGER_EVENTS, ruleTriggerLabel, triggerEventLabel } from "./helpers";
 
 /**
- * Admin CRUD for role_grant_rules (H8, H43-H46): configurable "when X
- * happens, grant/revoke role Y (optionally only for enterprise Z)" rules.
- * The trigger-event vocabulary (packages/shared/src/role-grant-triggers.ts)
- * is fixed; what an admin can freely change is which role each event
- * grants/revokes and whether it's scoped to one enterprise — no code change
- * needed to reconfigure that. The API applies the exact same role-mutation
- * authority (position hierarchy + capability possession) to every mutation
- * here that direct role assignment uses, so the role picker below excludes
- * protected roles the same way the roles list already does.
- *
- * Lives per-role now (H8 verification round): mounted as the "Grant rules"
- * tab/nav-row on `RoleEditor`, scoped to the rules that target `scopedRole`
- * via `GET /api/role-grant-rules?roleId=`. A rule's role is inherently the
- * role you're already looking at, so the role picker is dropped entirely in
- * this mode — creating a rule here only asks for trigger + action + optional
- * enterprise scope, and always targets `scopedRole.id`. The read-only,
- * cross-role "every rule in the system" view lives separately, in
- * `grant-rules-overview.tsx`.
- *
- * A rule's trigger is one of two mutually-exclusive kinds (H8
- * role-assignment-as-trigger): a fixed domain `triggerEvent` (the
- * original sponsor/judge events) or `sourceRoleId` — "when this OTHER role
- * is assigned/removed", where the role itself is the admin-chosen parameter,
- * so it needs its own picker rather than a registry entry. `triggerMode`
- * below is local form state only (not sent to the API) that decides which
- * one of the two fields the submit payload carries.
+ * H8, H43-H46: the trigger vocabulary is fixed (role-grant-triggers.ts); which role each grants
+ * or revokes, and its enterprise scope, are configurable. A trigger is either a domain
+ * `triggerEvent` or `sourceRoleId`; `triggerMode` is local form state that picks which one is
+ * submitted.
  */
 
 const ruleSchema = z
@@ -114,11 +92,11 @@ export function GrantRulesPanel({
   scopedRole,
   disabled = false,
 }: {
-  /** Full role catalog for the role picker — unused (and omittable) when `scopedRole` is set. */
+  /** Unused when `scopedRole` is set. */
   roles?: RoleSummary[];
-  /** Scopes the list/create/edit to rules targeting this one role and locks the role picker to it (H8). */
+  /** H8 */
   scopedRole?: RoleSummary;
-  /** True for a protected role, whose rules can never be created/edited (mirrors Capabilities/Members). */
+  /** A protected role's rules can never be created or edited. */
   disabled?: boolean;
 }) {
   const { t } = useLocale();
@@ -193,14 +171,12 @@ export function GrantRulesPanel({
 
   async function onSubmit(values: RuleValues) {
     const payload = {
-      // Scoped mode has no role field to submit a stale value from — always
-      // the role this panel is mounted on.
       roleId: scopedRole ? scopedRole.id : Number(values.roleId),
-      // Exactly one of the two is sent — the API rejects both/neither (H8).
+      // The API rejects both or neither (H8).
       triggerEvent: values.triggerMode === "event" ? values.triggerEvent : null,
       sourceRoleId: values.triggerMode === "role" ? Number(values.sourceRoleId) : null,
       action: values.action,
-      // Enterprise scoping only makes sense for a domain trigger_event.
+      // Enterprise scoping only applies to a domain trigger_event.
       enterpriseId:
         values.triggerMode === "event" && values.enterpriseId ? Number(values.enterpriseId) : null,
       enabled: values.enabled,
@@ -287,9 +263,8 @@ export function GrantRulesPanel({
                   <p className="truncate type-label">{ruleTriggerLabel(rule, t)}</p>
                   <p className="text-muted-foreground truncate text-xs">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}
-                    {/* The role is redundant once the panel is already scoped to it. */}
-                    {scopedRole ? "" : ` · ${rule.roleName}`}
-                    {rule.enterpriseName ? ` · ${rule.enterpriseName}` : ""}
+                    {scopedRole ? "" : `, ${rule.roleName}`}
+                    {rule.enterpriseName ? `, ${rule.enterpriseName}` : ""}
                   </p>
                 </PlainButton>
                 {!disabled && (
@@ -318,24 +293,34 @@ export function GrantRulesPanel({
         )}
       </div>
 
-      <Modal
+      <SidePanelEditor
         open={modalOpen}
-        onOpenChange={setModalOpen}
+        onOpenChange={(open) => {
+          if (!form.formState.isSubmitting) setModalOpen(open);
+        }}
         icon={LightningIcon}
         title={editing ? t("grantRulesTitle") : t("newGrantRule")}
         footer={
           <>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
+            <Button
+              variant="outline"
+              disabled={form.formState.isSubmitting}
+              onClick={() => setModalOpen(false)}
+            >
               {t("cancel")}
             </Button>
             <SubmitButton form="grant-rule-form" pending={form.formState.isSubmitting}>
-              {t("createGrantRule")}
+              {editing ? t("save") : t("createGrantRule")}
             </SubmitButton>
           </>
         }
       >
         <Form {...form}>
-          <form id="grant-rule-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <form
+            id="grant-rule-form"
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-(--page-section-gap)"
+          >
             <FormField
               control={form.control}
               name="triggerMode"
@@ -425,7 +410,6 @@ export function GrantRulesPanel({
                 </FormItem>
               )}
             />
-            {/* Redundant once the panel is scoped to a single role — you're already looking at it. */}
             {!scopedRole && (
               <FormField
                 control={form.control}
@@ -451,8 +435,6 @@ export function GrantRulesPanel({
                 )}
               />
             )}
-            {/* Enterprise scoping only applies to a domain trigger_event — role
-                assignment isn't tied to an enterprise. */}
             {form.watch("triggerMode") === "event" && (
               <FormField
                 control={form.control}
@@ -496,7 +478,7 @@ export function GrantRulesPanel({
             />
           </form>
         </Form>
-      </Modal>
+      </SidePanelEditor>
 
       <AlertModal
         open={deleteTarget !== null}

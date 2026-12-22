@@ -15,7 +15,7 @@ import {
   SelectProperty,
   TextProperty,
 } from "@/components/common/property-list";
-import { KeyFacts, RecordLayout } from "@/components/common/record-layout";
+import { CountFacts, KeyFacts, RecordLayout } from "@/components/common/record-layout";
 import {
   AnnotatedSection,
   SettingsNav,
@@ -33,7 +33,6 @@ import { designSystemHref, SAMPLE_PEOPLE } from "./samples";
 
 type RecordView = "overview" | "activity";
 
-/** T2 Record: one state beside the title, key facts, views, and properties edited in place. */
 export function RecordSpecimen() {
   const { t, language } = useLocale();
   const person = SAMPLE_PEOPLE[0];
@@ -107,6 +106,7 @@ export function RecordSpecimen() {
           </PropertyList>
         }
       >
+        <CountFacts items={[{ label: t("activity"), count: 3 }]} />
         <TabsContent value="overview">
           <PageSection prominent title={t("projects")}>
             <RowList>
@@ -133,7 +133,6 @@ const SETTINGS_SECTIONS = [
   { id: "venue", label: "venueSectionTitle" },
 ] as const satisfies readonly { id: string; label: MessageKey }[];
 
-/** T4 Settings: sections beside their fields; the save bar appears only while there are changes. */
 export function SettingsSpecimen() {
   const { t } = useLocale();
   const requested = useSearchParams().get("section");

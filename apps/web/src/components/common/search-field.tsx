@@ -21,7 +21,7 @@ export interface SearchFieldProps {
   autoFocus?: boolean;
 }
 
-/** Labeled shadcn search input with one shared icon; ✕ or Esc clears it, `/` focuses it (#1182, H55). */
+/** #1182, H55: Esc clears, `/` focuses. */
 export function SearchField({
   id,
   label,
@@ -65,7 +65,7 @@ export function SearchField({
         {...{ [SEARCH_SHORTCUT_ATTR]: "" }}
         aria-keyshortcuts={ariaKeyShortcuts(SHORTCUTS.focusSearch, false)}
       />
-      {/* An input keeps its hint inline: a tooltip would cover the list while typing. */}
+      {/* The hint stays inline: a tooltip would cover the list while typing. */}
       {!value && (
         <ShortcutKbd
           shortcut="focusSearch"

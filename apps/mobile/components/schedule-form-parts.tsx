@@ -51,15 +51,14 @@ import { SymbolView } from "@/components/symbol";
 import { useLocale } from "@/lib/i18n";
 import { useCardChromeTop, useSideInsets } from "@/lib/vertical-bar-edge";
 import { colors, radius, space, type } from "@/theme";
+import { zIndex } from "@/theme/tokens";
 
 type SymbolName = ComponentProps<typeof SymbolView>["name"];
 
 export const FORM_LANGUAGES: Language[] = ["es", "gl", "en"];
 
-/** The short code a language shows next to the translator icon. */
 export const languageCode = (language: Language) => language.toUpperCase();
 
-/** A translucent rounded card, flat over the category backdrop, with an optional heading above it like the Options group. */
 export function GlassSection({ title, children }: { title?: string; children: ReactNode }) {
   const ink = useInk();
   return (
@@ -90,10 +89,6 @@ export function GlassSection({ title, children }: { title?: string; children: Re
   );
 }
 
-/**
- * A row of an options card laid out as a leading glyph, the name, and the current value at
- * the trailing edge with a chevron (opens something) or up-down glyph (opens a menu).
- */
 export function OptionRow({
   icon,
   label,
@@ -104,7 +99,6 @@ export function OptionRow({
   icon: SymbolName;
   label: string;
   value?: string;
-  /** Placeholder look, for a row that shows what to fill in until it has a value. */
   muted?: boolean;
   onPress?: () => void;
 }) {
@@ -166,10 +160,7 @@ export function OptionRow({
   );
 }
 
-/**
- * An options row whose value is a dropdown. Only the value is the menu's trigger, so the label
- * keeps the leading edge and UIKit anchors the menu to the trailing one, as in Settings' rows.
- */
+/** Only the value is the trigger, so UIKit anchors the menu to the trailing edge. */
 export function MenuOptionRow({
   icon,
   label,
@@ -219,7 +210,6 @@ export function MenuOptionRow({
   );
 }
 
-/** An options row whose trailing control is a switch. */
 export function SwitchRow({
   icon,
   label,
@@ -266,7 +256,6 @@ export function SwitchRow({
   );
 }
 
-/** A selectable row of a sheet's grouped card: radio when single choice, check when several. */
 export function ChoiceRow({
   label,
   selected,
@@ -308,7 +297,6 @@ export function ChoiceRow({
   );
 }
 
-/** Rows of a card; every one but the first gets a hairline above it, or all when `follows`. */
 export function ChoiceRows({ children, follows }: { children: ReactNode; follows?: boolean }) {
   return Children.toArray(children).map((child, position) => (
     <View key={isValidElement(child) ? child.key : undefined}>
@@ -318,7 +306,6 @@ export function ChoiceRows({ children, follows }: { children: ReactNode; follows
   ));
 }
 
-/** Choice rows as a grouped card of their own. */
 export function ChoiceGroup({ children }: { children: ReactNode }) {
   return (
     <GlassSection>
@@ -330,12 +317,7 @@ export function ChoiceGroup({ children }: { children: ReactNode }) {
 const CONFIRM_HEIGHT = 52;
 const GLYPH_SIZE = 56;
 
-/**
- * An option sheet: a round glyph, a bold title, an optional one-line consequence, the
- * choices in grouped cards and a full-width Confirm. Choices apply as they are made, so Confirm
- * and the close button only dismiss. It is its own glass sheet over the creator, so the
- * creator keeps its place underneath.
- */
+/** Choices apply as they are made, so Confirm and close only dismiss. */
 export function OptionSheet({
   tint,
   icon,
@@ -344,7 +326,6 @@ export function OptionSheet({
   onClose,
   children,
 }: {
-  /** A translucent wash of the category over the sheet's glass. */
   tint: string;
   icon: SymbolName;
   title: string;
@@ -378,10 +359,7 @@ export function OptionSheet({
   );
 }
 
-/**
- * A full screen of lists and fields over the creator, with room to read and reorder them. Only
- * its header drags the card down, so dragging a row never closes it.
- */
+/** Only the header drags the card down, so reordering a row never closes it. */
 export function ListScreen({
   ambient,
   tint,
@@ -390,7 +368,6 @@ export function ListScreen({
   children,
 }: {
   ambient: ReactNode;
-  /** The wash of a picker opened from here. */
   tint: string;
   title: string;
   onClose: () => void;
@@ -454,7 +431,6 @@ function ListScreenBody({
   );
 }
 
-/** A full-screen editor over the creator: a card rising from the bottom, on the same backdrop. */
 export function EditorScreen({
   ambient,
   onClose,
@@ -584,10 +560,7 @@ function OptionSheetBody({
   );
 }
 
-/**
- * Translator dropdown: picks the language the title and description are being written in. The
- * automatic translation fills the blank languages from what has been written.
- */
+/** Automatic translation fills only the blank languages. */
 export function LanguageMenu({
   current,
   onSelect,
@@ -643,7 +616,7 @@ export function LanguageMenu({
   );
 }
 
-/** The height the keyboard covers; iOS does not resize a full-screen card for it. */
+/** iOS does not resize a full-screen card for the keyboard. */
 function useKeyboardOverlap() {
   const { height } = useWindowDimensions();
   const [top, setTop] = useState(() => Keyboard.metrics()?.screenY);
@@ -677,7 +650,6 @@ function applyFormat(text: string, selection: Selection, action: FormatAction): 
   }
 }
 
-/** Markdown formatting above the keyboard: headings, bold, italic, link and lists. */
 function FormatToolbar({
   onFormat,
   onDismiss,
@@ -797,11 +769,6 @@ const RUN_STYLES: Record<RunKind, TextStyle> = {
   h3: { ...type.headline, lineHeight: type.headline.lineHeight + space.md },
 };
 
-/**
- * The description's editor, filling the sheet. The text is styled as it will read, with only the
- * Markdown markers muted, so what is typed or pasted is already shown formatted; the eye switches
- * to the finished rendering.
- */
 export function DescriptionEditor({
   value,
   onChange,
@@ -934,7 +901,7 @@ export function DescriptionEditor({
           position: "absolute",
           right: space.lg + side.right,
           top: chromeTop,
-          zIndex: 7,
+          zIndex: zIndex.bandControl,
         }}
       >
         {menu}

@@ -1,7 +1,6 @@
 "use client";
 
-// Both logo variants as previews, each with its own upload, removal and URL
-// (H43, H44). Uploads and removals apply at once; a typed URL saves with the form.
+// H43, H44
 
 import { useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
@@ -24,12 +23,12 @@ export function LogoFields({
   enterprise: Enterprise;
   onChanged: () => void | Promise<void>;
 }) {
-  // The API answers the light logo as the dark one when no dark logo is stored.
+  // The API answers the light logo as the dark one when none is stored.
   const ownDark =
     enterprise.logo_negative_url !== enterprise.logo_url ? enterprise.logo_negative_url : null;
   const shared = { form, enterprise, onChanged };
   return (
-    <div className="space-y-6">
+    <div className="space-y-(--page-section-gap)">
       <LogoVariant {...shared} variant="default" stored={enterprise.logo_url} />
       <LogoVariant {...shared} variant="negative" stored={ownDark} />
     </div>
@@ -59,7 +58,6 @@ function LogoVariant({
     setPending(action);
     try {
       await request();
-      // The stored value replaces whatever URL was typed for this variant.
       form.resetField(name);
       await onChanged();
       if (action === "upload") {

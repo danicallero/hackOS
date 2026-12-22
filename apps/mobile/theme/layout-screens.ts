@@ -2,14 +2,14 @@
  * Layout decisions for the operator surfaces (scanners and their stat blocks, H22-H26, H55, H59).
  * Pure functions keyed on the window the app actually has (a Stage Manager window, a Split View
  * half, a resized Mac window, a fold, a landscape phone) and on the width of the column the
- * content really got, never on a device model. `docs/DESIGN.md` §12 covers the shared tokens.
+ * content really got, never on a device model. `docs/design-mobile.md` covers the shared tokens.
  */
 import { useWindowDimensions } from "react-native";
 import { windowSizeClass } from "@/lib/window-size";
 import { isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { readableContentWidth, screenGutter } from "@/theme/layout";
 
-/** Widest the scanner body column grows per size class; wider windows center the column. */
+/** Wider windows center the column. */
 export const OPERATOR_COLUMN_MAX = { compact: 440, medium: 520, expanded: 720 } as const;
 
 /** The column holds the stat block on one row from this width (primary + two equal columns). */
@@ -18,7 +18,6 @@ export const STAT_ROW_MIN_WIDTH = 440;
 /** Three labeled actions sit side by side from this column width (three 220pt buttons + gaps), so "Enter code manually" never wraps. */
 export const ACTION_ROW_MIN_WIDTH = 680;
 
-/** Below this window height the reader surface shrinks and the whole body scrolls. */
 export const OPERATOR_SHORT_HEIGHT = 520;
 
 export const READER_SYMBOL_SIZE = { regular: 80, short: 56 } as const;
@@ -37,10 +36,8 @@ export interface OperatorLayoutInput {
 }
 
 export interface OperatorLayout {
-  /** Symmetric horizontal gutter, the same on both edges. */
   gutter: number;
   columnMaxWidth: number;
-  /** One row of equal columns, the primary count above a row, or every count on its own line. */
   stats: StatBlockLayout;
   actions: ActionLayout;
   shortWindow: boolean;
@@ -73,7 +70,6 @@ export function operatorLayout(input: OperatorLayoutInput): OperatorLayout {
   };
 }
 
-/** Re-renders on resize, rotate and Dynamic Type; keeps the tree identical across layouts. */
 export function useOperatorLayout(columnWidth: number | null): OperatorLayout {
   const { width, height, fontScale } = useWindowDimensions();
   return operatorLayout({
@@ -84,7 +80,6 @@ export function useOperatorLayout(columnWidth: number | null): OperatorLayout {
   });
 }
 
-/** Smallest and largest side of the square the camera preview scans inside. */
 export const SCAN_FRAME = { min: 160, phone: 264, large: 320 } as const;
 
 /**
@@ -126,9 +121,7 @@ export function useOperatorListColumn(): ListColumnStyle {
   return operatorListColumn(useWindowDimensions().width);
 }
 
-/** The primary count of a scanner stat block. */
 export const STAT_PRIMARY_TYPE = { fontSize: 44, fontWeight: "700" } as const;
-/** The primary count of a dense (compact) stat block. */
 export const STAT_PRIMARY_COMPACT_TYPE = { fontSize: 28, fontWeight: "700" } as const;
 
 /** Natural heights of a scanner surface's parts (regular type), used to decide what fits. */
@@ -145,7 +138,6 @@ export const READER_SYMBOL_ONLY_MIN_AREA = 52;
 export interface SurfaceFit {
   stats: StatBlockLayout;
   actions: ActionLayout;
-  /** The pane was too short for the regular stats and actions, so both went dense. */
   dense: boolean;
 }
 

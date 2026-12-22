@@ -34,7 +34,6 @@ interface Factory {
   getInstances(): AnyInstance[];
 }
 
-/** One `createLiveActivity` per kind (names: `LIVE_ACTIVITY_WIDGET_NAMES`). */
 const FACTORIES = {
   queue: QueueActivity,
   activity: StaffActivity,
@@ -61,7 +60,6 @@ const instances = new Map<string, AnyInstance>();
  * lists only active ones, so these handles are the only way to remove them.
  */
 const lingering = new Map<string, AnyInstance>();
-/** One token subscription per activity, removed once the activity is gone. */
 const tokenListeners = new Map<string, { remove(): void }>();
 /**
  * ActivityKit id → subject for multi-subject kinds; push-started activities
@@ -74,9 +72,8 @@ void readLiveActivityState().then((state) => {
 });
 
 /**
- * After an activity ends, how long its final state may stay on the Lock Screen:
- * none. A finished activity (a countdown that reached 0) is removed at once
- * (#966); 15 minutes, then 30 s, made it look stuck.
+ * #966: a finished activity is removed at once; lingering for 15 min, then 30 s, made it look
+ * stuck.
  */
 const FINISHED_DISMISSAL_MS = 0;
 /**
@@ -131,7 +128,6 @@ export const liveActivityHost: LiveActivityHost = {
     for (const id of Object.keys(subjects)) {
       if (!seen.has(id)) rememberSubject(id, null);
     }
-    // Ended or swiped away outside the app: drop their token subscriptions.
     for (const id of [...instances.keys()]) if (!seen.has(id)) forget(id);
     return running;
   },

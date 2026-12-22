@@ -9,6 +9,13 @@ import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
 import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { editableTableCellProps } from "@/components/common/editable-table-grid";
+import {
+  MultiSelectProperty,
+  Property,
+  PropertyList,
+  SelectProperty,
+  TextProperty,
+} from "@/components/common/property-list";
 import type { RowAction } from "@/components/common/row-actions";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import {
@@ -337,7 +344,7 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
     </Preview>
   ),
   variantNotes: [
-    { label: "onEdit · href", text: "dsDocEditableActionsEdit" },
+    { label: "onEdit, href", text: "dsDocEditableActionsEdit" },
     { label: "icons", text: "dsDocEditableActionsIcons" },
   ],
   variants: (
@@ -408,4 +415,99 @@ export const SORTABLE_ITEM_DOC: ComponentDoc = {
   ],
   guidelines: [{ do: { text: "dsDocSortableDo1" }, dont: { text: "dsDocSortableDont1" } }],
   related: ["icon-button", "row-actions"],
+};
+
+function PropertyListDemo({ locked = false }: { locked?: boolean }) {
+  const { t } = useLocale();
+  const person = people[0];
+  const [status, setStatus] = useState<string | null>("confirmed");
+  const [notes, setNotes] = useState<string | null>(null);
+  const [roles, setRoles] = useState<string[]>([person.role]);
+  return (
+    <PropertyList title={t("designSystemSampleProperties")} className="w-full max-w-sm">
+      <SelectProperty
+        label={t("statusColumn")}
+        value={status}
+        disabled={locked}
+        options={[
+          { value: "confirmed", label: t("confirmed") },
+          { value: "waiting", label: t("waiting") },
+        ]}
+        onSave={async (next) => setStatus(next)}
+      />
+      <MultiSelectProperty
+        label={t("colRole")}
+        value={roles}
+        disabled={locked}
+        options={ROLES.map((role) => ({ value: role, label: role }))}
+        onSave={async (next) => setRoles(next)}
+      />
+      <TextProperty
+        label={t("staffNotesLabel")}
+        value={notes}
+        disabled={locked}
+        multiline
+        onSave={async (next) => setNotes(next)}
+      />
+      <Property label={t("email")}>{person.email}</Property>
+    </PropertyList>
+  );
+}
+
+export const PROPERTY_LIST_DOC: ComponentDoc = {
+  purpose: "dsDocPropertyListPurpose",
+  usage: "dsDocPropertyListUsage",
+  accessibility: "dsDocPropertyListA11y",
+  preview: (
+    <Preview>
+      <PropertyListDemo />
+    </Preview>
+  ),
+  states: (
+    <Preview>
+      <PropertyListDemo locked />
+    </Preview>
+  ),
+  props: [
+    { name: "title", type: "string", description: "dsPropPropertyListTitle", required: true },
+    { name: "fold", type: "boolean", default: "true", description: "dsPropPropertyListFold" },
+    {
+      name: "stacked",
+      type: "boolean",
+      default: "false",
+      description: "dsPropPropertyListStacked",
+    },
+    {
+      name: "TextProperty label / value / onSave",
+      type: "string, string | null, function",
+      description: "dsPropPropertyListText",
+      required: true,
+    },
+    {
+      name: "TextProperty multiline / maxLength",
+      type: "boolean / number",
+      description: "dsPropPropertyListMultiline",
+    },
+    {
+      name: "SelectProperty options",
+      type: "{ value, label }[]",
+      description: "dsPropPropertyListOptions",
+      required: true,
+    },
+    {
+      name: "SelectProperty clearable",
+      type: "boolean",
+      default: "false",
+      description: "dsPropPropertyListClearable",
+    },
+    {
+      name: "MultiSelectProperty value",
+      type: "string[]",
+      description: "dsPropPropertyListMulti",
+      required: true,
+    },
+    { name: "TextProperty disabled", type: "boolean", description: "dsPropPropertyListDisabled" },
+  ],
+  guidelines: [{ do: { text: "dsDocPropertyListDo1" }, dont: { text: "dsDocPropertyListDont1" } }],
+  related: ["inline-text-cell", "select", "multi-select"],
 };

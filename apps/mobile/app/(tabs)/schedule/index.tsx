@@ -1,3 +1,4 @@
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { Link, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { NativeHeaderHeightMeasuredContext } from "expo-router/build/react-navigation/native-stack/utils/useAnimatedHeaderHeight";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -93,7 +94,6 @@ import {
   SCHEDULE_POLL_MS,
   type ScheduleInput,
   type ScheduleItem,
-  scheduleTypeLabel,
   updateScheduleItem,
   upsertScheduleItem,
 } from "@/lib/schedule";
@@ -120,6 +120,7 @@ import {
   TWO_PANE_BAND,
   twoPaneBandHeight,
 } from "@/theme/screen-title";
+import { zIndex } from "@/theme/tokens";
 
 type NowMarker = { kind: "now"; id: string };
 type ItemRow = ScheduleItem & { kind: "item"; active: boolean };
@@ -171,7 +172,7 @@ function ScrollEdges({
   );
 }
 
-/** Reports the pane bar's height from inside the pane's own screen, where the context lives. */
+/** `HeaderHeightContext` is only provided inside the pane's own screen. */
 function PaneBarHeight({ onChange }: { onChange: (height: number) => void }) {
   const height = useContext(HeaderHeightContext) ?? 0;
   const measured = useContext(NativeHeaderHeightMeasuredContext);
@@ -203,7 +204,6 @@ function scheduleItemMatchesQuery(item: ScheduleItem, query: string): boolean {
   );
 }
 
-/** Participant schedule backed by the same public read model used on web. */
 export default function ScheduleScreen() {
   useColorScheme();
   const { t, language } = useLocale();
@@ -241,9 +241,7 @@ export default function ScheduleScreen() {
   // Schedule edits arrive over the payload-free stream; the poll is only a
   // backup while that stream is disconnected.
   streamDownRef.current = useStreamRefresh(() => void load(), { publicContent: true });
-  // H50 extension: resolve each item's title/description into the viewer's
-  // language here so every downstream renderer keeps reading plain
-  // item.title/item.description unchanged.
+  // H50: resolved here so downstream renderers read plain title/description.
   const items = useMemo(
     () => (data ?? []).map((item) => ({ ...item, ...resolveScheduleText(item, language) })),
     [data, language],
@@ -264,10 +262,8 @@ export default function ScheduleScreen() {
     unreadCount > 0 ? t("alertsOpenUnread", { count: String(unreadCount) }) : t("tabNotifications");
   const [formTarget, setFormTarget] = useState<"create" | ScheduleItem | null>(null);
 
-  // Real Liquid Glass (iOS 26+) gets the native header below: the OS owns the
-  // toolbar grouping and integrated search behavior. Earlier iOS and Android
-  // keep the original hand-rolled header because it supports the shared
-  // action pill and in-place search expansion.
+  // Only real Liquid Glass (iOS 26+) has OS-owned toolbar grouping and integrated search;
+  // elsewhere the drawn header supplies the action pill and in-place search.
   const glassAvailable = isRealLiquidGlassAvailable();
   const inlineMacSearch = isIPadAppOnMac();
   // An expanded window (an unfolded inner display in landscape) has room for the list and
@@ -283,7 +279,6 @@ export default function ScheduleScreen() {
   const timeWidth =
     (deviceUses24Hour() === true ? 54 : TIME_WIDTH) *
     Math.min(fontScale, CHROME_MAX_FONT_SIZE_MULTIPLIER);
-  // iOS two-pane: each column is its own native stack with its own bar; the route's header is hidden.
   const nativePane = twoPane && glassAvailable && NATIVE_PANE_STACK && !inlineMacSearch;
   // The pane's own bar reports its height from inside the pane, which is where sticky dates pin.
   const [paneBarHeight, setPaneBarHeight] = useState(0);
@@ -346,7 +341,6 @@ export default function ScheduleScreen() {
     void notifications.load();
   }, [notifications.load]);
 
-  // Keeps the "now" line accurate without a full data reload.
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(id);
@@ -427,16 +421,8 @@ export default function ScheduleScreen() {
     });
   }, [filteredItems, language, listPrefs, now, todayKey, eventZone, t]);
 
-  // Jumps straight to "what's happening now" (or the marker between cards)
-  // instead of opening at the beginning of a multi-day schedule. Reused below
-  // both for the initial mount and for re-triggering on tab (re)selection —
-  // custom tab presses fire "tabPress" whether or not this tab was already
-  // focused, so the listener below covers both "switch back to Schedule" and
-  // "tap Schedule again while already on it".
-  // `animated` is false on mount — the list should simply *open* on the active
-  // card, and animating from a position the user never saw just looks like a
-  // glitch — but true on a tab press, where the user is already looking at the
-  // list and needs to follow where it travels to.
+  // Also runs on tab (re)selection. Unanimated on mount so the list simply opens on the active
+  // card; animated on a tab press so the user can follow where it travels.
   const scrollToActive = useCallback(
     (animated = false) => {
       const sectionIndex = sections.findIndex((section) => section.key === todayKey);
@@ -559,7 +545,7 @@ export default function ScheduleScreen() {
     }
   }
 
-  // H51/H59: the bell opens Alerts (inbox, reminders, preferences) on this stack.
+  // H51/H59
   const openAlerts = useCallback(() => {
     router.push("/(tabs)/schedule/alerts");
   }, [router]);
@@ -629,7 +615,6 @@ export default function ScheduleScreen() {
     if (twoPane && !selectedVisible && firstItemId !== null && !selectNonce)
       setSelectedId(firstItemId);
   }, [twoPane, selectedVisible, firstItemId, selectNonce]);
-  // The list pane's own native bar: title, the filter menu and the integrated search.
   const listOptions = useMemo(
     () => ({
       ...fixedScrollHeaderOptions(t("tabSchedule")),
@@ -664,7 +649,6 @@ export default function ScheduleScreen() {
     }),
     [scheduleFilter, t],
   );
-  // The detail pane's trailing items: alerts and, for managers, a new activity.
   const paneBarItems = useMemo<PaneBarItem[]>(
     () =>
       withBarGaps([
@@ -768,7 +752,7 @@ export default function ScheduleScreen() {
             position: "absolute",
             right: FAB_MARGIN,
             width: FAB_SIZE,
-            zIndex: 10,
+            zIndex: zIndex.control,
           }}
         >
           <Pressable
@@ -1056,8 +1040,6 @@ export default function ScheduleScreen() {
                 )}
                 {nativePane ? null : (
                   <>
-                    {/* The detail's own top band: the activity's name over the soft edge that fades in as
-                  the content scrolls under it. */}
                     <View
                       pointerEvents="none"
                       style={{
@@ -1263,7 +1245,7 @@ function formatTime(timestamp: number, locale: string) {
   return formatEventTime(timestamp, locale, { hour: "2-digit", minute: "2-digit" });
 }
 
-/** Set on an expanded window: opening an item fills the detail pane instead of pushing a route. */
+/** Provided on expanded windows only: opening an item fills the detail pane. */
 const ScheduleSelectionContext = createContext<{
   selectedId: number | null;
   select: (id: number) => void;
@@ -1273,7 +1255,6 @@ const ScheduleSelectionContext = createContext<{
 /** Keeps localized 12-hour labels and their meridiem on one line. */
 const TIME_WIDTH = 62;
 
-/** Placeholder rows shaped like the timeline while no stored agenda exists to show. */
 function ScheduleSkeleton({
   paddingHorizontal,
   timeWidth,
@@ -1361,7 +1342,7 @@ function ScheduleRow({
       ? (now - startsAt) / (endsAt - startsAt)
       : null;
   const selected = selection?.selectedId === item.id;
-  const typeLabel = item.type ? scheduleTypeLabel(item.type, t) : null;
+  const typeLabel = scheduleTypeMeta(item.type, t);
   const hosts = (item.enterprises ?? []).map((company) => company.name).join(", ");
   const meta = [typeLabel, item.location].filter(Boolean).join(", ");
   const reminderLabel =

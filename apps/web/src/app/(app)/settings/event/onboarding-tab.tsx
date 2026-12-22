@@ -1,8 +1,6 @@
 "use client";
 
-// Onboarding category: which steps the journey has, who it applies to and what
-// is required. It has its own endpoint and save scope (#R011); a step that is
-// required can never be switched off, and networking consent never required.
+// R011: a required step can never be switched off, and networking consent never required.
 
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
@@ -125,7 +123,7 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         return (
           <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
             <RowGroup>
-              <Row className="flex-wrap gap-x-6 gap-y-2 py-3">
+              <Row className="flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3">
                 <ToggleField
                   id={`${id}-enabled`}
                   label={t("onboardingSettingEnabled")}
@@ -148,7 +146,10 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
                 />
               </Row>
               <Row>
-                <fieldset disabled={!item.enabled} className="flex flex-wrap gap-x-6 gap-y-2 py-3">
+                <fieldset
+                  disabled={!item.enabled}
+                  className="flex flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3"
+                >
                   <legend className={optOut ? "float-left mr-6 text-sm" : "sr-only"}>
                     {t(optOut ? "onboardingSettingOptOut" : "onboardingSettingKinds")}
                   </legend>

@@ -14,10 +14,9 @@ export type DesignSystemGroup =
 export interface DesignSystemEntry {
   id: string;
   group: DesignSystemGroup;
-  /** Translated name; components are named by their code identifier instead. */
+  /** Components are named by their code identifier instead. */
   label?: MessageKey;
   name?: string;
-  /** Sentence under a pattern's name saying what it is for. */
   anatomy?: MessageKey;
 }
 
@@ -77,6 +76,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("inputs", "language-select", "LanguageSelect"),
   component("inputs", "timezone-picker", "TimezonePicker"),
   component("inputs", "choice-card", "ChoiceCard"),
+  component("inputs", "radio-group", "RadioGroup"),
   component("inputs", "markdown-field", "MarkdownField"),
   component("inputs", "form-rows", "FormRows"),
   component("inputs", "form", "Form"),
@@ -122,6 +122,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("data", "row-actions", "RowActions"),
   component("data", "table-add-row", "TableAddRow"),
   component("data", "chart-panel", "ChartPanel"),
+  component("data", "property-list", "PropertyList"),
   component("data", "inline-text-cell", "InlineTextCell"),
   component("data", "inline-select-cell", "InlineSelectCell"),
   component("data", "editable-row-actions", "EditableRowActions"),

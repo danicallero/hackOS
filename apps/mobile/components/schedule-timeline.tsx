@@ -12,7 +12,7 @@ import { CHROME_MAX_FONT_SIZE_MULTIPLIER } from "@/theme/dynamic-type";
 
 type Tone = "neutral" | "green" | "purple" | "blue" | "gold" | "orange";
 
-/** Category identity is stable across surfaces (`docs/DESIGN.md`, schedule categories). */
+/** Category identity is stable across surfaces (`docs/DESIGN.md` §2, schedule categories). */
 const KIND_TONES: Record<ActivityKind, Tone> = {
   activity: "neutral",
   meal: "green",
@@ -41,13 +41,9 @@ function scheduleKindColors(type: string | null) {
 
 export const TIMELINE_NODE = 28;
 export const COMPACT_TIMELINE_NODE = space.row;
-/** Distance from a row's top to its node, which lines the node up with the card's first lines. */
 export const TIMELINE_NODE_TOP = space.md;
 
-/**
- * One row's stretch of the day's line, with the item's category on it. `progress` (0 to 1) fills
- * the line below the node while the item is happening.
- */
+/** `progress` (0 to 1) fills the line below the node. */
 export function TimelineRail({
   type,
   first,

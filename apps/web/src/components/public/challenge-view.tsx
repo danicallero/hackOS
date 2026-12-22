@@ -24,10 +24,7 @@ export function asPrizes(value: unknown): ChallengePrize[] {
   );
 }
 
-/**
- * T2 header of a challenge (docs/ui-standard.md §1; H45, H48): the company's
- * 40 px logo, the title, and the company as the key fact.
- */
+/** docs/ui-standard.md §1; H45, H48 */
 export function ChallengeRecordHeader({
   title,
   enterprise,
@@ -72,7 +69,7 @@ export function ChallengeRecordHeader({
   );
 }
 
-/** Description, criteria and prizes as the record's main column (H45). */
+/** H45 */
 export function ChallengeContent({
   description,
   criteria,
@@ -105,7 +102,6 @@ export function ChallengeContent({
   );
 }
 
-/** The prizes, linked to their pages when they have one; `compact` inside a `PropertyList`. */
 export function PrizeList({
   prizes,
   compact = false,
@@ -125,7 +121,7 @@ export function PrizeList({
               href={prize.link}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-w-0 items-center gap-1.5 wrap-anywhere hover:underline"
+              className="inline-flex min-w-0 items-center gap-(--space-related) wrap-anywhere hover:underline"
             >
               {prize.name}
               <ArrowSquareOutIcon aria-hidden="true" className="size-3.5 shrink-0" />
@@ -149,7 +145,10 @@ function Lines({ text }: { text: string }) {
         const key = lines.join("|");
         const bullets = lines.every((line) => /^\s*[-•]\s+/.test(line));
         return bullets ? (
-          <ul key={key} className={`list-disc space-y-1.5 pl-5 text-pretty ${textClass}`}>
+          <ul
+            key={key}
+            className={`list-disc space-y-(--space-related) pl-5 text-pretty ${textClass}`}
+          >
             {lines.map((line) => (
               <li key={line}>{line.replace(/^\s*[-•]\s+/, "")}</li>
             ))}

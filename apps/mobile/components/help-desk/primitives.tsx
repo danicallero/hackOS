@@ -39,16 +39,13 @@ import { HelpBackdrop, HelpHero, HelpInk, HelpScrollContext, type HelpTone } fro
 
 type MenuIcon = ComponentProps<typeof Stack.Toolbar.MenuAction>["icon"] & string;
 
-/** The bar's destinations. A single one is drawn as its own button instead of a menu. */
 export interface HelpPageMenu {
   label: string;
   items: { id: string; title: string; icon: MenuIcon; selected?: boolean; onPress: () => void }[];
 }
 
-/** The persistent filter menu: toggles under optional section headings. */
 export interface HelpFilterMenu {
   label: string;
-  /** A filter or a non-default order is applied. */
   active: boolean;
   items: {
     id: string;
@@ -73,19 +70,13 @@ export interface HelpPageAction {
 }
 
 /**
- * Where a help desk list gets its search: iOS uses the native header search
- * (as Schedule, R025); Android has no integrated-button search, so a single
- * inset field leads the list there. Never both.
+ * H61, R025: iOS uses the native header search; Android has no integrated-button search, so one
+ * inset field leads the list. Never both.
  */
 export function helpSearchSurface(os: string = Platform.OS): "native" | "inline" {
   return os === "ios" ? "native" : "inline";
 }
 
-/**
- * The scrolling page every help desk screen shares: the help desk's wash behind a native
- * large title (or fixed title), back item (hidden on a tab root), pull to refresh, an optional
- * trailing toolbar action (a glass circle on iOS 26) and an optional native search bar.
- */
 export function HelpPage({
   title,
   children,
@@ -105,19 +96,12 @@ export function HelpPage({
   hero,
 }: {
   title: string;
-  /** A detail page: the title sits on the bar row instead of the large title. */
   inlineTitle?: boolean;
   /** H55: the tab title stays on one bar row, using Scanner's shared typography. */
   fixedTitle?: boolean;
   /** An opened item takes the help desk's wash; lists and settings keep the plain page, as Schedule. */
   tinted?: boolean;
-  /** A detail's own title: once the large one scrolls away it takes the bar in two compact lines. */
-  /** The detail's faint mark and the hue its state picks for the wash. */
   hero?: { tone: HelpTone };
-  /**
-   * A detail whose title is part of its content: once that title (its bottom edge at `at` from
-   * the top of the content) has scrolled under the bar, `title` floats into the bar instead.
-   */
   floatingTitle?: { title: string; subtitle?: string; end?: number };
   children: ReactNode;
   refresh?: () => Promise<void> | void;
@@ -125,9 +109,7 @@ export function HelpPage({
   showBack?: boolean;
   action?: HelpPageAction;
   menu?: HelpPageMenu;
-  /** Android: the page's prominent labelled action in the bar, which iOS draws as a toolbar button. */
   trailing?: ReactNode;
-  /** A persistent filter menu (Schedule's `FilterMenu`) beside the search. */
   filter?: ReactNode;
   filterMenu?: HelpFilterMenu;
   search?: { placeholder: string; onChange: (text: string) => void };
@@ -366,7 +348,6 @@ export function HelpPage({
   );
 }
 
-/** Text outside a grouped section: access notes and saved state. */
 export function HelpText({
   children,
   secondary = false,
@@ -388,7 +369,6 @@ export function HelpText({
   );
 }
 
-/** A borderless native field in a grouped row; the label is the placeholder, as in New project. */
 export function HelpInput({
   label,
   value,
@@ -438,10 +418,7 @@ export function HelpInput({
   );
 }
 
-/**
- * Opens the shared category picker sheet for a form's selection. The sheet writes back through
- * the shared draft, which the form mirrors into its state.
- */
+/** The sheet writes back through the shared draft, which the form mirrors into its state. */
 export function useTopicPicker({
   selected,
   onChange,
@@ -451,7 +428,6 @@ export function useTopicPicker({
   selected: HelpTopic[];
   onChange: (topics: HelpTopic[]) => void;
   maximum: number;
-  /** Eligible helpers may add a name to the catalog from the picker. */
   allowAdd?: boolean;
 }) {
   const router = useRouter();
@@ -469,7 +445,6 @@ export function useTopicPicker({
   };
 }
 
-/** Opens the single-choice challenge sheet for a request, mirroring its draft into the form. */
 export function useChallengePicker({
   selected,
   onChange,
@@ -492,7 +467,6 @@ export function useChallengePicker({
   };
 }
 
-/** One row for a catalog selection: the chosen names on the row, a chevron, the sheet on tap. */
 export function TopicField({
   selected,
   onChange,
@@ -546,7 +520,6 @@ function onlyItem(menu: HelpPageMenu) {
   return menu.items.length === 1 ? menu.items[0] : undefined;
 }
 
-/** The destinations where the bar has no Liquid Glass: the circle itself opens the popover. */
 function HelpMenuButton({ menu }: { menu: HelpPageMenu }) {
   const { trigger, visible, anchor, open, close } = useMenuPopover();
   const only = onlyItem(menu);

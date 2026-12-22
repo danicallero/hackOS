@@ -48,12 +48,10 @@ export function isValidTimeZone(timeZone: string | null | undefined): timeZone i
   }
 }
 
-/** The device's own zone; the fallback while the event zone is unknown. */
 export function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-/** Wall-clock fields of an instant as seen in `timeZone`. */
 export function zonedParts(ms: number, timeZone: string): ZonedParts {
   const out: Record<string, number> = {};
   for (const p of partsFormatter(timeZone).formatToParts(new Date(ms))) {
@@ -69,7 +67,6 @@ export function zonedParts(ms: number, timeZone: string): ZonedParts {
   };
 }
 
-/** Offset of `timeZone` from UTC at an instant, in minutes (Madrid summer = 120). */
 export function zoneOffsetMinutes(ms: number, timeZone: string): number {
   const p = zonedParts(ms, timeZone);
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
@@ -78,7 +75,6 @@ export function zoneOffsetMinutes(ms: number, timeZone: string): number {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Instant (ISO) -> `yyyy-MM-ddTHH:mm` (or with `:ss`) wall clock in `timeZone`; "" when invalid. */
 export function instantToWallClock(
   iso: string | null | undefined,
   timeZone: string,
@@ -93,11 +89,9 @@ export function instantToWallClock(
 }
 
 /**
- * Wall clock in `timeZone` -> UTC instant (ISO), or null when unparsable.
- * A wall time that occurs twice (clocks go back) resolves to the first
- * occurrence; one that never occurs (clocks go forward) resolves with the
- * offset in force before the change, i.e. it moves forward by the gap
- * (02:30 -> 03:30).
+ * A wall time that occurs twice (clocks go back) resolves to the first occurrence;
+ * one that never occurs (clocks go forward) moves forward by the gap (02:30 ->
+ * 03:30).
  */
 export function wallClockToInstant(value: string, timeZone: string): string | null {
   const m = WALL_PATTERN.exec(value.trim());
@@ -125,7 +119,6 @@ export function wallClockToInstant(value: string, timeZone: string): string | nu
   return new Date(picked).toISOString();
 }
 
-/** Formats an instant in `timeZone`; "" when the value is not a date. */
 export function formatInZone(
   value: string | number | Date | null | undefined,
   timeZone: string,
@@ -138,7 +131,6 @@ export function formatInZone(
   return new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);
 }
 
-/** Terse zone name for an instant ("CEST", "GMT+2"); "" when unavailable. */
 export function zoneAbbreviation(
   timeZone: string,
   locale: string | undefined,
