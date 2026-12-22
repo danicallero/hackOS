@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import type { PublicSponsor } from "@/components/public/public-types";
+import { type LogoBorder, useLogoBorder } from "@/lib/company";
 import { cn } from "@/lib/utils";
+import { TV_TONE } from "./tv-blocks";
 
 const SQUARE_ASPECT_TOLERANCE = 0.12;
 
@@ -45,5 +47,44 @@ export function SponsorMark({
         setIsSquare(isSquareMark(naturalWidth, naturalHeight));
       }}
     />
+  );
+}
+
+/**
+ * White silhouette on ink. Artwork with its own background would turn into a solid white box, so
+ * it keeps its colours on a cream plate, as does a logo whose pixels cannot be read.
+ */
+export function inkLogo(
+  sponsor: Pick<PublicSponsor, "logoUrl" | "logoNegativeUrl">,
+  borders: { logo?: LogoBorder; negative?: LogoBorder },
+): { url: string; silhouette: boolean } | null {
+  const { logoUrl, logoNegativeUrl } = sponsor;
+  if (logoNegativeUrl && borders.negative === undefined) return null;
+  if (logoNegativeUrl && borders.negative === "clear")
+    return { url: logoNegativeUrl, silhouette: true };
+  if (!logoUrl || borders.logo === undefined) return null;
+  return { url: logoUrl, silhouette: borders.logo === "clear" };
+}
+
+export function SponsorInkMark({ sponsor }: { sponsor: PublicSponsor }) {
+  const logo = useLogoBorder(sponsor.logoUrl);
+  const negative = useLogoBorder(sponsor.logoNegativeUrl);
+  const art = inkLogo(sponsor, { logo, negative });
+  if (!art && sponsor.logoUrl) return null;
+  return (
+    <span
+      className={cn(
+        "flex size-full items-center justify-center",
+        art && !art.silhouette && [TV_TONE.cream, "p-[0.3em]"],
+      )}
+    >
+      <SponsorMark
+        sponsor={{ ...sponsor, logoUrl: art?.url ?? null, logoNegativeUrl: null }}
+        className={cn(
+          "max-h-full max-w-full object-contain",
+          art?.silhouette && "brightness-0 invert",
+        )}
+      />
+    </span>
   );
 }

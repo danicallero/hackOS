@@ -5,13 +5,18 @@ import { GitCommitIcon } from "@phosphor-icons/react/dist/csr/GitCommit";
 import { GitPullRequestIcon } from "@phosphor-icons/react/dist/csr/GitPullRequest";
 import { useRef } from "react";
 import { FixedDigits } from "@/components/common/fixed-digits";
-import type { PublicEvent, PublicSponsor } from "@/components/public/public-types";
+import type {
+  PublicAnnouncement,
+  PublicEvent,
+  PublicSponsor,
+} from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { DEFAULT_LIVE_CONFIG, type TvVenueConfig } from "@/lib/tv";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./count-up";
+import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { useFlipList } from "./flip-list";
 import { CountdownHeader, ScheduleColumn, SponsorStrip, WifiBlock } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
@@ -568,12 +573,14 @@ export function GithubView({
   schedule,
   sponsors,
   venue,
+  announcement,
   invalidation = 0,
 }: {
   event: PublicEvent;
   schedule: PublicScheduleItem[];
   sponsors: PublicSponsor[];
   venue: TvVenueConfig | null;
+  announcement?: PublicAnnouncement;
   invalidation?: number;
 }) {
   const { t } = useLocale();
@@ -627,7 +634,12 @@ export function GithubView({
                     <MoversBlock title={t("tvRising")} rows={up} tone="yellow" />
                     <MoversBlock title={t("tvFalling")} rows={down} tone="ink" />
                     {!portrait && (
-                      <ScheduleColumn schedule={schedule} visible={3} timezone={event.timezone} />
+                      <ScheduleColumn
+                        schedule={schedule}
+                        visible={3}
+                        timezone={event.timezone}
+                        fill
+                      />
                     )}
                   </aside>
                 </div>
@@ -636,10 +648,15 @@ export function GithubView({
               <TvEmpty text={t("githubNoActivity")} />
             )}
           </TvBody>
+          {announcement && (
+            <div className="shrink-0">
+              <EmbeddedAnnouncement announcement={announcement} compact />
+            </div>
+          )}
           {(sponsors.length > 0 || venue?.wifi) && (
             <footer className={cn("flex shrink-0 items-stretch border-t-[0.14em]", RULE)}>
               <SponsorStrip sponsors={sponsors} compact />
-              <WifiBlock venue={venue} showPassword />
+              <WifiBlock venue={venue} showPassword showQr />
             </footer>
           )}
         </>

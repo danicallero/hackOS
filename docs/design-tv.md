@@ -27,12 +27,12 @@ Screens are read-only, unattended and viewed from across a room.
 - **Size in `em`, not rem steps.** `TvScreen` sets the root font size from
   `useTvScale()`; a `text-3xl` inside it stays pinned to the browser root and
   ignores the screen entirely. Use `text-[1.75em]`, `p-[2em]`, `gap-[1em]`.
-- **Nothing may require hover, focus, click, or scroll to be read.** Titles
-  (challenge, room, event name) wrap to two lines and only then end in an
-  ellipsis: a scrolling title is caught half-way by anyone glancing at the wall.
-  Other overflowing single-line text uses `MarqueeText`, never a tooltip.
+- **Nothing may require hover, focus, click, or scroll to be read.** Overflowing
+  text, titles included, uses `MarqueeText`, never a tooltip.
 - **One shared top bar.** Every TV mode uses `TvHeader`; dense room grids use
-  its compact variant instead of rebuilding brand, event name, and clock.
+  its compact variant instead of rebuilding brand, event name, and clock. When
+  brand, title, countdown and clock do not fit one row, the countdown moves to a
+  second one; nothing in the bar may overlap (`e2e/browser/tv-layout.spec.ts`).
 - **Announcements are content, not a TV mode.** An active announcement may
   temporarily replace the base view at full screen or occupy reserved space
   inside it. Embedded announcements never cover schedule, room, sponsor, or

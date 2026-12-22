@@ -50,7 +50,7 @@ screen cannot grant judging access.
 
 | Mode | Shows |
 | --- | --- |
-| `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (white logos on ink) and the Wi-Fi name, password and QR |
+| `live` | The everyday screen (H41, H42): the hacking countdown with a segmented progress bar in the top bar (the hopping red square is the current slot), four KPI blocks (commits, pull requests, merged, active projects) each with a faint real line behind the figure, the connections graph over a low activity strip, the most active projects, the agenda, and a footer with the sponsor ticker (white logos on ink; artwork with its own background keeps its colours on a cream plate) and the Wi-Fi name, password and QR |
 | `rooms` | One block per queue (the queue name on top, shared next team at the bottom); each room shows its name with the team inside on the right and who must be at the door; the top bar carries no mode title here. Up to 15 rooms per page, paged every 15 s without splitting a shared queue (H41) |
 | `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
@@ -68,7 +68,7 @@ mode. The countdown remains available as a block of the `live` composition.
 `connections-view.tsx` (+ `connections-graph.tsx`, `connections-layout.ts`)
 renders the typed `TvConnectionsResponse` from `@hackos/shared/tv-connections`
 (#934, #935). Only people who share their networking profile are in the data, and
-only the people the view can name carry one; every other person has a null label. The graph owns the screen on an ink block, with a cream legend (people, companies, connections, each with its mark and count) in the bottom-left corner and the shared progress strip along the bottom. Above 60 people the overview draws only the best connected fifth; a section brings back the quieter people linked to its group. The overview names every person the API names; a section names its own people. An active embedded announcement is a flat plate over the bottom-right corner. Display rules:
+only the people the view can name carry one; every other person has a null label. The graph owns the screen on an ink block, with a cream legend (people, companies, connections, each with its mark and count) in the bottom-left corner and the shared progress strip along the bottom. Above 60 people the overview draws only the best connected fifth; a section brings back the quieter people linked to its group. A name is only drawn next to a visible dot: the overview names the people it draws, a section only its own. An active embedded announcement is a flat plate over the bottom-right corner. Display rules:
 
 - Plain SVG drawn by `connections-graph.tsx` (no chart library), styled after
   org-roam-ui: flat ink canvas (`#030846`, always dark, whatever the theme), thin translucent
@@ -161,14 +161,6 @@ only the people the view can name carry one; every other person has a null label
 - `truncated` shows a short note; an empty snapshot shows a friendly "no
   connections yet" state.
 
-### Winners
-
-`GET /api/tv/winners` (public) returns `{}` until a challenge's winners are
-published (H46/#1010), then `{winners:[{challengeId,challengeTitle,rank,repoId,repoName}]}`.
-Publication is scheduled or manual (`/api/challenges/:id/winners/publication`,
-`/publish`) and the reveal arrives over `/api/tv/stream` as a payload-free
-invalidation; screens refetch.
-
 ### Announcements on screens
 
 An announcement independently chooses whether it sends user notifications and
@@ -183,7 +175,7 @@ clock.
   underlying manual selection continues unchanged.
 - `embedded` reserves layout space: below the reduced sponsor grid on `live`,
   as an announcement card in the room grid, and as a compact non-covering band
-  on schedule, sponsors, and Wi-Fi views. On the `connections` graph, which
+  on schedule, sponsors, Wi-Fi and GitHub views. On the `connections` graph, which
   fills the whole screen, it is a popup card over the bottom-right corner of
   the graph (same `EmbeddedAnnouncement` component, opaque plate).
 
@@ -215,10 +207,11 @@ default rather than disappearing, so a malformed payload never blanks a wall:
 }
 ```
 
-`target: "auto"` defers to the shared hacking/judging phase logic in
+`label` replaces the phase's own label for any target. `target: "auto"` defers to the shared hacking/judging phase logic in
 `components/public/timer.tsx` (the same countdown the public site runs). A
-target whose date isn't configured falls back to that phase logic too, rather
-than freezing on `--:--:--`.
+target whose date isn't configured falls back to that phase logic too. When no
+phase is left to count, the countdown block leaves the top bar on every screen
+instead of freezing on `--:--:--`.
 
 The schedule block parks itself on the first activity that hasn't finished —
 whatever is running stays visible, past entries dim and scroll away — and stops
@@ -280,42 +273,22 @@ Nobody can scroll, zoom, or squint at a TV, and the same page has to work on a
 1080p panel, a 4K wall and a portrait totem. Two mechanisms, deliberately:
 
 - **`TvScreen`** (`tv-screen.tsx`) — the frame for every mode, with one shared
-  `TvHeader`. The rooms grid selects the compact header and keeps its specialized
-  fitting strategy below that universal chrome.
-  It is exactly one screen tall (`h-dvh`, never scrolls) and sets a root font
+  `TvHeader`; below 100 em of width (portrait, 4:3) the countdown takes a second
+  row of the bar. It is exactly one screen tall (`h-dvh`, never scrolls) and sets a root font
   size from `useTvScale()` (see the short-side rule below). Views
   size themselves in **`em`** (`text-[2em]`, `p-[1.5em]`), never in Tailwind's
   rem steps, which would stay pinned to the browser root and ignore the screen.
   It also reports `portrait` so views can stack instead of squeezing.
-- **`useFitToViewport`** — kept by the `rooms` grid only. It scales with a
-  transform and pre-widens to avoid horizontal letterboxing, which is safe
-  there because the card labels are single-line `MarqueeText` or titles clamped
-  to two lines; on freely wrapping text a transform feeds back into layout
-  width. It also needs the measured width to choose a column count, capped at
-  the tracks the groups can fill (`roomGridColumns`), so three rooms on a wide
-  wall get three equal columns. Rows are equal in height, and a grid shorter
-  than the screen scales up (to 2x) until it fills it. Challenge titles always reserve
-  two lines and the status sits on the enterprise line, so blocks level
-  across columns. The outer grid packs complete rows
-  and distributes spare tracks between the groups already on that row, so a
-  sparse final row still fills the wall. A large shared queue may split into
-  connected visual segments to use the end of the preceding row: its summary
-  and first room sit beside the smaller groups already there, while the
-  remaining room tiles continue across the row below. A measured inline SVG
-  fills the gap and draws one rounded outline around both segments, so the
-  result is a real connected L-shaped body rather than two nearby cards or the
-  group's rectangular bounding box. The shared-queue heading remains above its
-  first room, preserving the same hierarchy used by smaller shared queues. That
-  room card stretches to the bottom of the shared outer row, aligned with its
-  neighbors; the L's inner shoulder starts after the lower segment's padding
-  gutter, so the connecting fill never visually touches the room card edge.
+- **The rooms grid** pages instead of shrinking (15 rooms per page).
+  `roomColumns()` picks the column count from the rooms on the page and never
+  goes below the largest shared queue, up to five. Rows are equal in height, so
+  blocks level across columns, and long titles use `MarqueeText`.
 
 Scaling is off the **short side** (`min(width, height) / 1080`): a portrait
 totem then matches a 1080p panel instead of rendering at 0.56x, which is what
 `min(w/1920, h/1080)` would give it.
 
-Titles (challenge, room, event name) wrap to two lines before they end in an
-ellipsis. Other text that overflows uses `MarqueeText` (`marquee-text.tsx`) —
+Text that overflows, titles included, uses `MarqueeText` (`marquee-text.tsx`) —
 on a kiosk nobody can reveal the rest. Overflowing text rests flush left, then
 takes one eased lap leftward (2.5 em/s, 75% of each cycle) and lands back on the
 same pose; fades at the edges replace hard clipping. Each text keeps its own
@@ -323,8 +296,9 @@ phase, so marquees never move in lockstep. Reduced motion wraps the full text
 instead. Static labels stay outside the component and only the value scrolls.
 
 Blocks that can't be sized by text alone measure their own box and decide:
-the agenda splits its height into rows (bounded, so a tall screen doesn't turn
-six activities into six islands), and the sponsor grid takes the fewest columns
+the agenda splits its height into whole rows (`scheduleRows()`; bounded, so a
+tall screen doesn't turn six activities into six islands, and never cut: `live`
+shows the operator's row count or as many as fit, the other views fill the block), and the sponsor grid takes the fewest columns
 whose logo-shaped tiles still fit — fewest columns meaning biggest logos, never
 fewer than two (`bestSponsorColumns`).
 
@@ -425,4 +399,4 @@ the header.
 
 ### Motion on the boards (H18, H41)
 
-Figures on the boards ease from the old value to the new one (`CountUp`), ranked rows slide to their new place when the order changes (`useFlipList`), and every rotating screen shows a strip that fills over its turn (`RotationProgress`: GitHub views, room pages, winner pages). The winners page reveals the lowest place first and the winner last. All of it is off under `prefers-reduced-motion`.
+Figures on the boards ease from the old value to the new one (`CountUp`), ranked rows slide to their new place when the order changes (`useFlipList`), and every rotating screen shows a strip that fills over its turn (`RotationProgress`: GitHub views, room pages). All of it is off under `prefers-reduced-motion`.

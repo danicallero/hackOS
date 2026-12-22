@@ -51,7 +51,6 @@ const surfaces = () => [
   `/api/public/challenges/${challengeId}/winners`,
   `/api/public/projects/${repoId}`,
   "/api/public/projects",
-  "/api/tv/winners",
   "/api/tv/rooms",
 ];
 describe("Winner publication H60", () => {
@@ -184,7 +183,10 @@ describe("Winner publication H60", () => {
       ).rows[0].n,
     ).toBe(1);
     await pool.query(`UPDATE event_config SET project_gallery_audience='staff'`);
-    const result = await app.inject({ method: "GET", url: "/api/tv/winners" });
+    const result = await app.inject({
+      method: "GET",
+      url: `/api/public/challenges/${challengeId}/winners`,
+    });
     expect(result.json()).toEqual({});
   });
   it("rejects past scheduling and does not reveal future schedules", async () => {
@@ -207,6 +209,13 @@ describe("Winner publication H60", () => {
       "../../src/modules/challenges/winner-publication.js"
     );
     expect(await publishDueWinners()).toEqual([]);
-    expect((await app.inject({ method: "GET", url: "/api/tv/winners" })).json()).toEqual({});
+    expect(
+      (
+        await app.inject({
+          method: "GET",
+          url: `/api/public/challenges/${challengeId}/winners`,
+        })
+      ).json(),
+    ).toEqual({});
   });
 });

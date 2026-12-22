@@ -578,7 +578,6 @@ Public/token snapshot: public rows are health, telemetry, public content/announc
 | PATCH | `/api/tv/mode` | capability:tv:control + email-verification:caller + edition:current |
 | GET | `/api/tv/rooms` | public:public-tv |
 | GET | `/api/tv/stream` | public:public-invalidation |
-| GET | `/api/tv/winners` | public:public-tv |
 | POST | `/api/universities` | capability:intolerances:manage + email-verification:caller + edition:global |
 | DELETE | `/api/universities/:id` | capability:intolerances:manage + email-verification:caller + edition:global |
 | PATCH | `/api/universities/:id` | capability:intolerances:manage + email-verification:caller + edition:global |

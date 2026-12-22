@@ -3,7 +3,6 @@ import type { Queryable } from "../../db/pool.js";
 import { withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
-import { sharedCache } from "../../lib/shared-cache.js";
 import { broadcast } from "../../lib/sse.js";
 import { canViewGallery } from "../projects/policy.js";
 
@@ -126,11 +125,4 @@ async function rowsInViewableEditions<T extends { eventKey: unknown }>(
   for (const key of new Set(rows.map((row) => String(row.eventKey))))
     allowed.set(key, await canViewGallery(db, userId, key));
   return rows.filter((row) => allowed.get(String(row.eventKey)));
-}
-/** Rows are identical for every allowed viewer, so one query serves them all. */
-export async function sharedVisibleWinnerRows(db: Queryable, userId: number | null) {
-  if (!(await canViewGallery(db, userId))) return [];
-  return sharedCache("public-content", "visible-winners", 15, () =>
-    visibleWinnerRows(db, null, undefined, true),
-  );
 }

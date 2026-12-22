@@ -1,0 +1,143 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+
+/** H41, H42: nobody can scroll a wall, so blocks may neither overlap nor leave the screen. */
+
+const HOUR = 3_600_000;
+const at = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
+const MODES = ["live", "rooms", "schedule", "sponsors", "wifi", "github", "connections"] as const;
+
+async function openWall(page: Page, mode: (typeof MODES)[number], announcement = false) {
+  const responses: Record<string, unknown> = {
+    "/api/tv/mode": { mode, payload: null, source: "manual", broadcastAt: null },
+    "/api/public/event": {
+      name: "HackUDC",
+      timezone: "Europe/Madrid",
+      hackingStartsAt: at(-10),
+      hackingEndsAt: at(20),
+      judgingStartsAt: null,
+      judgingEndsAt: null,
+      showStartCountdown: false,
+    },
+    "/api/tv/config": { language: "es", wifi: { ssid: "Venue-Guests", password: "secret-2027" } },
+    "/api/tv/rooms": [],
+    "/api/tv/github": { challenges: [], projects: [], people: [] },
+    "/api/tv/connections": {
+      nodes: [],
+      edges: [],
+      truncated: false,
+      totals: { people: 0, companies: 0, connections: 0 },
+    },
+    "/api/tv/pulse": {
+      window: { from: null, to: null },
+      totals: { commits: 0, pullRequests: 0, merged: 0, activeTeams: 0 },
+      buckets: [],
+      current: null,
+    },
+    "/api/public/activities": {
+      items: Array.from({ length: 12 }, (_, index) => ({
+        id: index + 1,
+        title: `Activity ${index + 1}`,
+        description: null,
+        location: "Hall",
+        type: null,
+        startsAt: at(index),
+        endsAt: at(index + 1),
+        publishAt: null,
+      })),
+    },
+    "/api/announcements/public": {
+      items: announcement
+        ? [
+            {
+              id: 1,
+              title: "Dinner is served",
+              body: "Main hall",
+              publishAt: null,
+              expiresAt: null,
+              screenPlacement: "embedded",
+            },
+          ]
+        : [],
+    },
+  };
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/me/public-profile") return route.fallback();
+    // Left open: a persistent stream with no events.
+    if (path.endsWith("/stream")) return;
+    if (path === "/api/me")
+      return route.fulfill({ status: 401, json: { error: { code: "unauthenticated" } } });
+    return route.fulfill({ json: responses[path] ?? { items: [] } });
+  });
+  await page.goto("/tv");
+  await expect(page.locator("header time").first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+for (const [name, viewport] of [
+  ["portrait", { width: 1080, height: 1920 }],
+  ["4:3", { width: 1024, height: 768 }],
+  ["1080p", { width: 1920, height: 1080 }],
+] as const)
+  test(`every mode keeps its top bar apart and on screen, ${name}`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize(viewport);
+    for (const mode of MODES) {
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+      await openWall(page, mode);
+      const problems = await page.locator("header").evaluate((header) => {
+        const boxes = [
+          ...[...header.children].slice(1),
+          ...(header.firstElementChild?.querySelectorAll('[role="img"], svg') ?? []),
+        ].map((element) => element.getBoundingClientRect());
+        const found: string[] = [];
+        const bar = header.querySelector('[role="progressbar"]')?.getBoundingClientRect();
+        if (!bar || bar.bottom > header.getBoundingClientRect().bottom + 1)
+          found.push("the progress bar is cut");
+        boxes.forEach((a, i) => {
+          if (a.left < -1 || a.right > innerWidth + 1) found.push(`block ${i} leaves the screen`);
+          boxes.slice(i + 1).forEach((b, j) => {
+            const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (x > 1 && y > 1) found.push(`blocks ${i} and ${i + j + 1} overlap`);
+          });
+        });
+        return found;
+      });
+      expect(problems, mode).toEqual([]);
+    }
+  });
+
+test("the programme keeps times clear of titles and shows whole rows", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  for (const mode of ["schedule", "live", "github"] as const) {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await openWall(page, mode, true);
+    await expect(page.locator("ol li time").first()).toBeVisible();
+    const problems = await page.locator("ol:has(time)").evaluate((list) => {
+      const clip = (list.parentElement as HTMLElement).getBoundingClientRect();
+      const outer = (list.parentElement?.parentElement as HTMLElement).getBoundingClientRect();
+      const found: string[] = [];
+      if (clip.bottom > outer.bottom + 1) found.push("rows overflow the block");
+      for (const row of list.querySelectorAll("li")) {
+        const box = row.getBoundingClientRect();
+        if (box.top < clip.bottom - 1 && box.bottom > clip.bottom + 1) found.push("a row is cut");
+        const time = row.querySelector("time > span")?.getBoundingClientRect();
+        const title = row.querySelector("time + div")?.getBoundingClientRect();
+        if (time && title && time.right > title.left) found.push("a time covers its title");
+      }
+      return found;
+    });
+    expect(problems, mode).toEqual([]);
+  }
+});
+
+test("a notice on the Wi-Fi screen stays clear of the password", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openWall(page, "wifi", true);
+  const password = await page.getByText("secret-2027", { exact: true }).boundingBox();
+  const notice = await page.locator("article").boundingBox();
+  expect((notice?.y ?? 0) - ((password?.y ?? 0) + (password?.height ?? 0))).toBeGreaterThan(20);
+});

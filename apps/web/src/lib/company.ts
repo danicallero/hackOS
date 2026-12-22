@@ -1,4 +1,4 @@
-import { logoTouchesEdge } from "@hackos/shared/image-color";
+import { logoBorderFilled, logoTouchesEdge } from "@hackos/shared/image-color";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import type { PublicScheduleItem } from "@/lib/logistics";
@@ -63,9 +63,13 @@ export function companyAmbient(logo: {
 /** H44. */
 interface LogoAnalysis {
   bleed: boolean;
+  border: LogoBorder;
 }
 
-const UNREADABLE: LogoAnalysis = { bleed: false };
+/** "filled" artwork brings its own background; "unknown" pixels could not be read. */
+export type LogoBorder = "clear" | "filled" | "unknown";
+
+const UNREADABLE: LogoAnalysis = { bleed: false, border: "unknown" };
 const analysisCache = new Map<string, LogoAnalysis>();
 
 /** A tainted canvas reads as no bleed. */
@@ -79,7 +83,10 @@ function sampleLogo(img: HTMLImageElement): LogoAnalysis {
   ctx.drawImage(img, 0, 0, size, size);
   try {
     const pixels = ctx.getImageData(0, 0, size, size).data;
-    return { bleed: logoTouchesEdge(pixels, size, size) };
+    return {
+      bleed: logoTouchesEdge(pixels, size, size),
+      border: logoBorderFilled(pixels, size, size) ? "filled" : "clear",
+    };
   } catch {
     return UNREADABLE; // tainted canvas: the logo host sends no CORS headers
   }
@@ -136,4 +143,9 @@ function useLogoAnalysis(url: string | null | undefined) {
 /** H44: such a logo needs a margin in its tile. */
 export function useLogoBleed(url: string | null | undefined): boolean {
   return useLogoAnalysis(url)?.bleed ?? false;
+}
+
+/** Undefined until the logo has been read. */
+export function useLogoBorder(url: string | null | undefined): LogoBorder | undefined {
+  return useLogoAnalysis(url)?.border;
 }

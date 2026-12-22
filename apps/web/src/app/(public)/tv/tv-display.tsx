@@ -36,7 +36,6 @@ import { ConnectionsView } from "./connections-view";
 import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { GithubView } from "./github-view";
 import { CountdownHeader, LiveScreen, ScheduleBlock } from "./live-screen";
-import { PublishedWinners } from "./published-winners";
 import { RoomsView } from "./rooms-view";
 import { SponsorMark } from "./sponsor-mark";
 import { TvBlock } from "./tv-blocks";
@@ -107,6 +106,7 @@ function ScheduleView({
             visible={6}
             timezone={event.timezone}
             grow
+            fill
             large
             showHeading={false}
           />
@@ -187,30 +187,36 @@ function WifiView({
           <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name}>
             <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
           </TvHeader>
-          <TvBody className="items-center justify-center">
-            <div
-              className={cn(
-                "mx-auto grid w-full max-w-[78em] items-center gap-[4em]",
-                portrait
-                  ? "grid-cols-1 justify-items-center text-center"
-                  : "grid-cols-[minmax(0,1fr)_auto]",
-              )}
-            >
-              <div className="flex min-w-0 flex-col gap-[1.5em]">
-                <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
-                  {ssid}
-                </p>
-                {password && (
-                  <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
-                    {password}
-                  </p>
+          <TvBody className="p-0">
+            <div className="flex min-h-0 flex-1 items-center overflow-hidden p-[2.5em]">
+              <div
+                className={cn(
+                  "mx-auto grid w-full max-w-[78em] items-center gap-[4em]",
+                  portrait
+                    ? "grid-cols-1 justify-items-center text-center"
+                    : "grid-cols-[minmax(0,1fr)_auto]",
                 )}
-              </div>
-              {/* Only from venue config: a QR built from a half-typed operator payload would
+              >
+                <div className="flex min-w-0 flex-col gap-[1.5em]">
+                  <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
+                    {ssid}
+                  </p>
+                  {password && (
+                    <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
+                      {password}
+                    </p>
+                  )}
+                </div>
+                {/* Only from venue config: a QR built from a half-typed operator payload would
                   fail to connect. */}
-              {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
+                {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
+              </div>
             </div>
-            {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
+            {announcement && (
+              <div className="shrink-0">
+                <EmbeddedAnnouncement announcement={announcement} compact />
+              </div>
+            )}
           </TvBody>
         </>
       )}
@@ -390,17 +396,15 @@ function TvView({
   const screen = (() => {
     if (mode === "live")
       return (
-        <PublishedWinners event={data.event}>
-          <LiveScreen
-            config={liveConfigFrom(payload)}
-            event={data.event}
-            schedule={data.schedule}
-            sponsors={data.sponsors}
-            venue={data.venue}
-            announcement={embeddedAnnouncement}
-            invalidation={invalidation}
-          />
-        </PublishedWinners>
+        <LiveScreen
+          config={liveConfigFrom(payload)}
+          event={data.event}
+          schedule={data.schedule}
+          sponsors={data.sponsors}
+          venue={data.venue}
+          announcement={embeddedAnnouncement}
+          invalidation={invalidation}
+        />
       );
     if (mode === "schedule")
       return (
@@ -427,6 +431,7 @@ function TvView({
           schedule={data.schedule}
           sponsors={data.sponsors}
           venue={data.venue}
+          announcement={embeddedAnnouncement}
           invalidation={invalidation}
         />
       );

@@ -751,16 +751,25 @@ export function ConnectionsGraph({
     const candidates: LabelCandidate[] = [];
     const obstacles: Obstacle[] = [];
     // Biggest first, so zooming into a group leaves room to name more of its people.
-    const named = new Set(
-      nodes.filter((node) => node.kind === "person" && node.label).map((node) => node.id),
-    );
+    const own = shownSection ? new Set(shownSection.people) : null;
+    const shownIds = shownSection
+      ? new Set(
+          [...shownSection.people, ...shownSection.companies].flatMap((id) => [
+            id,
+            ...(own?.has(id) ? (adjacency.get(id) ?? []) : []),
+          ]),
+        )
+      : null;
+    // A name needs its dot: people hidden or dimmed in this view are never named.
+    const named = own ?? hubs;
     for (const node of nodes) {
+      if (hubs && node.kind === "person" && !hubs.has(node.id) && !shownIds?.has(node.id)) continue;
       const at = project(node.id);
       if (!at) continue;
       const r = apparentRadius(node.degree, node.kind, unit, cam.zoom);
       obstacles.push({ id: node.id, x: at.x, y: at.y, r });
       const text = node.label?.trim();
-      if (!text || !named.has(node.id)) continue;
+      if (!text || node.kind !== "person" || (named && !named.has(node.id))) continue;
       candidates.push({
         id: node.id,
         text,
@@ -776,7 +785,7 @@ export function ConnectionsGraph({
       labels: selectLabels(candidates, width, height, fontSize, shownSection ? 14 : 8, obstacles),
       fontSize,
     };
-  }, [rest, shownSection, world, width, height, nodes, unit, ref]);
+  }, [rest, shownSection, world, width, height, nodes, unit, ref, hubs, adjacency]);
 
   return (
     <div

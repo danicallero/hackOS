@@ -91,3 +91,16 @@ export function logoTouchesEdge(rgba: ArrayLike<number>, width: number, height: 
   const matte = minLum > 235 || maxLum < 30;
   return !(uniform && matte && opaque === total);
 }
+
+/** A background box, allowing for the transparent corners of a rounded one. */
+export function logoBorderFilled(rgba: ArrayLike<number>, width: number, height: number): boolean {
+  let filled = 0;
+  let total = 0;
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1) {
+      if (x > 0 && y > 0 && x < width - 1 && y < height - 1) continue;
+      total += 1;
+      if ((rgba[(y * width + x) * 4 + 3] ?? 0) > 127) filled += 1;
+    }
+  return total > 0 && filled >= total * 0.75;
+}

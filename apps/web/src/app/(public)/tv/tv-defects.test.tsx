@@ -2,9 +2,10 @@ import type { TvPulse } from "@hackos/shared/tv-pulse";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { GithubView, HourlyBoard } from "./github-view";
-import { LiveStage } from "./live-screen";
-import { PublishedWinners } from "./published-winners";
+import { CountdownHeader, LiveStage, WifiBlock } from "./live-screen";
+import { inkLogo } from "./sponsor-mark";
 import { ProjectRanking } from "./tv-blocks";
 import { activeAnnouncement, TvDisplay } from "./tv-display";
 import { ViewTransition } from "./view-transition";
@@ -15,12 +16,11 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   getTvState: vi.fn(),
   useEventSource: vi.fn(),
-  winners: vi.fn(),
+  phase: vi.fn(),
 }));
 
 vi.mock("@/lib/api", () => ({ api: { get: mocks.get } }));
 vi.mock("@/hooks/use-event-source", () => ({ useEventSource: mocks.useEventSource }));
-vi.mock("@/hooks/use-published-winners", () => ({ usePublishedWinners: mocks.winners }));
 vi.mock("@/hooks/use-tv-scale", () => ({
   useTvScale: () => ({ ref: { current: null }, scale: 1, portrait: false }),
 }));
@@ -43,7 +43,7 @@ vi.mock("@/components/common/spinner", () => ({ Spinner: () => <span /> }));
 vi.mock("@/components/public/timer", () => ({
   EventPhaseDisplay: () => null,
   EventTimer: () => null,
-  useEventPhase: () => ({ kind: "none" }),
+  useEventPhase: mocks.phase,
 }));
 vi.mock("./marquee-text", () => ({
   MarqueeText: ({ text }: { text: string }) => <span>{text}</span>,
@@ -76,7 +76,7 @@ beforeEach(() => {
     disconnect() {}
   };
   mocks.getTvState.mockResolvedValue({ mode: "none", payload: null });
-  mocks.winners.mockReturnValue({ winners: [], error: null, refetch: () => undefined });
+  mocks.phase.mockReturnValue({ kind: "none" });
   mocks.get.mockImplementation(async (path: string) =>
     path.startsWith("/api/public/event") ? { name: "E", timezone: "UTC" } : { items: [] },
   );
@@ -249,16 +249,76 @@ describe("TV display freshness", () => {
     await advance(30_000);
     expect(mocks.getTvState.mock.calls.length).toBe(calls + 1);
   });
+});
 
-  it("retries published winners that failed to load", async () => {
-    const refetch = vi.fn();
-    mocks.winners.mockReturnValue({ winners: [], error: new Error("offline"), refetch });
-    await render(
-      <PublishedWinners event={{ name: "E" } as never}>
-        <span />
-      </PublishedWinners>,
-    );
-    await advance(10_000);
-    expect(refetch).toHaveBeenCalledOnce();
+describe("countdown block", () => {
+  const event = { name: "E", timezone: "UTC" } as never;
+
+  it("leaves the bar once nothing is left to count", async () => {
+    await render(<CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("uses the operator's label with the automatic target", async () => {
+    mocks.phase.mockReturnValue({ kind: "hacking-remaining", label: "phase", target: "" });
+    const config = {
+      ...DEFAULT_LIVE_CONFIG,
+      timer: { ...DEFAULT_LIVE_CONFIG.timer, label: "Submit by" },
+    };
+    await render(<CountdownHeader config={config} event={event} />);
+    expect(container.textContent).toContain("Submit by");
+    expect(container.textContent).not.toContain("timeRemaining");
+  });
+});
+
+describe("Wi-Fi block", () => {
+  it("hides the QR when the operator turns it off", async () => {
+    const venue = { wifi: { ssid: "Venue", password: "secret" }, language: null };
+    await render(<WifiBlock venue={venue} showPassword showQr />);
+    expect(container.querySelector("svg")).not.toBeNull();
+    await render(<WifiBlock venue={venue} showPassword showQr={false} />);
+    expect(container.querySelector("svg")).toBeNull();
+    expect(container.textContent).toContain("secret");
+  });
+});
+
+describe("embedded notices", () => {
+  it.each([
+    "live",
+    "rooms",
+    "schedule",
+    "sponsors",
+    "wifi",
+    "github",
+  ])("appear on the %s screen", async (mode) => {
+    mocks.getTvState.mockResolvedValue({ mode, payload: null });
+    mocks.get.mockImplementation(async (path: string) => {
+      if (path.startsWith("/api/public/event")) return { name: "E", timezone: "UTC" };
+      if (path === "/api/tv/github") return { projects: [], people: [], challenges: [] };
+      if (path === "/api/tv/pulse") return pulseWith(1, 0);
+      if (path.startsWith("/api/announcements"))
+        return { items: [{ ...notice({}), screenPlacement: "embedded" }] };
+      return { items: [] };
+    });
+    await render(<TvDisplay />);
+    expect(container.textContent).toContain("Dinner");
+  });
+});
+
+describe("sponsor logos on ink", () => {
+  const both = { logoUrl: "plain", logoNegativeUrl: "negative" };
+  const plain = { logoUrl: "plain", logoNegativeUrl: null };
+
+  it("turns only artwork without its own background into a silhouette", () => {
+    expect(inkLogo(plain, { logo: "clear" })).toEqual({ url: "plain", silhouette: true });
+    expect(inkLogo(plain, { logo: "filled" })).toEqual({ url: "plain", silhouette: false });
+    expect(inkLogo(plain, { logo: "unknown" })).toEqual({ url: "plain", silhouette: false });
+  });
+
+  it("prefers a clear negative variant and waits until the logo is read", () => {
+    expect(inkLogo(both, { logo: "filled", negative: "clear" })?.url).toBe("negative");
+    expect(inkLogo(both, { logo: "clear", negative: "filled" })?.url).toBe("plain");
+    expect(inkLogo(both, { logo: "clear" })).toBeNull();
+    expect(inkLogo(plain, {})).toBeNull();
   });
 });
