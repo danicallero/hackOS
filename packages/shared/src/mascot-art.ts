@@ -1,5 +1,5 @@
 /**
- * The mascot drawings of the empty-state set, for web and mobile (H55): SVG
+ * The mascot drawings of the empty-state set, for the web (H55): SVG
  * markup on a 120x90 canvas that some of them overhang. The order of each list
  * is the order its variants take turns in (`art-rotation`). These are HackUDC's
  * mascot and are NOT covered by the AGPL (BRANDING.md): apps reach them only

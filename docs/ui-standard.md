@@ -238,7 +238,7 @@ requires it beside every `SplitView`.
   the closest destination the person can open (else home); pass `back` only when
   the record was opened from somewhere else, `onRetry` only when retrying can
   help. Outside the shell it is `FullPageError`, under the public top bar. A missing page or
-  record draws `art="lost"` (mobile `ScreenState notFound`); `search` belongs to
+  record draws `art="lost"`; `search` belongs to
   a search with no results, `warning` to failures.
   `check:patterns` rejects other whole-page error states. A failed region inside
   a page that has content stays a `ContextualError`.

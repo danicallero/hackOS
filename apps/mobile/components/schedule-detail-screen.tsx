@@ -627,7 +627,6 @@ export function ScheduleDetailScreen({
                 <RequestFeedback error={error} onRetry={() => void load()} />
               ) : (
                 <ScreenState
-                  notFound
                   icon="calendar.badge.exclamationmark"
                   title={t("scheduleDetails")}
                   description={t("scheduleItemUnavailable")}

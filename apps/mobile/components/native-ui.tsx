@@ -25,7 +25,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { AppActivityIndicator } from "@/components/app-activity-indicator";
 import { MenuPopover, type MenuPopoverItem, useMenuPopover } from "@/components/app-menu";
-import { ArtDrawing } from "@/components/art-drawing";
 import { useInk } from "@/components/form-ink";
 import {
   GlassView,
@@ -36,7 +35,6 @@ import { IosSwitch } from "@/components/ios-switch";
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SkeletonBar } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
-import { BRAND_MASCOT } from "@/lib/brand-artwork";
 import { type HapticIntent, haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { useAndroidTopInset } from "@/lib/use-android-top-inset";
@@ -1226,46 +1224,32 @@ export function EmptyState({
   description,
   action,
   bare = false,
-  art,
 }: {
   icon: SymbolViewProps["name"];
-  /** A drawing in place of the symbol; "no results" states get the search drawing. */
-  art?: ReactNode;
   title: string;
   description?: string;
   action?: ReactNode;
   bare?: boolean;
 }) {
-  const drawing =
-    art ??
-    (icon === "magnifyingglass" && BRAND_MASCOT ? (
-      <ArtDrawing kind="search" variants={BRAND_MASCOT.search} />
-    ) : null);
   return (
     <View style={{ alignItems: "center", gap: 10, paddingHorizontal: 32, paddingVertical: 52 }}>
-      {drawing ??
-        (bare ? (
-          <SymbolView name={icon} tintColor={colors.secondaryLabel} size={36} accessible={false} />
-        ) : (
-          <View
-            style={{
-              alignItems: "center",
-              backgroundColor: colors.surface,
-              borderCurve: "continuous",
-              borderRadius: radius.container,
-              justifyContent: "center",
-              minHeight: 64,
-              minWidth: 64,
-            }}
-          >
-            <SymbolView
-              name={icon}
-              tintColor={colors.secondaryLabel}
-              size={30}
-              accessible={false}
-            />
-          </View>
-        ))}
+      {bare ? (
+        <SymbolView name={icon} tintColor={colors.secondaryLabel} size={36} accessible={false} />
+      ) : (
+        <View
+          style={{
+            alignItems: "center",
+            backgroundColor: colors.surface,
+            borderCurve: "continuous",
+            borderRadius: radius.container,
+            justifyContent: "center",
+            minHeight: 64,
+            minWidth: 64,
+          }}
+        >
+          <SymbolView name={icon} tintColor={colors.secondaryLabel} size={30} accessible={false} />
+        </View>
+      )}
       <Text
         selectable
         accessibilityRole="header"

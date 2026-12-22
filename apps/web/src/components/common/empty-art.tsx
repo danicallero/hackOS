@@ -243,7 +243,7 @@ export function EmptyArt({
       strokeWidth="2.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn("h-32 w-44 shrink-0 text-foreground", className)}
+      className={cn("h-32 w-44 max-w-full shrink-0 text-foreground", className)}
     >
       {/* Displacement roughens strokes like pen on paper. */}
       <filter

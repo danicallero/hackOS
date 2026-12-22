@@ -16,7 +16,7 @@ export default function NotFoundScreen() {
         contentContainerStyle={{ flexGrow: 1 }}
         style={{ backgroundColor: colors.background }}
       >
-        <ScreenState notFound icon="questionmark.circle" title={t("screenNotFoundTitle")} />
+        <ScreenState icon="questionmark.circle" title={t("screenNotFoundTitle")} />
       </ScrollView>
     </>
   );
