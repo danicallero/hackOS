@@ -753,6 +753,8 @@ export async function restoreChallengeVersion(
 export async function deleteChallenge(challengeId: number, actorId: number) {
   await assertFixtureQueueScope(pool, actorId, "challenge", challengeId);
   return withTransaction(async (client) => {
+    // Lock order: the group before the challenge row, as in merge and split.
+    await lockPanel(client, challengeId);
     const beforeRes = await client.query(
       `SELECT ${EDITABLE_COLUMNS} FROM challenges WHERE id = $1 FOR UPDATE`,
       [challengeId],
