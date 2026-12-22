@@ -14,7 +14,7 @@ export function createArtRotation(
   const released = new Map<string, number>();
   const mounted = new Map<string, number>();
   const turns = new Map<string, string>();
-  // Browsers with blocked storage and a locked device keychain throw on access;
+  // Browsers with blocked storage throw on access;
   // the turn is then kept for as long as the app stays open.
   const read = (key: string) => {
     try {

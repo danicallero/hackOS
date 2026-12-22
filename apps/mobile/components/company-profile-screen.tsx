@@ -330,7 +330,7 @@ export function CompanyProfileScreen() {
             <RequestFeedback error={collectionRead.error} onRetry={collectionRead.retry} />
           ) : null}
           {state.status === "missing" ? (
-            <ScreenState notFound icon="building.2" title={t("companyNotFound")} />
+            <ScreenState icon="building.2" title={t("companyNotFound")} />
           ) : !header ? (
             state.status === "error" ? (
               <RequestFeedback

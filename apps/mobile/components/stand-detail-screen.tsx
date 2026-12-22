@@ -191,7 +191,7 @@ export function StandDetailScreen() {
       {error && !stand ? (
         <RequestFeedback error={error} onRetry={() => void load()} />
       ) : missing ? (
-        <ScreenState notFound icon="building.2" title={t("requestUnavailable")} />
+        <ScreenState icon="building.2" title={t("requestUnavailable")} />
       ) : stand === null ? (
         <RequestFeedback loading />
       ) : (
