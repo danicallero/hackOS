@@ -130,6 +130,18 @@ describe("renderCampaign", () => {
     expect(engine.jobs).toEqual([]);
   });
 
+  it.each([
+    ["no level", {}, "needs level"],
+    ["a level of its own", { level: "panic" }, "takes info or change or urgent in level"],
+  ])("refuses a notice with %s", async (_, extra, message) => {
+    const attempt = renderCampaign(
+      { ...request, template: "notice", fields: { headline: "Cea servida", ...extra } },
+      { ...brand, engine, outPath: join(dir, "x.png"), timeoutMs: 1000 },
+    );
+    await expect(attempt).rejects.toThrow(message);
+    expect(engine.jobs).toEqual([]);
+  });
+
   it("refuses an output path whose extension does not match the output", async () => {
     const attempt = renderCampaign(request, {
       ...brand,

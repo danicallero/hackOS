@@ -11,8 +11,8 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, and `poster.ts`, the parts of the 2027 poster every piece repeats |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` and `sponsor` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, galleries and characters around them |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor` and `notice` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -133,12 +133,43 @@ galleries behind. It takes one image, `logo` (required).
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
 
+### `notice`
+
+An operational notice during the event (H50): a room change, the wifi down, dinner served.
+The words fill a panel the size of the screen so it can be read from across a room, and the
+character under it says them.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `headline` (required) | 48 | Arvo capitals, as large as the panel allows |
+| `level` (required) | | `info`, `change` or `urgent` |
+| `label` | 24 | A short word beside the sign, such as «Urgente» |
+| `detail` | 100 | One sentence under the headline |
+| `place`, `time` | 32, 24 | A card each, with a pin and a clock |
+| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `announcement` |
+
+- **Levels.** Each has its own color, sign and character: a cream panel, a round «i» and
+  Emilia for `info`; yellow, a diamond with two arrows and Emilia on one leg for `change`;
+  red, a warning triangle, a striped tape and the crab with its claws up for `urgent`. The
+  shape says the level without the color.
+- **Motion.** The words are there from the first frame to the last, so a screen never shows
+  an empty notice; only the sign and the character move. No cycle is shorter than a second
+  and nothing blinks, below the three flashes a second that can trigger a seizure.
+- **Layout per shape.** Wide and near-square formats put facts, character and QR code in a
+  row under the panel; taller ones stack them, with the character on the address card.
+
 ## Blocks
 
 ### Poster parts (`src/blocks/poster.ts`)
 
 The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
 address card, with their CSS, so every 2027 piece draws them alike.
+
+### Scene (`src/blocks/scene.ts`)
+
+The canvas scaled to the format's safe zone, its arrangement by shape (wide, near-square or
+tall), the galleries, a character in its box, `fitBox` for a text that wraps in a box, and
+the page HyperFrames plays.
 
 ### QR code (`src/blocks/qr.ts`)
 
@@ -194,6 +225,11 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
   --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/nimbora.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template notice --format screen --locale gl --output mp4 --field level=change \
+  --field headline="O obradoiro de Rust cambia de aula" --field label="Cambio de aula" \
+  --field place="Aula 2.1" --field time=17:30 --out renders/notice.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
