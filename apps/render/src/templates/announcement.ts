@@ -413,7 +413,7 @@ export function posterLayout(format: CampaignFormat, fields: Record<string, stri
 }
 
 /** Lucide icons, as the poster uses: map, users, calendar with days and clock. */
-const ICONS: Record<string, string> = {
+export const ICONS: Record<string, string> = {
   place:
     '<path d="M14.1 5.9 9.9 3.8a2 2 0 0 0-1.8 0L3.6 6.1A1 1 0 0 0 3 7v12.1a1 1 0 0 0 1.4.9l3.7-1.9a2 2 0 0 1 1.8 0l4.2 2.1a2 2 0 0 0 1.8 0l4.5-2.3a1 1 0 0 0 .6-.9V4.9a1 1 0 0 0-1.4-.9l-3.7 1.9a2 2 0 0 1-1.8 0z"/><path d="M15 5.8v15M9 3.2v15"/>',
   people:

@@ -11,8 +11,8 @@ epic: a local lab with no database, API or web surface yet.
 | `apps/render/src/engine.ts` | `RenderEngine`, the only thing the rest of hackOS knows about an engine |
 | `apps/render/src/hyperframes.ts` | The HyperFrames adapter (pinned `hyperframes` package, run as a child process) |
 | `apps/render/src/brand/` | The brand library of each edition and the stage that copies its files into a composition |
-| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, and `poster.ts`, the parts of the 2027 poster every piece repeats |
-| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement` and `sponsor` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
+| `apps/render/src/blocks/` | What any template can use: `qr.ts`, a QR code generated from the request, `text-fit.ts`, which measures text and shrinks it to its block, `poster.ts`, the parts of the 2027 poster every piece repeats, and `scene.ts`, the canvas, measured texts and flying gulls of the activity and countdown pieces |
+| `apps/render/src/templates/` | Templates. Each one returns its whole composition as an HTML string: `announcement`, `sponsor` and `activity` are the campaign pieces, `brand-sheet` shows the whole library, `sample` is the smoke test |
 | `apps/render/src/input-image.ts` | Images that come with a request (a photo, a sponsor logo): checks their type by their bytes and reads their size |
 | `apps/render/src/cli.ts` | The command line |
 
@@ -133,12 +133,50 @@ galleries behind. It takes one image, `logo` (required).
   the logo comes out and the rest arrives by 2.2 s; the still is taken at 4 s. From 6.8 s
   everything goes back and the folder closes, so the last frame is the first.
 
+### `activity`
+
+One activity of the event (a talk, a workshop, a tournament, dinner) as a ticket in the look of
+the 2027 poster. The navy stub says when and where, with the time as the largest text of the
+piece; the rest of the ticket says what it is and who gives it. The crab holds the ticket or
+looks out from behind it, the shrimp stands on the QR card, a gull flies by and A Coruña's
+galleries are behind. It takes one optional image, `photo`.
+
+| Field | Max | Shown as |
+|---|---|---|
+| `title` (required) | 60 | What it is, in Arvo, on as many lines as make it largest |
+| `day` (required) | 18 | «Sábado 27», in capitals on one line |
+| `time` (required) | 13 | «17:30», or «19:00 - 20:00» on one line or two |
+| `place` (required) | 32 | The room, with the map icon, on up to two lines |
+| `kind` | 20 | The pill over the title: talk, workshop, tournament |
+| `speaker`, `role` | 36, 48 | The person and what they do; either one shows without the other |
+| `lead` | 110 | A short paragraph under the ticket |
+| `edition` | 14 | Red tag beside the lockup |
+| `infoLabel`, `cta`, `qr` | 24, 24, 120 | The address card and the QR code, as in `sponsor` |
+
+- **Photo.** Drawn in a circle and cropped to its center, so a portrait with the face in the
+  middle works best. Without `speaker`, `role` and `photo`, the octopus and the scallop take
+  that place on the ticket.
+- **Layout per shape.** Wide formats lay the ticket down with the QR code in a column on the
+  right and the crab standing under it. Near-square ones lay it across the piece, and taller
+  ones stand it up with the stub on top; both put the words and the QR code in a row under it.
+  The shrimp needs height over the QR card, so only wide and very tall formats have it.
+- **8 seconds.** The stub is on screen from the first frame to the last. The ticket comes out
+  of it, the rest arrives by 2.2 s and the still is taken at 4 s. From 6.9 s everything goes
+  back into the stub, so the last frame is the first.
+
 ## Blocks
 
 ### Poster parts (`src/blocks/poster.ts`)
 
 The poster's colors, the lockup with its edition tag, the speech bubble, the QR card and the
 address card, with their CSS, so every 2027 piece draws them alike.
+
+### Scene (`src/blocks/scene.ts`)
+
+What `activity` and `countdown` share around those parts: `canvasAt` scales a canvas in design
+units to a format and gives its safe zone in those units, `fitText` measures a text to a box
+(width, height and lines), `flyingGull` alternates the two drawings of the gull so it flaps, and
+`sceneDocument` writes the composition.
 
 ### QR code (`src/blocks/qr.ts`)
 
@@ -194,6 +232,13 @@ HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render
   --field sponsor=Nimbora --field package=admin --field edition="5ª edición" \
   --field lead="Nimbora se une a HackUDC 2027 con un reto y un stand para conocerte." \
   --field infoLabel="Más info en:" --field cta=www.hackudc.com --out renders/nimbora.png
+
+HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
+  --template activity --format screen --locale es --output mp4 --image photo=ana.png \
+  --field title="Contenedores desde cero" --field kind=Taller --field day="Sábado 27" \
+  --field time=17:30 --field place="Laboratorio 1.2" --field speaker="Ana Ferreiro" \
+  --field role="Ingeniera de plataforma, Nimbora" --field cta=www.hackudc.com \
+  --out renders/activity-screen.mp4
 
 HACKOS_BRAND_DIR=~/hackos-brand/hackudc-2027 pnpm --filter @hackos/render render \
   --template brand-sheet --format screen --locale es --output png --out renders/brand.png
