@@ -22,7 +22,7 @@ export function useLibraryDelete<T extends { id: number }>({
   deletedMessage: string;
   deletedTitle: string;
   errorMessage: (error: unknown) => string;
-  onDeleted: () => void;
+  onDeleted: (id: number) => void;
 }) {
   const { t } = useLocale();
   const [target, setTarget] = useState<T | null>(null);
@@ -35,7 +35,7 @@ export function useLibraryDelete<T extends { id: number }>({
       await api.delete(`${path}/${target.id}`);
       toast.success(deletedMessage, { compactTitle: deletedTitle });
       setTarget(null);
-      onDeleted();
+      onDeleted(target.id);
     } catch (error) {
       toast.error(errorMessage(error), deletedTitle);
     } finally {

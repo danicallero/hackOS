@@ -55,6 +55,7 @@ export const AUDIT_ACTIONS = {
   export: "auditEventExport",
   "stand_codes.exported": "auditEventExport",
   export_file_unreadable: "auditEventExportFileUnreadable",
+  removal_refused: "auditEventRemovalRefused",
   file_upload: "auditEventFileUpload",
   uploaded: "auditEventFileUpload",
   fixture_scope_marked: "auditEventFixtureScopeMarked",

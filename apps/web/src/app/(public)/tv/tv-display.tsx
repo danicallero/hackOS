@@ -60,17 +60,27 @@ type TvData = {
 type ScreenPlacement = NonNullable<PublicAnnouncement["screenPlacement"]>;
 
 const ANNOUNCEMENT_ROTATION_MS = DEFAULT_ROTATION_SECONDS * 1000;
+/** A scheduled screen notice reaches its start time without any realtime event. */
+const ANNOUNCEMENT_POLL_MS = 15_000;
+const LOAD_RETRY_MS = 10_000;
+
+const getAnnouncements = () =>
+  api.get<{ items: PublicAnnouncement[] }>("/api/announcements/public", { credentials: "omit" });
 
 /** Rotates by wall-clock time so every display shows the same notice at once. */
 export function activeAnnouncement(
   announcements: PublicAnnouncement[],
   placement: ScreenPlacement,
+  now = Date.now(),
 ): PublicAnnouncement | undefined {
   const candidates = announcements.filter(
-    (announcement) => announcement.screenPlacement === placement,
+    ({ screenPlacement, publishAt, expiresAt }) =>
+      screenPlacement === placement &&
+      (!publishAt || Date.parse(publishAt) <= now) &&
+      (!expiresAt || Date.parse(expiresAt) > now),
   );
   if (candidates.length <= 1) return candidates[0];
-  const index = Math.floor(Date.now() / ANNOUNCEMENT_ROTATION_MS) % candidates.length;
+  const index = Math.floor(now / ANNOUNCEMENT_ROTATION_MS) % candidates.length;
   return candidates[index];
 }
 
@@ -251,6 +261,7 @@ export function TvDisplay() {
   const [data, setData] = useState<TvData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const [failures, setFailures] = useState(0);
   // Lets views with their own endpoint refetch without a second event stream.
   const [invalidation, setInvalidation] = useState(0);
 
@@ -265,9 +276,7 @@ export function TvDisplay() {
           getAllRoomViews(),
           logisticsApi.publicSchedule(),
           api.get<{ items: PublicSponsor[] }>("/api/public/sponsors?kind=sponsor"),
-          api.get<{ items: PublicAnnouncement[] }>("/api/announcements/public", {
-            credentials: "omit",
-          }),
+          getAnnouncements(),
           getTvVenueConfig(),
         ]);
       // A slower, older response must not overwrite newer state.
@@ -293,12 +302,34 @@ export function TvDisplay() {
     } catch {
       if (currentRequest === requestId.current) {
         setError(t("tvReconnecting"));
+        setFailures((count) => count + 1);
       }
     }
   }, [t, setLanguage]);
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (failures === 0) return;
+    const timer = window.setTimeout(() => void load(), LOAD_RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [failures, load]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const newestLoad = requestId.current;
+      getAnnouncements().then(
+        ({ items }) => {
+          if (newestLoad !== requestId.current) return;
+          setData((current) => current && { ...current, announcements: items });
+        },
+        // The next tick asks again, and the wall keeps the notices it has.
+        () => undefined,
+      );
+    }, ANNOUNCEMENT_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Refetch sanitized projections; raw queue events stay on the operational channel.
   const refreshPublicProjection = useJitteredCallback(() => {
@@ -309,6 +340,7 @@ export function TvDisplay() {
   useEventSource(REALTIME_SCOPES.PUBLIC_TV, {
     events: [EVENTS.DATA_CHANGED],
     onEvent: refreshPublicProjection,
+    onResync: refreshPublicProjection,
   });
 
   return <TvView data={data} error={error} invalidation={invalidation} />;

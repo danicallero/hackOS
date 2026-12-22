@@ -12,4 +12,6 @@ export interface TvPulse {
   window: { from: string | null; to: string | null };
   totals: { commits: number; pullRequests: number; merged: number; activeTeams: number };
   buckets: TvPulseBucket[];
+  /** Index of the bucket containing now; null outside the window. */
+  current: number | null;
 }

@@ -55,7 +55,7 @@ screen cannot grant judging access.
 | `schedule` | The same self-advancing upcoming-agenda component used by `live`, without countdown, sponsors or Wi-Fi |
 | `sponsors` | Event name and sponsor logo wall, without a redundant “Sponsors” wordmark |
 | `wifi` | Full-screen: network name as the headline, the password on a yellow plate and the join QR, without labels |
-| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens, plus the run of active hours), hour by hour (busiest hour, projects active now, merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
+| `github` | A stock-exchange board (H18, H41) that rotates every 14 s by wall clock between views with data: projects (rank, 12 h trend, commits, PRs, change against the previous hour), heatmap (projects by hour in GitHub's own contribution greens), hour by hour (busiest hour, or busiest slot with its time range when a slot is not one hour, in the event timezone; projects active in the current slot, none outside the window; merged share, stacked commits and PRs per slot), challenges (from `project_challenges`, mandatory ones left out) and people (from five people). A side column, as wide as the live screen's (32%), keeps the biggest risers and fallers against the previous hour and the programme; the blue tape of every project runs under the top bar, a slim sponsor and Wi-Fi footer sits at the bottom, and a strip fills left to right over each view. Colour carries only direction: yellow up, outlined cream down. From `GET /api/tv/github` (polled every 15 s, each project carries `series` and `delta`); see [GitHub activity](./github-activity.md); `GET /api/tv/pulse` adds totals and a 24-slot timeline |
 | `connections` | Networking graph of attendees and companies from `GET /api/tv/connections` (#934, #935); see [Connections graph view](#connections-graph-view) |
 
 Only the seven modes above are valid in a Valkey selection. Migration 0404
@@ -174,9 +174,10 @@ invalidation; screens refetch.
 An announcement independently chooses whether it sends user notifications and
 how it appears on TVs: `none`, `embedded`, or `fullscreen`. Its
 `publish_at`/`expires_at` window controls both public visibility and screen
-presence; no expiry means it remains until deletion. If several eligible
-announcements overlap, the newest visible announcement for each placement is
-the deterministic winner.
+presence; no expiry means it remains until deletion. Screens refetch the notices
+every 15 s, so a scheduled one appears without any event, and drop an expired one
+on their own clock. Notices sharing a placement take turns every 30 s by wall
+clock.
 
 - `fullscreen` occupies the TV frame above the current base mode, while the
   underlying manual selection continues unchanged.
@@ -195,7 +196,7 @@ Every read the wall makes (`/api/tv/*`, the public schedule, sponsors, event and
 
 ### The live screen's stage
 
-The header, the four KPIs, the side column (top three projects and the programme, whose next row is ink, not yellow) and the sponsor and Wi-Fi footer never move. The middle block rotates every 14 s by wall clock between the connections graph, the activity pulse and the full ranking (views without data are skipped), each arriving with the shared fade and rise and a progress strip (H18, H41).
+The header, the four KPIs, the side column (top three projects and the programme, whose next row is ink, not yellow) and the sponsor and Wi-Fi footer never move. The middle block rotates every 14 s by wall clock between the connections graph and the activity pulse; with no connections yet the pulse stays up alone, each arriving with the shared fade and rise and a progress strip (H18, H41).
 
 ### The live screen's payload
 
@@ -349,6 +350,7 @@ fewer than two (`bestSponsorColumns`).
 
 ## Multiplexed realtime transport (#892)
 
+A screen refetches when the stream resyncs and retries a failed load every 10 s.
 TV keeps one public payload-free stream for every rendered domain. Details are
 in [realtime transport](./realtime-transport.md).
 

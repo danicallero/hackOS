@@ -72,6 +72,16 @@ describe("ClaimLimitPanel", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("keeps the typed limits when saving fails (H68)", async () => {
+    slots.setCompanyLimit.mockRejectedValue(new Error("boom"));
+    await type("#slot-claim-limit", "2");
+    await type("#company-limit-8", "5");
+    await act(async () => save()?.click());
+    expect(document.querySelector<HTMLInputElement>("#company-limit-8")?.value).toBe("5");
+    expect(save()?.disabled).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("lays every limit input in one column of the same size", async () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     const boxes = [...document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')].map(

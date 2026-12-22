@@ -222,7 +222,7 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
           const enter = rowEnter(index);
           return (
             <li
-              key={project.name}
+              key={project.id}
               style={enter.style}
               className={cn(
                 "grid grid-cols-[minmax(0,1fr)_auto_5em] items-center gap-x-[1.5em] border-b border-(--brand-ink)/15 px-[1.5em]",
@@ -262,28 +262,41 @@ function HeatmapBoard({ projects }: { projects: GithubProject[] }) {
   );
 }
 
-const clock = (language: string, iso: string) =>
-  new Date(iso).toLocaleTimeString(language, {
+const HOUR_MS = 3_600_000;
+
+const clock = (language: string, timezone: string, at: number) =>
+  new Date(at).toLocaleTimeString(language, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
+    timeZone: timezone,
   });
 
-function HourlyBoard({ pulse }: { pulse: TvPulse | null }) {
+export function HourlyBoard({ pulse, timezone }: { pulse: TvPulse | null; timezone: string }) {
   const { t, language } = useLocale();
   const buckets = pulse?.buckets ?? [];
   const peak = buckets.reduce<TvPulse["buckets"][number] | null>(
     (best, bucket) => (bucket.commits > (best?.commits ?? 0) ? bucket : best),
     null,
   );
-  const last = buckets.at(-1);
+  const currentIndex = pulse?.current ?? null;
+  const [first, second] = buckets;
+  // The window is split in 24, so a bucket is an hour only when the window is a day.
+  const bucketMs =
+    first && second ? Date.parse(second.startsAt) - Date.parse(first.startsAt) : HOUR_MS;
+  const hourly = Math.round(bucketMs / 60_000) === 60;
+  const at = (ms: number) => clock(language, timezone, ms);
+  const busiest = peak ? Date.parse(peak.startsAt) : null;
   const totals = pulse?.totals ?? { commits: 0, pullRequests: 0, merged: 0, activeTeams: 0 };
   const share =
     totals.pullRequests > 0 ? Math.round((totals.merged / totals.pullRequests) * 100) : 0;
   const max = Math.max(1, ...buckets.map((bucket) => bucket.commits + bucket.pullRequests));
   const figures: [string, string][] = [
-    [t("tvBusiestHour"), peak ? clock(language, peak.startsAt) : "-"],
-    [t("tvActiveNow"), String(last?.projects ?? 0)],
+    [
+      t(hourly ? "tvBusiestHour" : "tvBusiestSlot"),
+      busiest === null ? "-" : hourly ? at(busiest) : `${at(busiest)}–${at(busiest + bucketMs)}`,
+    ],
+    [t("tvActiveNow"), String((currentIndex !== null && buckets[currentIndex]?.projects) || 0)],
     [t("tvMergedPullRequests"), `${share}%`],
   ];
   return (
@@ -295,7 +308,10 @@ function HourlyBoard({ pulse }: { pulse: TvPulse | null }) {
             <p className={cn(LABEL, "opacity-70")}>{label}</p>
             <FixedDigits
               text={value}
-              className="font-display text-[4.5em] leading-[1.1] font-bold"
+              className={cn(
+                "font-display leading-[1.1] font-bold whitespace-nowrap",
+                value.includes("–") ? "text-[3em]" : "text-[4.5em]",
+              )}
             />
           </div>
         ))}
@@ -305,7 +321,7 @@ function HourlyBoard({ pulse }: { pulse: TvPulse | null }) {
         aria-hidden="true"
       >
         {buckets.map((bucket, index) => {
-          const current = index === buckets.length - 1;
+          const current = index === currentIndex;
           return (
             <div key={bucket.startsAt} className="flex h-full min-w-0 flex-1 flex-col justify-end">
               <span
@@ -364,7 +380,7 @@ function PeopleBoard({ rows }: { rows: GithubRow[] }) {
           const enter = rowEnter(index);
           return (
             <li
-              key={row.name}
+              key={row.id}
               style={enter.style}
               className={cn(
                 "grid items-center gap-x-[1.2em] border-b border-(--brand-ink)/15 px-[1.5em]",
@@ -402,6 +418,7 @@ function PeopleBoard({ rows }: { rows: GithubRow[] }) {
 
 function challengeRows(challenges: GithubChallenge[]): TickerRow[] {
   return challenges.map((challenge) => ({
+    id: challenge.id,
     key: String(challenge.id),
     name: challenge.title,
     series: challenge.series,
@@ -413,7 +430,7 @@ function challengeRows(challenges: GithubChallenge[]): TickerRow[] {
 }
 
 function projectRows(projects: GithubProject[]): TickerRow[] {
-  return projects.map((project) => ({ ...project, key: project.name }));
+  return projects.map((project) => ({ ...project, key: String(project.id) }));
 }
 
 function availableViews(data: BoardData): ViewId[] {
@@ -430,11 +447,13 @@ function availableViews(data: BoardData): ViewId[] {
 function RotatingBoard({
   data,
   pulse,
+  timezone,
   current,
   slot,
 }: {
   data: BoardData;
   pulse: TvPulse | null;
+  timezone: string;
   current: ViewId;
   slot: number;
 }) {
@@ -449,7 +468,7 @@ function RotatingBoard({
           <TickerBoard title={t("tvViewChallenges")} rows={challengeRows(data.challenges)} />
         )}
         {current === "heat" && <HeatmapBoard projects={data.projects} />}
-        {current === "hourly" && <HourlyBoard pulse={pulse} />}
+        {current === "hourly" && <HourlyBoard pulse={pulse} timezone={timezone} />}
         {current === "people" && <PeopleBoard rows={data.people} />}
       </ViewTransition>
       <RotationProgress slot={slot} periodMs={VIEW_SECONDS * 1000} />
@@ -491,7 +510,7 @@ function MoversBlock({
         )}
         {rows.map((row) => (
           <li
-            key={row.name}
+            key={row.id}
             className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[1em] py-[0.4em]"
           >
             <span className="font-display min-w-0 text-[1.9em] font-bold">
@@ -510,7 +529,7 @@ function Tape({ rows }: { rows: GithubProject[] }) {
   const sorted = [...rows].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   const copies = Math.max(1, Math.ceil(TAPE_MIN_ITEMS / sorted.length));
   const half = Array.from({ length: copies }, (_, copy) => copy).flatMap((copy) =>
-    sorted.map((row) => ({ row, key: `${row.name}-${copy}` })),
+    sorted.map((row) => ({ row, key: `${row.id}-${copy}` })),
   );
   const seconds = (half.length * TAPE_ITEM_EM) / TAPE_EM_PER_SECOND;
   const list = (suffix: string) =>
@@ -591,7 +610,13 @@ export function GithubView({
                     portrait ? "grid-rows-[minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_32%]",
                   )}
                 >
-                  <RotatingBoard data={data} pulse={pulse} current={current} slot={slot} />
+                  <RotatingBoard
+                    data={data}
+                    pulse={pulse}
+                    timezone={event.timezone}
+                    current={current}
+                    slot={slot}
+                  />
                   <aside
                     className={cn(
                       "flex min-h-0 min-w-0 flex-col",

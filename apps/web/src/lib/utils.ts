@@ -8,6 +8,7 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       radius: ["mark", "button", "control", "surface", "overlay", "frame"],
+      spacing: ["control-xs", "control", "control-lg"],
       text: ["meta"],
       shadow: ["floating", "overlay"],
     },

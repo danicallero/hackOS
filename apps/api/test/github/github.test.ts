@@ -294,11 +294,12 @@ describe("GitHub webhook and ranking", () => {
     const body = res.json();
     expect(body.challenges).toEqual([]);
     expect(body.people).toEqual([
-      { name: "ada", commits: 2, pullRequests: 0, merged: 0 },
-      { name: "bob", commits: 1, pullRequests: 1, merged: 1 },
+      { id: expect.any(String), name: "ada", commits: 2, pullRequests: 0, merged: 0 },
+      { id: expect.any(String), name: "bob", commits: 1, pullRequests: 1, merged: 1 },
     ]);
     expect(body.projects).toEqual([
       {
+        id: expect.any(Number),
         name: "Team A",
         commits: 2,
         pullRequests: 0,
@@ -307,6 +308,7 @@ describe("GitHub webhook and ranking", () => {
         delta: 2,
       },
       {
+        id: expect.any(Number),
         name: "Team B",
         commits: 1,
         pullRequests: 1,

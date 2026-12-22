@@ -702,7 +702,8 @@ export function ConnectionsGraph({
                 />
                 {plateLines(node.label ?? "").map((line, index, all) => (
                   <text
-                    key={line}
+                    // biome-ignore lint/suspicious/noArrayIndexKey: two lines of a name may be equal.
+                    key={index}
                     y={(index - (all.length - 1) / 2) * r * 0.62}
                     dy="0.35em"
                     textAnchor="middle"

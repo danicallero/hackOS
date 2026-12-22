@@ -16,11 +16,14 @@ import {
  */
 export function usePresenceSummary({
   userId,
+  enabled,
   refreshKey,
   onDoorState,
   onDivergence,
 }: {
   userId: number;
+  /** The timeline needs `presence:scan` or `logistics:stats` (H8). */
+  enabled: boolean;
   refreshKey?: string;
   /** Reports the server's last door log so the register can derive its direction from ground truth. */
   onDoorState?: (state: { kind: "in" | "out"; at: string } | null) => void;
@@ -34,6 +37,7 @@ export function usePresenceSummary({
   const load = useCallback(async () => {
     const request = ++requestRef.current;
     setError(null);
+    if (!enabled) return;
     try {
       const next = await apiFetch<PresenceTimeline>(`/api/presence/timeline/${userId}`);
       if (request !== requestRef.current) return;
@@ -50,7 +54,7 @@ export function usePresenceSummary({
       if (request !== requestRef.current) return;
       setError(cause instanceof Error ? cause : new Error(String(cause)));
     }
-  }, [onDoorState, onDivergence, userId]);
+  }, [enabled, onDoorState, onDivergence, userId]);
 
   useEffect(() => {
     void refreshKey;

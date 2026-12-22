@@ -25,7 +25,7 @@ import { hasNativeScrollEdge, ScrollEdge } from "@/components/scroll-edge";
 import { SideBleed } from "@/components/side-bleed";
 import { SymbolView } from "@/components/symbol";
 import { useColorScheme } from "@/components/useColorScheme";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 import { NO_PHOTO_TINT } from "@/lib/hero-tint";
 import { useLocale } from "@/lib/i18n";
 import { safeBack, transparentDetailHeaderOptions } from "@/lib/navigation";
@@ -64,10 +64,7 @@ function useChallenge(id: number) {
   return { challenge, error, load };
 }
 
-/**
- * H45. `onOpenProjects` only when the gallery is open for this challenge: it answers 403 until
- * then.
- */
+/** H45. The gallery answers 403 to anyone it isn't open to (H18). */
 export function ChallengeDetailBody({
   challenge,
   showTitle = false,
@@ -85,10 +82,15 @@ export function ChallengeDetailBody({
   const dark = useColorScheme() === "dark";
   const [hasProjects, setHasProjects] = useState(false);
   const readHasProjects = useCallback(async () => {
-    const page = await apiFetch<GalleryPage>(
-      `/api/public/projects?page=1&pageSize=1&search=&challengeId=${challenge.id}`,
-    );
-    return page.total > 0;
+    try {
+      const page = await apiFetch<GalleryPage>(
+        `/api/public/projects?page=1&pageSize=1&search=&challengeId=${challenge.id}`,
+      );
+      return page.total > 0;
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 403) return false;
+      throw cause;
+    }
   }, [challenge.id]);
   const projectsRead = useRead(onOpenProjects ? readHasProjects : null, setHasProjects);
   const company = challenge.company;

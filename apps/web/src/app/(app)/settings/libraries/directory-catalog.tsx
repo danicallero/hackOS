@@ -64,7 +64,11 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
     resolver: zodResolver(schema),
     defaultValues: { name: "" },
   });
-  const merge = useDirectoryMerge(definition, () => load());
+  function drop(id: number) {
+    held.release(id);
+    load();
+  }
+  const merge = useDirectoryMerge(definition, drop);
   const removal = useLibraryDelete<DirectoryEntry>({
     path,
     title: t(copy.deleteTitle),
@@ -77,7 +81,7 @@ export function DirectoryCatalog({ definition }: { definition: DirectoryDefiniti
       (error.details as { reason?: string } | undefined)?.reason === inUse.reason
         ? t(inUse.message)
         : apiErrorText(error, t, t(copy.couldNotDelete)),
-    onDeleted: () => load(),
+    onDeleted: drop,
   });
 
   function openCreate() {

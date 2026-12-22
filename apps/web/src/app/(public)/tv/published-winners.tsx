@@ -10,6 +10,8 @@ import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
 import { TvBody, TvHeader, TvScreen } from "./tv-screen";
 
+const RETRY_MS = 10_000;
+
 /** H60: no extra manual TV mode. */
 export function PublishedWinners({
   event,
@@ -18,7 +20,7 @@ export function PublishedWinners({
   event: PublicEvent;
   children: React.ReactNode;
 }) {
-  const { winners } = usePublishedWinners("/api/tv/winners");
+  const { winners, error, refetch } = usePublishedWinners("/api/tv/winners");
   const { t, language } = useLocale();
   const now = useNow(1000);
   const [page, setPage] = useState(0);
@@ -26,6 +28,13 @@ export function PublishedWinners({
     const timer = window.setInterval(() => setPage((value) => value + 1), 15000);
     return () => window.clearInterval(timer);
   }, []);
+  // Every failed attempt is a new `error`, which schedules the next one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `refetch` changes on every render.
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(refetch, RETRY_MS);
+    return () => window.clearTimeout(timer);
+  }, [error]);
   if (!winners.length) return children;
   const count = 4;
   const pages = Math.ceil(winners.length / count);
@@ -45,7 +54,7 @@ export function PublishedWinners({
             <li
               className={`flex min-w-0 items-center gap-[1em] border-b border-(--brand-ink)/20 px-[1em] motion-safe:animate-[tv-row-in_var(--tv-motion-enter)_var(--tv-ease-out)_both] ${winner.rank === 1 ? "bg-(--brand-yellow)" : ""}`}
               style={{ animationDelay: `${(visible.length - 1 - index) * 450}ms` }}
-              key={`${winner.challengeId}-${winner.rank}`}
+              key={`${winner.challengeId}-${winner.repoId}`}
             >
               <span className="font-display w-[1.5em] text-center text-[3.4em] font-bold">
                 {winner.rank}
