@@ -22,7 +22,7 @@ source of truth for database state.
   policy and never share the BullMQ connections (#535).
 
 **Where workers run** (`config.ts:workersInline`):
-- **dev / test** (`NODE_ENV !== production`, or `WORKERS_INLINE=1`): inline in
+- **dev / test** (`NODE_ENV !== production`, or `WORKERS_INLINE=true`): inline in
   the API process.
 - **production**: a dedicated entrypoint `apps/api/src/worker.ts`
   (`node dist/src/worker.js`) in its own container — no HTTP listener — so heavy
