@@ -6,7 +6,6 @@ import { HeaderHostContext } from "@/components/common/header-actions";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { UnderlineNav } from "@/components/common/underline-nav";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useOwnCompanies } from "@/hooks/use-own-company-id";
 import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
@@ -19,7 +18,6 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
   const { me } = useSessionContext();
   const ownCompanies = useOwnCompanies();
   const { views, current } = useSponsorLogistics();
-  const isMobile = useIsMobile();
   const [actionHost, setActionHost] = useState<HTMLElement | null>(null);
   const actionSlot = (
     <div ref={setActionHost} className="flex items-center gap-(--space-related) empty:hidden" />
@@ -40,8 +38,7 @@ export default function SponsorLogisticsLayout({ children }: { children: React.R
         <PageHeader
           title={t("sponsorLogistics")}
           tabTitle={companyTitle}
-          primaryAction={isMobile ? undefined : actionSlot}
-          mobileAction={isMobile ? actionSlot : undefined}
+          primaryAction={actionSlot}
           nav={
             <UnderlineNav
               label={t("sponsorLogisticsSections")}

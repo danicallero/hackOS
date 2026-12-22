@@ -108,7 +108,12 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
   const saveLabel = accredited ? t("rotateBadge") : t("assignBadgeAction");
 
   return {
-    primary: accredited ? null : <Button onClick={() => open("save")}>{saveLabel}</Button>,
+    primary: accredited ? null : (
+      <Button onClick={() => open("save")}>
+        <IdentificationBadgeIcon aria-hidden="true" />
+        {saveLabel}
+      </Button>
+    ),
     menuItems: accredited ? (
       <>
         <DropdownMenuItem onSelect={() => open("save")}>

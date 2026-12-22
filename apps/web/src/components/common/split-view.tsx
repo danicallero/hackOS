@@ -173,7 +173,7 @@ export function SplitView<T>({
     return (
       <div
         data-slot="split-view"
-        className={cn("min-w-0", ruled && "border-t")}
+        className={cn("min-w-0", ruled && (toolbar ? "md:border-t" : "border-t"))}
         style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
       >
         {toolbar && <div className="pb-3 md:w-(--split-list-width) md:py-3 md:pr-4">{toolbar}</div>}
@@ -187,7 +187,7 @@ export function SplitView<T>({
   return (
     <div
       data-slot="split-view"
-      className={cn("flex min-w-0 items-start", ruled && "border-t")}
+      className={cn("flex min-w-0 items-start", ruled && (toolbar ? "md:border-t" : "border-t"))}
       style={{ "--split-list-width": `${width}px` } as React.CSSProperties}
     >
       {showList && (

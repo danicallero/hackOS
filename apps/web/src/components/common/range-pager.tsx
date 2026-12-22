@@ -19,7 +19,7 @@ export function RangePager({
   if (total <= pageSize) return null;
   const rangeEnd = Math.min(offset + pageSize, total);
   return (
-    <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex items-center justify-between gap-2">
       <span className="text-muted-foreground text-xs">
         {t("rangeOfTotal", { start: offset + 1, end: rangeEnd, total })}
       </span>

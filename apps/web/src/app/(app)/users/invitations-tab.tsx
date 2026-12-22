@@ -7,13 +7,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimpl
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
-import {
-  type Column,
-  DataTable,
-  ROW_META,
-  type SortKey,
-  SortMenu,
-} from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
@@ -88,7 +82,7 @@ export function InvitationsScreen({
   nav?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const copy = useCopyToClipboard();
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
   const [statusFilter, setStatusFilter] = useState<InvitationStatusFilter>("active");
@@ -260,15 +254,8 @@ export function InvitationsScreen({
 
   return (
     <div className="space-y-(--page-section-gap)">
-      <PageHeader
-        title={t("workspacePeople")}
-        nav={nav}
-        mobileAction={isMobile && inviteDialog}
-        primaryAction={!isMobile && inviteDialog}
-      />
+      <PageHeader title={t("workspacePeople")} nav={nav} primaryAction={inviteDialog} />
       <ListToolbar
-        actions={isMobile && <SortMenu columns={columns} sort={sort} onSortChange={changeSort} />}
-        actionsBeforeFilters
         search={{
           id: "invitation-search",
           label: t("searchByEmailType"),
@@ -370,7 +357,6 @@ export function InvitationsScreen({
         data={held.items}
         sort={sort}
         onSortChange={changeSort}
-        externalMobileSort
         getRowId={rowKey}
         onRowClick={setSelected}
         skeletonMeta

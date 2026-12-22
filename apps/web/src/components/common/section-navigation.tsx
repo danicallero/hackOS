@@ -326,22 +326,14 @@ export function HelpDeskSectionHeader({
   actions?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   return (
     <div className="space-y-(--page-section-gap)">
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}
-        secondaryActions={!isMobile && <HelpDeskOptions withPublish={Boolean(actions)} />}
-        primaryAction={!isMobile && <RequestHelpAction />}
-        mobileAction={
-          isMobile && (
-            <div className="flex items-center gap-2">
-              <HelpDeskOptions withPublish={Boolean(actions)} />
-              <RequestHelpAction compact />
-            </div>
-          )
-        }
+        secondaryActions={<HelpDeskOptions withPublish={Boolean(actions)} />}
+        primaryAction={<RequestHelpAction />}
         nav={<HelpDeskNavigation />}
       />
       <HelpDeskClosed />

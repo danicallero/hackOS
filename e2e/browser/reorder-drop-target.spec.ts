@@ -164,6 +164,10 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       .evaluate((heading) => heading.scrollIntoView({ block: "start" }));
     await page.evaluate(() => window.scrollBy(0, -80));
     if (await notice.isVisible()) await notice.locator("button").click();
+    // The page's own entrance moves the rows by fractions of a pixel until it ends.
+    await page.waitForFunction(() =>
+      document.getAnimations().every((animation) => animation.playState !== "running"),
+    );
     const targetY =
       (await handles.nth(1).boundingBox())!.y + (await page.evaluate(() => window.scrollY));
     await handles.first().focus();

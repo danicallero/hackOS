@@ -511,7 +511,7 @@ export const SEGMENTED_DOC: ComponentDoc = {
   props: [
     requiredProp("label", "string (required)", "dsPropSegmentedLabel"),
     requiredProp("value / onValueChange", "string (required)", "dsPropSegmentedValueOnvaluechange"),
-    requiredProp("items", "{ value, label }[] (2–4)", "dsPropSegmentedItems"),
+    requiredProp("items", "{ value, label, icon? }[] (2–4)", "dsPropSegmentedItems"),
   ],
   guidelines: [textGuideline("dsDocSegmentedControlDo1", "dsDocSegmentedControlDont1")],
 };

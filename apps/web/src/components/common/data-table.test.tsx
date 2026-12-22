@@ -2,6 +2,8 @@ import userEvent from "@testing-library/user-event";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PageLayout } from "@/components/common/page-layout";
+import { ToolbarSortSlot } from "@/components/common/toolbar-sort-slot";
 import {
   type Column,
   constantColumnIds,
@@ -444,15 +446,31 @@ describe("DataTable accessibility and interactions", () => {
     });
   });
 
-  it("lets narrow lists reverse the shared sort without column headers", async () => {
+  it("gives a short list without a toolbar no order control (docs/ui-standard.md T1s)", () => {
     render(
       <DataTable
         empty={{ art: "list", title: "empty" }}
         columns={columns}
         data={rows}
         getRowId={(row) => row.id}
-        renderMobileRow={(row) => <span data-mobile-name>{row.name}</span>}
+        renderMobileRow={(row) => <span>{row.name}</span>}
       />,
+    );
+    expect(container.querySelector('[aria-label="Sort"]')).toBeNull();
+  });
+
+  it("lets narrow lists reverse the shared sort without column headers", async () => {
+    render(
+      <PageLayout>
+        <ToolbarSortSlot />
+        <DataTable
+          empty={{ art: "list", title: "empty" }}
+          columns={columns}
+          data={rows}
+          getRowId={(row) => row.id}
+          renderMobileRow={(row) => <span data-mobile-name>{row.name}</span>}
+        />
+      </PageLayout>,
     );
     const mobileNames = () =>
       [...container.querySelectorAll("[data-mobile-name]")].map((node) => node.textContent);

@@ -4,6 +4,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
@@ -244,7 +245,10 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             primaryAction={
               badge.primary ??
               (accreditation.canAccredit && !card && !accreditation.card.error ? (
-                <Button disabled>{t("assignBadgeAction")}</Button>
+                <Button disabled>
+                  <IdentificationBadgeIcon aria-hidden="true" />
+                  {t("assignBadgeAction")}
+                </Button>
               ) : null)
             }
             menuItems={
