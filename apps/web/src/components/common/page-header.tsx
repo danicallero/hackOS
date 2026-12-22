@@ -163,7 +163,8 @@ export function PageHeader({
               className={cn(
                 "flex min-w-0 gap-(--space-related)",
                 context && !leading
-                  ? "items-start *:min-h-control md:*:content-center"
+                  ? // The arrow's touch target already holds the space on both sides of it.
+                    "items-start *:min-h-control max-md:-ms-2 max-md:gap-0 md:*:content-center"
                   : "items-center",
               )}
             >

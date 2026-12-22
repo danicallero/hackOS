@@ -97,19 +97,25 @@ test("the pages of a list are one row", async ({ page }) => {
   expect((await footer.boundingBox())!.height).toBeLessThan(76);
 });
 
-test("a title of two lines keeps its first line level with the controls", async ({ page }) => {
-  await open(page, "/certificates");
-  const line = await page.getByRole("heading", { level: 1 }).evaluate((title) => {
-    const range = document.createRange();
-    range.selectNodeContents(title);
-    const [first, second] = range.getClientRects();
-    return { middle: first.top + first.height / 2, right: first.right, wraps: Boolean(second) };
+// A desktop scrollbar takes 10 px of these: 385 leaves the 375 px of a small phone.
+for (const width of [390, 385]) {
+  test(`a title of two lines keeps its first line level with the controls at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await open(page, "/certificates");
+    const line = await page.getByRole("heading", { level: 1 }).evaluate((title) => {
+      const range = document.createRange();
+      range.selectNodeContents(title);
+      const [first, second] = range.getClientRects();
+      return { middle: first.top + first.height / 2, right: first.right, wraps: Boolean(second) };
+    });
+    expect(line.wraps).toBe(true);
+    const header = page.locator("[data-slot=page-header]");
+    const back = header.getByRole("link", { name: /Volver/ });
+    const settings = header.getByRole("link", { name: "Configuración de certificados" });
+    for (const control of [back, settings])
+      expect(Math.abs((await middle(control)) - line.middle)).toBeLessThan(2);
+    expect((await settings.boundingBox())!.x).toBeGreaterThanOrEqual(line.right);
   });
-  expect(line.wraps).toBe(true);
-  const header = page.locator("[data-slot=page-header]");
-  const back = header.getByRole("link", { name: /Volver/ });
-  const settings = header.getByRole("link", { name: "Configuración de certificados" });
-  for (const control of [back, settings])
-    expect(Math.abs((await middle(control)) - line.middle)).toBeLessThan(2);
-  expect((await settings.boundingBox())!.x).toBeGreaterThanOrEqual(line.right);
-});
+}
