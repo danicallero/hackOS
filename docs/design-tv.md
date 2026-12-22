@@ -14,7 +14,7 @@ behavior: [`tv-screens.md`](./tv-screens.md).
 Screens are read-only, unattended and viewed from across a room.
 
 - **Brand blocks.** Flat blocks in the HackUDC palette, one boundary drawn once.
-  Yellow means "now" (countdown, current agenda item, who is at the door), red is
+  Yellow marks the countdown (never who is at the door), red is
   the single live accent, blue names a queue, cream carries the section name.
   No rounding, no shadows (the TV mark and charts excepted).
 - **Fixed digits.** Arvo has no tabular figures: numbers that change use
