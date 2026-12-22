@@ -15,8 +15,6 @@ export type HapticIntent =
  * call when touch feedback is off (#1170); nothing here overrides that.
  */
 export async function haptic(intent: HapticIntent): Promise<void> {
-  if (process.env.EXPO_OS === "web") return;
-
   try {
     switch (intent) {
       case "selection":

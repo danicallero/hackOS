@@ -48,7 +48,7 @@ desk the accredited share `accredited / eligible`, all as of the post.
 
 ## The poster module
 
-`modules/live-updates` (Kotlin, Android-only; `null` on iOS/web) posts the
+`modules/live-updates` (Kotlin, Android-only; `null` on iOS) posts the
 Android counterpart of a Live Activity (H38 queue, H25/H26 staff activity,
 H59 attendee activity, H19 deadline, H22 accreditation desk):
 one ongoing notification per `spec.id`, tagged `hackos.live-update:<id>`.

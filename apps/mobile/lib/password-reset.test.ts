@@ -5,7 +5,7 @@ describe("password reset redirect", () => {
     expect(passwordResetRedirect("android")).toBe("https://os.hackudc.com/reset-password");
   });
 
-  it.each(["ios", "web", undefined])("keeps the native callback for %s", (platform) => {
+  it.each(["ios", undefined])("keeps the native callback for %s", (platform) => {
     expect(passwordResetRedirect(platform)).toBe(NATIVE_PASSWORD_RESET_REDIRECT);
   });
 });

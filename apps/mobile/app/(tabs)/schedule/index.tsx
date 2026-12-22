@@ -398,7 +398,7 @@ export default function ScheduleScreen() {
       const rows: SectionRow[] = dayItems.map((item, index) => ({
         ...item,
         kind: "item" as const,
-        active: Platform.OS !== "web" && index === activeItemIndex,
+        active: index === activeItemIndex,
       }));
       if (chronological && key === todayKey && activeItemIndex === -1) {
         const markerIndex = dayItems.findIndex((item) => safeTimestamp(item.startsAt) > now);
@@ -1338,7 +1338,7 @@ function ScheduleRow({
   const endsAt = safeTimestamp(item.endsAt);
   const past = endsAt < now;
   const progress =
-    Platform.OS !== "web" && startsAt <= now && now <= endsAt && endsAt > startsAt
+    startsAt <= now && now <= endsAt && endsAt > startsAt
       ? (now - startsAt) / (endsAt - startsAt)
       : null;
   const selected = selection?.selectedId === item.id;

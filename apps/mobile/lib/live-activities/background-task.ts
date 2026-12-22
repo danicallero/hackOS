@@ -41,18 +41,16 @@ export async function handleBackgroundLiveActivityPush(data: unknown): Promise<b
   return true;
 }
 
-if (Platform.OS === "android" || Platform.OS === "ios") {
-  TaskManager.defineTask<Notifications.NotificationTaskPayload>(
-    LIVE_UPDATE_TASK,
-    async ({ data }) => {
-      if (!data || "actionIdentifier" in data) return;
-      try {
-        if (Platform.OS === "android") await handleLiveUpdatePayload(data.data);
-        else await handleBackgroundLiveActivityPush(data.data);
-      } catch (error) {
-        console.warn("Background Live Activity update failed", error);
-      }
-    },
-  );
-  void Notifications.registerTaskAsync(LIVE_UPDATE_TASK).catch(() => undefined);
-}
+TaskManager.defineTask<Notifications.NotificationTaskPayload>(
+  LIVE_UPDATE_TASK,
+  async ({ data }) => {
+    if (!data || "actionIdentifier" in data) return;
+    try {
+      if (Platform.OS === "android") await handleLiveUpdatePayload(data.data);
+      else await handleBackgroundLiveActivityPush(data.data);
+    } catch (error) {
+      console.warn("Background Live Activity update failed", error);
+    }
+  },
+);
+void Notifications.registerTaskAsync(LIVE_UPDATE_TASK).catch(() => undefined);

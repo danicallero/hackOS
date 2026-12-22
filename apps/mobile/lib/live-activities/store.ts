@@ -1,6 +1,5 @@
 import { randomUUID } from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
 
 /**
  * Device-local Live Activity state (#966), shared by the foreground app and
@@ -52,10 +51,6 @@ let writes: Promise<unknown> = Promise.resolve();
 
 export async function readLiveActivityState(): Promise<LiveActivityState> {
   if (cache) return cache;
-  if (Platform.OS === "web") {
-    cache = { ...EMPTY };
-    return cache;
-  }
   try {
     const raw = await SecureStore.getItemAsync(STORAGE_KEY, OPTIONS);
     cache = raw ? { ...EMPTY, ...(JSON.parse(raw) as Partial<LiveActivityState>) } : { ...EMPTY };
@@ -72,12 +67,10 @@ export function updateLiveActivityState(
   const next = writes.then(async () => {
     const updated = change(await readLiveActivityState());
     cache = updated;
-    if (Platform.OS !== "web") {
-      try {
-        await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(updated), OPTIONS);
-      } catch (error) {
-        console.warn("Could not persist Live Activity state", error);
-      }
+    try {
+      await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify(updated), OPTIONS);
+    } catch (error) {
+      console.warn("Could not persist Live Activity state", error);
     }
     return updated;
   });
