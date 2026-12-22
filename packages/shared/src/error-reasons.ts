@@ -13,6 +13,8 @@ export const ERROR_REASONS = {
   IDEMPOTENCY_PAYLOAD_MISMATCH: "idempotency_payload_mismatch",
   /** 400: an offline scan's `scannedAt` is ahead of the server clock. */
   SCAN_TIMESTAMP_IN_FUTURE: "scan_timestamp_in_future",
+  /** 409: the person already has a scan of this activity and nobody confirmed another (H25, H26). */
+  SCAN_REPEAT_UNCONFIRMED: "scan_repeat_unconfirmed",
   /** 409: the scanned badge was revoked. */
   BADGE_REVOKED: "badge_revoked",
   /** 409: an offline scan expected one person but the badge belongs to another. */

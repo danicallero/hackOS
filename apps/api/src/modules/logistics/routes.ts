@@ -699,7 +699,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         params: activityIdParam,
         body: activityScanBody,
         description:
-          "Records one meal or activity-attendance event using either a current badge or an entry ticket, including participants without an assigned badge. Every distinct idempotent scan is recorded, including repeats; door presence remains the separate state-transition flow. An offline scan of a badge accredited offline carries expectedUserId: if the badge ended up with another person (409 badge_owner_mismatch) or was never assigned, the scan is rejected instead of crediting its real owner.",
+          "Records one meal or activity-attendance event using either a current badge or an entry ticket, including participants without an assigned badge. Every distinct idempotent scan is recorded, including repeats; door presence remains the separate state-transition flow. An offline scan of a badge accredited offline carries expectedUserId: if the badge ended up with another person (409 badge_owner_mismatch) or was never assigned, the scan is rejected instead of crediting its real owner. A repeat without allowRepeat answers 409 scan_repeat_unconfirmed and records nothing, unless takenOffline is set: that serving already happened, so it is recorded. takenOffline marks the audit entry of a repeat nobody confirmed. deviceId with clientScanId identifies the scan itself, so the same scan sent again by any operator is recorded once.",
       },
     },
     async (req, reply) => {
@@ -708,7 +708,10 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         ticketToken: req.body.ticketToken,
         expectedUserId: req.body.expectedUserId,
         allowRepeat: req.body.allowRepeat,
+        takenOffline: req.body.takenOffline,
         scannedAt: req.body.scannedAt,
+        sourceDeviceId: req.body.deviceId,
+        sourceScanId: req.body.clientScanId,
       });
       return reply.code(r.status).send(r.body);
     },
@@ -723,7 +726,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
         params: activityIdParam,
         body: mealScanBatchBody,
         description:
-          "Enqueue an offline device's batch of meal scans (up to 100 per request) for async processing. Rate limited per staff user by request, not scan count, so a large offline-replay burst still fits within a handful of batches (#538, docs/rate-limiting.md).",
+          "Enqueue an offline device's batch of meal scans (up to 100 per request) for async processing. Repeats are recorded, and audited as unconfirmed when allowRepeat is false. Rate limited per staff user by request, not scan count, so a large offline-replay burst still fits within a handful of batches (#538, docs/rate-limiting.md).",
       },
     },
     async (req) =>

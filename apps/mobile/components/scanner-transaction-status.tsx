@@ -12,6 +12,7 @@ import { ActionButton, FloatingGlassButton, Section } from "@/components/native-
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { CLOCK_SKEW_TOLERANCE_MS } from "@/lib/api";
+import { scanFailureText } from "@/lib/api-error-reason";
 import { formatDeviceClock } from "@/lib/clock-options";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -583,7 +584,7 @@ export function ScannerTransactionStatus({
         {scan?.lastError ? (
           <Text selectable style={{ ...type.footnote, color: colors.secondaryLabel }}>
             {scan.status === "failed"
-              ? `${t("scannerBusinessRejected")}: ${scan.lastError}`
+              ? `${t("scannerBusinessRejected")}: ${scanFailureText(scan.lastError, t)}`
               : t("scannerOfflineWaiting")}
           </Text>
         ) : state === "saved" ? (

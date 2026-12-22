@@ -51,6 +51,7 @@ code when there is no reason.
 | `idempotency_in_flight` | 409 | Same `Idempotency-Key` still being processed; retry shortly |
 | `idempotency_payload_mismatch` | 409 | `Idempotency-Key` reused with a different request |
 | `scan_timestamp_in_future` | 400 | Offline scan `scannedAt` is ahead of the server clock |
+| `scan_repeat_unconfirmed` | 409 | The person already has a scan of this activity; nothing was recorded (H25, H26) |
 | `badge_revoked` / `ticket_revoked` | 409 | Also the top-level `code`, kept for installed clients |
 | `team_member_busy` | 409 | A team member is busy in another judging room (H30) |
 | `schedule_ends_before_starts` | 400 | Schedule item ends at or before it starts |

@@ -62,6 +62,7 @@
   "apiError_idempotency_in_flight": "Esta solicitud ya se está procesando. Inténtalo de nuevo en unos instantes.",
   "apiError_idempotency_payload_mismatch": "Esta solicitud entra en conflicto con una anterior. Recarga e inténtalo de nuevo.",
   "apiError_scan_timestamp_in_future": "La hora del escaneo va por delante del reloj del servidor. Revisa la fecha y hora del dispositivo.",
+  "apiError_scan_repeat_unconfirmed": "Esta persona ya tiene un escaneo aquí. Reintenta para añadir otro.",
   "apiError_badge_revoked": "Esta acreditación ha sido revocada.",
   "apiError_badge_owner_mismatch": "Esta acreditación pertenece a otra persona.",
   "apiError_ticket_revoked": "Esta entrada ha sido revocada.",

@@ -310,3 +310,39 @@ it.each([
   expect(mockExecStatements.some((sql) => sql.includes("DELETE FROM scanner_people"))).toBe(true);
   expect(mockExecStatements.some((sql) => sql.includes("DELETE FROM pending_scans"))).toBe(true);
 });
+
+it("leaves the queue readable by older builds, which require its exact columns (H25)", async () => {
+  const { DatabaseSync } = jest.requireActual<typeof import("node:sqlite")>("node:sqlite");
+  const sqlite = new DatabaseSync(":memory:");
+  const args = (values: unknown[]) => values as string[];
+  const real = {
+    execAsync: async (sql: string) => sqlite.exec(sql),
+    runAsync: async (sql: string, ...values: unknown[]) => sqlite.prepare(sql).run(...args(values)),
+    getAllAsync: async (sql: string, ...values: unknown[]) =>
+      sqlite.prepare(sql).all(...args(values)),
+    withTransactionAsync: async (work: () => Promise<void>) => work(),
+    withExclusiveTransactionAsync: async (work: (db: unknown) => Promise<void>) => work(real),
+    closeAsync: async () => undefined,
+  };
+  await jest.isolateModulesAsync(async () => {
+    const isolated = jest.requireMock<typeof SQLite>("expo-sqlite");
+    jest.mocked(isolated.openDatabaseAsync).mockResolvedValue(real as never);
+    const scanner = jest.requireActual<typeof import("./scanner-db.native")>("./scanner-db.native");
+    const payload = {
+      kind: "accreditation",
+      ticketToken: "T",
+      badgeId: "B",
+      method: "qr",
+    } as const;
+    await scanner.enqueueLocalScan(payload, 7, "scan-1");
+    await scanner.failScan("scan-1", "http_409", 7);
+    await scanner.amendRejectedScan("scan-1", 7, { payload, clockCorrected: true });
+    expect(await scanner.pendingScans(7)).toEqual([
+      expect.objectContaining({ id: "scan-1", clockCorrected: true, rejections: 2 }),
+    ]);
+    const columns = sqlite.prepare("PRAGMA table_info(pending_scans)").all();
+    expect(columns.map((column) => column.name)).not.toContain("rejections");
+    sqlite.exec("DELETE FROM pending_scans");
+    expect(sqlite.prepare("SELECT * FROM scan_rejections").all()).toEqual([]);
+  });
+});

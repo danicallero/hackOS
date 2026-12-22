@@ -21,7 +21,9 @@ it is ignored, it never opens presence by itself, and it does not change the
 door in/out state or the in→in conflict check. Staff cannot edit or delete these
 signals; they follow the help request. Scanner
 mutation routes carry `idempotencyGuard` so an offline device's queued retries
-never double-apply. The web screens over this module are read and repair only
+never double-apply. An activity scan can also carry `deviceId` and `clientScanId`,
+which identify it across operators, and `takenOffline`, which records a repeat
+that could not be confirmed and marks it in the audit log. The web screens over this module are read and repair only
 ([logistics-web.md](../logistics-web.md)).
 
 ### Schedule (H48)
