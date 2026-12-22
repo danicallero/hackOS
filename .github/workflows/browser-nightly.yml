@@ -80,7 +80,14 @@ jobs:
           PROJECT: ${{ matrix.project }}
           SHARD: ${{ matrix.shard }}
         shell: bash
-        run: pnpm test:ui:browser --project="$PROJECT" --shard="$SHARD/3"
+        # Headless WebKit on Linux crashes the page while a dialog animates in; the
+        # windowed build does not, so it runs on a virtual display.
+        run: |
+          if [ "$PROJECT" = webkit ]; then
+            xvfb-run -a pnpm test:ui:browser --project="$PROJECT" --shard="$SHARD/3" --headed
+          else
+            pnpm test:ui:browser --project="$PROJECT" --shard="$SHARD/3"
+          fi
 
       - name: Summarize results
         if: always()
