@@ -28,7 +28,8 @@ Screens are read-only, unattended and viewed from across a room.
   `useTvScale()`; a `text-3xl` inside it stays pinned to the browser root and
   ignores the screen entirely. Use `text-[1.75em]`, `p-[2em]`, `gap-[1em]`.
 - **Nothing may require hover, focus, click, or scroll to be read.** Overflowing
-  text, titles included, uses `MarqueeText`, never a tooltip.
+  text, titles included, uses `MarqueeText`, never a tooltip. A title with a
+  block to itself wraps to two lines instead.
 - **One shared top bar.** Every TV mode uses `TvHeader`; dense room grids use
   its compact variant instead of rebuilding brand, event name, and clock. When
   brand, title, countdown and clock do not fit one row, the countdown moves to a

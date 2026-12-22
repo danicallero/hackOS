@@ -140,16 +140,19 @@ export function TvHeader({
   );
 }
 
+/** Whether the countdown has a row of its own. */
+export const useStackedHeader = () => useContext(TvStackedHeader);
+
 /** Takes its own row when the screen is too narrow for one. */
 export function TvHeaderCountdown({ children }: { children: React.ReactNode }) {
-  const stacked = useContext(TvStackedHeader);
+  const stacked = useStackedHeader();
   return (
     <div
       className={cn(
         TV_TONE.yellow,
         "flex shrink-0 flex-col border-(--brand-ink)",
         stacked
-          ? "order-last min-h-[6em] w-full border-t-[0.14em]"
+          ? "order-last min-h-[7.6em] w-full border-t-[0.14em]"
           : "min-h-[6em] max-w-[44em] min-w-[34em] border-l-[0.14em]",
       )}
     >

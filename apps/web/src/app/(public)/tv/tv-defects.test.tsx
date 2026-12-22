@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { GithubView, HourlyBoard } from "./github-view";
-import { CountdownHeader, LiveStage, WifiBlock } from "./live-screen";
+import { CountdownHeader, LiveStage, ScheduleBlock, WifiBlock } from "./live-screen";
 import { ProjectRanking } from "./tv-blocks";
 import { activeAnnouncement, TvDisplay } from "./tv-display";
 import { ViewTransition } from "./view-transition";
@@ -301,5 +301,32 @@ describe("embedded notices", () => {
     });
     await render(<TvDisplay />);
     expect(container.querySelector("header + [role=status]")?.textContent).toContain("Dinner");
+  });
+});
+
+describe("programme list", () => {
+  it("marks every activity running at once and fades the finished ones", async () => {
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const item = (id: number, from: number, to: number) => ({
+      id,
+      title: `Activity ${id}`,
+      startsAt: at(from),
+      endsAt: at(to),
+    });
+    const schedule = [item(1, -5, 5), item(2, -3, -2), item(3, -1, 1), item(4, 2, 3)] as never;
+    await render(<ScheduleBlock schedule={schedule} visible={4} timezone="UTC" grow />);
+    const rows = [...container.querySelectorAll("li")];
+    expect(rows.map((row) => row.className.includes("--brand-red"))).toEqual([
+      true,
+      false,
+      true,
+      false,
+    ]);
+    expect(rows.map((row) => row.className.includes("opacity-30"))).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
   });
 });

@@ -2,7 +2,6 @@
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { WifiHighIcon } from "@phosphor-icons/react/dist/csr/WifiHigh";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/common/spinner";
@@ -34,10 +33,10 @@ import { cn } from "@/lib/utils";
 import { announcementContent } from "./announcement-content";
 import { ConnectionsView } from "./connections-view";
 import { GithubView } from "./github-view";
-import { CountdownHeader, LiveScreen, ScheduleBlock } from "./live-screen";
+import { CountdownHeader, LiveScreen } from "./live-screen";
 import { RoomsView } from "./rooms-view";
+import { ScheduleView } from "./schedule-view";
 import { SponsorPlate } from "./sponsor-mark";
-import { TvBlock } from "./tv-blocks";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
@@ -80,38 +79,6 @@ export function activeAnnouncement(
   if (candidates.length <= 1) return candidates[0];
   const index = Math.floor(now / ANNOUNCEMENT_ROTATION_MS) % candidates.length;
   return candidates[index];
-}
-
-function ScheduleView({
-  schedule,
-  event,
-  announcement,
-}: {
-  schedule: PublicScheduleItem[];
-  event: PublicEvent;
-  announcement?: PublicAnnouncement;
-}) {
-  const { t } = useLocale();
-  return (
-    <TvScreen announcement={announcement}>
-      <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name}>
-        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
-      </TvHeader>
-      <TvBody className="p-0">
-        <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col border-0 p-[2em]">
-          <ScheduleBlock
-            schedule={schedule}
-            visible={6}
-            timezone={event.timezone}
-            grow
-            fill
-            large
-            showHeading={false}
-          />
-        </TvBlock>
-      </TvBody>
-    </TvScreen>
-  );
 }
 
 function SponsorsView({

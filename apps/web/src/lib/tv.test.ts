@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PublicEvent } from "@/lib/types";
 import {
+  agendaAt,
   bestSponsorColumns,
   DEFAULT_LIVE_CONFIG,
   liveConfigFrom,
@@ -217,5 +218,47 @@ describe("scheduleRows", () => {
   it("fills a tall screen when asked to", () => {
     const { rows, rowEm } = scheduleRows(100, 6, true);
     expect(rows * rowEm).toBeCloseTo(100);
+  });
+});
+
+describe("agendaAt", () => {
+  const at = (hour: number) => new Date(Date.UTC(2027, 1, 26, hour)).toISOString();
+  const item = (title: string, from: number, to: number) => ({
+    id: from,
+    title,
+    startsAt: at(from),
+    endsAt: at(to),
+  });
+  const ids = (list: { title: string }[]) => list.map(({ title }) => title);
+  const now = Date.parse(at(12));
+
+  it("puts what is running first, latest start leading, and drops what is over", () => {
+    const agenda = agendaAt(
+      [item("dinner", 20, 21), item("all-day", 1, 23), item("past", 8, 9), item("talk", 11, 13)],
+      now,
+    );
+    expect(agenda.running).toBe(true);
+    expect(ids(agenda.focus)).toEqual(["talk", "all-day"]);
+    expect(ids(agenda.later)).toEqual(["dinner"]);
+  });
+
+  it("falls back to everything that starts next at the same time", () => {
+    const agenda = agendaAt([item("c", 16, 17), item("a", 14, 15), item("b", 14, 16)], now);
+    expect(agenda.running).toBe(false);
+    expect(ids(agenda.focus)).toEqual(["a", "b"]);
+    expect(ids(agenda.later)).toEqual(["c"]);
+  });
+
+  it("never loses an activity when many run at once", () => {
+    const agenda = agendaAt(
+      ["a", "b", "c", "d"].map((title, index) => item(title, 8 + index, 20)),
+      now,
+    );
+    expect(ids(agenda.focus)).toEqual(["d", "c", "b"]);
+    expect(ids(agenda.later)).toEqual(["a"]);
+  });
+
+  it("is empty once the programme is over", () => {
+    expect(agendaAt([item("past", 8, 9)], now)).toEqual({ focus: [], running: false, later: [] });
   });
 });

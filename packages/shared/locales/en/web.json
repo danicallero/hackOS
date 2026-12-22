@@ -2625,6 +2625,7 @@
   "waitingCountSuffix": "{count} waiting",
   "judgingRoomsEmptyDesc": "No judging rooms are set up.",
   "scheduleEmptyDesc": "The schedule is not published yet.",
+  "scheduleFinished": "The schedule is over.",
   "sponsorsEmptyDesc": "No sponsors published yet.",
   "wifiDetailsFallback": "Wi-Fi details",
   "tvReconnecting": "The display is reconnecting to the event service.",

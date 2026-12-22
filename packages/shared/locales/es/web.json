@@ -2625,6 +2625,7 @@
   "waitingCountSuffix": "{count} esperando",
   "judgingRoomsEmptyDesc": "No hay salas de evaluación configuradas.",
   "scheduleEmptyDesc": "Aún no se ha publicado el programa.",
+  "scheduleFinished": "El programa ha terminado.",
   "sponsorsEmptyDesc": "Aún no se han publicado patrocinadores.",
   "wifiDetailsFallback": "Detalles de Wi-Fi",
   "tvReconnecting": "La pantalla se está reconectando al servicio del evento.",
