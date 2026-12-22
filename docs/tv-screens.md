@@ -405,7 +405,7 @@ implemented in `apps/api/src/modules/queue/tv-connections.ts` and tested in
 
 All TV sizing is in `em` (1em = 16px at 1080p). Surfaces are flat brand
 blocks (ink, red, blue, cream, yellow) separated by one hairline or an ink gap;
-yellow marks "now" (countdown, current agenda item, who is at the door), red is
+yellow marks the countdown (the door block on `rooms` stays cream on purpose), red is
 the single live accent. The clock is always 24 h. Arvo has no tabular figures,
 so changing numbers use `FixedDigits` (fixed-width cells). Motion tokens
 `--tv-motion-update/move/scene/attention` and `--tv-ease-in-out` in
