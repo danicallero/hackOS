@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, keyboardDragReady, test } from "./fixtures";
 import { stubSponsorManager } from "./sponsor-manager-fixture";
 
 const enterprise = (id: number, name: string, overrides = {}) => ({
@@ -40,7 +40,7 @@ test("dragging an enterprise by keyboard saves the tier's order (H45)", async ({
   await page.getByRole("radio", { name: "By priority" }).check({ force: true });
   const handle = page.getByRole("button", { name: "Drag to reorder Globex" });
   await handle.press("Space");
-  await expect(page.getByText(/Draggable item 2 was moved over/)).toBeAttached();
+  await keyboardDragReady(page);
   await handle.press("ArrowUp");
   await expect(page.getByText(/moved over droppable area 1\b/)).toBeAttached();
   await handle.press("Space");

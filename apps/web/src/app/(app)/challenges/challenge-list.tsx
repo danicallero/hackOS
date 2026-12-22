@@ -189,7 +189,7 @@ export function StaffChallengeList({
                 }
               : undefined
           }
-          empty={{ title: t("noChallengesYetTitle"), art: "trophy" }}
+          empty={{ title: t("noChallengesYetTitle"), art: "challenges" }}
           filteredEmpty={{
             active: filtered,
             onClear: () => {

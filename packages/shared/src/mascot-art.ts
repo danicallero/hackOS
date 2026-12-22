@@ -172,6 +172,7 @@ export const EMILIA_ART = {
   gift: [GIFT],
   goodbye: [GOODBYE],
   queue: [QUEUE],
+  challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
 };
 
 /** The `lost` drawing where the mascot holds a map. */

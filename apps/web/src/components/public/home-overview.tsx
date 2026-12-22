@@ -42,7 +42,7 @@ export function HomeOverview({
             <EventPhaseDisplay
               phase={phase}
               labelClassName="type-section-title"
-              className="mt-4 block font-mono text-4xl font-semibold tabular-nums sm:text-6xl"
+              className="mt-4 block font-mono text-4xl font-semibold tabular-nums [word-spacing:-0.3em] sm:text-6xl"
             />
           </div>
         </section>
@@ -73,12 +73,12 @@ export function HomeOverview({
               ))}
             </div>
           ) : (
-            <EmptyState art="trophy" inline title={t("challengesPending")} />
+            <EmptyState art="challenges" inline title={t("challengesPending")} />
           )}
         </PageSection>
         <PageSection prominent title={t("sponsors")}>
           {sponsors.length ? (
-            <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-3" />
+            <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-2" />
           ) : (
             <EmptyState art="shop" inline title={t("sponsorsPending")} />
           )}

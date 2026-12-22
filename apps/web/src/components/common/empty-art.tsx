@@ -29,6 +29,7 @@ export type EmptyArtKind =
   | "bell"
   | "document"
   | "trophy"
+  | "challenges"
   | "shield"
   | "link"
   | "ticket"
@@ -75,6 +76,15 @@ function useVariant(kind: EmptyArtKind, count: number, fixed?: number) {
   }, [kind, count, fixed]);
   return variant;
 }
+
+const TROPHY = (
+  <>
+    <path d="M42 18h36v24c0 12-8 20-18 20s-18-8-18-20z" fill="var(--secondary)" />
+    <path d="M42 26H28c0 14 6 20 16 22M78 26h14c0 14-6 20-16 22" />
+    <path d="M60 62v12M46 80h28M50 74h20" />
+    <path d="M92 12l4-5M98 20l7-2M28 12l-4-5" />
+  </>
+);
 
 const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   inbox: (
@@ -189,14 +199,8 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   ),
   bell: drawing(EMPTY_ICONS.bell),
   document: drawing(EMPTY_ICONS.document),
-  trophy: (
-    <>
-      <path d="M42 18h36v24c0 12-8 20-18 20s-18-8-18-20z" fill="var(--secondary)" />
-      <path d="M42 26H28c0 14 6 20 16 22M78 26h14c0 14-6 20-16 22" />
-      <path d="M60 62v12M46 80h28M50 74h20" />
-      <path d="M92 12l4-5M98 20l7-2M28 12l-4-5" />
-    </>
-  ),
+  trophy: TROPHY,
+  challenges: TROPHY,
   shield: drawing(EMPTY_ICONS.shield),
   link: drawing(EMPTY_ICONS.link),
   ticket: drawing(EMPTY_ICONS.ticket),
