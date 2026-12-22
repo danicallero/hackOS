@@ -7,7 +7,6 @@ import { ArrowsOutSimpleIcon } from "@phosphor-icons/react/dist/csr/ArrowsOutSim
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DragHandle } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
@@ -180,10 +179,12 @@ export function ApplicationFileViewer({
         )}
       >
         {file.preview === "empty" ? (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
-            <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <EmptyState art="document" inline title={t("noFileUploadedPeriod")} />
-          </div>
+          <EmptyState
+            art="document"
+            inline
+            className="min-h-64"
+            title={t("noFileUploadedPeriod")}
+          />
         ) : !laidOut ? (
           <div className="min-h-64" />
         ) : file.preview === "pdf" && file.href ? (
@@ -209,10 +210,12 @@ export function ApplicationFileViewer({
             />
           </div>
         ) : (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-3 p-6 text-center">
-            <FileTextIcon className="text-muted-foreground size-8" aria-hidden="true" />
-            <p className="text-muted-foreground text-sm">{t("filePreviewUnavailable")}</p>
-          </div>
+          <EmptyState
+            art="document"
+            inline
+            className="min-h-64"
+            title={t("filePreviewUnavailable")}
+          />
         )}
       </div>
     </section>

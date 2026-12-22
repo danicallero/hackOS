@@ -3,34 +3,9 @@ import { GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { describe, expect, it, vi } from "vitest";
-import yauzl from "yauzl";
 import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
-import { readZipMethods } from "../zip-methods.js";
+import { readZipEntries, readZipMethods } from "../zip-methods.js";
 import { createApplication, createResponse } from "./fixtures.js";
-
-/** A real parser: entries may use data descriptors. */
-function readZipEntries(buf: Buffer): Promise<Record<string, Buffer>> {
-  return new Promise((resolve, reject) => {
-    const entries: Record<string, Buffer> = {};
-    yauzl.fromBuffer(buf, { lazyEntries: true }, (err, zip) => {
-      if (err || !zip) return reject(err);
-      zip.readEntry();
-      zip.on("entry", (entry) => {
-        zip.openReadStream(entry, (streamErr, stream) => {
-          if (streamErr || !stream) return reject(streamErr);
-          const chunks: Buffer[] = [];
-          stream.on("data", (c) => chunks.push(c));
-          stream.on("end", () => {
-            entries[entry.fileName] = Buffer.concat(chunks);
-            zip.readEntry();
-          });
-        });
-      });
-      zip.on("end", () => resolve(entries));
-      zip.on("error", reject);
-    });
-  });
-}
 
 /** H56 */
 

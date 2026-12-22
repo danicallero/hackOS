@@ -10,12 +10,17 @@ function remaining(target: string | null, now: number) {
   return Math.max(0, new Date(target).getTime() - now);
 }
 
-function formatted(ms: number | null) {
+/** `withDays` keeps a countdown of weeks readable; venue screens stay in hours. */
+function formatted(ms: number | null, withDays = false) {
   if (ms === null) return "--:--:--";
   const seconds = Math.floor(ms / 1000);
-  const hours = Math.floor(seconds / 3600);
+  const totalHours = Math.floor(seconds / 3600);
+  const days = withDays && totalHours >= 100 ? Math.floor(totalHours / 24) : 0;
   const minutes = Math.floor((seconds % 3600) / 60);
-  return [hours, minutes, seconds % 60].map((part) => String(part).padStart(2, "0")).join(":");
+  const clock = [totalHours - days * 24, minutes, seconds % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  return days ? `${days} d ${clock}` : clock;
 }
 
 export function EventTimer({
@@ -29,7 +34,7 @@ export function EventTimer({
   fixedCells?: boolean;
 }) {
   const now = useNow(1000);
-  const text = formatted(remaining(endsAt, now));
+  const text = formatted(remaining(endsAt, now), !fixedCells);
   return <time className={className}>{fixedCells ? <FixedDigits text={text} /> : text}</time>;
 }
 

@@ -10,9 +10,8 @@ import {
   type DataTableProps,
   ROW_META,
 } from "@/components/common/data-table";
-import { Button } from "@/components/ui/button";
+import { RangePager } from "@/components/common/range-pager";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { auditChangedFields } from "@/lib/audit-diff";
 import {
   entityRef,
@@ -166,7 +165,7 @@ function useAuditColumns(): Column<AuditRow>[] {
   ];
 }
 
-function isTransient(error: unknown): boolean {
+function _isTransient(error: unknown): boolean {
   return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
 }
 
@@ -197,8 +196,6 @@ export function AuditTable({
 }) {
   const { t } = useLocale();
   const columns = useAuditColumns();
-  const rangeStart = total === 0 ? 0 : offset + 1;
-  const rangeEnd = Math.min(offset + limit, total);
   return (
     <>
       <DataTable
@@ -211,8 +208,9 @@ export function AuditTable({
         error={
           error
             ? {
-                message: apiErrorText(error, t, t("couldNotLoadAuditLog")),
-                onRetry: isTransient(error) ? onRetry : undefined,
+                title: t("couldNotLoadAuditLog"),
+                cause: error,
+                onRetry: onRetry,
               }
             : undefined
         }
@@ -222,29 +220,7 @@ export function AuditTable({
         empty={empty}
         filteredEmpty={filteredEmpty}
       />
-      {total > limit && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={offset === 0}
-              onClick={() => onOffsetChange(Math.max(0, offset - limit))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={rangeEnd >= total}
-              onClick={() => onOffsetChange(offset + limit)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager offset={offset} pageSize={limit} total={total} onOffsetChange={onOffsetChange} />
     </>
   );
 }

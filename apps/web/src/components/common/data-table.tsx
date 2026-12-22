@@ -3,9 +3,12 @@
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowsDownUpIcon } from "@phosphor-icons/react/dist/csr/ArrowsDownUp";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
+import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
+import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ContextualError } from "@/components/common/contextual-error";
 import {
   editableTableCellProps,
@@ -14,9 +17,11 @@ import {
 import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
-import { SkeletonCell, SkeletonInline, SkeletonRows } from "@/components/common/skeletons";
+import { SkeletonCell, SkeletonRows } from "@/components/common/skeletons";
+import { useToolbarSortHost } from "@/components/common/toolbar-sort-slot";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
@@ -43,6 +48,7 @@ import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 const DEFAULT_SORT = "__default";
+const SHORT_LIST = 10;
 
 export interface SortKey {
   id: string;
@@ -50,7 +56,7 @@ export interface SortKey {
 }
 
 /** H55: narrow lists have no column headers to click. */
-export function SortMenu<T>({
+function SortMenu<T>({
   columns,
   sort,
   onSortChange,
@@ -77,7 +83,8 @@ export function SortMenu<T>({
         >
           <ArrowsDownUpIcon aria-hidden="true" className="text-foreground" />
         </SelectTrigger>
-        <SelectContent align="end">
+        {/* Radix aligns the list with the shown value, and an icon has none. */}
+        <SelectContent position="popper" align="end">
           <SelectItem value={DEFAULT_SORT}>{t("defaultOrder")}</SelectItem>
           {sortable.map((col) => (
             <SelectItem key={col.id} value={col.id}>
@@ -246,14 +253,15 @@ export interface DataTableProps<T> {
     title: string;
     description?: string;
     action?: React.ReactNode;
-    art?: EmptyArtKind;
+    art: EmptyArtKind;
   };
   filteredEmpty?: {
     active: boolean;
     onClear: () => void;
     title?: string;
   };
-  error?: { message: string; onRetry?: () => void };
+  /** `title` names what could not load; `cause` is the caught error or its localized reason. */
+  error?: { title: string; cause?: unknown; onRetry?: () => void };
   /** Keeps the current rows available. */
   mutationError?: { message: string; onRetry?: () => void };
   className?: string;
@@ -263,8 +271,6 @@ export interface DataTableProps<T> {
   selectedIds?: Set<string>;
   onSelectionChange?: (ids: Set<string>) => void;
   selectionMenu?: React.ReactNode;
-  /** Set when the page shows `SortMenu` in its toolbar. */
-  externalMobileSort?: boolean;
   /**
    * Persists search, sort, page and scroll across a trip to a detail page and back. Unique per
    * table instance on the page.
@@ -520,7 +526,6 @@ export function DataTable<T>({
   selectedIds,
   onSelectionChange,
   selectionMenu,
-  externalMobileSort = false,
   stateKey,
   sort: controlledSort,
   onSortChange,
@@ -588,9 +593,23 @@ export function DataTable<T>({
   const rows = pageSize ? sorted.slice(current * pageSize, current * pageSize + pageSize) : sorted;
 
   const sortableColumns = columns.filter((col) => col.sortValue || col.sortable);
-  const mobileSort = sort[0] ?? null;
+  const sortHost = useToolbarSortHost(frameRef, showMobile && sortableColumns.length > 0);
   const columnName = (col: Column<T>) =>
     col.sortLabel ?? (typeof col.header === "string" ? col.header : col.id);
+  // docs/ui-standard.md T1s: a short list is read whole, so without a toolbar it has no order control.
+  const mobileControls = sortableColumns.length > 0 && (sortHost || sorted.length > SHORT_LIST) && (
+    <>
+      <SortMenu
+        columns={columns}
+        sort={sort}
+        onSortChange={(next) => {
+          setSort(next);
+          setPage(0);
+        }}
+      />
+      {selectable && selectionMenu}
+    </>
+  );
 
   const toggleSort = (id: string, additive: boolean) => {
     setSort(nextSort(sort, id, additive));
@@ -644,7 +663,7 @@ export function DataTable<T>({
       />
     ) : (
       <EmptyState
-        art={empty.art ?? "list"}
+        art={empty.art}
         title={empty.title}
         description={empty.description}
         action={empty.action}
@@ -665,7 +684,9 @@ export function DataTable<T>({
         )}
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
-            {isEmpty && !appendRow ? (
+            {error ? (
+              <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
+            ) : isEmpty && !appendRow ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <Table
@@ -791,135 +812,127 @@ export function DataTable<T>({
                   </TooltipProvider>
                 </TableHeader>
                 <TableBody>
-                  {error ? (
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell colSpan={colCount} className="p-4">
-                        <ContextualError message={error.message} onRetry={error.onRetry} />
-                      </TableCell>
-                    </TableRow>
-                  ) : loading ? (
-                    Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
-                      (rowKey) => (
-                        <TableRow key={rowKey} className="hover:bg-transparent">
-                          {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
-                            (cellKey) => (
-                              <TableCell key={cellKey} className={ROW_CELL}>
-                                <SkeletonCell meta={skeletonMeta} />
-                              </TableCell>
-                            ),
-                          )}
-                        </TableRow>
-                      ),
-                    )
-                  ) : (
-                    rows.map((row) => {
-                      const rowId = getRowId(row);
-                      const checked = selectable && selectedIds?.has(rowId);
-                      const rowHref = getRowHref?.(row) ?? null;
-                      const interactive =
-                        opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
-                      const rowProps = {
-                        className: cn("group/row", interactive && "cursor-pointer"),
-                        onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
-                        onClick: interactive
-                          ? (event: React.MouseEvent) => {
-                              if (!opensRow(event)) return;
-                              if (rowHref && (event.metaKey || event.ctrlKey)) {
-                                window.open(rowHref, "_blank", "noopener");
-                              } else if (rowHref) router.push(rowHref);
-                              else onRowClick?.(row);
-                            }
-                          : undefined,
-                      };
-                      // docs/ui-standard.md §3: a real link, so keyboard and assistive tech reach
-                      // the record.
-                      const opener = (content: React.ReactNode) =>
-                        !interactive ? (
-                          content
-                        ) : rowHref ? (
-                          <Link href={rowHref} className={ROW_LINK}>
-                            {content}
-                          </Link>
-                        ) : (
-                          <PlainButton
-                            type="button"
-                            className={ROW_LINK}
-                            onClick={() => onRowClick?.(row)}
-                          >
-                            {content}
-                          </PlainButton>
-                        );
-                      const gridCell = (column: string) =>
-                        grid ? editableTableCellProps(grid, rowId, column) : undefined;
-                      const cells = (
-                        <>
-                          {selectable && (
-                            <TableCell
-                              className={cn("w-10", ROW_CELL)}
-                              onClick={(e) => e.stopPropagation()}
-                              {...gridCell("select")}
+                  {loading
+                    ? Array.from({ length: SKELETON_ROWS }, (_, i) => `skeleton-row-${i}`).map(
+                        (rowKey) => (
+                          <TableRow key={rowKey} className="hover:bg-transparent">
+                            {Array.from({ length: colCount }, (_, j) => `${rowKey}-cell-${j}`).map(
+                              (cellKey) => (
+                                <TableCell key={cellKey} className={ROW_CELL}>
+                                  <SkeletonCell meta={skeletonMeta} />
+                                </TableCell>
+                              ),
+                            )}
+                          </TableRow>
+                        ),
+                      )
+                    : rows.map((row) => {
+                        const rowId = getRowId(row);
+                        const checked = selectable && selectedIds?.has(rowId);
+                        const rowHref = getRowHref?.(row) ?? null;
+                        const interactive =
+                          opensRecords && (rowHref !== null || !getRowHref || Boolean(onRowClick));
+                        const rowProps = {
+                          className: cn("group/row", interactive && "cursor-pointer"),
+                          onPointerEnter: rowHref ? () => router.prefetch(rowHref) : undefined,
+                          onClick: interactive
+                            ? (event: React.MouseEvent) => {
+                                if (!opensRow(event)) return;
+                                if (rowHref && (event.metaKey || event.ctrlKey)) {
+                                  window.open(rowHref, "_blank", "noopener");
+                                } else if (rowHref) router.push(rowHref);
+                                else onRowClick?.(row);
+                              }
+                            : undefined,
+                        };
+                        // docs/ui-standard.md §3: a real link, so keyboard and assistive tech reach
+                        // the record.
+                        const opener = (content: React.ReactNode) =>
+                          !interactive ? (
+                            content
+                          ) : rowHref ? (
+                            <Link href={rowHref} className={ROW_LINK}>
+                              {content}
+                            </Link>
+                          ) : (
+                            <PlainButton
+                              type="button"
+                              className={ROW_LINK}
+                              onClick={() => onRowClick?.(row)}
                             >
-                              <Checkbox
-                                {...(grid ? editableTableControlProps(grid) : undefined)}
-                                checked={checked}
-                                onCheckedChange={() => toggleOne(rowId)}
-                                aria-label={t("selectRow")}
-                              />
-                            </TableCell>
-                          )}
-                          {columns.map((col, index) => {
-                            const cellClass = cn(
-                              ROW_CELL,
-                              alignClass[col.align ?? "left"],
-                              followsNumbers(columns, index) && "pl-6",
-                              col.className,
-                            );
-                            return col.editable ? (
+                              {content}
+                            </PlainButton>
+                          );
+                        const gridCell = (column: string) =>
+                          grid ? editableTableCellProps(grid, rowId, column) : undefined;
+                        const cells = (
+                          <>
+                            {selectable && (
                               <TableCell
-                                key={col.id}
-                                className={cn("relative", cellClass)}
-                                {...gridCell(col.id)}
+                                className={cn("w-10", ROW_CELL)}
+                                onClick={(e) => e.stopPropagation()}
+                                {...gridCell("select")}
                               >
-                                {col.cell(row)}
+                                <Checkbox
+                                  {...(grid ? editableTableControlProps(grid) : undefined)}
+                                  checked={checked}
+                                  onCheckedChange={() => toggleOne(rowId)}
+                                  aria-label={t("selectRow")}
+                                />
                               </TableCell>
-                            ) : (
-                              <DataTableCell key={col.id} className={cellClass}>
-                                {index === 0 ? opener(col.cell(row)) : col.cell(row)}
-                              </DataTableCell>
-                            );
-                          })}
-                          {rowActions && (
-                            <TableCell
-                              className={cn("text-right", ROW_CELL)}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <RowActions
-                                actions={rowActions(row)}
-                                menuLabel={rowName && t("rowActionsAria", { name: rowName(row) })}
-                                revealOnRowHover
-                              />
-                            </TableCell>
-                          )}
-                          {rowControl && (
-                            <TableCell
-                              className={cn("text-right", ROW_CELL, grid && "pr-3")}
-                              onClick={(e) => e.stopPropagation()}
-                              {...gridCell("actions")}
-                            >
-                              {rowControl.cell(row)}
-                            </TableCell>
-                          )}
-                        </>
-                      );
-                      return renderRow ? (
-                        renderRow(row, rowProps, cells)
-                      ) : (
-                        <TableRow key={rowId} {...rowProps}>
-                          {cells}
-                        </TableRow>
-                      );
-                    })
-                  )}
+                            )}
+                            {columns.map((col, index) => {
+                              const cellClass = cn(
+                                ROW_CELL,
+                                alignClass[col.align ?? "left"],
+                                followsNumbers(columns, index) && "pl-6",
+                                col.className,
+                              );
+                              return col.editable ? (
+                                <TableCell
+                                  key={col.id}
+                                  className={cn("relative", cellClass)}
+                                  {...gridCell(col.id)}
+                                >
+                                  {col.cell(row)}
+                                </TableCell>
+                              ) : (
+                                <DataTableCell key={col.id} className={cellClass}>
+                                  {index === 0 ? opener(col.cell(row)) : col.cell(row)}
+                                </DataTableCell>
+                              );
+                            })}
+                            {rowActions && (
+                              <TableCell
+                                className={cn("text-right", ROW_CELL)}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <RowActions
+                                  actions={rowActions(row)}
+                                  menuLabel={rowName && t("rowActionsAria", { name: rowName(row) })}
+                                  revealOnRowHover
+                                />
+                              </TableCell>
+                            )}
+                            {rowControl && (
+                              <TableCell
+                                className={cn("text-right", ROW_CELL, grid && "pr-3")}
+                                onClick={(e) => e.stopPropagation()}
+                                {...gridCell("actions")}
+                              >
+                                {rowControl.cell(row)}
+                              </TableCell>
+                            )}
+                          </>
+                        );
+                        return renderRow ? (
+                          renderRow(row, rowProps, cells)
+                        ) : (
+                          <TableRow key={rowId} {...rowProps}>
+                            {cells}
+                          </TableRow>
+                        );
+                      })}
                   {appendRow}
                 </TableBody>
                 {!error && !loading && columns.some((col) => col.footer !== undefined) && (
@@ -950,67 +963,21 @@ export function DataTable<T>({
         {renderMobileRow && showMobile && (
           <div className="@3xl:hidden">
             {error ? (
-              <div className="p-4">
-                <ContextualError message={error.message} onRetry={error.onRetry} />
-              </div>
+              <LoadFailure title={error.title} error={error.cause} onRetry={error.onRetry} />
             ) : loading ? (
-              <>
-                {sortableColumns.length > 0 && (
-                  <div className="border-b pb-2">
-                    <SkeletonInline className="h-control w-40 max-w-full align-top" />
-                  </div>
-                )}
-                <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
-              </>
+              <SkeletonRows rows={SKELETON_ROWS} meta className="px-2" />
             ) : rows.length === 0 ? (
               <div className="min-w-0">{renderEmptyState()}</div>
             ) : (
               <>
-                {sortableColumns.length > 0 && !externalMobileSort && (
-                  <div className="flex flex-wrap items-center gap-2 border-b pb-2">
-                    <Select
-                      value={mobileSort?.id ?? DEFAULT_SORT}
-                      onValueChange={(id) => {
-                        setSort(id === DEFAULT_SORT ? [] : [{ id, dir: mobileSort?.dir ?? "asc" }]);
-                        setPage(0);
-                      }}
-                    >
-                      <SelectTrigger aria-label={t("sortOrder")} className="min-w-0 max-w-full">
-                        <ArrowsDownUpIcon aria-hidden="true" className="text-muted-foreground" />
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={DEFAULT_SORT}>{t("defaultOrder")}</SelectItem>
-                        {sortableColumns.map((col) => (
-                          <SelectItem key={col.id} value={col.id}>
-                            {columnName(col)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {mobileSort && (
-                      <IconButton
-                        type="button"
-                        variant="outline"
-                        label={t(mobileSort.dir === "asc" ? "sortAscending" : "sortDescending")}
-                        onClick={() => {
-                          setSort([
-                            { id: mobileSort.id, dir: mobileSort.dir === "asc" ? "desc" : "asc" },
-                            ...sort.slice(1),
-                          ]);
-                          setPage(0);
-                        }}
-                      >
-                        {mobileSort.dir === "asc" ? (
-                          <ArrowUpIcon aria-hidden="true" />
-                        ) : (
-                          <ArrowDownIcon aria-hidden="true" />
-                        )}
-                      </IconButton>
-                    )}
-                    {selectable && selectionMenu}
-                  </div>
-                )}
+                {mobileControls &&
+                  (sortHost ? (
+                    createPortal(mobileControls, sortHost)
+                  ) : (
+                    <div className="flex items-center justify-end gap-2 border-b pb-2">
+                      {mobileControls}
+                    </div>
+                  ))}
                 <ul className="divide-border divide-y">
                   {rows.map((row) => (
                     <li key={getRowId(row)}>{renderMobileRow(row)}</li>
@@ -1031,12 +998,15 @@ export function DataTable<T>({
         {pageSize &&
           (loading || sorted.length > Math.min(pageSize, ...(pageSizeOptions ?? []))) && (
             <nav
-              className="flex flex-wrap items-center justify-between gap-3 border-t p-3"
+              className="flex items-center justify-between gap-3 border-t p-3 max-sm:px-0"
               aria-label={t("tablePagination")}
             >
               {pageSizeOptions && (
                 <div className="flex items-center gap-2">
-                  <label htmlFor={pageSizeId} className="text-muted-foreground text-xs">
+                  <label
+                    htmlFor={pageSizeId}
+                    className="text-muted-foreground text-xs max-sm:sr-only"
+                  >
                     {t("rowsPerPage")}
                   </label>
                   <Select
@@ -1073,17 +1043,21 @@ export function DataTable<T>({
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  className="max-sm:w-control max-sm:px-0"
                   disabled={loading || current === 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                 >
-                  {t("previous")}
+                  <CaretLeftIcon aria-hidden="true" className="sm:hidden" />
+                  <span className="max-sm:sr-only">{t("previous")}</span>
                 </Button>
                 <Button
                   variant="outline"
+                  className="max-sm:w-control max-sm:px-0"
                   disabled={loading || current >= pageCount - 1}
                   onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
                 >
-                  {t("next")}
+                  <CaretRightIcon aria-hidden="true" className="sm:hidden" />
+                  <span className="max-sm:sr-only">{t("next")}</span>
                 </Button>
               </div>
             </nav>

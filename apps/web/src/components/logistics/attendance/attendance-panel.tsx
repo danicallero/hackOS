@@ -248,7 +248,7 @@ export function AttendancePanel({ view }: { view: AttendanceView }) {
               everyone={!filtered}
             />
           ) : shownCount === 0 ? (
-            <EmptyState art="list" title={t("dietaryNone")} />
+            <EmptyState art="people" title={t("dietaryNone")} />
           ) : (
             <DietsTable key={pageKey} people={shownRestricted} />
           )}
@@ -275,7 +275,8 @@ function AskedSheet({
         a.item.startsAt.localeCompare(b.item.startsAt),
       )
     : asked;
-  if (activities.length === 0) return <EmptyState art="list" title={t("rsvpNoAskedActivities")} />;
+  if (activities.length === 0)
+    return <EmptyState art="calendar" title={t("rsvpNoAskedActivities")} />;
   const columns: Column<AskedPerson>[] = [
     {
       id: "person",
@@ -314,7 +315,7 @@ function AskedSheet({
       grid="rsvp"
       columns={columns}
       data={ownFirst(people, me?.id)}
-      empty={{ title: t("noPeopleYet") }}
+      empty={{ title: t("noPeopleYet"), art: "people" }}
       getRowId={(person) => String(person.userId)}
       pageSize={PEOPLE_PER_PAGE}
     />

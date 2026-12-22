@@ -7,7 +7,6 @@ import { MobileLinkRow } from "@/components/common/mobile-row";
 import { RangePager } from "@/components/common/range-pager";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UserAvatar } from "@/components/common/user-avatar";
-import { errorMessage } from "@/components/logistics/ui";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -102,9 +101,7 @@ export function PeopleTab() {
         skeletonMeta
         loading={loading && page === null}
         error={
-          error
-            ? { message: errorMessage(error, t, t("couldNotLoadPeople")), onRetry: reload }
-            : undefined
+          error ? { title: t("couldNotLoadPeople"), cause: error, onRetry: reload } : undefined
         }
         empty={{ title: t("noPeopleYet"), art: "people" }}
       />

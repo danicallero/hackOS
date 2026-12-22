@@ -27,7 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview } from "./doc-kit";
+import { type ComponentDoc, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 const ROLES = ["Participant", "Mentor", "Judge", "Sponsor"];
@@ -253,26 +253,16 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "grid", type: "string", description: "dsPropInlineGrid", required: true },
-    { name: "value", type: "string", description: "dsPropInlineTextValue", required: true },
-    { name: "fieldLabel", type: "string", description: "dsPropInlineFieldLabel", required: true },
-    {
-      name: "onSave",
-      type: "(next: string) => Promise<boolean | undefined>",
-      description: "dsPropInlineSave",
-      required: true,
-    },
-    {
-      name: "errorMessage, errorTitle",
-      type: "string",
-      description: "dsPropInlineError",
-      required: true,
-    },
+    requiredProp("grid", "string", "dsPropInlineGrid"),
+    requiredProp("value", "string", "dsPropInlineTextValue"),
+    requiredProp("fieldLabel", "string", "dsPropInlineFieldLabel"),
+    requiredProp("onSave", "(next: string) => Promise<boolean | undefined>", "dsPropInlineSave"),
+    requiredProp("errorMessage, errorTitle", "string", "dsPropInlineError"),
     { name: "placeholder", type: "string", description: "dsPropInlineTextPlaceholder" },
     { name: "multiline", type: "boolean", default: "false", description: "dsPropInlineMultiline" },
     { name: "maxLength", type: "number", description: "dsPropInlineMaxLength" },
   ],
-  guidelines: [{ do: { text: "dsDocInlineTextDo1" }, dont: { text: "dsDocInlineTextDont1" } }],
+  guidelines: [textGuideline("dsDocInlineTextDo1", "dsDocInlineTextDont1")],
   related: ["inline-select-cell", "editable-row-actions", "input"],
 };
 
@@ -295,33 +285,17 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "grid", type: "string", description: "dsPropInlineGrid", required: true },
-    {
-      name: "value",
-      type: "string | null",
-      description: "dsPropInlineSelectValue",
-      required: true,
-    },
-    { name: "options", type: "string[]", description: "dsPropInlineSelectOptions", required: true },
-    {
-      name: "labelForOption",
-      type: "(value: string) => string",
-      description: "dsPropInlineSelectLabel",
-      required: true,
-    },
-    { name: "fieldLabel", type: "string", description: "dsPropInlineFieldLabel", required: true },
-    {
-      name: "onSave",
-      type: "(next: string | null) => Promise<boolean | undefined>",
-      description: "dsPropInlineSave",
-      required: true,
-    },
-    {
-      name: "errorMessage, errorTitle",
-      type: "string",
-      description: "dsPropInlineError",
-      required: true,
-    },
+    requiredProp("grid", "string", "dsPropInlineGrid"),
+    requiredProp("value", "string | null", "dsPropInlineSelectValue"),
+    requiredProp("options", "string[]", "dsPropInlineSelectOptions"),
+    requiredProp("labelForOption", "(value: string) => string", "dsPropInlineSelectLabel"),
+    requiredProp("fieldLabel", "string", "dsPropInlineFieldLabel"),
+    requiredProp(
+      "onSave",
+      "(next: string | null) => Promise<boolean | undefined>",
+      "dsPropInlineSave",
+    ),
+    requiredProp("errorMessage, errorTitle", "string", "dsPropInlineError"),
     { name: "emptyLabel", type: "string", description: "dsPropInlineSelectEmpty" },
     {
       name: "renderValue",
@@ -330,7 +304,7 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
     },
     { name: "wrap", type: "boolean", default: "false", description: "dsPropInlineSelectWrap" },
   ],
-  guidelines: [{ do: { text: "dsDocInlineSelectDo1" }, dont: { text: "dsDocInlineSelectDont1" } }],
+  guidelines: [textGuideline("dsDocInlineSelectDo1", "dsDocInlineSelectDont1")],
   related: ["inline-text-cell", "select", "editable-row-actions"],
 };
 
@@ -353,14 +327,9 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "grid", type: "string", description: "dsPropInlineGrid", required: true },
-    { name: "name", type: "string", description: "dsPropEditableActionsName", required: true },
-    {
-      name: "actions",
-      type: "RowAction[]",
-      description: "dsPropEditableActionsActions",
-      required: true,
-    },
+    requiredProp("grid", "string", "dsPropInlineGrid"),
+    requiredProp("name", "string", "dsPropEditableActionsName"),
+    requiredProp("actions", "RowAction[]", "dsPropEditableActionsActions"),
     {
       name: "onEdit",
       type: "(trigger: HTMLButtonElement) => void",
@@ -369,9 +338,7 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
     { name: "href", type: "string", description: "dsPropEditableActionsHref" },
     { name: "icons", type: "boolean", default: "false", description: "dsPropEditableActionsIcons" },
   ],
-  guidelines: [
-    { do: { text: "dsDocEditableActionsDo1" }, dont: { text: "dsDocEditableActionsDont1" } },
-  ],
+  guidelines: [textGuideline("dsDocEditableActionsDo1", "dsDocEditableActionsDont1")],
   related: ["row-actions", "inline-text-cell", "icon-button"],
 };
 
@@ -385,13 +352,8 @@ export const SORTABLE_ITEM_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "id", type: "string", description: "dsPropSortableId", required: true },
-    {
-      name: "children",
-      type: "({ attributes, listeners }) => ReactNode",
-      description: "dsPropSortableChildren",
-      required: true,
-    },
+    requiredProp("id", "string", "dsPropSortableId"),
+    requiredProp("children", "({ attributes, listeners }) => ReactNode", "dsPropSortableChildren"),
     { name: "data", type: "Record<string, unknown>", description: "dsPropSortableData" },
     {
       name: "hideWhileDragging",
@@ -399,21 +361,16 @@ export const SORTABLE_ITEM_DOC: ComponentDoc = {
       default: "false",
       description: "dsPropSortableHide",
     },
-    {
-      name: "DragHandle label",
-      type: "string",
-      description: "dsPropSortableLabel",
-      required: true,
-    },
+    requiredProp("DragHandle label", "string", "dsPropSortableLabel"),
     {
       name: "DragHandle attributes, listeners",
       type: "useSortable()",
       description: "dsPropSortableHandle",
-      required: true,
     },
+    { name: "disabled", type: "boolean", description: "dsPropSortableDisabled" },
     { name: "DragHandle disabled", type: "boolean", description: "dsPropSortableDisabled" },
   ],
-  guidelines: [{ do: { text: "dsDocSortableDo1" }, dont: { text: "dsDocSortableDont1" } }],
+  guidelines: [textGuideline("dsDocSortableDo1", "dsDocSortableDont1")],
   related: ["icon-button", "row-actions"],
 };
 
@@ -469,7 +426,7 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string", description: "dsPropPropertyListTitle", required: true },
+    requiredProp("title", "string", "dsPropPropertyListTitle"),
     { name: "fold", type: "boolean", default: "true", description: "dsPropPropertyListFold" },
     {
       name: "stacked",
@@ -477,37 +434,26 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
       default: "false",
       description: "dsPropPropertyListStacked",
     },
-    {
-      name: "TextProperty label / value / onSave",
-      type: "string, string | null, function",
-      description: "dsPropPropertyListText",
-      required: true,
-    },
+    requiredProp(
+      "TextProperty label / value / onSave",
+      "string, string | null, function",
+      "dsPropPropertyListText",
+    ),
     {
       name: "TextProperty multiline / maxLength",
       type: "boolean / number",
       description: "dsPropPropertyListMultiline",
     },
-    {
-      name: "SelectProperty options",
-      type: "{ value, label }[]",
-      description: "dsPropPropertyListOptions",
-      required: true,
-    },
+    requiredProp("SelectProperty options", "{ value, label }[]", "dsPropPropertyListOptions"),
     {
       name: "SelectProperty clearable",
       type: "boolean",
       default: "false",
       description: "dsPropPropertyListClearable",
     },
-    {
-      name: "MultiSelectProperty value",
-      type: "string[]",
-      description: "dsPropPropertyListMulti",
-      required: true,
-    },
+    requiredProp("MultiSelectProperty value", "string[]", "dsPropPropertyListMulti"),
     { name: "TextProperty disabled", type: "boolean", description: "dsPropPropertyListDisabled" },
   ],
-  guidelines: [{ do: { text: "dsDocPropertyListDo1" }, dont: { text: "dsDocPropertyListDont1" } }],
+  guidelines: [textGuideline("dsDocPropertyListDo1", "dsDocPropertyListDont1")],
   related: ["inline-text-cell", "select", "multi-select"],
 };

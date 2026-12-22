@@ -427,7 +427,9 @@ const QueueRow = memo(function QueueRow({
           selectable
           style={{ ...type.footnote, color: colors.destructive, lineHeight: 18, paddingLeft: 29 }}
         >
-          {scan.status === "failed" ? scan.lastError : t("scannerOfflineWaiting")}
+          {scan.status === "failed"
+            ? scanFailureText(scan.lastError, t)
+            : t("scannerOfflineWaiting")}
         </Text>
       ) : null}
       {scan.status === "failed" || scan.lastError ? (

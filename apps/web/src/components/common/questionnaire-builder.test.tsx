@@ -84,7 +84,7 @@ it("summarises a merged criterion without a known type without a stray comma (H4
   container.remove();
 });
 
-it("keeps each option's writing language when an option above it is removed (H44)", async () => {
+it("keeps an option's value and translations when the one above is removed or it is renamed (H44)", async () => {
   const option = (value: string) => ({ value, label: { en: value, es: `${value}-es`, gl: "" } });
   const initial: Question = {
     key: "track",
@@ -103,13 +103,14 @@ it("keeps each option's writing language when an option above it is removed (H44
   const user = userEvent.setup();
   await act(async () => root.render(<Controlled />));
   await act(async () => user.click(getByText(container, "Track")));
-  const menus = getAllByRole(container, "button", { name: /writingLanguage/i });
-  await act(async () => user.click(menus[menus.length - 1] as HTMLElement));
-  await act(async () => user.click(getByRole(document.body, "menuitem", { name: /spanish/i })));
   await act(async () =>
     user.click(getAllByRole(container, "button", { name: "removeOptionAria" })[0] as HTMLElement),
   );
   expect(getByDisplayValue(container, "second-es")).toBeTruthy();
+  const name = getByRole(container, "textbox", { name: "optionApplicantLabel 1" });
+  await act(async () => fireEvent.change(name, { target: { value: "Renamed" } }));
+  // Saved scores point at the value.
+  expect(getByDisplayValue(container, "second")).toBeTruthy();
   act(() => root.unmount());
   container.remove();
 });

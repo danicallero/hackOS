@@ -3,7 +3,7 @@
 // R011
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { type DefaultValues, type FieldValues, useForm } from "react-hook-form";
 import type { z } from "zod";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
@@ -36,12 +36,16 @@ export function useConfigForm<V extends FieldValues>({
     defaultValues,
   });
   const { reset, formState } = form;
+  const [loaded, setLoaded] = useState(false);
   // Reading dirtyFields subscribes, so react-hook-form preserves dirty values during reset.
   void formState.dirtyFields;
   const [, setSaveState] = useCategorySaveState(formState.isDirty, onDirtyChange);
 
   useEffect(() => {
-    if (config) reset(fromConfig(config), { keepDirtyValues: true });
+    if (!config) return;
+    reset(fromConfig(config), { keepDirtyValues: true });
+    // Fields mount with the stored values: MultilingualInput picks its language only once.
+    setLoaded(true);
   }, [config, reset, fromConfig]);
 
   async function save(payload: Record<string, unknown>) {
@@ -64,6 +68,6 @@ export function useConfigForm<V extends FieldValues>({
     discard: () => {
       if (config) reset(fromConfig(config));
     },
-    ready: config !== null && status !== "error",
+    ready: loaded && config !== null && status !== "error",
   };
 }

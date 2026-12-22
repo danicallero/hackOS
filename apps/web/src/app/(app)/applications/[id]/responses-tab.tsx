@@ -30,6 +30,7 @@ import { DataTable, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PlainButton } from "@/components/common/plain-button";
+import { RangePager } from "@/components/common/range-pager";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -1098,7 +1099,7 @@ export function ResponsesTab({
       <AlertModal
         open={confirmBatchRevoke}
         onOpenChange={setConfirmBatchRevoke}
-        title={t("revokeSpot")}
+        title={t("revokeSpotsConfirmTitle", { count: selectedIds.size })}
         description={t("revokeSpotWarning")}
         cancelLabel={t("cancel")}
         confirmLabel={t("revokeSpot")}
@@ -1184,7 +1185,11 @@ export function ResponsesTab({
         data={held.items}
         getRowId={(r) => String(r.id)}
         loading={loading && !hasLoaded}
-        error={loadError ? { message: loadError, onRetry: () => refetch() } : undefined}
+        error={
+          loadError
+            ? { title: t("couldNotLoadResponses"), cause: error, onRetry: () => refetch() }
+            : undefined
+        }
         onRowClick={(r) => setSelectedId(r.id)}
         selectable={canDecide}
         selectedIds={selectedIds}
@@ -1209,7 +1214,6 @@ export function ResponsesTab({
         empty={{
           title: t("noResponsesTitle"),
           art: "document",
-          description: filtersActive ? t("noResponsesMatchFilterDesc") : t("noResponsesInViewDesc"),
         }}
         filteredEmpty={{
           active: filtersActive,
@@ -1225,33 +1229,12 @@ export function ResponsesTab({
         }}
       />
 
-      {total > 0 && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", {
-              start: pageOffset + 1,
-              end: Math.min(pageOffset + RESPONSES_PAGE_SIZE, total),
-              total,
-            })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={pageOffset === 0}
-              onClick={() => setOffset(Math.max(0, pageOffset - RESPONSES_PAGE_SIZE))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={pageOffset + RESPONSES_PAGE_SIZE >= total}
-              onClick={() => setOffset(pageOffset + RESPONSES_PAGE_SIZE)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager
+        offset={pageOffset}
+        pageSize={RESPONSES_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setOffset}
+      />
       {reviewed && (
         <ReviewModal
           key={reviewKey}

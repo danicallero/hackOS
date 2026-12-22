@@ -1,6 +1,5 @@
 "use client";
 
-// H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -8,6 +7,8 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+// H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
@@ -200,9 +201,9 @@ export default function MyApplicationDetailPage() {
   // allow_resubmit_after_close; the server gates editing and submitting.
   const editable = !!form && !formError && !responseError && (!response || status === "draft");
   // No live refresh while editable: `load` reseeds `values` and would discard an unsaved draft.
-  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () => {
-    if (!editable) void load();
-  });
+  useLiveReload(domainScope(SSE_TOPICS.APPLICATIONS), [EVENTS.DOMAIN_CHANGED], () =>
+    editable ? undefined : load(),
+  );
   // H15: the API only unmasks 'accepted' once the decision is sent.
   const canConfirm = status === "accepted" && !responseError;
   // H12: the form endpoint 404s once the window ends and no bypass applies.
@@ -445,7 +446,7 @@ export default function MyApplicationDetailPage() {
           context={<BackLink href="/my-applications" label={t("myApplications")} />}
           title={t("tabApplication")}
         />
-        <ContextualError message={loadError} onRetry={retry} />
+        <LoadFailure title={t("couldNotLoadApplication")} error={loadError} onRetry={retry} />
       </PageLayout>
     ) : (
       <PageState

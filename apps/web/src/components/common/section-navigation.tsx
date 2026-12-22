@@ -33,12 +33,6 @@ import { projectsTitle } from "@/lib/nav";
 import { useSessionContext } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
-/**
- * Sibling routes share this view-transition name, so title and tabs stay put while the content
- * crossfades.
- */
-export const SECTION_HEADER_TRANSITION = { viewTransitionName: "section-header" } as const;
-
 function ProjectsNavigation() {
   const { t } = useLocale();
   const { status, isPureApplicant, canAny, me } = useSessionContext();
@@ -104,7 +98,7 @@ export function HomeSectionHeader() {
   const { t } = useLocale();
   const pathname = usePathname();
   return (
-    <div className="space-y-(--page-section-gap)" style={SECTION_HEADER_TRANSITION}>
+    <div className="space-y-(--page-section-gap)">
       <PageHeader
         title={t("home")}
         tabTitle={t(
@@ -148,7 +142,7 @@ export function ProjectsSectionHeader({
     management ? workspaceTitle : galleryRecord ? "projectGallery" : "myProjects",
   );
   return (
-    <div className="space-y-(--page-section-gap)" style={SECTION_HEADER_TRANSITION}>
+    <div className="space-y-(--page-section-gap)">
       <PageHeader
         title={
           recordName ??
@@ -332,22 +326,14 @@ export function HelpDeskSectionHeader({
   actions?: React.ReactNode;
 }) {
   const { t } = useLocale();
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   return (
-    <div className="space-y-(--page-section-gap)" style={SECTION_HEADER_TRANSITION}>
+    <div className="space-y-(--page-section-gap)">
       <PageHeader
         title={t("helpDeskTitle")}
         meta={meta}
-        secondaryActions={!isMobile && <HelpDeskOptions withPublish={Boolean(actions)} />}
-        primaryAction={!isMobile && <RequestHelpAction />}
-        mobileAction={
-          isMobile && (
-            <div className="flex items-center gap-2">
-              <HelpDeskOptions withPublish={Boolean(actions)} />
-              <RequestHelpAction compact />
-            </div>
-          )
-        }
+        secondaryActions={<HelpDeskOptions withPublish={Boolean(actions)} />}
+        primaryAction={<RequestHelpAction />}
         nav={<HelpDeskNavigation />}
       />
       <HelpDeskClosed />

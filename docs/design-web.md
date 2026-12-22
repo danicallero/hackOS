@@ -187,12 +187,10 @@ The system preferences are handled globally, in `globals.css` and `theme.css`:
   (public top bar, notification trigger) opaque. The dimming scrim
   behind modals is not a surface and stays. Side panels are opaque like
   dialogs: page text and hairlines showing through a panel read as its own.
-- **Route transitions** crossfade the content region only
-  (`(app)/template.tsx` with `<ViewTransition>`, timed in `globals.css`); shell,
-  sidebar and skip link stay still. Animate only `opacity`/`transform`, keep
-  `default="none"` so dialogs, filters and Suspense don't trigger it, and close
-  dialogs before navigating (the snapshot paints above overlays). Instant under
-  reduced motion; `(public)` and `(auth)` have none.
+- **Route changes are instant.** Never wrap a route in React's
+  `<ViewTransition>`: React holds the new page's effects, and so its requests,
+  until the animation finishes, and a transition that stalls leaves the page on
+  its skeleton. `e2e/browser/app-shell.spec.ts` covers it.
 - **No flash between pages.** A list already seen paints at once and
   revalidates in the background (`apps/web/README.md` § Browser server state);
   skeletons appear only for a first, uncached read, after 300 ms
@@ -338,7 +336,10 @@ capability gates in [`navigation.md`](./navigation.md).
   with a reserved scrollbar gutter.
 - **Phones.** The sidebar control shares the title's top band; `PageHeader`
   reserves room for it in the title row only, and `state`, `meta` and
-  `description` return to the page edge. `mobileAction` shares the title row.
+  `description` take the whole width under it. Pass the same `primaryAction` and
+  `secondaryActions` as on a desktop: the header compacts them itself, so no page
+  builds a phone version. A control that filters or scopes the content moves from
+  the header to the page (`StatisticsScopeMenu`), and a third action to its menu.
 
 ### Sidebar
 
@@ -394,7 +395,8 @@ landing, sign-in/sign-up flows) shares one `PublicTopBar`
   Pages that own the viewport (certificate PDF) keep it as a fixed row.
 - **Wordmark leading, controls trailing.** `Brand` at the default size, always
   linking home; then language, theme and one session button — "Log in" when
-  signed out (returning to the current page), "Go to app" when signed in.
+  signed out (returning to the current page; outline on the landing, whose primary
+  action is its own), "Go to app" when signed in.
   Sign-in/sign-up screens and the company-tag landing pass `access={false}`.
   Inner width `max-w-7xl`, 16/24 px gutter, aligned with the app content
   canvas, regardless of how narrow the page body is.
@@ -597,6 +599,12 @@ scroll because the dialog is short.
   still fits the window. In a popover or menu it is trigger-anchored.
 - A list is capped by the window (Radix's `available-height` and
   `available-width`), and long option names wrap.
+- A value that reads as plain text until it is opened (`PropertyList`) has no
+  field frame to anchor the list to, so its list is `attached`: trigger and list
+  share the record's surface (`--background`, the same as an open text value),
+  one border, the 32 px rows and the value's text edge, without a gap, above or
+  below. The highlighted option uses `--muted`, and a multiple choice of seven
+  options or fewer shows no search field. Framed fields keep the floating list.
 - Verify in a real browser at 390 px and desktop, from the **shortest** dialog
   that uses the control, with a long option name
   (`e2e/browser/overlay-lists.spec.ts`). jsdom has no layout and cannot see this.
@@ -715,21 +723,20 @@ The `EmptyState` and `PageState` contract is in
   headers) are filled with the shell canvas, never the card fill, so no white
   band shows under them.
 - An empty state adds an action only when the page has no other way out (#299).
-- `EmptyState` takes no icon and no tinted container. The one exception is `art`: a page or panel whose
-  whole content is the empty state may show one `EmptyArt` doodle (original
-  hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) and is then centred in the room
-  left; inline and in-section empties show the same doodle at a smaller size. Every
+- `EmptyState` takes no icon and no tinted container: it shows one `EmptyArt` doodle (original
+  hand-drawn line art; the mascot drawings only through `brand-artwork.ts`) centred in the page, section,
+  column or panel that holds it, smaller inside sections and overlays. Every
   kind lives in `empty-art.tsx` (`lost` is for a missing page or record only; `lost`, `search`, `inbox`, `list`, `folder`, `clock`, `envelope`, `diploma`, `megaphone` and `trophy` are drawn by the mascot when `brand-artwork.ts` has one, and a kind with several drawings takes turns on each appearance), is drawn
   with a 2.8 main line, and each closed shape casts a light shadow of its own outline (the icons that are
   nobody's brand are SVG markup in `empty-icons.ts`; web only, mobile keeps its own) and is listed live in the design-system page's Empty-state art foundation. Pick the
   closest existing kind before drawing a new one; `search` is for a list emptied
-  by a search or filters, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
+  by a search or filters, `done` for having nothing left to do, `clock` for something that has not
+  started or is waiting, `scanQr`/`scanNfc` for missing scans or tags, `shield` for roles and permissions, and `none` for having nothing of a kind. Say what is actually the case ("No applicant has
   completed the form."), not that something "will appear here". A bordered
   drop destination in a builder is a target, not an empty state, and keeps its
-  dashed outline. A section that is empty under its own heading (landing and
-  Home: challenges, sponsors) uses `<EmptyState inline>`: left-aligned quiet
-  text with no vertical padding, so sibling sections never mix centered blocks
-  with plain paragraphs.
+  dashed outline. A section that is empty under its own heading (Home:
+  challenges, sponsors) uses the small size, centred like the rest: never
+  a drawing or a line of text at the left edge.
 - Confirmation and error pages (sign-up, verify email, link expired, account
   deleted) lead with their heading; they do not stack an icon in a tinted circle
   above it. Circles are for avatars, initials, presence dots and timeline markers.
@@ -761,14 +768,15 @@ The `EmptyState` and `PageState` contract is in
 
 ## Builders and application review
 
-A builder distinguishes ownership from presentation: a section bounds its
-questions; each question has a compact toolbar (drag handle, field type and
-secondary actions) above its editable content. A subtle dashed section boundary
-is a drop destination, not an extra decorative card. Empty sections keep a
-visible destination. Use the existing Stats/questionnaire drag primitives,
-keyboard sorting, placeholder and floating preview rather than a second drag
-interaction. The section title editor is its header, with the handle beside it;
-never repeat it in a second title bar. A question opens from its whole card,
+A builder distinguishes ownership from presentation: one frame holds the
+questions of a section, and each question is a row in it (drag handle, type icon,
+name over type and requirement, `⋯`), never a card of its own. Every frame ends
+with its own Add field, so a new question appears where it was asked for. Zones
+outside a section show only while a question is dragged, in space that is already
+there. Use the shared builder rows (`docs/web/components.md` § Sortable builders)
+rather than a second drag interaction. The section title editor is its header,
+with the handle beside it; never repeat it in a second title bar. A question opens
+from its whole row,
 while controls and drag handles retain their own interaction. Expanded editing
 does not duplicate a disabled answer preview; the explicit Preview action
 shows the applicant form. Respect reduced motion and keep input interactions separate from
@@ -837,7 +845,9 @@ Cross-surface rules: [`DESIGN.md` §9](./DESIGN.md#9-accessibility).
   targets accept programmatic focus, clear sticky chrome, and show a focus
   indicator; static headings stay out of the Tab sequence. In scrollable
   sidebar lists, keep the whole focus ring inside the row so overflow cannot
-  clip it.
+  clip it. Any other scroll container leaves at least 4px between its edge and a
+  focusable control, cancelled by a matching negative margin (`-mx-1 px-1`) so
+  the control keeps its alignment. `Modal` already does this for its body.
 - Pointer targets meet the sizes in [Web tokens](#web-tokens); `axe`
   `target-size` must report nothing on the dense tables (`/schedule`, `/users`).
 - Honor `prefers-reduced-motion`, `prefers-contrast: more` and

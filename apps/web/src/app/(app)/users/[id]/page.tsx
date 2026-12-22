@@ -4,6 +4,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
@@ -159,7 +160,7 @@ function AttendanceView({ userId, user }: { userId: number; user?: UserDetail })
 function FullRecord({ userId, accreditation }: { userId: number; accreditation: Accreditation }) {
   const { t, language } = useLocale();
   const canWrite = useCan(CAPABILITIES.USERS_WRITE);
-  const { tab, hrefFor } = useUrlTab({
+  const { tab, navItem } = useUrlTab({
     values: USER_TABS,
     defaultValue: "attendance",
     aliases: {
@@ -244,7 +245,10 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             primaryAction={
               badge.primary ??
               (accreditation.canAccredit && !card && !accreditation.card.error ? (
-                <Button disabled>{t("assignBadgeAction")}</Button>
+                <Button disabled>
+                  <IdentificationBadgeIcon aria-hidden="true" />
+                  {t("assignBadgeAction")}
+                </Button>
               ) : null)
             }
             menuItems={
@@ -265,16 +269,14 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       views={
         <UnderlineNav
           label={t("profileSections")}
-          items={(
-            [
-              ["attendance", t("attendanceTab")],
-              ["application", t("tabApplication")],
-              ["projects", t("projects")],
-              ["public-profile", t("publicProfileTitle")],
-              ["access", t("accessTab")],
-              ["activity", t("tabLogs")],
-            ] as const
-          ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+          items={[
+            navItem("attendance", t("attendanceTab")),
+            navItem("application", t("tabApplication")),
+            navItem("projects", t("projects")),
+            navItem("public-profile", t("publicProfileTitle")),
+            navItem("access", t("accessTab")),
+            navItem("activity", t("tabLogs")),
+          ]}
         />
       }
       aside={
@@ -316,8 +318,10 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             onSave={(language) => (language ? patch({ language }) : Promise.resolve())}
           />
           <div className="col-span-full border-t my-2" />
-          {accreditation.canAccredit && accreditationProperties(card, t)}
-          <div className="col-span-full border-t my-2" />
+          {accreditation.canAccredit && [
+            ...accreditationProperties(card, t),
+            <div key="divider" className="col-span-full border-t my-2" />,
+          ]}
           <MultiSelectProperty
             label={t("intolerancesProperty")}
             value={user.foodIntolerances.map(String)}
@@ -332,6 +336,7 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
             label={t("dietaryNotesLabel")}
             value={user.foodIntoleranceNotes}
             maxLength={2000}
+            multiline
             disabled={!canWrite}
             onSave={(foodIntoleranceNotes) => patch({ foodIntoleranceNotes })}
           />

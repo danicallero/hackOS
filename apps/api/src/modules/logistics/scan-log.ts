@@ -1,32 +1,9 @@
+import type { ScanLogEntry, ScanLogPage } from "@hackos/shared/scan-log";
 import { pool } from "../../db/pool.js";
 import { assertFixtureSubjectScope, fixtureReadFilter } from "../../lib/fixture-subject-scope.js";
 import { getEventTimezone } from "../event/service.js";
 
 /** H22-H27 */
-
-export interface ScanLogEntry {
-  id: number;
-  source: "accreditation" | "door" | "activity";
-  occurredAt: string;
-  detail: string | null;
-  subjectUserId: number;
-  subjectName: string;
-  subjectSurname: string;
-  /** Accreditation scans only. */
-  badgeId: string | null;
-  method: "manual" | "qr" | "nfc" | null;
-  activityId: number | null;
-  activityName: string | null;
-  activityCategory: string | null;
-  doorKind: "in" | "out" | null;
-  doorLocation: string | null;
-  notes: string | null;
-}
-
-export interface ScanLogPage {
-  items: ScanLogEntry[];
-  total: number;
-}
 
 function scanLogUnion(subjectFilter: string): string {
   return `

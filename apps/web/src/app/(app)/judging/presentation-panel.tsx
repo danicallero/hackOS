@@ -158,7 +158,7 @@ export function PresentationPanel({
         <AlertModal
           open={confirmSendBack}
           onOpenChange={setConfirmSendBack}
-          title={t("confirmSendBackTitle")}
+          title={t("confirmSendBackTitle", { team: entryLabel(entry, t) })}
           description={t("confirmSendBackDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("requeueWaitingRoom")}

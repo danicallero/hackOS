@@ -2,27 +2,19 @@ import { EVENTS } from "@hackos/shared/events";
 import { useFocusEffect, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import { Stack } from "expo-router/stack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  BackHandler,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { BackHandler, Platform, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FilterMenu } from "@/components/filter-menu";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { NATIVE_PANE_STACK, PanePeopleStack } from "@/components/pane-people-stack";
 import { PanePlaceholder } from "@/components/pane-placeholder";
 import { PersonOperationsScreen } from "@/components/person-operations-screen";
 import { QrCamera } from "@/components/QrCamera";
+import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
 import { OfflineNotice } from "@/components/status-notice";
-import { SymbolView } from "@/components/symbol";
 import { apiFetch } from "@/lib/api";
 import { errorText } from "@/lib/api-error-reason";
 import { useBookCrease } from "@/lib/fold-region";
@@ -63,7 +55,6 @@ import { useTabReselect } from "@/lib/tab-reselect";
 import { useAnimatedPaneWidth } from "@/lib/use-animated-pane-width";
 import { useScannerSync } from "@/lib/use-scanner";
 import { listDetailLayout } from "@/lib/window-size";
-import { radius, type } from "@/theme";
 import { colors } from "@/theme/colors";
 import { CHROME_MAX_FONT_SIZE_MULTIPLIER, isAccessibilityTextSize } from "@/theme/dynamic-type";
 import { type StatBlockLayout, useOperatorLayout } from "@/theme/layout-screens";
@@ -400,52 +391,7 @@ export function GeneralScannerScreen() {
                     {statsError ? <OfflineNotice onReconnect={loadRoleStats} /> : null}
                     <ScannerGroupStatistics stats={stats} layout={layout.stats} />
                     {error ? (
-                      <GlassView
-                        colorScheme="auto"
-                        glassEffectStyle="regular"
-                        style={{
-                          borderRadius: radius.container,
-                          marginTop: 12,
-                          minHeight: 60,
-                          overflow: "hidden",
-                        }}
-                      >
-                        <Pressable
-                          accessibilityLabel={error}
-                          accessibilityHint={t("close")}
-                          accessibilityRole="button"
-                          onPress={() => setError(null)}
-                          accessibilityLiveRegion="assertive"
-                          style={{
-                            minHeight: 60,
-                            justifyContent: "center",
-                            alignItems: "center",
-                            flexDirection: "row",
-                            gap: 9,
-                            padding: 14,
-                          }}
-                        >
-                          <SymbolView
-                            accessible={false}
-                            name="xmark.circle.fill"
-                            tintColor={colors.destructive}
-                            size={20}
-                          />
-                          <Text
-                            selectable
-                            style={{
-                              ...type.compact,
-                              color: colors.label,
-                              flexShrink: 1,
-
-                              fontWeight: "600",
-                              textAlign: "center",
-                            }}
-                          >
-                            {error}
-                          </Text>
-                        </Pressable>
-                      </GlassView>
+                      <ScannerErrorCard message={error} onDismiss={() => setError(null)} />
                     ) : null}
                   </>
                 )}

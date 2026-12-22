@@ -6,6 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./review-detail": "./src/review-detail.ts",
+    "./scan-log": "./src/scan-log.ts",
+    "./url": "./src/url.ts",
     "./activity-kinds": "./src/activity-kinds.ts",
     "./applications": "./src/applications.ts",
     "./capabilities": "./src/capabilities.ts",

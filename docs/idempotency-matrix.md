@@ -78,6 +78,8 @@ discarded on any definitive answer (2xx, or 4xx other than 408/409/425/429) and
 after 10 minutes; a changed payload is a new intent with a new key. Call sites
 do not mint keys. Scanner/offline callers and flows that persist a key (profile
 photo, networking profile, confirmations, imports) pass their own, which wins.
+The scanner queue moves to a new key after each final rejection
+(`docs/mobile/scanner.md`), because the old key keeps returning the stored 4xx.
 The API treats the header as optional (`idempotencyGuard`): scripted callers
 that omit it run one-shot.
 

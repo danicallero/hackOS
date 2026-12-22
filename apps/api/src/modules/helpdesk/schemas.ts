@@ -90,24 +90,8 @@ export const createRequestBody = z
   });
 export type CreateRequestInput = z.infer<typeof createRequestBody>;
 
-/** H64 */
-export const editRequestBody = z
-  .object({
-    description: multiline(500),
-    location: line(120),
-    topicIds: z.array(id).max(5),
-    other: z.boolean(),
-    challengeId: id.nullable().optional(),
-    preferSponsor: z.boolean().default(false),
-  })
-  .refine((v) => v.other || v.topicIds.length > 0, {
-    message: "Choose at least one topic or Other",
-    path: ["topicIds"],
-  })
-  .refine((v) => !v.preferSponsor || v.challengeId != null, {
-    message: "Choose a challenge before preferring its sponsor",
-    path: ["challengeId"],
-  });
+/** H64: an edit resends the whole request, so it answers to the same rules. */
+export const editRequestBody = createRequestBody;
 export type EditRequestInput = z.infer<typeof editRequestBody>;
 
 export const claimBody = z.discriminatedUnion("mode", [

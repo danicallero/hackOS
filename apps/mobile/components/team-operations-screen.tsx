@@ -29,7 +29,7 @@ import {
 import { PressableFeedback } from "@/components/pressable-feedback";
 import { RequestFeedback } from "@/components/RequestFeedback";
 import { ScreenState } from "@/components/screen-state";
-import { SymbolView } from "@/components/symbol";
+import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
 import { formatDeviceClock } from "@/lib/clock-options";
@@ -1166,6 +1166,24 @@ function QueueTabBar({
   );
 }
 
+function QueueFactRow({
+  symbol,
+  label,
+  value,
+}: {
+  symbol: SymbolViewProps["name"];
+  label: string;
+  value: string | number;
+}) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <SymbolView name={symbol} tintColor={colors.tertiaryLabel} size={16} accessible={false} />
+      <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>{label}</Text>
+      <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>{value}</Text>
+    </View>
+  );
+}
+
 function QueueDetailView({
   queue,
   history,
@@ -1236,52 +1254,25 @@ function QueueDetailView({
             <Separator inset={16} />
             <View style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 10 }}>
               {queue.position != null ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <SymbolView
-                    name="number.circle"
-                    tintColor={colors.tertiaryLabel}
-                    size={16}
-                    accessible={false}
-                  />
-                  <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
-                    {t("queuePositionLabel")}
-                  </Text>
-                  <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>
-                    {queue.position}
-                  </Text>
-                </View>
+                <QueueFactRow
+                  symbol="number.circle"
+                  label={t("queuePositionLabel")}
+                  value={queue.position}
+                />
               ) : null}
               {queue.eta_minutes != null ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <SymbolView
-                    name="hourglass"
-                    tintColor={colors.tertiaryLabel}
-                    size={16}
-                    accessible={false}
-                  />
-                  <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
-                    {t("queueWaitLabel")}
-                  </Text>
-                  <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>
-                    {formatEta(queue.eta_minutes, t("queueAnyMoment"))}
-                  </Text>
-                </View>
+                <QueueFactRow
+                  symbol="hourglass"
+                  label={t("queueWaitLabel")}
+                  value={formatEta(queue.eta_minutes, t("queueAnyMoment"))}
+                />
               ) : null}
               {queue.call_count > 0 ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <SymbolView
-                    name="bell.badge"
-                    tintColor={colors.tertiaryLabel}
-                    size={16}
-                    accessible={false}
-                  />
-                  <Text style={{ ...type.subhead, color: colors.secondaryLabel, flex: 1 }}>
-                    {t("teamDetailCallCount")}
-                  </Text>
-                  <Text style={{ ...type.body, color: colors.label, fontWeight: "600" }}>
-                    {queue.call_count}
-                  </Text>
-                </View>
+                <QueueFactRow
+                  symbol="bell.badge"
+                  label={t("teamDetailCallCount")}
+                  value={queue.call_count}
+                />
               ) : null}
             </View>
           </>

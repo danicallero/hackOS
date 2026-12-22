@@ -84,6 +84,12 @@ focus events. Dynamic application/project fields use
 rules. Compound pickers validate on close or departure, using the latest changed
 value. Submit retains full validation and first-error focus as a safeguard.
 
+## Focus after a save
+
+Return focus with `useFocusWhenSettled`, never with `requestAnimationFrame`: a
+frame can run while the target is still disabled or not mounted, and the focus is
+lost.
+
 ## Unsaved changes
 
 Unsaved-change guards (#1180) use the shared `UnsavedChangesProvider` and

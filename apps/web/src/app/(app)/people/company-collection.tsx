@@ -7,14 +7,13 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonIdentity, SkeletonRegion, SkeletonTile } from "@/components/common/skeletons";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { DIARY_SPONSORS_KEY } from "@/lib/diary";
 import { useLocale } from "@/lib/i18n";
 import { initials } from "@/lib/initials";
@@ -133,10 +132,9 @@ export function CompanyCollection() {
     [EVENTS.DOMAIN_CHANGED],
     { resourceKey: DIARY_SPONSORS_KEY },
   );
-  const loadError = error ? apiErrorText(error, t, t("diaryCompaniesCouldNotLoad")) : null;
 
-  if (loadError) {
-    return <ContextualError message={loadError} onRetry={refetch} />;
+  if (error) {
+    return <LoadFailure title={t("diaryCompaniesCouldNotLoad")} error={error} onRetry={refetch} />;
   }
   if (!collection) {
     return (
@@ -151,7 +149,7 @@ export function CompanyCollection() {
     );
   }
   if (collection.total === 0) {
-    return <EmptyState art="scanQr" title={t("diaryCollectionEmpty")} />;
+    return <EmptyState art="shop" title={t("diaryCollectionEmpty")} />;
   }
 
   const complete = collection.collected === collection.total;

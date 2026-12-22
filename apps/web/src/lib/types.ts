@@ -221,6 +221,8 @@ export interface EventConfig {
   } | null;
   name: string | null;
   tagline: string | null;
+  /** H49: `tagline` mirrors its first non-empty translation. */
+  taglineI18n?: I18nText | null;
   timezone: string;
   /** Doors open, shown on the Wallet pass; not the hacking start. */
   eventStartsAt: string | null;
@@ -294,10 +296,8 @@ export interface InviteLookup {
   requireDietary: boolean;
 }
 
-export interface EnterpriseInviteLink {
+interface ReusableInviteLink {
   id: number;
-  enterpriseId: number;
-  enterpriseName: string;
   token: string;
   url: string;
   maxRedeems: number | null;
@@ -319,34 +319,19 @@ export interface EnterpriseInviteLink {
   }>;
 }
 
+export interface EnterpriseInviteLink extends ReusableInviteLink {
+  enterpriseId: number;
+  enterpriseName: string;
+}
+
 // H10
-export interface UserInviteLink {
-  id: number;
+export interface UserInviteLink extends ReusableInviteLink {
   kind: InviteKind;
   enterpriseId: number | null;
   enterpriseName: string | null;
   applicationId: number | null;
   applicationName: string | null;
   roleIds: number[];
-  token: string;
-  url: string;
-  maxRedeems: number | null;
-  redeemedCount: number;
-  remainingRedeems: number | null;
-  expiresAt: string | null;
-  revokedAt: string | null;
-  createdAt: string;
-  createdByName: string | null;
-  status: "active" | "expired" | "exhausted" | "withdrawn";
-  redemptions: Array<{
-    id: number;
-    userId: number | null;
-    email: string;
-    name: string | null;
-    redeemedAt: string;
-    redeemedIp: string | null;
-    redeemedUserAgent: string | null;
-  }>;
 }
 
 export interface EnterpriseSummary {
@@ -357,9 +342,14 @@ export interface EnterpriseSummary {
 export interface PublicEvent {
   name: string | null;
   tagline: string | null;
+  /** H49: `tagline` mirrors its first non-empty translation. */
+  taglineI18n?: I18nText | null;
   timezone: string;
   eventStartsAt?: string | null;
   eventEndsAt?: string | null;
+  venueName?: string | null;
+  venueLatitude?: number | null;
+  venueLongitude?: number | null;
   hackingStartsAt: string | null;
   hackingEndsAt: string | null;
   showStartCountdown: boolean;

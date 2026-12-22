@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetServerStateForTests } from "@/lib/server-state";
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({ get: vi.fn(), canReadUsers: true }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({}),
   useSearchParams: () => new URLSearchParams(window.location.search),
@@ -14,9 +14,15 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/hooks/use-event-source", () => ({ useEventSource: () => ({ connected: true }) }));
-vi.mock("@/lib/session", () => ({ useMe: () => ({ id: 2 }) }));
+vi.mock("@/lib/session", () => ({
+  useMe: () => ({ id: 2 }),
+  useCan: () => mocks.canReadUsers,
+}));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key, language: "en" }) }));
-vi.mock("@/lib/api-error-text", () => ({ apiErrorText: (error: Error) => error.message }));
+vi.mock("@/lib/api-error-text", async (original) => ({
+  ...(await original<typeof import("@/lib/api-error-text")>()),
+  apiErrorText: (error: Error) => error.message,
+}));
 vi.mock("@/lib/api", () => ({
   ApiError: class extends Error {
     constructor(
@@ -153,6 +159,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  mocks.canReadUsers = true;
   window.sessionStorage.clear();
   window.history.replaceState(null, "", "/logistics/rsvps");
   resetServerStateForTests();
@@ -303,6 +310,15 @@ describe("everyone's RSVPs (H43, H55)", () => {
 });
 
 describe("diets (H27)", () => {
+  it("opens each person's profile from their row, only for who can read users", async () => {
+    const profile = () => container.querySelector('tbody a[href="/users/1"]');
+    await mount({ view: "diets" });
+    expect(profile()?.textContent).toContain("Ada");
+    mocks.canReadUsers = false;
+    await mount({ view: "diets" });
+    expect(container.querySelector("tbody a")).toBeNull();
+  });
+
   it("counts each diet, and a tile filters the people below", async () => {
     await mount({ view: "diets" });
     expect(tile("Gluten")?.textContent).toBe("Gluten2");

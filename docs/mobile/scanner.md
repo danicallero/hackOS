@@ -112,8 +112,27 @@ choices. Activity scans themselves are inserted into the durable per-operator
 queue before a sync is attempted, and are replayed with that persisted scan ID
 when the app next regains a server connection — including after a cold restart.
 
-Scans at meals and registrable activities are attendance events, so every
-locally queued repeat is accepted on replay without a confirmation conflict.
+Scans at meals and registrable activities are attendance events, so a serving
+that already happened is never dropped. When the server knows of an earlier scan
+this device did not (another scanner was offline too), it answers
+`scan_repeat_unconfirmed` (409) and `deliverScan` in `lib/scanner-sync.ts` decides:
+
+- first attempt, within 15 s of the scan: the person is still at the counter, so
+  the scanner asks Add another / Do not add. The refused entry stays in the
+  queue as failed until the operator answers.
+- otherwise: it is resent with `allowRepeat` and `takenOffline`, recorded, and audited as a
+  `repeat_override` with `takenOffline: true`. Retrying a failed repeat from the
+  queue does the same.
+
+Each scan carries `deviceId` (the install) and `clientScanId` (its queue id), so
+the server records it once whoever sends it.
+
+App and API versions can be mixed. An API without `scan_repeat_unconfirmed`
+refuses a repeat with a 409 that has no code, which the app treats the same way;
+it records the resend through `allowRepeat`, without the offline mark or the
+device-scan deduplication. The rejection count lives in its own table
+(`scan_rejections`) because older builds refuse a queue whose columns changed.
+
 Before queuing, a scan asks Add another / Do not add whenever the person already
 has a scan of this activity: the server count plus this device's unsynced queue
 entries for them (`pendingActivityScans` in `lib/scanner-model.ts`, matched by
@@ -124,7 +143,7 @@ tie to the person, such as a badge accredited on this device and not yet synced.
 A scan rejected as "timestamp must be in the past" (device clock running
 ahead of the server's) is corrected once by the measured clock skew — read
 from the API's `Date` response header in `lib/api.ts` — and retried before
-being failed permanently, ; the "Device queue" sheet (`ScannerQueueStatus` in
+being failed permanently; the "Device queue" sheet (`ScannerQueueStatus` in
 `components/scanner-transaction-status.tsx`) shows a clock-skew warning
 banner when this is happening. A permanently rejected scan expands into a
 `ManualLogDetails` block with every field (person/badge/user IDs, method,
@@ -173,7 +192,11 @@ accreditation is refused (409) and the dependent scan is rejected too
 A scan is inserted in SQLite before any network
 request: `pending -> acknowledged` only after a 2xx response (including an
 idempotency replay), or `pending -> failed` for an explicit 4xx business
-rejection. Network failures leave it `pending` and stop ordered replay until a
+rejection. The server replays its stored answer for a repeated
+`Idempotency-Key`, so each final rejection is counted (`scan_rejections`) and the next
+send uses `<scan id>:<rejections>`; a clock correction, a recorded repeat and a
+manual Retry are therefore evaluated again. A lost response keeps the same key.
+Network failures leave it `pending` and stop ordered replay until a
 later foreground/15s/manual sync. Failed items stay visible and can be reset to
 `pending`. Accreditation never applies its badge mapping locally before the
 acknowledgment. Badge rotation, presence, meals, and activities apply local

@@ -2,6 +2,7 @@
 
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { useId } from "react";
+import { EmptyLine } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import {
   DropdownMenu,
@@ -136,7 +137,9 @@ export function ChartPanel({
         )}
       </div>
       {empty ? (
-        <p className="text-muted-foreground -mt-2 px-4 pb-3 text-sm">{empty}</p>
+        <div className="flex flex-1 items-center justify-center">
+          <EmptyLine>{empty}</EmptyLine>
+        </div>
       ) : (
         <div className="min-w-0 flex-1 px-4 pb-4">{children}</div>
       )}

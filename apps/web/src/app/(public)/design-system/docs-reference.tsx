@@ -4,8 +4,9 @@ import { useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
-import { PageHeader } from "@/components/common/page-header";
+import { BackRow, PageHeader } from "@/components/common/page-header";
 import { MultilingualInput } from "@/components/common/questionnaire-builder";
 import { SaveStatus } from "@/components/common/save-status";
 import { SponsorLogo } from "@/components/common/sponsor-logo";
@@ -22,8 +23,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ApiError } from "@/lib/api";
+import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 
 const NOOP = () => {};
 
@@ -60,7 +63,14 @@ function PageHeaderSlots() {
           />
         </div>
       </MatrixRow>
-      <MatrixRow label="tabTitle, narrowTitle, mobileAction, nav">
+      <MatrixRow label="BackRow, for a record without a title row">
+        <div className="w-full">
+          <BackRow>
+            <Button variant="outline">{"Back"}</Button>
+          </BackRow>
+        </div>
+      </MatrixRow>
+      <MatrixRow label="tabTitle, narrowTitle, nav">
         <div className="w-full">
           <PageHeader
             headingLevel={2}
@@ -68,7 +78,6 @@ function PageHeaderSlots() {
             title="Event settings"
             tabTitle="General"
             narrowTitle="General"
-            mobileAction={<Button variant="ghost">{"Save"}</Button>}
             nav={
               <UnderlineNav
                 label="Settings"
@@ -105,7 +114,7 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string", description: "dsPropPageHeaderTitle", required: true },
+    requiredProp("title", "string", "dsPropPageHeaderTitle"),
     { name: "tabTitle", type: "string", description: "dsPropPageHeaderTabTitle" },
     { name: "narrowTitle", type: "string", description: "dsPropPageHeaderNarrowTitle" },
     { name: "count", type: "number", description: "dsPropPageHeaderCount" },
@@ -118,7 +127,6 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
       type: "ReactNode",
       description: "dsPropPageHeaderActions",
     },
-    { name: "mobileAction", type: "ReactNode", description: "dsPropPageHeaderMobileAction" },
     { name: "nav", type: "ReactNode", description: "dsPropPageHeaderNav" },
     { name: "headingLevel", type: "1 | 2", default: "1", description: "dsPropPageHeaderLevel" },
     {
@@ -128,6 +136,7 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
       description: "dsPropPageHeaderReserve",
     },
   ],
+  guidelines: [textGuideline("dsDocPageHeaderDo1", "dsDocPageHeaderDont1")],
   related: ["underline-nav", "page-layout", "count-chip"],
 };
 
@@ -183,12 +192,7 @@ export const LIST_TOOLBAR_DOC: ComponentDoc = {
     </div>
   ),
   props: [
-    {
-      name: "search",
-      type: "SearchFieldProps",
-      description: "dsPropListToolbarSearch",
-      required: true,
-    },
+    requiredProp("search", "SearchFieldProps", "dsPropListToolbarSearch"),
     { name: "filters", type: "FilterDefinition[]", description: "dsPropListToolbarFilters" },
     {
       name: "actions / actionsBeforeFilters",
@@ -232,12 +236,7 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "message",
-      type: "string",
-      description: "dsPropContextualErrorMessage",
-      required: true,
-    },
+    requiredProp("message", "string", "dsPropContextualErrorMessage"),
     { name: "onRetry", type: "() => void", description: "dsPropContextualErrorRetry" },
     {
       name: "retrying",
@@ -247,6 +246,39 @@ export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
     },
   ],
   related: ["alert", "stale-data-notice", "toast"],
+};
+
+function LoadFailureDemo() {
+  const { t } = useLocale();
+  return (
+    <LoadFailure
+      title={t("couldNotLoadPeople")}
+      error={new ApiError(503, "UNAVAILABLE", "")}
+      onRetry={NOOP}
+    />
+  );
+}
+
+export const LOAD_FAILURE_DOC: ComponentDoc = {
+  purpose: "dsDocLoadFailurePurpose",
+  accessibility: "dsDocContextualErrorA11y",
+  preview: (
+    <Preview className="block">
+      <LoadFailureDemo />
+    </Preview>
+  ),
+  props: [
+    { name: "title", type: "string", description: "dsPropLoadFailureTitle", required: true },
+    { name: "error", type: "unknown", description: "dsPropLoadFailureError" },
+    { name: "onRetry", type: "() => void", description: "dsPropContextualErrorRetry" },
+    {
+      name: "retrying",
+      type: "boolean",
+      default: "false",
+      description: "dsPropContextualErrorRetrying",
+    },
+  ],
+  related: ["contextual-error", "empty-state"],
 };
 
 const SAVE_STATES: readonly SaveState[] = ["saved", "saving", "unsaved", "error"];
@@ -278,12 +310,7 @@ export const SAVE_STATUS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "state",
-      type: '"saved" | "saving" | "unsaved" | "error"',
-      description: "dsPropSaveStatusState",
-      required: true,
-    },
+    requiredProp("state", '"saved" | "saving" | "unsaved" | "error"', "dsPropSaveStatusState"),
     { name: "showIcon", type: "boolean", default: "true", description: "dsPropSaveStatusIcon" },
   ],
   related: ["spinner", "stale-data-notice"],
@@ -309,9 +336,9 @@ export const SPONSOR_LOGO_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "logoUrl", type: "string", description: "dsPropSponsorLogoUrl", required: true },
+    requiredProp("logoUrl", "string", "dsPropSponsorLogoUrl"),
     { name: "logoNegativeUrl", type: "string | null", description: "dsPropSponsorLogoNegative" },
-    { name: "alt", type: "string", description: "dsPropSponsorLogoAlt", required: true },
+    requiredProp("alt", "string", "dsPropSponsorLogoAlt"),
     { name: "fallback", type: "ReactNode", description: "dsPropSponsorLogoFallback" },
     { name: "inset", type: "boolean", default: "true", description: "dsPropSponsorLogoInset" },
   ],
@@ -408,12 +435,7 @@ export const TABS_DOC: ComponentDoc = {
       type: "string",
       description: "dsPropTabsValue",
     },
-    {
-      name: "TabsContent value",
-      type: "string",
-      description: "dsPropTabsContent",
-      required: true,
-    },
+    requiredProp("TabsContent value", "string", "dsPropTabsContent"),
   ],
   related: ["underline-nav", "segmented-control"],
 };
@@ -516,18 +538,8 @@ export const USER_PICKER_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "value / onChange",
-      type: "string",
-      description: "dsPropUserPickerValue",
-      required: true,
-    },
-    {
-      name: "search",
-      type: "(query: string) => Promise<UserOption[]>",
-      description: "dsPropUserPickerSearch",
-      required: true,
-    },
+    requiredProp("value / onChange", "string", "dsPropUserPickerValue"),
+    requiredProp("search", "(query: string) => Promise<UserOption[]>", "dsPropUserPickerSearch"),
     { name: "minQueryLength", type: "number", default: "0", description: "dsPropUserPickerMin" },
   ],
   related: ["entity-combobox", "multi-select"],
@@ -564,19 +576,9 @@ export const ENTITY_COMBOBOX_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "options", type: "T[]", description: "dsPropEntityComboboxOptions", required: true },
-    {
-      name: "value / onChange",
-      type: "string",
-      description: "dsPropEntityComboboxValue",
-      required: true,
-    },
-    {
-      name: "getId / getLabel",
-      type: "(option: T) => string",
-      description: "dsPropEntityComboboxGetters",
-      required: true,
-    },
+    requiredProp("options", "T[]", "dsPropEntityComboboxOptions"),
+    requiredProp("value / onChange", "string", "dsPropEntityComboboxValue"),
+    requiredProp("getId / getLabel", "(option: T) => string", "dsPropEntityComboboxGetters"),
   ],
   related: ["user-picker", "select"],
 };
@@ -599,13 +601,8 @@ export const MULTILINGUAL_INPUT_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string", description: "dsPropMultilingualLabel", required: true },
-    {
-      name: "value / onChange",
-      type: "I18nText",
-      description: "dsPropMultilingualValue",
-      required: true,
-    },
+    requiredProp("label", "string", "dsPropMultilingualLabel"),
+    requiredProp("value / onChange", "I18nText", "dsPropMultilingualValue"),
     {
       name: "textarea / optional / hint",
       type: "boolean / ReactNode",
@@ -638,12 +635,7 @@ export const MOBILE_ROW_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "title / name",
-      type: "ReactNode / string",
-      description: "dsPropMobileRowTitle",
-      required: true,
-    },
+    requiredProp("title / name", "ReactNode / string", "dsPropMobileRowTitle"),
     {
       name: "actions / control / trailing",
       type: "RowAction[] / ReactNode",
@@ -695,30 +687,10 @@ export const VERSION_HISTORY_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "entries",
-      type: "VersionHistoryEntry[] | null",
-      description: "dsPropVersionHistoryEntries",
-      required: true,
-    },
-    {
-      name: "loading / error / onRetry",
-      type: "boolean / ReactNode",
-      description: "dsPropVersionHistoryLoading",
-      required: true,
-    },
-    {
-      name: "description",
-      type: "string",
-      description: "dsPropVersionHistoryDescription",
-      required: true,
-    },
-    {
-      name: "recordName",
-      type: "string",
-      description: "dsPropVersionHistoryRecordName",
-      required: true,
-    },
+    requiredProp("entries", "VersionHistoryEntry[] | null", "dsPropVersionHistoryEntries"),
+    requiredProp("loading / error / onRetry", "boolean / ReactNode", "dsPropVersionHistoryLoading"),
+    requiredProp("description", "string", "dsPropVersionHistoryDescription"),
+    requiredProp("recordName", "string", "dsPropVersionHistoryRecordName"),
     {
       name: "restoreWarning",
       type: "string",
@@ -729,18 +701,8 @@ export const VERSION_HISTORY_DOC: ComponentDoc = {
       type: "() => void / boolean",
       description: "dsPropVersionHistoryMore",
     },
-    {
-      name: "onRestore",
-      type: "(entry, key) => Promise<void>",
-      description: "dsPropVersionHistoryRestore",
-      required: true,
-    },
-    {
-      name: "trigger",
-      type: "ReactNode",
-      description: "dsPropVersionHistoryTrigger",
-      required: true,
-    },
+    requiredProp("onRestore", "(entry, key) => Promise<void>", "dsPropVersionHistoryRestore"),
+    requiredProp("trigger", "ReactNode", "dsPropVersionHistoryTrigger"),
   ],
   related: ["side-panel-editor", "modal"],
 };

@@ -22,15 +22,19 @@ const languageKeys = {
   gl: "challengeAlertLanguageGl",
 } as const;
 
+/** On a phone the page opens it from its menu: three actions leave no room for the title. */
 export function ChallengeAlertDialog({
   challengeId,
   canTargetParticipants,
+  open,
+  onOpenChange: setOpen,
 }: {
   challengeId: number;
   canTargetParticipants: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useLocale();
-  const [open, setOpen] = useState(false);
   const [title, setTitle] = useState<Localized>(empty);
   const [body, setBody] = useState<Localized>(empty);
   const [allParticipants, setAllParticipants] = useState(false);
@@ -69,7 +73,12 @@ export function ChallengeAlertDialog({
 
   return (
     <>
-      <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="outline"
+        className="max-md:hidden"
+        onClick={() => setOpen(true)}
+      >
         <MegaphoneIcon aria-hidden="true" className="size-4" />
         {t("sendChallengeAlert")}
       </Button>

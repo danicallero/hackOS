@@ -6,7 +6,7 @@ import { LightningIcon } from "@phosphor-icons/react/dist/csr/Lightning";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
+import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
@@ -87,6 +87,58 @@ function ruleToValues(rule: RoleGrantRule): RuleValues {
   };
 }
 
+/** A Radix select item cannot hold an empty value. */
+const EMPTY_VALUE = "any";
+
+const namedOptions = (items: readonly { id: number; name: string }[]) =>
+  items.map(({ id, name }) => ({ value: String(id), label: name }));
+
+function RuleSelectField({
+  control,
+  name,
+  label,
+  options,
+  emptyLabel,
+}: {
+  control: Control<RuleValues>;
+  name: Exclude<keyof RuleValues, "enabled">;
+  label: string;
+  options: readonly { value: string; label: string }[];
+  emptyLabel?: string;
+}) {
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem>
+          <FormLabel>{label}</FormLabel>
+          <Select
+            value={emptyLabel && field.value === "" ? EMPTY_VALUE : field.value}
+            onValueChange={(value) =>
+              field.onChange(emptyLabel && value === EMPTY_VALUE ? "" : value)
+            }
+          >
+            <FormControl>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+            </FormControl>
+            <SelectContent>
+              {emptyLabel && <SelectItem value={EMPTY_VALUE}>{emptyLabel}</SelectItem>}
+              {options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormItem>
+      )}
+    />
+  );
+}
+
 export function GrantRulesPanel({
   roles = [],
   scopedRole,
@@ -128,12 +180,12 @@ export function GrantRulesPanel({
   }, [rulesError, t]);
 
   useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], () => {
-    rolesResource.reload();
-    rulesResource.reload();
+    rolesResource.refresh();
+    rulesResource.refresh();
   });
   useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => {
-    enterpriseOptions.reload();
-    rulesResource.reload();
+    enterpriseOptions.refresh();
+    rulesResource.refresh();
   });
 
   function refreshRules(...affectedRoles: number[]) {
@@ -249,7 +301,7 @@ export function GrantRulesPanel({
             <SkeletonRows rows={3} meta trailing framed />
           </SkeletonRegion>
         ) : rules.length === 0 ? (
-          <EmptyState art="list" title={t("noGrantRulesYetTitle")} />
+          <EmptyState art="shield" title={t("noGrantRulesYetTitle")} />
         ) : (
           <ul className="divide-border/60 border-border/60 divide-y border-y">
             {rules.map((rule) => (
@@ -321,147 +373,57 @@ export function GrantRulesPanel({
             onSubmit={form.handleSubmit(onSubmit)}
             className="space-y-(--page-section-gap)"
           >
-            <FormField
+            <RuleSelectField
               control={form.control}
               name="triggerMode"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("grantRuleTriggerModeLabel")}</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="event">{t("grantRuleTriggerModeEvent")}</SelectItem>
-                      <SelectItem value="role">{t("grantRuleTriggerModeRole")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )}
+              label={t("grantRuleTriggerModeLabel")}
+              options={[
+                { value: "event", label: t("grantRuleTriggerModeEvent") },
+                { value: "role", label: t("grantRuleTriggerModeRole") },
+              ]}
             />
             {form.watch("triggerMode") === "event" ? (
-              <FormField
+              <RuleSelectField
                 control={form.control}
                 name="triggerEvent"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("grantRuleTriggerLabel")}</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {ALL_TRIGGER_EVENTS.map((event) => (
-                          <SelectItem key={event} value={event}>
-                            {triggerEventLabel(event, t)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
+                label={t("grantRuleTriggerLabel")}
+                options={ALL_TRIGGER_EVENTS.map((event) => ({
+                  value: event,
+                  label: triggerEventLabel(event, t),
+                }))}
               />
             ) : (
-              <FormField
+              <RuleSelectField
                 control={form.control}
                 name="sourceRoleId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("grantRuleSourceRoleLabel")}</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {sourceRoleOptions.map((role) => (
-                          <SelectItem key={role.id} value={String(role.id)}>
-                            {role.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
+                label={t("grantRuleSourceRoleLabel")}
+                options={namedOptions(sourceRoleOptions)}
               />
             )}
-            <FormField
+            <RuleSelectField
               control={form.control}
               name="action"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t("grantRuleActionLabel")}</FormLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <FormControl>
-                      <SelectTrigger className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      <SelectItem value="grant">{t("grantActionGrant")}</SelectItem>
-                      <SelectItem value="revoke">{t("grantActionRevoke")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )}
+              label={t("grantRuleActionLabel")}
+              options={[
+                { value: "grant", label: t("grantActionGrant") },
+                { value: "revoke", label: t("grantActionRevoke") },
+              ]}
             />
             {!scopedRole && (
-              <FormField
+              <RuleSelectField
                 control={form.control}
                 name="roleId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("grantRuleRoleLabel")}</FormLabel>
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {assignableRoles.map((role) => (
-                          <SelectItem key={role.id} value={String(role.id)}>
-                            {role.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
+                label={t("grantRuleRoleLabel")}
+                options={namedOptions(assignableRoles)}
               />
             )}
             {form.watch("triggerMode") === "event" && (
-              <FormField
+              <RuleSelectField
                 control={form.control}
                 name="enterpriseId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t("grantRuleEnterpriseLabel")}</FormLabel>
-                    <Select
-                      value={field.value === "" ? "any" : field.value}
-                      onValueChange={(v) => field.onChange(v === "any" ? "" : v)}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="any">{t("anyEnterpriseOption")}</SelectItem>
-                        {enterprises.map((enterprise) => (
-                          <SelectItem key={enterprise.id} value={String(enterprise.id)}>
-                            {enterprise.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormItem>
-                )}
+                label={t("grantRuleEnterpriseLabel")}
+                emptyLabel={t("anyEnterpriseOption")}
+                options={namedOptions(enterprises)}
               />
             )}
             <FormField

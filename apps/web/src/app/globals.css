@@ -407,6 +407,17 @@ html[data-locale-ready="false"] body {
   text-transform: none;
 }
 
+/* useCompactActions: the label stays the accessible name. */
+[data-size][data-icon-only] {
+  width: var(--control-height-default);
+  padding-inline: 0;
+  gap: 0;
+  font-size: 0;
+}
+[data-size][data-icon-only] > :not(svg) {
+  display: none;
+}
+
 /* Shares the toast's corner radius (sileo.tsx roundness). */
 [data-sileo-viewport][data-position] [data-sileo-button] {
   display: flex;
@@ -675,39 +686,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* The document root is not animated, so the shell and sidebar stay still. */
-/* The overlay spans the viewport, including the live sidebar (H55). */
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-::view-transition-old(.route-exit) {
-  animation: var(--motion-instant) var(--ease-in) both route-fade-out;
-}
-
-::view-transition-new(.route-enter) {
-  animation: var(--motion-base) var(--ease-out) both route-fade-in;
-}
-
-@keyframes route-fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes route-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .skeleton-shimmer {
     animation: skeleton-breathe 1.6s var(--ease-out) infinite;
@@ -732,14 +710,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none;
-  }
-}
-
 /* Unlayered so it beats utilities. The modal scrim is a dim, not a surface, and stays. */
 @media (prefers-reduced-transparency: reduce) {
   [class*="backdrop-blur"] {
@@ -750,13 +720,9 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
 
 /* H49/H55 */
 #main-content,
-.landing-section-heading {
-  scroll-margin-top: calc(var(--public-header-height, 0px) + 1rem);
-}
-
-.landing-section-heading:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 4px;
+/* Clears the public top bar, whose height varies. */
+.landing-section {
+  scroll-margin-top: calc(var(--public-header-height, 0px) + 1.5rem);
 }
 
 @keyframes onboarding-confetti-fall {

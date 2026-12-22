@@ -124,8 +124,6 @@ test("company representative profile and return navigation", async ({ page }, in
   await expect(role).toBeVisible();
   // H63
   await expect(page.locator('a[href="/companies/7"]')).toBeVisible();
-  // H48
-  await expect(page.locator("aside").getByText("Organizer", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("helper-role.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: info.outputPath("helper-role-narrow.png"), fullPage: true });

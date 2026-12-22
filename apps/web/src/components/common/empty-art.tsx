@@ -35,6 +35,7 @@ export type EmptyArtKind =
   | "warning"
   | "star"
   | "history"
+  | "done"
   | "lost";
 
 /**
@@ -197,6 +198,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   warning: drawing(EMPTY_ICONS.warning),
   star: drawing(EMPTY_ICONS.star),
   history: drawing(EMPTY_ICONS.history),
+  done: drawing(EMPTY_ICONS.done),
   folder: (
     <>
       <path

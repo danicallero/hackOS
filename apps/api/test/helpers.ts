@@ -1,4 +1,5 @@
-import { afterAll, beforeEach, expect } from "vitest";
+import pg from "pg";
+import { afterAll, beforeEach, expect, vi } from "vitest";
 import type { App } from "../src/app.js";
 import { pool } from "../src/db/pool.js";
 
@@ -288,4 +289,14 @@ export function useTestApp(): () => Promise<App> {
     app ??= await buildTestApp();
     return app;
   };
+}
+
+export async function countQueries(work: () => Promise<unknown>): Promise<number> {
+  const spy = vi.spyOn(pg.Client.prototype, "query");
+  try {
+    await work();
+    return spy.mock.calls.length;
+  } finally {
+    spy.mockRestore();
+  }
 }

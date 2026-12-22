@@ -265,7 +265,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
     if (canManage) void load();
   }, [canManage, load]);
 
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], () => void load(), {
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], load, {
     enabled: canManage,
   });
 
@@ -605,7 +605,9 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           pageSize={25}
           loading={loading}
           error={
-            loadError && !hasLoaded.current ? { message: loadError, onRetry: load } : undefined
+            loadError && !hasLoaded.current
+              ? { title: t("standsCouldNotLoad"), cause: loadError, onRetry: load }
+              : undefined
           }
           empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
           filteredEmpty={{ active: hasFilters, onClear: clearFilters }}

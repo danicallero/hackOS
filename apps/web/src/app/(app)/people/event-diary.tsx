@@ -22,8 +22,10 @@ import { useSessionContext } from "@/lib/session";
 import { useUrlTab } from "@/lib/url-tab";
 import { CompanyCollection } from "./company-collection";
 import {
+  ContactNote,
   type DiaryEntry,
   FavouritesToggle,
+  hasContactNote,
   PersonActions,
   useDiaryMutations,
 } from "./diary-actions";
@@ -127,9 +129,12 @@ function DiaryPage() {
   const needle = normalizeSearchText(search);
   // H55: unstarring under "favourites" keeps the person until the filter changes.
   const held = useHeldList(
-    people
-      .filter((entry) => !favouritesOnly || entry.starred)
-      .filter((entry) => !needle || searchText(entry).includes(needle)),
+    people.filter(
+      (entry) =>
+        // A note being written stays on screen, so filtering never drops its draft.
+        handlers.editingNotes.has(entry.id) ||
+        ((!favouritesOnly || entry.starred) && (!needle || searchText(entry).includes(needle))),
+    ),
     (entry) => entry.id,
     { scope: JSON.stringify([needle, favouritesOnly]), source: people },
   );
@@ -141,7 +146,9 @@ function DiaryPage() {
           key: String(entry.id),
           entry,
           person: entry.person,
-          note: entry.note,
+          note: hasContactNote(entry, handlers) ? (
+            <ContactNote mark={entry} handlers={handlers} clamp />
+          ) : null,
           actions: <PersonActions name={name} mark={entry} handlers={handlers} />,
         };
       }),
@@ -173,10 +180,13 @@ function DiaryPage() {
         columns={columns}
         data={rows}
         getRowId={(row) => row.key}
-        getRowHref={personHref}
+        // The first cell sits inside the row's link, which cannot hold a form.
+        getRowHref={(row) => (handlers.editingNotes.has(row.entry.id) ? null : personHref(row))}
         renderMobileRow={(row) => <PersonMobileRow row={row} t={t} nameOf={nameOf} />}
         loading={entries === null && !loadError}
-        error={loadError ? { message: loadError, onRetry: load } : undefined}
+        error={
+          loadError ? { title: t("diaryCouldNotLoad"), cause: error, onRetry: load } : undefined
+        }
         empty={{ title: t("diaryEmpty"), description: t("diaryEmptyDescription"), art: "scanNfc" }}
         filteredEmpty={{
           active: filtering,

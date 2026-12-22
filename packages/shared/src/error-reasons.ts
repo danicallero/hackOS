@@ -13,6 +13,8 @@ export const ERROR_REASONS = {
   IDEMPOTENCY_PAYLOAD_MISMATCH: "idempotency_payload_mismatch",
   /** 400: an offline scan's `scannedAt` is ahead of the server clock. */
   SCAN_TIMESTAMP_IN_FUTURE: "scan_timestamp_in_future",
+  /** 409: the person already has a scan of this activity and nobody confirmed another (H25, H26). */
+  SCAN_REPEAT_UNCONFIRMED: "scan_repeat_unconfirmed",
   /** 409: the scanned badge was revoked. */
   BADGE_REVOKED: "badge_revoked",
   /** 409: an offline scan expected one person but the badge belongs to another. */
@@ -204,4 +206,29 @@ export function errorDetailsValues(details: unknown): Record<string, string> {
  */
 export function errorReasonCopyKey(reason: string): string {
   return `apiError_${reason.toLowerCase()}`;
+}
+
+type StatusCopyKey =
+  | "apiErrorSessionExpired"
+  | "apiErrorForbidden"
+  | "apiErrorRateLimited"
+  | "apiErrorServer";
+
+/**
+ * The key in `copy`, the `common` namespace, of a failed API answer: its reason wins over its
+ * status (#1013).
+ */
+export function apiErrorCopyKey<Copy extends Record<StatusCopyKey, string>>(
+  status: number,
+  reason: string | null,
+  copy: Copy,
+): keyof Copy | null {
+  if (reason) {
+    const key = errorReasonCopyKey(reason);
+    if (key in copy) return key as keyof Copy;
+  }
+  if (status === 401) return "apiErrorSessionExpired";
+  if (status === 403) return "apiErrorForbidden";
+  if (status === 429) return "apiErrorRateLimited";
+  return status >= 500 ? "apiErrorServer" : null;
 }

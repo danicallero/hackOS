@@ -4,6 +4,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
+import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
 import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
@@ -14,6 +15,7 @@ import { type Column, DataTable, ROW_META, type SortKey } from "@/components/com
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageLayout } from "@/components/common/page-layout";
+import { RangePager } from "@/components/common/range-pager";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { ProjectsSectionHeader } from "@/components/common/section-navigation";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -29,7 +31,6 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -117,8 +118,6 @@ export default function ProjectsPage() {
   );
   const activityOf = activity.data ?? new Map();
   const hasFilters = Boolean(debouncedSearch || submission || challengeId || evaluationFilter);
-  const rangeStart = total === 0 ? 0 : query.offset + 1;
-  const rangeEnd = Math.min(query.offset + STAFF_PROJECT_PAGE_SIZE, total);
   const exportHref = queueReviewsApi.exportHref({
     challengeId: challengeId || undefined,
     q: debouncedSearch,
@@ -242,7 +241,12 @@ export default function ProjectsPage() {
           </>
         }
         primaryAction={
-          canEdit && <Button onClick={() => setCreateOpen(true)}>{t("staffCreateProject")}</Button>
+          canEdit && (
+            <Button onClick={() => setCreateOpen(true)}>
+              <PlusIcon aria-hidden="true" />
+              {t("staffCreateProject")}
+            </Button>
+          )
         }
       />
       <ListToolbar
@@ -332,7 +336,8 @@ export default function ProjectsPage() {
         error={
           resource.error
             ? {
-                message: apiErrorText(resource.error, t, t("couldNotLoadProjects")),
+                title: t("couldNotLoadProjects"),
+                cause: resource.error,
                 onRetry: resource.reload,
               }
             : undefined
@@ -387,29 +392,12 @@ export default function ProjectsPage() {
         )}
         getRowHref={(project) => `/projects/${project.id}`}
       />
-      {total > STAFF_PROJECT_PAGE_SIZE && (
-        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: rangeStart, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={offset === 0}
-              onClick={() => setOffset((current) => Math.max(0, current - STAFF_PROJECT_PAGE_SIZE))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={rangeEnd >= total}
-              onClick={() => setOffset((current) => current + STAFF_PROJECT_PAGE_SIZE)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager
+        offset={offset}
+        pageSize={STAFF_PROJECT_PAGE_SIZE}
+        total={total}
+        onOffsetChange={setOffset}
+      />
       <CreateProjectPanel open={createOpen} onOpenChange={setCreateOpen} />
     </PageLayout>
   );

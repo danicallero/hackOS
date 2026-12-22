@@ -51,18 +51,21 @@ export function MobileRow({
 export function MobileLinkRow({
   title,
   control,
+  leading,
   children,
   ...target
 }: {
   title: React.ReactNode;
+  leading?: React.ReactNode;
   control?: React.ReactNode;
   children?: React.ReactNode;
 } & ({ href: string } | { onOpen: () => void })) {
   const className =
-    "button-interaction flex w-full min-w-0 items-center justify-between gap-2 px-1 py-2.5 text-left";
+    "button-interaction flex w-full min-w-0 items-center justify-between gap-3 px-1 py-2.5 text-left";
   const content = (
     <>
-      <div className="min-w-0 space-y-1">
+      {leading && <div className="flex h-9 shrink-0 items-center self-start">{leading}</div>}
+      <div className="min-w-0 flex-1 space-y-1">
         <div className="text-sm font-semibold wrap-anywhere">{title}</div>
         {children && <div className={FACTS}>{children}</div>}
       </div>

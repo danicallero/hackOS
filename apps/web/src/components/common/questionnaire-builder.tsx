@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  DragOverlay,
-  type DragStartEvent,
-} from "@dnd-kit/core";
+import { closestCenter, DndContext, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import {
   type I18nText,
@@ -14,10 +8,7 @@ import {
   type QuestionKind,
   questionnaireSchema,
 } from "@hackos/shared/questions";
-import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
-import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
 import { CheckSquareIcon } from "@phosphor-icons/react/dist/csr/CheckSquare";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap";
 import { HashIcon } from "@phosphor-icons/react/dist/csr/Hash";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
@@ -30,15 +21,20 @@ import { ToggleLeftIcon } from "@phosphor-icons/react/dist/csr/ToggleLeft";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useMemo, useRef, useState } from "react";
 import {
-  DragHandle,
-  dragOverlayDropAnimation,
-  SortableItem,
-  useReducedDragMotion,
-} from "@/components/common/drag-handle";
+  BuilderList,
+  BuilderRow,
+  BuilderRowMenu,
+  BuilderRowPreview,
+  closeForDrag,
+  rowUnderPointer,
+  toggleInPlace,
+} from "@/components/common/builder-row";
+import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/drag-handle";
 import { IconButton } from "@/components/common/icon-button";
 import { PlainButton } from "@/components/common/plain-button";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
+import { OptionsEditor } from "@/components/forms/field-editor/options-editor";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -55,12 +51,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { Surface } from "@/components/ui/surface";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useClickOutside } from "@/hooks/use-click-outside";
 import { LOCALES } from "@/lib/application-form";
 import { i18nWithEnglishFallback, type Prize } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -254,8 +247,7 @@ export function JudgingPanelBuilder({
   onChange: (value: Question[]) => void;
   disabled?: boolean;
 }) {
-  const reducedDragMotion = useReducedDragMotion();
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const questionTypes = useMemo(() => buildQuestionTypes(t), [t]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -288,6 +280,8 @@ export function JudgingPanelBuilder({
   };
 
   function handleDragStart(event: DragStartEvent) {
+    if (activeIndex !== null && value[activeIndex]?.key === event.active.id)
+      closeForDrag(event, () => setActiveIndex(null));
     setDragId(String(event.active.id));
   }
 
@@ -313,7 +307,7 @@ export function JudgingPanelBuilder({
   const addField = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" disabled={disabled}>
+        <Button type="button" variant="ghost" disabled={disabled}>
           <PlusIcon aria-hidden="true" className="size-4" />
           {t("addField")}
         </Button>
@@ -340,15 +334,18 @@ export function JudgingPanelBuilder({
 
   if (value.length === 0) return addField;
 
+  const dragged = value.find((question) => question.key === dragId);
+
   return (
-    <div className="space-y-4">
-      <DndContext
-        sensors={dndSensors}
-        collisionDetection={closestCenter}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onDragCancel={() => setDragId(null)}
-      >
+    <DndContext
+      sensors={dndSensors}
+      modifiers={[rowUnderPointer]}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      onDragCancel={() => setDragId(null)}
+    >
+      <BuilderList>
         <SortableContext
           items={value.map((question) => question.key)}
           strategy={verticalListSortingStrategy}
@@ -377,39 +374,29 @@ export function JudgingPanelBuilder({
             </SortableItem>
           ))}
         </SortableContext>
-        <DragOverlay dropAnimation={reducedDragMotion ? null : dragOverlayDropAnimation}>
-          {dragId !== null && (
-            <Surface padding="compact" className="shadow-floating">
-              <QuestionRowPreview
-                question={value.find((question) => question.key === dragId)!}
-                index={value.findIndex((question) => question.key === dragId)}
-              />
-            </Surface>
-          )}
-        </DragOverlay>
-      </DndContext>
-      {addField}
-    </div>
+        <div className="px-1 py-2">{addField}</div>
+      </BuilderList>
+      <SortableOverlay>
+        {dragged && (
+          <BuilderRowPreview
+            icon={<QuestionIcon kind={dragged.kind} />}
+            title={questionTitle(dragged, language)}
+            meta={questionMeta(dragged, t)}
+          />
+        )}
+      </SortableOverlay>
+    </DndContext>
   );
 }
 
-function QuestionRowPreview({ question, index }: { question: Question; index: number }) {
-  const { t, language } = useLocale();
-  return (
-    <div className="flex items-center gap-2">
-      <QuestionIcon kind={question.kind} />
-      <div>
-        <div className="font-medium">
-          {question.label[language]?.trim() || question.label.en || `Field ${index + 1}`}
-        </div>
-        <div className="text-muted-foreground text-xs">
-          {[questionTypeLabel(question.kind, t), t(question.required ? "required" : "optional")]
-            .filter(Boolean)
-            .join(", ")}
-        </div>
-      </div>
-    </div>
-  );
+function questionTitle(question: Question, language: Language): string {
+  return question.label[language]?.trim() || question.label.en || question.key;
+}
+
+function questionMeta(question: Question, t: Translate): string {
+  return [questionTypeLabel(question.kind, t), t(question.required ? "required" : "optional")]
+    .filter(Boolean)
+    .join(", ");
 }
 
 function JudgingQuestionRow({
@@ -441,47 +428,35 @@ function JudgingQuestionRow({
   onRemove: () => void;
   disabled: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const cardRef = useRef<HTMLDivElement>(null);
-  useClickOutside(cardRef, onDeactivate, active);
-
-  const topRow = (
-    <div className="flex items-center gap-1">
-      {dragHandle}
-      <IconButton
-        variant="ghost"
-        label={t("moveFieldUp")}
-        className="text-muted-foreground hover:text-foreground"
-        disabled={disabled || index === 0}
-        onClick={() => onMove(-1)}
-      >
-        <ArrowUpIcon aria-hidden="true" className="size-4" />
-      </IconButton>
-      <IconButton
-        variant="ghost"
-        label={t("moveFieldDown")}
-        className="text-muted-foreground hover:text-foreground"
-        disabled={disabled || index === count - 1}
-        onClick={() => onMove(1)}
-      >
-        <ArrowDownIcon aria-hidden="true" className="size-4" />
-      </IconButton>
-    </div>
+  const [keyDraft, setKeyDraft] = useState(question.key);
+  const icon = <QuestionIcon kind={question.kind} />;
+  const menu = (
+    <BuilderRowMenu
+      name={questionTitle(question, language)}
+      index={index}
+      count={count}
+      disabled={disabled}
+      onMove={onMove}
+      onDuplicate={onDuplicate}
+      onRemove={onRemove}
+    />
   );
 
   if (!active) {
     return (
-      <Surface padding="compact" className="hover:border-primary/40 space-y-3 transition-colors">
-        {topRow}
-        <PlainButton
-          type="button"
-          onClick={onActivate}
+      <div ref={cardRef} data-builder-item="">
+        <BuilderRow
+          icon={icon}
+          title={questionTitle(question, language)}
+          meta={questionMeta(question, t)}
+          dragHandle={dragHandle}
+          menu={menu}
           disabled={disabled}
-          className="button-interaction w-full text-left"
-        >
-          <QuestionRowPreview question={question} index={index} />
-        </PlainButton>
-      </Surface>
+          onToggle={() => toggleInPlace(cardRef.current, onActivate)}
+        />
+      </div>
     );
   }
 
@@ -494,139 +469,128 @@ function JudgingQuestionRow({
     });
 
   return (
-    <Surface
-      ref={cardRef}
-      padding="compact"
-      onClick={(e) => e.stopPropagation()}
-      className="border-primary/60 ring-primary/30 space-y-4 ring-1"
-    >
-      {topRow}
-
-      <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_12rem]">
-        <Input
-          aria-label={t("labelField")}
-          placeholder={t("labelField")}
-          value={question.label.en}
-          onChange={(e) => setLabel("en", e.target.value)}
-          disabled={disabled}
-          className="text-base font-medium"
-        />
-        <Select
-          value={question.kind}
-          onValueChange={(kind) => onChange(retargetQuestion(question, kind as BuilderKind, t))}
-          disabled={disabled}
-        >
-          <SelectTrigger aria-label={t("colType")} className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {questionTypes.map((type) => (
-              <SelectItem key={type.kind} value={type.kind}>
-                <span className="flex items-center gap-2">
-                  <QuestionIcon kind={type.kind} />
-                  {type.label}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <Textarea
-        aria-label={t("descriptionLabel")}
-        placeholder={`${t("descriptionLabel")}${t("optionalSuffix")}`}
-        value={question.description?.en ?? ""}
-        onChange={(e) => setDescription("en", e.target.value)}
-        disabled={disabled}
-        className="text-sm"
+    <div ref={cardRef} data-builder-item="" className="bg-background @container rounded-surface">
+      <BuilderRow
+        open
+        icon={icon}
+        title={questionTypeLabel(question.kind, t)}
+        meta=""
+        dragHandle={dragHandle}
+        menu={menu}
+        onToggle={() => toggleInPlace(cardRef.current, onDeactivate)}
       />
-
-      <QuestionSettings
-        question={question}
-        onChange={onChange}
-        idPrefix={`question-${index}`}
-        disabled={disabled}
-      />
-
-      <details className="border-t pt-4">
-        <summary className="cursor-pointer type-label">{t("translationsAndSettings")}</summary>
-        <div className="mt-4 space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-              <div key={loc} className="space-y-(--space-related)">
-                <Label htmlFor={`question-${index}-label-${loc}`}>
-                  {t("labelField")} ({loc.toUpperCase()})
-                </Label>
-                <Input
-                  id={`question-${index}-label-${loc}`}
-                  value={question.label[loc]}
-                  onChange={(e) => setLabel(loc, e.target.value)}
-                  disabled={disabled}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {LOCALES.filter((loc) => loc !== "en").map((loc) => (
-              <div key={loc} className="space-y-(--space-related)">
-                <Label htmlFor={`question-${index}-description-${loc}`}>
-                  {t("descriptionLabel")} ({loc.toUpperCase()})
-                </Label>
-                <Input
-                  id={`question-${index}-description-${loc}`}
-                  value={question.description?.[loc] ?? ""}
-                  onChange={(e) => setDescription(loc, e.target.value)}
-                  disabled={disabled}
-                />
-              </div>
-            ))}
-          </div>
-          <Field id={`question-${index}-key`} label={t("fieldKeyLabel")} hint={t("fieldKeyHint")}>
+      <div className="space-y-4 px-4 pb-4">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 @2xl:grid-cols-[minmax(0,1fr)_12rem_auto]">
+          <div className="col-span-full space-y-(--space-related) @2xl:col-span-1">
+            <Label htmlFor={`question-${index}-label`}>{t("labelField")} (EN)</Label>
             <Input
-              id={`question-${index}-key`}
-              value={question.key}
-              placeholder={t("fieldKeyPlaceholder")}
-              onChange={(e) => onChange({ ...question, key: slug(e.target.value) })}
+              id={`question-${index}-label`}
+              value={question.label.en}
+              onChange={(e) => setLabel("en", e.target.value)}
               disabled={disabled}
+              className="text-base font-medium"
             />
-          </Field>
+          </div>
+          <div className="space-y-(--space-related)">
+            <Label htmlFor={`question-${index}-kind`}>{t("colType")}</Label>
+            <Select
+              value={question.kind}
+              onValueChange={(kind) => onChange(retargetQuestion(question, kind as BuilderKind, t))}
+              disabled={disabled}
+            >
+              <SelectTrigger id={`question-${index}-kind`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {questionTypes.map((type) => (
+                  <SelectItem key={type.kind} value={type.kind}>
+                    <span className="flex items-center gap-2">
+                      <QuestionIcon kind={type.kind} />
+                      {type.label}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-(--space-related)">
+            <Label htmlFor={`required-${index}`}>{t("required")}</Label>
+            <div className="flex items-center py-2">
+              <Switch
+                checked={question.required}
+                onCheckedChange={(required) => onChange({ ...question, required })}
+                id={`required-${index}`}
+                disabled={disabled}
+              />
+            </div>
+          </div>
         </div>
-      </details>
 
-      <Separator />
+        <div className="space-y-(--space-related)">
+          <Label htmlFor={`question-${index}-description`}>{t("descriptionLabel")} (EN)</Label>
+          <Textarea
+            id={`question-${index}-description`}
+            value={question.description?.en ?? ""}
+            onChange={(e) => setDescription("en", e.target.value)}
+            disabled={disabled}
+          />
+        </div>
 
-      <div className="flex flex-wrap items-center gap-1">
-        <IconButton
-          variant="ghost"
-          type="button"
-          label={t("duplicateQuestion")}
-          onClick={onDuplicate}
-          disabled={disabled}
-        >
-          <CopyIcon className="size-4" aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          variant="ghost"
-          type="button"
-          label={t("removeField")}
-          className="text-destructive"
-          onClick={onRemove}
-          disabled={disabled}
-        >
-          <TrashIcon className="size-4" aria-hidden="true" />
-        </IconButton>
-        <Separator orientation="vertical" className="mx-1 h-control-xs" />
-        <Switch
-          checked={question.required}
-          onCheckedChange={(required) => onChange({ ...question, required })}
-          id={`required-${index}`}
+        <QuestionSettings
+          question={question}
+          onChange={onChange}
+          idPrefix={`question-${index}`}
           disabled={disabled}
         />
-        <Label htmlFor={`required-${index}`} className="text-sm">
-          {t("requiredCheckboxLabel")}
-        </Label>
+
+        <details className="border-t pt-4">
+          <summary className="cursor-pointer type-label">{t("translationsAndSettings")}</summary>
+          <div className="mt-4 space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {LOCALES.filter((loc) => loc !== "en").map((loc) => (
+                <div key={loc} className="space-y-(--space-related)">
+                  <Label htmlFor={`question-${index}-label-${loc}`}>
+                    {t("labelField")} ({loc.toUpperCase()})
+                  </Label>
+                  <Input
+                    id={`question-${index}-label-${loc}`}
+                    value={question.label[loc]}
+                    onChange={(e) => setLabel(loc, e.target.value)}
+                    disabled={disabled}
+                  />
+                </div>
+              ))}
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {LOCALES.filter((loc) => loc !== "en").map((loc) => (
+                <div key={loc} className="space-y-(--space-related)">
+                  <Label htmlFor={`question-${index}-description-${loc}`}>
+                    {t("descriptionLabel")} ({loc.toUpperCase()})
+                  </Label>
+                  <Input
+                    id={`question-${index}-description-${loc}`}
+                    value={question.description?.[loc] ?? ""}
+                    onChange={(e) => setDescription(loc, e.target.value)}
+                    disabled={disabled}
+                  />
+                </div>
+              ))}
+            </div>
+            <Field id={`question-${index}-key`} label={t("fieldKeyLabel")} hint={t("fieldKeyHint")}>
+              <Input
+                id={`question-${index}-key`}
+                value={keyDraft}
+                placeholder={t("fieldKeyPlaceholder")}
+                onChange={(e) => setKeyDraft(slug(e.target.value))}
+                // The key identifies the row, so changing it on every keystroke would drop the focus.
+                onBlur={() => keyDraft !== question.key && onChange({ ...question, key: keyDraft })}
+                disabled={disabled}
+              />
+            </Field>
+          </div>
+        </details>
       </div>
-    </Surface>
+    </div>
   );
 }
 
@@ -691,127 +655,31 @@ function QuestionSettings({
     );
   }
   if (question.kind === "single_choice" || question.kind === "multi_choice") {
-    return <OptionsBuilder question={question} onChange={onChange} disabled={disabled} />;
+    return (
+      <OptionsEditor
+        options={question.options}
+        primaryLocale="en"
+        onChange={(options) =>
+          onChange({
+            ...question,
+            options: options.map((option) => ({ ...option, value: slug(option.value) })),
+          })
+        }
+        disabled={disabled}
+        valueFollowsLabel={false}
+        newOption={() => {
+          const used = new Set(question.options.map((option) => option.value));
+          let number = question.options.length + 1;
+          while (used.has(`option_${number}`)) number += 1;
+          return {
+            value: `option_${number}`,
+            label: { ...EMPTY_I18N, en: `Option ${number}` },
+          };
+        }}
+      />
+    );
   }
   return null;
-}
-
-function OptionsBuilder({
-  question,
-  onChange,
-  disabled,
-}: {
-  question: Extract<Question, { kind: "single_choice" | "multi_choice" }>;
-  onChange: (question: Question) => void;
-  disabled: boolean;
-}) {
-  const { t } = useLocale();
-  const [writingLanguages, setWritingLanguages] = useState<Record<number, Language>>({});
-  const updateOption = (index: number, patch: Partial<(typeof question.options)[number]>) =>
-    onChange({
-      ...question,
-      options: question.options.map((option, i) =>
-        i === index ? { ...option, ...patch } : option,
-      ),
-    });
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="type-label">{t("optionsFieldLabel")}</p>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={disabled}
-          onClick={() =>
-            onChange({
-              ...question,
-              options: [
-                ...question.options,
-                {
-                  value: `option_${question.options.length + 1}`,
-                  label: { ...EMPTY_I18N, en: `Option ${question.options.length + 1}` },
-                },
-              ],
-            })
-          }
-        >
-          <PlusIcon aria-hidden="true" className="size-4" />
-          {t("addOption")}
-        </Button>
-      </div>
-      {question.options.map((option, index) => {
-        const writingLanguage = writingLanguages[index] ?? "en";
-        const filled = new Set(
-          LOCALES.filter((language) => Boolean(option.label[language].trim())),
-        );
-        return (
-          // biome-ignore lint/suspicious/noArrayIndexKey: options have no id, their value is editable, and inputs are controlled.
-          <div key={index} className="space-y-3 rounded-control border p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-muted-foreground text-xs">
-                {t("optionNumberLabel", { index: index + 1 })}
-              </span>
-              <div className="flex items-center gap-1">
-                <WritingLanguageMenu
-                  writing={writingLanguage}
-                  onWriting={(language) =>
-                    setWritingLanguages((state) => ({ ...state, [index]: language }))
-                  }
-                  filled={filled}
-                  disabled={disabled}
-                />
-                <IconButton
-                  variant="ghost"
-                  label={t("removeOptionAria", { index: index + 1 })}
-                  disabled={disabled}
-                  onClick={() => {
-                    setWritingLanguages((state) =>
-                      Object.fromEntries(
-                        Object.entries(state)
-                          .filter(([key]) => Number(key) !== index)
-                          .map(([key, language]) => [
-                            Number(key) - Number(Number(key) > index),
-                            language,
-                          ]),
-                      ),
-                    );
-                    onChange({
-                      ...question,
-                      options: question.options.filter((_, i) => i !== index),
-                    });
-                  }}
-                >
-                  <TrashIcon aria-hidden="true" className="size-4" />
-                </IconButton>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-[180px_1fr]">
-              <TaggedControl
-                tag={t("valueTag")}
-                hint={t("valueHint")}
-                value={option.value}
-                ariaLabel={t("optionAriaValue", { index: index + 1 })}
-                disabled={disabled}
-                onChange={(next) => updateOption(index, { value: slug(next) })}
-              />
-              <TaggedControl
-                tag={t(languageKey(writingLanguage))}
-                value={option.label[writingLanguage]}
-                ariaLabel={`${t("optionAriaLabel", { index: index + 1 })} — ${t(languageKey(writingLanguage))}`}
-                placeholder={
-                  writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")
-                }
-                disabled={disabled}
-                onChange={(next) =>
-                  updateOption(index, { label: { ...option.label, [writingLanguage]: next } })
-                }
-              />
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
 }
 
 export function MultilingualInput({
@@ -858,44 +726,6 @@ export function MultilingualInput({
         placeholder={writingLanguage === "en" ? undefined : t("defaultsToEnglishPlaceholder")}
         aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
         onChange={(event) => onChange({ ...value, [writingLanguage]: event.target.value })}
-      />
-    </div>
-  );
-}
-
-/** The caption stays visible once filled, so each translation or value stays identifiable. */
-function TaggedControl({
-  tag,
-  hint,
-  value,
-  placeholder,
-  onChange,
-  textarea,
-  ariaLabel,
-  disabled,
-}: {
-  tag: string;
-  hint?: string;
-  value: string;
-  placeholder?: string;
-  onChange: (value: string) => void;
-  textarea?: boolean;
-  ariaLabel?: string;
-  disabled?: boolean;
-}) {
-  const Control = textarea ? Textarea : Input;
-  return (
-    <div className="space-y-1">
-      <div className="flex min-h-5 items-center gap-(--space-related)">
-        <span className="text-muted-foreground text-xs font-medium">{tag}</span>
-        {hint && <FieldHint text={hint} />}
-      </div>
-      <Control
-        value={value}
-        placeholder={placeholder}
-        aria-label={ariaLabel ?? tag}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
       />
     </div>
   );

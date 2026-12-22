@@ -8,7 +8,7 @@ import {
   resetQueueKey,
   resetRosterKey,
 } from "./scanner-crypto";
-import { revokedBadgesFromSnapshot } from "./scanner-model";
+import { revokedBadgesFromSnapshot, searchScannerPeople } from "./scanner-model";
 import { clearRosterBackup, loadRosterBackup, saveRosterBackup } from "./scanner-roster-backup";
 import { forgetSnapshot } from "./scanner-snapshot-memo";
 import type {
@@ -343,6 +343,19 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
     ) {
       throw new Error("Incompatible encrypted scanner queue database");
     }
+    // Builds without this table refuse a queue whose own columns changed, so the count lives apart.
+    // The insert covers scans those builds rejected; the trigger, rows they delete.
+    await opened.execAsync(`
+      CREATE TABLE IF NOT EXISTS scan_rejections (
+        scan_id TEXT PRIMARY KEY,
+        count INTEGER NOT NULL
+      );
+      CREATE TRIGGER IF NOT EXISTS pending_scans_forget_rejections
+        AFTER DELETE ON pending_scans
+        BEGIN DELETE FROM scan_rejections WHERE scan_id = OLD.id; END;
+      INSERT OR IGNORE INTO scan_rejections (scan_id, count)
+        SELECT id, 1 FROM pending_scans WHERE status = 'failed' OR clock_corrected = 1;
+    `);
     return opened;
   } catch (error) {
     await opened.closeAsync().catch(() => undefined);
@@ -742,7 +755,6 @@ export async function findPersonById(userId: number): Promise<ScannerPerson | nu
  * decrypted once per call and filtered/sorted in JS instead.
  */
 export async function listScannerPeople(query = ""): Promise<ScannerPerson[]> {
-  const needle = query.trim().toLocaleLowerCase();
   const rows = await withSerializedRosterOperation((database) =>
     database.getAllAsync<PersonRow>(`SELECT * FROM scanner_people`),
   );
@@ -750,19 +762,7 @@ export async function listScannerPeople(query = ""): Promise<ScannerPerson[]> {
     rows.length > 0
       ? await Promise.all(rows.map(personFromRow))
       : ((await loadRosterBackup())?.people ?? []);
-  return people
-    .filter((person) =>
-      [person.name, person.surname, person.email, person.badgeId]
-        .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(needle),
-    )
-    .sort((a, b) =>
-      [a.surname, a.name, a.userId]
-        .join(" ")
-        .localeCompare([b.surname, b.name, b.userId].join(" ")),
-    );
+  return searchScannerPeople(people, query);
 }
 
 export async function findPersonByBadge(
@@ -941,6 +941,7 @@ type PendingScanRow = {
   created_at: string;
   acknowledged_at: string | null;
   clock_corrected: number;
+  rejections: number;
 };
 
 async function pendingScanFromRow(row: PendingScanRow): Promise<PendingScan> {
@@ -956,6 +957,7 @@ async function pendingScanFromRow(row: PendingScanRow): Promise<PendingScan> {
     createdAt: row.created_at,
     acknowledgedAt: row.acknowledged_at,
     clockCorrected: row.clock_corrected === 1,
+    rejections: row.rejections,
   };
 }
 
@@ -974,7 +976,9 @@ export async function pendingScans(
     ? `WHERE created_by_user_id = ? AND status = 'pending'`
     : `WHERE created_by_user_id = ?`;
   const rows = await (await queueDb(ownerUserId)).getAllAsync<PendingScanRow>(
-    `SELECT * FROM pending_scans ${where} ORDER BY created_at ASC`,
+    `SELECT pending_scans.*, COALESCE(scan_rejections.count, 0) AS rejections
+       FROM pending_scans LEFT JOIN scan_rejections ON scan_id = id
+       ${where} ORDER BY created_at ASC`,
     ownerUserId,
   );
   return Promise.all(rows.map(pendingScanFromRow));
@@ -1031,6 +1035,14 @@ export async function acknowledgeScan(
   }
 }
 
+async function countRejection(database: SQLite.SQLiteDatabase, id: string): Promise<void> {
+  await database.runAsync(
+    `INSERT INTO scan_rejections (scan_id, count) VALUES (?, 1)
+     ON CONFLICT(scan_id) DO UPDATE SET count = count + 1`,
+    id,
+  );
+}
+
 export async function failScan(id: string, message: string, ownerUserId: number): Promise<void> {
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
@@ -1044,6 +1056,7 @@ export async function failScan(id: string, message: string, ownerUserId: number)
       message,
     );
     if (result.changes === 0) return;
+    await countRejection(database, id);
     await database.runAsync(
       `INSERT INTO scanner_sync_errors
         (scan_id, created_by_user_id, kind, error_type, message, occurred_at)
@@ -1089,29 +1102,25 @@ export async function noteRetryableError(
   });
 }
 
-/**
- * Applies a device-clock-skew correction to a scan's stored payload (only
- * ever done once per scan, see scanner-sync.ts) rather than discarding the
- * originally logged time — the correction shifts it by the measured skew
- * instead of replacing it with "now". Re-encrypted with the scan's own
- * owner's key.
- */
-export async function correctScanTimestamp(
+/** Stores what a rejected scan is sent with next, so a restart resumes with the same request. */
+export async function amendRejectedScan(
   id: string,
   ownerUserId: number,
-  payload: ScanPayload,
+  { payload, clockCorrected }: Pick<PendingScan, "payload" | "clockCorrected">,
 ): Promise<void> {
   const key = await getQueueKey(ownerUserId);
   const encrypted = await encryptJson(payload, key);
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
     await database.runAsync(
-      `UPDATE pending_scans SET encrypted_payload = ?, clock_corrected = 1, last_error = NULL
+      `UPDATE pending_scans SET encrypted_payload = ?, clock_corrected = ?, last_error = NULL
         WHERE id = ? AND created_by_user_id = ?`,
       encrypted,
+      clockCorrected ? 1 : 0,
       id,
       ownerUserId,
     );
+    await countRejection(database, id);
   });
 }
 

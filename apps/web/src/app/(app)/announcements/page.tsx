@@ -15,7 +15,6 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
@@ -41,7 +40,7 @@ import { toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
-import { TestEmailModal } from "./test-email-modal";
+import { SendEmailPanel } from "./send-email-panel";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
 
@@ -115,7 +114,7 @@ export default function AnnouncementsPage() {
   const { t, language } = useLocale();
   const canManage = useCan(CAPABILITIES.ANNOUNCEMENTS_MANAGE);
   const canSendEmail = useCan(CAPABILITIES.NOTIFICATIONS_SEND);
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const search = useListSearch();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);
@@ -248,19 +247,12 @@ export default function AnnouncementsPage() {
       <PageHeader
         title={t("announcements")}
         primaryAction={
-          !isMobile && (
-            <Button onClick={openCreate}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("newAnnouncement")}
-            </Button>
-          )
+          <Button onClick={openCreate}>
+            <PlusIcon aria-hidden="true" className="size-4" />
+            {t("newAnnouncement")}
+          </Button>
         }
-        secondaryActions={canSendEmail ? <TestEmailModal /> : undefined}
-        mobileAction={
-          <IconButton label={t("newAnnouncement")} onClick={openCreate}>
-            <PlusIcon aria-hidden="true" />
-          </IconButton>
-        }
+        secondaryActions={canSendEmail ? <SendEmailPanel /> : undefined}
       />
 
       <div className="space-y-4">
@@ -278,7 +270,11 @@ export default function AnnouncementsPage() {
           getRowId={(a) => String(a.id)}
           skeletonMeta
           loading={loading}
-          error={loadError ? { message: loadError, onRetry: () => load() } : undefined}
+          error={
+            loadError
+              ? { title: t("couldNotLoadAnnouncements"), cause: error, onRetry: () => load() }
+              : undefined
+          }
           filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
           pageSize={15}
           rowName={(a) => a.title}
@@ -346,8 +342,8 @@ export default function AnnouncementsPage() {
               setDeleting(null);
             }
           }}
-          title={t("deleteThisAnnouncement")}
-          description={t("willStopAppearing", { title: deleted.title })}
+          title={t("deleteThisAnnouncement", { title: deleted.title })}
+          description={t("willStopAppearing")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive

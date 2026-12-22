@@ -98,6 +98,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   component("feedback", "publication-status", "VisibilityBadge"),
   component("feedback", "stale-data-notice", "StaleDataNotice"),
   component("feedback", "contextual-error", "ContextualError"),
+  component("feedback", "load-failure", "LoadFailure"),
   component("feedback", "save-status", "SaveStatus"),
   component("feedback", "spinner", "Spinner"),
   component("feedback", "progress", "Progress"),

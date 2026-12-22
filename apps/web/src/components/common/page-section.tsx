@@ -4,7 +4,9 @@ import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { Children, isValidElement, type ReactNode, useId, useState } from "react";
 import { flushSync } from "react-dom";
+import { InlineEmptyScope } from "@/components/common/empty-state";
 import { Button } from "@/components/ui/button";
+import { useCompactActions } from "@/hooks/use-compact-actions";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +29,7 @@ export function PageSection({
   children: ReactNode;
 }) {
   const id = useId();
+  const actionRow = useCompactActions<HTMLDivElement>();
   const heading = (
     <h2
       id={id}
@@ -47,15 +50,22 @@ export function PageSection({
         // The height sits inside the rule, so headings with and without an action keep hairlines
         // level across columns.
         <div className={cn(prominent && "mb-2 border-b pb-2")}>
-          <div className="flex min-h-control flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div
+            ref={actionRow}
+            className="flex min-h-control items-center justify-between gap-x-3 gap-y-2 max-md:data-stacked:flex-wrap md:flex-wrap"
+          >
             {heading}
-            {action && <div className="flex max-w-full items-center gap-1">{action}</div>}
+            {action && (
+              <div data-slot="action-group" className="flex max-w-full shrink-0 items-center gap-1">
+                {action}
+              </div>
+            )}
           </div>
         </div>
       ) : (
         heading
       )}
-      {children}
+      <InlineEmptyScope>{children}</InlineEmptyScope>
     </section>
   );
 }
@@ -138,7 +148,8 @@ export function PageRow({
 
 const SHOWN = 3;
 
-export function LimitedSection({ title, children }: { title: string; children: ReactNode }) {
+/** The first rows, and a button for the rest. */
+export function LimitedList({ children }: { children: ReactNode }) {
   const { t } = useLocale();
   const listId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -153,7 +164,7 @@ export function LimitedSection({ title, children }: { title: string; children: R
   }
 
   return (
-    <PageSection title={title}>
+    <>
       <div id={listId}>
         <RowList>{expanded ? rows : rows.slice(0, SHOWN)}</RowList>
       </div>
@@ -168,6 +179,14 @@ export function LimitedSection({ title, children }: { title: string; children: R
           {t(expanded ? "showLess" : "listSeeAll")}
         </Button>
       )}
+    </>
+  );
+}
+
+export function LimitedSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <PageSection title={title}>
+      <LimitedList>{children}</LimitedList>
     </PageSection>
   );
 }

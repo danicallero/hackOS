@@ -1,8 +1,7 @@
 "use client";
 
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion } from "@/components/common/skeletons";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 
 export function SettingsLoadState({
@@ -18,7 +17,7 @@ export function SettingsLoadState({
 }) {
   const { t } = useLocale();
   if (error) {
-    return <ContextualError message={apiErrorText(error, t, t(errorKey))} onRetry={onRetry} />;
+    return <LoadFailure title={t(errorKey)} error={error} onRetry={onRetry} />;
   }
   return <SkeletonRegion>{children}</SkeletonRegion>;
 }

@@ -10,8 +10,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
@@ -81,7 +81,7 @@ function PermissionsPageContent() {
   const data = useRoles();
   const { roles, templates, loading, loadError, load } = data;
   const [createOpen, setCreateOpen] = useState(false);
-  const { tab, hrefFor } = useUrlTab({
+  const { tab, navItem } = useUrlTab({
     values: ["roles", "rules", "deleted"] as const,
     defaultValue: "roles",
   });
@@ -200,20 +200,18 @@ function PermissionsPageContent() {
         nav={
           <UnderlineNav
             label={t("rolesTitle")}
-            items={(
-              [
-                ["roles", t("rolesTitle")],
-                ["rules", t("grantRulesTitle")],
-                ["deleted", t("deletedRolesView")],
-              ] as const
-            ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+            items={[
+              navItem("roles", t("rolesTitle")),
+              navItem("rules", t("grantRulesTitle")),
+              navItem("deleted", t("deletedRolesView")),
+            ]}
           />
         }
       />
       {tab === "rules" && <GrantRulesOverview />}
       {tab === "deleted" && trashPanel}
       {tab !== "roles" ? null : loadError ? (
-        <ContextualError message={loadError} onRetry={() => void load()} />
+        <LoadFailure title={t("couldNotLoadRoles")} error={loadError} onRetry={() => void load()} />
       ) : loading ? (
         <SkeletonRegion>
           <SkeletonRows rows={5} meta trailing framed />

@@ -1,24 +1,16 @@
-import { errorDetailsValues, errorReasonCopyKey } from "@hackos/shared/error-reasons";
+import { apiErrorCopyKey, errorDetailsValues } from "@hackos/shared/error-reasons";
 import commonEn from "@hackos/shared/locales/en/common.json";
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { ApiError } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
-import type { MessageKey, Translate } from "@/lib/i18n";
+import type { Translate } from "@/lib/i18n";
 
 /** Never returns `ApiError.message`, which is English server copy (#1013). */
 export function apiErrorCopy(err: unknown, t: Translate): string | null {
   if (err instanceof RequestTimeoutError) return t("apiError_client_read_timeout");
   if (!(err instanceof ApiError)) return null;
-  const reason = apiErrorReason(err);
-  if (reason) {
-    const key = errorReasonCopyKey(reason);
-    if (key in commonEn) return t(key as MessageKey, errorDetailsValues(err.details));
-  }
-  if (err.status === 401) return t("apiErrorSessionExpired");
-  if (err.status === 403) return t("apiErrorForbidden");
-  if (err.status === 429) return t("apiErrorRateLimited");
-  if (err.status >= 500) return t("apiErrorServer");
-  return null;
+  const key = apiErrorCopyKey(err.status, apiErrorReason(err), commonEn);
+  return key && t(key, errorDetailsValues(err.details));
 }
 
 export function apiErrorText(err: unknown, t: Translate, fallback: string): string {

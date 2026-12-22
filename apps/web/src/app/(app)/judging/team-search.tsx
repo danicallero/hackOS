@@ -2,6 +2,7 @@
 
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
+import { EmptyLine } from "@/components/common/empty-state";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
 import { SearchField } from "@/components/common/search-field";
@@ -56,93 +57,95 @@ export function TeamSearch({
           <SkeletonRows rows={2} meta />
         </SkeletonRegion>
       ) : results.length === 0 ? (
-        <p className="text-muted-foreground py-2 text-sm">{t("noResultsLabel")}</p>
+        <EmptyLine>{t("noResultsLabel")}</EmptyLine>
       ) : (
-        <ul className="divide-border/60 max-h-80 divide-y overflow-y-auto border-b">
-          {results.map((entry) => (
-            <li key={entry.id} className="py-3">
-              <p className="truncate type-label">{entryLabel(entry, t)}</p>
-              <div className="mt-1 flex flex-wrap items-center gap-2">
-                <QueueStatusBadge status={entry.status} />
-                {entry.has_review && (
-                  <ReviewStatusBadge
-                    status={entry.review_status === "submitted" ? "submitted" : "draft"}
-                  />
+        <div className="border-b">
+          <ul className="divide-border/60 -mx-1 max-h-80 divide-y overflow-y-auto px-1">
+            {results.map((entry) => (
+              <li key={entry.id} className="py-3">
+                <p className="truncate type-label">{entryLabel(entry, t)}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <QueueStatusBadge status={entry.status} />
+                  {entry.has_review && (
+                    <ReviewStatusBadge
+                      status={entry.review_status === "submitted" ? "submitted" : "draft"}
+                    />
+                  )}
+                </div>
+                {entry.blocked_by_room_name ? (
+                  <p className="text-warning mt-2 text-pretty text-xs" role="status">
+                    {t("teamBusyInOtherRoom", { room: entry.blocked_by_room_name })}
+                  </p>
+                ) : null}
+                {entry.has_review ? (
+                  <Button
+                    className="mt-2 w-full"
+                    disabled={busy != null || !canJudge}
+                    onClick={() => onOpenReview(entry)}
+                  >
+                    {t("openExistingEvaluation")}
+                  </Button>
+                ) : ["completed", "cancelled", "disqualified"].includes(entry.status) ? (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
+                      onClick={() => onReEnter(entry, "top")}
+                      loading={busy === `re-enter-${entry.id}-top`}
+                    >
+                      {t("reenterTop")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
+                      onClick={() => onReEnter(entry, "bottom")}
+                      loading={busy === `re-enter-${entry.id}-bottom`}
+                    >
+                      {t("reenterBottom")}
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <Button
+                      variant="outline"
+                      disabled={
+                        busy != null ||
+                        (!canOperate && !canJudge) ||
+                        Boolean(entry.blocked_by_room_name)
+                      }
+                      onClick={() => onAddTop(entry)}
+                      loading={busy === `move-top-${entry.id}`}
+                    >
+                      <ArrowLineUpIcon aria-hidden="true" className="size-4" />
+                      {t("topOfQueue")}
+                    </Button>
+                    <Button
+                      disabled={
+                        busy != null ||
+                        (!canOperate && !canJudge) ||
+                        Boolean(entry.blocked_by_room_name)
+                      }
+                      onClick={() => onAddWaiting(entry)}
+                      loading={busy === `add-waiting-${entry.id}`}
+                    >
+                      <DoorOpenIcon aria-hidden="true" className="size-4" />
+                      {t("waitingRoomButton")}
+                    </Button>
+                    <Button
+                      className="col-span-2"
+                      disabled={busy != null || !canJudge || Boolean(entry.blocked_by_room_name)}
+                      onClick={() => onBringIn(entry)}
+                      loading={busy === `manual-${entry.id}`}
+                    >
+                      <DoorOpenIcon aria-hidden="true" className="size-4" />
+                      {t("bringInDirectly")}
+                    </Button>
+                  </div>
                 )}
-              </div>
-              {entry.blocked_by_room_name ? (
-                <p className="text-warning mt-2 text-pretty text-xs" role="status">
-                  {t("teamBusyInOtherRoom", { room: entry.blocked_by_room_name })}
-                </p>
-              ) : null}
-              {entry.has_review ? (
-                <Button
-                  className="mt-2 w-full"
-                  disabled={busy != null || !canJudge}
-                  onClick={() => onOpenReview(entry)}
-                >
-                  {t("openExistingEvaluation")}
-                </Button>
-              ) : ["completed", "cancelled", "disqualified"].includes(entry.status) ? (
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
-                    onClick={() => onReEnter(entry, "top")}
-                    loading={busy === `re-enter-${entry.id}-top`}
-                  >
-                    {t("reenterTop")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={busy != null || !canOperate || Boolean(entry.blocked_by_room_name)}
-                    onClick={() => onReEnter(entry, "bottom")}
-                    loading={busy === `re-enter-${entry.id}-bottom`}
-                  >
-                    {t("reenterBottom")}
-                  </Button>
-                </div>
-              ) : (
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    disabled={
-                      busy != null ||
-                      (!canOperate && !canJudge) ||
-                      Boolean(entry.blocked_by_room_name)
-                    }
-                    onClick={() => onAddTop(entry)}
-                    loading={busy === `move-top-${entry.id}`}
-                  >
-                    <ArrowLineUpIcon aria-hidden="true" className="size-4" />
-                    {t("topOfQueue")}
-                  </Button>
-                  <Button
-                    disabled={
-                      busy != null ||
-                      (!canOperate && !canJudge) ||
-                      Boolean(entry.blocked_by_room_name)
-                    }
-                    onClick={() => onAddWaiting(entry)}
-                    loading={busy === `add-waiting-${entry.id}`}
-                  >
-                    <DoorOpenIcon aria-hidden="true" className="size-4" />
-                    {t("waitingRoomButton")}
-                  </Button>
-                  <Button
-                    className="col-span-2"
-                    disabled={busy != null || !canJudge || Boolean(entry.blocked_by_room_name)}
-                    onClick={() => onBringIn(entry)}
-                    loading={busy === `manual-${entry.id}`}
-                  >
-                    <DoorOpenIcon aria-hidden="true" className="size-4" />
-                    {t("bringInDirectly")}
-                  </Button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );

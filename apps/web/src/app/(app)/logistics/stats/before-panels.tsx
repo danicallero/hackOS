@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  closestCenter,
-  DndContext,
-  type DragEndEvent,
-  DragOverlay,
-  type DragStartEvent,
-} from "@dnd-kit/core";
+import { closestCenter, DndContext, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
 import {
   arrayMove,
   rectSortingStrategy,
@@ -24,15 +18,11 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelTone as StatTone } from "@/components/common/chart-panel";
-import { ContextualError } from "@/components/common/contextual-error";
-import {
-  DragHandle,
-  dragOverlayDropAnimation,
-  useReducedDragMotion,
-} from "@/components/common/drag-handle";
+import { DragHandle, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { KpiStrip } from "@/components/common/kpi-strip";
+import { LoadFailure } from "@/components/common/load-failure";
 import { CountFacts, KeyFacts } from "@/components/common/record-layout";
 import {
   SkeletonChartPanel,
@@ -155,7 +145,6 @@ export function BeforePanels({
   onRetry: () => void;
   editMode?: boolean;
 }) {
-  const reducedDragMotion = useReducedDragMotion();
   const [activePanel, setActivePanel] = useState<string | null>(null);
   const [activePanelSize, setActivePanelSize] = useState<{ width: number; height: number } | null>(
     null,
@@ -383,7 +372,7 @@ export function BeforePanels({
             ))}
           </div>
         </SortableContext>
-        <DragOverlay dropAnimation={reducedDragMotion ? null : dragOverlayDropAnimation}>
+        <SortableOverlay>
           {activePanel && (
             <div
               inert
@@ -394,7 +383,7 @@ export function BeforePanels({
               {renderPanel(activePanel)}
             </div>
           )}
-        </DragOverlay>
+        </SortableOverlay>
       </DndContext>
       {hasEmptyPanels && <NoDataYet />}
     </div>
@@ -435,7 +424,7 @@ function SortablePanel({
     <div
       ref={setNodeRef}
       data-drop-placeholder={isDragging || undefined}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         "relative flex min-w-0 flex-col motion-reduce:transition-none!",
         width === 2 && "@3xl:col-span-2",
@@ -693,10 +682,10 @@ function FunnelKpis({
     );
   if (!stats)
     return error ? (
-      <ContextualError message={error} onRetry={onRetry} />
+      <LoadFailure title={t("couldNotLoadStatistics")} error={error} onRetry={onRetry} />
     ) : (
       <EmptyState
-        art="list"
+        art="chart"
         title={t("noApplicationStatistics")}
         action={
           <Button variant="outline" onClick={onRetry}>

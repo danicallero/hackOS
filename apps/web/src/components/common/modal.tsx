@@ -1,6 +1,7 @@
 "use client";
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { InlineEmptyScope } from "@/components/common/empty-state";
 import {
   Dialog,
   DialogContent,
@@ -112,8 +113,9 @@ export function Modal({
             </div>
           )}
         </DialogHeader>
-        <div className="-mx-6 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6">
-          {children}
+        {/* The vertical bleed keeps a field's focus ring inside the scroll clip. */}
+        <div className="-mx-6 -my-1 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6 py-1">
+          <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}
       </DialogContent>

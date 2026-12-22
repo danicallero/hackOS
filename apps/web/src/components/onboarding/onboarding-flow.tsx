@@ -14,7 +14,7 @@ import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { DietaryStep } from "@/components/onboarding/dietary-step";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import {
@@ -176,8 +176,9 @@ export function OnboardingFlow() {
         symbol={SparkleIcon}
         title={t("onboardingIntroTitle")}
       >
-        <ContextualError
-          message={apiErrorText(state.error, t, t("onboardingCouldNotLoad"))}
+        <LoadFailure
+          title={t("onboardingCouldNotLoad")}
+          error={state.error}
           onRetry={state.reload}
         />
         <JourneyDock exits={[{ label: t("onboardingFinishLater"), onClick: away }]} />

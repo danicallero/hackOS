@@ -397,7 +397,7 @@ export function RequestDetail({
           <p className="text-muted-foreground text-sm">{t("helpDeskSponsorPreferred")}</p>
         ) : null}
         {request.status === "open" && request.routing === "none" && request.viewer.canCancel ? (
-          <EmptyState art="list" inline title={t("helpDeskNoAudience")} />
+          <EmptyState art="clock" inline title={t("helpDeskNoAudience")} />
         ) : null}
         {request.status === "open" && request.routing === "fallback" ? (
           <p className="text-muted-foreground text-sm">{t("helpDeskFallback")}</p>
@@ -479,7 +479,7 @@ export function RequestDetail({
       <AlertModal
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
-        title={t("helpDeskCancel")}
+        title={t("helpDeskCancelQuestion")}
         description={t("helpDeskCancelConsequence")}
         cancelLabel={t("keepEditing")}
         confirmLabel={t("helpDeskCancel")}

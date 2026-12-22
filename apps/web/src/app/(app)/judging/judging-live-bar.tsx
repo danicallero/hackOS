@@ -68,7 +68,7 @@ export function JudgingRoomSelect({
           id="queue-room"
           aria-label={t("roomLabel")}
           title={activeLabel}
-          className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+          className="text-muted-foreground hover:text-foreground max-w-[min(20rem,100%)] max-md:-ms-3 border-transparent bg-transparent shadow-none *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
         >
           <SelectValue placeholder={t("selectRoomPlaceholder")} />
         </SelectTrigger>
@@ -86,6 +86,7 @@ export function JudgingRoomSelect({
 
 /** H35, H40 */
 export function JudgingHeaderActions({
+  only,
   hasRoom,
   isPaused,
   canPause,
@@ -101,6 +102,8 @@ export function JudgingHeaderActions({
   onPause,
   onResume,
 }: {
+  /** A phone splits them: the menu beside the title, the room's state beside the room. */
+  only?: "menu" | "room";
   hasRoom: boolean;
   isPaused: boolean;
   canPause: boolean;
@@ -121,22 +124,87 @@ export function JudgingHeaderActions({
   const { demo } = useJudgingSource();
   const [confirmPause, setConfirmPause] = useState(false);
   const pauseDisabled = !hasRoom || busy === "pause" || !canPause;
+  const demoLink = (
+    <Link
+      href="/judging/demo"
+      onNavigate={(event) => {
+        const href = judgingForm && judgingDemoHref(judgingForm);
+        if (!href) return;
+        event.preventDefault();
+        router.push(href);
+      }}
+    >
+      {t("judgingDemoMode")}
+    </Link>
+  );
+  const menu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          // The tour points at View project in this menu.
+          {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
+          variant="outline"
+          label={t("moreActions")}
+        >
+          <DotsThreeIcon aria-hidden="true" weight="bold" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        {!demo && (
+          <DropdownMenuItem asChild className="md:hidden">
+            {demoLink}
+          </DropdownMenuItem>
+        )}
+        {canExport && challengeId && (
+          <>
+            <DropdownMenuLabel className="text-muted-foreground">
+              {t("judgingMenuExport")}
+            </DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
+                {t("judgingExportEvaluations")}
+              </a>
+            </DropdownMenuItem>
+          </>
+        )}
+        {canJudge && (
+          <>
+            {canExport && challengeId && <DropdownMenuSeparator />}
+            <DropdownMenuLabel className="text-muted-foreground">
+              {t("judgingMenuView")}
+            </DropdownMenuLabel>
+            <DropdownMenuCheckboxItem
+              checked={focusMode}
+              onCheckedChange={(checked) => onFocusModeChange(checked === true)}
+            >
+              {t("judgingExpanded")}
+            </DropdownMenuCheckboxItem>
+            {!demo && (
+              <DropdownMenuCheckboxItem
+                className="max-lg:hidden"
+                checked={windowOnLinks}
+                onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
+              >
+                {t("judgingLinksInWindow")}
+              </DropdownMenuCheckboxItem>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  if (only === "menu") return menu;
   return (
     <>
-      {hasRoom && isPaused && <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>}
-      {!demo && (
+      {hasRoom && isPaused && (only !== "room" || !canPause) && (
+        <StatusBadge tone="warning">{t("roomStatePaused")}</StatusBadge>
+      )}
+      {!demo && !only && (
         <Button asChild variant="outline">
-          <Link
-            href="/judging/demo"
-            onNavigate={(event) => {
-              const href = judgingForm && judgingDemoHref(judgingForm);
-              if (!href) return;
-              event.preventDefault();
-              router.push(href);
-            }}
-          >
-            {t("judgingDemoMode")}
-          </Link>
+          {demoLink}
         </Button>
       )}
       {!demo && hasRoom && !isPaused && (
@@ -150,58 +218,7 @@ export function JudgingHeaderActions({
           {t("pause")}
         </Button>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            // The tour points at View project in this menu.
-            {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
-            variant="outline"
-            label={t("moreActions")}
-          >
-            <DotsThreeIcon aria-hidden="true" weight="bold" />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-60">
-          {canExport && challengeId && (
-            <>
-              <DropdownMenuLabel className="text-muted-foreground">
-                {t("judgingMenuExport")}
-              </DropdownMenuLabel>
-              <DropdownMenuItem asChild>
-                <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
-                  {t("judgingExportEvaluations")}
-                </a>
-              </DropdownMenuItem>
-            </>
-          )}
-          {canJudge && (
-            <>
-              {canExport && challengeId && <DropdownMenuSeparator />}
-              <DropdownMenuLabel className="text-muted-foreground">
-                {t("judgingMenuView")}
-              </DropdownMenuLabel>
-              <DropdownMenuCheckboxItem
-                checked={focusMode}
-                onCheckedChange={(checked) => onFocusModeChange(checked === true)}
-              >
-                {t("judgingExpanded")}
-              </DropdownMenuCheckboxItem>
-              {!demo && (
-                <DropdownMenuCheckboxItem
-                  className="max-lg:hidden"
-                  checked={windowOnLinks}
-                  onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
-                >
-                  {t("judgingLinksInWindow")}
-                </DropdownMenuCheckboxItem>
-              )}
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {!only && menu}
       <AlertModal
         open={confirmPause}
         onOpenChange={setConfirmPause}

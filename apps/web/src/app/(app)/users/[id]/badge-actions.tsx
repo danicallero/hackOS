@@ -108,7 +108,12 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
   const saveLabel = accredited ? t("rotateBadge") : t("assignBadgeAction");
 
   return {
-    primary: accredited ? null : <Button onClick={() => open("save")}>{saveLabel}</Button>,
+    primary: accredited ? null : (
+      <Button onClick={() => open("save")}>
+        <IdentificationBadgeIcon aria-hidden="true" />
+        {saveLabel}
+      </Button>
+    ),
     menuItems: accredited ? (
       <>
         <DropdownMenuItem onSelect={() => open("save")}>
@@ -165,8 +170,8 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
         <AlertModal
           open={dialog === "remove"}
           onOpenChange={(next) => !next && setDialog(null)}
-          title={t("removeBadge")}
-          description={t("removeBadgeConfirm", { badge: person.currentBadge ?? "" })}
+          title={t("removeBadgeQuestion", { badge: person.currentBadge ?? "" })}
+          description={t("removeBadgeConfirm")}
           cancelLabel={t("cancel")}
           confirmLabel={t("removeBadge")}
           destructive

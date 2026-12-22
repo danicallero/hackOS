@@ -44,7 +44,7 @@ export default function QueueOperationsPage() {
     isSponsorRep: Boolean(me?.isSponsorRep),
   });
   // A queue no room serves is only reachable from the queues view.
-  const { tab: requestedTab, hrefFor } = useUrlTab({
+  const { tab: requestedTab, navItem } = useUrlTab({
     values: canAdmin
       ? (["rooms", "queues", "configuration"] as const)
       : (["rooms", "queues"] as const),
@@ -52,7 +52,7 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
@@ -186,25 +186,18 @@ export default function QueueOperationsPage() {
             <UnderlineNav
               label={t("queueOperations")}
               items={[
-                { value: "rooms" as const, label: t("allRoomsOverview") },
-                { value: "queues" as const, label: t("judgingQueues") },
-                ...(canAdmin
-                  ? [{ value: "configuration" as const, label: t("roomConfigurationTitle") }]
-                  : []),
-              ].map(({ value, label }) => ({
-                href: hrefFor(value),
-                label,
-                current: tab === value,
-              }))}
+                navItem("rooms", t("allRoomsOverview")),
+                navItem("queues", t("judgingQueues")),
+                ...(canAdmin ? [navItem("configuration", t("roomConfigurationTitle"))] : []),
+              ]}
             />
           )
         }
-        mobileAction={isMobile && roomCreateHost}
         primaryAction={
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
           ) : (
-            !isMobile && roomCreateHost
+            roomCreateHost
           )
         }
         secondaryActions={

@@ -526,4 +526,60 @@ describe("event config (H45/H47)", () => {
       hacking_starts_at: "2026-03-01T10:00:00+00:00",
     });
   });
+
+  describe("multilingual tagline (H49)", () => {
+    async function manage() {
+      const a = await getApp();
+      const manager = await createUserWithCapabilities([CAPABILITIES.EVENT_MANAGE]);
+      return async (payload: Record<string, unknown>) =>
+        a.inject({ method: "PUT", url: "/api/event", headers: asUser(manager), payload });
+    }
+
+    it("stores each language and mirrors the first non-empty one", async () => {
+      const put = await manage();
+      const saved = await put({ taglineI18n: { en: " ", es: " Crea en equipo ", gl: "" } });
+      expect(saved.statusCode).toBe(200);
+      const expected = {
+        tagline: "Crea en equipo",
+        taglineI18n: { en: "", es: "Crea en equipo", gl: "" },
+      };
+      expect(saved.json()).toMatchObject(expected);
+      const feed = await (await getApp()).inject({ method: "GET", url: "/api/public/event" });
+      expect(feed.json()).toMatchObject(expected);
+    });
+
+    it("clears the tagline when every language is empty", async () => {
+      const put = await manage();
+      await put({ taglineI18n: { en: "Build", es: "Crea", gl: "Crea" } });
+      const cleared = await put({ taglineI18n: { en: "", es: " ", gl: "" } });
+      expect(cleared.json()).toMatchObject({ tagline: null, taglineI18n: null });
+    });
+
+    it("keeps translations when a plain tagline is unchanged and drops them when it differs", async () => {
+      const put = await manage();
+      const taglineI18n = { en: "Build", es: "Crea", gl: "Fai" };
+      await put({ taglineI18n });
+      expect((await put({ name: "Event", tagline: "Build" })).json()).toMatchObject({
+        tagline: "Build",
+        taglineI18n,
+      });
+      expect((await put({ tagline: "Ship" })).json()).toMatchObject({
+        tagline: "Ship",
+        taglineI18n: null,
+      });
+    });
+
+    it("rejects a missing language and a caller without event:manage (H8)", async () => {
+      const put = await manage();
+      expect((await put({ taglineI18n: { en: "Build" } })).statusCode).toBe(400);
+      const venueOnly = await createUserWithCapabilities([CAPABILITIES.VENUE_MANAGE]);
+      const denied = await (await getApp()).inject({
+        method: "PUT",
+        url: "/api/event",
+        headers: asUser(venueOnly),
+        payload: { taglineI18n: { en: "Build", es: "Crea", gl: "Fai" } },
+      });
+      expect(denied.statusCode).toBe(403);
+    });
+  });
 });

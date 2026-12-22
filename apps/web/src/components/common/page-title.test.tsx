@@ -1,6 +1,6 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -36,5 +36,28 @@ describe("PageTitle (#1479)", () => {
 
     expect(document.querySelectorAll("title")).toHaveLength(1);
     expect(document.title).toBe("Sign in | hackOS");
+  });
+
+  it("restores a title with repeated whitespace once when metadata streams in late", async () => {
+    document.head.append(document.createElement("title"));
+    const native = Object.getOwnPropertyDescriptor(Document.prototype, "title");
+    let writes = 0;
+    // Capped: an endless observer loop would otherwise hang the test runner.
+    vi.spyOn(document, "title", "set").mockImplementation((value) => {
+      writes += 1;
+      if (writes <= 10) native?.set?.call(document, value);
+    });
+
+    act(() => root.render(<PageTitle title={"Ana \t Example\n Surname"} />));
+    writes = 0;
+    const streamed = document.querySelector("title");
+    if (streamed) streamed.textContent = "hackOS";
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve));
+    });
+
+    expect(writes).toBe(1);
+    expect(document.title).toBe("Ana Example Surname | hackOS");
+    vi.restoreAllMocks();
   });
 });

@@ -207,6 +207,35 @@ function splitViewKeepsSelection(file) {
     violations.push(`${file}: SplitView items without useHeldList (the item being read vanishes)`);
 }
 
+// docs/ui-standard.md §3 States: what replaces an empty list is centred, so it is never a bare
+// muted paragraph.
+const emptyCondition = /^(?:![\w.]+ && )*(?:!(?:[\w.?]+)\.length|[\w.?]+\.length === 0)$/;
+function handRolledEmpty(node, source) {
+  if (!ts.isJsxElement(node) || !/^(?:p|div)$/.test(node.openingElement.tagName.getText(source)))
+    return false;
+  if (!/className="[^"]*\btext-muted-foreground\b/.test(node.openingElement.getText(source)))
+    return false;
+  const content = node.children.filter((child) => !ts.isJsxText(child) || child.text.trim());
+  if (content.length !== 1 || !/^\{t\(\s*"\w+",?\s*\)\}$/.test(content[0].getText(source)))
+    return false;
+  let branch = node;
+  while (ts.isParenthesizedExpression(branch.parent)) branch = branch.parent;
+  const owner = branch.parent;
+  const condition =
+    ts.isConditionalExpression(owner) && owner.whenTrue === branch
+      ? owner.condition
+      : ts.isBinaryExpression(owner) && owner.right === branch
+        ? owner.left
+        : ts.isReturnStatement(owner)
+          ? returnCondition(owner)
+          : null;
+  return condition !== null && emptyCondition.test(condition.getText(source));
+}
+function returnCondition(statement) {
+  const parent = ts.isBlock(statement.parent) ? statement.parent.parent : statement.parent;
+  return ts.isIfStatement(parent) ? parent.expression : null;
+}
+
 // docs/ui-standard.md §3: a route with nothing to show is a `PageState`, never a
 // region's error or a bare illustration that leaves no way back.
 function pageStates(file) {
@@ -492,6 +521,11 @@ function scan(file) {
           report(node, rule[1]);
       }
     }
+    if (!file.startsWith(docSite) && handRolledEmpty(node, source))
+      report(
+        node,
+        "hand-rolled empty text (EmptyState, or EmptyLine where a drawing does not fit)",
+      );
     ts.forEachChild(node, visit);
   }
   visit(source);

@@ -2,12 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Spinner } from "@/components/common/spinner";
 import { PendingRemovalScreen } from "@/components/layout/pending-removal-screen";
 import { OnboardingEntry } from "@/components/onboarding/onboarding-entry";
 import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
@@ -39,9 +38,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   if (unreachable) {
     return (
       <main className="flex min-h-dvh items-center justify-center px-4">
-        <ContextualError
+        <LoadFailure
           className="max-w-md"
-          message={apiErrorText(error, t, t("pageCouldNotLoad"))}
+          title={t("pageCouldNotLoad")}
+          error={error}
           onRetry={() => void refresh()}
         />
       </main>

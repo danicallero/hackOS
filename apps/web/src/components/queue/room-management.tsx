@@ -10,7 +10,6 @@ import { createPortal } from "react-dom";
 import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { FieldError } from "@/components/common/form-rows";
-import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { RoomFormPanel, type RoomFormValues } from "@/components/queue/room-form-panel";
@@ -45,7 +44,7 @@ export function RoomManagement({
   embedded?: boolean;
   actionHost?: HTMLDivElement | null;
 }) {
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const { t } = useLocale();
   const { can } = useSessionContext();
   const canAdmin = can(CAPABILITIES.QUEUE_ADMIN);
@@ -129,9 +128,7 @@ export function RoomManagement({
   useLiveReload(
     REALTIME_SCOPES.QUEUE,
     [EVENTS.QUEUE_ENTRY_CHANGED, EVENTS.QUEUE_ROOM_CHANGED],
-    () => {
-      if (!editingRef.current) void load();
-    },
+    () => (editingRef.current ? undefined : load()),
   );
 
   const openCreatePanel = (trigger: HTMLButtonElement) => {
@@ -231,11 +228,7 @@ export function RoomManagement({
 
   if (!canAdmin) return <AccessDenied ask={t("roomAdminDeniedDesc")} />;
 
-  const createAction = isMobile ? (
-    <IconButton label={t("createRoom")} onClick={(event) => openCreatePanel(event.currentTarget)}>
-      <PlusIcon aria-hidden="true" />
-    </IconButton>
-  ) : (
+  const createAction = (
     <Button onClick={(event) => openCreatePanel(event.currentTarget)}>
       <PlusIcon className="size-4" aria-hidden="true" />
       {t("createRoom")}
@@ -248,11 +241,7 @@ export function RoomManagement({
       {embedded ? (
         actionHost && createPortal(createAction, actionHost)
       ) : (
-        <PageHeader
-          title={t("roomConfigurationTitle")}
-          mobileAction={isMobile && createAction}
-          primaryAction={!isMobile && createAction}
-        />
+        <PageHeader title={t("roomConfigurationTitle")} primaryAction={createAction} />
       )}
 
       <div className="space-y-4">
@@ -276,8 +265,8 @@ export function RoomManagement({
         onOpenChange={(open) => {
           if (!open) setRoomToDelete(null);
         }}
-        title={t("deleteRoom")}
-        description={t("deleteRoomDesc", { room: roomToDelete?.name ?? "" })}
+        title={t("deleteRoomQuestion", { room: roomToDelete?.name ?? "" })}
+        description={t("deleteRoomDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteRoom")}
         destructive

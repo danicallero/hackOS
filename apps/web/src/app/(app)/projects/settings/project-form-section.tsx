@@ -3,12 +3,11 @@
 // H19
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { QuestionsCard } from "@/components/forms/questions-card";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
 import { nativeProjects } from "@/lib/native-projects";
 
@@ -18,15 +17,11 @@ export function ProjectFormSection({ onDirtyChange }: { onDirtyChange: (dirty: b
     data: definition,
     error,
     reload,
+    refresh,
   } = useServerResource(["project-form"], nativeProjects.definition);
-  useLiveReload(domainScope(SSE_TOPICS.PROJECTS), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.PROJECTS), [EVENTS.DOMAIN_CHANGED], refresh);
   if (error) {
-    return (
-      <ContextualError
-        message={apiErrorText(error, t, t("couldNotLoadProject"))}
-        onRetry={reload}
-      />
-    );
+    return <LoadFailure title={t("couldNotLoadProject")} error={error} onRetry={reload} />;
   }
   if (!definition)
     return (

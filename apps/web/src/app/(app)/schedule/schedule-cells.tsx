@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAudienceRoles } from "@/hooks/use-audience-roles";
+import { useFocusWhenSettled } from "@/hooks/use-focus-when-settled";
 import { useInlineEditState } from "@/hooks/use-inline-edit-state";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -29,7 +30,7 @@ import { formatEventDate, fromDatetimeLocal, toDatetimeLocal } from "@/lib/datet
 import { useLocale } from "@/lib/i18n";
 import { logisticsApi, type PublicScheduleItem, type ScheduleAudience } from "@/lib/logistics";
 import { toast } from "@/lib/toast";
-import { commitAndNavigate, handleScheduleGridKeyDown, refocusScheduleCell } from "./schedule-grid";
+import { commitAndNavigate, handleScheduleGridKeyDown, scheduleCellFocus } from "./schedule-grid";
 import {
   editingNavigationDirection,
   ownerDisplayName,
@@ -167,6 +168,7 @@ export function EditableTimeCell({
   const { t } = useLocale();
   const { editing, setEditing, draft, setDraft, saving, setSaving, inputRef } =
     useInlineEditState(value);
+  const focusWhenSettled = useFocusWhenSettled(saving);
 
   async function commit(nextDraft = draft): Promise<boolean> {
     if (saving) return false;
@@ -230,11 +232,11 @@ export function EditableTimeCell({
           const input = e.currentTarget;
           if (e.key === "Enter") {
             e.preventDefault();
-            void commit(input.value).then(() => refocusScheduleCell(input));
+            void commit(input.value).then(() => focusWhenSettled(scheduleCellFocus(input)));
           } else if (e.key === "Escape") {
             setDraft(value);
             setEditing(false);
-            refocusScheduleCell(input);
+            focusWhenSettled(scheduleCellFocus(input));
           }
         }}
         className="w-full border-0 bg-transparent font-mono text-sm tabular-nums shadow-none"
@@ -330,7 +332,7 @@ export function EditableAudienceCell({
         </PlainButton>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3">
-        <div className="max-h-64 space-y-1 overflow-y-auto">
+        <div className="-mx-1 -mt-1 max-h-64 space-y-1 overflow-y-auto p-1">
           {audienceRoles.roles
             .map((role) => ({ value: `role:${role.id}` as ScheduleAudience, label: role.name }))
             .map(({ value, label }) => (
@@ -423,6 +425,7 @@ export function EditablePublishDateCell({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(() => toDatetimeLocal(value));
   const [saving, setSaving] = useState(false);
+  const focusWhenSettled = useFocusWhenSettled(saving);
 
   useEffect(() => {
     if (!editing) setDraft(toDatetimeLocal(value));
@@ -488,11 +491,11 @@ export function EditablePublishDateCell({
           const input = event.currentTarget;
           if (event.key === "Enter") {
             event.preventDefault();
-            void commit(input.value).then(() => refocusScheduleCell(input));
+            void commit(input.value).then(() => focusWhenSettled(scheduleCellFocus(input)));
           } else if (event.key === "Escape") {
             setDraft(toDatetimeLocal(value));
             setEditing(false);
-            refocusScheduleCell(input);
+            focusWhenSettled(scheduleCellFocus(input));
           }
         }}
         disabled={saving}

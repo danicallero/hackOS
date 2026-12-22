@@ -91,7 +91,7 @@ subscriber reconnects. Clients recover with the same reconnect and refetch.
 A draining API replica refuses new streams with 503 and ends its open streams
 at random moments within `SSE_DRAIN_SPREAD_MS` (5 s by default). Each client
 sees a clean end, reconnects through the deployment proxy to the remaining
-replica after its normal 1 s retry, and resyncs its scopes; events published
+replica after its normal 1 s retry (longer if its stream had been open under 10 s), and resyncs its scopes; events published
 during that second are not replayed. Both releases share `SSE_NAMESPACE`
 while they overlap, so events from either reach every client. Disconnects
 caused by the drain count as `hackos_sse_disconnects_total{reason="shutdown"}`.
@@ -174,10 +174,12 @@ count each scope attachment separately, including aliases of one broker topic.
 
 Only successful `text/event-stream` responses establish a connection. Wrong
 content types are canceled and retry with backoff without triggering recovery
-reads. Retry uses exponential 1–30 second backoff plus jitter, honors `Retry-After` as
+reads. Retry uses exponential 1–30 second backoff plus jitter, returns to 1 second only after
+a stream stayed open for 10 seconds (each reconnect refetches every live read, so a stream
+that opens and drops must back off), honors `Retry-After` as
 a minimum (including values over 60 seconds), and prevents stale reader loops
 from scheduling retries. Logical subscription changes coalesce independently
-of that failure backoff. Web recovery reads retain exact-resource invalidation,
+of that failure backoff. Web recovery reads retain exact-resource expiry,
 deduplication, debounce and disconnected-only polling.
 
 ## Qualification and rollout

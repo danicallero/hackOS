@@ -7,9 +7,9 @@ import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Spinner } from "@/components/common/spinner";
 import type { PublicEvent } from "@/components/public/public-types";
 import {
@@ -50,6 +50,7 @@ export function PublicScheduleView() {
   const [scheduleLoading, setScheduleLoading] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const loadError = eventError ?? scheduleError;
   // H59 follow-up: options come from what this caller received, never a static list.
   const [segmentFilter, setSegmentFilter] = useState<Set<ViewerScheduleSegment>>(new Set());
   // Independent of the audience filter, so the two combine.
@@ -221,13 +222,15 @@ export function PublicScheduleView() {
           <Spinner className="size-6" />
           <span className="sr-only">{t("loading")}</span>
         </div>
-      ) : eventError || scheduleError ? (
-        <div className="space-y-4">
-          {eventError && <ContextualError message={eventError} onRetry={() => void loadEvent()} />}
-          {scheduleError && (
-            <ContextualError message={scheduleError} onRetry={() => void loadSchedule()} />
-          )}
-        </div>
+      ) : loadError ? (
+        <LoadFailure
+          title={t("couldNotLoadSchedule")}
+          error={loadError}
+          onRetry={() => {
+            if (eventError) void loadEvent();
+            if (scheduleError) void loadSchedule();
+          }}
+        />
       ) : (
         event &&
         displayedItems && (

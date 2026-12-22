@@ -177,6 +177,7 @@ pnpm typecheck                        # API, web and mobile
 
 pnpm lint                             # Biome and repository guards
 pnpm check:patterns                   # UI pattern guard
+pnpm check:duplication                # blocks SonarCloud would count as duplicated
 pnpm --filter @hackos/api test        # API integration tests (needs pnpm infra:up)
 pnpm --filter @hackos/api test:serial test/<file>.test.ts   # one API test file
 pnpm --filter @hackos/web test        # web unit tests

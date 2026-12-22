@@ -1,5 +1,6 @@
 import { isMaintenanceError, maintenancePhaseOf } from "@hackos/shared/maintenance";
 import { REQUEST_TIMEOUT_MS, withRequestTimeout } from "@hackos/shared/request-timeout";
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { authClient } from "./auth-client";
 import { clientHeaders } from "./client-build";
 import { editionHeaders } from "./edition";
@@ -72,7 +73,7 @@ export async function apiFetch<T>(path: string, init?: ApiFetchInit): Promise<T>
   const boundSessionCookie = sessionCookie ?? getCurrentSessionCookie();
 
   // `$fetch` resolves relative paths under /api/auth, so pass an absolute URL.
-  const url = `${API_URL.replace(/\/+$/, "")}${path}`;
+  const url = `${withoutTrailingSlashes(API_URL)}${path}`;
   const method = requestInit.method?.toUpperCase() ?? "GET";
   const mutationHeaders = new Headers(requestInit.headers);
   for (const [name, value] of Object.entries(clientHeaders())) mutationHeaders.set(name, value);

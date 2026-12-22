@@ -1,6 +1,8 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
@@ -293,6 +295,7 @@ export function ProjectEditor({
         setEditing((value) => !value);
       }}
     >
+      {editing ? <EyeIcon aria-hidden="true" /> : <PencilSimpleIcon aria-hidden="true" />}
       {t(editing ? "viewProject" : "editProjectDetails")}
     </Button>
   ) : project.canWithdraw ? (
@@ -301,7 +304,12 @@ export function ProjectEditor({
     </Button>
   ) : undefined;
   const returnAction = staff && status === "submitted" && can(CAPABILITIES.PROJECTS_EDIT) && (
-    <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
+    <Button
+      variant="ghost"
+      className="-ms-[calc(1.25rem+1px)]"
+      disabled={busy}
+      onClick={() => setReturnOpen(true)}
+    >
       {t("projectReturnCta")}
     </Button>
   );
@@ -326,10 +334,9 @@ export function ProjectEditor({
       }
       primaryAction={submitAction ?? editAction}
       secondaryActions={
-        reviewAction || returnAction || (submitAction && editAction) ? (
+        reviewAction || (submitAction && editAction) ? (
           <>
             {reviewAction}
-            {returnAction}
             {submitAction && editAction}
           </>
         ) : undefined
@@ -342,7 +349,9 @@ export function ProjectEditor({
       staff={staff}
       canManage={can(CAPABILITIES.PROJECTS_EDIT)}
       disabled={busy || draft.state === "saving"}
-    />
+    >
+      {returnAction}
+    </DeleteProjectAction>
   );
   return (
     <>
@@ -367,31 +376,27 @@ export function ProjectEditor({
       <AlertModal
         open={leaveOpen}
         onOpenChange={setLeaveOpen}
-        title={t("leaveProjectTitle")}
+        title={t("leaveProjectTitle", { name: project.name })}
         destructive
         description={t("leaveProjectDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("leaveProjectCta")}
         pending={busy}
         onConfirm={() => void leave()}
-      >
-        <p className="wrap-anywhere type-label">{project.name}</p>
-      </AlertModal>
+      />
       <AlertModal
         open={removeUser !== null}
         onOpenChange={(open) => !open && setRemoveUser(null)}
-        title={t("toastRemoveMember")}
-        description={t("leaveProjectDesc")}
+        title={t("removeProjectMemberTitle", {
+          name: members.find((member) => member.userId === removeUser)?.name ?? "",
+        })}
+        description={t("removeProjectMemberDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("remove")}
         destructive
         pending={busy}
         onConfirm={() => void changeMember(removeUser!)}
-      >
-        <p className="wrap-anywhere type-label">
-          {members.find((member) => member.userId === removeUser)?.name}
-        </p>
-      </AlertModal>
+      />
       {editing ? (
         <PageLayout>
           {header}

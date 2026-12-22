@@ -135,7 +135,7 @@ export function useLiveActivities(enabled: boolean) {
     (signal) => api.get<LiveActivitySettings>(PATH, { signal }),
     { enabled },
   );
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], resource.reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], resource.refresh);
 
   return useSettingsDraft<LiveActivitySettings, Draft>({
     resource,

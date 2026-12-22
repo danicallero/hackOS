@@ -143,6 +143,26 @@ async function loadInviteForUpdate(
   return rows[0] as TokenRow | undefined;
 }
 
+/** H8, H9: acting on a pending invite needs the same role authority as creating it. */
+async function lockUnusedInvite(
+  client: Parameters<typeof lockRoleGraph>[0],
+  id: number,
+  actorId: number,
+  action: "renew" | "resend",
+): Promise<{ invite: TokenRow; containsWildcard: boolean }> {
+  await lockRoleGraph(client);
+  const invite = await loadInviteForUpdate(client, id);
+  if (!invite) throw new NotFoundError("Invite not found", { id });
+  if (invite.used_at !== null) {
+    throw new ConflictError(`Invite already used — cannot ${action}`, { id });
+  }
+  if (invite.user_id !== null) {
+    throw new ConflictError(`Invite already accepted — cannot ${action}`, { id });
+  }
+  const containsWildcard = await requireInviteRoleAuthority(client, actorId, invite.role_ids);
+  return { invite, containsWildcard };
+}
+
 async function enqueueInviteEmail(
   db: Parameters<typeof audit>[0],
   actorId: number,
@@ -572,6 +592,14 @@ const inviteListResponse = z.union([
 export function registerInviteRoutes(app: FastifyInstance): void {
   const api = app.withTypeProvider<ZodTypeProvider>();
   const manage = requireCapability(CAPABILITIES.INVITES_MANAGE);
+  const acknowledgedInvite = {
+    params: z.object({ id: z.coerce.number().int() }),
+    response: { 200: z.object({ success: z.literal(true) }) },
+  };
+  const inviteMutation = {
+    preHandler: [manage, idempotencyGuard],
+    config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
+  };
 
   registerEnterpriseInviteLinkRoutes(app);
   registerUserInviteLinkRoutes(app);
@@ -580,8 +608,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
   api.post(
     "/api/invites",
     {
-      preHandler: [manage, idempotencyGuard],
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
+      ...inviteMutation,
       schema: {
         summary: "Create an invite",
         description:
@@ -739,8 +766,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
   api.post(
     "/api/invites/:id/regenerate",
     {
-      preHandler: [manage, idempotencyGuard],
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
+      ...inviteMutation,
       schema: {
         summary: "Regenerate an invite",
         description:
@@ -818,14 +844,12 @@ export function registerInviteRoutes(app: FastifyInstance): void {
   api.post(
     "/api/invites/:id/expire",
     {
-      preHandler: [manage, idempotencyGuard],
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
+      ...inviteMutation,
       schema: {
         summary: "Expire an invite",
         description:
           "Immediately invalidates an unused invite. A repeat withdrawal leaves the original timestamp and audit entry intact (H9/H53).",
-        params: z.object({ id: z.coerce.number().int() }),
-        response: { 200: z.object({ success: z.literal(true) }) },
+        ...acknowledgedInvite,
       },
     },
     async (req, reply) => {
@@ -856,8 +880,7 @@ export function registerInviteRoutes(app: FastifyInstance): void {
   api.post(
     "/api/invites/:id/renew",
     {
-      preHandler: [manage, idempotencyGuard],
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
+      ...inviteMutation,
       schema: {
         summary: "Renew an invite",
         description:
@@ -869,19 +892,11 @@ export function registerInviteRoutes(app: FastifyInstance): void {
     async (req, reply) => {
       const { id } = req.params;
       const result = await withTransaction(async (client) => {
-        await lockRoleGraph(client);
-        const invite = await loadInviteForUpdate(client, id);
-        if (!invite) throw new NotFoundError("Invite not found", { id });
-        if (invite.used_at !== null) {
-          throw new ConflictError("Invite already used — cannot renew", { id });
-        }
-        if (invite.user_id !== null) {
-          throw new ConflictError("Invite already accepted — cannot renew", { id });
-        }
-        const containsWildcard = await requireInviteRoleAuthority(
+        const { invite, containsWildcard } = await lockUnusedInvite(
           client,
+          id,
           req.userId as number,
-          invite.role_ids,
+          "renew",
         );
         const { rows: updated } = await client.query(
           `UPDATE email_verification_tokens
@@ -909,32 +924,22 @@ export function registerInviteRoutes(app: FastifyInstance): void {
   api.post(
     "/api/invites/:id/resend",
     {
-      preHandler: [manage, idempotencyGuard],
-      config: routeAccess({ kind: "capability", capability: CAPABILITIES.INVITES_MANAGE }),
+      ...inviteMutation,
       schema: {
         summary: "Resend an invite email",
         description:
           "Re-queues the invite email with the same token. Needs the same role authority as creating it; refuses used invites (H8, H9).",
-        params: z.object({ id: z.coerce.number().int() }),
-        response: { 200: z.object({ success: z.literal(true) }) },
+        ...acknowledgedInvite,
       },
     },
     async (req, reply) => {
       const { id } = req.params;
       await withTransaction(async (client) => {
-        await lockRoleGraph(client);
-        const invite = await loadInviteForUpdate(client, id);
-        if (!invite) throw new NotFoundError("Invite not found", { id });
-        if (invite.used_at !== null) {
-          throw new ConflictError("Invite already used — cannot resend", { id });
-        }
-        if (invite.user_id !== null) {
-          throw new ConflictError("Invite already accepted — cannot resend", { id });
-        }
-        const containsWildcard = await requireInviteRoleAuthority(
+        const { invite, containsWildcard } = await lockUnusedInvite(
           client,
+          id,
           req.userId as number,
-          invite.role_ids,
+          "resend",
         );
         if (containsWildcard) {
           await client.query(

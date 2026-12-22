@@ -96,6 +96,24 @@ describe("useLiveQuery stale data (#1012)", () => {
     expect(result.error).toBeNull();
   });
 
+  it("paints a first read slower than the gap between events, and keeps refreshing (H55)", async () => {
+    let n = 0;
+    fetcher.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve({ n: ++n }), 400)),
+    );
+    await act(async () => {
+      root.render(createElement(Harness));
+    });
+    for (let elapsed = 0; elapsed < 5_000; elapsed += 100) {
+      await act(async () => stream.onEvent?.({}));
+      await settle(100);
+      if (elapsed === 500) expect(result.data).toEqual({ n: 1 });
+    }
+    expect(result.loading).toBe(false);
+    expect(n).toBeGreaterThanOrEqual(3);
+    expect(n).toBeLessThanOrEqual(6);
+  });
+
   it("surfaces a 404 over loaded data and does not retry it", async () => {
     await mountLoaded();
     fetcher.mockRejectedValueOnce(new ApiError(404, "not_found", "gone"));

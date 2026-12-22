@@ -8,7 +8,7 @@ import { eventDateFormat } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { type OpenPresenceSession, personAttendanceHref } from "@/lib/logistics";
 import { matchesSearch } from "@/lib/search-text";
-import { hoursSince } from "./shared";
+import { hoursSince, type QueryLoadError } from "./shared";
 
 const sessionName = (row: OpenPresenceSession) =>
   [row.name, row.surname].filter(Boolean).join(" ").trim() || `#${row.userId}`;
@@ -21,7 +21,7 @@ export function OpenSessions({
 }: {
   sessions: OpenPresenceSession[];
   loading: boolean;
-  sessionsError?: { message: string; onRetry: () => void };
+  sessionsError?: QueryLoadError;
 }) {
   const { language, t } = useLocale();
   const timeFmt = eventDateFormat(language, "dayMonthTime");

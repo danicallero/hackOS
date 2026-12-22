@@ -1,14 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   addChallengeJudge,
   assignChallengeToRoom,
@@ -22,29 +16,17 @@ import {
 
 /** H36, H37, H40 */
 
+const getApp = useTestApp();
 let app: App;
 let judgeA: number;
 let judgeB: number;
 let exporterId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   judgeA = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
   judgeB = await createUserWithCapabilities([CAPABILITIES.JUDGE_PANEL]);
   exporterId = await createUserWithCapabilities([CAPABILITIES.JUDGING_EXPORT]);
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 const CRITERIA = [
@@ -60,6 +42,27 @@ async function setupEntry() {
   );
   const entryId = await enqueueRepo(challengeId, repoId, 1);
   return { challengeId, repoId, entryId };
+}
+
+/** Submits a complete review for an entry the SQL assignments put in a room. */
+async function submitReviewFrom(entryState: string) {
+  const { challengeId, entryId } = await setupEntry();
+  const roomId = await createRoom();
+  await assignChallengeToRoom(roomId, challengeId);
+  const { pool } = await import("../../src/db/pool.js");
+  await pool.query(`UPDATE queue_entries SET ${entryState}, assigned_room_id = $2 WHERE id = $1`, [
+    entryId,
+    roomId,
+  ]);
+  const submitted = await app.inject({
+    method: "PATCH",
+    url: `/api/queue/entries/${entryId}/review`,
+    headers: asUser(judgeA),
+    payload: { scores: { innovation: 7, execution: 6 }, submit: true },
+  });
+  expect(submitted.statusCode).toBe(200);
+  const { rows } = await pool.query(`SELECT * FROM queue_entries WHERE id = $1`, [entryId]);
+  return rows[0];
 }
 
 describe("collaborative review (H36)", () => {
@@ -169,58 +172,18 @@ describe("collaborative review (H36)", () => {
   });
 
   it("folds an open presentation timer pause into the total on review submit (#926)", async () => {
-    const { challengeId, entryId } = await setupEntry();
-    const roomId = await createRoom();
-    await assignChallengeToRoom(roomId, challengeId);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE queue_entries
-          SET status = 'presenting', assigned_room_id = $2, presentation_started_at = now(),
-              presentation_paused_at = now() - interval '30 seconds'
-        WHERE id = $1`,
-      [entryId, roomId],
+    const entry = await submitReviewFrom(
+      `status = 'presenting', presentation_started_at = now(),
+       presentation_paused_at = now() - interval '30 seconds'`,
     );
-    const submitted = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { innovation: 7, execution: 6 }, submit: true },
-    });
-    expect(submitted.statusCode).toBe(200);
-    const { rows } = await pool.query(
-      `SELECT status, presentation_paused_at, presentation_paused_seconds FROM queue_entries WHERE id = $1`,
-      [entryId],
-    );
-    expect(rows[0].status).toBe("completed");
-    expect(rows[0].presentation_paused_at).toBeNull();
-    expect(rows[0].presentation_paused_seconds).toBeGreaterThanOrEqual(30);
+    expect(entry.status).toBe("completed");
+    expect(entry.presentation_paused_at).toBeNull();
+    expect(entry.presentation_paused_seconds).toBeGreaterThanOrEqual(30);
   });
 
   it("clears a stale pre-call marker when review submission completes a team", async () => {
-    const { challengeId, entryId } = await setupEntry();
-    const roomId = await createRoom();
-    await assignChallengeToRoom(roomId, challengeId);
-    const { pool } = await import("../../src/db/pool.js");
-    await pool.query(
-      `UPDATE queue_entries
-          SET status = 'in_room', assigned_room_id = $2, precalled_at = now()
-        WHERE id = $1`,
-      [entryId, roomId],
-    );
-
-    const submitted = await app.inject({
-      method: "PATCH",
-      url: `/api/queue/entries/${entryId}/review`,
-      headers: asUser(judgeA),
-      payload: { scores: { innovation: 7, execution: 6 }, submit: true },
-    });
-    expect(submitted.statusCode).toBe(200);
-
-    const { rows } = await pool.query(
-      `SELECT status, precalled_at FROM queue_entries WHERE id = $1`,
-      [entryId],
-    );
-    expect(rows[0]).toMatchObject({ status: "completed", precalled_at: null });
+    const entry = await submitReviewFrom(`status = 'in_room', precalled_at = now()`);
+    expect(entry).toMatchObject({ status: "completed", precalled_at: null });
   });
 
   it("a no-op save writes no version row", async () => {

@@ -268,7 +268,7 @@ describe("availability replacement (H62)", () => {
   });
 
   /** 10:00-12:00 is 1000-1200 px on the second line. */
-  async function dragSegment(from: number, to: number, toRow = 1) {
+  async function dragSegment(from: number, to: number, toRow = 1, touchHoldMs?: number) {
     const lines = timeline();
     const segment = container.querySelector<HTMLElement>(
       'button[aria-label^="helpDeskEditInterval "]',
@@ -284,10 +284,16 @@ describe("availability replacement (H62)", () => {
         x: 1000,
         y: 60,
       }) as DOMRect;
+    const down = new MouseEvent("pointerdown", {
+      bubbles: true,
+      clientX: from,
+      clientY: 80,
+      button: 0,
+    });
+    if (touchHoldMs !== undefined) Object.assign(down, { pointerType: "touch" });
     await act(async () => {
-      segment.dispatchEvent(
-        new MouseEvent("pointerdown", { bubbles: true, clientX: from, clientY: 80, button: 0 }),
-      );
+      segment.dispatchEvent(down);
+      if (touchHoldMs) await new Promise((resolve) => setTimeout(resolve, touchHoldMs));
     });
     await lines.move(toRow, to);
     await lines.release(toRow, to);
@@ -312,6 +318,17 @@ describe("availability replacement (H62)", () => {
     await dragSegment(1100, 1100);
     expect(dialog()).toBeTruthy();
     expect(api.put).not.toHaveBeenCalled();
+  });
+
+  it("moves a stretch with a finger only after a hold, and opens it with a tap", async () => {
+    vi.mocked(api.put).mockResolvedValue(withWindow([first]));
+    await act(async () => root.render(<Editor initial={withWindow([first])} />));
+    await dragSegment(1100, 1200, 1, 0);
+    expect(api.put).not.toHaveBeenCalled();
+    await dragSegment(1100, 1200, 1, 300);
+    expectSaved([{ startsAt: iso(27, 11), endsAt: iso(27, 13) }]);
+    await dragSegment(1100, 1100, 1, 0);
+    expect(dialog()).toBeTruthy();
   });
 
   it("shows a dropped stretch at once and puts it back if saving fails", async () => {

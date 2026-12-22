@@ -26,7 +26,8 @@ sending `null` clears a nullable field.
 
 | Column | Meaning |
 | --- | --- |
-| `name`, `tagline` | Event identity, shown on the public site and on the pass back. Admission emails read `name` through `event/service.ts`, separately from the application form name, with the same organization-name fallback as Wallet. |
+| `name` | Event name, shown on the public site and on the pass back. Admission emails read `name` through `event/service.ts`, separately from the application form name, with the same organization-name fallback as Wallet. |
+| `tagline`, `tagline_i18n` | Landing tagline (H49), edited per language (`{en, es, gl}`, API `taglineI18n`). The landing shows the visitor's language, else `tagline`, which mirrors the first non-empty translation (en, es, gl). A `PUT` with only a different `tagline` replaces the translations. |
 | `timezone` | IANA zone name; formats pass dates and the exact expiry in admission emails. `event/service.ts` exposes this to other modules with UTC fallback when unset. |
 | `event_starts_at` | **Doors open** — when attendees can arrive at the venue. This (not the hacking start) is the date/time shown on the Apple Wallet pass and Google EventTicketObject's `validTimeInterval`. |
 | `event_ends_at` | **Event over** — distinct from `hacking_ends_at` (multi-day events keep going after submissions close). Becomes the Apple pass's `expirationDate` and the Google object's validity end, so Wallet stops surfacing the pass afterwards. `CHECK (ends > starts)`. |

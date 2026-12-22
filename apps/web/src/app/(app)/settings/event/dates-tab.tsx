@@ -4,8 +4,8 @@
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { EventPhaseDisplay, useEventPhase } from "@/components/public/timer";
@@ -84,16 +84,15 @@ export function DatesTab({ onDirtyChange }: { onDirtyChange: (dirty: boolean) =>
     data: saved,
     error,
     reload,
+    refresh,
     mutate,
   } = useServerResource(["event", "dates"], (signal) =>
     api.get<EventDatesConfig>("/api/event/dates", { signal }),
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], refresh);
 
   if (error) {
-    return (
-      <ContextualError message={apiErrorText(error, t, t("couldNotLoadDates"))} onRetry={reload} />
-    );
+    return <LoadFailure title={t("couldNotLoadDates")} error={error} onRetry={reload} />;
   }
   if (!saved) {
     return (

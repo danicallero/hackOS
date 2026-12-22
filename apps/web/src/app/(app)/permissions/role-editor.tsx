@@ -41,7 +41,7 @@ import type { PermissionState, RoleSeedDiff, RoleSummary, UserListItem } from "@
 import { useUrlTab } from "@/lib/url-tab";
 import { cn } from "@/lib/utils";
 import { GrantRulesPanel } from "./grant-rules-panel";
-import { userDisplayName } from "./helpers";
+import { deletingRoleIsReversible, userDisplayName } from "./helpers";
 import type { RoleDetailsPatch } from "./use-roles";
 
 type CapabilityStateMap = Record<string, PermissionState>;
@@ -294,7 +294,7 @@ export function RoleEditor({
       open={deleteOpen}
       onOpenChange={setDeleteOpen}
       title={t("deleteRoleQuestionInline", { name: role.name })}
-      description={t("permanentlyRemovesRoleDesc")}
+      description={t("deleteRoleAccessDesc")}
       cancelLabel={t("cancel")}
       confirmLabel={t("deleteRole")}
       destructive
@@ -363,7 +363,13 @@ export function RoleEditor({
                   </IconButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem variant="destructive" onSelect={() => setDeleteOpen(true)}>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={deleting}
+                    onSelect={() =>
+                      deletingRoleIsReversible(role) ? void confirmDelete() : setDeleteOpen(true)
+                    }
+                  >
                     <TrashIcon aria-hidden="true" />
                     {t("deleteRole")}
                   </DropdownMenuItem>
@@ -474,17 +480,16 @@ function CapabilityGroup({
             return (
               <div
                 key={cap}
-                className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2 pl-1"
+                className="flex min-h-12 items-center justify-between gap-3 py-2 pl-1 sm:flex-wrap"
               >
-                <div className="min-w-0 flex-1 basis-60">
+                <div className="min-w-0 flex-1 sm:basis-60">
                   <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>
                   {source && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        {/* biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users reach the full list the same way as hover. */}
-                        <p tabIndex={0} className="text-muted-foreground w-fit text-xs">
+                        <PlainButton className="text-muted-foreground block w-fit cursor-default text-left text-xs">
                           {source.summary}
-                        </p>
+                        </PlainButton>
                       </TooltipTrigger>
                       <TooltipContent className="max-w-80 text-pretty">
                         {source.detail}

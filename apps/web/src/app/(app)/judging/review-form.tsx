@@ -421,7 +421,8 @@ export function ReviewForm({
               ? "h-full"
               : "rounded-surface border border-border/60",
         !floating && "relative",
-        "flex min-h-0 flex-col overflow-hidden",
+        "flex min-h-0 flex-col",
+        !column && "overflow-hidden",
       )}
     >
       <header
@@ -470,7 +471,7 @@ export function ReviewForm({
       </header>
       <div
         className={cn(
-          column ? "py-4" : "p-4 pb-20",
+          column ? "-mx-1 px-1 py-4" : "p-4 pb-20",
           (floating || fill || column) && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
         )}
       >
@@ -479,7 +480,7 @@ export function ReviewForm({
             <SkeletonForm fields={3} />
           </SkeletonRegion>
         ) : panel.length === 0 ? (
-          <EmptyState inline className="flex-1" title={t("noJudgingCriteria")} />
+          <EmptyState inline art="list" title={t("noJudgingCriteria")} />
         ) : (
           <div className="space-y-(--page-section-gap)">
             <div {...judgingAnchor(JUDGING_ANCHORS.criteria)} className="divide-border/60 divide-y">
@@ -653,7 +654,7 @@ export function ReviewForm({
       <AlertModal
         open={confirmingSubmit}
         onOpenChange={setConfirmingSubmit}
-        title={t(missing.length > 0 ? "submitIncompleteReview" : "submitReview")}
+        title={t(missing.length > 0 ? "submitIncompleteReviewQuestion" : "submitReviewQuestion")}
         description={[
           notStarted && t("submitReviewNotStarted"),
           endsTurn && t("submitReviewEndsTurn"),

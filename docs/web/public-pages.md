@@ -30,6 +30,23 @@ sponsors; schedule, applications and gallery remain in their own destinations.
 Challenge records also retain the authenticated Home shell and navigation. `/gallery` and its records choose the same shell for signed-in viewers
 and public chrome for anonymous visitors.
 
+The landing (`/`, H49) is sober: canvas background, hairlines and type, with no colour
+blocks, cards or artwork. Size carries the hierarchy, so the page never reads as an app list:
+
+1. `LandingHero`: the event name at 48/72 px, the tagline in the visitor's language, one primary action and at most
+   one ghost action. Actions are the ones that work now, in this order: apply (or join the
+   reserve list), the gallery once it is open to the public, the schedule. "Log in" is an
+   outline button here, so it does not compete.
+2. A row of facts: countdown, dates, venue, and the deadline when one form is open.
+3. `LandingSection`s, one topic each, title beside content from 1024 px: announcements;
+   once the gallery is public, three projects (`LandingProjects`: published winners, or the
+   first ones of the gallery until there are any) with a link to the rest; two or more open forms, or else the next four activities; the first three challenges,
+   with a button for the rest; sponsors; collaborators.
+
+The rest belongs to the timetable, challenge and gallery pages. A section with nothing
+published is left out, jump link included. Schedule and announcement text follow the
+viewer's language.
+
 Home and landing sponsors use the shared `SponsorGrid`: ascending enterprise priority,
 theme-aware logos; a logo opens the company page (`/companies/:id`) for signed-in
 viewers and the external website in a new tab for anonymous visitors. The public sponsor grid gives every mark padding regardless of the file’s built-in whitespace. `SponsorLogo`

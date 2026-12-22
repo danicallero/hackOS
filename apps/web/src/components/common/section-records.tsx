@@ -1,12 +1,8 @@
 "use client";
 
-import { ContextualError } from "@/components/common/contextual-error";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRows } from "@/components/common/skeletons";
-import { ApiError } from "@/lib/api";
-import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
 
-/** Retry only when it can help. */
 export function SectionRecords<T>({
   query,
   failure,
@@ -22,17 +18,10 @@ export function SectionRecords<T>({
   skeletonMeta?: boolean;
   children: (rows: T[]) => React.ReactNode;
 }) {
-  const { t } = useLocale();
   const { data, error, refetch } = query;
   if (data === null) {
     if (!error) return <SkeletonRows rows={skeletonRows} meta={skeletonMeta} />;
-    const transient = !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
-    return (
-      <ContextualError
-        message={apiErrorText(error, t, failure)}
-        onRetry={transient ? () => void refetch() : undefined}
-      />
-    );
+    return <LoadFailure title={failure} error={error} onRetry={() => void refetch()} />;
   }
   return <>{data.length === 0 ? empty : children(data)}</>;
 }

@@ -59,7 +59,7 @@ export function RequestForm({
       signal,
     }),
   );
-  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], challenges.reload);
+  useLiveReload(REALTIME_SCOPES.PUBLIC_CONTENT, [EVENTS.DATA_CHANGED], challenges.refresh);
   const dirty = request
     ? description !== request.description ||
       location !== request.location ||

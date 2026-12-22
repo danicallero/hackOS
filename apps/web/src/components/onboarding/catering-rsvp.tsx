@@ -5,6 +5,7 @@ import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { FieldError } from "@/components/common/form-rows";
+import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyCard } from "@/components/onboarding/journey/journey-stage";
@@ -49,7 +50,7 @@ export function CateringRsvpSection({
   const { t } = useLocale();
 
   if (loadError && !items) {
-    return <ContextualError message={t("couldNotLoadRsvps")} onRetry={reload} />;
+    return <LoadFailure title={t("couldNotLoadRsvps")} error={loadError} onRetry={reload} />;
   }
   if (!items)
     return (
@@ -60,7 +61,7 @@ export function CateringRsvpSection({
   if (items.length === 0)
     return (
       <>
-        <EmptyState art="list" title={t("rsvpNoItems")} />
+        <EmptyState art="calendar" title={t("rsvpNoItems")} />
         {guided && (
           <JourneyDock
             primary={{ label: t("onboardingContinue"), onClick: () => void onSaved?.() }}

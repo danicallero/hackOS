@@ -15,6 +15,16 @@ describe("RouteAccessPolicy infrastructure", () => {
     await Promise.all(apps.splice(0).map((app) => app.close()));
   });
 
+  function policyRegistrar() {
+    const app = Fastify();
+    apps.push(app);
+    registerRoutePolicyInfrastructure(app);
+    return (url: string, policy: unknown) =>
+      app.get(url, { config: { routeAccessPolicy: policy as RouteAccessPolicy } }, async () => ({
+        ok: true,
+      }));
+  }
+
   it("fails registration of an application route without mandatory metadata", () => {
     const app = Fastify();
     apps.push(app);
@@ -148,13 +158,7 @@ describe("RouteAccessPolicy infrastructure", () => {
   });
 
   it("rejects malformed public, token, and capability metadata at registration", () => {
-    const app = Fastify();
-    apps.push(app);
-    registerRoutePolicyInfrastructure(app);
-    const route = (url: string, policy: unknown) =>
-      app.get(url, { config: { routeAccessPolicy: policy as RouteAccessPolicy } }, async () => ({
-        ok: true,
-      }));
+    const route = policyRegistrar();
 
     expect(() =>
       route("/api/public/bad", { kind: "public", anonymousCategory: "anything" }),
@@ -268,13 +272,7 @@ describe("RouteAccessPolicy infrastructure", () => {
   });
 
   it("rejects the remaining malformed shapes at registration", () => {
-    const app = Fastify();
-    apps.push(app);
-    registerRoutePolicyInfrastructure(app);
-    const route = (url: string, policy: unknown) =>
-      app.get(url, { config: { routeAccessPolicy: policy as RouteAccessPolicy } }, async () => ({
-        ok: true,
-      }));
+    const route = policyRegistrar();
 
     expect(() => route("/api/m/null", {})).toThrow("invalid policy metadata");
     expect(() => route("/api/m/ev", { kind: "authenticated", emailVerification: "x" })).toThrow(

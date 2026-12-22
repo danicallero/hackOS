@@ -4,16 +4,18 @@ import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-k
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { instantToWallClock } from "@hackos/shared/event-time";
 import { useEffect, useId, useRef, useState } from "react";
-import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import {
   DayHeading,
   type TimeAxis,
   TimeGrid,
   timeAxis,
+  timeBlockClass,
+  timeBlockTitleClass,
   timeWindows,
 } from "@/components/common/time-grid";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import { usePickUp } from "@/hooks/use-pick-up";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useEventTimeZone } from "@/lib/event-time";
 import { useLocale } from "@/lib/i18n";
@@ -48,6 +50,8 @@ import { scheduleDayLabel } from "./schedule-model";
 import { offerRetimeUndo } from "./schedule-retime";
 
 const CLICK_SLOP_PX = 4;
+const EDGE_SCROLL_PX = 48;
+const EDGE_SCROLL_STEP = 10;
 const MORNING = 8;
 
 function useNow() {
@@ -70,7 +74,9 @@ type Drag = {
   moved: boolean;
 };
 
-const travelled = (drag: Drag, event: React.PointerEvent) =>
+type Point = { clientX: number; clientY: number };
+
+const travelled = (drag: Drag, event: Point) =>
   drag.moved ||
   Math.abs(event.clientX - drag.x) >= CLICK_SLOP_PX ||
   Math.abs(event.clientY - drag.y) >= CLICK_SLOP_PX;
@@ -93,6 +99,18 @@ function usePublicEvent() {
 /** An hour fits a block's title, time and place. */
 const HOUR_PX = 96;
 
+const clock = (minute: number) => {
+  const inDay = minute % DAY_MINUTES;
+  return `${String(Math.floor(inDay / 60)).padStart(2, "0")}:${String(inDay % 60).padStart(2, "0")}`;
+};
+
+/** How far to scroll when the pointer is by an edge, faster the closer it gets. */
+function edgeStep(position: number, start: number, end: number) {
+  const into = (distance: number) =>
+    Math.min(1, Math.max(0, 1 - distance / EDGE_SCROLL_PX)) * EDGE_SCROLL_STEP;
+  return Math.round(into(end - position) - into(position - start));
+}
+
 const blockBox = (axis: TimeAxis, start: number, end: number) => {
   const { top, height } = axis.place(start, end) as { top: number; height: number };
   return { top, height: Math.max(24, height - 4) };
@@ -101,26 +119,29 @@ const blockBox = (axis: TimeAxis, start: number, end: number) => {
 export function ScheduleCalendar({
   items,
   canEdit = false,
+  extraDay = "",
   onCreate,
   onEdit,
   onUpdate,
 }: {
   items: PublicScheduleItem[];
   canEdit?: boolean;
+  /** A day to show even though nothing happens on it yet. */
+  extraDay?: string;
   onCreate?: (range: Range) => void;
   onEdit?: (item: PublicScheduleItem) => void;
   onUpdate?: (item: PublicScheduleItem) => void;
 }) {
   const { t, language } = useLocale();
   const zone = useEventTimeZone();
-  const [extraDay, setExtraDay] = useState("");
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [refocus, setRefocus] = useState<{ id: number } | null>(null);
+  const [refocus, setRefocus] = useState<{ id: number; preventScroll: boolean } | null>(null);
   const tracks = useRef<(HTMLDivElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
-  const saving = useRef(false);
+  const saving = useRef(new Set<number>());
+  const scroller = useRef<HTMLDivElement>(null);
+  const pointer = useRef<Point>({ clientX: 0, clientY: 0 });
   const hintId = useId();
-  const extraDayId = useId();
   const publicEvent = usePublicEvent();
   const rowDays = calendarDays(items, eventDays(publicEvent, zone), extraDay, zone);
   const rows = calendarLanes(items, rowDays, zone);
@@ -147,24 +168,42 @@ export function ScheduleCalendar({
         );
 
   const dragging = drag !== null;
+  const pickUp = usePickUp(dragging, () => setDrag(null));
+
+  const locateLatest = useRef(locate);
+  locateLatest.current = locate;
+  const moving = drag?.moved === true;
   useEffect(() => {
-    if (!dragging) return;
-    const cancel = (key: KeyboardEvent) => {
-      if (key.key !== "Escape") return;
-      key.preventDefault();
-      setDrag(null);
+    if (!moving) return;
+    let frame = 0;
+    const follow = () => {
+      const element = scroller.current;
+      if (element) {
+        const box = element.getBoundingClientRect();
+        const { clientX, clientY } = pointer.current;
+        element.scrollBy(
+          edgeStep(clientX, box.left, box.right),
+          edgeStep(clientY, box.top, box.bottom),
+        );
+        // What is under a still pointer changes as the calendar scrolls.
+        const at = locateLatest.current(pointer.current);
+        setDrag((current) => (current && current.at !== at ? { ...current, at } : current));
+      }
+      frame = requestAnimationFrame(follow);
     };
-    window.addEventListener("keydown", cancel, true);
-    return () => window.removeEventListener("keydown", cancel, true);
-  }, [dragging]);
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  }, [moving]);
 
   // A retimed item can remount on another row, dropping focus to the body.
   useEffect(() => {
     if (!refocus || document.activeElement !== document.body) return;
-    root.current?.querySelector<HTMLElement>(`[data-item-id="${refocus.id}"]`)?.focus();
+    root.current
+      ?.querySelector<HTMLElement>(`[data-item-id="${refocus.id}"]`)
+      ?.focus({ preventScroll: refocus.preventScroll });
   }, [refocus]);
 
-  function locate(event: React.PointerEvent) {
+  function locate(event: Point) {
     let row = 0;
     let distance = Infinity;
     tracks.current.forEach((track, index) => {
@@ -186,27 +225,46 @@ export function ScheduleCalendar({
     return row * DAY_MINUTES + Math.min(DAY_MINUTES, Math.max(0, snapped));
   }
   function begin(event: React.PointerEvent, mode: DragMode, item?: PublicScheduleItem) {
-    if (!canEdit || saving.current || event.button !== 0) return;
-    event.currentTarget.closest("fieldset")?.setPointerCapture(event.pointerId);
-    const anchor = locate(event);
-    const { clientX: x, clientY: y } = event;
-    setDrag({ mode, item, anchor, at: anchor, x, y, moved: false });
+    if (!canEdit || (item && saving.current.has(item.id)) || event.button !== 0) return;
+    const surface = event.currentTarget.closest("fieldset");
+    const { clientX: x, clientY: y, pointerId } = event;
+    pointer.current = { clientX: x, clientY: y };
+    const touch = event.pointerType === "touch";
+    pickUp.press(
+      event,
+      () => {
+        surface?.setPointerCapture(pointerId);
+        const anchor = locate({ clientX: x, clientY: y });
+        setDrag({ mode, item, anchor, at: anchor, x, y, moved: touch });
+      },
+      () => item && onEdit?.(item),
+    );
   }
-  async function save(item: PublicScheduleItem, range: Range) {
-    if (saving.current) return;
-    saving.current = true;
+  function follow(event: React.PointerEvent) {
+    pickUp.move(event);
+    if (!drag) return;
+    pointer.current = { clientX: event.clientX, clientY: event.clientY };
+    setDrag({ ...drag, at: locate(event), moved: travelled(drag, event) });
+  }
+  async function save(item: PublicScheduleItem, range: Range, dropped: boolean) {
+    if (saving.current.has(item.id)) return;
+    saving.current.add(item.id);
+    // Shown at its new time at once: waiting for the server would send it back and forth.
+    onUpdate?.({ ...item, ...range });
+    // A dropped activity is already where the person is looking.
+    setRefocus({ id: item.id, preventScroll: dropped });
     try {
       onUpdate?.(await logisticsApi.updateSchedule(item.id, range));
-      setRefocus({ id: item.id });
       if (item.visibility === "shown") offerRetimeUndo(t, item, (restored) => onUpdate?.(restored));
     } catch (err) {
+      onUpdate?.(item);
       toast.error(apiErrorText(err, t, t("couldNotMoveScheduleItem")), t("toastMoveActivity"));
     } finally {
-      saving.current = false;
+      saving.current.delete(item.id);
     }
   }
-  function apply(item: PublicScheduleItem, range: Range | null) {
-    if (saving.current) return;
+  function apply(item: PublicScheduleItem, range: Range | null, dropped = false) {
+    if (saving.current.has(item.id)) return;
     if (!range) {
       toast.error(t("scheduleCalendarInvalidTime"));
       return;
@@ -216,9 +274,10 @@ export function ScheduleCalendar({
       Date.parse(range.endsAt) === Date.parse(item.endsAt)
     )
       return;
-    void save(item, range);
+    void save(item, range, dropped);
   }
   function finish(event: React.PointerEvent) {
+    if (pickUp.release()) return;
     if (!drag) return;
     event.currentTarget.releasePointerCapture(event.pointerId);
     setDrag(null);
@@ -235,8 +294,15 @@ export function ScheduleCalendar({
     } else if (drag.item) {
       const current = rowSpan(drag.item, rowDays, zone);
       if (span.start === current.start && span.end === current.end) return;
-      apply(drag.item, draggedRange(drag.item, drag.mode, span, rowDays, zone));
+      apply(drag.item, draggedRange(drag.item, drag.mode, span, rowDays, zone), true);
     }
+  }
+  function laneBox(piece: (typeof rows)[number][number], row: number) {
+    const width = clusterWidths(rows[row]).get(piece.item.id) ?? 1;
+    return {
+      left: `calc(${(piece.lane / width) * 100}% + 2px)`,
+      width: `calc(${100 / width}% - 4px)`,
+    };
   }
   function previewOn(row: number) {
     if (!drag?.moved) return null;
@@ -245,23 +311,43 @@ export function ScheduleCalendar({
     const to = Math.min(DAY_MINUTES, span.end - row * DAY_MINUTES);
     if (to <= from) return null;
     const { start, end } = drag.item ? visualPiece(from, to) : { start: from, end: to };
+    const box = blockBox(axis, start, end);
+    const lane = rows[row].find((piece) => piece.item.id === drag.item?.id);
     return (
       <span
         data-calendar-preview=""
-        className="pointer-events-none absolute inset-x-1 z-sticky rounded-control bg-chart-1/40 px-2 text-xs font-medium"
-        style={blockBox(axis, start, end)}
+        className="pointer-events-none absolute z-2 overflow-hidden rounded-control bg-background shadow-overlay outline-2 outline-primary transition-[top,height] duration-(--motion-instant) motion-reduce:transition-none"
+        style={{ ...box, ...(lane ? laneBox(lane, row) : { left: 2, right: 2 }) }}
       >
-        {drag.item?.title}
+        <span
+          className={cn(
+            timeBlockClass(box.height),
+            "inset-0",
+            SCHEDULE_CATEGORY_STYLES[toActivityKind(drag.item?.type) ?? DEFAULT_ACTIVITY_KIND],
+          )}
+        >
+          {drag.item && (
+            <span className={cn(timeBlockTitleClass(box.height), "w-full")}>{drag.item.title}</span>
+          )}
+          {(!drag.item || box.height >= 42) && (
+            <span className="w-full truncate text-xs font-medium tabular-nums">
+              {clock(span.start)}–{clock(span.end)}
+            </span>
+          )}
+        </span>
       </span>
     );
   }
   const kinds = [...new Set(items.map((i) => toActivityKind(i.type) ?? DEFAULT_ACTIVITY_KIND))];
   return (
-    <div ref={root} className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-(--page-section-gap) gap-y-2">
-        <ul className="type-label flex flex-wrap items-center gap-x-4 gap-y-1">
+    <div ref={root} className="space-y-2">
+      {kinds.length > 0 && (
+        <ul className="type-label flex items-center gap-x-4 gap-y-1 max-sm:relative max-sm:overflow-x-auto max-sm:scrollbar-none sm:flex-wrap">
           {kinds.map((kind) => (
-            <li key={kind} className="inline-flex items-center gap-(--space-related)">
+            <li
+              key={kind}
+              className="inline-flex shrink-0 items-center gap-(--space-related) whitespace-nowrap"
+            >
               <span
                 aria-hidden="true"
                 className={cn("size-3 rounded-control border-l-4", SCHEDULE_CATEGORY_STYLES[kind])}
@@ -270,23 +356,7 @@ export function ScheduleCalendar({
             </li>
           ))}
         </ul>
-        {canEdit && (
-          <label
-            htmlFor={extraDayId}
-            className="flex shrink-0 items-center gap-2 text-sm whitespace-nowrap"
-          >
-            {t("scheduleCalendarAddDay")}
-            <DateTimeInput
-              id={extraDayId}
-              type="date"
-              clearable={false}
-              className="w-auto"
-              value={extraDay}
-              onChange={setExtraDay}
-            />
-          </label>
-        )}
-      </div>
+      )}
       {canEdit && (
         <p id={hintId} className="sr-only">
           {t("scheduleCalendarKeyboardHint")}
@@ -296,21 +366,28 @@ export function ScheduleCalendar({
         <EmptyState art="calendar" inline title={t("noScheduleItemsYet")} />
       ) : (
         <fieldset
+          ref={pickUp.surface}
           aria-label={t("scheduleCalendar")}
-          className="min-w-0"
+          className={cn(
+            "min-w-0",
+            moving && "select-none",
+            moving && (drag.mode === "move" ? "**:cursor-grabbing!" : "**:cursor-ns-resize!"),
+          )}
           onPointerDown={(event) => {
             if ((event.target as HTMLElement).hasAttribute("data-calendar-track"))
               begin(event, "create");
           }}
-          onPointerMove={(event) => {
-            if (drag) setDrag({ ...drag, at: locate(event), moved: travelled(drag, event) });
-          }}
+          onPointerMove={follow}
           onPointerUp={finish}
-          onPointerCancel={() => setDrag(null)}
+          onPointerCancel={() => {
+            pickUp.drop();
+            setDrag(null);
+          }}
         >
           <TimeGrid
             resources={rowDays.map((day) => ({ key: day, label: day }))}
             axis={axis}
+            scrollerRef={scroller}
             now={
               now === null
                 ? null
@@ -337,11 +414,9 @@ export function ScheduleCalendar({
               className: cn(canEdit && "cursor-crosshair touch-pan-x touch-pan-y"),
             })}
             renderResource={(_, row) => {
-              const widths = clusterWidths(rows[row]);
               return (
                 <>
                   {rows[row].map((piece) => {
-                    const width = widths.get(piece.item.id) ?? 1;
                     return (
                       <CalendarItem
                         key={piece.item.id}
@@ -350,8 +425,7 @@ export function ScheduleCalendar({
                         zone={zone}
                         style={{
                           ...blockBox(axis, piece.start, piece.end),
-                          left: `calc(${(piece.lane / width) * 100}% + 2px)`,
-                          width: `calc(${100 / width}% - 4px)`,
+                          ...laneBox(piece, row),
                         }}
                         canEdit={canEdit}
                         dragging={Boolean(drag?.moved) && drag?.item?.id === piece.item.id}

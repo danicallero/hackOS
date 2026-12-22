@@ -169,9 +169,8 @@ export function PersonProfileScreen({
     // Its failure is reported beside the profile, which does not wait on it to be shown.
     const readHelper = (id: number) =>
       apiFetch<HelperDetail<DirectoryEntry>>(`/api/helpdesk/helpers/${id}`).catch((cause) => {
-        if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404))
-          return null;
-        if (request === requestId.current) {
+        const refused = cause instanceof ApiError && (cause.status === 403 || cause.status === 404);
+        if (!refused && request === requestId.current) {
           setLoadError(cause instanceof Error ? cause : new Error(String(cause)));
         }
         return null;

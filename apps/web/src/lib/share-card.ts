@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { formatDateRangeInZone } from "@hackos/shared/event-time";
 import type { Language } from "@hackos/shared/locale";
 import en from "@hackos/shared/locales/en/web.json";
 import es from "@hackos/shared/locales/es/web.json";
@@ -55,15 +56,14 @@ export async function shareLanguage(): Promise<Language> {
 }
 
 function eventDates(event: PublicEvent, language: Language): string | null {
-  if (!event.eventStartsAt) return null;
-  const format = new Intl.DateTimeFormat(LOCALE_CODES[language], {
-    dateStyle: "long",
-    timeZone: event.timezone,
-  });
-  const start = new Date(event.eventStartsAt);
-  return event.eventEndsAt
-    ? format.formatRange(start, new Date(event.eventEndsAt))
-    : format.format(start);
+  return (
+    formatDateRangeInZone(
+      event.eventStartsAt,
+      event.eventEndsAt,
+      event.timezone,
+      LOCALE_CODES[language],
+    ) || null
+  );
 }
 
 /** Anonymous readers get 403 or 404 for anything not public. */

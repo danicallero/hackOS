@@ -1,11 +1,14 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 export interface SegmentedOption<V extends string> {
   value: V;
   label: React.ReactNode;
+  /** Stands for the label on a phone, where the control shares the search's row. */
+  icon?: Icon;
 }
 
 /**
@@ -63,7 +66,14 @@ export function SegmentedControl<V extends string>({
             onChange={() => onValueChange(item.value)}
             className="sr-only"
           />
-          {item.label}
+          {item.icon ? (
+            <>
+              <item.icon aria-hidden="true" className="md:hidden" />
+              <span className="max-md:sr-only">{item.label}</span>
+            </>
+          ) : (
+            item.label
+          )}
         </label>
       ))}
     </fieldset>

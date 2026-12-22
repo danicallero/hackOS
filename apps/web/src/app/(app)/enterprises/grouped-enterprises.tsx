@@ -2,10 +2,14 @@
 
 import { closestCenter, DndContext, type DragEndEvent, useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { createContext, useContext, useMemo } from "react";
 import { type Column, DataTable, DataTableRow } from "@/components/common/data-table";
-import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import {
+  DragHandle,
+  LIFTED_ROW,
+  SortableItem,
+  sortableRowStyle,
+} from "@/components/common/drag-handle";
 import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -37,8 +41,8 @@ function SortableEnterpriseRow({
     <DragBindingsContext.Provider value={bindings}>
       <DataTableRow
         ref={setNodeRef}
-        style={{ transform: CSS.Transform.toString(transform), transition }}
-        className={cn(props.className, isDragging && "relative z-raised bg-muted opacity-70")}
+        style={sortableRowStyle({ transform, transition })}
+        className={cn(props.className, isDragging && LIFTED_ROW)}
         onClick={props.onClick}
       >
         {children}

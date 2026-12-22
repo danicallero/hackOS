@@ -1,4 +1,5 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
@@ -7,7 +8,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AppState,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,7 +15,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { GlassView, isRealLiquidGlassAvailable } from "@/components/glass-view";
+import { isRealLiquidGlassAvailable } from "@/components/glass-view";
 import { AdaptiveBackButton } from "@/components/native-ui";
 import { NfcReader } from "@/components/nfc-reader";
 import { NATIVE_PANE_STACK, PaneNativeStack } from "@/components/pane-native-stack";
@@ -25,6 +25,7 @@ import { PressableFeedback } from "@/components/pressable-feedback";
 import { QrCamera } from "@/components/QrCamera";
 import { QrCameraModal } from "@/components/qr-camera-modal";
 import { RequestFeedback } from "@/components/RequestFeedback";
+import { ScannerErrorCard } from "@/components/scanner-error-card";
 import { NfcScannerSurface } from "@/components/scanner-nfc-surface";
 import { ScannerStatBlock } from "@/components/scanner-stat-block";
 import { ScannerQueueStatus } from "@/components/scanner-transaction-status";
@@ -33,7 +34,9 @@ import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
 import { resultCardMaxHeight } from "@/lib/activity-pane";
 import { apiFetch } from "@/lib/api";
+import { scanFailureText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
+import { liveActivityDeviceId } from "@/lib/live-activities/store";
 import { bumpActivityScanned } from "@/lib/live-activities/sync";
 import { subscribeToManualActivityScan } from "@/lib/manual-activity-scan";
 import { useMeContext } from "@/lib/me-context";
@@ -122,7 +125,7 @@ export function ActivityScannerScreen({
   const { me } = useMeContext();
   const ownerUserId = me?.id;
   const syncState = useScannerSync();
-  const { sync: runSync, refreshLocal, lastSync } = syncState;
+  const { sync: runSync, refreshLocal, lastSync, discardScan } = syncState;
   const [localActivity, setLocalActivity] = useState<ScannerActivity | null>(null);
   const [result, setResult] = useState<ActivityScanResult | null>(null);
   const focused = useIsFocused();
@@ -288,6 +291,7 @@ export function ActivityScannerScreen({
             ...(ticketToken ? { ticketToken } : { badgeId }),
             ...(expectedUserId ? { expectedUserId } : {}),
             allowRepeat,
+            deviceId: await liveActivityDeviceId(),
             scannedAt: new Date().toISOString(),
           },
           ownerUserId,
@@ -315,17 +319,35 @@ export function ActivityScannerScreen({
     [activityId, loadStats, ownerUserId, refreshLocal, runSync],
   );
 
+  const registerAnother = useCallback(
+    async (repeat: ActivityScanResult) => {
+      await store(repeat.person, repeat.badgeId, true, repeat.count, repeat.ticketToken);
+      if (repeat.scanId) await discardScan(repeat.scanId);
+    },
+    [discardScan, store],
+  );
+
   useEffect(() => {
     if (!result?.scanId || result.state !== "saved") return;
     const scan = syncState.queue.find((item) => item.id === result.scanId);
-    if (scan?.status === "failed") {
+    if (scan?.status === "failed" && scan.lastError === ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED) {
+      // H25: another scanner served this person since the last sync; the operator decides.
+      void scanOutcomeHaptic("duplicate");
+      setResult((current) =>
+        current?.scanId === scan.id
+          ? { ...current, state: "repeat_pending", wasRepeat: true }
+          : current,
+      );
+    } else if (scan?.status === "failed") {
       void scanOutcomeHaptic("rejected");
       setResult((current) =>
         current?.scanId === scan.id
           ? {
               ...current,
               state: "attention",
-              error: scan.lastError ?? t("presenceScanRejectedBody"),
+              error: scan.lastError
+                ? scanFailureText(scan.lastError, t)
+                : t("presenceScanRejectedBody"),
             }
           : current,
       );
@@ -691,54 +713,7 @@ export function ActivityScannerScreen({
                 offline={Boolean(insideError || statsError)}
                 layout={layout.stats}
               />
-              {error ? (
-                <GlassView
-                  colorScheme="auto"
-                  glassEffectStyle="regular"
-                  style={{
-                    borderRadius: radius.container,
-                    marginTop: 12,
-                    minHeight: 60,
-                    overflow: "hidden",
-                  }}
-                >
-                  <Pressable
-                    accessibilityLabel={error}
-                    accessibilityHint={t("close")}
-                    accessibilityRole="button"
-                    accessibilityLiveRegion="assertive"
-                    onPress={() => setError(null)}
-                    style={{
-                      minHeight: 60,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexDirection: "row",
-                      gap: 9,
-                      padding: 14,
-                    }}
-                  >
-                    <SymbolView
-                      accessible={false}
-                      name="xmark.circle.fill"
-                      tintColor={colors.destructive}
-                      size={20}
-                    />
-                    <Text
-                      selectable
-                      style={{
-                        ...type.compact,
-                        color: colors.label,
-                        flexShrink: 1,
-
-                        fontWeight: "600",
-                        textAlign: "center",
-                      }}
-                    >
-                      {error}
-                    </Text>
-                  </Pressable>
-                </GlassView>
-              ) : null}
+              {error ? <ScannerErrorCard message={error} onDismiss={() => setError(null)} /> : null}
             </>
           )}
           onOpenPeople={() =>
@@ -794,15 +769,14 @@ export function ActivityScannerScreen({
           tabBarBottomInset={tabBarBottomInset}
           pane={embedded ? { height: paneHeight, band: nativePane ? 0 : topInset } : null}
           onCancel={() => {
+            if (result.scanId) void discardScan(result.scanId);
             setResult(null);
             setRegistering(false);
           }}
           onContinue={() => {
             setResult(null);
           }}
-          onRegisterAnother={() =>
-            void store(result.person, result.badgeId, true, result.count, result.ticketToken)
-          }
+          onRegisterAnother={() => void registerAnother(result)}
         />
       ) : null}
     </View>

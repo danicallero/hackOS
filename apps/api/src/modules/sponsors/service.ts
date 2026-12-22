@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import type { I18nText } from "@hackos/shared/questions";
 import { TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
@@ -11,6 +12,7 @@ import {
   assertFixtureEnterpriseScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { photoUrl } from "../../lib/profile-files.js";
@@ -104,8 +106,6 @@ async function publishTicketAccess(
   await enqueueWalletSync(access.voidedPassIds);
 }
 
-const DESCRIPTION_ORDER = ["en", "es", "gl"] as const;
-
 /** H44 */
 export function descriptionTranslations(i18n: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -119,22 +119,16 @@ export function descriptionTranslations(i18n: unknown): Record<string, string> {
 
 /** H44: `description` mirrors the first translation for clients that read only it. */
 function withDescriptionMirror<
-  T extends { description?: string | null; descriptionI18n?: unknown },
+  T extends { description?: string | null; descriptionI18n?: I18nText | null },
 >(input: T): Omit<T, "descriptionI18n"> & { descriptionI18n?: string | null } {
   const { descriptionI18n, ...rest } = input;
   if (descriptionI18n === undefined) return rest;
   if (descriptionI18n === null) return { ...rest, descriptionI18n: null };
-  const trimmed = Object.fromEntries(
-    DESCRIPTION_ORDER.map((lang) => [
-      lang,
-      String((descriptionI18n as Record<string, unknown>)[lang] ?? "").trim(),
-    ]),
-  );
-  const first = DESCRIPTION_ORDER.map((lang) => trimmed[lang]).find(Boolean) ?? null;
+  const { text, translations } = mirrorTranslations(descriptionI18n);
   return {
     ...rest,
-    description: first,
-    descriptionI18n: first ? JSON.stringify(trimmed) : null,
+    description: text,
+    descriptionI18n: translations && JSON.stringify(translations),
   };
 }
 
@@ -501,6 +495,33 @@ export async function listUserEnterprises(userId: number, actorId: number | null
   return rows;
 }
 
+/**
+ * H54: a pending-removal account must not gain or lose an enterprise relation, ticket or audit row
+ * while being scrubbed.
+ */
+async function lockActiveUser(client: Parameters<typeof lockRoleGraph>[0], userId: number) {
+  await lockRoleGraph(client);
+  const { rows } = await client.query(
+    `SELECT id, name, surname, email FROM users
+      WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
+      FOR UPDATE`,
+    [userId],
+  );
+  if (!rows[0]) throw new NotFoundError("User not found", { userId });
+  return rows[0];
+}
+
+async function publishEnterprisePersonChange(
+  userId: number,
+  ticketAccess: Parameters<typeof publishTicketAccess>[1],
+): Promise<void> {
+  await publishTicketAccess(userId, ticketAccess);
+  await Promise.all([
+    broadcast(SSE_TOPICS.SPONSORS, EVENTS.DOMAIN_CHANGED, {}),
+    broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_SESSION_CHANGED, {}),
+  ]);
+}
+
 /** 409 if already linked. */
 export async function addEnterpriseMember(
   enterpriseId: number,
@@ -510,16 +531,7 @@ export async function addEnterpriseMember(
   await assertEnterpriseScope(pool, actorId, enterpriseId);
   await getEnterprise(enterpriseId);
   const { member, user, ticketAccess } = await withTransaction(async (client) => {
-    await lockRoleGraph(client);
-    // H54: a pending-removal account must not gain a sponsor relation, ticket or audit row while being
-    // scrubbed.
-    const { rows: userRows } = await client.query(
-      `SELECT id, name, surname, email FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
-        FOR UPDATE`,
-      [userId],
-    );
-    if (!userRows[0]) throw new NotFoundError("User not found", { userId });
+    const user = await lockActiveUser(client, userId);
     if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);
     const { rows: existing } = await client.query(
       `SELECT id FROM sponsors WHERE enterprise_id = $1 AND user_id = $2`,
@@ -551,13 +563,9 @@ export async function addEnterpriseMember(
       action: "member_added",
       after: { userId },
     });
-    return { member: rows[0], user: userRows[0], ticketAccess };
+    return { member: rows[0], user, ticketAccess };
   });
-  await publishTicketAccess(userId, ticketAccess);
-  await Promise.all([
-    broadcast(SSE_TOPICS.SPONSORS, EVENTS.DOMAIN_CHANGED, {}),
-    broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_SESSION_CHANGED, {}),
-  ]);
+  await publishEnterprisePersonChange(userId, ticketAccess);
   return {
     sponsorId: Number(member.id),
     userId,
@@ -577,14 +585,7 @@ export async function removeEnterpriseMember(
   await getEnterprise(enterpriseId);
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const ticketAccess = await withTransaction(async (client) => {
-    await lockRoleGraph(client);
-    const { rows: userRows } = await client.query(
-      `SELECT id FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
-        FOR UPDATE`,
-      [userId],
-    );
-    if (!userRows[0]) throw new NotFoundError("User not found", { userId });
+    await lockActiveUser(client, userId);
     // H43: a row that authors challenges stays as the enterprise's unlinked anchor.
     const { rowCount: anchored } = await client.query(
       `UPDATE sponsors SET user_id = NULL
@@ -635,11 +636,7 @@ export async function removeEnterpriseMember(
     });
     return ticketAccess;
   });
-  await publishTicketAccess(userId, ticketAccess);
-  await Promise.all([
-    broadcast(SSE_TOPICS.SPONSORS, EVENTS.DOMAIN_CHANGED, {}),
-    broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_SESSION_CHANGED, {}),
-  ]);
+  await publishEnterprisePersonChange(userId, ticketAccess);
 }
 
 // H46
@@ -696,14 +693,7 @@ export async function addEnterpriseJudge(
   await assertEnterpriseScope(pool, actorId, enterpriseId);
   await getEnterprise(enterpriseId);
   const { judge, ticketAccess } = await withTransaction(async (client) => {
-    await lockRoleGraph(client);
-    const { rows: userRows } = await client.query(
-      `SELECT id FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
-        FOR UPDATE`,
-      [userId],
-    );
-    if (!userRows[0]) throw new NotFoundError("User not found", { userId });
+    await lockActiveUser(client, userId);
     if (actorId != null) await assertFixtureSubjectScope(client, actorId, userId);
     const { rows } = await client.query(
       `INSERT INTO enterprise_judges (enterprise_id, user_id, added_by)
@@ -742,11 +732,7 @@ export async function addEnterpriseJudge(
     );
     return { judge: judgeRow(judges[0]), ticketAccess };
   });
-  await publishTicketAccess(userId, ticketAccess);
-  await Promise.all([
-    broadcast(SSE_TOPICS.SPONSORS, EVENTS.DOMAIN_CHANGED, {}),
-    broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_SESSION_CHANGED, {}),
-  ]);
+  await publishEnterprisePersonChange(userId, ticketAccess);
   return judge;
 }
 
@@ -777,14 +763,7 @@ export async function removeEnterpriseJudge(
   await getEnterprise(enterpriseId);
   if (actorId != null) await assertFixtureSubjectScope(pool, actorId, userId);
   const ticketAccess = await withTransaction(async (client) => {
-    await lockRoleGraph(client);
-    const { rows: userRows } = await client.query(
-      `SELECT id FROM users
-        WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL
-        FOR UPDATE`,
-      [userId],
-    );
-    if (!userRows[0]) throw new NotFoundError("User not found", { userId });
+    await lockActiveUser(client, userId);
     const { rowCount } = await client.query(
       `DELETE FROM enterprise_judges WHERE enterprise_id = $1 AND user_id = $2`,
       [enterpriseId, userId],
@@ -803,11 +782,7 @@ export async function removeEnterpriseJudge(
     });
     return ticketAccess;
   });
-  await publishTicketAccess(userId, ticketAccess);
-  await Promise.all([
-    broadcast(SSE_TOPICS.SPONSORS, EVENTS.DOMAIN_CHANGED, {}),
-    broadcast(`${SSE_TOPICS.USER_PREFIX}${userId}`, EVENTS.USER_SESSION_CHANGED, {}),
-  ]);
+  await publishEnterprisePersonChange(userId, ticketAccess);
 }
 
 /** Unscoped: judges need not be representatives or participants. */

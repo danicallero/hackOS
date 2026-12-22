@@ -298,7 +298,9 @@ export default function ApplicationDetailPage() {
         <AlertModal
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
-          title={t("deleteApplication")}
+          title={t("deleteApplicationQuestion", {
+            name: form ? form.name : t("applicationNumber", { id }),
+          })}
           description={t("deleteApplicationWarning")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
@@ -346,7 +348,7 @@ export default function ApplicationDetailPage() {
                     />
                   ) : (
                     <EmptyState
-                      art="stop"
+                      art="clock"
                       title={t("metadataUnavailable")}
                       description={t("metadataUnavailableDesc")}
                     />
@@ -396,7 +398,7 @@ export default function ApplicationDetailPage() {
                             />
                           ) : (
                             <EmptyState
-                              art="stop"
+                              art="clock"
                               title={t("metadataUnavailable")}
                               description={t("metadataUnavailableDesc")}
                             />

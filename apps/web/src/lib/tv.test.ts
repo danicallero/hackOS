@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { PublicEvent } from "@/lib/types";
 import {
+  agendaAt,
   bestSponsorColumns,
   DEFAULT_LIVE_CONFIG,
   liveConfigFrom,
   resolveTimer,
+  SCHEDULE_ROW_MAX_EM,
+  SCHEDULE_ROW_MIN_EM,
+  scheduleRows,
   TV_CONTROL_MODES,
   upcomingWindow,
   wifiJoinCode,
@@ -193,5 +197,68 @@ describe("wifiJoinCode", () => {
     expect(wifiJoinCode({ ssid: "a;b", password: 'p:a,s"s\\word' })).toBe(
       'WIFI:T:WPA;S:a\\;b;P:p\\:a\\,s\\"s\\\\word;;',
     );
+  });
+});
+
+describe("scheduleRows", () => {
+  it("honours the rows asked for while they fit", () => {
+    expect(scheduleRows(26, 6, false).rows).toBe(6);
+    expect(scheduleRows(26, 2, false)).toEqual({ rows: 2, rowEm: SCHEDULE_ROW_MAX_EM });
+  });
+
+  it("never shows a cut or crowded row", () => {
+    for (let height = 4; height < 110; height += 0.7)
+      for (const fill of [true, false]) {
+        const { rows, rowEm } = scheduleRows(height, 8, fill);
+        expect(rows * rowEm).toBeLessThanOrEqual(height + 1e-9);
+        expect(rowEm).toBeGreaterThanOrEqual(SCHEDULE_ROW_MIN_EM);
+      }
+  });
+
+  it("fills a tall screen when asked to", () => {
+    const { rows, rowEm } = scheduleRows(100, 6, true);
+    expect(rows * rowEm).toBeCloseTo(100);
+  });
+});
+
+describe("agendaAt", () => {
+  const at = (hour: number) => new Date(Date.UTC(2027, 1, 26, hour)).toISOString();
+  const item = (title: string, from: number, to: number) => ({
+    id: from,
+    title,
+    startsAt: at(from),
+    endsAt: at(to),
+  });
+  const ids = (list: { title: string }[]) => list.map(({ title }) => title);
+  const now = Date.parse(at(12));
+
+  it("puts what is running first, latest start leading, and drops what is over", () => {
+    const agenda = agendaAt(
+      [item("dinner", 20, 21), item("all-day", 1, 23), item("past", 8, 9), item("talk", 11, 13)],
+      now,
+    );
+    expect(agenda.running).toBe(true);
+    expect(ids(agenda.focus)).toEqual(["talk", "all-day"]);
+    expect(ids(agenda.later)).toEqual(["dinner"]);
+  });
+
+  it("falls back to everything that starts next at the same time", () => {
+    const agenda = agendaAt([item("c", 16, 17), item("a", 14, 15), item("b", 14, 16)], now);
+    expect(agenda.running).toBe(false);
+    expect(ids(agenda.focus)).toEqual(["a", "b"]);
+    expect(ids(agenda.later)).toEqual(["c"]);
+  });
+
+  it("never loses an activity when many run at once", () => {
+    const agenda = agendaAt(
+      ["a", "b", "c", "d"].map((title, index) => item(title, 8 + index, 20)),
+      now,
+    );
+    expect(ids(agenda.focus)).toEqual(["d", "c", "b"]);
+    expect(ids(agenda.later)).toEqual(["a"]);
+  });
+
+  it("is empty once the programme is over", () => {
+    expect(agendaAt([item("past", 8, 9)], now)).toEqual({ focus: [], running: false, later: [] });
   });
 });

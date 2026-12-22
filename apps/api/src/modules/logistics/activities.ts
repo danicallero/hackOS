@@ -21,6 +21,7 @@ interface ScanResult {
     timesEaten: number;
     card: PersonCard;
     message?: string;
+    error?: { code: string; message: string; details: { code: string } };
   };
 }
 
@@ -32,6 +33,8 @@ interface ScanInput {
   /** H54: the person the operator saw offline; a different badge owner rejects the scan. */
   expectedUserId?: number;
   allowRepeat: boolean;
+  /** H25/H26: the serving already happened and nobody confirmed it, so a repeat is recorded and audited as such. */
+  takenOffline?: boolean;
   scannedAt?: Date;
   sourceDeviceId?: string;
   sourceScanId?: string;
@@ -148,10 +151,9 @@ async function scanState(
   activityId: number,
 ): Promise<{ replayed: boolean; count: number }> {
   const hasSource = Boolean(input.sourceDeviceId && input.sourceScanId);
-  const { rows } = await client.query<{ replayed: boolean; n: number }>(
-    `SELECT ($3::text IS NOT NULL AND $4::text IS NOT NULL AND EXISTS (
-               SELECT 1 FROM activity_logs
-                WHERE source_device_id = $3 AND source_scan_id = $4)) AS replayed,
+  const { rows } = await client.query<{ same_scan: boolean | null; n: number }>(
+    `SELECT (SELECT user_id = $1 AND activity_id = $2 FROM activity_logs
+              WHERE source_device_id = $3::text AND source_scan_id = $4::text) AS same_scan,
             (SELECT count(*)::int FROM activity_logs
               WHERE user_id = $1 AND activity_id = $2) AS n`,
     [
@@ -162,7 +164,14 @@ async function scanState(
     ],
   );
   const row = rows[0]!;
-  return { replayed: row.replayed, count: row.n };
+  if (row.same_scan === false) throw scanSourceMismatch();
+  return { replayed: row.same_scan === true, count: row.n };
+}
+
+function scanSourceMismatch(): ConflictError {
+  return new ConflictError("This device scan is already recorded for another person or activity", {
+    code: ERROR_REASONS.IDEMPOTENCY_PAYLOAD_MISMATCH,
+  });
 }
 
 async function insertScanLog(
@@ -172,7 +181,7 @@ async function insertScanLog(
   activityId: number,
   input: ScanInput,
 ) {
-  await client.query(
+  const inserted = await client.query(
     `INSERT INTO activity_logs
        (user_id, activity_id, logged_by, logged_at, source_device_id, source_scan_id)
      VALUES ($1, $2, $3, COALESCE($4, now()), $5, $6)
@@ -188,6 +197,8 @@ async function insertScanLog(
       input.sourceScanId ?? null,
     ],
   );
+  // The (user, activity) lock does not cover the same device scan arriving for someone else.
+  if (inserted.rowCount === 0) throw scanSourceMismatch();
 }
 
 /**
@@ -226,7 +237,10 @@ export async function activityScan(
 
     const firstTime = timesBefore === 0;
 
-    if (!firstTime && !input.allowRepeat) {
+    if (!firstTime && !input.allowRepeat && !input.takenOffline) {
+      const message = isMeal
+        ? "Already served; confirm to register a repetition"
+        : "Already registered for this activity; confirm to register a repetition";
       return {
         status: 409,
         body: {
@@ -235,9 +249,12 @@ export async function activityScan(
           repeat: true,
           timesEaten: timesBefore,
           card,
-          message: isMeal
-            ? "Already served; confirm to register a repetition"
-            : "Already registered for this activity; confirm to register a repetition",
+          message,
+          error: {
+            code: "conflict",
+            message,
+            details: { code: ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED },
+          },
         },
       };
     }
@@ -250,7 +267,11 @@ export async function activityScan(
         entityType: isMeal ? "meal" : "activity",
         entityId: userId,
         action: "repeat_override",
-        after: { activityId, timesEaten: timesBefore + 1 },
+        after: {
+          activityId,
+          timesEaten: timesBefore + 1,
+          ...(input.takenOffline ? { takenOffline: true } : {}),
+        },
       });
     }
 

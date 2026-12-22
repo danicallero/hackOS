@@ -1,5 +1,6 @@
 "use client";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { ClipboardTextIcon } from "@phosphor-icons/react/dist/csr/ClipboardText";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
@@ -70,16 +71,23 @@ export default function StaffProjectPage() {
   const reviewsPending = canReviews && !reviews.data && !reviews.error;
   const reviewAction = reviewsPending ? (
     <Button variant="outline" disabled>
+      <ClipboardTextIcon aria-hidden="true" />
       {t("review")}
     </Button>
   ) : matchingReviews.length === 1 ? (
     <Button asChild variant="outline">
-      <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>{t("review")}</Link>
+      <Link href={`/queue/reviews/${matchingReviews[0].entryId}`}>
+        <ClipboardTextIcon aria-hidden="true" />
+        {t("review")}
+      </Link>
     </Button>
   ) : matchingReviews.length > 1 ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline">{t("review")}</Button>
+        <Button variant="outline">
+          <ClipboardTextIcon aria-hidden="true" />
+          {t("review")}
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {matchingReviews.map((row) => (

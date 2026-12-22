@@ -8,10 +8,10 @@ import { useMemo } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Button } from "@/components/ui/button";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useServerResource } from "@/hooks/use-server-resource";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { type RepoWithExtras, userProjects } from "@/lib/projects";
 import { matchesSearch } from "@/lib/search-text";
@@ -80,22 +80,14 @@ export function ProjectsTab({ userId }: { userId: number }) {
     userProjects(userId, signal),
   );
   const projects = resource.data?.projects ?? [];
-  const error = resource.error
-    ? apiErrorText(resource.error, t, t("couldNotLoadUserProjects"))
-    : "";
   const projectColumns = useMemo(() => buildProjectColumns(t), [t]);
 
-  if (error) {
+  if (resource.error) {
     return (
-      <EmptyState
-        art="warning"
+      <LoadFailure
         title={t("projectsCouldNotLoad")}
-        description={error}
-        action={
-          <Button variant="outline" onClick={resource.reload}>
-            {t("tryAgain")}
-          </Button>
-        }
+        error={resource.error}
+        onRetry={resource.reload}
       />
     );
   }
@@ -136,7 +128,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
         getRowId={(project) => String(project.id)}
         getRowHref={(project) => `/projects/${project.id}`}
         loading={resource.loading}
-        empty={{ title: t("noProjectsYet") }}
+        empty={{ title: t("noProjectsYet"), art: "folder" }}
         filteredEmpty={{ active: Boolean(search.query), onClear: () => search.setValue("") }}
         pageSize={10}
       />

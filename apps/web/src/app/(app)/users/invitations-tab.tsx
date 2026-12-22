@@ -7,13 +7,7 @@ import { EnvelopeSimpleIcon } from "@phosphor-icons/react/dist/csr/EnvelopeSimpl
 import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useMemo, useState } from "react";
-import {
-  type Column,
-  DataTable,
-  ROW_META,
-  type SortKey,
-  SortMenu,
-} from "@/components/common/data-table";
+import { type Column, DataTable, ROW_META, type SortKey } from "@/components/common/data-table";
 import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
@@ -88,7 +82,7 @@ export function InvitationsScreen({
   nav?: React.ReactNode;
 }) {
   const { t, language } = useLocale();
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const copy = useCopyToClipboard();
   const { roles, error: rolesError, reload: reloadRoles } = useRoles({ enabled: !sponsorOnly });
   const [statusFilter, setStatusFilter] = useState<InvitationStatusFilter>("active");
@@ -113,6 +107,7 @@ export function InvitationsScreen({
     error,
     loading,
     reload,
+    refresh,
   } = useServerResource(invitationsKey({ status: statusFilter, q, sort, offset }), (signal) =>
     listInvitations({ status: statusFilter, q, sort, offset }, signal),
   );
@@ -126,17 +121,17 @@ export function InvitationsScreen({
   }
 
   const loadFailure = error
-    ? apiErrorText(error, t, t("couldNotLoadInvitations"))
+    ? { title: t("couldNotLoadInvitations"), cause: error }
     : rolesError
-      ? apiErrorText(rolesError, t, t("couldNotLoadRoles"))
+      ? { title: t("couldNotLoadRoles"), cause: rolesError }
       : null;
   const retryLoad = () => {
     reload();
     if (!sponsorOnly) reloadRoles();
   };
 
-  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], reload);
-  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], reload);
+  useLiveReload(domainScope(SSE_TOPICS.IDENTITY), [EVENTS.DOMAIN_CHANGED], refresh);
+  useLiveReload(domainScope(SSE_TOPICS.SPONSORS), [EVENTS.DOMAIN_CHANGED], refresh);
 
   const roleNames = useMemo(
     () => new Map(roles.map((role) => [role.id, role.name] as const)),
@@ -259,15 +254,8 @@ export function InvitationsScreen({
 
   return (
     <div className="space-y-(--page-section-gap)">
-      <PageHeader
-        title={t("workspacePeople")}
-        nav={nav}
-        mobileAction={isMobile && inviteDialog}
-        primaryAction={!isMobile && inviteDialog}
-      />
+      <PageHeader title={t("workspacePeople")} nav={nav} primaryAction={inviteDialog} />
       <ListToolbar
-        actions={isMobile && <SortMenu columns={columns} sort={sort} onSortChange={changeSort} />}
-        actionsBeforeFilters
         search={{
           id: "invitation-search",
           label: t("searchByEmailType"),
@@ -369,12 +357,11 @@ export function InvitationsScreen({
         data={held.items}
         sort={sort}
         onSortChange={changeSort}
-        externalMobileSort
         getRowId={rowKey}
         onRowClick={setSelected}
         skeletonMeta
         loading={loading && shown === null}
-        error={loadFailure ? { message: loadFailure, onRetry: retryLoad } : undefined}
+        error={loadFailure ? { ...loadFailure, onRetry: retryLoad } : undefined}
         empty={{ title: t("noActiveInvitations"), art: "envelope" }}
       />
       <RangePager

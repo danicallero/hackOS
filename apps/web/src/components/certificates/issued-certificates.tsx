@@ -10,14 +10,9 @@ import { type Column, DataTable, type SortKey } from "@/components/common/data-t
 import { EDITABLE_ROW_ACTIONS_WIDTH } from "@/components/common/editable-row-actions";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
-import { Modal } from "@/components/common/modal";
 import { RangePager } from "@/components/common/range-pager";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { StatusBadge } from "@/components/common/status-badge";
-import { SubmitButton } from "@/components/common/submit-button";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useHeldList } from "@/hooks/use-held-list";
 import { usePagedResource } from "@/hooks/use-paged-resource";
@@ -31,7 +26,9 @@ import {
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
+import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { IssueCertificatePanel } from "./issue-certificate-panel";
+import { RevokeCertificateDialog } from "./revoke-certificate-dialog";
 
 const PAGE_SIZE = 15;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -69,7 +66,7 @@ export function IssuedCertificates({
   });
   const [pending, setPending] = useState(false);
   const [revoking, setRevoking] = useState<Certificate | null>(null);
-  const [reason, setReason] = useState("");
+  const { open: revokeOpen, key: revokeKey } = useOverlayPresence(revoking);
   async function run(action: () => Promise<unknown>) {
     setPending(true);
     try {
@@ -108,7 +105,6 @@ export function IssuedCertificates({
       label: t("certificateRevoke"),
       icon: <ProhibitIcon aria-hidden="true" />,
       onSelect: () => {
-        setReason("");
         setRevoking(c);
       },
       destructive: true,
@@ -219,7 +215,8 @@ export function IssuedCertificates({
         error={
           issued.error
             ? {
-                message: apiErrorText(issued.error, t, t("couldNotLoadCertificates")),
+                title: t("couldNotLoadCertificates"),
+                cause: issued.error,
                 onRetry: issued.reload,
               }
             : undefined
@@ -246,43 +243,22 @@ export function IssuedCertificates({
         total={issued.data?.total ?? 0}
         onOffsetChange={setOffset}
       />
-      <Modal
-        open={revoking !== null}
-        onOpenChange={(open) => !open && setRevoking(null)}
-        title={t("certificateRevokeTitle")}
-        footer={
-          <>
-            <Button variant="outline" disabled={pending} onClick={() => setRevoking(null)}>
-              {t("cancel")}
-            </Button>
-            <SubmitButton
-              pending={pending}
-              disabled={!reason.trim()}
-              onClick={() => {
-                const target = revoking;
-                if (!target) return;
-                void run(async () => {
-                  held.hold(target);
-                  await certificatesApi.revoke(target.id, reason.trim());
-                  held.hold({ ...target, revokedAt: new Date().toISOString() });
-                  setRevoking(null);
-                });
-              }}
-            >
-              {t("certificateRevoke")}
-            </SubmitButton>
-          </>
-        }
-      >
-        <Label htmlFor="issued-revoke-reason">{t("reasonLabel")}</Label>
-        <Input
-          id="issued-revoke-reason"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          maxLength={500}
-          disabled={pending}
-        />
-      </Modal>
+      <RevokeCertificateDialog
+        key={revokeKey}
+        open={revokeOpen}
+        pending={pending}
+        onClose={() => setRevoking(null)}
+        onRevoke={(reason) => {
+          const target = revoking;
+          if (!target) return;
+          void run(async () => {
+            held.hold(target);
+            await certificatesApi.revoke(target.id, reason);
+            held.hold({ ...target, revokedAt: new Date().toISOString() });
+            setRevoking(null);
+          });
+        }}
+      />
     </>
   );
 }

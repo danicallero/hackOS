@@ -87,6 +87,13 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
     animations: "disabled",
   });
   const sections = page.getByRole("navigation", { name: webEn.sections, exact: true });
+  // docs/ui-standard.md §1, T4: a narrow screen reaches another section through the index.
+  if (!(await sections.isVisible()))
+    await page
+      .getByRole("link", {
+        name: webEn.backToParent.replace("{name}", webEn.certificateSettingsTitle),
+      })
+      .click();
   await sections.getByRole("link", { name: webEn.presencePolicyTitle, exact: true }).click();
   await expect(page).toHaveURL(/\/certificates\/settings\?tab=presence$/);
   await expect(
@@ -95,12 +102,17 @@ test("saves the certificate policy and disables automatic issuance", async ({ pa
   await expect(
     page.getByRole("button", { name: webEn.activityAttendanceExport, exact: true }),
   ).toBeVisible();
+  // Narrow screens go back to the section index first.
+  const wide = (page.viewportSize()?.width ?? 0) >= 1024;
   await expect(
     page.getByRole("link", {
-      name: webEn.backToParent.replace("{name}", webEn.certificates),
+      name: webEn.backToParent.replace(
+        "{name}",
+        wide ? webEn.certificates : webEn.certificateSettingsTitle,
+      ),
       exact: true,
     }),
-  ).toHaveAttribute("href", "/users?view=certificates");
+  ).toHaveAttribute("href", wide ? "/users?view=certificates" : "/certificates/settings");
   await page.screenshot({
     path: `artifacts/settings/presence-policy-${test.info().project.name}.png`,
     fullPage: true,

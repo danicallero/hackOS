@@ -7,9 +7,10 @@ import { EVENTS } from "@hackos/shared/events";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
-import { ContextualError } from "@/components/common/contextual-error";
 import { CountChip } from "@/components/common/count-chip";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
@@ -401,7 +402,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
   const stage = !view ? null : active ? (
     focusing && formEntry ? (
       <div className="grid min-h-0 gap-(--page-section-gap) xl:h-full xl:grid-cols-2">
-        <div className="min-h-0 xl:overflow-y-auto">{projectPanel}</div>
+        <div className="min-h-0 xl:-mx-1 xl:overflow-y-auto xl:px-1">{projectPanel}</div>
         <div className="min-h-96 xl:min-h-0">{renderForm(formEntry)}</div>
       </div>
     ) : (
@@ -420,8 +421,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     />
   );
 
-  const headerActions = (
+  const headerActions = (only?: "menu" | "room") => (
     <JudgingHeaderActions
+      only={only}
       hasRoom={activeRoomId !== null && view != null}
       isPaused={isPaused}
       canPause={canPause}
@@ -468,13 +470,13 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         titleState={isMobile ? undefined : roomSelect}
         nav={
           isMobile ? (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="flex min-w-0 items-center justify-between gap-2">
               {roomSelect}
-              <div className="ml-auto flex shrink-0 items-center gap-2">{headerActions}</div>
+              <div className="flex shrink-0 items-center gap-2">{headerActions("room")}</div>
             </div>
           ) : undefined
         }
-        secondaryActions={isMobile ? undefined : headerActions}
+        secondaryActions={headerActions(isMobile ? "menu" : undefined)}
       />
       {view && (
         <JudgingLiveBar
@@ -511,12 +513,13 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
           <SkeletonRows rows={5} meta />
         </SkeletonRegion>
       ) : roomsError ? (
-        <ContextualError
-          message={roomsError.message}
+        <LoadFailure
+          title={t("couldNotLoadQueueSetup")}
+          error={roomsError.message}
           onRetry={roomsError.retryable ? () => void loadRooms() : undefined}
         />
       ) : !view ? (
-        <p className="text-muted-foreground text-sm">{t("noRoomSelected")}</p>
+        <EmptyState inline art="hand" title={t("noRoomSelected")} />
       ) : (
         <>
           <div
@@ -552,7 +555,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
             {!focusing && (
               <div
                 className={cn(
-                  "min-w-0 lg:border-r lg:pr-8 xl:h-full xl:min-h-0 xl:overflow-y-auto",
+                  "min-w-0 lg:border-r lg:pr-8 xl:-ml-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:pl-1",
                   mobileTab !== "queue" && "max-lg:hidden",
                 )}
               >
@@ -623,7 +626,7 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
             )}
             <div
               className={cn(
-                "min-w-0 xl:h-full xl:min-h-0 xl:overflow-y-auto",
+                "min-w-0 xl:-mx-1 xl:h-full xl:min-h-0 xl:overflow-y-auto xl:px-1",
                 mobileTab !== "stage" && "max-lg:hidden",
               )}
             >

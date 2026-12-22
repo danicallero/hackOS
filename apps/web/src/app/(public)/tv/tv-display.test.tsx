@@ -2,9 +2,9 @@ import { EVENTS } from "@hackos/shared/events";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { announcementContent } from "@/components/public/announcement-content";
 import type { RoomView } from "@/lib/queue";
-import { announcementContent } from "./announcement-content";
-import { groupRoomsByQueue, paginateGroups, roomColumns } from "./rooms-view";
+import { balancedRows, groupRoomsByQueue, paginateGroups, roomColumns } from "./rooms-view";
 import { activeAnnouncement, TvDisplay } from "./tv-display";
 
 const { pending, useEventSource } = vi.hoisted(() => ({
@@ -188,10 +188,26 @@ describe("TV rooms wall layout", () => {
 
   it("chooses a fixed column count by rooms on the page", () => {
     expect([1, 3, 4, 6, 7, 12, 13, 15].map((n) => roomColumns(n, false))).toEqual([
-      1, 3, 3, 3, 4, 4, 5, 5,
+      1, 3, 3, 3, 4, 5, 5, 5,
     ]);
     expect([4, 9].map((n) => roomColumns(n, true))).toEqual([2, 3]);
     expect(roomColumns(8, false, 5)).toBe(5);
+  });
+
+  it("fills every row evenly, without a hole at the end", () => {
+    const sizes = (rooms: RoomView[], columns: number) =>
+      balancedRows(groupRoomsByQueue(rooms), columns).map((row) =>
+        row.reduce((sum, group) => sum + group.rooms.length, 0),
+      );
+    const singles = (count: number) =>
+      Array.from({ length: count }, (_, index) => room(index + 1, null));
+    expect(sizes(singles(9), 5)).toEqual([5, 4]);
+    expect(sizes(singles(6), 4)).toEqual([3, 3]);
+    const shared = Array.from({ length: 5 }, (_, index) => room(index + 20, 7));
+    expect(sizes([...shared, ...singles(4)], 5)).toEqual([5, 4]);
+    // A queue wider than the page keeps a row to itself.
+    expect(sizes([...shared, ...singles(4)], 3)).toEqual([5, 2, 2]);
+    expect(sizes([], 3)).toEqual([]);
   });
 
   it("pages after 15 rooms without splitting a shared queue", () => {

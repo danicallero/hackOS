@@ -51,6 +51,11 @@ Common to all:
   16 → content. Every gap between page sections is the one `--page-section-gap`
   (16 px, `surfaces.css`); pages add no margins of their own.
 - Title row 36 px. The way back is an arrow at the start of the title row.
+  Below 768 px, a record with an avatar or logo keeps the sidebar control and
+  the arrow in a bar above the identity, with the page's actions at its end:
+  actions never get a row of their own there.
+- A person profile is one centred column: photo, name, one line, facts, bio,
+  links with their network's symbol (`SocialLinks`), then its sections.
 - `h1` uses the display face; nothing below it does: section 16/24
   semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
   muted, status text regular.
@@ -72,6 +77,30 @@ Common to all:
 | search | 320–400 | `SearchField` in a toolbar; full width only below 768 |
 
 Switch 40×24, checkbox 16 px box in a 24 px target.
+
+**Height on a phone.** The content starts as high as it can: one title row, one
+view row, one row of controls. Below 768 px:
+
+- Header and section actions stay on their title's row. `PageHeader` and
+  `PageSection` turn labels into icons, secondary actions first
+  (`useCompactActions`), so every action there has an icon before its label. Only
+  when icons do not fit either do they take a row, with their labels.
+- The header holds what people open the record for. A rare command (delete, return
+  to the team) is a text button at the foot of the record.
+- The facts of a row wrap on one line (`MobileRow`, `MobileLinkRow`), never one
+  line each.
+- The order of a list is an icon in its `ListToolbar`; `DataTable` puts it there.
+  Without a toolbar, a list of 10 rows or fewer has no order control.
+- The representation, and anything that only applies to it, share one row. A
+  legend is one line that scrolls sideways.
+- A choice of two or three states in a row uses icons beside the label, not a
+  row under it (`PermissionStateControl`).
+- A segmented control beside a search passes an `icon` per option, which replaces
+  the label.
+- What filters or scopes the content leaves the header for the page, as in
+  Statistics. A third header action goes into its `⋯` menu.
+
+`e2e/browser/compact-rows.spec.ts` checks the header, the toolbar and the footer.
 
 | Radius | px | Used for |
 | --- | --- | --- |
@@ -101,7 +130,8 @@ the row scrolls instead. Routes and `?tab=` views pass `items` with `href`
 and `current`; in-page panels pass `value`/`onValueChange` inside a `Tabs`
 root and get the ARIA tabs pattern.
 
-**Toolbar.** `ListToolbar` only: `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
+**Toolbar.** `ListToolbar` only (below 768 px the applied chips scroll in
+their own row): `[search 320–400] [Filter ▾] [applied chips…] … [representation] [Columns] [Export]`,
 all on one row. `SearchField` clears with ✕ or
 Esc, `/` focuses it; the page owns the query and any URL state. `Filter` is a labelled button with a count. Toolbar
 buttons are outline, never primary.
@@ -135,7 +165,7 @@ buttons are outline, never primary.
   table: a "+" under it, shown on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: 50 per page, "1–50 of N", and no footer while the rows fit one page.
+- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
   Below 768 px, `renderMobileRow`.
 - `DataTable` requires `empty`: the list names what is missing.
 - Loading shows 8 skeleton rows.
@@ -161,7 +191,11 @@ Text cells commit with Enter or blur and revert with Escape
 caller's writable rows show editors. In `PropertyList`, click a text value to
 edit in its row, save with the disk button or Enter (multiline keeps Enter for a
 newline) and cancel with Escape; selects save on selection, with a toast and
-Undo.
+Undo. The editor takes the value's own box, so the text does not move when it
+opens, and free text (`multiline`) grows with what is written. Save and cancel
+sit to the right of the panel when a `RecordLayout` leaves room there, and at the
+end of the row otherwise. Every value, including a multiple choice, reads as
+plain text until it is opened.
 
 Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
 the rest open the record or its panel. The RSVP matrix is a read-only grid.
@@ -214,6 +248,9 @@ requires it beside every `SplitView`.
   navigation, never on/off.
 
 **Overlays.**
+- One field, or picking one item to add, needs no overlay. A text value edits in
+  its row with `InlineTextForm` (contact note, stand tag label), and a picker
+  opens inside its section with `DisclosureButton` (company members, reminders).
 - `SidePanelEditor` (512 / 672 / 896 px) creates or edits one record from a
   list.
 - `Modal` `sm`/`md` (384 / 512 px) for a short decision; `lg`/`xl` (672 / 896) only for the review tools in `docs/design-web.md`.
@@ -225,12 +262,16 @@ requires it beside every `SplitView`.
   `ui/dialog`.
 
 **States.**
-- Empty: `EmptyState` only, left-aligned (max 464 px), one row of margin
-  above. The title states the fact ("No rooms yet"); one line only if it says
-  what unlocks it; one action if the reader can fix it.
+- Empty: `EmptyState` only, always centred in what holds it: the page, the
+  section, the column or the panel. `art` is required and names what is missing.
+  The title states the fact ("No rooms yet") with no full stop; one line only if
+  it says what unlocks it; one action if the reader can fix it.
   - A first-time empty replaces the table and toolbar.
   - A filtered empty keeps them and offers "Clear filters".
-  - Centred only on a page that is entirely empty.
+  - Inside a `PageSection`, a lane, a dialog or a side panel it takes the small
+    size by itself; `inline` asks for it anywhere else.
+  - `EmptyLine` (centred muted text) only where a drawing does not fit: repeated
+    lanes, pickers, search results in a popover, a chart's plot area.
 - A route with nothing to show (not found, no access, failed to load, deleted
   record) is one column centred both ways in the content area: `EmptyArt`, the
   title in the display face, one muted line, the way out. No header row, nothing
@@ -241,7 +282,9 @@ requires it beside every `SplitView`.
   record draws `art="lost"`; `search` belongs to
   a search with no results, `warning` to failures.
   `check:patterns` rejects other whole-page error states. A failed region inside
-  a page that has content stays a `ContextualError`.
+  a page that has content is a `LoadFailure` in the place of its content (the
+  same centred layout, the reason, Retry only when it can help). A failure beside
+  content that stays on screen, or a failed action, is a `ContextualError`.
   The illustrated full-page error is only for unknown URLs outside the shell.
 - Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
   title left, anchored at one height).
@@ -255,9 +298,10 @@ requires it beside every `SplitView`.
 | Action | Pattern |
 | --- | --- |
 | Reversible (archive, remove tag, mark done) | Runs at once, toast with Undo for 6 s |
-| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: question naming the object, consequence line, destructive button repeating the verb |
+| Irreversible or mass (delete, send email to N, reset queue) | `AlertModal`: title is a question naming the object ("Delete “North room”?"), consequence line, destructive button repeating the verb (`alert-modal-titles.test.ts` checks the question) |
 | Single setting | Switch, applies at once, inline "Saved" |
 | Multi-field form | Explicit Save in `FormActions` (status leading, Save last), dirty guard |
+| Reversible for some records only (deleting a role whose members would lose their Wallet passes) | Undo where the API restores everything, `AlertModal` for the rest |
 | Critical mutation | Button locks while in flight, idempotency key |
 
 One primary button per view and per dialog footer. Destructive styling only

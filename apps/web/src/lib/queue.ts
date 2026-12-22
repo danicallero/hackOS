@@ -1,5 +1,6 @@
 // H29-H40: shapes mirror apps/api/src/modules/queue/{reads,types}.ts.
 import type { Question } from "@hackos/shared/questions";
+import type { ReviewDetail as SharedReviewDetail } from "@hackos/shared/review-detail";
 import type { TranslatedText } from "@/lib/challenges";
 import { api } from "./api";
 import type { EnterpriseSummary } from "./types";
@@ -591,35 +592,7 @@ export const searchTeams = (challengeId: number, q: string) =>
   api.get<QueueSearchResult[]>(`/api/queue/challenges/${challengeId}/search`, { query: { q } });
 
 // H46
-export interface ReviewDetail {
-  entryId: number;
-  status: string;
-  calledAt: string | null;
-  presentationStartedAt: string | null;
-  completedAt: string | null;
-  challenge: {
-    id: number;
-    title: TranslatedText;
-    appliedChallenges: Array<{ id: number; title: string }>;
-    criteria: Question[];
-  };
-  room: { id: number; name: string; location: string | null } | null;
-  project: {
-    id: number;
-    name: string;
-    description: string;
-    githubUrl: string | null;
-    demoUrl: string | null;
-    members: Array<{ id: number | null; name: string; email: string | null }>;
-  };
-  review: {
-    status: "draft" | "submitted" | null;
-    scores: Record<string, unknown>;
-    notes: string | null;
-    updatedAt: string | null;
-  };
-  versions: Array<{ id: number; authorName: string; changedFields: string[]; createdAt: string }>;
-}
+export type ReviewDetail = SharedReviewDetail<TranslatedText>;
 
 export const getReviewDetail = (entryId: number) =>
   api.get<ReviewDetail>(`/api/queue/reviews/${entryId}`, { cache: "no-store" });

@@ -4,9 +4,7 @@
 
 import { useDroppable } from "@dnd-kit/core";
 import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { DragHandle, SortableItem } from "@/components/common/drag-handle";
-import { useLocale } from "@/lib/i18n";
+import { DragHandle, SortableItem, sortableRowStyle } from "@/components/common/drag-handle";
 import { cn } from "@/lib/utils";
 
 export { DragHandle };
@@ -52,10 +50,10 @@ export function SortableSection({
     <div
       ref={setNodeRef}
       data-drop-placeholder={isDragging || undefined}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={sortableRowStyle({ transform, transition })}
       className={cn(
         "relative motion-reduce:transition-none!",
-        isDragging && "rounded-surface outline-2 outline-dashed outline-primary bg-primary/5",
+        isDragging && "rounded-surface outline-2 outline-dashed outline-primary",
       )}
     >
       <div className={cn(isDragging && "opacity-0")}>
@@ -65,32 +63,25 @@ export function SortableSection({
   );
 }
 
-/** A plain SortableContext provides no drop surface when empty. */
+/** A plain SortableContext provides no drop surface when empty or past its last item. */
 export function DroppableBlock({
   id,
+  empty,
   className,
+  overClassName = "outline-2 outline-primary",
   children,
 }: {
   id: string;
+  /** Without questions of its own to land on, the block itself is the destination. */
+  empty: boolean;
   className?: string;
+  overClassName?: string;
   children?: React.ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef, isOver } = useDroppable({ id, data: { type: "block", empty } });
   return (
-    <div
-      ref={setNodeRef}
-      className={cn(className, isOver && "ring-primary/40 rounded-surface ring-2 ring-offset-2")}
-    >
+    <div ref={setNodeRef} className={cn("rounded-surface", className, isOver && overClassName)}>
       {children}
     </div>
-  );
-}
-
-export function EmptyBlockHint() {
-  const { t } = useLocale();
-  return (
-    <p className="text-muted-foreground rounded-surface border border-dashed p-4 text-center text-sm">
-      {t("dropQuestionsHereDesc")}
-    </p>
   );
 }

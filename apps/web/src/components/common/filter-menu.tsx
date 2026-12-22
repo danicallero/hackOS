@@ -236,10 +236,10 @@ export function FilterMenu({
       {active.length > 0 && (
         <div
           className={
-            scrollChips
-              ? "flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
-              : isMobile
-                ? "order-last flex basis-full flex-wrap items-center gap-2"
+            isMobile
+              ? "order-last flex basis-full items-center gap-2 overflow-x-auto overscroll-x-contain"
+              : scrollChips
+                ? "flex min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain"
                 : "contents"
           }
         >
@@ -252,7 +252,7 @@ export function FilterMenu({
                   type="button"
                   variant="secondary"
                   size="xs"
-                  className={cn("max-w-full font-normal", scrollChips && "shrink-0")}
+                  className={cn("max-w-full font-normal", (isMobile || scrollChips) && "shrink-0")}
                   onClick={() => {
                     if (filter.type === "multiple") {
                       filter.onChange(filter.value.filter((selected) => selected !== value));

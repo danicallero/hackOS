@@ -1,28 +1,14 @@
 import { BellIcon } from "@phosphor-icons/react/dist/csr/Bell";
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { act, type ComponentProps } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { JourneyDock } from "@/components/onboarding/journey/journey-dock";
 import { JourneyStage } from "@/components/onboarding/journey/journey-stage";
+import { setupReactRoot } from "@/test/react-root";
 
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
-
-let container: HTMLDivElement;
-let root: Root;
-
-beforeEach(() => {
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
+const dom = setupReactRoot();
 
 const food = {
   screen: "dietary",
@@ -43,10 +29,10 @@ function show(
   props: Omit<ComponentProps<typeof JourneyStage<string>>, "children">,
   children = <p />,
 ) {
-  act(() => root.render(<JourneyStage {...props}>{children}</JourneyStage>));
+  act(() => dom.root.render(<JourneyStage {...props}>{children}</JourneyStage>));
 }
 const direction = () =>
-  container.querySelector(".journey-content")?.getAttribute("data-direction") ?? null;
+  dom.container.querySelector(".journey-content")?.getAttribute("data-direction") ?? null;
 
 describe("JourneyStage", () => {
   it("leaves focus alone on arrival, then moves it to each new title and slides its way", () => {
@@ -55,9 +41,9 @@ describe("JourneyStage", () => {
     expect(direction()).toBeNull();
 
     show(alerts);
-    expect(document.activeElement).toBe(container.querySelector("h1"));
+    expect(document.activeElement).toBe(dom.container.querySelector("h1"));
     expect(document.activeElement?.textContent).toBe("Notifications");
-    expect(container.querySelector(".journey")?.getAttribute("data-wash")).toBe("deadline");
+    expect(dom.container.querySelector(".journey")?.getAttribute("data-wash")).toBe("deadline");
     expect(direction()).toBe("forward");
 
     show(food);
@@ -75,7 +61,7 @@ describe("JourneyStage", () => {
         { id: "notifications", label: "Notifications", done: false },
       ],
     });
-    const [first, second] = container.querySelectorAll<HTMLButtonElement>("ol button");
+    const [first, second] = dom.container.querySelectorAll<HTMLButtonElement>("ol button");
     expect(first.getAttribute("aria-label")).toBe("Food, done");
     expect(second.getAttribute("aria-current")).toBe("step");
     act(() => first.click());
@@ -84,7 +70,7 @@ describe("JourneyStage", () => {
 
   it("fills only answered steps, wherever the person stands", () => {
     const fills = () =>
-      [...container.querySelectorAll("ol button > span")].map((bar) =>
+      [...dom.container.querySelectorAll("ol button > span")].map((bar) =>
         bar.classList.contains("journey-hue-fill"),
       );
     const segments = [
@@ -102,7 +88,7 @@ describe("JourneyStage", () => {
 
 describe("JourneyDock", () => {
   const dockButtons = () => [
-    ...container.querySelectorAll<HTMLButtonElement>(".journey-dock button"),
+    ...dom.container.querySelectorAll<HTMLButtonElement>(".journey-dock button"),
   ];
   const names = () =>
     dockButtons().map((button) => button.getAttribute("aria-label") ?? button.textContent);
@@ -116,11 +102,11 @@ describe("JourneyDock", () => {
       </>,
     );
     expect(names()).toEqual(["onboardingBack", "Continue"]);
-    const dock = container.querySelector(".journey-dock") as Element;
-    expect(container.querySelector("input")?.compareDocumentPosition(dock)).toBe(
+    const dock = dom.container.querySelector(".journey-dock") as Element;
+    expect(dom.container.querySelector("input")?.compareDocumentPosition(dock)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(container.querySelector("header button")).toBeNull();
+    expect(dom.container.querySelector("header button")).toBeNull();
   });
 
   it("puts the step's ways out first, then Back and the way forward", () => {
@@ -186,7 +172,7 @@ describe("JourneyDock", () => {
       </>
     );
     show({ ...food, onBack: vi.fn() }, step);
-    act(() => container.querySelector<HTMLButtonElement>("button[form=food]")?.click());
+    act(() => dom.container.querySelector<HTMLButtonElement>("button[form=food]")?.click());
     expect(onSubmit).toHaveBeenCalledOnce();
 
     show({ ...food, onBack: vi.fn(), pending: true }, step);

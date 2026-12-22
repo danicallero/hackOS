@@ -5,8 +5,8 @@ import { scheduleTypeLabel } from "@hackos/shared/display-labels";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { useState } from "react";
-import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { Modal } from "@/components/common/modal";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
@@ -14,7 +14,6 @@ import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/comm
 import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -63,7 +62,6 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const { open: assignOpen, value: assigned, key: assignKey } = useOverlayPresence(assigning);
   const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
   const instructions = useScheduleInstructions(canInstruct);
-  const isMobile = useIsMobile();
 
   const settings = instructions.settings && (
     <SponsorPageSettings
@@ -74,24 +72,16 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
     />
   );
   const header = (
-    <PageHeader
-      title={t("workspaceProgramme")}
-      nav={nav}
-      secondaryActions={!isMobile && settings}
-      mobileAction={isMobile && settings}
-    />
+    <PageHeader title={t("workspaceProgramme")} nav={nav} secondaryActions={settings} />
   );
 
   if (!data || !instructions.settled) {
-    const transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
+    const _transient = !(error instanceof ApiError) || error.status >= 500 || error.status === 429;
     return (
       <>
         {header}
         {error && !data ? (
-          <ContextualError
-            message={apiErrorText(error, t, t("couldNotLoadSchedule"))}
-            onRetry={transient ? () => refetch() : undefined}
-          />
+          <LoadFailure title={t("couldNotLoadSchedule")} error={error} onRetry={() => refetch()} />
         ) : (
           <SkeletonRegion className="max-w-3xl">
             <SkeletonSection>

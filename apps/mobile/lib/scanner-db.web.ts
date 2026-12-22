@@ -1,3 +1,4 @@
+import { searchScannerPeople } from "./scanner-model";
 import type {
   PendingScan,
   ScannerActivity,
@@ -70,20 +71,7 @@ export async function findPersonById(userId: number): Promise<ScannerPerson | nu
 }
 
 export async function listScannerPeople(query = ""): Promise<ScannerPerson[]> {
-  const needle = query.trim().toLocaleLowerCase();
-  return snapshot.people
-    .filter((person) =>
-      [person.name, person.surname, person.email, person.badgeId]
-        .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(needle),
-    )
-    .sort((a, b) =>
-      [a.surname, a.name, a.userId]
-        .join(" ")
-        .localeCompare([b.surname, b.name, b.userId].join(" ")),
-    );
+  return searchScannerPeople(snapshot.people, query);
 }
 
 export async function findPersonByBadge(
@@ -141,6 +129,7 @@ export async function enqueueLocalScan(
     createdAt: new Date().toISOString(),
     acknowledgedAt: null,
     clockCorrected: false,
+    rejections: 0,
     ownerUserId,
   });
   return id;
@@ -179,7 +168,12 @@ export async function failScan(id: string, message: string, ownerUserId: number)
   scans = scans.map((scan) => {
     if (scan.id !== id || scan.ownerUserId !== ownerUserId) return scan;
     if (scan.status === "failed" && scan.lastError === message) return scan;
-    const failed = { ...scan, status: "failed" as const, lastError: message };
+    const failed = {
+      ...scan,
+      status: "failed" as const,
+      lastError: message,
+      rejections: scan.rejections + 1,
+    };
     recordSyncError(failed, message, "rejected");
     return failed;
   });
@@ -199,14 +193,14 @@ export async function noteRetryableError(
   });
 }
 
-export async function correctScanTimestamp(
+export async function amendRejectedScan(
   id: string,
   ownerUserId: number,
-  payload: ScanPayload,
+  { payload, clockCorrected }: Pick<PendingScan, "payload" | "clockCorrected">,
 ): Promise<void> {
   scans = scans.map((scan) =>
     scan.id === id && scan.ownerUserId === ownerUserId
-      ? { ...scan, payload, clockCorrected: true, lastError: null }
+      ? { ...scan, payload, clockCorrected, rejections: scan.rejections + 1, lastError: null }
       : scan,
   );
 }

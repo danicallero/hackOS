@@ -2,10 +2,10 @@
 
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { TV_CONNECTIONS_MODE } from "@hackos/shared/tv-connections";
-import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { WifiHighIcon } from "@phosphor-icons/react/dist/csr/WifiHigh";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/common/spinner";
+import { announcementContent } from "@/components/public/announcement-content";
 import type {
   PublicAnnouncement,
   PublicEvent,
@@ -31,15 +31,12 @@ import {
   type TvVenueConfig,
 } from "@/lib/tv";
 import { cn } from "@/lib/utils";
-import { announcementContent } from "./announcement-content";
 import { ConnectionsView } from "./connections-view";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { GithubView } from "./github-view";
-import { CountdownHeader, LiveScreen, ScheduleBlock } from "./live-screen";
-import { PublishedWinners } from "./published-winners";
+import { CountdownHeader, LiveScreen } from "./live-screen";
 import { RoomsView } from "./rooms-view";
-import { SponsorMark } from "./sponsor-mark";
-import { TvBlock } from "./tv-blocks";
+import { ScheduleView } from "./schedule-view";
+import { SponsorPlate } from "./sponsor-mark";
 import { TvBody, TvEmpty, TvHeader, TvScreen } from "./tv-screen";
 import { ViewTransition } from "./view-transition";
 import { WifiQr } from "./wifi-qr";
@@ -84,38 +81,6 @@ export function activeAnnouncement(
   return candidates[index];
 }
 
-function ScheduleView({
-  schedule,
-  event,
-  announcement,
-}: {
-  schedule: PublicScheduleItem[];
-  event: PublicEvent;
-  announcement?: PublicAnnouncement;
-}) {
-  const { t } = useLocale();
-  return (
-    <TvScreen>
-      <TvHeader title={t("schedule")} icon={CalendarDotsIcon} eventName={event.name}>
-        <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
-      </TvHeader>
-      <TvBody className="gap-[1em] p-0">
-        {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
-        <TvBlock tone="cream" className="flex min-h-0 flex-1 flex-col border-0 p-[2em]">
-          <ScheduleBlock
-            schedule={schedule}
-            visible={6}
-            timezone={event.timezone}
-            grow
-            large
-            showHeading={false}
-          />
-        </TvBlock>
-      </TvBody>
-    </TvScreen>
-  );
-}
-
 function SponsorsView({
   sponsors,
   event,
@@ -135,11 +100,11 @@ function SponsorsView({
     maxColumns: 6,
   });
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       <TvHeader eventName={event.name}>
         <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
       </TvHeader>
-      <TvBody className="gap-[1em]">
+      <TvBody>
         {sponsors.length ? (
           <ul
             ref={ref}
@@ -152,16 +117,15 @@ function SponsorsView({
                   flexBasis: `calc((100% - ${(columns - 1) * 1.25}em) / ${columns})`,
                   maxWidth: "34em",
                 }}
-                className="bg-(--brand-cream) border-(--brand-ink) flex aspect-3/2 items-center justify-center overflow-hidden border-[0.14em] p-[2em]"
+                className="aspect-3/2"
               >
-                <SponsorMark sponsor={sponsor} className="max-h-full max-w-full object-contain" />
+                <SponsorPlate sponsor={sponsor} />
               </li>
             ))}
           </ul>
         ) : (
           <TvEmpty text={t("sponsorsEmptyDesc")} />
         )}
-        {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
       </TvBody>
     </TvScreen>
   );
@@ -181,36 +145,37 @@ function WifiView({
   const ssid = venue?.wifi?.ssid ?? t("wifiDetailsFallback");
   const password = venue?.wifi?.password;
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       {({ portrait }) => (
         <>
           <TvHeader title={t("modeWifi")} icon={WifiHighIcon} eventName={event.name}>
             <CountdownHeader config={DEFAULT_LIVE_CONFIG} event={event} />
           </TvHeader>
-          <TvBody className="items-center justify-center">
-            <div
-              className={cn(
-                "mx-auto grid w-full max-w-[78em] items-center gap-[4em]",
-                portrait
-                  ? "grid-cols-1 justify-items-center text-center"
-                  : "grid-cols-[minmax(0,1fr)_auto]",
-              )}
-            >
-              <div className="flex min-w-0 flex-col gap-[1.5em]">
-                <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
-                  {ssid}
-                </p>
-                {password && (
-                  <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
-                    {password}
-                  </p>
+          <TvBody className="p-0">
+            <div className="flex min-h-0 flex-1 items-center overflow-hidden p-[2.5em]">
+              <div
+                className={cn(
+                  "mx-auto grid w-full max-w-[78em] items-center gap-[4em]",
+                  portrait
+                    ? "grid-cols-1 justify-items-center text-center"
+                    : "grid-cols-[minmax(0,1fr)_auto]",
                 )}
-              </div>
-              {/* Only from venue config: a QR built from a half-typed operator payload would
+              >
+                <div className="flex min-w-0 flex-col gap-[1.5em]">
+                  <p className="font-display text-[6em] leading-[1.05] font-bold wrap-break-word">
+                    {ssid}
+                  </p>
+                  {password && (
+                    <p className="bg-(--brand-yellow) text-(--brand-ink) border-(--brand-ink) inline-block self-start border-[0.14em] px-[0.5em] py-[0.2em] font-mono text-[5em] leading-tight font-bold break-all">
+                      {password}
+                    </p>
+                  )}
+                </div>
+                {/* Only from venue config: a QR built from a half-typed operator payload would
                   fail to connect. */}
-              {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
+                {venue?.wifi && <WifiQr wifi={venue.wifi} size="18em" />}
+              </div>
             </div>
-            {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
           </TvBody>
         </>
       )}
@@ -390,17 +355,15 @@ function TvView({
   const screen = (() => {
     if (mode === "live")
       return (
-        <PublishedWinners event={data.event}>
-          <LiveScreen
-            config={liveConfigFrom(payload)}
-            event={data.event}
-            schedule={data.schedule}
-            sponsors={data.sponsors}
-            venue={data.venue}
-            announcement={embeddedAnnouncement}
-            invalidation={invalidation}
-          />
-        </PublishedWinners>
+        <LiveScreen
+          config={liveConfigFrom(payload)}
+          event={data.event}
+          schedule={data.schedule}
+          sponsors={data.sponsors}
+          venue={data.venue}
+          announcement={embeddedAnnouncement}
+          invalidation={invalidation}
+        />
       );
     if (mode === "schedule")
       return (
@@ -427,6 +390,7 @@ function TvView({
           schedule={data.schedule}
           sponsors={data.sponsors}
           venue={data.venue}
+          announcement={embeddedAnnouncement}
           invalidation={invalidation}
         />
       );

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { StatsChart } from "@/app/(app)/logistics/stats/stats-chart";
 import { ChartPanel, type PanelTone } from "@/components/common/chart-panel";
 import { CompanyMark } from "@/components/common/company-mark";
+import { InlineTextForm } from "@/components/common/inline-text-form";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { Markdown } from "@/components/common/markdown";
 import { QrCode } from "@/components/common/qr-code";
@@ -26,7 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { PANEL_TONES, union } from "./doc-props";
 import { SAMPLE_BY_ROLE, SAMPLE_PEOPLE } from "./samples";
 
@@ -68,9 +69,9 @@ export const USER_AVATAR_DOC: ComponentDoc = {
     </div>
   ),
   props: [
-    { name: "name", type: "string", description: "dsPropUserAvatarName", required: true },
+    requiredProp("name", "string", "dsPropUserAvatarName"),
     { name: "userId", type: "string | number", description: "dsPropUserAvatarId" },
-    { name: "image", type: "string | null", description: "dsPropUserAvatarImage", required: true },
+    requiredProp("image", "string | null", "dsPropUserAvatarImage"),
     {
       name: "decorative",
       type: "boolean",
@@ -79,7 +80,7 @@ export const USER_AVATAR_DOC: ComponentDoc = {
     },
     { name: "presenceLabel", type: "string", description: "dsPropUserAvatarPresence" },
   ],
-  guidelines: [{ do: { text: "dsDocUserAvatarDo1" }, dont: { text: "dsDocUserAvatarDont1" } }],
+  guidelines: [textGuideline("dsDocUserAvatarDo1", "dsDocUserAvatarDont1")],
   related: ["company-mark", "status-dot"],
 };
 
@@ -112,13 +113,8 @@ export const COMPANY_MARK_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "name", type: "string", description: "dsPropCompanyMarkName", required: true },
-    {
-      name: "logoUrl / logoNegativeUrl",
-      type: "string | null",
-      description: "dsPropCompanyMarkLogo",
-      required: true,
-    },
+    requiredProp("name", "string", "dsPropCompanyMarkName"),
+    requiredProp("logoUrl / logoNegativeUrl", "string | null", "dsPropCompanyMarkLogo"),
     { name: "compact", type: "boolean", default: "false", description: "dsPropCompanyMarkCompact" },
     {
       name: "size",
@@ -141,8 +137,8 @@ export const QR_CODE_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "value", type: "string | null", description: "dsPropQrCodeValue", required: true },
-    { name: "label", type: "string", description: "dsPropQrCodeLabel", required: true },
+    requiredProp("value", "string | null", "dsPropQrCodeValue"),
+    requiredProp("label", "string", "dsPropQrCodeLabel"),
     {
       name: "variant",
       type: '"card" | "plain"',
@@ -161,13 +157,17 @@ export const QR_CODE_DOC: ComponentDoc = {
 
 function RowActionsDemo() {
   const { t } = useLocale();
-  const actions: RowAction[] = [
+  const [names, setNames] = useState(() => SAMPLE_PEOPLE.slice(0, 3).map((person) => person.name));
+  const [editing, setEditing] = useState<number | null>(null);
+  const editorId = (index: number) => `ds-row-name-${index}`;
+  const actionsFor = (index: number): RowAction[] => [
     {
       id: "edit",
       label: t("designSystemSampleEdit"),
       icon: <PencilIcon aria-hidden="true" />,
       inline: true,
-      onSelect: () => {},
+      editorId: editorId(index),
+      onSelect: () => setEditing(index),
     },
     {
       id: "delete",
@@ -186,11 +186,26 @@ function RowActionsDemo() {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {SAMPLE_PEOPLE.slice(0, 3).map((person) => (
+        {SAMPLE_PEOPLE.slice(0, 3).map((person, index) => (
           <TableRow key={person.id}>
-            <TableCell>{person.name}</TableCell>
             <TableCell>
-              <RowActions actions={actions} menuLabel={t("designSystemSampleMore")} />
+              {editing === index ? (
+                <InlineTextForm
+                  id={editorId(index)}
+                  label={t("name")}
+                  value={names[index]}
+                  onSave={async (next) => {
+                    setNames((current) => current.map((n, i) => (i === index ? (next ?? n) : n)));
+                    return true;
+                  }}
+                  onClose={() => setEditing(null)}
+                />
+              ) : (
+                names[index]
+              )}
+            </TableCell>
+            <TableCell>
+              <RowActions actions={actionsFor(index)} menuLabel={t("designSystemSampleMore")} />
             </TableCell>
           </TableRow>
         ))}
@@ -209,13 +224,9 @@ export const ROW_ACTIONS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "actions",
-      type: "RowAction[]",
-      description: "dsPropRowActionsActions",
-      required: true,
-    },
+    requiredProp("actions", "RowAction[]", "dsPropRowActionsActions"),
     { name: "actions[].inline", type: "boolean", description: "dsPropRowActionsInline" },
+    { name: "actions[].editorId", type: "string", description: "dsPropRowActionsEditorId" },
     { name: "actions[].destructive", type: "boolean", description: "dsPropRowActionsDestructive" },
     { name: "menuLabel", type: "string", description: "dsPropRowActionsMenuLabel" },
     {
@@ -225,7 +236,7 @@ export const ROW_ACTIONS_DOC: ComponentDoc = {
       description: "dsPropRowActionsReveal",
     },
   ],
-  guidelines: [{ do: { text: "dsDocRowActionsDo1" }, dont: { text: "dsDocRowActionsDont1" } }],
+  guidelines: [textGuideline("dsDocRowActionsDo1", "dsDocRowActionsDont1")],
   related: ["dropdown-menu", "icon-button", "table-add-row"],
 };
 
@@ -264,19 +275,13 @@ export const TABLE_ADD_ROW_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "label / colSpan / onClick",
-      type: "string / number / () => void",
-      description: "dsPropTableAddRowButton",
-      required: true,
-    },
+    requiredProp(
+      "label / colSpan / onClick",
+      "string / number / () => void",
+      "dsPropTableAddRowButton",
+    ),
     { name: "empty", type: "boolean", description: "dsPropTableAddRowEmpty" },
-    {
-      name: "TableDraftRow onSave / onCancel",
-      type: "() => void",
-      description: "dsPropTableAddRowDraft",
-      required: true,
-    },
+    requiredProp("TableDraftRow onSave / onCancel", "() => void", "dsPropTableAddRowDraft"),
     {
       name: "TableDraftRow saving / ready",
       type: "boolean",
@@ -304,13 +309,8 @@ export const MARKDOWN_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "children", type: "string", description: "dsPropMarkdownChildren", required: true },
-    {
-      name: "LinkifiedText text",
-      type: "string",
-      description: "dsPropMarkdownLinkified",
-      required: true,
-    },
+    requiredProp("children", "string", "dsPropMarkdownChildren"),
+    requiredProp("LinkifiedText text", "string", "dsPropMarkdownLinkified"),
   ],
   related: ["markdown-field", "textarea"],
 };
@@ -355,24 +355,12 @@ export const SECTION_RECORDS_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "query",
-      type: "{ data, error, refetch }",
-      description: "dsPropSectionRecordsQuery",
-      required: true,
-    },
-    { name: "failure", type: "string", description: "dsPropSectionRecordsFailure", required: true },
-    { name: "empty", type: "ReactNode", description: "dsPropSectionRecordsEmpty", required: true },
-    {
-      name: "children",
-      type: "(rows) => ReactNode",
-      description: "dsPropSectionRecordsChildren",
-      required: true,
-    },
+    requiredProp("query", "{ data, error, refetch }", "dsPropSectionRecordsQuery"),
+    requiredProp("failure", "string", "dsPropSectionRecordsFailure"),
+    requiredProp("empty", "ReactNode", "dsPropSectionRecordsEmpty"),
+    requiredProp("children", "(rows) => ReactNode", "dsPropSectionRecordsChildren"),
   ],
-  guidelines: [
-    { do: { text: "dsDocSectionRecordsDo1" }, dont: { text: "dsDocSectionRecordsDont1" } },
-  ],
+  guidelines: [textGuideline("dsDocSectionRecordsDo1", "dsDocSectionRecordsDont1")],
   related: ["skeleton", "empty-state", "stale-data-notice"],
 };
 
@@ -434,7 +422,7 @@ export const CHART_PANEL_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string", description: "dsPropChartPanelTitle", required: true },
+    requiredProp("title", "string", "dsPropChartPanelTitle"),
     { name: "state", type: "ReactNode", description: "dsPropChartPanelState" },
     {
       name: "tone",
@@ -452,6 +440,6 @@ export const CHART_PANEL_DOC: ComponentDoc = {
     { name: "empty", type: "string | null", description: "dsPropChartPanelEmpty" },
     { name: "children", type: "ReactNode", description: "dsPropChartPanelChildren" },
   ],
-  guidelines: [{ do: { text: "dsDocChartPanelDo1" }, dont: { text: "dsDocChartPanelDont1" } }],
+  guidelines: [textGuideline("dsDocChartPanelDo1", "dsDocChartPanelDont1")],
   related: ["dropdown-menu", "empty-state", "status-badge"],
 };

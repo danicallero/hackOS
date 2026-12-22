@@ -2,6 +2,7 @@
 
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { InlineEmptyScope } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import {
   Sheet,
@@ -99,7 +100,7 @@ export function SidePanelEditor({
           )}
         </SheetHeader>
         <div ref={bodyRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-5">
-          {children}
+          <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && (
           <SheetFooter className="shrink-0 border-t px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex-row flex-wrap items-center justify-end">
