@@ -17,7 +17,6 @@ import { PresentationStatus } from "./presentation-status";
 type Challenge = NativeProject["challenges"][number] & {
   status?: string | null;
   position?: number | null;
-  etaMinutes?: number | null;
 };
 export function ProjectChallenges({
   project,
@@ -101,13 +100,14 @@ export function ProjectChallenges({
                 </Button>
               )}
             </div>
-            <PresentationStatus
-              status={challenge.status ?? null}
-              position={challenge.position ?? null}
-              etaMinutes={challenge.etaMinutes ?? null}
-              assignedRoomName={challenge.assignedRoomName}
-              assignedRoomNameI18n={challenge.assignedRoomNameI18n}
-            />
+            {!project.isMember && (
+              <PresentationStatus
+                status={challenge.status ?? null}
+                position={challenge.position ?? null}
+                assignedRoomName={challenge.assignedRoomName}
+                assignedRoomNameI18n={challenge.assignedRoomNameI18n}
+              />
+            )}
           </li>
         ))}
       </ul>

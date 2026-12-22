@@ -1,6 +1,7 @@
 "use client";
 
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
+import { HomeQueue } from "@/components/projects/my-queue";
 import { PublicPage } from "@/components/public/public-page";
 import { useNextSteps } from "@/hooks/use-next-steps";
 import { ForYouSection } from "./company-step";
@@ -25,6 +26,7 @@ export function EventHome() {
       ) : (
         <>
           <ForYouSection next={next} />
+          <HomeQueue />
           <ScheduleNowSection schedule={schedule} />
         </>
       )}

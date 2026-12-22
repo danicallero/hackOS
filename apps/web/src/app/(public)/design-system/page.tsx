@@ -7,15 +7,15 @@ import { PublicTopBar } from "@/components/layout/public-top-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
-import { type MessageKey, useLocale } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
 import {
   DEFAULT_ENTRY,
   DESIGN_SYSTEM_ENTRIES,
   DESIGN_SYSTEM_GROUPS,
   type DesignSystemEntry,
-} from "./registry";
+} from "@/lib/design-system-registry";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { PATTERN_SPECIMENS, viewOf } from "./doc-views";
 import { designSystemHref } from "./samples";
 
 /** Specimens use synthetic data; nothing here reads or changes application data. */

@@ -47,7 +47,7 @@ export const DESIGN_SYSTEM_ENTRIES: readonly DesignSystemEntry[] = [
   foundation("typography", "designSystemFoundationTypography"),
   foundation("opacity", "designSystemFoundationOpacity"),
   foundation("motion", "designSystemFoundationMotion"),
-  foundation("empty-art", "designSystemFoundationArt"),
+  foundation("illustrations", "designSystemFoundationArt"),
   component("actions", "button", "Button"),
   component("actions", "icon-button", "IconButton"),
   component("actions", "plain-button", "PlainButton"),

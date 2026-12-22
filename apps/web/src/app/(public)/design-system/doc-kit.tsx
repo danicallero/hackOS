@@ -11,8 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DESIGN_SYSTEM_ENTRIES } from "@/lib/design-system-registry";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { DESIGN_SYSTEM_ENTRIES } from "./registry";
 import { designSystemHref } from "./samples";
 
 function entryNameOf(id: string) {

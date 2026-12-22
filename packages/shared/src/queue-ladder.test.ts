@@ -1,11 +1,13 @@
+import { describe, expect, it } from "vitest";
 import {
   compareQueueEntries,
+  formatEtaMinutes,
   QUEUE_STATUSES,
   QUEUE_STEP_ORDER,
   type QueueEntry,
   type QueueStep,
   queueStepOf,
-} from "@/lib/queue-ladder";
+} from "./queue-ladder";
 
 const none = { precalled: false, enterNotified: false };
 
@@ -73,5 +75,21 @@ describe("queue ladder (H29, H30, H31, H38)", () => {
     expect(rows.sort(compareQueueEntries).map((row) => row.entry.entryId)).toEqual([
       5, 4, 7, 6, 3, 2, 1,
     ]);
+  });
+});
+
+describe("formatEtaMinutes (H29)", () => {
+  const t = (key: string, vars?: Record<string, string>) =>
+    `${key}${vars ? JSON.stringify(vars) : ""}`;
+  // biome-ignore lint/suspicious/noExplicitAny: a key-echoing translator
+  const eta = (minutes: number | null) => formatEtaMinutes(minutes, t as any);
+  it("reads minutes under an hour, hours and minutes up to three hours, then +3 h", () => {
+    expect(eta(null)).toBeNull();
+    expect(eta(0)).toBe("queueAnyMoment");
+    expect(eta(10)).toBe('queueEtaMinutes{"minutes":"10"}');
+    expect(eta(60)).toBe('queueEtaHours{"hours":"1"}');
+    expect(eta(80)).toBe('queueEtaHoursMinutes{"hours":"1","minutes":"20"}');
+    expect(eta(180)).toBe('queueEtaHours{"hours":"3"}');
+    expect(eta(181)).toBe('queueEtaHours{"hours":"+3"}');
   });
 });

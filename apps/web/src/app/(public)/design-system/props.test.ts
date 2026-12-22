@@ -2,8 +2,8 @@ import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { DESIGN_SYSTEM_ENTRIES } from "@/lib/design-system-registry";
 import { COMPONENT_DOCS } from "./doc-views";
-import { DESIGN_SYSTEM_ENTRIES } from "./registry";
 
 const root = process.cwd();
 const files = ["components/ui", "components/common", "components/layout"].flatMap((dir) =>

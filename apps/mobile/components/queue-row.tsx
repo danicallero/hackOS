@@ -1,3 +1,11 @@
+import {
+  formatEtaMinutes,
+  QUEUE_CARD_STEPS,
+  QUEUE_STEP_NAME,
+  type QueueEntry,
+  type QueueStep,
+  URGENT_STEPS,
+} from "@hackos/shared/queue-ladder";
 import { memo, type ReactNode, useEffect } from "react";
 import { type ColorValue, Text, View } from "react-native";
 import Animated, {
@@ -14,14 +22,7 @@ import { TONE_SURFACE } from "@/components/project-ui";
 import { SkeletonBar, SkeletonGroup } from "@/components/skeleton";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { type MessageKey, useLocale } from "@/lib/i18n";
-import { formatEtaMinutes, type StateTone } from "@/lib/projects";
-import {
-  QUEUE_CARD_STEPS,
-  QUEUE_STEP_NAME,
-  type QueueEntry,
-  type QueueStep,
-  URGENT_STEPS,
-} from "@/lib/queue-ladder";
+import type { StateTone } from "@/lib/projects";
 import { colors, radius, space, type } from "@/theme";
 
 const LOOK: Record<

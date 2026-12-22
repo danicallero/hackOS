@@ -105,8 +105,8 @@ import {
 } from "./docs-surfaces";
 import {
   ColourPage,
-  EmptyArtPage,
   FOUNDATION_SECTIONS,
+  IllustrationsPage,
   MotionPage,
   OpacityPage,
   RadiusPage,
@@ -244,7 +244,7 @@ const FOUNDATION_PURPOSE: Record<string, MessageKey> = {
   typography: "dsFoundationTypographyPurpose",
   opacity: "dsFoundationOpacityPurpose",
   motion: "dsFoundationMotionPurpose",
-  "empty-art": "dsFoundationArtPurpose",
+  illustrations: "dsFoundationArtPurpose",
 };
 
 const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
@@ -257,7 +257,7 @@ const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
   typography: TypographyPage,
   opacity: OpacityPage,
   motion: MotionPage,
-  "empty-art": EmptyArtPage,
+  illustrations: IllustrationsPage,
 };
 
 export const PATTERN_SPECIMENS: Record<string, () => React.ReactNode> = {

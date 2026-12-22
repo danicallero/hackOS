@@ -945,6 +945,270 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/* H38: one gesture per step of the queue. */
+@keyframes turn-snack {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  40%,
+  60% {
+    transform: rotate(-15deg);
+  }
+  30%,
+  50% {
+    transform: rotate(-9deg);
+  }
+}
+@keyframes turn-wave {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+@keyframes turn-hop {
+  0%,
+  55%,
+  72%,
+  100% {
+    transform: none;
+  }
+  10%,
+  62% {
+    transform: scale(1.06, 0.9);
+  }
+  34% {
+    transform: translate(0, -11px) scale(0.97, 1.04);
+  }
+}
+@keyframes turn-lids {
+  0%,
+  26%,
+  34%,
+  74%,
+  82%,
+  100% {
+    transform: none;
+  }
+  30%,
+  78% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes turn-blink {
+  0%,
+  50%,
+  100% {
+    opacity: 1;
+  }
+  25%,
+  75% {
+    opacity: 0;
+  }
+}
+@keyframes turn-hush {
+  0%,
+  30%,
+  70%,
+  100% {
+    transform: none;
+  }
+  40%,
+  60% {
+    transform: rotate(7deg);
+  }
+  50% {
+    transform: rotate(1deg);
+  }
+}
+@keyframes turn-door {
+  0% {
+    transform: scaleX(0.05);
+  }
+  35% {
+    transform: scaleX(1.08);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-walk {
+  0%,
+  25% {
+    transform: translate(34px, 0);
+  }
+  35% {
+    transform: translate(28px, -4px) rotate(-3deg);
+  }
+  45% {
+    transform: translate(21px, 0);
+  }
+  55% {
+    transform: translate(14px, -4px) rotate(3deg);
+  }
+  65% {
+    transform: translate(8px, 0);
+  }
+  75% {
+    transform: translate(3px, -4px) rotate(-3deg);
+  }
+  85%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-bar {
+  0% {
+    transform: scaleY(0);
+  }
+  35% {
+    transform: scaleY(1.12);
+  }
+  50%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-bar-second {
+  0%,
+  18% {
+    transform: scaleY(0);
+  }
+  48% {
+    transform: scaleY(1.12);
+  }
+  60%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-bar-third {
+  0%,
+  36% {
+    transform: scaleY(0);
+  }
+  66% {
+    transform: scaleY(1.12);
+  }
+  78%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-point {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+  75% {
+    transform: rotate(10deg);
+  }
+}
+@keyframes turn-shades {
+  0% {
+    transform: translate(0, -20px) rotate(-12deg);
+  }
+  25% {
+    transform: translate(0, 1.5px);
+  }
+  32% {
+    transform: translate(0, -1.5px);
+  }
+  40%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes turn-cheers {
+  0%,
+  45%,
+  100% {
+    transform: none;
+  }
+  60%,
+  80% {
+    transform: translate(0, -5px) rotate(-7deg);
+  }
+  70% {
+    transform: translate(0, -3px) rotate(4deg);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .turn-snack,
+  .turn-wave,
+  .turn-hush,
+  .turn-point,
+  .turn-cheers {
+    transform-origin: 59px 58px;
+  }
+  .turn-snack {
+    animation: turn-snack 3.2s ease-in-out;
+  }
+  .turn-wave {
+    animation: turn-wave 0.8s ease-in-out 4;
+  }
+  .turn-hop {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: turn-hop 0.9s ease-in-out 3;
+  }
+  .turn-hop-second {
+    animation-delay: 0.3s;
+  }
+  .turn-hop-third {
+    animation-delay: 0.6s;
+  }
+  .turn-blink {
+    animation: turn-blink 1.6s ease-in-out 2;
+  }
+  .turn-lids {
+    transform-origin: 55px 11px;
+    animation: turn-lids 3.2s ease-in-out;
+  }
+  .turn-hush {
+    animation: turn-hush 3.2s ease-in-out;
+  }
+  .turn-door {
+    transform-origin: 112px 40px;
+    animation: turn-door 3.2s ease-in-out;
+  }
+  .turn-walk {
+    transform-origin: 60px 85px;
+    animation: turn-walk 3.2s ease-in-out;
+  }
+  .turn-bar {
+    transform-origin: 120px 26px;
+    animation: turn-bar 3.2s ease-in-out;
+  }
+  .turn-bar:nth-child(2) {
+    animation-name: turn-bar-second;
+  }
+  .turn-bar:nth-child(3) {
+    animation-name: turn-bar-third;
+  }
+  .turn-point {
+    animation: turn-point 3.2s ease-in-out;
+  }
+  .turn-shades {
+    transform-origin: 55px 11px;
+    animation: turn-shades 3.2s ease-in-out;
+  }
+  .turn-cheers {
+    animation: turn-cheers 3.2s ease-in-out;
+  }
+}
+
 /* H12, H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 89%. */
 @keyframes celebration {
   0%,
