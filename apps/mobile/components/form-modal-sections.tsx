@@ -254,7 +254,7 @@ export function FormModalTranslationsDisclosure({
           <PressableFeedback
             feedback="opacity"
             accessibilityRole="button"
-            accessibilityLabel={t("translateAutomatically")}
+            accessibilityLabel={t("toastTranslate")}
             disabled={translateDisabled}
             onPress={onTranslate}
             style={{
@@ -267,12 +267,7 @@ export function FormModalTranslationsDisclosure({
               ...translateButtonStyle,
             }}
           >
-            <SymbolView
-              name="character.book.closed"
-              tintColor={colors.accent}
-              size={16}
-              accessible={false}
-            />
+            <SymbolView name="sparkles" tintColor={colors.accent} size={16} accessible={false} />
             <Text
               style={{
                 color: colors.accent,
@@ -280,7 +275,7 @@ export function FormModalTranslationsDisclosure({
                 fontWeight: "600",
               }}
             >
-              {t("translateAutomatically")}
+              {t("toastTranslate")}
             </Text>
           </PressableFeedback>
         ) : null}

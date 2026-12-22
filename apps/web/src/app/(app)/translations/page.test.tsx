@@ -83,7 +83,7 @@ it("lists only pending content and approves one by hand without a provider (H50)
   await act(async () => userEvent.type(draft, "Dinner"));
   await act(async () =>
     userEvent.click(
-      getByRole(document.body, "button", { name: "approveTranslationOf titleLabel (englishTag)" }),
+      getByRole(document.body, "button", { name: "approveTranslation titleLabel (englishTag)" }),
     ),
   );
   expect(api.post).toHaveBeenCalledWith("/api/translations/approve", {

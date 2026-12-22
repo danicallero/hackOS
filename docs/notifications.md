@@ -227,7 +227,7 @@ followed by a process restart.
 ## Automatic translation (optional)
 
 `translations` (`title`/`body` per `es | gl | en`) can be filled by hand or
-through the shared review panel, which translates the blank languages and
+through the shared review dialog, which translates the blank languages and
 applies only what staff approve: [Translations](./translations.md).
 Saving only requires one complete language; when the other languages are blank,
 that language becomes the canonical fallback and is delivered to recipients
@@ -286,7 +286,7 @@ that fallback client-side; every viewer-facing schedule read (web
 screen) resolves through it before handing items to their renderers, so those
 renderers keep reading plain `item.title`/`item.description` unchanged.
 Both schedule forms open on the viewer's account language and switch with the
-writing-language menu, whose translate action opens the review panel. Texts are
+writing-language menu, whose translate action opens the review dialog. Texts are
 staged in the form and saved right after the item, previous primary-language
 text included as one more locale.
 

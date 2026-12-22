@@ -39,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getFoodIntolerances, useFoodIntolerances } from "@/hooks/use-food-intolerances";
+import { useTextEdits } from "@/hooks/use-text-edits";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal, getTimeZoneLabel } from "@/lib/datetime";
 import { pickText, type Translate, useLocale } from "@/lib/i18n";
@@ -132,7 +133,11 @@ export function AnnouncementFormModal({
       },
     }));
   }
-  const write = (field: "title" | "body", value: string) => writeIn(writingLanguage, field, value);
+  const edits = useTextEdits();
+  const write = (field: "title" | "body", value: string) => {
+    edits.mark(field, writingLanguage, content[writingLanguage][field], value);
+    writeIn(writingLanguage, field, value);
+  };
 
   const contentTexts = (["title", "body"] as const).map((field) => ({
     key: field,
@@ -144,6 +149,7 @@ export function AnnouncementFormModal({
     (approved) => {
       for (const item of approved) writeIn(item.target, item.key as "title" | "body", item.text);
     },
+    edits,
   );
 
   const invalidWindow =
@@ -323,6 +329,7 @@ export function AnnouncementFormModal({
                 writing={writingLanguage}
                 onWriting={(code) => setWritingLanguage(code as ContentLanguage)}
                 filled={filledLanguages}
+                modified={contentTexts.some((text) => edits.of(text).length > 0)}
                 onTranslate={
                   translation.available && filledLanguages.size > 0 ? translation.open : undefined
                 }

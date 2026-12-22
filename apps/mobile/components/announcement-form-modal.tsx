@@ -29,7 +29,7 @@ import {
   fetchFoodIntolerances,
 } from "@/lib/announcements-admin";
 import { useLocale } from "@/lib/i18n";
-import { fetchTranslationAvailability, type ReviewedText } from "@/lib/translations";
+import { fetchTranslationAvailability, type ReviewedText, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
 import { colors, type } from "@/theme";
 
@@ -192,7 +192,12 @@ export function AnnouncementFormModal({
     values: { es: contentOf("es")[field], gl: contentOf("gl")[field], en: contentOf("en")[field] },
   }));
 
+  const edits = useTextEdits();
+  const markEdit = (field: "title" | "body", language: AnnouncementLanguage, text: string) =>
+    edits.mark(field, language, contentOf(language)[field], text);
+
   function applyTranslations(approved: ReviewedText[]) {
+    edits.approved(approved);
     setTranslationsOpen(true);
     setValues((current) => {
       const primary = { title: current.title, body: current.body };
@@ -313,13 +318,14 @@ export function AnnouncementFormModal({
         <Section title={`${t("announcementTitleLabel")}, ${t("spanishTag")}`}>
           <TextInput
             accessibilityLabel={t("announcementTitleLabel")}
-            onChangeText={(title) =>
+            onChangeText={(title) => {
+              markEdit("title", "es", title);
               setValues((current) => ({
                 ...current,
                 title,
                 translations: { ...current.translations, es: { title, body: current.body } },
-              }))
-            }
+              }));
+            }}
             onSubmitEditing={() => bodyRefs.current.es?.focus()}
             placeholder={t("announcementTitleLabel")}
             placeholderTextColor={colors.tertiaryLabel}
@@ -336,13 +342,14 @@ export function AnnouncementFormModal({
             }}
             accessibilityLabel={t("announcementBodyLabel")}
             multiline
-            onChangeText={(body) =>
+            onChangeText={(body) => {
+              markEdit("body", "es", body);
               setValues((current) => ({
                 ...current,
                 body,
                 translations: { ...current.translations, es: { title: current.title, body } },
-              }))
-            }
+              }));
+            }}
             placeholder={t("announcementBodyLabel")}
             placeholderTextColor={colors.tertiaryLabel}
             style={{
@@ -372,7 +379,8 @@ export function AnnouncementFormModal({
               >
                 <TextInput
                   accessibilityLabel={t("announcementTitleLabel")}
-                  onChangeText={(title) =>
+                  onChangeText={(title) => {
+                    markEdit("title", language, title);
                     setValues((current) => ({
                       ...current,
                       translations: {
@@ -382,8 +390,8 @@ export function AnnouncementFormModal({
                           body: current.translations[language]?.body ?? "",
                         },
                       },
-                    }))
-                  }
+                    }));
+                  }}
                   onSubmitEditing={() => bodyRefs.current[language]?.focus()}
                   placeholderTextColor={colors.tertiaryLabel}
                   returnKeyType="next"
@@ -404,7 +412,8 @@ export function AnnouncementFormModal({
                   }}
                   accessibilityLabel={t("announcementBodyLabel")}
                   multiline
-                  onChangeText={(body) =>
+                  onChangeText={(body) => {
+                    markEdit("body", language, body);
                     setValues((current) => ({
                       ...current,
                       translations: {
@@ -414,8 +423,8 @@ export function AnnouncementFormModal({
                           body,
                         },
                       },
-                    }))
-                  }
+                    }));
+                  }}
                   placeholderTextColor={colors.tertiaryLabel}
                   style={{
                     color: colors.label,
@@ -717,7 +726,8 @@ export function AnnouncementFormModal({
       </FormModalShell>
       {visible && reviewing ? (
         <TranslationReviewSheet
-          texts={reviewTexts}
+          texts={edits.plan(reviewTexts)}
+          drafts={edits.drafts}
           onApply={applyTranslations}
           onClose={() => setReviewing(false)}
         />

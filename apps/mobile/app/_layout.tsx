@@ -914,7 +914,7 @@ function RootLayoutNav({
           />
           <Stack.Screen
             name="glass-sheet"
-            options={{
+            options={({ route }) => ({
               // Liquid Glass shows only while the content paints no background of its own.
               contentStyle: [
                 noSidePadding,
@@ -923,9 +923,10 @@ function RootLayoutNav({
               // The content draws its own soft blur; a native bar paints a hard-edged slab.
               headerShown: false,
               presentation: "formSheet",
-              sheetAllowedDetents: [0.6, 0.95],
+              sheetAllowedDetents:
+                route.params && "fullHeight" in route.params ? [0.95] : [0.6, 0.95],
               sheetGrabberVisible: true,
-            }}
+            })}
           />
           <Stack.Screen name="form-screen" options={formCardOptions} />
           <Stack.Screen name="networking-profile" options={formCardOptions} />

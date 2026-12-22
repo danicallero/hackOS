@@ -131,13 +131,17 @@ export async function suggestTranslations(texts: TranslatableText[]): Promise<Te
     pool,
     texts.map((text) => text.values),
   );
-  const results = texts.map(
-    (text, index): TextTranslation => ({
+  const results = texts.map((text, index): TextTranslation => {
+    const state = states[index] as (typeof states)[number];
+    const source = text.source && text.values[text.source].trim() ? text.source : state.source;
+    return {
       key: text.key,
-      ...(states[index] as (typeof states)[number]),
+      source,
+      missing: state.missing,
+      outdated: state.outdated.filter((item) => item !== source),
       suggestions: {},
-    }),
-  );
+    };
+  });
   const jobs = new Map<string, { index: number; source: Language; target: Language }[]>();
   results.forEach((result, index) => {
     const text = texts[index] as TranslatableText;

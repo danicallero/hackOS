@@ -17,8 +17,14 @@ reviewed and kept up to date.
 
 - A text can be written in any language. The source is the first written one in
   the order Spanish, Galician, English.
-- Only blank and outdated languages are translated. With two written, only the
-  third is. Text a person typed is never replaced, only offered again.
+- After an edit the source is the language just edited (`translationPlan`).
+- Blank and outdated languages are always translated, and so are the written ones
+  an edit left behind. With two typed by hand, only the third is. When nothing is
+  blank or left behind, translating one text offers a new version of every other
+  language. A form-wide `TranslateButton` without `edits` keeps to blank and
+  outdated languages.
+- A written text is only replaced when someone approves it, with the replaced
+  text shown below the result.
 - A translation is **outdated** when it came from an earlier version of the
   original. A text of more than three words that is identical to the English one
   also counts, until someone approves it: older forms copied English into blanks.
@@ -31,14 +37,23 @@ reviewed and kept up to date.
 ## Where it appears
 
 - **Forms.** The writing-language menu of a field, or one `TranslateButton` for
-  a form with several texts, opens the review panel. Approved texts go into the
-  form and are saved with it.
+  a form with several texts, opens the review dialog. Once a text is edited, a
+  sparkle button beside that menu does the same until its translation is
+  approved. The dialog shows the original first and every other language as an
+  editable result. Each result is approved on its own or all at once. Approved
+  texts go into the form and are saved with it.
+- **Closing by mistake.** The form keeps the results and any corrections
+  (`TranslationDrafts`), so reopening the dialog shows them without another
+  request. A text that changed is translated again.
 - **Translations page** (`/translations`, Control workspace). Lists stored
   content with missing or outdated languages, filtered by type and state.
   Approving there saves the record at once. A row stays in place after its last
   approval until the list is filtered again.
 - **Mobile.** The announcement and schedule forms open
-  `components/translation-review-sheet.tsx`, with the same rules.
+  `components/translation-review-sheet.tsx`, with the same rules. The sparkle
+  appears beside the schedule form's language menu. The sheet opens to the top
+  and wears the wash of the form that opened it. A long original is cut to four
+  lines with "Show more"; results always show whole.
 
 Web pieces: `components/common/translation-review.tsx` and
 `lib/translations.ts`. Shared contracts: `packages/shared/src/translation.ts`.
@@ -48,7 +63,7 @@ Web pieces: `components/common/translation-review.tsx` and
 | Route | Who | Does |
 |---|---|---|
 | `GET /api/translations/availability` | Any writer | Whether a provider is configured |
-| `POST /api/translations/suggest` | Any writer, 30 a minute | State and suggestions for the texts sent; saves nothing in records |
+| `POST /api/translations/suggest` | Any writer, 30 a minute | State and suggestions for the texts sent, from `source` when given; saves nothing in records |
 | `POST /api/translations/reviewed` | Any writer | Remembers pairs approved inside a form |
 | `GET /api/translations/content` | `TRANSLATION_CAPABILITIES` | Stored content the caller may edit, with its state |
 | `POST /api/translations/approve` | `TRANSLATION_CAPABILITIES` | Saves approved texts in one record |

@@ -386,7 +386,7 @@ In the mobile editor, top to bottom:
 
 | Field | Decision |
 | --- | --- |
-| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and opens the translation review sheet. |
+| Title | Large, multiline, first. The language menu beside it switches the writing language of title and description and opens the translation review sheet; after an edit, a sparkle button beside it does too. |
 | Starts, ends | One timeline card, one picker open at a time. Moving the start carries the end, keeping the duration. An end on the same day shows only its time. |
 | Location, description | One card. The description row previews plain text and opens a full-screen Markdown editor. |
 | Type | Native menu. It colors the editor's backdrop. Meals always require scanning, so their switch is on and disabled. |

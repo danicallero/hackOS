@@ -71,7 +71,7 @@ import {
   scheduleTypeLabel,
 } from "@/lib/schedule";
 import { prepareScheduleSubmission, scheduleSaveError } from "@/lib/schedule-save";
-import { fetchTranslationAvailability } from "@/lib/translations";
+import { fetchTranslationAvailability, useTextEdits } from "@/lib/translations";
 import { useRead } from "@/lib/use-read";
 import { colors, radius, space, type } from "@/theme";
 
@@ -423,8 +423,15 @@ export function ScheduleFormModal({
   }
   const titleValue = read(editLanguage, "title");
   const descriptionValue = read(editLanguage, "description");
-  const setTitle = (title: string) => write(editLanguage, "title", title);
-  const setDescription = (description: string) => write(editLanguage, "description", description);
+  const edits = useTextEdits();
+  const setTitle = (title: string) => {
+    edits.mark("title", editLanguage, titleValue, title);
+    write(editLanguage, "title", title);
+  };
+  const setDescription = (description: string) => {
+    edits.mark("description", editLanguage, descriptionValue, description);
+    write(editLanguage, "description", description);
+  };
   const reviewTexts = (["title", "description"] as const).map((field) => ({
     key: field,
     label: t(field === "title" ? "scheduleTitleLabel" : "scheduleDescriptionLabel"),
@@ -445,11 +452,12 @@ export function ScheduleFormModal({
   const languageMenu = (
     <LanguageMenu
       current={editLanguage}
+      modified={reviewTexts.some(edits.isEdited)}
       onSelect={setEditLanguage}
       onTranslate={translateAvailable ? () => setReviewing(true) : undefined}
       tag={(language) => languageTag(language, t)}
       translateEnabled={reviewTexts.some((text) => filledLanguages(text.values).length > 0)}
-      translateLabel={t("translateAutomatically")}
+      translateLabel={t("toastTranslate")}
     />
   );
 
@@ -585,10 +593,13 @@ export function ScheduleFormModal({
     <>
       {reviewing ? (
         <TranslationReviewSheet
-          texts={reviewTexts}
+          texts={edits.plan(reviewTexts)}
+          drafts={edits.drafts}
+          tint={sheetTint}
           onApply={(approved) => {
             for (const { key, target, text } of approved)
               write(target, key as "title" | "description", text);
+            edits.approved(approved);
           }}
           onClose={() => setReviewing(false)}
         />

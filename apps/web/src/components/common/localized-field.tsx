@@ -56,13 +56,13 @@ export function LocalizedField({
     lang: writing,
     ...props,
   };
-  const set = (text: string) => onChange({ ...value, [writing]: text });
+  const set = (text: string) => translation.write(writing, text);
   return (
     <div className={cn("relative w-full", className)}>
       {multiline ? (
-        <Textarea {...shared} onChange={(event) => set(event.target.value)} className="pr-20" />
+        <Textarea {...shared} onChange={(event) => set(event.target.value)} className="pr-28" />
       ) : (
-        <Input {...shared} onChange={(event) => set(event.target.value)} className="pr-20" />
+        <Input {...shared} onChange={(event) => set(event.target.value)} className="pr-28" />
       )}
       <div className={cn("absolute right-1", multiline ? "top-1" : "top-1/2 -translate-y-1/2")}>
         <WritingLanguageMenu

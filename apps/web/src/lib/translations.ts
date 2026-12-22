@@ -34,6 +34,8 @@ export interface ReviewText {
   label: string;
   values: LocalizedValues;
   detectSource?: boolean;
+  source?: Language;
+  retranslate?: Language[];
 }
 
 export interface ReviewedText {
