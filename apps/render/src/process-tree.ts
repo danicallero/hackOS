@@ -1,9 +1,11 @@
 import { type ChildProcess, execFileSync, spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
+import { win32 } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
 const POLL_MS = 50;
 const FORCE_LIMIT_MS = 10_000;
+const TASKKILL = win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe");
 
 interface ProcessRow {
   pid: number;
@@ -98,7 +100,9 @@ function readStat(pid: string): string {
 }
 
 function listFromPs(): ProcessRow[] {
-  const table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,state=,lstart="], { encoding: "utf8" });
+  const table = execFileSync("/bin/ps", ["-A", "-o", "pid=,ppid=,state=,lstart="], {
+    encoding: "utf8",
+  });
   return table.split("\n").flatMap((line) => {
     const [pid, parent, state, ...startedAt] = line.trim().split(/\s+/);
     if (!state || isDead(state)) return [];
@@ -127,7 +131,7 @@ function forceKill(pid: number): void {
  * closing, and its answer names each process and its parent, which for the child is us.
  */
 async function stopWindowsTree(child: ChildProcess): Promise<number[]> {
-  const { stdout, stderr } = spawnSync("taskkill", ["/T", "/F", "/PID", String(child.pid)], {
+  const { stdout, stderr } = spawnSync(TASKKILL, ["/T", "/F", "/PID", String(child.pid)], {
     encoding: "utf8",
     windowsHide: true,
   });
