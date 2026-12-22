@@ -7,7 +7,6 @@ import { type Translate, useLocale } from "@/lib/i18n";
 import type { RoomView } from "@/lib/queue";
 import { DEFAULT_LIVE_CONFIG } from "@/lib/tv";
 import { cn } from "@/lib/utils";
-import { EmbeddedAnnouncement } from "./embedded-announcement";
 import { CountdownHeader } from "./live-screen";
 import { MarqueeText } from "./marquee-text";
 import { RotationProgress } from "./rotation-progress";
@@ -311,7 +310,7 @@ export function RoomsView({
   const page = pages[pageIndex] ?? [];
   const roomCount = page.reduce((sum, group) => sum + group.rooms.length, 0);
   return (
-    <TvScreen>
+    <TvScreen announcement={announcement}>
       {({ portrait }) => {
         const columns = roomColumns(
           roomCount,
@@ -325,7 +324,6 @@ export function RoomsView({
             </TvHeader>
             {page.length === 0 ? (
               <div className="flex min-h-0 flex-1 flex-col p-[1.5em]">
-                {announcement && <EmbeddedAnnouncement announcement={announcement} compact />}
                 <TvEmpty text={t("judgingRoomsEmptyDesc")} />
               </div>
             ) : (
@@ -357,11 +355,6 @@ export function RoomsView({
                     />
                     <PageMarks count={pages.length} current={pageIndex} />
                   </>
-                )}
-                {announcement && (
-                  <div className="shrink-0">
-                    <EmbeddedAnnouncement announcement={announcement} compact />
-                  </div>
                 )}
               </>
             )}

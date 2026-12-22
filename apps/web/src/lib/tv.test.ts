@@ -5,6 +5,9 @@ import {
   DEFAULT_LIVE_CONFIG,
   liveConfigFrom,
   resolveTimer,
+  SCHEDULE_ROW_MAX_EM,
+  SCHEDULE_ROW_MIN_EM,
+  scheduleRows,
   TV_CONTROL_MODES,
   upcomingWindow,
   wifiJoinCode,
@@ -193,5 +196,26 @@ describe("wifiJoinCode", () => {
     expect(wifiJoinCode({ ssid: "a;b", password: 'p:a,s"s\\word' })).toBe(
       'WIFI:T:WPA;S:a\\;b;P:p\\:a\\,s\\"s\\\\word;;',
     );
+  });
+});
+
+describe("scheduleRows", () => {
+  it("honours the rows asked for while they fit", () => {
+    expect(scheduleRows(26, 6, false).rows).toBe(6);
+    expect(scheduleRows(26, 2, false)).toEqual({ rows: 2, rowEm: SCHEDULE_ROW_MAX_EM });
+  });
+
+  it("never shows a cut or crowded row", () => {
+    for (let height = 4; height < 110; height += 0.7)
+      for (const fill of [true, false]) {
+        const { rows, rowEm } = scheduleRows(height, 8, fill);
+        expect(rows * rowEm).toBeLessThanOrEqual(height + 1e-9);
+        expect(rowEm).toBeGreaterThanOrEqual(SCHEDULE_ROW_MIN_EM);
+      }
+  });
+
+  it("fills a tall screen when asked to", () => {
+    const { rows, rowEm } = scheduleRows(100, 6, true);
+    expect(rows * rowEm).toBeCloseTo(100);
   });
 });
