@@ -309,7 +309,7 @@ function StandRow({
             style={{ color: colors.secondaryLabel, fontSize: type.compact.fontSize }}
           >
             {counts}
-            {stand.scannable ? null : ` · ${t("standsNotScannable")}`}
+            {stand.scannable ? null : `, ${t("standsNotScannable")}`}
           </Text>
         </View>
       </Pressable>

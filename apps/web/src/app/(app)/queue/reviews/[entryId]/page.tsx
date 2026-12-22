@@ -163,18 +163,18 @@ export default function ReviewDetailPage() {
             <ReviewStatusBadge status={review.status} />
           </div>
         }
-        primaryAction={
-          canMessage ? (
-            <Button onClick={() => setMessageOpen(true)}>
-              <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
-              {t("messageTeam")}
-            </Button>
-          ) : undefined
-        }
         secondaryActions={
-          <Button asChild variant="outline">
-            <Link href={`/projects/${project.id}`}>{t("openProject")}</Link>
-          </Button>
+          <>
+            {canMessage && (
+              <Button variant="outline" onClick={() => setMessageOpen(true)}>
+                <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
+                {t("messageTeam")}
+              </Button>
+            )}
+            <Button asChild variant="outline">
+              <Link href={`/projects/${project.id}`}>{t("openProject")}</Link>
+            </Button>
+          </>
         }
       />
 
@@ -188,38 +188,40 @@ export default function ReviewDetailPage() {
             }}
           />
           <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground text-sm">{t("colRoom")}</dt>
-              <dd className="text-sm">
-                {room ? `${room.name}${room.location ? ` · ${room.location}` : ""}` : "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground text-sm">{t("lastUpdated")}</dt>
-              <dd className="text-sm">
-                {review.updatedAt ? formatEventDate(review.updatedAt, language, "dateTime") : "—"}
-              </dd>
-            </div>
+            {room && (
+              <div>
+                <dt className="text-muted-foreground text-sm">{t("colRoom")}</dt>
+                <dd className="text-sm">{[room.name, room.location].filter(Boolean).join(", ")}</dd>
+              </div>
+            )}
+            {review.updatedAt && (
+              <div>
+                <dt className="text-muted-foreground text-sm">{t("lastUpdated")}</dt>
+                <dd className="text-sm">
+                  {formatEventDate(review.updatedAt, language, "dateTime")}
+                </dd>
+              </div>
+            )}
           </dl>
-          <div>
-            <p className="text-muted-foreground text-sm">{t("challengesLabel")}</p>
-            <p className="text-sm">
-              {challenge.appliedChallenges.length === 0
-                ? "—"
-                : challenge.appliedChallenges.map((item) => item.title).join(" · ")}
-            </p>
-          </div>
-          <div>
-            <p className="flex items-center gap-2 type-label">
-              <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
-              {t("teamMembersLabel")}
-            </p>
-            <p className="text-muted-foreground text-sm">
-              {project.members.length === 0
-                ? "—"
-                : project.members.map((m) => m.name || m.email).join(", ")}
-            </p>
-          </div>
+          {challenge.appliedChallenges.length > 0 && (
+            <div>
+              <p className="text-muted-foreground text-sm">{t("challengesLabel")}</p>
+              <p className="text-sm">
+                {challenge.appliedChallenges.map((item) => item.title).join(", ")}
+              </p>
+            </div>
+          )}
+          {project.members.length > 0 && (
+            <div>
+              <p className="flex items-center gap-2 type-label">
+                <UsersIcon aria-hidden="true" className="text-muted-foreground size-4" />
+                {t("teamMembersLabel")}
+              </p>
+              <p className="text-muted-foreground text-sm">
+                {project.members.map((m) => m.name || m.email).join(", ")}
+              </p>
+            </div>
+          )}
         </div>
       </PageSection>
 
@@ -296,7 +298,7 @@ export default function ReviewDetailPage() {
                 <span className="text-foreground font-medium">
                   {version.authorName || t("judgeFallback")}
                 </span>{" "}
-                · {formatEventDate(version.createdAt, language, "dateTime")} ·{" "}
+                , {formatEventDate(version.createdAt, language, "dateTime")},{" "}
                 {version.changedFields
                   .map((f) => changedFieldLabel(f, panel, t, language))
                   .join(", ")}

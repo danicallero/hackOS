@@ -367,16 +367,20 @@ export default function ProjectsPage() {
             )}
             {can(CAPABILITIES.PROJECTS_READ) && (
               <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubCommits")}</dt>
-                  <dd className="tabular-nums">{activityOf.get(project.id)?.commits ?? "–"}</dd>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <dt className="text-muted-foreground">{t("githubPullRequests")}</dt>
-                  <dd className="tabular-nums">
-                    {activityOf.get(project.id)?.pullRequests ?? "–"}
-                  </dd>
-                </div>
+                {(
+                  [
+                    ["githubCommits", activityOf.get(project.id)?.commits],
+                    ["githubPullRequests", activityOf.get(project.id)?.pullRequests],
+                  ] as const
+                ).map(
+                  ([label, value]) =>
+                    value != null && (
+                      <div key={label} className="flex items-baseline gap-2">
+                        <dt className="text-muted-foreground">{t(label)}</dt>
+                        <dd className="tabular-nums">{value}</dd>
+                      </div>
+                    ),
+                )}
               </dl>
             )}
           </>

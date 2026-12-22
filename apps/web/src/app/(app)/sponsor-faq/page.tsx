@@ -11,6 +11,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { EmptyState } from "@/components/common/empty-state";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -22,7 +24,6 @@ import {
   FaqItemsDisplay,
   type SponsorFaqResponse,
 } from "@/components/common/sponsor-faq";
-import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -31,7 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Surface } from "@/components/ui/surface";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
@@ -51,6 +52,10 @@ export default function SponsorFaqPage() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState(false);
+  // Remounts the editor on discard, so row state never outlives its row.
+  const [revision, setRevision] = useState(0);
+  const dirty = items !== null && JSON.stringify(draft) !== JSON.stringify(items);
+  useUnsavedChangesGuard(dirty, { guardBrowserBack: true });
 
   const load = useCallback(() => {
     setError(null);
@@ -81,7 +86,7 @@ export default function SponsorFaqPage() {
       <PageLayout>
         <PageHeader
           context={<BackLink href="/enterprises" label={t("enterprises")} />}
-          title={t("sponsorPortalSettings")}
+          title={t("companyFaqTitle")}
         />
         <SkeletonRegion>
           <SkeletonRows rows={4} meta />
@@ -104,23 +109,38 @@ export default function SponsorFaqPage() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout width="reading">
       <PageHeader
         context={<BackLink href="/enterprises" label={t("enterprises")} />}
-        title={t("sponsorPortalSettings")}
+        title={t("companyFaqTitle")}
         secondaryActions={
-          <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
-            {preview ? t("editFaq") : t("viewAsSponsor")}
-          </Button>
+          draft.length > 0 ? (
+            <Button type="button" variant="outline" onClick={() => setPreview(!preview)}>
+              {preview ? t("editFaq") : t("viewAsSponsor")}
+            </Button>
+          ) : undefined
         }
       />
-      <Surface padding="default">
-        {!preview ? (
-          <FaqItemBuilder items={draft} onChange={setDraft} onSave={save} saving={saving} />
-        ) : (
-          <FaqItemsDisplay items={draft} />
-        )}
-      </Surface>
+      {preview ? (
+        <FaqItemsDisplay items={draft} />
+      ) : (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <FaqItemBuilder key={revision} items={draft} onChange={setDraft} />
+          <ContextualSaveBar
+            dirty={dirty}
+            pending={saving}
+            onDiscard={() => {
+              setDraft(items);
+              setRevision(revision + 1);
+            }}
+          />
+        </form>
+      )}
     </PageLayout>
   );
 }
@@ -132,13 +152,9 @@ function emptyItem(): FaqItem {
 function FaqItemBuilder({
   items,
   onChange,
-  onSave,
-  saving,
 }: {
   items: FaqItem[];
   onChange: (items: FaqItem[]) => void;
-  onSave: () => void;
-  saving: boolean;
 }) {
   const { t } = useLocale();
   // Each row's writing language is component state, so its key must move with the row.
@@ -158,6 +174,23 @@ function FaqItemBuilder({
   function update(index: number, patch: Partial<FaqItem>) {
     onChange(items.map((item, i) => (i === index ? { ...item, ...patch } : item)));
   }
+
+  const add = (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={() => {
+        setKeys([...keys, nextKey.current++]);
+        onChange([...items, emptyItem()]);
+      }}
+    >
+      <PlusIcon aria-hidden="true" className="size-4" />
+      {t("addFaqItem")}
+    </Button>
+  );
+
+  if (items.length === 0)
+    return <EmptyState art="list" title={t("noFaqItemsTitle")} action={add} />;
 
   return (
     <div className="divide-y">
@@ -221,22 +254,7 @@ function FaqItemBuilder({
           />
         </div>
       ))}
-      <div className="flex items-center justify-between gap-2 pt-6">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            setKeys([...keys, nextKey.current++]);
-            onChange([...items, emptyItem()]);
-          }}
-        >
-          <PlusIcon aria-hidden="true" className="size-4" />
-          {t("addFaqItem")}
-        </Button>
-        <SubmitButton pending={saving} onClick={onSave}>
-          {t("save")}
-        </SubmitButton>
-      </div>
+      <div className="pt-6">{add}</div>
     </div>
   );
 }

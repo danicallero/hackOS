@@ -185,7 +185,7 @@ export const StaffActivityLayout = withLiveActivityKit(
         <Text date={startsAt} dateStyle="time" />
         <Text>–</Text>
         <Text date={endsAt} dateStyle="time" />
-        {props.location ? <Text modifiers={[lineLimit(1)]}>{` · ${props.location}`}</Text> : null}
+        {props.location ? <Text modifiers={[lineLimit(1)]}>{`, ${props.location}`}</Text> : null}
       </HStack>
     );
 

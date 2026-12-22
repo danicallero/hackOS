@@ -94,7 +94,7 @@ function Person({ response, t }: { response: DuplicateResponse | undefined; t: T
   }
   return (
     <div className="min-w-0 space-y-0.5">
-      <div className="truncate font-medium">{response.name ?? "—"}</div>
+      <div className="truncate font-medium">{response.name}</div>
       <div className="text-muted-foreground truncate text-xs">{response.email}</div>
     </div>
   );
@@ -204,7 +204,7 @@ export function DuplicatesTab({
       sortValue: (row) => row.resolved_at ?? row.created_at,
       cell: (row) => (
         <span className="text-muted-foreground text-sm tabular-nums">
-          {formatEventDate(row.resolved_at ?? row.created_at, language, "dateTime") || "—"}
+          {formatEventDate(row.resolved_at ?? row.created_at, language, "dateTime")}
         </span>
       ),
     },
@@ -245,6 +245,7 @@ export function DuplicatesTab({
             columns={caseColumns}
             data={data?.cases ?? []}
             getRowId={(row) => String(row.id)}
+            empty={{ title: t("noResultsLabel") }}
             rowActions={(row) => {
               if (row.status !== "dismissed" && !(row.status === "pending" && canEdit)) return [];
               const dismissed = row.status === "dismissed";
@@ -399,10 +400,10 @@ function ComparePanel({
   );
 
   const text = (field: TemplateField, value: unknown) => {
-    if (!hasValue(value)) return "—";
+    if (!hasValue(value)) return "";
     if (field.kind === "file" && typeof value === "string") return value.split("/").pop() ?? value;
     return libraries
-      ? fieldValueText(field, value, language, t, libraries) || "—"
+      ? fieldValueText(field, value, language, t, libraries)
       : typeof value === "object"
         ? JSON.stringify(value)
         : String(value);
@@ -520,7 +521,7 @@ function ComparePanel({
               <PairTag index={index} className="leading-6" />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="truncate font-medium">{response.name ?? "—"}</span>
+                  <span className="truncate font-medium">{response.name}</span>
                   <StatusBadge tone={applicationStatusTone(response.status)} className="shrink-0">
                     {applicationStatusLabel(response.status, t)}
                   </StatusBadge>

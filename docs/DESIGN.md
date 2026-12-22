@@ -126,7 +126,8 @@ Web landmarks, focus management, target sizes and shortcuts:
 **Summary: every string lives in the i18n dictionary in es/gl/en; copy names
 tasks and objects, never internals. Machine-enforced by `pnpm check:copy`.**
 
-`scripts/check-copy.mjs` (part of `pnpm lint`) checks every i18next resource
+`scripts/check-copy.mjs` (part of `pnpm lint`) also rejects the middot as a
+separator and a dash standing in for a missing value. It checks every i18next resource
 under `packages/shared/locales/{en,es,gl}/{common,web,mobile,email}.json`:
 every key carries **es / gl / en**, and copy never leaks story IDs (`H29`) or
 capability-key syntax (`queue:admin`).

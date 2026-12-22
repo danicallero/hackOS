@@ -190,7 +190,7 @@ export function IntolerancesManager() {
       id: "description",
       header: t("descriptionLabel"),
       className: "text-muted-foreground whitespace-normal",
-      cell: (row) => (row.description ? pickText(row.description, "es") : "—"),
+      cell: (row) => (row.description ? pickText(row.description, "es") : null),
     },
   ];
 

@@ -64,7 +64,7 @@ test("the roster page size survives a reload", async ({ page }) => {
   await size.focus();
   await page.keyboard.press("Enter");
   await page.getByRole("option", { name: "100", exact: true }).click();
-  await expect(pagination).toContainText("Page 1 of 3");
+  await expect(pagination).toContainText(/1–100 of \d+/);
   await expect(page.getByRole("link", { name: /^Person 100 Roster/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Person 101 Roster/ })).toHaveCount(0);
   await page.reload();

@@ -1,7 +1,5 @@
 "use client";
 
-import { errorReasonCopyKey } from "@hackos/shared/error-reasons";
-import commonEn from "@hackos/shared/locales/en/common.json";
 import { RequestTimeoutError } from "@hackos/shared/request-timeout";
 import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { DeviceMobileIcon } from "@phosphor-icons/react/dist/csr/DeviceMobile";
@@ -19,9 +17,10 @@ import { Label } from "@/components/ui/label";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
+import { apiErrorText, canRetry } from "@/lib/api-error-text";
 import { authClient } from "@/lib/auth-client";
 import { formatEventDate } from "@/lib/datetime";
-import type { MessageKey, Translate } from "@/lib/i18n";
+import type { Translate } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n";
 import { toast } from "@/lib/toast";
 
@@ -38,7 +37,7 @@ const APP_USER_AGENT = /^hackOS(?:\/\S+)? \(([^;)]+)/;
 export function deviceName(userAgent: string | null | undefined): string {
   if (!userAgent) return "";
   const appModel = APP_USER_AGENT.exec(userAgent)?.[1]?.trim();
-  if (appModel) return `hackOS app · ${appModel}`;
+  if (appModel) return `hackOS app, ${appModel}`;
   const browser = /Edg\//.test(userAgent)
     ? "Edge"
     : /Firefox\//.test(userAgent)
@@ -61,27 +60,16 @@ export function deviceName(userAgent: string | null | undefined): string {
           : /Linux/.test(userAgent)
             ? "Linux"
             : "";
-  return [browser, os].filter(Boolean).join(" · ");
+  return [browser, os].filter(Boolean).join(", ");
 }
 
 const isMobile = (userAgent: string | null | undefined) =>
   /iPhone|iPad|Android|Expo|okhttp|CFNetwork|^hackOS\b/i.test(userAgent ?? "");
 
-export function isRetryable(error: unknown): boolean {
-  return !(error instanceof ApiError) || error.status === 429 || error.status >= 500;
-}
-
-/** Rarer causes show the server's own message verbatim. */
 export function failureReason(error: unknown, t: Translate): string {
-  if (error instanceof RequestTimeoutError) return t("apiError_client_read_timeout");
-  if (!(error instanceof ApiError)) return t("apiErrorNetwork");
-  const reason = apiErrorReason(error)?.toLowerCase();
-  const key = reason ? errorReasonCopyKey(reason) : null;
-  if (key && key in commonEn) return t(key as MessageKey);
-  if (error.status === 401) return t("apiErrorSessionExpired");
-  if (error.status === 429) return t("apiErrorRateLimited");
-  if (error.status >= 500) return t("apiErrorServer");
-  return error.message || `HTTP ${error.status}`;
+  if (!(error instanceof ApiError) && !(error instanceof RequestTimeoutError))
+    return t("apiErrorNetwork");
+  return apiErrorText(error, t, t("apiErrorRequestRefused"));
 }
 
 type Revocation = { url: string; token?: string; success: string };
@@ -142,7 +130,7 @@ export function ActiveDevices() {
     return (
       <ContextualError
         message={t("couldNotLoadDevicesBecause", { reason: failureReason(loadError, t) })}
-        onRetry={isRetryable(loadError) ? reload : undefined}
+        onRetry={canRetry(loadError) ? reload : undefined}
       />
     );
   if (!data) return null;

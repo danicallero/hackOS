@@ -100,6 +100,7 @@ export function PermissionsTab({ user, onChanged }: { user: UserDetail; onChange
                 />
               </div>
               <Button
+                variant="outline"
                 onClick={addRoles}
                 disabled={busy || roleIdsToAdd.length === 0}
                 loading={busy}

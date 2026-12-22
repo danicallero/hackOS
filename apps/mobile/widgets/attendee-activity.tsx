@@ -128,7 +128,7 @@ export const AttendeeActivityLayout = withLiveActivityKit(
         {validEnd ? <Text date={endsAt} dateStyle="time" /> : null}
         {props.location ? (
           <Text modifiers={[lineLimit(1)]}>
-            {validStart ? ` · ${props.location}` : props.location}
+            {validStart ? `, ${props.location}` : props.location}
           </Text>
         ) : null}
       </HStack>

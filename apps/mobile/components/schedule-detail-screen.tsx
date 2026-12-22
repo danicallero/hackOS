@@ -1,3 +1,4 @@
+import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { roleAudienceId } from "@hackos/shared/schedule-form";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { HeaderHeightContext } from "expo-router/react-navigation";
@@ -76,7 +77,6 @@ import {
   type ScheduleInput,
   type ScheduleOwner,
   scheduleLiveStatus,
-  scheduleTypeLabel,
   updateScheduleItem,
   upsertScheduleItem,
 } from "@/lib/schedule";
@@ -587,9 +587,9 @@ export function ScheduleDetailScreen({
               }}
             >
               <View style={{ gap: space.xxs }}>
-                {detailItem?.type ? (
+                {scheduleTypeMeta(detailItem?.type, t) ? (
                   <Text style={[noTextShadow, type.subhead, { color: colors.secondaryLabel }]}>
-                    {scheduleTypeLabel(detailItem.type, t)}
+                    {scheduleTypeMeta(detailItem?.type, t)}
                   </Text>
                 ) : null}
                 {largeTitleInContent ? (
@@ -715,7 +715,7 @@ export function ScheduleDetailScreen({
                           surname: speaker.surname,
                           uri: speaker.avatarUrl,
                           subtitle:
-                            speaker.enterprises.map((company) => company.name).join(" · ") || null,
+                            speaker.enterprises.map((company) => company.name).join(", ") || null,
                           href: `/people/${speaker.userId}` as const,
                         })),
                         ...(detailItem?.guestSpeakers ?? []).map((name) => ({

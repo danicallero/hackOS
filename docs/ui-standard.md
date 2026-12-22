@@ -117,7 +117,8 @@ buttons are outline, never primary.
   are right-aligned and tabular. Empty cells are blank, never "—" or
   "No X".
 - A column whose value is the same on every row is hidden by default; that
-  value becomes a filter or a view (`hideConstantColumns`, `attribute`).
+  value becomes a filter or a view (`hideConstantColumns`, `attribute`). Status
+  columns and live figures stay visible.
 - A column blank on every row is always hidden (`emptyColumnIds`), except the
   first column and one with a total.
 - At most 6 columns by default; the rest go in `Columns`.
@@ -134,7 +135,9 @@ buttons are outline, never primary.
   table: a "+" under it, shown on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: 50 per page, "1–50 of N". Below 768 px, `renderMobileRow`.
+- Paging: 50 per page, "1–50 of N", and no footer while the rows fit one page.
+  Below 768 px, `renderMobileRow`.
+- `DataTable` requires `empty`: the list names what is missing.
 - Loading shows 8 skeleton rows.
 
 #### In-place editing
@@ -223,7 +226,7 @@ requires it beside every `SplitView`.
 
 **States.**
 - Empty: `EmptyState` only, left-aligned (max 464 px), one row of margin
-  above. The title states the fact ("No rooms"); one line only if it says
+  above. The title states the fact ("No rooms yet"); one line only if it says
   what unlocks it; one action if the reader can fix it.
   - A first-time empty replaces the table and toolbar.
   - A filtered empty keeps them and offers "Clear filters".
@@ -300,7 +303,10 @@ In `apps/web/src/app` and domain components:
 
 - `SectionCard`, `Card`, `ui/badge`, raw `ui/dialog`, raw `<table>` / `ui/table`
   outside `DataTable` and the documented grids (schedule, RSVP matrix).
-- `DataTable searchable` (search belongs to `ListToolbar`), `PageHeader actions`.
+- `DataTable searchable` (search belongs to `ListToolbar`), `PageHeader actions`,
+  a search button in `ListToolbar` `actions` (search applies while typing).
+- A default-variant button as a `PageSection` action (one primary per view).
+- `truncate` on a link or anchor without a block or flex display.
 - Hand-rolled search inputs (magnifier + `Input`), hand-rolled empty text.
 - `Button` without text used as an icon button (use `IconButton`).
 - Native elements that have a shared component, outside `components/ui`, the shared

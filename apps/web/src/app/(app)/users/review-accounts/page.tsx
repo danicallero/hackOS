@@ -191,7 +191,7 @@ function ReviewAccounts() {
                 }
               : undefined
           }
-          empty={{ title: t("nothingToShow") }}
+          empty={{ title: t("noReviewAccountsTitle") }}
           renderMobileRow={(account) => (
             <MobileRow title={account.fixtureKey} name={account.fixtureKey}>
               <span>{fixtureKindLabel(account.kind, t)}</span>

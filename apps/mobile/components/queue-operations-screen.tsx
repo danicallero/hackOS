@@ -506,7 +506,7 @@ const TeamQueueCard = memo(function TeamQueueCard({
             style={{ ...type.subhead, color: colors.onSuccessSurface, flex: 1, fontWeight: "700" }}
           >
             {calledRoom.name}
-            {calledRoom.location ? ` · ${calledRoom.location}` : ""}
+            {calledRoom.location ? `, ${calledRoom.location}` : ""}
           </Text>
         </View>
       ) : (

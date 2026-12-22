@@ -127,6 +127,7 @@ export function IndexSpecimen() {
         />
         <DataTable
           columns={columns}
+          empty={{ title: t("designSystemSampleEmpty") }}
           data={rows}
           getRowId={(person) => person.id}
           getRowHref={() => designSystemHref("record")}

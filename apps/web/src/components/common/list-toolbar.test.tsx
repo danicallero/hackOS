@@ -50,6 +50,11 @@ describe("ListToolbar", () => {
     expect(search?.className).toContain("flex-1");
   });
 
+  it("never lets filters and actions squeeze the search into a sliver on a phone", () => {
+    const search = render().querySelector("input")?.parentElement;
+    expect(search?.className).toContain("min-w-[min(100%,12rem)]");
+  });
+
   it("keeps another representation at the trailing end with the actions", () => {
     const container = render({ scope: <div data-testid="scope" /> });
     const scope = container.querySelector("[data-testid=scope]");

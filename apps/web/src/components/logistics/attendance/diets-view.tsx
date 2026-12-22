@@ -130,8 +130,6 @@ export function DietTiles({
   );
 }
 
-const Blank = () => <span className="text-muted-foreground">—</span>;
-
 const WRAP = "whitespace-normal wrap-anywhere";
 
 const avatar = (entry: DietEntry) => (
@@ -166,27 +164,27 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       header: t("colRole"),
       width: "w-[14%]",
       className: `${WRAP} text-muted-foreground`,
-      cell: (entry) => rolesOf(entry) || <Blank />,
+      cell: (entry) => rolesOf(entry) || null,
     },
     {
       id: "company",
       header: t("colEnterprise"),
       width: "w-[16%]",
       className: `${WRAP} text-muted-foreground`,
-      cell: (entry) => groupNames(entry.enterprises) || <Blank />,
+      cell: (entry) => groupNames(entry.enterprises) || null,
     },
     {
       id: "diet",
       header: t("dietaryFilter"),
       width: "w-[20%]",
       className: WRAP,
-      cell: (entry) => dietNames(entry, language) || <Blank />,
+      cell: (entry) => dietNames(entry, language) || null,
     },
     {
       id: "notes",
       header: t("notesLabel"),
       className: "whitespace-pre-line wrap-anywhere pr-4",
-      cell: (entry) => entry.notes ?? <Blank />,
+      cell: (entry) => entry.notes ?? null,
     },
   ];
   return (
@@ -194,6 +192,7 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       grid="diet"
       columns={columns}
       data={people}
+      empty={{ title: t("dietaryNone") }}
       getRowId={(entry) => String(entry.userId)}
       pageSize={50}
       renderMobileRow={(entry) => {

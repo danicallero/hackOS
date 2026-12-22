@@ -154,7 +154,7 @@ function activityAlert(
   timezone: string,
 ): ApnsAlert {
   const range = timeRange(props, timezone);
-  return { title: props.name, body: props.location ? `${range} · ${props.location}` : range };
+  return { title: props.name, body: props.location ? `${range}, ${props.location}` : range };
 }
 
 function deadlineAlert(
@@ -163,12 +163,12 @@ function deadlineAlert(
 ): ApnsAlert {
   const closes = `${props.labels.closesIn} ${clock(props.endsAt, timezone)}`;
   if (props.phase === "submitted") {
-    return { title: props.labels.title, body: `${props.labels.submitted} · ${closes}` };
+    return { title: props.labels.title, body: `${props.labels.submitted}, ${closes}` };
   }
   const status = props.phase === "closing" ? props.labels.notSubmitted : null;
   return {
     title: props.labels.title,
-    body: [status, props.projectName, closes].filter(Boolean).join(" · "),
+    body: [status, props.projectName, closes].filter(Boolean).join(", "),
   };
 }
 
@@ -177,7 +177,7 @@ function queueAlert(props: Extract<LiveActivityProps, { kind: "queue" }>): ApnsA
   if (props.phase === "waiting") {
     const position = props.position != null ? `${labels.position} #${props.position}` : "";
     const eta = props.etaMinutes != null ? `~${props.etaMinutes} ${labels.minutes}` : "";
-    return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(" · ") };
+    return { title: props.challengeTitle, body: [position, eta].filter(Boolean).join(", ") };
   }
   const room = [props.roomName, props.roomLocation].filter(Boolean).join(" — ");
   const prefix = props.phase === "called" ? labels.goTo : labels.inRoom;

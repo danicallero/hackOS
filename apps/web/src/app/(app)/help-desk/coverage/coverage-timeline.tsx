@@ -63,7 +63,7 @@ export function CoverageTimeline({
                 language,
               )}: ${t("helpDeskHelpersCount", { count: slot.scheduled })}`
             }
-            summary={t("helpDeskDaySummary", { peak: day.peak, gaps: day.gaps })}
+            summary={t("helpDeskDaySummary", { peak: day.peak, count: day.gaps })}
           />
         ))}
       </div>

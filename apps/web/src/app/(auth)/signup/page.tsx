@@ -119,7 +119,7 @@ function SignUpInner() {
         email: submittedEmail,
         password: submittedPassword.current,
       });
-      if (result.error) throw new Error(result.error.message);
+      if (result.error) throw new Error();
       await refresh();
       router.push(next || "/event");
     } catch {

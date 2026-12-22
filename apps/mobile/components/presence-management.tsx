@@ -249,7 +249,7 @@ export function PresenceManagement({
           <InfoRow
             icon="checkmark.seal.fill"
             label={t("presenceGuaranteedHours")}
-            value={timeline ? formatMinutes(guaranteedMinutes, t) : "—"}
+            value={timeline ? formatMinutes(guaranteedMinutes, t) : ""}
             valueStyle={{ color: colors.success, fontVariant: ["tabular-nums"], fontWeight: "700" }}
           />
         </Section>
@@ -829,7 +829,7 @@ function ActivityPicker({
           numberOfLines={accessibilityText ? undefined : 1}
           style={{ ...type.callout, color: colors.label, flex: 1 }}
         >
-          {selected ? `${selected.name} · ${selected.category}` : t("presenceChooseActivity")}
+          {selected ? `${selected.name}, ${selected.category}` : t("presenceChooseActivity")}
         </Text>
         <SymbolView name="chevron.up.chevron.down" tintColor={colors.secondaryLabel} size={15} />
       </PressableFeedback>
@@ -905,7 +905,7 @@ function ActivityPicker({
                         numberOfLines={accessibilityText ? undefined : 1}
                         style={{ ...type.callout, color: colors.label, flex: 1 }}
                       >
-                        {`${activity.name} · ${activity.category}`}
+                        {`${activity.name}, ${activity.category}`}
                       </Text>
                       {activity.id === selectedId ? (
                         <SymbolView name="checkmark" tintColor={colors.accent} size={15} />

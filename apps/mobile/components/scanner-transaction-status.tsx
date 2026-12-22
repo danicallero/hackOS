@@ -165,25 +165,25 @@ export function detailLabel(
   switch (p.kind) {
     case "accreditation":
     case "accreditation_user":
-      return `${p.badgeId} · ${p.method}`;
+      return `${p.badgeId}, ${p.method}`;
     case "badge_rotation":
       return `${p.currentBadgeId} → ${p.newBadgeId}`;
     case "badge_removal":
       return p.reason;
     case "presence":
-      return `${p.badgeId} · ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
+      return `${p.badgeId}, ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
     case "activity": {
       const activity = findActivityById(activities, p.activityId);
-      return `${p.badgeId} · ${activity?.name ?? `#${p.activityId}`}`;
+      return `${p.badgeId}, ${activity?.name ?? `#${p.activityId}`}`;
     }
     case "presence_signal":
-      return `#${p.userId} · ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
+      return `#${p.userId}, ${p.direction === "in" ? t("presenceSignalEntry") : t("presenceSignalExit")}`;
     case "presence_signal_activity":
-      return `#${p.userId} · ${findActivityById(activities, p.activityId)?.name ?? `#${p.activityId}`}`;
+      return `#${p.userId}, ${findActivityById(activities, p.activityId)?.name ?? `#${p.activityId}`}`;
     case "presence_signal_edit_door":
-      return `${t("edit")} · #${p.logId}`;
+      return `${t("edit")}, #${p.logId}`;
     case "presence_signal_edit_activity":
-      return `${t("edit")} · #${p.logId}`;
+      return `${t("edit")}, #${p.logId}`;
     case "presence_signal_delete": {
       const context =
         p.source === "door"
@@ -203,7 +203,7 @@ export function detailLabel(
         p.badgeId ? `${t("scannerFieldBadge")}: ${p.badgeId}` : null,
       ]
         .filter(Boolean)
-        .join(" · ");
+        .join(", ");
     }
   }
 }
@@ -877,9 +877,9 @@ export function ScannerQueueStatus({
                             </Text>
                           </View>
                           <Text style={{ ...type.footnote, color: colors.secondaryLabel }}>
-                            {scannerOperationLabel(scan, t)} · {detailLabel(scan, activities, t)}
+                            {scannerOperationLabel(scan, t)}, {detailLabel(scan, activities, t)}
                             {scan.attempts > 1
-                              ? ` · ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
+                              ? `, ${t("scannerAttemptsCount", { count: String(scan.attempts) })}`
                               : ""}
                           </Text>
                           {deletable ? (

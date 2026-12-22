@@ -204,7 +204,7 @@ export default function StatisticsScreen() {
 const countStyle: TextStyle = { fontVariant: ["tabular-nums"] };
 
 function displayCount(value: number | null | undefined): string {
-  return typeof value === "number" ? String(value) : "—";
+  return typeof value === "number" ? String(value) : "";
 }
 
 function formatLastScan(iso: string | null, t: ReturnType<typeof useLocale>["t"]): string {

@@ -548,7 +548,7 @@ export function ReviewForm({
                       <span className="text-foreground font-medium">
                         {`${version.name ?? t("judgeFallback")} ${version.surname ?? ""}`.trim()}
                       </span>{" "}
-                      · {formatEventDate(version.created_at, language, "dateTime")} ·{" "}
+                      , {formatEventDate(version.created_at, language, "dateTime")},{" "}
                       {version.changed_fields.map(fieldLabel).join(", ")}
                     </li>
                   ))}

@@ -69,7 +69,7 @@ export function PresenceTimeline({
     );
   };
   const counts = ({ window }: PresenceTimelineRow) => {
-    if (!window) return "—";
+    if (!window) return null;
     if (window.conflict) return <StatusBadge tone="danger">{t("presenceNotCounted")}</StatusBadge>;
     if (window.status === "invalid")
       return <StatusBadge tone="warning">{t("presenceNotCounted")}</StatusBadge>;
@@ -80,7 +80,7 @@ export function PresenceTimeline({
         </StatusBadge>
       );
     const minutes = window.securedUntil ? durationMinutes(window.start, window.securedUntil) : 0;
-    return minutes > 0 ? formatDurationMinutes(minutes, t) : "—";
+    return minutes > 0 ? formatDurationMinutes(minutes, t) : null;
   };
   const recordedBy = ({ signal }: PresenceTimelineRow) => {
     if (!signal.recordedBy) return t("presenceSystem");
@@ -175,6 +175,7 @@ export function PresenceTimeline({
           grid="presence-signals"
           columns={columns}
           data={rows}
+          empty={{ title: t("noPresenceWindows"), art: "clock" }}
           getRowId={getRowId}
           rowName={title}
           rowActions={canEdit ? actions : undefined}

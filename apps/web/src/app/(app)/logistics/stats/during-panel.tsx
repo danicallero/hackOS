@@ -216,10 +216,12 @@ export function DuringPanel({
                       {t("columnExpected")}: {row.eligible}
                     </p>
                     <p className="text-muted-foreground text-sm">
-                      {t("accredited")}: {row.accredited} ({share(row.accredited, row.eligible)})
+                      {t("accredited")}:{" "}
+                      <Count value={row.accredited} of={share(row.accredited, row.eligible)} />
                     </p>
                     <p className="text-muted-foreground text-sm">
-                      {t("columnInside")}: {row.inside} ({share(row.inside, row.accredited)})
+                      {t("columnInside")}:{" "}
+                      <Count value={row.inside} of={share(row.inside, row.accredited)} />
                     </p>
                   </div>
                 )}
@@ -233,7 +235,7 @@ export function DuringPanel({
                   state={<Freshness kind={freshness} />}
                 />
               ) : (
-                <NoDataYet titles={[t("hourlyFlow")]} />
+                <NoDataYet />
               )}
             </div>
           ),
@@ -264,6 +266,7 @@ export function DuringPanel({
             ) : (
               <DataTable
                 columns={activityColumns}
+                empty={{ title: t("noActivityScansYet"), art: "chart" }}
                 data={data?.activities ?? []}
                 getRowId={(row) => String(row.activityId)}
                 loading={stats.loading}
@@ -294,7 +297,7 @@ export function DuringPanel({
                 />
               </ChartPanel>
             ) : (
-              <NoDataYet titles={[t("projectsByChallenge")]} />
+              <NoDataYet />
             ),
         }}
       />

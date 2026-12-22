@@ -164,6 +164,7 @@ function ArtworkSlotEditor({
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
+            variant="outline"
             disabled={busy || !Object.keys(selected).length}
             onClick={() => void apply()}
           >

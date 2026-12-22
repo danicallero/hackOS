@@ -433,13 +433,13 @@ function hostOf(url: string) {
 }
 
 function displayAnswer(field: TemplateField, value: unknown, language: "en" | "es" | "gl"): string {
-  if (value == null) return "—";
+  if (value == null) return "";
   if (Array.isArray(value)) return value.map((v) => displayAnswer(field, v, language)).join(", ");
   if (typeof value === "object")
     return String(
       (value as { filename?: string; name?: string }).filename ??
         (value as { name?: string }).name ??
-        "—",
+        "",
     );
   const option = field.options?.find((item) => item.value === value);
   return option ? localizedFormText(option.label, language) : String(value);
@@ -467,7 +467,7 @@ export function fileSummary(file: Pick<ProjectFile, "mimeType" | "size" | "fileN
     file.size < 1024 * 1024
       ? `${Math.max(1, Math.round(file.size / 1024))} KB`
       : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
-  return type ? `${type} · ${size}` : size;
+  return type ? `${type}, ${size}` : size;
 }
 
 function Thumbnail({

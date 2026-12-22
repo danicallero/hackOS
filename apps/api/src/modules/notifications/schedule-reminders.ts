@@ -191,7 +191,7 @@ export async function runScheduleRemindersOnce(): Promise<{ reminded: number; no
               locationLine: row.location
                 ? `\n\n${translateEmail("mail.schedule.reminder.location", language, { location: row.location })}`
                 : "",
-              locationSuffix: row.location ? ` · ${row.location}` : "",
+              locationSuffix: row.location ? `, ${row.location}` : "",
               startsAtLabel: formatStartsAt(row.starts_at, timezone, language),
             },
           },

@@ -81,18 +81,18 @@ export function InlineTextCell({
       <PlainButton
         type="button"
         onClick={() => setEditing(true)}
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || placeholder || "—"}`}
+        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value || placeholder || t("notSet")}`}
         onKeyDown={(event) => handleEditableTableGridKeyDown(event, grid)}
         {...focusable}
         {...{ [`data-${grid}-activate`]: "true" }}
         title={multiline ? undefined : value || undefined}
         className={cn(
-          "button-interaction hover:bg-muted -mx-1 block w-full rounded-control px-1 py-0.5 text-left",
-          multiline ? "min-h-6 whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
+          "button-interaction hover:bg-muted -mx-1 block min-h-6 w-full rounded-control px-1 py-0.5 text-left",
+          multiline ? "whitespace-pre-wrap text-pretty wrap-anywhere" : "truncate",
           className,
         )}
       >
-        {value || <span className="text-muted-foreground">{placeholder ?? "—"}</span>}
+        {value || <span className="text-muted-foreground">{placeholder}</span>}
       </PlainButton>
     );
   }
@@ -206,7 +206,7 @@ export function InlineSelectCell({
         size={wrap ? "content" : "default"}
         disabled={saving}
         // A combobox takes no name from its content, so the label repeats the visible value.
-        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? "—")}`}
+        aria-label={`${t("editScheduleFieldAria", { field: fieldLabel })}: ${value ? labelForOption(value) : (emptyLabel ?? t("notSet"))}`}
         onKeyDown={(event) => {
           // An open menu owns its keys.
           if (open && event.key !== "Tab") return;

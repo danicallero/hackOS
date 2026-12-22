@@ -455,7 +455,7 @@ function queueSpec(props: QueueLiveProps, previousPhase: string | null): LiveUpd
         ? `${labels.goTo} ${room}`
         : (props.roomLocation ?? props.challengeTitle)
       : room
-        ? `${labels.inRoom} · ${room}`
+        ? `${labels.inRoom}, ${room}`
         : labels.inRoom;
     return {
       ...base,
@@ -486,8 +486,8 @@ function queueSpec(props: QueueLiveProps, previousPhase: string | null): LiveUpd
   const eta = etaMinutes(props);
   const position = props.position === null ? null : `#${props.position}`;
   const wait = eta !== null ? `~${eta} ${labels.minutes}` : (labels.estimating ?? null);
-  const title = [wait, position].filter(Boolean).join(" · ");
-  const both = position && eta !== null ? `${position}·${eta}m` : null;
+  const title = [wait, position].filter(Boolean).join(", ");
+  const both = position && eta !== null ? `${position} ${eta}m` : null;
   return {
     ...base,
     title: title || props.challengeTitle,
@@ -528,7 +528,7 @@ function activityGlyph(category: string, unknown: LiveUpdateGlyph): LiveUpdateGl
 function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
   const { labels } = props;
   const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
-  const where = props.location ? `${when} · ${props.location}` : when;
+  const where = props.location ? `${when}, ${props.location}` : when;
   const icon = activityGlyph(props.category, "people");
   const base = {
     id: androidLiveUpdateId("activity", activityLiveActivitySubject(props.activityId)),
@@ -589,7 +589,7 @@ function activitySpec(props: ActivityLiveProps, now: number): LiveUpdateSpec {
 }
 
 /**
- * H59 attendee activity: upcoming counts down to the start, live ("Live ·
+ * H59 attendee activity: upcoming counts down to the start, live ("Live,
  * name") to the end with the elapsed time as the track. No action: the whole
  * surface opens the schedule item. The chip shows the countdown itself.
  */
@@ -597,11 +597,11 @@ function attendeeSpec(props: AttendeeActivityLiveProps, now: number): LiveUpdate
   const labels = props.labels ?? ({} as Partial<AttendeeActivityLiveProps["labels"]>);
   const live = props.phase === "live";
   const when = `${clock(props.startsAt)} – ${clock(props.endsAt)}`;
-  const where = props.location ? `${when} · ${props.location}` : when;
+  const where = props.location ? `${when}, ${props.location}` : when;
   const icon = activityGlyph(props.category, "calendar");
   const caption = (live ? labels.endsIn : labels.startsIn) ?? null;
   const nowLabel = live ? labels.live || labels.now || null : null;
-  const title = nowLabel ? `${nowLabel} · ${props.name}` : props.name;
+  const title = nowLabel ? `${nowLabel}, ${props.name}` : props.name;
   const elapsed = live
     ? elapsedShare(Date.parse(props.startsAt), Date.parse(props.endsAt), now)
     : null;
@@ -737,7 +737,7 @@ function accreditationSpec(props: AccreditationLiveProps): LiveUpdateSpec {
         inside !== null && counted(inside, labels.inside),
       ]
         .filter(Boolean)
-        .join(" · ") || null,
+        .join(", ") || null,
     subText: labels.title ?? null,
     shortCriticalText: chip(String(accredited)),
     progress: eligible ? shareProgress(accredited / eligible, "badge") : null,

@@ -8,6 +8,7 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
+import { CountFacts } from "@/components/common/record-layout";
 import { HelpDeskSectionHeader } from "@/components/common/section-navigation";
 import {
   SkeletonProperties,
@@ -58,14 +59,16 @@ export default function CoveragePage() {
     <PageLayout width="workspace">
       <HelpDeskSectionHeader
         meta={
-          <span className="text-muted-foreground block min-h-5 text-sm tabular-nums">
-            {report
-              ? [
-                  t("helpDeskPublishedCount", { count: report.totals.publishedHelpers }),
-                  ...KINDS.map(([kind, label]) => `${t(label)} ${report.totals.byKind[kind]}`),
-                ].join(", ")
-              : null}
-          </span>
+          <div className="min-h-5">
+            {report && (
+              <CountFacts
+                items={KINDS.map(([kind, label]) => ({
+                  label: t(label),
+                  count: report.totals.byKind[kind],
+                }))}
+              />
+            )}
+          </div>
         }
       />
       {resource.stale ? <StaleDataNotice onRetry={resource.refetch} /> : null}
@@ -204,11 +207,12 @@ function TimelineSection({
               </p>
               {selected.scheduled > 0 ? (
                 <>
-                  <p className="text-sm tabular-nums">
-                    {KINDS.map(([kind, label]) => `${t(label)} ${selected.byKind[kind]}`).join(
-                      " · ",
-                    )}
-                  </p>
+                  <CountFacts
+                    items={KINDS.map(([kind, label]) => ({
+                      label: t(label),
+                      count: selected.byKind[kind],
+                    }))}
+                  />
                   <ul className="divide-y divide-border/60 text-sm">
                     {selected.topics.map((topic) => (
                       <li key={topic.id} className="flex justify-between gap-3 py-1.5">

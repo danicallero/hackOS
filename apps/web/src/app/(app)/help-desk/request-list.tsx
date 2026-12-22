@@ -52,7 +52,7 @@ function topicNames(request: HelpRequest, t: Translate) {
   return [
     ...request.topics.map((topic) => topic.name),
     ...(request.other ? [t("helpDeskOther")] : []),
-  ].join(" · ");
+  ].join(", ");
 }
 
 function contextLine(request: HelpRequest, t: Translate, position?: number) {
@@ -63,7 +63,7 @@ function contextLine(request: HelpRequest, t: Translate, position?: number) {
     position ? t("helpDeskQueuePosition", { position }) : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(", ");
 }
 
 /** H66 */
@@ -421,7 +421,7 @@ export function RequestDetail({
               <span className="min-w-0">
                 <span className="block font-medium wrap-anywhere">{helper.displayName}</span>
                 <span className="text-muted-foreground block text-sm wrap-anywhere">
-                  {[helper.visibleRoleName, helper.affiliation].filter(Boolean).join(" · ")}
+                  {[helper.visibleRoleName, helper.affiliation].filter(Boolean).join(", ")}
                 </span>
               </span>
             </Link>

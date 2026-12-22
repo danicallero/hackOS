@@ -1245,7 +1245,7 @@ function ActivityStatistics({
 }) {
   const { t } = useLocale();
   const meal = isMealActivityKind(activity?.category);
-  const pending = offline ? "–" : "…";
+  const pending = offline ? "" : "…";
   return (
     <ScannerStatBlock
       capped={false}

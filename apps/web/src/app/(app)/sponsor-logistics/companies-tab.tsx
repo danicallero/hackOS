@@ -6,14 +6,14 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CreateEnterpriseModal } from "@/app/(app)/enterprises/create-enterprise-modal";
-import type { Enterprise } from "@/app/(app)/enterprises/shared";
+import { type Enterprise, websiteLabel } from "@/app/(app)/enterprises/shared";
 import { CompanyMark } from "@/components/common/company-mark";
 import { ContextualError } from "@/components/common/contextual-error";
+import { DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { HeaderActions, HeaderHostContext } from "@/components/common/header-actions";
 import { IconButton } from "@/components/common/icon-button";
-import { PageRow, PageSection, RowList } from "@/components/common/page-section";
-import { SearchField } from "@/components/common/search-field";
+import { ListToolbar } from "@/components/common/list-toolbar";
 import { SkeletonRows } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -125,41 +125,47 @@ export default function CompaniesTab() {
           description={canManage ? t("createFirstSponsorEnterprise") : undefined}
         />
       ) : (
-        <PageSection
-          prominent
-          title={t("companies")}
-          action={
-            <SearchField
-              id="company-portal-search"
-              label={t("searchEnterprisesPlaceholder")}
-              placeholder={t("searchEnterprisesPlaceholder")}
-              value={query}
-              onValueChange={setQuery}
-            />
-          }
-        >
-          {visible.length > 0 ? (
-            <RowList>
-              {visible.map((company) => (
-                <PageRow
-                  key={company.id}
-                  href={sponsorLogisticsHref("company", company.id)}
-                  leading={
+        <div className="space-y-3">
+          <ListToolbar
+            search={{
+              id: "company-portal-search",
+              label: t("searchEnterprisesPlaceholder"),
+              placeholder: t("searchEnterprisesPlaceholder"),
+              value: query,
+              onValueChange: setQuery,
+            }}
+          />
+          <DataTable
+            data={visible}
+            getRowId={(company) => String(company.id)}
+            getRowHref={(company) => sponsorLogisticsHref("company", company.id)}
+            columns={[
+              {
+                id: "name",
+                header: t("roomEnterpriseColumn"),
+                cell: (company) => (
+                  <span className="flex min-w-0 items-center gap-3">
                     <CompanyMark
                       name={company.name}
                       logoUrl={company.logo_url}
                       logoNegativeUrl={company.logo_negative_url}
                     />
-                  }
-                  title={company.name}
-                  subtitle={company.website}
-                />
-              ))}
-            </RowList>
-          ) : (
-            <EmptyState art="search" title={t("noResultsLabel")} />
-          )}
-        </PageSection>
+                    <span className="min-w-0 font-medium wrap-anywhere">{company.name}</span>
+                  </span>
+                ),
+              },
+              {
+                id: "website",
+                header: t("colWebsite"),
+                cell: (company) => (
+                  <span className="block truncate">{websiteLabel(company.website)}</span>
+                ),
+              },
+            ]}
+            empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
+            filteredEmpty={{ active: query.trim() !== "", onClear: () => setQuery("") }}
+          />
+        </div>
       )}
       {canManage && (
         <CreateEnterpriseModal

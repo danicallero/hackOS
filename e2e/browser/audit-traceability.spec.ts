@@ -195,7 +195,10 @@ test("shows the text of a public Wallet broadcast", async ({ page }, info) => {
     }),
   );
   await page.goto("/audit/5");
-  await expect(page.getByRole("heading", { name: "Alert queued", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    "#df863fb9-9aa8-4f90-9bc6-6b9b7f712afd",
+  );
+  await expect(page.getByText(/^Shell Operator performed alert queued on /)).toBeVisible();
   await expect(page.getByRole("cell", { name: "Opening announcement", exact: true })).toBeVisible();
   await expect(
     page.getByRole("cell", { name: "Doors open at 09:00 in the main hall.", exact: true }),

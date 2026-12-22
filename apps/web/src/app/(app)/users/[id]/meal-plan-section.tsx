@@ -105,7 +105,12 @@ export function MealPlanSection({ userId }: { userId: number }) {
       </ul>
       {canManage && (
         <div className="flex justify-end pt-3">
-          <Button onClick={() => void save()} disabled={!dirty || saving} loading={saving}>
+          <Button
+            variant="outline"
+            onClick={() => void save()}
+            disabled={!dirty || saving}
+            loading={saving}
+          >
             {t("saveChanges")}
           </Button>
         </div>

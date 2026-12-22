@@ -140,6 +140,7 @@ export function GroupedEnterprises({
                 tableClassName={ENTERPRISE_TABLE_CLASS}
                 columns={tableColumns}
                 data={group.items}
+                empty={{ title: t("noEnterprisesYetTitle"), art: "shop" }}
                 getRowId={(e) => String(e.id)}
                 getRowHref={enterpriseHref}
                 rowName={(e) => e.name}

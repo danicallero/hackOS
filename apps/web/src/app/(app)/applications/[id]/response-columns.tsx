@@ -59,7 +59,7 @@ export function buildResponseColumns({
       sortable: true,
       cell: (r) => (
         <div className="space-y-0.5">
-          <div className="font-medium">{r.name ?? "—"}</div>
+          <div className="font-medium">{r.name}</div>
           <div className="text-muted-foreground text-xs">{r.email}</div>
         </div>
       ),
@@ -84,7 +84,7 @@ export function buildResponseColumns({
           )}
           {fmtScore(r.avg_score)}
           {r.review_count > 0 && (
-            <span className="text-muted-foreground text-xs"> · {r.review_count}</span>
+            <span className="text-muted-foreground text-xs">, {r.review_count}</span>
           )}
         </span>
       ),
@@ -97,7 +97,7 @@ export function buildResponseColumns({
       sortable: true,
       cell: (r) => (
         <span className="text-muted-foreground text-sm">
-          {formatEventDate(r.submitted_at, language, "dateTime") || "—"}
+          {formatEventDate(r.submitted_at, language, "dateTime")}
         </span>
       ),
     },
@@ -113,7 +113,7 @@ export function buildResponseColumns({
       cell: (r) => (
         <span className="text-muted-foreground text-sm tabular-nums">
           {r.decision_sent_at
-            ? formatEventDate(r.decision_sent_at, language, "dateTime") || "—"
+            ? formatEventDate(r.decision_sent_at, language, "dateTime")
             : t("notSentYet")}
         </span>
       ),
@@ -126,9 +126,7 @@ export function buildResponseColumns({
       sortable: true,
       cell: (r) => (
         <span className="text-muted-foreground text-sm tabular-nums">
-          {r.confirmation_expires_at
-            ? formatEventDate(r.confirmation_expires_at, language, "dateTime") || "—"
-            : "—"}
+          {formatEventDate(r.confirmation_expires_at, language, "dateTime")}
         </span>
       ),
     });

@@ -55,7 +55,7 @@ export function reviewItems(
       .map((row) => ({
         id: row.userId == null ? `pending:${row.sessionId}` : `stale:${row.userId}`,
         userId: row.userId ?? null,
-        name: row.userId == null ? "—" : fullName(row) || `#${row.userId}`,
+        name: row.userId == null ? "" : fullName(row) || `#${row.userId}`,
         problem: row.userId == null ? ("pendingRemoval" as const) : ("noSignals" as const),
         since: row.since,
       })),
@@ -155,7 +155,9 @@ export function ReviewList({
           }
           renderItem={(row) => (
             <span className="flex min-w-0 flex-col gap-1">
-              <span className="type-label wrap-anywhere">{row.name}</span>
+              <span className="type-label wrap-anywhere">
+                {row.name || t("diaryPersonUnavailable")}
+              </span>
               <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-meta">
                 {problem(row)}
                 <span className="tabular-nums">{since(row)}</span>
@@ -168,7 +170,9 @@ export function ReviewList({
               <div className="space-y-(--page-section-gap)">
                 <header className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <h3 className="type-section-title wrap-anywhere">{row.name}</h3>
+                    <h3 className="type-section-title wrap-anywhere">
+                      {row.name || t("diaryPersonUnavailable")}
+                    </h3>
                     <KeyFacts>
                       <span key="problem">{problem(row)}</span>
                       <span key="since" className="tabular-nums">

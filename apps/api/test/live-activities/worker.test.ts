@@ -677,7 +677,7 @@ describe("configurable kinds in the worker (#966)", () => {
     expect(await tick()).toMatchObject({ updated: 1 });
     expect(apns.sent[1]!.priority).toBe(10);
     expect(apsOf(1).alert).toMatchObject({ title: "Submissions close" });
-    expect((apsOf(1).alert as { body: string }).body).toContain("Not submitted · Rocket");
+    expect((apsOf(1).alert as { body: string }).body).toContain("Not submitted, Rocket");
     expect(propsOf(1).phase).toBe("closing");
 
     await db.query(`UPDATE event_config SET hacking_ends_at = now() - interval '1 second'`);
