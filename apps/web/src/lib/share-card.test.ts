@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
 import { getShareCard, shareLanguage, shareMetadata } from "./share-card";
-import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER } from "./share-headers";
+import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER, SHARE_VIEW_HEADER } from "./share-headers";
 
 const request = vi.hoisted(() => ({
   cookie: undefined as string | undefined,
@@ -95,6 +95,20 @@ describe("share card (H11, H45)", () => {
     const metadata = await shareMetadata();
     expect(metadata.openGraph?.title).toBe("Test Hack 2030: Participants");
     expect(metadata.twitter?.title).toBe("Test Hack 2030: Participants");
+  });
+
+  it("names the design-system section a link opens, or lists them all", async () => {
+    request.headers = {
+      [SHARE_PATH_HEADER]: "/design-system",
+      [SHARE_VIEW_HEADER]: "illustrations",
+    };
+    const section = await shareMetadata();
+    expect(section.openGraph?.title).toBe("hackOS: Ilustraciones");
+    expect(section.description).toBe("Sistema de diseño");
+    request.headers = { [SHARE_PATH_HEADER]: "/design-system" };
+    const index = await shareMetadata();
+    expect(index.openGraph?.title).toBe("hackOS: Sistema de diseño");
+    expect(index.description).toContain("Fundamentos, Acciones");
   });
 
   it("changes the image URL when the card changes", async () => {

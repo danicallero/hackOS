@@ -8,10 +8,11 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { ApiError, api } from "@/lib/api";
 import { textForDisplay } from "@/lib/challenges";
+import { DESIGN_SYSTEM_GROUPS, type DesignSystemEntry } from "@/lib/design-system-registry";
 import { isLanguage, LANGUAGE_PREFERENCE_KEY, LOCALE_CODES } from "@/lib/locale";
 import { SOCIAL_IMAGE_PATH } from "@/lib/metadata";
 import { type Destination, destinationOf, encodeDestination } from "@/lib/share-destination";
-import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER } from "@/lib/share-headers";
+import { SHARE_NEXT_HEADER, SHARE_PATH_HEADER, SHARE_VIEW_HEADER } from "@/lib/share-headers";
 
 /** H11/H45: built from anonymous public reads only, so nothing private can reach a preview. */
 export interface ShareCard {
@@ -77,6 +78,17 @@ async function publicRead<T>(path: string): Promise<T | null> {
   }
 }
 
+/** The section a link opens, or the names of all of them. */
+function designSystemContent(entry: DesignSystemEntry | null, copy: Record<string, string>) {
+  const title = copy.designSystemTitle as string;
+  return entry
+    ? { headline: (entry.label && copy[entry.label]) ?? entry.name ?? entry.id, detail: title }
+    : {
+        headline: title,
+        detail: DESIGN_SYSTEM_GROUPS.map((group) => copy[group.title]).join(", "),
+      };
+}
+
 async function recordContent(
   destination: Extract<Destination, { id: number }>,
   event: PublicEvent,
@@ -118,6 +130,10 @@ export async function getShareCard(
   language: Language,
   destination: Destination,
 ): Promise<{ card: ShareCard; available: boolean }> {
+  if (destination.kind === "designSystem") {
+    const content = designSystemContent(destination.entry, COPY[language]);
+    return { card: { event: PRODUCT, ...content }, available: true };
+  }
   try {
     const event = await api.get<PublicEvent>("/api/public/event", PUBLIC_READ);
     const name = event.name?.trim() || PRODUCT;
@@ -161,7 +177,11 @@ export async function shareMetadata(destination?: Destination): Promise<Metadata
   const request = await headers();
   const target =
     destination ??
-    destinationOf(request.get(SHARE_PATH_HEADER) ?? "/", request.get(SHARE_NEXT_HEADER));
+    destinationOf(
+      request.get(SHARE_PATH_HEADER) ?? "/",
+      request.get(SHARE_NEXT_HEADER),
+      request.get(SHARE_VIEW_HEADER),
+    );
   const language = await shareLanguage();
   const { card } = await getShareCard(language, target);
   const isEvent = target.kind === "home" || card.headline === card.event;

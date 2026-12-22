@@ -49,7 +49,6 @@ export interface NativeProject {
     mandatory: boolean;
     status?: string | null;
     position?: number | null;
-    etaMinutes?: number | null;
     assignedRoomName?: string | null;
     assignedRoomNameI18n?: I18nText | null;
   }[];

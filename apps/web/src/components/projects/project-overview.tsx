@@ -12,6 +12,7 @@ import { textForDisplay } from "@/lib/challenges";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
 import { projectAssetUrl } from "@/lib/project-assets";
+import { MyQueue } from "./my-queue";
 import { PresentationStatus } from "./presentation-status";
 import { ProjectAnswers } from "./project-answers";
 import { ProjectCarousel, projectGallery } from "./project-carousel";
@@ -96,8 +97,16 @@ export function ProjectRecord({
       aside={
         // Levels the panel with the main column: RecordLayout pulls property rows up.
         <div className="space-y-(--page-section-gap) lg:ps-6 lg:pt-1.5">
-          {status}
-          <ProjectFacts project={project} links={links} showQueue={showQueue} />
+          {showQueue && project.isMember ? (
+            <MyQueue projectId={project.id}>{status}</MyQueue>
+          ) : (
+            status
+          )}
+          <ProjectFacts
+            project={project}
+            links={links}
+            showQueue={showQueue && !project.isMember}
+          />
           {asideExtra}
         </div>
       }
@@ -173,7 +182,6 @@ function ProjectFacts({
                   <PresentationStatus
                     status={challenge.status ?? null}
                     position={challenge.position ?? null}
-                    etaMinutes={challenge.etaMinutes ?? null}
                     assignedRoomName={challenge.assignedRoomName}
                     assignedRoomNameI18n={challenge.assignedRoomNameI18n}
                   />

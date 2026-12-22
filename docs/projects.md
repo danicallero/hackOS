@@ -325,13 +325,21 @@ what each section still needs; `DraftSubmitBar` keeps save and submit in view.
 
 Reading opens with the photos, then the answers by section: a list answer reads
 as chips and a video as its player. The side column (first on a phone) holds the
-project's state, team, challenges with their queue place, and links; an answer that
+project's state, team, challenges and links; an answer that
 is only a link appears there and not among the answers. Authored sections keep their
 configured order and descriptions; unanswered optional fields show nothing.
 
 `ProjectStatus` shows the state to the team and staff: the mascot building for a
 draft, with the required answers done, or sailing for a shipped project, with the
 date. The drawing plays once on load and for as long as a mouse stays on it.
+
+`MyQueue` (H38) shows the team its turns from `GET /api/queue/me`, live, with the same
+steps and words as the app (`@hackos/shared/queue-ladder`). The most urgent turn takes
+the place of the project's state, with a drawing per step (`queueWaiting` to `queueDone`
+in `EmptyArt`, animated like the project's own) and what to do; once the team is called, the room is the headline.
+Below it, "My queue" lists each queue with its position, estimated wait and possible
+rooms. Home lists the same waiting queues under "For you". Staff and judges read the
+queue place next to each challenge instead (`PresentationStatus`), without an estimate.
 
 Staff creation groups fields and team in two columns in an expanded side panel.
 Both creation panels have an explicit cancel action and keep closing disabled

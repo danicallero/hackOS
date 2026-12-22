@@ -48,6 +48,7 @@ import { toast } from "@/lib/toast";
 import { DeleteProjectAction } from "./delete-project-action";
 import { GithubActivity } from "./github-activity";
 import { GithubLink } from "./github-link";
+import { MyQueue } from "./my-queue";
 import { ProjectChallenges } from "./project-challenges";
 import { ProjectRecord, ProjectRecordHeader } from "./project-overview";
 import { ProjectStatus } from "./project-status";
@@ -420,7 +421,13 @@ export function ProjectEditor({
         <PageLayout>
           {header}
           <FormColumns
-            aside={statusPanel}
+            aside={
+              project.isMember ? (
+                <MyQueue projectId={project.id}>{statusPanel}</MyQueue>
+              ) : (
+                statusPanel
+              )
+            }
             index={[
               ...groups.flatMap(({ anchor, title, fields }) =>
                 title

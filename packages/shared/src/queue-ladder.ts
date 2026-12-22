@@ -1,6 +1,4 @@
-import type { LocalizedRoom } from "@hackos/shared/localized-text";
-
-import type { MessageKey } from "@/lib/i18n";
+import type { LocalizedRoom } from "./localized-text.js";
 
 /** GET /api/queue/me (H38): one row per project and queue, only the fields the screen reads. */
 export interface QueueRoom extends LocalizedRoom {
@@ -92,11 +90,34 @@ export const QUEUE_CARD_STEPS: readonly QueueStep[] = ["enterNow", "goToDoor", "
 /** The team has to move now: only these breathe. */
 export const URGENT_STEPS: readonly QueueStep[] = ["goToDoor", "enterNow"];
 
-export const QUEUE_STEP_NAME: Record<QueueStep, MessageKey> = {
+/** Keys of common.json. */
+export const QUEUE_STEP_NAME = {
   waiting: "queueStepNameWaiting",
   getReady: "queueStepNameGetReady",
   goToDoor: "queueStepNameGoToDoor",
   enterNow: "queueStepNameEnterNow",
   presenting: "queueStepNamePresenting",
   done: "queueStepNameDone",
-};
+} as const satisfies Record<QueueStep, string>;
+
+/** Past this the estimate is not worth its precision: "~+3 h". */
+export const MAX_ETA_MINUTES = 180;
+
+/** The one wait-time format of every queue surface: ~10 min, ~1 h 20 min, ~+3 h. */
+export function formatEtaMinutes(
+  minutes: number | null,
+  t: (
+    key: "queueAnyMoment" | "queueEtaMinutes" | "queueEtaHours" | "queueEtaHoursMinutes",
+    vars?: Record<string, string>,
+  ) => string,
+) {
+  if (minutes == null) return null;
+  if (minutes <= 0) return t("queueAnyMoment");
+  if (minutes < 60) return t("queueEtaMinutes", { minutes: String(minutes) });
+  if (minutes > MAX_ETA_MINUTES) return t("queueEtaHours", { hours: "+3" });
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  return remainder
+    ? t("queueEtaHoursMinutes", { hours: String(hours), minutes: String(remainder) })
+    : t("queueEtaHours", { hours: String(hours) });
+}

@@ -124,6 +124,29 @@ afterEach(() => {
 });
 
 describe("Home (H12, H15, H20, H38, H47)", () => {
+  it("lists the queues the team waits in, not the call that already leads the page (H38)", async () => {
+    const entry = (entryId: number, status: string, position: number | null) => ({
+      entryId,
+      repoId: 3,
+      repoName: "SafeWalk",
+      challengeTitle: `Reto ${entryId}`,
+      status,
+      position,
+      etaMinutes: position && position * 10,
+      room: null,
+      rooms: [{ id: 1, name: "Aula 1", location: null }],
+    });
+    mocks.live["my-queue"] = {
+      data: [entry(1, "waiting", 4), entry(2, "called", null), entry(3, "completed", null)],
+    };
+    await render();
+    expect(container.textContent).toContain("4 queuePositionLabel");
+    expect(container.textContent).toContain("queueEtaLine(queueEtaMinutes(40))");
+    expect(container.textContent).toContain("queuePresentInOne(Aula 1)");
+    expect(container.textContent).not.toMatch(/Reto [23]/);
+    expect(links().map(([, href]) => href)).toEqual(["/my-project/3"]);
+  });
+
   it("shows only the event information when nothing is pending", async () => {
     await render();
     expect(container.textContent).toBe("event information");
