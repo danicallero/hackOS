@@ -223,6 +223,7 @@ async function readSlots(reads: (holderId: number | null) => boolean) {
       startsAt: item.startsAt,
       endsAt: item.endsAt,
       location: item.location,
+      locationI18n: item.locationI18n,
       claimedBy:
         row.claimed_enterprise_id === null
           ? null
@@ -252,7 +253,7 @@ async function readSlots(reads: (holderId: number | null) => boolean) {
 async function readReferences() {
   // A company must never read a draft or audience-restricted entry.
   const { rows: referenceRows } = await pool.query(
-    `SELECT id, title, description, location, type, starts_at, ends_at, primary_language, title_i18n, description_i18n
+    `SELECT id, title, description, location, location_i18n, type, starts_at, ends_at, primary_language, title_i18n, description_i18n
        FROM schedule
       WHERE sponsor_reference AND event_key = current_edition()
         AND visibility = 'shown'
@@ -266,6 +267,7 @@ async function readReferences() {
     description: (row.description as string | null) ?? null,
     type: (row.type as string | null) ?? null,
     location: (row.location as string | null) ?? null,
+    locationI18n: row.location_i18n ?? null,
     startsAt: (row.starts_at as Date).toISOString(),
     endsAt: (row.ends_at as Date).toISOString(),
     primaryLanguage: row.primary_language,

@@ -112,7 +112,7 @@ const saved = { id: 42, title: "Opening" } as unknown as AdminScheduleItem;
 const baseForm = {
   title: "Opening",
   description: null,
-  location: null,
+  locationI18n: { en: "", es: "", gl: "" },
   type: "talk",
   requiresScan: false,
   startsAt: "2026-08-29T20:00:00.000Z",

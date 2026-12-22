@@ -8,6 +8,7 @@ reviewed and kept up to date.
 - [Rules](#rules)
 - [Where it appears](#where-it-appears)
 - [API](#api)
+- [Places](#places)
 - [Adding a multilingual text](#adding-a-multilingual-text)
 - [Translation memory](#translation-memory)
 - [Markdown](#markdown)
@@ -79,6 +80,26 @@ approving a title approves its message too.
 
 `/api/announcements/translate` and `/api/schedule/translate` remain for released
 app versions and use the same engine.
+
+## Places
+
+Activity locations (H48) and judging room names and locations (H29) are written
+per language in `schedule.location_i18n`, `rooms.name_i18n` and
+`rooms.location_i18n`. The event venue is one text.
+
+- The plain column stays as the text for blank languages and for released app
+  versions. It mirrors the first written language in the order English, Spanish,
+  Galician. Null translations mean one text for every language.
+- Writes take either the translations (`locationI18n`, `nameI18n`) or the plain
+  text. A new plain text drops the translations, because an old one would send
+  people to the wrong place. The inline location cell of the schedule table works
+  this way.
+- Clients resolve with `resolveLocation`, `resolveRoom` or `resolveScheduleText`
+  (`@hackos/shared/localized-text`). Notifications, reminders and Live Activities
+  are resolved on the server.
+- An activity's location is reviewed with its title. A room appears on the
+  Translations page once it has translations: a plain one, such as "2.4", has
+  nothing to translate.
 
 ## Adding a multilingual text
 

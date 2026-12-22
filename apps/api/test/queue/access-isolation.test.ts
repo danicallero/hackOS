@@ -361,7 +361,7 @@ describe("queue contextual isolation", () => {
       challengeId: fixtureChallengeId,
       repoId: fixtureRepoId,
       roomId: fixtureRoomId,
-      roomName: "Synthetic room",
+      room: { name: "Synthetic room" },
     });
     expect(await broadcastCount(SSE_TOPICS.QUEUE)).toBe(queueBeforeFixture);
     expect(await broadcastCount(SSE_TOPICS.QUEUE_FIXTURE)).toBe(fixtureQueueBefore + 2);
@@ -409,7 +409,7 @@ describe("queue contextual isolation", () => {
       challengeId: fixtureChallengeId,
       repoId: fixtureRepoId,
       roomId: fixtureRoomId,
-      roomName: "Synthetic room",
+      room: { name: "Synthetic room" },
     });
     expect(await broadcastCount(`${SSE_TOPICS.USER_PREFIX}${fixtureMember}`)).toBe(
       fixtureUserAfterCalled,

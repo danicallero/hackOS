@@ -2,7 +2,7 @@
 
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
-import { resolveScheduleText } from "@hackos/shared/localized-text";
+import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
 import { CalendarDotsIcon } from "@phosphor-icons/react/dist/csr/CalendarDots";
 import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
@@ -201,7 +201,8 @@ export function SponsorTalkPanel({
                     </SelectLabel>
                     {dayHours.map((hour) => (
                       <SelectItem key={hour.id} value={String(hour.id)}>
-                        {hourRange(hour, language)}, {hour.location ?? t("sponsorRoomPending")}
+                        {hourRange(hour, language)},{" "}
+                        {resolveLocation(hour, language) ?? t("sponsorRoomPending")}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -212,7 +213,7 @@ export function SponsorTalkPanel({
           {slot && (
             <Row icon={MapPinIcon}>
               <span className="min-w-0 text-sm wrap-anywhere">
-                {slot.location ?? t("sponsorRoomPending")}
+                {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
               </span>
             </Row>
           )}

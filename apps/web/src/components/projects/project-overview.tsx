@@ -146,6 +146,7 @@ function ProjectProperties({ project, showQueue }: { project: NativeProject; sho
                     position={challenge.position ?? null}
                     etaMinutes={challenge.etaMinutes ?? null}
                     assignedRoomName={challenge.assignedRoomName}
+                    assignedRoomNameI18n={challenge.assignedRoomNameI18n}
                   />
                 )}
               </li>

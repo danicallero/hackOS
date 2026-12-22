@@ -27,6 +27,7 @@ import { intoleranceTexts } from "../logistics/intolerances.js";
 import { scheduleTexts } from "../logistics/schedule.js";
 import { announcementTexts } from "../notifications/announcements-service.js";
 import { projectFormTexts } from "../projects/native.js";
+import { roomTexts } from "../queue/room-texts.js";
 import { rsvpTexts } from "../rsvps/settings.js";
 import { sponsorPageTexts } from "../sponsor-access/pages.js";
 import { enterpriseTexts, sponsorFaqTexts } from "../sponsors/service.js";
@@ -36,6 +37,7 @@ import { analyzeTexts, rememberPairs } from "../translations/memory.js";
 const SOURCES: readonly LocalizedContentSource[] = [
   announcementTexts,
   scheduleTexts,
+  roomTexts,
   rsvpTexts,
   challengeTexts,
   enterpriseTexts,

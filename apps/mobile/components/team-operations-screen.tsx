@@ -1,4 +1,10 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import {
+  type LocalizedRoom,
+  resolveMirroredText,
+  resolveRoom,
+} from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -73,7 +79,7 @@ interface MemberCandidate {
 }
 
 interface RoomView {
-  room: { id: number; name: string; location: string | null };
+  room: LocalizedRoom & { id: number };
   challenge: { id: number; title: string; enterprise_name: string } | null;
   active: TeamEntry | null;
   called: TeamEntry[];
@@ -91,7 +97,8 @@ interface RepoChallenge {
   queue_group_id: number | null;
   room_id: number | null;
   room_name: string | null;
-  judging_rooms: Array<{ id: number; name: string }>;
+  room_name_i18n?: I18nText | null;
+  judging_rooms: Array<LocalizedRoom & { id: number }>;
 }
 
 interface HistoryRow {
@@ -141,6 +148,7 @@ function shareQueueInfo(challenges: RepoChallenge[]): RepoChallenge[] {
       call_count: lead.call_count,
       room_id: lead.room_id,
       room_name: lead.room_name,
+      room_name_i18n: lead.room_name_i18n,
     };
   });
 }
@@ -519,6 +527,7 @@ export function TeamOperationsScreen() {
       </View>
     );
   }
+  const place = resolveRoom(room, language);
 
   const members = entry.repo_members ?? [];
   const links = [
@@ -559,12 +568,12 @@ export function TeamOperationsScreen() {
               <Text
                 style={{ ...type.body, color: colors.onSuccessSurface, flex: 1, fontWeight: "700" }}
               >
-                {t("teamDetailAtDoor", { room: room.name })}
+                {t("teamDetailAtDoor", { room: place.name })}
               </Text>
             </View>
-            {room.location ? (
+            {place.location ? (
               <Text style={{ ...type.compact, color: colors.onSuccessSurface, paddingLeft: 30 }}>
-                {room.location}
+                {place.location}
               </Text>
             ) : null}
           </View>
@@ -1096,6 +1105,7 @@ function QueueTabBar({
   t: ReturnType<typeof useLocale>["t"];
   scrollRef: React.RefObject<ScrollView | null>;
 }) {
+  const { language } = useLocale();
   const accessibilityText = isAccessibilityTextSize(useWindowDimensions().fontScale);
   return (
     <View style={{ borderBottomWidth: 0.5, borderBottomColor: colors.separator }}>
@@ -1137,7 +1147,7 @@ function QueueTabBar({
               </Text>
               {qc.room_name ? (
                 <Text numberOfLines={1} style={{ ...type.caption, color: colors.secondaryLabel }}>
-                  {qc.room_name}
+                  {resolveMirroredText(qc.room_name, qc.room_name_i18n, language)}
                 </Text>
               ) : null}
             </PressableFeedback>
@@ -1199,6 +1209,7 @@ function QueueDetailView({
   removing: number | null;
   t: ReturnType<typeof useLocale>["t"];
 }) {
+  const { language } = useLocale();
   return (
     <>
       <Section>
@@ -1243,7 +1254,7 @@ function QueueDetailView({
                 accessible={false}
               />
               <Text style={{ ...type.subhead, color: colors.secondaryLabel }}>
-                {queue.room_name}
+                {resolveMirroredText(queue.room_name, queue.room_name_i18n, language)}
               </Text>
             </View>
           </>

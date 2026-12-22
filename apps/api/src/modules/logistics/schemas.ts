@@ -1,7 +1,9 @@
 import { ACTIVITY_KINDS } from "@hackos/shared/activity-kinds";
 import { ATTENDANCE_KINDS } from "@hackos/shared/onboarding";
+import { i18nTextSchema } from "@hackos/shared/questions";
 import { LEGACY_SCHEDULE_AUDIENCES } from "@hackos/shared/schedule-form";
 import { z } from "zod";
+import { placeSchema } from "../../lib/i18n-text.js";
 import { languageSchema } from "../../lib/language-schema.js";
 import { optionalPageQuery } from "../../lib/pagination.js";
 import { PERSON_FIELDS } from "./people.js";
@@ -356,6 +358,7 @@ export const publicActivitySchema = z.object({
   title: z.string(),
   description: z.string().nullable(),
   location: z.string().nullable(),
+  locationI18n: i18nTextSchema.nullable(),
   type: z.string().nullable(),
   startsAt: z.string(),
   endsAt: z.string(),
@@ -395,7 +398,16 @@ export const publicActivitySchema = z.object({
 export const scheduleBody = z.object({
   title: z.string().min(1).max(300),
   description: z.string().max(4000).nullable().optional(),
-  location: z.string().max(300).nullable().optional(),
+  location: z
+    .string()
+    .max(300)
+    .nullable()
+    .optional()
+    .describe("One text for every language. Changing it drops the translations of the old place."),
+  locationI18n: placeSchema(300)
+    .nullable()
+    .optional()
+    .describe("Location per language, with precedence over `location` (H48, H50)."),
   // H26, H48, H51: declare new categories only in the shared registry.
   type: z
     .enum(ACTIVITY_KINDS)

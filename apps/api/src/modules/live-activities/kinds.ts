@@ -10,6 +10,8 @@ import {
   LIVE_ACTIVITY_PROPS_VERSION,
 } from "@hackos/shared/live-activities";
 import type { Language } from "@hackos/shared/locale";
+import { resolveLocation } from "@hackos/shared/localized-text";
+import type { I18nText } from "@hackos/shared/questions";
 import { config } from "../../config.js";
 import { pool, type Queryable } from "../../db/pool.js";
 import { scannerSubjectScope } from "../../lib/fixture-subject-scope.js";
@@ -27,6 +29,7 @@ export interface LiveAttendeeItem {
   titleI18n: Record<string, string>;
   category: string;
   location: string | null;
+  locationI18n: I18nText | null;
   audiences: string[];
   startsAt: Date;
   endsAt: Date;
@@ -44,11 +47,12 @@ export async function loadLiveAttendeeItems(
     title_i18n: Record<string, string> | null;
     type: string | null;
     location: string | null;
+    location_i18n: I18nText | null;
     audiences: string[];
     starts_at: Date;
     ends_at: Date;
   }>(
-    `SELECT id, title, title_i18n, type, location, audiences, starts_at, ends_at
+    `SELECT id, title, title_i18n, type, location, location_i18n, audiences, starts_at, ends_at
        FROM schedule
       WHERE live_activity_audience
         AND event_key = current_edition()
@@ -65,6 +69,7 @@ export async function loadLiveAttendeeItems(
     titleI18n: r.title_i18n ?? {},
     category: r.type ?? "general",
     location: r.location,
+    locationI18n: r.location_i18n,
     audiences: r.audiences,
     startsAt: r.starts_at,
     endsAt: r.ends_at,
@@ -87,7 +92,7 @@ export function buildAttendeeActivityLiveProps(
     scheduleId: item.id,
     name: item.titleI18n[language] || item.titleI18n.en || item.title,
     category: item.category,
-    location: item.location,
+    location: resolveLocation(item, language),
     startsAt: item.startsAt.toISOString(),
     endsAt: item.endsAt.toISOString(),
     url: scheduleDeepLink(item.id),

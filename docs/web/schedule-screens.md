@@ -40,7 +40,8 @@ Today and the Day/Week view selector without repeating that date.
 ## Creating items and audience
 
 An item's audience is a set of publicly visible roles; empty means everyone. The Manage
-Schedule creator (side panel) leads with title, dates, type, location and description, then
+Schedule creator (side panel) leads with title, dates, type, location and description (the
+language menu switches title, location and description together), then
 audience (role picker), publication, scanner and Live Activity switches; speakers, RSVP,
 translations and staff notes sit under More options.
 

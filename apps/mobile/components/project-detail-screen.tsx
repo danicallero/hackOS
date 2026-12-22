@@ -1,4 +1,5 @@
 import { fieldUploadMaxMb, MAX_IMAGES_PER_FIELD, type TemplateField } from "@hackos/shared/forms";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import * as DocumentPicker from "expo-document-picker";
 import { File } from "expo-file-system";
 import { ImageManipulator } from "expo-image-manipulator";
@@ -428,7 +429,7 @@ function ChallengeStates({
   chosen: NativeProject["challenges"];
   draftState?: boolean;
 }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const router = useRouter();
   // The same endpoint My queue reads: it knows the room a presentation was called to.
   const [entries, setEntries] = useState<ProjectQueueEntry[]>([]);
@@ -454,7 +455,7 @@ function ChallengeStates({
                 status,
                 position: entry ? entry.position : presentation?.position,
                 etaMinutes: entry?.etaMinutes,
-                room: entry?.room,
+                room: entry?.room && resolveRoom(entry.room, language),
               },
               t,
             )

@@ -5,6 +5,7 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { ACTIVITY_KINDS, isMealActivityKind } from "@hackos/shared/activity-kinds";
 import { scheduleTypeLabel } from "@hackos/shared/display-labels";
+import { resolveLocation } from "@hackos/shared/localized-text";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
@@ -80,6 +81,7 @@ export function ActivityRow({
 }) {
   const { t, language } = useLocale();
   const audienceRoles = useAudienceRoles();
+  const location = resolveLocation(item, language);
 
   async function saveTime(field: "startsAt" | "endsAt", hhmm: string): Promise<boolean> {
     // H59: both ends go up together because the edit may roll the other one a day.
@@ -110,7 +112,7 @@ export function ActivityRow({
 
   async function saveLocation(next: string): Promise<boolean> {
     const trimmed = next.trim();
-    if (trimmed === (item.location ?? "")) return true;
+    if (trimmed === (location ?? "")) return true;
     try {
       const updated = await logisticsApi.updateSchedule(item.id, { location: trimmed || null });
       onUpdate(updated);
@@ -349,13 +351,13 @@ export function ActivityRow({
         return canEdit ? (
           <EditableTextCell
             fieldLabel={t("locationLabel")}
-            value={item.location ?? ""}
+            value={location ?? ""}
             placeholder={t("locationLabel")}
             onSave={saveLocation}
           />
-        ) : item.location ? (
-          <span className="block truncate" title={item.location}>
-            {item.location}
+        ) : location ? (
+          <span className="block truncate" title={location}>
+            {location}
           </span>
         ) : null;
       case "item":

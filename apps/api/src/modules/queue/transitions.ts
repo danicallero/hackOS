@@ -1,4 +1,5 @@
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { PoolClient } from "pg";
 
 import { pool, withTransaction } from "../../db/pool.js";
@@ -33,7 +34,7 @@ import {
   signalChallengeQueueChanged,
   transitionEntry,
 } from "./internal.js";
-import { prepareTeamCalled, repoMemberIds } from "./notify.js";
+import { type NotifiedPerson, prepareTeamCalled, repoMemberIds, roomFor } from "./notify.js";
 import { placeEntry, placeEntryAtWaitingRank, type RequeuePosition } from "./ordering.js";
 import { CLOSE_PRESENTATION_PAUSE_SQL } from "./presentation-clock.js";
 import { roomPace } from "./reads.js";
@@ -244,8 +245,7 @@ export async function callNextForRoom(
         challengeId: called.challenge_id,
         repoId: called.repo_id,
         roomId,
-        roomName: room.name,
-        roomLocation: room.location,
+        room,
         fixtureMarker,
       });
       return called;
@@ -279,47 +279,55 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
 
       const memberIds = await repoMemberIds(client, entry.repo_id, fixtureMarker);
       const { rows: ctxRows } = await client.query(
-        `SELECT c.title AS challenge_name, r.name AS room_name, r.location AS room_location,
+        `SELECT c.title AS challenge_name, r.name, r.name_i18n, r.location, r.location_i18n,
               (SELECT name FROM repos WHERE id = $3) AS team_name
          FROM challenges c, rooms r
         WHERE c.id = $1 AND r.id = $2`,
         [entry.challenge_id, entry.assigned_room_id, entry.repo_id],
       );
       const challengeName: string = ctxRows[0]?.challenge_name ?? "";
-      const roomName: string = ctxRows[0]?.room_name ?? "";
-      const roomLocation: string | null = ctxRows[0]?.room_location ?? null;
+      const room: LocalizedRoom = {
+        name: ctxRows[0]?.name ?? "",
+        name_i18n: ctxRows[0]?.name_i18n ?? null,
+        location: ctxRows[0]?.location ?? null,
+        location_i18n: ctxRows[0]?.location_i18n ?? null,
+      };
       const teamName: string = ctxRows[0]?.team_name ?? `#${entry.repo_id}`;
 
       const { rows: userRows } = await client.query(
-        `SELECT id, name FROM users
+        `SELECT id, name, language FROM users
         WHERE id = ANY($1)
           AND account_state = 'active' AND anonymized_at IS NULL`,
         [memberIds],
       );
-      const nameById = new Map<number, string | null>(
-        userRows.map((u: { id: number; name: string | null }) => [u.id, u.name]),
+      const people = new Map<number, NotifiedPerson>(
+        userRows.map((u: NotifiedPerson & { id: number }) => [u.id, u]),
       );
 
       // H31
       await notifyMany(
         client,
-        memberIds.map((userId) => ({
-          userId,
-          category: "queue",
-          payload: {
-            entryId,
-            type: "notify_enter",
-            roomId: entry.assigned_room_id,
-            roomName,
-            roomLocation,
-            template: "queue.enter",
-            vars: { name: nameById.get(userId) ?? "", challengeName, roomName },
-          },
-          fixtureMarker,
-        })),
+        memberIds.map((userId) => {
+          const person = people.get(userId);
+          const local = roomFor(room, person);
+          return {
+            userId,
+            category: "queue",
+            payload: {
+              entryId,
+              type: "notify_enter",
+              roomId: entry.assigned_room_id,
+              roomName: local.name,
+              roomLocation: local.location,
+              template: "queue.enter",
+              vars: { name: person?.name ?? "", challengeName, roomName: local.name },
+            },
+            fixtureMarker,
+          };
+        }),
       );
       const { rows: staffRows } = await client.query(
-        `SELECT DISTINCT np.user_id
+        `SELECT DISTINCT np.user_id, u.language
          FROM notification_preferences np
          JOIN users u ON u.id = np.user_id
         WHERE np.category = $1 AND np.channel = 'push' AND np.enabled = true
@@ -329,7 +337,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
       );
       await notifyMany(
         client,
-        (staffRows as { user_id: number }[]).map((row) => ({
+        (staffRows as { user_id: number; language: string | null }[]).map((row) => ({
           userId: row.user_id,
           category: QUEUE_STAFF_CATEGORY,
           channels: ["push" as const],
@@ -337,7 +345,7 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
             entryId,
             roomId: entry.assigned_room_id,
             template: "queue.staff.enter",
-            vars: { teamName, challengeName, roomName },
+            vars: { teamName, challengeName, roomName: roomFor(room, row).name },
           },
           fixtureMarker,
         })),
@@ -350,8 +358,9 @@ export async function notifyEnter(entryId: number, actorId: number): Promise<Que
           ...entry,
           team_name: teamName,
           challenge_name: challengeName,
-          room_name: roomName,
-          room_location: roomLocation,
+          room_name: room.name,
+          room_name_i18n: room.name_i18n,
+          room_location: room.location,
         },
       };
     },
@@ -383,10 +392,10 @@ export async function remindWaitingRoom(entryId: number, actorId: number): Promi
     }
 
     const { rows: roomRows } = await client.query(
-      `SELECT name, location FROM rooms WHERE id = $1`,
+      `SELECT name, name_i18n, location, location_i18n FROM rooms WHERE id = $1`,
       [entry.assigned_room_id],
     );
-    const room = roomRows[0] as { name: string; location: string | null } | undefined;
+    const room = roomRows[0] as LocalizedRoom | undefined;
     if (!room)
       throw new NotFoundError("Waiting room not found", { roomId: entry.assigned_room_id });
 
@@ -402,8 +411,7 @@ export async function remindWaitingRoom(entryId: number, actorId: number): Promi
       challengeId: entry.challenge_id,
       repoId: entry.repo_id,
       roomId: entry.assigned_room_id,
-      roomName: room.name,
-      roomLocation: room.location,
+      room,
       fixtureMarker,
     });
     return entry;

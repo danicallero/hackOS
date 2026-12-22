@@ -1,4 +1,5 @@
 import type { FormSection, TemplateField } from "@hackos/shared/forms";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import { apiFetch } from "./api";
 import type { Lang, MessageKey } from "./i18n";
 
@@ -93,7 +94,7 @@ export interface ProjectQueueEntry {
   status: string;
   position: number | null;
   etaMinutes: number | null;
-  room?: { name: string; location: string | null } | null;
+  room?: LocalizedRoom | null;
 }
 
 /** The queue lines shown under one project row; waiting entries first, by position. */

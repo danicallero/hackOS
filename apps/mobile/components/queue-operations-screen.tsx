@@ -1,4 +1,5 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { useFocusEffect, useNavigation, usePathname, useRouter } from "expo-router";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { FlatList, Text, useColorScheme, useWindowDimensions, View } from "react-native";
@@ -49,7 +50,7 @@ function actionErrorMessage(cause: unknown, t: ReturnType<typeof useLocale>["t"]
 /** H29-H35 */
 export function QueueOperationsScreen() {
   useColorScheme();
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { me } = useMeContext();
   const router = useRouter();
   const pathname = usePathname();
@@ -75,7 +76,10 @@ export function QueueOperationsScreen() {
     fetchRooms,
     { enabled: me !== null },
   );
-  const rooms = data ?? [];
+  const rooms = useMemo(
+    () => (data ?? []).map((view) => ({ ...view, room: resolveRoom(view.room, language) })),
+    [data, language],
+  );
 
   const selectRoomFilter = useCallback((id: string) => {
     setRoomFilters((current) =>

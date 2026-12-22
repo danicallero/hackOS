@@ -1,4 +1,5 @@
 import type { Language } from "@hackos/shared/locale";
+import type { I18nText } from "@hackos/shared/questions";
 import { activityKindSymbol } from "@/lib/activity-kind-symbol";
 import { apiFetch } from "./api";
 import type { useLocale } from "./i18n";
@@ -23,6 +24,8 @@ export interface ScheduleItem {
   title: string;
   description: string | null;
   location: string | null;
+  /** Absent from a cached payload or an older server. */
+  locationI18n?: I18nText | null;
   type: string | null;
   startsAt: string;
   endsAt: string;

@@ -402,6 +402,7 @@ export async function searchChallengeQueue(challengeId: number, q: string, fixtu
             (ar.attempt_id IS NOT NULL) AS has_review, ar.status AS review_status,
             busy.room_id AS blocked_by_room_id,
             busy.room_name AS blocked_by_room_name,
+            busy.room_name_i18n AS blocked_by_room_name_i18n,
             busy.team_name AS blocked_by_team_name,
             busy.status AS blocked_by_status
        FROM queue_entries qe
@@ -409,7 +410,7 @@ export async function searchChallengeQueue(challengeId: number, q: string, fixtu
        JOIN challenges c ON c.id = qe.challenge_id AND c.is_test_account = $4
        LEFT JOIN attempt_review ar ON ar.attempt_id = qe.id
        LEFT JOIN LATERAL (
-         SELECT br.id AS room_id, br.name AS room_name, brepo.name AS team_name, bqe.status
+         SELECT br.id AS room_id, br.name AS room_name, br.name_i18n AS room_name_i18n, brepo.name AS team_name, bqe.status
            FROM (${REPO_MEMBER_RELATION_SQL}) s1
            JOIN (${REPO_MEMBER_RELATION_SQL}) s2 ON s2.user_id = s1.user_id
            JOIN users scoped_member

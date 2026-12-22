@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PublicAnnouncement, PublicEvent } from "@/components/public/public-types";
 import { useNow } from "@/hooks/use-now";
@@ -169,6 +170,7 @@ function doorNamesOn(page: RoomGroup[]): number {
  * stays a detail next to the room name.
  */
 function RoomCell({ room, names, t }: { room: RoomView; names: number; t: Translate }) {
+  const { language } = useLocale();
   const paused = Boolean(room.state?.is_paused);
   const inside = room.active;
   const door = room.called;
@@ -180,7 +182,9 @@ function RoomCell({ room, names, t }: { room: RoomView; names: number; t: Transl
         changeKey={`${paused}-${inside?.id ?? ""}`}
         className="flex h-[3em] shrink-0 items-center justify-between gap-[1em] px-[1.1em]"
       >
-        <h3 className="font-display shrink-0 text-[1.8em] font-bold">{room.room.name}</h3>
+        <h3 className="font-display shrink-0 text-[1.8em] font-bold">
+          {resolveRoom(room.room, language).name}
+        </h3>
         {paused ? (
           <p className="text-[1.1em] font-bold tracking-[0.12em] uppercase">{t("paused")}</p>
         ) : (

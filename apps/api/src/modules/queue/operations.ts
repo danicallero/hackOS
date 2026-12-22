@@ -1,4 +1,5 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
 import type { PoolClient } from "pg";
 
 import { withTransaction } from "../../db/pool.js";
@@ -295,7 +296,7 @@ async function lockTargetRoom(
   client: PoolClient,
   entry: QueueEntryRow,
   roomId: number,
-): Promise<{ name: string; location: string | null }> {
+): Promise<LocalizedRoom> {
   const entryGroup = await client.query<{ queue_group_id: number }>(
     `SELECT queue_group_id
        FROM queue_group_challenges
@@ -303,8 +304,8 @@ async function lockTargetRoom(
       FOR SHARE`,
     [entry.challenge_id],
   );
-  const targetRoom = await client.query<{ name: string; location: string | null }>(
-    `SELECT name, location FROM rooms WHERE id = $1 FOR UPDATE`,
+  const targetRoom = await client.query<LocalizedRoom>(
+    `SELECT name, name_i18n, location, location_i18n FROM rooms WHERE id = $1 FOR UPDATE`,
     [roomId],
   );
   const room = targetRoom.rows[0];
@@ -459,8 +460,7 @@ export async function manualCall(
         challengeId: updated.challenge_id,
         repoId: updated.repo_id,
         roomId,
-        roomName: room.name,
-        roomLocation: room.location,
+        room,
         fixtureMarker,
       });
     }

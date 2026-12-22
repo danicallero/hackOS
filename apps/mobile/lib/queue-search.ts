@@ -1,3 +1,5 @@
+import type { LocalizedRoom } from "@hackos/shared/localized-text";
+
 /**
  * H29-H31 queue operations search: one result per queue entry, not per room.
  *
@@ -21,10 +23,8 @@ export interface QueueEntry {
   status: string;
 }
 
-export interface QueueRoom {
+export interface QueueRoom extends LocalizedRoom {
   id: number;
-  name: string;
-  location: string | null;
 }
 
 export interface RoomView {

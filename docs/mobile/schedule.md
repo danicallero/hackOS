@@ -161,7 +161,7 @@ the tapped row spins while its change applies, and a search groups everything ch
 other matches (closest names first) and Add, in the same list and a pull away when space is short; Android keeps a modal with an inset field. Where the
 list allows it (coordinators), a typed name that has no account is added from the same sheet.
 
-Title and description are required in
+The language menu switches title, location and description together. Title and description are required in
 only one language: when the editor's own language is blank,
 `prepareScheduleSubmission`
 (`lib/schedule-save.ts`) promotes the first filled translation and sends its

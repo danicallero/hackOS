@@ -512,6 +512,7 @@ export function CompanyProfileScreen() {
                         startsAt: item.startsAt,
                         endsAt: item.endsAt,
                         location: item.location,
+                        locationI18n: item.locationI18n,
                       }))}
                     />
 

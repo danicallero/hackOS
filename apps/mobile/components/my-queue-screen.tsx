@@ -1,4 +1,5 @@
 import { EVENTS, type SseEnvelope } from "@hackos/shared/events";
+import { resolveRoom } from "@hackos/shared/localized-text";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -62,7 +63,7 @@ export default function QueueScreen({
   onAtTop?: (atTop: boolean) => void;
 }) {
   const readable = useParticipantLayout("detail");
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const { me } = useMeContext();
   const insets = useSafeAreaInsets();
   const [precalled, setPrecalled] = useState<Set<number>>(new Set());
@@ -133,14 +134,18 @@ export default function QueueScreen({
     () =>
       (data ?? [])
         .map((entry) => ({
-          entry,
+          entry: {
+            ...entry,
+            room: entry.room && resolveRoom(entry.room, language),
+            rooms: entry.rooms.map((room) => resolveRoom(room, language)),
+          },
           step: queueStepOf(entry.status, {
             precalled: precalled.has(entry.entryId),
             enterNotified: enterNotified.has(entry.entryId),
           }),
         }))
         .sort(compareQueueEntries),
-    [data, precalled, enterNotified],
+    [data, precalled, enterNotified, language],
   );
   const cards = items.filter(({ step }) => QUEUE_CARD_STEPS.includes(step));
   const rows = items.filter(({ step }) => !QUEUE_CARD_STEPS.includes(step));

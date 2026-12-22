@@ -1,3 +1,4 @@
+import type { I18nText } from "@hackos/shared/questions";
 import { API_URL } from "./env";
 import type { MessageKey } from "./i18n";
 
@@ -39,6 +40,7 @@ export interface DirectoryEntry {
     startsAt: string;
     endsAt: string;
     location: string | null;
+    locationI18n?: I18nText | null;
   }[];
   enterprises?: {
     id: number;

@@ -80,6 +80,14 @@ type OptionSheetKind = "audience" | "publishing" | "attendance" | "people" | "st
 const firstAndMore = (names: string[]) =>
   names.length > 1 ? `${names[0]} +${names.length - 1}` : names[0];
 
+const CONTENT_FIELD_LABELS = {
+  title: "scheduleTitleLabel",
+  description: "scheduleDescriptionLabel",
+  location: "scheduleLocationLabel",
+} as const;
+type ContentField = keyof typeof CONTENT_FIELD_LABELS;
+const CONTENT_FIELDS = Object.keys(CONTENT_FIELD_LABELS) as ContentField[];
+
 const ICON_COLUMN = 20;
 const TIMELINE_RAIL = ICON_COLUMN + space.md;
 
@@ -273,7 +281,7 @@ function emptyForm(): ScheduleInput {
   return {
     title: "",
     description: null,
-    location: null,
+    locationI18n: { en: "", es: "", gl: "" },
     type: "activity",
     requiresScan: false,
     startsAt: startsAt.toISOString(),
@@ -407,10 +415,19 @@ export function ScheduleFormModal({
   );
   const failedRead = [roleRead, rsvpRead, translateRead].find((read) => read.error);
 
-  const read = (language: Language, field: "title" | "description") =>
-    (language === accountLanguage ? values[field] : translations[language]?.[field]) ?? "";
-  function write(language: Language, field: "title" | "description", text: string) {
-    if (language === accountLanguage)
+  const read = (language: Language, field: ContentField) =>
+    (field === "location"
+      ? values.locationI18n[language]
+      : language === accountLanguage
+        ? values[field]
+        : translations[language]?.[field]) ?? "";
+  function write(language: Language, field: ContentField, text: string) {
+    if (field === "location")
+      setValues((current) => ({
+        ...current,
+        locationI18n: { ...current.locationI18n, [language]: text },
+      }));
+    else if (language === accountLanguage)
       setValues((current) => ({
         ...current,
         [field]: field === "description" ? text || null : text,
@@ -432,9 +449,14 @@ export function ScheduleFormModal({
     edits.mark("description", editLanguage, descriptionValue, description);
     write(editLanguage, "description", description);
   };
-  const reviewTexts = (["title", "description"] as const).map((field) => ({
+  const locationValue = read(editLanguage, "location");
+  const setLocation = (location: string) => {
+    edits.mark("location", editLanguage, locationValue, location);
+    write(editLanguage, "location", location);
+  };
+  const reviewTexts = CONTENT_FIELDS.map((field) => ({
     key: field,
-    label: t(field === "title" ? "scheduleTitleLabel" : "scheduleDescriptionLabel"),
+    label: t(CONTENT_FIELD_LABELS[field]),
     values: { es: read("es", field), gl: read("gl", field), en: read("en", field) },
     detectSource: true,
   }));
@@ -597,8 +619,7 @@ export function ScheduleFormModal({
           drafts={edits.drafts}
           tint={sheetTint}
           onApply={(approved) => {
-            for (const { key, target, text } of approved)
-              write(target, key as "title" | "description", text);
+            for (const { key, target, text } of approved) write(target, key as ContentField, text);
             edits.approved(approved);
           }}
           onClose={() => setReviewing(false)}
@@ -891,9 +912,8 @@ export function ScheduleFormModal({
           <FieldRow icon="location" label={t("scheduleLocationLabel")}>
             <TextInput
               accessibilityLabel={t("scheduleLocationLabel")}
-              onChangeText={(location) =>
-                setValues((current) => ({ ...current, location: location || null }))
-              }
+              maxLength={300}
+              onChangeText={setLocation}
               placeholder={t("scheduleLocationLabel")}
               placeholderTextColor={BACKDROP_INK.tertiaryLabel}
               style={{
@@ -902,7 +922,7 @@ export function ScheduleFormModal({
                 fontSize: type.body.fontSize,
                 paddingVertical: space.md,
               }}
-              value={values.location ?? ""}
+              value={locationValue}
             />
           </FieldRow>
           <Separator inset={space.lg + FIELD_ICON_SLOT} />

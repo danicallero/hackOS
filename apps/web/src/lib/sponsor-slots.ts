@@ -1,4 +1,5 @@
 import type { Language } from "@hackos/shared/locale";
+import type { I18nText } from "@hackos/shared/questions";
 import { api } from "./api";
 
 interface Speaker {
@@ -19,6 +20,7 @@ export interface SponsorSlot {
   startsAt: string;
   endsAt: string;
   location: string | null;
+  locationI18n?: I18nText | null;
   claimedBy: { id: number; name: string } | null;
   /** Null when another company holds the slot (H68). */
   content: (SlotText & { activityId: number | null; type: string | null }) | null;
@@ -30,6 +32,7 @@ export interface SponsorReference extends SlotText {
   startsAt: string;
   endsAt: string;
   location: string | null;
+  locationI18n?: I18nText | null;
   type: string | null;
 }
 

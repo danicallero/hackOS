@@ -2,10 +2,12 @@
 
 import { DEFAULT_ACTIVITY_KIND, toActivityKind } from "@hackos/shared/activity-kinds";
 import { instantToWallClock } from "@hackos/shared/event-time";
+import { resolveLocation } from "@hackos/shared/localized-text";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
 import { PlainButton } from "@/components/common/plain-button";
 import { timeBlockClass, timeBlockTitleClass } from "@/components/common/time-grid";
 import { SCHEDULE_CATEGORY_STYLES } from "@/components/public/schedule-category-styles";
+import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { SNAP_MINUTES } from "@/lib/timeline-geometry";
 import { cn } from "@/lib/utils";
@@ -38,11 +40,13 @@ export function CalendarItem({
   onEdit: () => void;
   onNudge: (mode: EditMode, minutes: number) => void;
 }) {
+  const { language } = useLocale();
   const { item } = piece;
+  const location = resolveLocation(item, language);
   const from = instantToWallClock(item.startsAt, zone).replace("T", " ");
   const to = instantToWallClock(item.endsAt, zone).replace("T", " ");
   const time = `${from.slice(11, 16)}–${to.slice(11, 16)}`;
-  const label = [item.title, `${from}–${to}`, item.location].filter(Boolean).join(", ");
+  const label = [item.title, `${from}–${to}`, location].filter(Boolean).join(", ");
   const freeSlot = item.sponsorSlot === true && !item.claimedBy;
   const height = Number(style.height);
   const className = cn(
@@ -55,10 +59,10 @@ export function CalendarItem({
     <span aria-hidden="true" className="flex w-full min-w-0 flex-col">
       <span className={timeBlockTitleClass(height)}>{item.title}</span>
       {height >= 42 && <span className="truncate text-xs tabular-nums opacity-80">{time}</span>}
-      {height >= 88 && item.location && (
+      {height >= 88 && location && (
         <span className="mt-1 flex min-w-0 items-center gap-1 text-xs opacity-80">
           <MapPinIcon aria-hidden="true" className="size-3 shrink-0" />
-          <span className="truncate">{item.location}</span>
+          <span className="truncate">{location}</span>
         </span>
       )}
     </span>
