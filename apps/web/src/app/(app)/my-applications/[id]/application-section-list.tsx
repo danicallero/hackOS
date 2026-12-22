@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { FormColumns } from "@/components/common/form-columns";
 import { PageSection } from "@/components/common/page-section";
-import { PlainButton } from "@/components/common/plain-button";
 import { groupApplicationFields } from "@/lib/application-field-groups";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
@@ -23,7 +23,7 @@ export function ApplicationSectionList({
   /** What the index says about a section. */
   progress?: (fields: TemplateField[]) => ReactNode;
 }) {
-  const { t, language } = useLocale();
+  const { language } = useLocale();
   const groups = groupApplicationFields(template, sections).map((group, index) => ({
     ...group,
     anchor: `application-section-${index}`,
@@ -32,43 +32,24 @@ export function ApplicationSectionList({
   const titled = groups.flatMap(({ title, ...group }) => (title ? [{ ...group, title }] : []));
 
   return (
-    <div className="grid min-w-0 items-start lg:grid-cols-[minmax(0,var(--page-width-form))_18rem]">
-      <div className="min-w-0 space-y-(--page-section-gap)">
-        {groups.map(({ section, fields, anchor, title }) =>
-          title ? (
-            <PageSection key={anchor} prominent title={title} anchor={anchor}>
-              {children(fields, section)}
-            </PageSection>
-          ) : (
-            <div key={anchor} className="border-t pt-2">
-              {children(fields, section)}
-            </div>
-          ),
-        )}
-      </div>
-      {titled.length > 1 && (
-        <aside className="min-w-0 max-lg:hidden lg:sticky lg:top-6 lg:ps-12">
-          <PageSection prominent title={t("sections")}>
-            <ul>
-              {titled.map(({ anchor, title, fields }) => (
-                <li key={anchor}>
-                  <PlainButton
-                    onClick={() => {
-                      const target = document.getElementById(anchor);
-                      target?.scrollIntoView({ block: "start" });
-                      target?.focus({ preventScroll: true });
-                    }}
-                    className="row-link flex min-h-control w-[calc(100%+1.25rem)] items-center gap-(--space-related) py-1.5 text-left text-sm"
-                  >
-                    <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
-                    {progress?.(fields)}
-                  </PlainButton>
-                </li>
-              ))}
-            </ul>
+    <FormColumns
+      index={titled.map(({ anchor, title, fields }) => ({
+        anchor,
+        title,
+        indicator: progress?.(fields),
+      }))}
+    >
+      {groups.map(({ section, fields, anchor, title }) =>
+        title ? (
+          <PageSection key={anchor} prominent title={title} anchor={anchor}>
+            {children(fields, section)}
           </PageSection>
-        </aside>
+        ) : (
+          <div key={anchor} className="border-t pt-2">
+            {children(fields, section)}
+          </div>
+        ),
       )}
-    </div>
+    </FormColumns>
   );
 }

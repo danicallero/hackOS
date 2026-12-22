@@ -22,11 +22,13 @@ type Challenge = NativeProject["challenges"][number] & {
 export function ProjectChallenges({
   project,
   staff,
+  anchor,
   children,
   onChange,
 }: {
   project: NativeProject;
   staff: boolean;
+  anchor?: string;
   onChange?: (challenges: NativeProject["challenges"]) => void;
   children?: React.ReactNode;
 }) {
@@ -73,7 +75,7 @@ export function ProjectChallenges({
   }
   const title = (challenge: Challenge) => textForDisplay(challenge.title, language);
   return (
-    <PageSection prominent title={t("challenges")}>
+    <PageSection prominent title={t("challenges")} anchor={anchor}>
       {Boolean(error || catalogueResource.error) && (
         <ContextualError
           message={error ?? apiErrorText(catalogueResource.error, t, t("couldNotLoadChallenge"))}
@@ -86,11 +88,12 @@ export function ProjectChallenges({
             <div className="flex items-center justify-between gap-3">
               <span className="min-w-0 flex-1 wrap-anywhere">{title(challenge)}</span>
               {challenge.mandatory && (
-                <span className="text-muted-foreground px-3 text-sm">{t("required")}</span>
+                <span className="text-sm text-muted-foreground">{t("required")}</span>
               )}
               {editable && !challenge.mandatory && (
                 <Button
                   variant="ghost"
+                  className="-me-[calc(1.25rem+1px)]"
                   disabled={busy}
                   onClick={() => void change(challenge.id, true)}
                 >
@@ -109,7 +112,7 @@ export function ProjectChallenges({
         ))}
       </ul>
       {editable && (
-        <div className="space-y-2">
+        <div className="space-y-2 pt-3">
           <Label htmlFor="project-challenge">{t("addChallenge")}</Label>
           <EntityCombobox
             id="project-challenge"

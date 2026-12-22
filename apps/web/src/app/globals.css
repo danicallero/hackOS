@@ -870,6 +870,81 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
+/* H20: the roof goes on the tower, which gives under it, and comes off again. */
+@keyframes blocks-roof {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: translate(0, -5px);
+  }
+  30% {
+    transform: translate(14px, 3px) rotate(10deg);
+  }
+  40%,
+  70% {
+    transform: translate(14px, 20px) rotate(10deg);
+  }
+  82% {
+    transform: translate(14px, 3px) rotate(10deg);
+  }
+}
+@keyframes blocks-wing {
+  0%,
+  100% {
+    transform: none;
+  }
+  10% {
+    transform: rotate(-7deg);
+  }
+  30% {
+    transform: rotate(4deg);
+  }
+  40%,
+  70% {
+    transform: rotate(24deg);
+  }
+  55% {
+    transform: rotate(14deg);
+  }
+  82% {
+    transform: rotate(4deg);
+  }
+}
+@keyframes blocks-tower {
+  0%,
+  39%,
+  54%,
+  100% {
+    transform: none;
+  }
+  43% {
+    transform: scale(1.03, 0.94);
+  }
+  48% {
+    transform: scale(0.99, 1.03);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .blocks-roof,
+  .blocks-wing,
+  .blocks-tower {
+    animation: blocks-roof 3.2s ease-in-out;
+  }
+  .blocks-roof {
+    transform-origin: 82px 31px;
+  }
+  .blocks-wing {
+    transform-origin: 46px 58px;
+    animation-name: blocks-wing;
+  }
+  .blocks-tower {
+    transform-origin: 103px 84px;
+    animation-name: blocks-tower;
+  }
+}
+
 /* H12, H20: fades in, holds and fades out by itself. FADE_OUT_AT in celebration.tsx mirrors the 89%. */
 @keyframes celebration {
   0%,

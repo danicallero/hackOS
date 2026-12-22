@@ -1,14 +1,13 @@
 "use client";
 
 import { sponsorShareKey } from "@hackos/shared/applications";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
+import { SectionProgress } from "@/components/common/form-columns";
 import { TemplateFieldControl } from "@/components/common/template-field-control";
 import type { FormSection, TemplateField } from "@/lib/applications";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { FieldValue } from "@/lib/my-applications";
+import { requiredProgress } from "@/lib/required-answers";
 import { ApplicationSectionList } from "./application-section-list";
-import { hasAnswer } from "./application-sections";
 
 interface Props {
   applicationId: number;
@@ -19,14 +18,6 @@ interface Props {
   disabled: boolean;
   onChange: (key: string, value: FieldValue) => void;
   onBlur: (field: TemplateField, value: unknown) => void;
-}
-
-export function requiredProgress(fields: TemplateField[], values: Record<string, unknown>) {
-  const required = fields.filter((field) => field.required);
-  const done = required.filter((field) =>
-    field.kind === "checkbox" ? values[field.key] === true : hasAnswer(values[field.key]),
-  ).length;
-  return { done, total: required.length };
 }
 
 /** H11, H12 */
@@ -79,41 +70,5 @@ export function ApplicationFields({
         );
       }}
     </ApplicationSectionList>
-  );
-}
-
-function SectionProgress({
-  done,
-  total,
-  invalid,
-}: {
-  done: number;
-  total: number;
-  invalid: boolean;
-}) {
-  const { t } = useLocale();
-  return (
-    <>
-      {total > 0 && (
-        <span className="sr-only">{t("requiredAnswersProgress", { done, total })}</span>
-      )}
-      {invalid ? (
-        <>
-          <span className="sr-only">{t("hasFieldErrors")}</span>
-          <WarningCircleIcon aria-hidden="true" className="size-4 shrink-0 text-destructive" />
-        </>
-      ) : total > 0 && done === total ? (
-        <CheckIcon aria-hidden="true" className="size-4 shrink-0 text-primary" weight="bold" />
-      ) : (
-        total > 0 && (
-          <span
-            aria-hidden="true"
-            className="shrink-0 text-meta text-muted-foreground tabular-nums"
-          >
-            {done}/{total}
-          </span>
-        )
-      )}
-    </>
   );
 }

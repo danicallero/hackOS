@@ -253,7 +253,7 @@ test("submitted participants are frozen until they withdraw, then edit and submi
   await expect.poll(() => responses.name).toBe("Changes after withdrawing.");
   await page.getByRole("button", { name: "Submit project", exact: true }).click();
   await expect.poll(() => submissions).toBe(2);
-  const celebration = page.getByRole("status").filter({ hasText: "Project submitted" });
+  const celebration = page.getByRole("status").filter({ hasText: "Project shipped" });
   await expect(celebration).toBeVisible();
   await expect(celebration).toHaveCSS("opacity", "1");
   await page.screenshot({
@@ -344,3 +344,34 @@ test("a review reader chooses the challenge from the project record", async ({ p
   await expect(page.getByRole("menuitem", { name: "Another project" })).toHaveCount(0);
   await page.screenshot({ path: ".screenshots/project-reviews.png" });
 });
+
+for (const [status, label, part] of [
+  ["draft", "Draft", ".blocks-roof"],
+  ["submitted", "Shipped", ".ship"],
+] as const)
+  test(`the ${status} drawing plays once, then only under the mouse (H20)`, async ({ page }) => {
+    await openMyProject(
+      page,
+      () => ({ submissionStatus: status, canEdit: false }),
+      () => undefined,
+    );
+    const state = page.locator("[data-slot=project-status]");
+    const running = () =>
+      state.evaluate(
+        (node, selector) =>
+          node
+            .querySelector(selector)
+            ?.getAnimations()
+            .filter((a) => a.playState === "running").length,
+        part,
+      );
+    await expect(state).toContainText(label);
+    await page.mouse.move(0, 0);
+    await expect.poll(running, { timeout: 8000 }).toBe(0);
+    await state.hover();
+    await expect.poll(running).toBeGreaterThan(0);
+    await page.waitForTimeout(4500);
+    expect(await running()).toBeGreaterThan(0);
+    await page.mouse.move(0, 0);
+    await expect.poll(running).toBe(0);
+  });

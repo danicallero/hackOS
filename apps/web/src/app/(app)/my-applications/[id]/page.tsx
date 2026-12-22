@@ -7,6 +7,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { Celebration } from "@/components/common/celebration";
 import { ContextualError } from "@/components/common/contextual-error";
+import { DraftSubmitBar } from "@/components/common/draft-submit-bar";
 import { EmptyState } from "@/components/common/empty-state";
 // H12, H15: a place can only be confirmed or declined after the acceptance decision has been sent.
 import { LoadFailure } from "@/components/common/load-failure";
@@ -33,16 +34,16 @@ import {
   seedApplicationValues,
 } from "@/lib/my-applications";
 import { onboardingAfterConfirm } from "@/lib/onboarding";
+import { requiredProgress } from "@/lib/required-answers";
 import type { SaveState } from "@/lib/save-state";
 import { useSessionContext } from "@/lib/session";
 import { showErrorToast, toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { ApplicationFields, requiredProgress } from "./application-fields";
+import { ApplicationFields } from "./application-fields";
 import { ApplicationHeader } from "./application-header";
 import { ApplicationLoading } from "./application-loading";
 import { ApplicationAnswers, ApplicationTimeline, ReadOnlyAnswers } from "./application-sections";
 import { ApplicationStatusActions } from "./application-status-actions";
-import { ApplicationSubmitBar } from "./application-submit-bar";
 import { useApplicationDraft } from "./use-application-draft";
 import { useApplicationFieldValidation } from "./use-application-field-validation";
 import { useWaitlistWithdraw } from "./use-waitlist-withdraw";
@@ -72,6 +73,7 @@ export default function MyApplicationDetailPage() {
   const [acting, setActing] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [justSubmitted, setJustSubmitted] = useState(false);
+  const [justConfirmed, setJustConfirmed] = useState<{ next: string | null } | null>(null);
   const [submissionNotice, setSubmissionNotice] = useState(false);
   const [waitlistAck, setWaitlistAck] = useState(false);
   const [joinedWaitlist, setJoinedWaitlist] = useState(false);
@@ -370,12 +372,11 @@ export default function MyApplicationDetailPage() {
       await api.post(`/api/me/responses/${response.id}/confirm`, undefined, {
         headers: { "Idempotency-Key": confirmKeyRef.current.key },
       });
-      toast.success(t("placeConfirmedSeeYou"), { compactTitle: t("confirmPlace") });
       // H15
       await refresh();
       const journey = me ? await onboardingAfterConfirm(me, `/my-applications/${id}`) : null;
-      if (journey) return void router.push(journey);
       await load();
+      setJustConfirmed({ next: journey });
     } catch (err) {
       if (isConfirmationExpiredError(err)) {
         setConfirmationExpired(true);
@@ -546,7 +547,7 @@ export default function MyApplicationDetailPage() {
       )}
 
       {editable && (
-        <ApplicationSubmitBar
+        <DraftSubmitBar
           saveState={saveState}
           saving={saving}
           submitting={submitting}
@@ -565,7 +566,7 @@ export default function MyApplicationDetailPage() {
           {joiningWaitlist && (
             <WaitlistAck checked={waitlistAck} disabled={submitting} onChange={setWaitlistAck} />
           )}
-        </ApplicationSubmitBar>
+        </DraftSubmitBar>
       )}
 
       <AlertModal
@@ -588,6 +589,15 @@ export default function MyApplicationDetailPage() {
         onOpenChange={setWithdrawOpen}
         onConfirm={withdraw}
       />
+      {justConfirmed && (
+        <Celebration
+          title={t("placeConfirmedSeeYou")}
+          onDone={() => {
+            setJustConfirmed(null);
+            if (justConfirmed.next) router.push(justConfirmed.next);
+          }}
+        />
+      )}
       {justSubmitted && (
         <Celebration
           art="ship"

@@ -56,7 +56,8 @@ Common to all:
   actions never get a row of their own there.
 - A person profile is one centred column: photo, name, one line, facts, bio,
   links with their network's symbol (`SocialLinks`), then its sections.
-- `h1` uses the display face; nothing below it does: section 16/24
+- `h1` uses the display face; nothing below it does, except the state under a
+  project's drawing (`ProjectStatus`): section 16/24
   semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
   muted, status text regular.
 - Sibling views: one `UnderlineNav` (40 px, hairline across the canvas)

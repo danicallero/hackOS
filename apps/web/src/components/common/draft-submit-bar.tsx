@@ -9,8 +9,8 @@ import { Progress } from "@/components/ui/progress";
 import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
 
-/** H12: docs/design-web.md § Persistent actions and save feedback. */
-export function ApplicationSubmitBar({
+/** H12, H20: docs/design-web.md § Persistent actions and save feedback. */
+export function DraftSubmitBar({
   saveState,
   saving,
   submitting,
@@ -32,10 +32,11 @@ export function ApplicationSubmitBar({
   progress: { done: number; total: number };
   submitLabel: string;
   error?: ReactNode;
-  /** What the applicant accepts before submitting. */
+  /** What the person accepts before submitting. */
   children?: ReactNode;
   onSave: () => void;
-  onSubmit: () => void;
+  /** Omit where the person may only save. */
+  onSubmit?: () => void;
 }) {
   const { t } = useLocale();
   const busy = saving || submitting;
@@ -62,14 +63,16 @@ export function ApplicationSubmitBar({
             >
               {t("saveDraft")}
             </Button>
-            <SubmitButton
-              type="button"
-              onClick={onSubmit}
-              pending={submitting}
-              disabled={saving || disabled || !canSubmit}
-            >
-              {submitLabel}
-            </SubmitButton>
+            {onSubmit && (
+              <SubmitButton
+                type="button"
+                onClick={onSubmit}
+                pending={submitting}
+                disabled={saving || disabled || !canSubmit}
+              >
+                {submitLabel}
+              </SubmitButton>
+            )}
           </ActionGroup>
         </div>
       </div>

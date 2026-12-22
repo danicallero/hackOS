@@ -14,6 +14,7 @@ import type { FormSection, TemplateField } from "@/lib/applications";
 import { externalUrlHref } from "@/lib/external-url";
 import { pickText, useLocale } from "@/lib/i18n";
 import type { MyResponseDetail } from "@/lib/my-applications";
+import { hasAnswer } from "@/lib/required-answers";
 import { readServerState } from "@/lib/server-state";
 import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -167,13 +168,6 @@ export function ApplicationAnswers({
       )}
     </ApplicationSectionList>
   );
-}
-
-export function hasAnswer(value: unknown): boolean {
-  if (value === undefined || value === null || value === "") return false;
-  if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === "object") return Object.values(value).some((part) => part);
-  return true;
 }
 
 function AnswerValue({

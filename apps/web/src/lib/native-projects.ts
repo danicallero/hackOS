@@ -20,6 +20,7 @@ export interface NativeProject {
   githubUrl: string | null;
   demoUrl: string | null;
   submissionStatus: "draft" | "submitted";
+  submittedAt?: string | null;
   presentationTimingPreference: "no_preference" | "early" | "middle" | "late";
   responses: Record<string, unknown>;
   revision: number;

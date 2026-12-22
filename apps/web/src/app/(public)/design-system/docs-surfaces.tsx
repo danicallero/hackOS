@@ -270,17 +270,23 @@ export const OUTCOME_PANEL_DOC: ComponentDoc = {
 
 function CelebrationPreview() {
   const { t } = useLocale();
-  const [open, setOpen] = useState<"party" | "ship" | null>(null);
+  const [open, setOpen] = useState<"party" | "project" | "application" | null>(null);
   return (
     <div className="flex flex-wrap gap-2">
-      <Button onClick={() => setOpen("party")}>{t("projectSubmitCta")}</Button>
-      <Button variant="outline" onClick={() => setOpen("ship")}>
+      <Button onClick={() => setOpen("project")}>{t("projectSubmitCta")}</Button>
+      <Button variant="outline" onClick={() => setOpen("application")}>
         {t("submitApplication")}
       </Button>
+      <Button variant="outline" onClick={() => setOpen("party")}>
+        {t("confirmPlace")}
+      </Button>
       {open === "party" && (
-        <Celebration title={t("projectSubmittedTitle")} onDone={() => setOpen(null)} />
+        <Celebration title={t("placeConfirmedSeeYou")} onDone={() => setOpen(null)} />
       )}
-      {open === "ship" && (
+      {open === "project" && (
+        <Celebration art="ship" title={t("projectSubmittedTitle")} onDone={() => setOpen(null)} />
+      )}
+      {open === "application" && (
         <Celebration
           art="ship"
           title={t("applicationSubmittedTitle")}

@@ -145,6 +145,13 @@ ${HELD_WING}
 <g transform="rotate(9 56 2)"><path d="M32 8C35 0 43-3 46-8C50-15 62-15 66-7C69-2 77 0 80 8C71 4 63 3 56 3C48 3 40 4 32 8z" fill="currentColor"/><path d="M50-7l12 6M62-7l-12 6" stroke="var(--background)" stroke-width="1.800"/><circle cx="56" cy="-5.500" r="3.400" fill="var(--background)" stroke="none"/></g>
 <path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z" fill="var(--secondary)" stroke="none"/></g><path d="M8 48C15 55 22 57 30 57H98C105 57 110 54 115 47C115 63 107 79 94 81H36C21 79 11 65 8 48z"/><path d="M16 67H108" stroke-width="2.200"/></g>
 <g class="ship-wave"><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0V83Q59 101-4 83z" fill="var(--secondary)" stroke="none"/><path d="M-4 78q7-8 14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0t14 0"/><path d="M20 86q5-4 10 0M54 89q5-4 10 0M88 86q5-4 10 0" stroke-width="2.200"/></g></g>`;
+const BLOCKS = `<g transform="translate(-7 1)"><g transform="translate(-14 0)">${BODY}
+<g class="eyes">${OPEN_EYES}
+</g>${BEAK}
+${FEET}</g>
+<g transform="translate(-7 0)"><g class="blocks-tower"><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--secondary)" stroke="none"/></g><path d="M88 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--secondary)" stroke="none"/></g><path d="M106 68h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z" fill="var(--secondary)" stroke="none"/></g><path d="M97 51h12q2 0 2 2v12q0 2-2 2h-12q-2 0-2-2v-12q0-2 2-2z"/><path d="M97 71.500l-5 4.500 5 4.500M109 71.500l5 4.500-5 4.500M105.500 54.500l-5 9" stroke-width="2.200"/></g></g>
+<g class="blocks-roof"><g transform="rotate(-10 82 31)"><path d="M72 31L82 15L92 31z" fill="var(--background)" stroke="none"/><g transform="translate(2.5 2.5)"><path d="M72 31L82 15L92 31z" fill="var(--secondary)" stroke="none"/></g><path d="M72 31L82 15L92 31z"/></g></g>
+<g class="blocks-wing"><g transform="translate(-14 0)">${HELD_WING}</g></g></g>`;
 /** Each creature stands on y = 0. */
 const CRAB = `<path d="M-9-5l-4 5M-4-4l-1 4M4-4l1 4M9-5l4 5" stroke-width="2.200"/><g transform="translate(2.500 2.500)"><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z" fill="var(--secondary)" stroke="none"/></g><path d="M-12-20Q0-23 12-20Q16-13 8-5Q0-3-8-5Q-16-13-12-20z"/><path d="M-13-14c-5-2-6-6-4-11M13-14c5-2 6-6 4-11"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--secondary)" stroke-width="2.200"/><path d="M-17-25c-5-2-6-9-2-12 0 4 2 5 3.500 5 1-2 1-3 .5-5 4 3 3 10-2 12z" fill="var(--secondary)" stroke-width="2.200" transform="scale(-1 1)"/><path d="M-6-22v.5M6-22v.5" stroke-width="5.500"/><path d="M-2.500-15.500q2.500 2.500 5 0" stroke-width="2"/>`;
 const SCALLOP = `<g transform="translate(2.500 2.500)"><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z" fill="var(--secondary)" stroke="none"/></g><path d="M-6 0L-5-5C-10-6-15-9-14-14C-18-17-17-22-13-23C-14-28-9-31-6-29C-4-33 4-33 6-29C9-31 14-28 13-23C17-22 18-17 14-14C15-9 10-6 5-5L6 0z"/><path d="M-10-20l-2-.5M-8-25l-1.500-2M8-25l1.500-2M10-20l2-.5" stroke-width="2"/><circle cx="0" cy="-16" r="7.500" fill="var(--background)" stroke-width="2.200"/><path d="M-2.500-18.500v2M2.500-18.500v2" stroke-width="3"/><path d="M-1.500-12.500q1.500 1.200 3 0" stroke-width="1.800"/>`;
@@ -180,6 +187,7 @@ export const EMILIA_ART = {
   gift: [GIFT],
   goodbye: [GOODBYE],
   ship: [SHIP],
+  blocks: [BLOCKS],
   queue: [QUEUE],
   challenges: [TROPHY, NOT_FOUND_MAP, SEARCH],
 };

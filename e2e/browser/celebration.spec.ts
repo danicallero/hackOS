@@ -7,7 +7,7 @@ test("a celebration holds, then leaves by itself or on a click", async ({ page }
   const open = page.getByRole("button", { name: /Submit project|Entregar pro[yx]ecto/ });
   const celebration = page
     .getByRole("status")
-    .filter({ hasText: /Project submitted|Pro[yx]ecto entregado/ });
+    .filter({ hasText: /Project shipped|Pro[yx]ecto entregado/ });
   const elapsed = () =>
     celebration.evaluate((node) => Number(node.getAnimations()[0]?.currentTime));
 
