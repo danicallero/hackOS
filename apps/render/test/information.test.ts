@@ -15,6 +15,7 @@ import {
   informationLayout,
   itemsOf,
 } from "../src/templates/information-layout.js";
+import { fontWeights } from "./layout-checks.js";
 
 const fields = {
   headline: "Premios <2027>",
@@ -328,11 +329,7 @@ describe("information template", () => {
   });
 
   it("asks only for the font weights the library loads", () => {
-    const { html } = compose();
-    const loaded = new Set(
-      [...html.matchAll(/font-weight: (\d00); src/g)].map((match) => match[1]),
-    );
-    const asked = [...html.matchAll(/font(?:: |-weight: )(\d00)[ ;]/g)].map((match) => match[1]);
+    const { loaded, asked } = fontWeights(compose().html);
     expect(asked.length).toBeGreaterThan(8);
     for (const weight of asked) expect(loaded).toContain(weight);
   });
