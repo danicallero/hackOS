@@ -6,12 +6,18 @@ import { describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DESIGN_SYSTEM_ENTRIES } from "./registry";
 
-vi.mock("@/app/(app)/logistics/stats/stats-chart", () => ({ StatsChart: () => null }));
+vi.mock("@/components/common/stats-chart", () => ({ StatsChart: () => null }));
 
 vi.mock("@/lib/i18n", async (importOriginal) => {
   const locale = { t: (key: string) => key, language: "en" };
   return { ...(await importOriginal<typeof import("@/lib/i18n")>()), useLocale: () => locale };
 });
+
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => ({ push: () => {}, replace: () => {}, prefetch: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 // jsdom lacks these; Command and the responsive menus read them on mount.
 window.matchMedia ??= ((query: string) => ({
@@ -26,6 +32,9 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 Element.prototype.scrollIntoView ??= () => {};
+
+const theme = document.head.appendChild(document.createElement("style"));
+theme.textContent = readFileSync(resolve(process.cwd(), "src/styles/theme.css"), "utf8");
 
 const { COMPONENT_DOCS, viewOf } = await import("./doc-views");
 const { controlOf } = await import("./doc-kit");

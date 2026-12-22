@@ -30,7 +30,7 @@ export function libraryNameColumn<T extends { id: number; name: string }>(
     id: "name",
     header: t("name"),
     sortValue: (row) => row.name.toLowerCase(),
-    className: "font-medium",
+    className: "type-row-title",
     editable: true,
     cell: (row) => (
       <InlineTextCell

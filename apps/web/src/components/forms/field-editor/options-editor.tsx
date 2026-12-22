@@ -91,9 +91,7 @@ export function OptionsEditor({
       </Button>
       {options.length > 0 && (
         <details>
-          <summary className="text-muted-foreground cursor-pointer text-xs">
-            {t("optionTranslationsAndValues")}
-          </summary>
+          <summary className="cursor-pointer type-meta">{t("optionTranslationsAndValues")}</summary>
           <div className="divide-border/60 mt-2 divide-y">
             {options.map((opt, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: options are positional

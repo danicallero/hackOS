@@ -43,14 +43,14 @@ import { useTextEdits } from "@/hooks/use-text-edits";
 import { apiErrorText } from "@/lib/api-error-text";
 import { fromDatetimeLocal, getTimeZoneLabel } from "@/lib/datetime";
 import { pickText, type Translate, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import type { AnnouncementInput, NotificationChannel } from "@/lib/notifications";
 import { notificationsApi } from "@/lib/notifications";
 import { toast } from "@/lib/toast";
+import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const CHANNELS: NotificationChannel[] = ["in_app", "email", "push"];
-const LANGUAGES = ["es", "gl", "en"] as const;
-type ContentLanguage = (typeof LANGUAGES)[number];
 
 function channelLabel(channel: NotificationChannel, t: Translate): string {
   const map: Record<NotificationChannel, string> = {
@@ -91,8 +91,8 @@ export function AnnouncementFormModal({
   const [targetingMode, setTargetingModeState] = useState<TargetingMode>(targetingModeOf(initial));
   const [pending, setPending] = useState(false);
   const [contentError, setContentError] = useState<string | null>(null);
-  const [writingLanguage, setWritingLanguage] = useState<ContentLanguage>(() => {
-    const filled = LANGUAGES.filter((code) =>
+  const [writingLanguage, setWritingLanguage] = useState<Language>(() => {
+    const filled = LANGS.filter((code) =>
       code === "es" ? initial.title : initial.translations[code].title,
     );
     return filled.length === 0 || filled.includes(language) ? language : (filled[0] ?? language);
@@ -114,16 +114,16 @@ export function AnnouncementFormModal({
     };
   }, [t]);
 
-  const content: Record<ContentLanguage, { title: string; body: string }> = {
+  const content: Record<Language, { title: string; body: string }> = {
     es: { title: values.title, body: values.body },
     gl: values.translations.gl,
     en: values.translations.en,
   };
-  const filledLanguages = new Set<ContentLanguage>(
-    LANGUAGES.filter((code) => content[code].title.trim() || content[code].body.trim()),
+  const filledLanguages = new Set<Language>(
+    LANGS.filter((code) => content[code].title.trim() || content[code].body.trim()),
   );
 
-  function writeIn(code: ContentLanguage, field: "title" | "body", value: string) {
+  function writeIn(code: Language, field: "title" | "body", value: string) {
     setValues((v) => ({
       ...v,
       ...(code === "es" ? { [field]: value } : {}),
@@ -231,11 +231,11 @@ export function AnnouncementFormModal({
       document.getElementById("announcement-expires-at")?.focus();
       return;
     }
-    const completeLanguages = LANGUAGES.filter((code) => {
+    const completeLanguages = LANGS.filter((code) => {
       const translation = values.translations[code];
       return Boolean(translation.title.trim() && translation.body.trim());
     });
-    const incompleteLanguage = LANGUAGES.find((code) => {
+    const incompleteLanguage = LANGS.find((code) => {
       const translation = values.translations[code];
       const hasContent = Boolean(translation.title.trim() || translation.body.trim());
       return hasContent && !(translation.title.trim() && translation.body.trim());
@@ -322,12 +322,12 @@ export function AnnouncementFormModal({
                 placeholder={t("titleLabel")}
                 className={cn(
                   BARE_FIELD,
-                  "min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-bold md:text-2xl",
+                  "min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold pointer-fine:text-2xl",
                 )}
               />
               <WritingLanguageMenu
                 writing={writingLanguage}
-                onWriting={(code) => setWritingLanguage(code as ContentLanguage)}
+                onWriting={(code) => setWritingLanguage(code)}
                 filled={filledLanguages}
                 modified={contentTexts.some((text) => edits.of(text).length > 0)}
                 onTranslate={
@@ -350,7 +350,9 @@ export function AnnouncementFormModal({
               className={cn(BARE_FIELD, "py-3")}
             />
             {contentError && (
-              <FieldError id="announcement-content-error">{contentError}</FieldError>
+              <FieldError id="announcement-content-error" className="-mt-4.5 mb-0">
+                {contentError}
+              </FieldError>
             )}
           </div>
         </RowGroup>
@@ -512,7 +514,7 @@ export function AnnouncementFormModal({
           </Row>
         </RowGroup>
         {values.notifyUsers && !canTargetSpecific && (
-          <p className="text-muted-foreground px-4 text-xs text-pretty">
+          <p className="px-4 type-meta text-pretty">
             {t("announcementScreenTargetingDisabledHint")}
           </p>
         )}
@@ -564,10 +566,10 @@ export function AnnouncementFormModal({
           )}
         </RowGroup>
         {translation.panel}
-        <p className="text-muted-foreground px-4 text-xs text-pretty">
+        <p className="px-4 type-meta text-pretty">
           {t("publishDestinationsHint", { timezone: getTimeZoneLabel() })}
         </p>
-        {invalidWindow && <FieldError>{t("endTimeAfterStart")}</FieldError>}
+        {invalidWindow && <FieldError standalone>{t("endTimeAfterStart")}</FieldError>}
       </div>
     </SidePanelEditor>
   );

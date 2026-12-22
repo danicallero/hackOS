@@ -21,6 +21,7 @@ import { normalizeSearchText } from "@/lib/search-text";
 import { AlertModal } from "./alert-modal";
 import { ContextualError } from "./contextual-error";
 import type { LibraryValue } from "./library-picker";
+import { SearchField } from "./search-field";
 
 export function LibraryManager({
   libraryId,
@@ -116,19 +117,14 @@ export function LibraryManager({
           onRetry={catalogue.reload}
         />
       )}
-      <Input
-        aria-label={t("searchLibrary")}
-        placeholder={t("searchLibrary")}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
+      <SearchField label={t("searchLibrary")} value={query} onValueChange={setQuery} />
       {query.trim() &&
         !items.some((item) => normalizeSearchText(item.name) === normalizeSearchText(query)) && (
           <Button type="button" variant="outline" disabled={busy} onClick={() => void addValue()}>
             {t("addLibraryValue", { name: query.trim() })}
           </Button>
         )}
-      <div className="max-h-80 divide-y divide-border/60 overflow-y-auto border-y">
+      <div className="relative max-h-80 divide-y divide-border/60 overflow-y-auto border-y">
         <div className="flex items-center gap-3 bg-muted/40 px-3 py-2">
           <Checkbox
             aria-label={t("selectAll")}

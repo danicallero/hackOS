@@ -276,7 +276,7 @@ export function RoomManagement({
         pending={deleting}
         onConfirm={() => void removeRoom()}
       >
-        {deleteError && <FieldError className="pb-0">{deleteError}</FieldError>}
+        {deleteError && <FieldError standalone>{deleteError}</FieldError>}
       </AlertModal>
 
       {panel.value && (

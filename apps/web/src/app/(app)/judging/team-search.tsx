@@ -61,7 +61,7 @@ export function TeamSearch({
         <EmptyLine>{t("noResultsLabel")}</EmptyLine>
       ) : (
         <div className="border-b">
-          <ul className="divide-border/60 -mx-1 max-h-80 divide-y overflow-y-auto px-1">
+          <ul className="relative divide-border/60 -mx-1 max-h-80 divide-y overflow-y-auto px-1">
             {results.map((entry) => (
               <li key={entry.id} className="py-3">
                 <p className="truncate type-label">{entryLabel(entry, t)}</p>

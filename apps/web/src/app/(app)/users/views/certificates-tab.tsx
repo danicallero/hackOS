@@ -130,7 +130,7 @@ export function AttendanceCertificatesTab() {
     {
       id: "name",
       header: t("columnUser"),
-      className: "font-medium",
+      className: "type-row-title",
       cell: personName,
       sortable: true,
     },
@@ -211,7 +211,7 @@ export function AttendanceCertificatesTab() {
                       <DropdownMenuItem onSelect={() => void download("udc")}>
                         {t("certificateUdcCsv")}
                       </DropdownMenuItem>
-                      <p className="text-muted-foreground px-2 py-1.5 text-xs text-pretty">
+                      <p className="px-2 py-1.5 type-meta text-pretty">
                         {t("certificateExportScope")}
                       </p>
                       <DropdownMenuSeparator />

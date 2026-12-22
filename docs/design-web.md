@@ -58,7 +58,7 @@ product palette. Don't regenerate the library to change an edition.
 | Red `#bf2100` | `--brand-red` | Errors and destructive actions; lighter derived destructive color on ink |
 | Yellow `#f5dc8f` | `--brand-yellow` | Warning marker/wash, paired with normal foreground text |
 | Inter | `--brand-sans` | Body, labels, navigation and dense data; loaded by `next/font` in the root layout |
-| Arvo | `--brand-display` | The `h1` (`type-page-title`), full-page state titles, the onboarding stage title, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
+| Arvo | `--brand-display` | The `h1` (`type-page-title`), full-page state titles, the onboarding stage title, the landing's headings, link previews, email headings and TV. Section, dialog and panel titles are Inter. Self-hosted regular and bold WOFF2 files in `public/fonts/hackudc-2027/`. |
 
 The edition follows the **system appearance** for new visitors; `next-themes`
 keeps an existing preference. Dark mode uses a near-black canvas and charcoal
@@ -68,8 +68,10 @@ surfaces.
   unchecked-checkbox boundaries use `--input`, at least 3:1 against background,
   card, shell and secondary surfaces in both themes. Don't darken decorative
   framing to meet control requirements.
-- `Input`, `Textarea` and native date/time values use `--field-foreground`, so
+- `Input`, `Textarea` and native date/time values use `--foreground` explicitly, so
   Safari follows the same field palette (H55).
+- Toasts sit on the opposite theme and use its tokens: the icon and its circle carry
+  the tone, title and description are `--foreground`.
 - Green is success, red danger, yellow warning, blue information. Components
   request `tone` or semantic utilities, never raw brand swatches or chart-series
   tokens for status. Red is never an ordinary hover or focus color.
@@ -79,22 +81,57 @@ surfaces.
 
 ## Web tokens
 
-Edition values live in `apps/web/src/styles/theme.css`, Tailwind mappings in
-`apps/web/src/app/globals.css`, tones in `apps/web/src/lib/tones.ts`. Control
+Edition values live in `apps/web/src/styles/theme.css`, the only file that holds
+a colour: `pnpm check:patterns` rejects one anywhere else in `apps/web/src`, TV
+and canvas drawings included (a canvas reads its token with `getComputedStyle`).
+The colour page of `/design-system` reads its list and values from that running
+stylesheet, so changing the site means changing the token. One colour has one
+name: text on every surface is `--foreground`, and the sidebar uses `--card`,
+`--accent` and `--border`; do not add `*-foreground` or `sidebar-*` aliases.
+Tailwind mappings are in `apps/web/src/app/globals.css`, tones in `apps/web/src/lib/tones.ts`. Control
 heights, row heights and radius by use are in
 [`ui-standard.md` §2](./ui-standard.md#2-sizes).
 
+### Type
+
+Five sizes: 13, 14, 16, 24 and 36 px (`text-xs`, `sm`, `base`, `2xl`, `4xl`), each
+with its own line height. `text-5xl` to `text-7xl` are posters: only the public
+cover's title and the Home countdown. `pnpm check:patterns` rejects any other size,
+a role written by hand and a `leading-*` beside a size.
+
 | Text role | Value | Use |
 | --- | --- | --- |
-| `type-page-title` | 24/32 Arvo regular | Every `<h1>`, once per page, including auth, public and system pages. Never inside cards |
+| `type-page-title` | 24/32 Arvo regular | The `<h1>`, once per page, including auth, public and system pages. Never inside cards |
 | `type-section-title` | 16/24 semibold | Prominent `PageSection`, dialog and panel titles |
-| `type-subheading` | 14/20 semibold | The h2-h4 grouping fields or rows inside a card, panel or dialog; not landing headings |
-| `type-label` | 13/18 medium | Form labels, control captions, table headings (muted) |
-| body | 14/20 | Default; also `StatusBadge` text |
-| `type-meta`, `text-meta` | 13/18 muted | Timestamps, counts, secondary facts |
-| `text-xs` | 12/16 | Table cells, chips and dense metadata; nothing is smaller |
+| `type-subheading` | 14/20 semibold | The h2-h4 grouping fields or rows, `PageSection` titles included; not landing headings |
+| `type-row-title` | 14/20 medium | The name of a record in a row or cell, and a field's label (`Label`) |
+| body | 14/20 | Default; also `StatusBadge` text and controls |
+| `type-label` | 13/18 medium | Table headings, view tabs, captions, chips (muted where they are not the content) |
+| `type-meta` | 13/18 muted | Timestamps, counts, secondary facts |
+| `text-xs` | 13/18 | Table cells and dense text that is not muted; nothing is smaller |
+| `type-figure` | 24/32 semibold, tabular | A figure read on its own (`KpiStrip`, a total). Add `text-4xl` for the one a screen is about, such as the judging timer |
+| `type-prose` | 16/24, `--foreground`, 60ch | Long documents read from start to end: the legal pages. Their h2 is `type-section-title`; their h3 keeps the text's size in medium, because a smaller heading would invert the levels |
 
-Never add `tracking-*` to headings or metadata.
+- **Titles that stand alone.** Screens with nothing to show, the onboarding stages
+  and the landing's section headings use Arvo at 24 px, 36 px from `sm`
+  (onboarding: from its two-column layout). They are the only headings besides the
+  `h1` in Arvo.
+- **Line length.** Running text is at most 60ch (`max-w-prose`, from
+  `--line-length`), about 78 characters of Inter. Texts of a paragraph or two, such
+  as an answer or an announcement, stay at 14/20.
+- **Truncation.** A page or section title wraps and is never cut. A name in a table
+  or a dense row is one line with an ellipsis, with the full text on hover or
+  focus. Descriptions in lists clamp to two or three lines when the record opens
+  the rest.
+- **Monospace** is for codes and identifiers (badge IDs, hashes, prop names), and
+  for a countdown to a date (Home, account removal). Other figures, the judging
+  timer included, are Inter with `tabular-nums`.
+- **Case and spacing.** No `uppercase` or `tracking-*`: a code is stored or
+  formatted in capitals. The wordmark and [TV](./design-tv.md) are the exceptions.
+- **Email** has its own sizes, because clients drop web fonts and zoom small text:
+  16 px body, 28 px `h1` (25 on phones), 13 px footer.
+
+### Spacing, targets and tokens
 
 - **Spacing.** 4, 8, 12, 16, 24, 32, 48 px. `--space-related` (8) between related
   controls, `--space-within-section` (16) inside a section, `--page-section-gap`
@@ -121,11 +158,10 @@ Never add `tracking-*` to headings or metadata.
   and `bg-white/black` (use `bg-scrim`/`text-on-scrim` on photos, `bg-print` for
   QR and logo plates), opacity steps outside 0, 5, 10, 20…90, off-scale gaps and
   `h-[var(--control-height-*)]`. CSS uses `var(--z-*)`, never a number; `z-1`
-  and `z-2` are only for stacking inside one component. Palettes drawn outside
-  CSS (share-card canvas, TV connections graph) keep their literals in one named
-  constant.
-- **No shadow for inline grouping**: surfaces are border-only. Only the sidebar,
-  menus, sheets and dialogs are elevated.
+  and `z-2` are only for stacking inside one component.
+- **No shadow for inline grouping**: surfaces are border-only. `shadow-floating`
+  lifts what can be acted on (fields, checkboxes, switches, the primary button)
+  and the sidebar, menus and popovers; `shadow-overlay` is for dialogs and sheets.
 - Status washes are translucent. Text on a warning wash uses the surface's own
   foreground, checked at 4.5:1 on the composited surface, nested buttons included.
 
@@ -136,13 +172,12 @@ separated by a surface step, a hairline and a shadow, never one alone. A new
 surface picks a rung, not a color; canvas is never pure black, ink never pure
 white. Values are in `theme.css`.
 
-| Token | Mapped to | Use | Pairing |
-| --- | --- | --- | --- |
-| `--surface-canvas` | `--background`, `--hackos-shell` | Page, fields | none |
-| `--surface-1` | `--card`, `--sidebar` | `Surface`, sidebar | `border` |
-| `--surface-2` | utility `bg-surface-2` | Raised bars inside a surface | `border` |
-| `--surface-overlay` | `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
-| `--surface-inset` | `--muted`, dark `--secondary` | Count chips, tracks, selected and hover washes | `border` when it is a chip |
+| Token | Use | Pairing |
+| --- | --- | --- |
+| `--background` | Page, fields, bars over the page | none |
+| `--card` | `Surface`, sidebar | `border` |
+| `--popover` | Menus, popovers, dialogs, sheets | `border` + `shadow-floating` / `shadow-overlay` |
+| `--muted` | Count chips, tracks, selected and hover washes | `border` when it is a chip |
 
 `styles/surface-ladder.test.ts` fails when a rung stops stepping in its theme's
 direction, when `--foreground` or `--muted-foreground` drops under 4.5:1 on a
@@ -152,20 +187,23 @@ surface, or `--input` under 3:1.
 
 - **Scroll regions.** Chrome (top bar, sidebar, toolbars) never scrolls with the
   page. A workspace screen is `h-dvh overflow-hidden` and only the panes with
-  content scroll (`min-h-0 overflow-y-auto`), each on its own; the design-system
+  content scroll (`relative min-h-0 overflow-y-auto`), each on its own; the design-system
   docs do this from `lg` up.
+  `relative` keeps `sr-only` text inside the pane; without it the document grows and
+  scrolls past the panes.
 - **Title rows** align icons and counters to the cap height (`heading-row`);
   a title with a `CountChip` is a `heading-pair`, which centres the digits on the
-  title's x-height (`globals.css`). Section icons sit in the title row, and an
+  title's lowercase letters at every title size (`globals.css`), never on its baseline. Section icons sit in the title row, and an
   icon alone never creates a header.
 - **Buttons.** Anything that looks like a button is a `Button`/`IconButton`; a
   row, cell or card that is also an action uses `PlainButton`.
 - **Single-answer choices.** `RadioGroup` + `RadioOption` (plain, inline, or
-  `card` tiles when each answer carries a consequence), `ChoiceRow` inside form
+  `card` tiles when each answer carries a consequence, `size="lg"` with an icon in
+  guided steps), `ChoiceRow` inside form
   rows, `SegmentedControl` (a native radio group, not tabs) for 2–4 options that
   switch representation.
-- **Big numbers.** Dashboards use `KpiStrip`; a numeral inside a section or
-  sentence is `text-2xl font-semibold tabular-nums`. No `text-3xl` outside TV.
+- **Big numbers.** Dashboards use `KpiStrip`; a numeral inside a section is
+  `type-figure`.
 - **Selected editor.** `border-primary/60` plus `ring-1 ring-primary/30`, never a
   colored left stripe. Placeholders use `Skeleton`, never `animate-pulse` blocks.
 
@@ -191,6 +229,9 @@ The system preferences are handled globally, in `globals.css` and `theme.css`:
   `<ViewTransition>`: React holds the new page's effects, and so its requests,
   until the animation finishes, and a transition that stalls leaves the page on
   its skeleton. `e2e/browser/app-shell.spec.ts` covers it.
+  The auth cards are the one exception, with the browser's own API
+  (`handOverCard`): sign-in, create account and its steps share their fields, which
+  travel to their new place while the new page already runs.
 - **No flash between pages.** A list already seen paints at once and
   revalidates in the background (`apps/web/README.md` § Browser server state);
   skeletons appear only for a first, uncached read, after 300 ms
@@ -358,9 +399,10 @@ capability gates in [`navigation.md`](./navigation.md).
 ### Page header
 
 `PageHeader` anatomy: the way back (`context`) → optional `leading` (avatar or
-logo on records) → title with optional `count` or `titleState` → a line with
-`state` then `meta` → actions. A status never sits beside the title as bare
-text; a status capsule may use `aside`. Record pages use this same header, never
+logo on records) → title with optional `count` → a line with
+`state` then `meta`, level with the title's start → actions. A status goes in
+`state`, never beside the title; `titleControl` is for a control that scopes the page,
+such as the judging room selector. Record pages use this same header, never
 a hand-rolled one.
 
 - **The way back is one `BackLink`** in `context`: an arrow named after its
@@ -446,9 +488,11 @@ heading rules (hairlines), box edges and first rows start at the same height in
 columns are side by side. A heading's height never depends on what it holds:
 `PageSection` fixes it inside the rule, so an action button cannot push one
 column's hairline down. Form fields side by side follow the same rule: a
-field's error or hint grows only its own cell, and `FormItem` packs its label,
-control and message to the top (`content-start`) so a taller neighbour never
-pushes them apart. Check a new side-by-side composition by measuring the
+field's hint grows only its own cell, and `FormItem` packs its label,
+control and message to the top so a taller neighbour never pushes them apart. A
+one-line `FieldError` takes the gap already under its field, and in a form row the
+hint's place, so a form or dialog keeps its height when a field fails
+(`e2e/browser/form-blur-validation.spec.ts`). Check a new side-by-side composition by measuring the
 rules in a running browser, in each state, and keep a Playwright check
 (`e2e/browser/company-section-alignment.spec.ts` and the password fields in
 `e2e/browser/settings-layout.spec.ts` are the models).
@@ -483,8 +527,7 @@ change its height.
   `skeletons.tsx`. A page that knows its title renders the real `PageHeader`
   and skeletons only the body; `SkeletonPage` is for routes that do not know
   it yet. A workspace screen keeps its header and chrome and skeletons the
-  body. `DataTable` takes `skeletonMeta` when its rows have a `ROW_META` line,
-  and `SectionRecords` takes `skeletonRows` and `skeletonMeta`.
+  body. `DataTable` takes `skeletonMeta` when its rows have a `ROW_META` line.
 - **One frame, fixed shape.** Media keeps one aspect ratio (`aspect-video`,
   `aspect-[4/3]`); never resize a frame to the loaded image. Reloading after a
   save keeps the form and scroll in place (`load(false)`); only the first
@@ -527,8 +570,8 @@ Live meal and activity statistics are routes
 
 **One overlay at a time.** A `Modal` or `AlertModal` never opens from another
 overlay, even when its JSX sits beside the panel's. A confirmation started there
-is an `InlineConfirm` in that surface, next to its object, with Cancel focused
-and Escape cancelling it first. In a side panel it takes the footer's cell
+is an `InlineConfirm` in that surface, next to its object, with Cancel focused,
+Escape cancelling it first and focus returning to what opened it. In a side panel it takes the footer's cell
 (`variant="bar"`, `active`); in the review dialog it floats over the top of the
 body and disables Decide. It is a neutral box, and a failed action keeps it
 open. `components/common/modal-nesting.test.ts` enforces this; its baseline only
@@ -569,7 +612,7 @@ Never offer an Undo the API can't honour.
 | Notice about the surrounding content | `Alert` (`destructive`, `warning`, `success`) with `AlertTitle`/`AlertDescription`; `role="status"` when not urgent | Hand-rolled tinted boxes |
 | Completed action | Toast (Sileo) | A modal |
 | Adjacent actions | `ActionGroup` | Per-page flex wrappers |
-| Searchable or multi-select inside an overlay | `MultiSelect`, `UniversityPicker`, `UserPicker`, `EntityCombobox` | A hand-rolled `absolute` list, which the scroller cuts |
+| Searchable or multi-select inside an overlay | `MultiSelect`, `DirectoryPicker`, `UserPicker`, `EntityCombobox` | A hand-rolled `absolute` list, which the scroller cuts |
 | One row from a table-backed set | `UserPicker` (server search) or `EntityCombobox` (already fetched) | A `Select` listing every row |
 | Same-shaped objects to drill into | `PageRow`, `DataTable` `renderMobileRow` | A horizontally scrolling table |
 | Application-template fields | `TemplateFieldControl`, for applicants and reviewers | A second renderer |
@@ -975,7 +1018,7 @@ A deployment's look comes from these places; change nothing else:
 
 | What | Where |
 |---|---|
-| Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--secondary`, `--muted`, `--hackos-shell`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
+| Palette (`--brand-ink`, `-red`, `-blue`, `-cream`, `-yellow`) and the tints derived from them (`--accent`, `--border`, `--input`, …) | `apps/web/src/styles/theme.css`. Mix tints with `color-mix` at the proportions in the edition's brand guide (HackUDC: <https://hackudc.com/brand>); never hard-code a hex in a component. |
 | Typefaces (`--brand-display` for titles, `--brand-sans` for text) | `theme.css` and the `@font-face` files in `apps/web/public/fonts`. |
 | Illustration on the auth screens (flyer, landmark, mascot) and on empty states (`emptyArt`) | `apps/web/src/lib/brand-artwork.ts` (files under `public/brand`); set `BRAND_ARTWORK` to `null` for none. |
 | Wordmark | `components/common/brand.tsx` and `public/icons/brand-mark.svg`. |

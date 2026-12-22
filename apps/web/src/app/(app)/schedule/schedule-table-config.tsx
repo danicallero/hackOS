@@ -1,12 +1,12 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { PlainButton } from "@/components/common/plain-button";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -229,7 +229,6 @@ export function ColumnConfigPopover({
   onChange: (next: TableConfig) => void;
 }) {
   const { t } = useLocale();
-  const sensors = useSortableSensors();
 
   function toggle(id: ColumnId, visible: boolean) {
     const hidden = visible ? config.hidden.filter((h) => h !== id) : [...config.hidden, id];
@@ -253,7 +252,7 @@ export function ColumnConfigPopover({
         </IconButton>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-1">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableArea onDragEnd={onDragEnd}>
           <SortableContext items={config.order} strategy={verticalListSortingStrategy}>
             {config.order.map((id) => {
               const required = REQUIRED_COLUMNS.includes(id);
@@ -282,7 +281,7 @@ export function ColumnConfigPopover({
               );
             })}
           </SortableContext>
-        </DndContext>
+        </SortableArea>
       </PopoverContent>
     </Popover>
   );
@@ -372,7 +371,7 @@ const FROZEN_COLUMNS: ColumnId[] = ["starts", "ends", "item"];
 
 const FROZEN_CLASSES = cn(
   "md:[&_[data-item-row]>td:nth-child(-n+4)]:sticky md:[&_[data-item-row]>td:nth-child(-n+4)]:z-raised",
-  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-shell",
+  "md:[&_[data-item-row]>td:nth-child(-n+4)]:bg-background",
   "md:[&_thead_th:nth-child(-n+4)]:z-pinned",
   "md:[&_[data-item-row]>td:nth-child(1)]:left-0 md:[&_thead_th:nth-child(1)]:left-0",
   "md:[&_[data-item-row]>td:nth-child(2)]:left-(--freeze-2) md:[&_thead_th:nth-child(2)]:left-(--freeze-2)",
@@ -387,7 +386,7 @@ export function sheetFrame(columns: ColumnId[], widths: Record<ColumnId, number>
     className: cn(
       "table-scroll-cue overflow-hidden rounded-surface border",
       "[&>[data-slot=table-container]]:max-h-[max(20rem,calc(100dvh-var(--sheet-top,14rem)-1.5rem))]",
-      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-sticky [&_thead_th]:bg-shell",
+      "[&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-sticky [&_thead_th]:bg-background",
       frozen && FROZEN_CLASSES,
     ),
     style: {

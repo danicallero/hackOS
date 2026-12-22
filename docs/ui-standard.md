@@ -21,7 +21,7 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 | --- | --- | --- |
 | **T1 Index** | N records you search, filter and open | header → `UnderlineNav` views → `ListToolbar` → `DataTable` → pagination |
 | **T1s Short index** | ≤10 fixed records (forms, queues, catalogues) | header (create action) → plain list, no search, no filters |
-| **T2 Record** | One person, company, project, challenge, role, form | way back + title + one state → key facts line → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
+| **T2 Record** | One person, company, project, challenge, role, form | way back + title → one state, then the key facts, on the line under it → `UnderlineNav` → main column (max 760) + `PropertyList` panel (360, sticky); project and challenge workspaces expand the main column. Person, company and project pages are tinted by `HeroBackdrop`: the record's own image blurred, else its color |
 | **T3 Inbox** | Work through items one by one (help desk, reports, accreditation review) | `SplitView`: list 360 + detail; the first item is selected on arrival, J/K move |
 | **T4 Settings** | Event, module and catalogue configuration | `SettingsNav` 220 + sections (max 800, label above field); `ContextualSaveBar` appears only when dirty; single switches apply at once; a searchable catalogue keeps Add beside its search, an editable form list grows from its end |
 | **T5 Dashboard** | Overview and statistics | `KpiStrip` (3–5 figures in one band, no boxes) → `ChartPanel`s in a 2-column grid; every figure links to the filtered list |
@@ -31,15 +31,15 @@ screen-by-screen mapping behind these choices: the 2026-12-20 template analysis.
 Common to all:
 - Floating 240 px sidebar (an 8 px inset card with the frame radius and
   floating shadow); labels of one or two words
-  (`navTitle`), never truncated. Group labels 12 px semibold uppercase,
-  0.04em tracking; items 14/20, 32 px high. A group header folds its group;
+  (`navTitle`), never truncated. Group labels are `type-label`, muted,
+  never uppercase; items 14/20, 32 px high. A group header folds its group;
   the group holding the current page stays open, and folded groups are
   remembered per account.
 - Layers follow the elevation ladder ([`design-web.md`](./design-web.md#elevation-ladder-h72-h55)): canvas, then
-  `Surface` (surface-1, hairline), then overlays (surface-overlay, floating
+  `Surface` (`--card`, hairline), then overlays (`--popover`, floating
   or modal shadow). Higher is lighter in dark and
   darker or shadowed in light; fields sit on the canvas rung, chips and hover
-  washes on `--surface-inset`. A `CountChip` is a neutral inset pill with a
+  washes on `--muted`. A `CountChip` is a neutral inset pill with a
   hairline.
 - Tables, lists, inboxes and workspaces take the whole width (`PageLayout
   width="workspace"`); forms and prose keep their maximum. `check:patterns`
@@ -56,9 +56,11 @@ Common to all:
   actions never get a row of their own there.
 - A person profile is one centred column: photo, name, one line, facts, bio,
   links with their network's symbol (`SocialLinks`), then its sections.
-- `h1` uses the display face; nothing below it does: section 16/24
-  semibold, panel 14/20 semibold, meta 13/18 muted, table head 13 px medium
-  muted, status text regular.
+- `h1` uses the display face; in the app nothing below it does: section 16/24
+  semibold, group 14/20 semibold, record name and field label 14/20 medium, meta
+  13/18 muted, table head and view tab 13/18 medium muted, status text regular.
+  Roles, sizes and exceptions:
+  [`design-web.md`](./design-web.md#type).
 - Sibling views: one `UnderlineNav` (40 px, hairline across the canvas)
   under the title. It is the ONLY view switcher. A segmented control only
   changes the representation of the same data (Table | Calendar) and sits at
@@ -108,11 +110,17 @@ view row, one row of controls. Below 768 px:
 | surface | 8 | `Surface`, menus, popovers |
 | full | pill | Chips, avatars, and the brand pill buttons in headers and form actions only; never mixed with control radius in one row |
 
+A control inside another keeps the same gap on every side it is near (4 px in a
+field) and a concentric corner: the outer radius minus the gap, or a pill in a pill.
+Its hover wash never touches the outer border. `FieldAction` is the only button at
+the end of a field.
+
 ## 3. Components
 
-**Header.** `PageHeader` only: way back (arrow), title, optional count (`count`), then
+**Header.** `PageHeader` only: way back (arrow), title, optional count (`count`), the
+status and facts on the line under the title (`state`, then `meta`), then
 actions at the trailing edge: one primary (the page's create action lives
-here, never in the toolbar), at most two secondary, the rest in `⋯`. No
+here, never in the toolbar), at most two secondary, the rest in `⋯` (`MoreMenu`). No
 subtitle unless it states a policy or consequence.
 
 **Navigation depth.** Sidebar → `UnderlineNav` → toolbar. Never two view
@@ -201,7 +209,8 @@ Every other table only reads: Rooms, Enterprises, Announcements, Invitations and
 the rest open the record or its panel. The RSVP matrix is a read-only grid.
 
 **Records.** `PropertyList` (label fit-content up to 160 px, muted, value 14 px;
-rows 32); main column sections are `PageSection`s.
+rows 32; `compact` for read-only facts inside a list row or panel); main column
+sections are `PageSection`s.
 Components: `RecordLayout`, `KeyFacts`, `UnderlineNav` for the record's
 views, `PropertyList` with `Property`, `SelectProperty`, `TextProperty`,
 `MultiSelectProperty`.
@@ -235,6 +244,11 @@ requires it beside every `SplitView`.
 `ContextualSaveBar`.
 
 **Status.**
+- A record's status leads the line under its title (`PageHeader` `state`), before
+  the facts, never beside the title: there it reads as part of the name.
+  `titleControl` holds a control, such as the judging room selector. A status the
+  properties already edit shows in the header only if the record needs it at a
+  glance, and then the properties do not repeat it.
 - `StatusBadge` for state that changes: regular weight, coloured dot, from
   one tone map per domain. A domain wrapper (`QueueStatusBadge`) only picks the
   word and tone and renders `StatusBadge`; it never draws its own marker.
@@ -290,7 +304,8 @@ requires it beside every `SplitView`.
 - Auth and single-card public pages use `AuthFrame` + `AuthCard` (448 px,
   title left, anchored at one height).
 - Loading: nothing for loads under 300 ms, then skeletons; actions use the
-  button's own spinner.
+  button's own spinner. A whole page shows a lone `Spinner` only while the
+  session is checked, before there is a shape to reserve.
 - Errors show in the failed region with a translated cause and Retry (R038).
   Backend text is never shown raw.
 
@@ -356,14 +371,26 @@ In `apps/web/src/app` and domain components:
 - A second status presentation: a component named `…StatusDot`, `…StatusPill`,
   `…StatusChip` or `…StatusTag`, or `TONE_DOT` / `TONE_ICON` used outside `Dot`
   and `StatusBadge`.
+- A type role written by hand (`text-xs text-muted-foreground` for `type-meta`,
+  and the other pairs in the script), `leading-*` beside a type size (`leading-none`
+  in chips and keys excepted), `uppercase` or `tracking-*` outside TV and the
+  wordmark, a field whose text shrinks by width, and a CSS `font-size` without a
+  token.
+- A status in `PageHeader` `titleControl`.
+- A colour outside `styles/theme.css`, or a retired second name for one
+  (`bg-shell`, `text-card-foreground`, `bg-sidebar`).
 - `Button` without text used as an icon button (use `IconButton`).
+- `DotsThreeIcon` outside `MoreMenu`: a hand-built `⋯` trigger (use `MoreMenu`, or
+  `RowActions` in a list row).
+- `<Alert variant="destructive">` outside `ContextualError`. The few alerts that hold
+  a list, a choice or a warning are named in the script.
 - `UserAvatar` with a `userId` and `image={null}`: the account photo is lost.
 - Native elements that have a shared component, outside `components/ui`, the shared
   components themselves and the design-system docs: `<input>` other than radio,
   checkbox, file or hidden (`Input`, `SearchField`, `PasswordInput`, `DateTimeInput`),
   `<textarea>`, `<select>`, `<kbd>` (`ShortcutKbd`), `<button>` (`Button`,
   `IconButton`), an `animate-spin` spinner (`Spinner`), and `<p role="alert">` error
-  text (`FieldError`).
+  text (`FieldError`; `standalone` when it is not under a field).
 - Control height utilities (`h-7`, `h-8`, `h-9`, `h-10`, `size-7`, `size-8`) on
   controls, and `duration-*` / `ease-*` utilities.
 - `CaretRight` chevrons in `DataTable` columns; form controls in a column's

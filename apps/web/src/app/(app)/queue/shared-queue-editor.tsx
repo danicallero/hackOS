@@ -218,7 +218,7 @@ export function SharedQueueEditor({
               <>
                 <JudgingPanelBuilder value={questions} onChange={setQuestions} disabled={busy} />
                 {preview.value.renamedKeys.length > 0 && (
-                  <ul className="text-muted-foreground space-y-1 text-xs">
+                  <ul className="space-y-1 type-meta">
                     {preview.value.renamedKeys.map((renamed) => (
                       <li key={`${renamed.from}-${renamed.to}`}>
                         {t("questionKeyRenamed", { key: renamed.to })}

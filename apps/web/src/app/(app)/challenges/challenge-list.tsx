@@ -98,7 +98,7 @@ export function StaffChallengeList({
       sortValue: (row) => title(row).toLowerCase(),
       cell: (row) => (
         <span className="block min-w-0">
-          <span className="block truncate font-medium">{title(row)}</span>
+          <span className="block truncate type-row-title">{title(row)}</span>
           {description(row) && <span {...ROW_META}>{description(row)}</span>}
         </span>
       ),

@@ -4,7 +4,6 @@
 
 import type { Language } from "@hackos/shared/locale";
 import { resolveRoom } from "@hackos/shared/localized-text";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import Link from "next/link";
@@ -12,19 +11,17 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
+import { Meter } from "@/components/common/meter";
+import { MoreMenu } from "@/components/common/more-menu";
 import { StatusBadge } from "@/components/common/status-badge";
 import { TrackTiming } from "@/components/projects/track-timing";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import {
   Select,
   SelectContent,
@@ -139,64 +136,53 @@ export function JudgingHeaderActions({
       {t("judgingDemoMode")}
     </Link>
   );
+  // The tour points at View project in this menu.
   const menu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          // The tour points at View project in this menu.
-          {...judgingAnchor(JUDGING_ANCHORS.viewProject)}
-          variant="outline"
-          label={t("moreActions")}
-        >
-          <DotsThreeIcon aria-hidden="true" weight="bold" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
-        {!demo && (
-          <DropdownMenuItem asChild className="md:hidden">
-            {demoLink}
+    <MoreMenu {...judgingAnchor(JUDGING_ANCHORS.viewProject)} menuClassName="w-60">
+      {!demo && (
+        <DropdownMenuItem asChild className="md:hidden">
+          {demoLink}
+        </DropdownMenuItem>
+      )}
+      {canExport && challengeId && (
+        <>
+          <DropdownMenuLabel className="text-muted-foreground">
+            {t("judgingMenuExport")}
+          </DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
           </DropdownMenuItem>
-        )}
-        {canExport && challengeId && (
-          <>
-            <DropdownMenuLabel className="text-muted-foreground">
-              {t("judgingMenuExport")}
-            </DropdownMenuLabel>
-            <DropdownMenuItem asChild>
-              <a href={`${API_URL}${exportUrls(challengeId).queue}`}>{t("queueExportLabel")}</a>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
-                {t("judgingExportEvaluations")}
-              </a>
-            </DropdownMenuItem>
-          </>
-        )}
-        {canJudge && (
-          <>
-            {canExport && challengeId && <DropdownMenuSeparator />}
-            <DropdownMenuLabel className="text-muted-foreground">
-              {t("judgingMenuView")}
-            </DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <a href={`${API_URL}${exportUrls(challengeId).evaluations}`}>
+              {t("judgingExportEvaluations")}
+            </a>
+          </DropdownMenuItem>
+        </>
+      )}
+      {canJudge && (
+        <>
+          {canExport && challengeId && <DropdownMenuSeparator />}
+          <DropdownMenuLabel className="text-muted-foreground">
+            {t("judgingMenuView")}
+          </DropdownMenuLabel>
+          <DropdownMenuCheckboxItem
+            checked={focusMode}
+            onCheckedChange={(checked) => onFocusModeChange(checked === true)}
+          >
+            {t("judgingExpanded")}
+          </DropdownMenuCheckboxItem>
+          {!demo && (
             <DropdownMenuCheckboxItem
-              checked={focusMode}
-              onCheckedChange={(checked) => onFocusModeChange(checked === true)}
+              className="max-lg:hidden"
+              checked={windowOnLinks}
+              onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
             >
-              {t("judgingExpanded")}
+              {t("judgingLinksInWindow")}
             </DropdownMenuCheckboxItem>
-            {!demo && (
-              <DropdownMenuCheckboxItem
-                className="max-lg:hidden"
-                checked={windowOnLinks}
-                onCheckedChange={(checked) => onWindowOnLinksChange(checked === true)}
-              >
-                {t("judgingLinksInWindow")}
-              </DropdownMenuCheckboxItem>
-            )}
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          )}
+        </>
+      )}
+    </MoreMenu>
   );
   if (only === "menu") return menu;
   return (
@@ -347,14 +333,7 @@ export function JudgingLiveBar({
         </span>
       </div>
       {/* Always mounted so late figures do not grow the bar (H72). */}
-      <span aria-hidden="true" className="bg-border block h-1 w-full overflow-hidden rounded-full">
-        {progress && total > 0 && (
-          <span
-            className="bg-primary block h-full rounded-full"
-            style={{ width: `${Math.min(100, (progress.evaluated / total) * 100)}%` }}
-          />
-        )}
-      </span>
+      <Meter share={progress && total > 0 ? progress.evaluated / total : 0} />
     </LiveBar>
   );
 }

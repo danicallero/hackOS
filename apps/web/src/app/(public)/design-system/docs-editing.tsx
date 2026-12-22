@@ -1,11 +1,9 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { useState } from "react";
-import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/drag-handle";
 import { InlineSelectCell, InlineTextCell } from "@/components/common/editable-cells";
 import { EditableRowActions } from "@/components/common/editable-row-actions";
 import { editableTableCellProps } from "@/components/common/editable-table-grid";
@@ -16,8 +14,8 @@ import {
   SelectProperty,
   TextProperty,
 } from "@/components/common/property-list";
-import type { RowAction } from "@/components/common/row-actions";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
+import { StatusBadge } from "@/components/common/status-badge";
 import {
   Table,
   TableBody,
@@ -26,79 +24,57 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, Preview, requiredProp, textGuideline } from "./doc-kit";
-import { SAMPLE_PEOPLE } from "./samples";
+import { type MessageKey, useLocale } from "@/lib/i18n";
+import { useDemoRows } from "./demo-rows";
+import { booleanProp, type ComponentDoc, MatrixRow, Preview, prop, requiredProp } from "./doc-kit";
+import { PersonEditor } from "./list-specimens";
+import { useCopyAndDelete } from "./people-demo";
+import { designSystemHref, SAMPLE_PEOPLE, SAMPLE_ROLE_LABELS, type SamplePerson } from "./samples";
 
-const ROLES = ["Participant", "Mentor", "Judge", "Sponsor"];
+const ROLES = Object.keys(SAMPLE_ROLE_LABELS);
 const people = SAMPLE_PEOPLE.slice(0, 3);
+const [ADA] = people;
 
-type Row = { id: string; name: string; role: string };
+/** Long enough to see the saving state. */
+const savingTime = () => new Promise((resolve) => setTimeout(resolve, 400));
 
-function useRows() {
-  const [rows, setRows] = useState<Row[]>(() =>
-    people.map(({ id, name, role }) => ({ id, name, role })),
-  );
-  const update = (id: string, change: Partial<Row>) =>
-    setRows((current) => current.map((row) => (row.id === id ? { ...row, ...change } : row)));
-  return [rows, update, setRows] as const;
-}
+type TextCellProps = Partial<
+  Pick<React.ComponentProps<typeof InlineTextCell>, "multiline" | "maxLength">
+> & { grid: string; field: MessageKey; values: readonly string[]; fails?: boolean };
 
-function useCellLabels() {
+function InlineTextDemo({ grid, field, values, fails = false, ...cell }: TextCellProps) {
   const { t } = useLocale();
-  return { errorMessage: t("designSystemSampleError"), errorTitle: t("designSystemSampleError") };
-}
-
-function InlineTextDemo({ multiline = false }: { multiline?: boolean }) {
-  const { t } = useLocale();
-  const grid = multiline ? "ds-inline-multi" : "ds-inline-text";
-  const errors = useCellLabels();
-  const [rows, update] = useRows();
-  const [notes, setNotes] = useState<Record<string, string>>({
-    "1": "Wrote the first program for the Analytical Engine.",
-  });
+  const [texts, setTexts] = useState([...values]);
   return (
-    <Table>
+    <Table className="table-fixed">
       <TableHeader>
         <TableRow>
-          <TableHead className="w-1/3">{t("name")}</TableHead>
-          {multiline && <TableHead>{t("designSystemSampleDescription")}</TableHead>}
+          <TableHead>{t(field)}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.id}>
-            <TableCell className="relative" {...editableTableCellProps(grid, row.id, "name")}>
+        {values.map((initial, index) => (
+          <TableRow key={initial}>
+            <TableCell
+              className="relative"
+              {...editableTableCellProps(grid, String(index), "text")}
+            >
               <InlineTextCell
+                {...cell}
                 grid={grid}
-                fieldLabel={t("name")}
-                value={row.name}
-                onSave={async (name) => {
-                  update(row.id, { name });
+                fieldLabel={t(field)}
+                value={texts[index]}
+                placeholder={t("notSet")}
+                errorMessage={t("designSystemSampleSaveError")}
+                errorTitle={t(field)}
+                onSave={async (next) => {
+                  await savingTime();
+                  if (fails) throw new Error();
+                  setTexts((current) => current.map((text, at) => (at === index ? next : text)));
                   return true;
                 }}
-                {...errors}
               />
             </TableCell>
-            {multiline && (
-              <TableCell
-                className="relative"
-                {...editableTableCellProps(grid, row.id, "description")}
-              >
-                <InlineTextCell
-                  multiline
-                  grid={grid}
-                  fieldLabel={t("designSystemSampleDescription")}
-                  value={notes[row.id] ?? ""}
-                  placeholder={t("designSystemSampleDescription")}
-                  onSave={async (next) => {
-                    setNotes((current) => ({ ...current, [row.id]: next }));
-                    return true;
-                  }}
-                  {...errors}
-                />
-              </TableCell>
-            )}
           </TableRow>
         ))}
       </TableBody>
@@ -106,85 +82,74 @@ function InlineTextDemo({ multiline = false }: { multiline?: boolean }) {
   );
 }
 
-function InlineSelectDemo({ clearable = false }: { clearable?: boolean }) {
+const NAMES = people.map((person) => person.name);
+
+function LongTextDemo({ grid, multiline }: { grid: string; multiline: boolean }) {
+  const { t, language } = useLocale();
+  return (
+    <InlineTextDemo
+      key={language}
+      grid={grid}
+      multiline={multiline}
+      field="designSystemSampleDescription"
+      values={[t("designSystemSampleRestoreWarning")]}
+    />
+  );
+}
+
+type SelectCellProps = Partial<
+  Pick<React.ComponentProps<typeof InlineSelectCell>, "wrap" | "framed">
+> & {
+  grid: string;
+  clearable?: boolean;
+  badges?: boolean;
+  empty?: boolean;
+};
+
+function InlineSelectDemo({
+  grid,
+  clearable = false,
+  badges = false,
+  empty = false,
+  ...cell
+}: SelectCellProps) {
   const { t } = useLocale();
-  const grid = clearable ? "ds-inline-clear" : "ds-inline-select";
-  const errors = useCellLabels();
-  const [rows, update] = useRows();
   const [roles, setRoles] = useState<Record<string, string | null>>(
-    Object.fromEntries(rows.map((row) => [row.id, row.role])),
+    Object.fromEntries(people.map((person) => [person.id, empty ? null : person.role])),
   );
   return (
-    <Table>
+    <Table className="table-fixed">
       <TableHeader>
         <TableRow>
-          <TableHead className="w-1/3">{t("name")}</TableHead>
-          <TableHead>{t("designSystemSampleRole")}</TableHead>
+          <TableHead className="w-1/2">{t("name")}</TableHead>
+          <TableHead>{t("colRole")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.id}>
-            <TableCell>{row.name}</TableCell>
-            <TableCell {...editableTableCellProps(grid, row.id, "role")}>
-              <InlineSelectCell
-                grid={grid}
-                fieldLabel={t("designSystemSampleRole")}
-                value={clearable ? roles[row.id] : row.role}
-                options={ROLES}
-                labelForOption={(option) => option}
-                emptyLabel={clearable ? "—" : undefined}
-                onSave={async (next) => {
-                  if (clearable) setRoles((current) => ({ ...current, [row.id]: next }));
-                  else update(row.id, { role: next ?? row.role });
-                }}
-                {...errors}
-              />
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
-
-function RowActionsDemo({ icons = false }: { icons?: boolean }) {
-  const { t } = useLocale();
-  const grid = icons ? "ds-row-icons" : "ds-row-menu";
-  const actions: RowAction[] = [
-    {
-      id: "duplicate",
-      label: t("duplicate"),
-      icon: <PencilIcon aria-hidden="true" />,
-      onSelect: () => {},
-    },
-    {
-      id: "delete",
-      label: t("deleteAction"),
-      icon: <TrashIcon aria-hidden="true" />,
-      destructive: true,
-      onSelect: () => {},
-    },
-  ];
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t("name")}</TableHead>
-          <TableHead className="w-28" />
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {people.map((person) => (
+        {people.slice(0, 2).map((person) => (
           <TableRow key={person.id}>
-            <TableCell>{person.name}</TableCell>
-            <TableCell {...editableTableCellProps(grid, person.id, "actions")}>
-              <EditableRowActions
+            <TableCell className="truncate">{person.name}</TableCell>
+            <TableCell {...editableTableCellProps(grid, person.id, "role")}>
+              <InlineSelectCell
+                {...cell}
                 grid={grid}
-                name={person.name}
-                actions={actions}
-                icons={icons}
-                onEdit={() => {}}
+                fieldLabel={t("colRole")}
+                value={roles[person.id]}
+                options={ROLES}
+                labelForOption={(role) => t(SAMPLE_ROLE_LABELS[role])}
+                renderValue={
+                  badges
+                    ? (role) => <StatusBadge tone="info">{t(SAMPLE_ROLE_LABELS[role])}</StatusBadge>
+                    : undefined
+                }
+                emptyLabel={clearable ? t("notSet") : undefined}
+                errorMessage={t("designSystemSampleSaveError")}
+                errorTitle={person.name}
+                onSave={async (next) => {
+                  await savingTime();
+                  setRoles((current) => ({ ...current, [person.id]: next }));
+                  return true;
+                }}
               />
             </TableCell>
           </TableRow>
@@ -194,11 +159,100 @@ function RowActionsDemo({ icons = false }: { icons?: boolean }) {
   );
 }
 
-function SortableDemo() {
+function WrappingSelectDemo() {
   const { t } = useLocale();
-  const sensors = useSortableSensors();
+  const options = ["designSystemSampleRestoreWarning", "designSystemSampleInfoBody"] as const;
+  const [value, setValue] = useState<string>(options[0]);
+  return (
+    <div className="w-56">
+      <InlineSelectCell
+        wrap
+        grid="ds-inline-wrap"
+        fieldLabel={t("designSystemSampleDescription")}
+        value={value}
+        options={[...options]}
+        labelForOption={(option) => t(option as MessageKey)}
+        errorMessage={t("designSystemSampleSaveError")}
+        errorTitle={t("designSystemSampleDescription")}
+        onSave={async (next) => {
+          setValue(next ?? options[0]);
+          return true;
+        }}
+      />
+    </div>
+  );
+}
+
+function RowActionsDemo({
+  grid,
+  icons = false,
+  opens = false,
+}: {
+  grid: string;
+  icons?: boolean;
+  opens?: boolean;
+}) {
+  const { t } = useLocale();
+  const { rows, setRows, remove, update } = useDemoRows(people);
+  const [edited, setEdited] = useState<SamplePerson | null>(null);
+  const [open, setOpen] = useState(false);
+  const actionsFor = useCopyAndDelete(setRows, remove);
+  return (
+    <>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t("name")}</TableHead>
+            <TableHead className="w-28" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((person) => {
+            const shared = { grid, name: person.name, actions: actionsFor(person), icons };
+            return (
+              <TableRow key={person.id}>
+                <TableCell>{person.name}</TableCell>
+                <TableCell {...editableTableCellProps(grid, person.id, "actions")}>
+                  {opens ? (
+                    <EditableRowActions {...shared} href={designSystemHref("record")} />
+                  ) : (
+                    <EditableRowActions
+                      {...shared}
+                      onEdit={() => {
+                        setEdited(person);
+                        setOpen(true);
+                      }}
+                    />
+                  )}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      <PersonEditor
+        key={edited?.id}
+        person={edited}
+        open={open}
+        onClose={() => setOpen(false)}
+        onSave={(change) => edited && update(edited.id, change)}
+      />
+    </>
+  );
+}
+
+function SortableDemo({
+  overlay = false,
+  locked = false,
+}: {
+  overlay?: boolean;
+  locked?: boolean;
+}) {
+  const { t } = useLocale();
   const [items, setItems] = useState(people);
+  const [lifted, setLifted] = useState<SamplePerson | null>(null);
   function handleDragEnd({ active, over }: DragEndEvent) {
+    setLifted(null);
     if (!over || active.id === over.id) return;
     setItems((current) =>
       arrayMove(
@@ -208,31 +262,64 @@ function SortableDemo() {
       ),
     );
   }
+  const row = (person: SamplePerson, handle?: Partial<React.ComponentProps<typeof DragHandle>>) => (
+    <div className="flex items-center gap-2 rounded-control border bg-background px-3 py-2">
+      <DragHandle
+        {...handle}
+        disabled={locked}
+        label={t("dragToReorderAria", { name: person.name })}
+      />
+      <span className="min-w-0 truncate text-sm">{person.name}</span>
+    </div>
+  );
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <SortableArea
+      onDragStart={({ active }) =>
+        setLifted(items.find((person) => person.id === active.id) ?? null)
+      }
+      onDragCancel={() => setLifted(null)}
+      onDragEnd={handleDragEnd}
+    >
       <SortableContext items={items.map((item) => item.id)} strategy={verticalListSortingStrategy}>
         <ul className="w-full max-w-sm space-y-2">
           {items.map((person) => (
             <li key={person.id}>
-              <SortableItem id={person.id}>
-                {({ attributes, listeners }) => (
-                  <div className="flex items-center gap-2 rounded-control border bg-background px-3 py-2">
-                    <DragHandle
-                      attributes={attributes}
-                      listeners={listeners}
-                      label={t("dragToReorderAria", { name: person.name })}
-                    />
-                    <span className="min-w-0 truncate text-sm">{person.name}</span>
-                  </div>
-                )}
+              <SortableItem id={person.id} disabled={locked} hideWhileDragging={overlay}>
+                {(handle) => row(person, handle)}
               </SortableItem>
             </li>
           ))}
         </ul>
       </SortableContext>
-    </DndContext>
+      {overlay && <SortableOverlay>{lifted && <div inert>{row(lifted)}</div>}</SortableOverlay>}
+    </SortableArea>
   );
 }
+
+function HandleNames({ generic = false }: { generic?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <ul className="w-full space-y-2 text-sm">
+      {people.slice(0, 2).map((person) => {
+        const label = generic ? t("moveAction") : t("dragToReorderAria", { name: person.name });
+        return (
+          <li key={person.id} className="flex items-center gap-2">
+            <DragHandle label={label} />
+            <span>{person.name}</span>
+            <span className="ms-auto text-end type-meta">{label}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const inlineCellProps = [
+  requiredProp("grid", "string", "dsPropInlineGrid"),
+  requiredProp("fieldLabel", "string", "dsPropInlineFieldLabel"),
+  requiredProp("errorTitle", "string", "dsPropInlineErrorTitle"),
+  requiredProp("errorMessage", "string", "dsPropInlineErrorMessage"),
+];
 
 export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
   purpose: "dsDocInlineTextPurpose",
@@ -240,7 +327,7 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
   accessibility: "dsDocInlineTextA11y",
   preview: (
     <Preview className="block">
-      <InlineTextDemo />
+      <InlineTextDemo grid="ds-inline-text" field="name" values={NAMES} />
     </Preview>
   ),
   variantNotes: [
@@ -248,22 +335,60 @@ export const INLINE_TEXT_CELL_DOC: ComponentDoc = {
     { label: "maxLength", text: "dsDocInlineTextMaxLength" },
   ],
   variants: (
-    <Preview className="block">
-      <InlineTextDemo multiline />
+    <Preview className="block space-y-8">
+      <LongTextDemo grid="ds-inline-multi" multiline />
+      <div className="space-y-2">
+        <p className="type-meta">{"maxLength={20}"}</p>
+        <InlineTextDemo
+          grid="ds-inline-max"
+          field="name"
+          values={NAMES.slice(0, 1)}
+          maxLength={20}
+        />
+      </div>
+    </Preview>
+  ),
+  states: (
+    <Preview className="block space-y-8">
+      <div className="space-y-2">
+        <p className="type-meta">placeholder</p>
+        <InlineTextDemo grid="ds-inline-empty" field="name" values={[""]} />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">errorMessage</p>
+        <InlineTextDemo grid="ds-inline-error" field="name" values={NAMES.slice(0, 1)} fails />
+      </div>
     </Preview>
   ),
   props: [
-    requiredProp("grid", "string", "dsPropInlineGrid"),
     requiredProp("value", "string", "dsPropInlineTextValue"),
-    requiredProp("fieldLabel", "string", "dsPropInlineFieldLabel"),
     requiredProp("onSave", "(next: string) => Promise<boolean | undefined>", "dsPropInlineSave"),
-    requiredProp("errorMessage, errorTitle", "string", "dsPropInlineError"),
-    { name: "placeholder", type: "string", description: "dsPropInlineTextPlaceholder" },
-    { name: "multiline", type: "boolean", default: "false", description: "dsPropInlineMultiline" },
-    { name: "maxLength", type: "number", description: "dsPropInlineMaxLength" },
+    ...inlineCellProps,
+    prop("placeholder", "string", "dsPropInlineTextPlaceholder"),
+    booleanProp("multiline", "dsPropInlineMultiline"),
+    prop("maxLength", "number", "dsPropInlineMaxLength"),
+    prop("className", "string", "dsPropClassName"),
   ],
-  guidelines: [textGuideline("dsDocInlineTextDo1", "dsDocInlineTextDont1")],
-  related: ["inline-select-cell", "editable-row-actions", "input"],
+  guidelines: [
+    {
+      do: {
+        text: "dsDocInlineTextDo1",
+        demo: <LongTextDemo grid="ds-inline-do" multiline />,
+      },
+      dont: {
+        text: "dsDocInlineTextDont1",
+        demo: <LongTextDemo grid="ds-inline-dont" multiline={false} />,
+      },
+    },
+  ],
+  related: [
+    "inline-select-cell",
+    "editable-row-actions",
+    "data-table",
+    "property-list",
+    "input",
+    "inline-text-form",
+  ],
 };
 
 export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
@@ -272,7 +397,7 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
   accessibility: "dsDocInlineSelectA11y",
   preview: (
     <Preview className="block">
-      <InlineSelectDemo />
+      <InlineSelectDemo grid="ds-inline-select" />
     </Preview>
   ),
   variantNotes: [
@@ -280,32 +405,54 @@ export const INLINE_SELECT_CELL_DOC: ComponentDoc = {
     { label: "wrap", text: "dsDocInlineSelectWrap" },
   ],
   variants: (
-    <Preview className="block">
-      <InlineSelectDemo clearable />
+    <Preview className="block space-y-8">
+      <div className="space-y-2">
+        <p className="type-meta">emptyLabel</p>
+        <InlineSelectDemo grid="ds-inline-clear" clearable empty />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">renderValue</p>
+        <InlineSelectDemo grid="ds-inline-render" badges />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">framed</p>
+        <InlineSelectDemo grid="ds-inline-framed" framed />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">wrap</p>
+        <WrappingSelectDemo />
+      </div>
     </Preview>
   ),
   props: [
-    requiredProp("grid", "string", "dsPropInlineGrid"),
-    requiredProp("value", "string | null", "dsPropInlineSelectValue"),
+    requiredProp("value", "string | null | undefined", "dsPropInlineSelectValue"),
     requiredProp("options", "string[]", "dsPropInlineSelectOptions"),
     requiredProp("labelForOption", "(value: string) => string", "dsPropInlineSelectLabel"),
-    requiredProp("fieldLabel", "string", "dsPropInlineFieldLabel"),
     requiredProp(
       "onSave",
       "(next: string | null) => Promise<boolean | undefined>",
       "dsPropInlineSave",
     ),
-    requiredProp("errorMessage, errorTitle", "string", "dsPropInlineError"),
-    { name: "emptyLabel", type: "string", description: "dsPropInlineSelectEmpty" },
-    {
-      name: "renderValue",
-      type: "(value: string) => ReactNode",
-      description: "dsPropInlineSelectRender",
-    },
-    { name: "wrap", type: "boolean", default: "false", description: "dsPropInlineSelectWrap" },
+    ...inlineCellProps,
+    prop("emptyLabel", "string", "dsPropInlineSelectEmpty"),
+    prop("renderValue", "(value: string) => ReactNode", "dsPropInlineSelectRender"),
+    booleanProp("wrap", "dsPropInlineSelectWrap"),
+    booleanProp("framed", "dsPropInlineSelectFramed"),
+    prop("className", "string", "dsPropClassName"),
   ],
-  guidelines: [textGuideline("dsDocInlineSelectDo1", "dsDocInlineSelectDont1")],
-  related: ["inline-text-cell", "select", "editable-row-actions"],
+  guidelines: [
+    {
+      do: {
+        text: "dsDocInlineSelectDo1",
+        demo: <InlineSelectDemo grid="ds-inline-required" />,
+      },
+      dont: {
+        text: "dsDocInlineSelectDont1",
+        demo: <InlineSelectDemo grid="ds-inline-optional" clearable empty />,
+      },
+    },
+  ],
+  related: ["inline-text-cell", "select", "editable-row-actions", "data-table", "sponsor-sheet"],
 };
 
 export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
@@ -314,7 +461,7 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
   accessibility: "dsDocEditableActionsA11y",
   preview: (
     <Preview className="block">
-      <RowActionsDemo />
+      <RowActionsDemo grid="ds-row-menu" />
     </Preview>
   ),
   variantNotes: [
@@ -322,24 +469,29 @@ export const EDITABLE_ROW_ACTIONS_DOC: ComponentDoc = {
     { label: "icons", text: "dsDocEditableActionsIcons" },
   ],
   variants: (
-    <Preview className="block">
-      <RowActionsDemo icons />
+    <Preview className="block space-y-8">
+      <div className="space-y-2">
+        <p className="type-meta">href</p>
+        <RowActionsDemo grid="ds-row-link" opens />
+      </div>
+      <div className="space-y-2">
+        <p className="type-meta">icons</p>
+        <RowActionsDemo grid="ds-row-icons" icons />
+      </div>
     </Preview>
   ),
   props: [
     requiredProp("grid", "string", "dsPropInlineGrid"),
     requiredProp("name", "string", "dsPropEditableActionsName"),
     requiredProp("actions", "RowAction[]", "dsPropEditableActionsActions"),
-    {
-      name: "onEdit",
-      type: "(trigger: HTMLButtonElement) => void",
-      description: "dsPropEditableActionsOnEdit",
-    },
-    { name: "href", type: "string", description: "dsPropEditableActionsHref" },
-    { name: "icons", type: "boolean", default: "false", description: "dsPropEditableActionsIcons" },
+    prop("onEdit", "(trigger: HTMLButtonElement) => void", "dsPropEditableActionsOnEdit"),
+    prop("href", "string", "dsPropEditableActionsHref"),
+    booleanProp("icons", "dsPropEditableActionsIcons"),
   ],
-  guidelines: [textGuideline("dsDocEditableActionsDo1", "dsDocEditableActionsDont1")],
-  related: ["row-actions", "inline-text-cell", "icon-button"],
+  guidelines: [
+    { do: { text: "dsDocEditableActionsDo1" }, dont: { text: "dsDocEditableActionsDont1" } },
+  ],
+  related: ["row-actions", "inline-text-cell", "inline-select-cell", "data-table", "icon-button"],
 };
 
 export const SORTABLE_ITEM_DOC: ComponentDoc = {
@@ -351,44 +503,68 @@ export const SORTABLE_ITEM_DOC: ComponentDoc = {
       <SortableDemo />
     </Preview>
   ),
+  variants: (
+    <Preview className="block">
+      <MatrixRow label="hideWhileDragging">
+        <SortableDemo overlay />
+      </MatrixRow>
+    </Preview>
+  ),
+  states: (
+    <Preview className="block">
+      <MatrixRow label="disabled">
+        <SortableDemo locked />
+      </MatrixRow>
+    </Preview>
+  ),
   props: [
     requiredProp("id", "string", "dsPropSortableId"),
     requiredProp("children", "({ attributes, listeners }) => ReactNode", "dsPropSortableChildren"),
-    { name: "data", type: "Record<string, unknown>", description: "dsPropSortableData" },
-    {
-      name: "hideWhileDragging",
-      type: "boolean",
-      default: "false",
-      description: "dsPropSortableHide",
-    },
+    prop("data", "Record<string, unknown>", "dsPropSortableData"),
+    booleanProp("hideWhileDragging", "dsPropSortableHide"),
+    prop("disabled", "boolean", "dsPropSortableDisabled"),
     requiredProp("DragHandle label", "string", "dsPropSortableLabel"),
-    {
-      name: "DragHandle attributes, listeners",
-      type: "useSortable()",
-      description: "dsPropSortableHandle",
-    },
-    { name: "disabled", type: "boolean", description: "dsPropSortableDisabled" },
-    { name: "DragHandle disabled", type: "boolean", description: "dsPropSortableDisabled" },
+    prop("DragHandle attributes", "DraggableAttributes", "dsPropSortableAttributes"),
+    prop("DragHandle listeners", "DraggableSyntheticListeners", "dsPropSortableListeners"),
+    prop("DragHandle disabled", "boolean", "dsPropSortableHandleDisabled"),
+    prop("SortableArea onDragEnd", "(event: DragEndEvent) => void", "dsPropSortableDragEnd"),
   ],
-  guidelines: [textGuideline("dsDocSortableDo1", "dsDocSortableDont1")],
-  related: ["icon-button", "row-actions"],
+  guidelines: [
+    {
+      do: { text: "dsDocSortableDo1", demo: <HandleNames /> },
+      dont: { text: "dsDocSortableDont1", demo: <HandleNames generic /> },
+    },
+  ],
+  related: ["icon-button", "row-actions", "page-row"],
 };
 
-function PropertyListDemo({ locked = false }: { locked?: boolean }) {
+function PropertyListDemo({
+  locked = false,
+  stacked = false,
+  fold = true,
+}: {
+  locked?: boolean;
+  stacked?: boolean;
+  fold?: boolean;
+}) {
   const { t } = useLocale();
-  const person = people[0];
   const [status, setStatus] = useState<string | null>("confirmed");
   const [notes, setNotes] = useState<string | null>(null);
-  const [roles, setRoles] = useState<string[]>([person.role]);
+  const [roles, setRoles] = useState<string[]>([ADA.role]);
   return (
-    <PropertyList title={t("designSystemSampleProperties")} className="w-full max-w-sm">
+    <PropertyList
+      title={t("designSystemSampleProperties")}
+      stacked={stacked}
+      fold={fold}
+      className="w-full max-w-sm"
+    >
       <SelectProperty
         label={t("statusColumn")}
         value={status}
         disabled={locked}
         options={[
           { value: "confirmed", label: t("confirmed") },
-          { value: "waiting", label: t("waiting") },
+          { value: "pending", label: t("designSystemSamplePending") },
         ]}
         onSave={async (next) => setStatus(next)}
       />
@@ -396,7 +572,7 @@ function PropertyListDemo({ locked = false }: { locked?: boolean }) {
         label={t("colRole")}
         value={roles}
         disabled={locked}
-        options={ROLES.map((role) => ({ value: role, label: role }))}
+        options={ROLES.map((role) => ({ value: role, label: t(SAMPLE_ROLE_LABELS[role]) }))}
         onSave={async (next) => setRoles(next)}
       />
       <TextProperty
@@ -406,7 +582,38 @@ function PropertyListDemo({ locked = false }: { locked?: boolean }) {
         multiline
         onSave={async (next) => setNotes(next)}
       />
-      <Property label={t("email")}>{person.email}</Property>
+      <Property label={t("email")}>{ADA.email}</Property>
+      <Property label={t("projects")}>{"Open Campus"}</Property>
+      <Property label={t("shirtSize")}>{"M"}</Property>
+    </PropertyList>
+  );
+}
+
+function BlankProperty({ dash = false }: { dash?: boolean }) {
+  const { t } = useLocale();
+  const [notes, setNotes] = useState<string | null>(dash ? "-" : null);
+  return (
+    <PropertyList title={t("designSystemSampleProperties")} className="w-full">
+      <TextProperty
+        label={t("staffNotesLabel")}
+        value={notes}
+        onSave={async (next) => setNotes(next)}
+      />
+    </PropertyList>
+  );
+}
+
+function CompactPropertyListDemo() {
+  const { t } = useLocale();
+  return (
+    <PropertyList
+      compact
+      fold={false}
+      title={t("designSystemSampleProperties")}
+      className="text-sm"
+    >
+      <Property label={t("colRole")}>{t(SAMPLE_ROLE_LABELS[ADA.role])}</Property>
+      <Property label={t("email")}>{ADA.email}</Property>
     </PropertyList>
   );
 }
@@ -415,45 +622,94 @@ export const PROPERTY_LIST_DOC: ComponentDoc = {
   purpose: "dsDocPropertyListPurpose",
   usage: "dsDocPropertyListUsage",
   accessibility: "dsDocPropertyListA11y",
+  playground: ({ stacked, fold }) => (
+    <PropertyListDemo stacked={stacked === true} fold={fold === true} />
+  ),
   preview: (
     <Preview>
       <PropertyListDemo />
     </Preview>
   ),
+  variants: (
+    <MatrixRow label="compact">
+      <CompactPropertyListDemo />
+    </MatrixRow>
+  ),
   states: (
-    <Preview>
-      <PropertyListDemo locked />
+    <Preview className="block">
+      <MatrixRow label="disabled">
+        <PropertyListDemo locked />
+      </MatrixRow>
     </Preview>
   ),
   props: [
     requiredProp("title", "string", "dsPropPropertyListTitle"),
-    { name: "fold", type: "boolean", default: "true", description: "dsPropPropertyListFold" },
-    {
-      name: "stacked",
-      type: "boolean",
-      default: "false",
-      description: "dsPropPropertyListStacked",
-    },
+    prop("fold", "boolean", "dsPropPropertyListFold", "true"),
+    booleanProp("stacked", "dsPropPropertyListStacked"),
+    { ...booleanProp("compact", "dsPropPropertyListCompact"), fixed: true },
+    prop("className", "string", "dsPropClassName"),
+    requiredProp("Property label", "string", "dsPropPropertyListLabel"),
+    prop("Property children", "ReactNode", "dsPropPropertyListValue"),
+    requiredProp("TextProperty label", "string", "dsPropPropertyListLabel"),
+    requiredProp("TextProperty value", "string | null", "dsPropPropertyListText"),
     requiredProp(
-      "TextProperty label / value / onSave",
-      "string, string | null, function",
-      "dsPropPropertyListText",
+      "TextProperty onSave",
+      "(next: string | null) => Promise<unknown>",
+      "dsPropPropertyListSave",
     ),
     {
-      name: "TextProperty multiline / maxLength",
-      type: "boolean / number",
-      description: "dsPropPropertyListMultiline",
+      ...booleanProp("TextProperty multiline", "dsPropPropertyListMultiline"),
+      fixed: true,
     },
-    requiredProp("SelectProperty options", "{ value, label }[]", "dsPropPropertyListOptions"),
+    prop("TextProperty maxLength", "number", "dsPropInlineMaxLength"),
     {
-      name: "SelectProperty clearable",
+      name: "TextProperty disabled",
       type: "boolean",
-      default: "false",
-      description: "dsPropPropertyListClearable",
+      fixed: true,
+      description: "dsPropPropertyListDisabled",
     },
+    requiredProp("SelectProperty label", "string", "dsPropPropertyListLabel"),
+    requiredProp("SelectProperty value", "string | null", "dsPropPropertyListText"),
+    requiredProp("SelectProperty options", "{ value, label }[]", "dsPropPropertyListOptions"),
+    requiredProp(
+      "SelectProperty onSave",
+      "(next: string | null) => Promise<unknown>",
+      "dsPropPropertyListSave",
+    ),
+    {
+      name: "SelectProperty disabled",
+      type: "boolean",
+      fixed: true,
+      description: "dsPropPropertyListDisabled",
+    },
+    requiredProp("MultiSelectProperty label", "string", "dsPropPropertyListLabel"),
     requiredProp("MultiSelectProperty value", "string[]", "dsPropPropertyListMulti"),
-    { name: "TextProperty disabled", type: "boolean", description: "dsPropPropertyListDisabled" },
+    requiredProp("MultiSelectProperty options", "{ value, label }[]", "dsPropPropertyListChoices"),
+    requiredProp(
+      "MultiSelectProperty onSave",
+      "(next: string[]) => Promise<unknown>",
+      "dsPropPropertyListSave",
+    ),
+    {
+      name: "MultiSelectProperty disabled",
+      type: "boolean",
+      fixed: true,
+      description: "dsPropPropertyListDisabled",
+    },
   ],
-  guidelines: [textGuideline("dsDocPropertyListDo1", "dsDocPropertyListDont1")],
-  related: ["inline-text-cell", "select", "multi-select"],
+  guidelines: [
+    {
+      do: { text: "dsDocPropertyListDo1", demo: <BlankProperty /> },
+      dont: { text: "dsDocPropertyListDont1", demo: <BlankProperty dash /> },
+    },
+  ],
+  related: [
+    "record-layout",
+    "side-panel-editor",
+    "inline-text-cell",
+    "figure-list",
+    "select",
+    "multi-select",
+    "inline-text-form",
+  ],
 };

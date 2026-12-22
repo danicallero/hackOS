@@ -94,7 +94,7 @@ export function merchColumns(
       label: t("merchItem"),
       name: true,
       width: "w-[24%]",
-      cell: (row) => <span className="block truncate font-medium">{row.item}</span>,
+      cell: (row) => <span className="block truncate type-row-title">{row.item}</span>,
       detail: (row, { writable, grid }) =>
         writable ? (
           <InlineTextCell

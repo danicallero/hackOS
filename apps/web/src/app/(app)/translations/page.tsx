@@ -98,7 +98,7 @@ export default function TranslationsPage() {
       sortValue: (item) => contentName(item, t).toLowerCase(),
       cell: (item) => (
         <div className="min-w-0">
-          <p className="truncate font-medium">{contentName(item, t)}</p>
+          <p className="truncate type-row-title">{contentName(item, t)}</p>
           <p {...ROW_META}>{t(CONTENT_TYPE_LABELS[item.type])}</p>
         </div>
       ),

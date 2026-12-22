@@ -30,7 +30,7 @@ export function CoverageTimeline({
   const nowMs = Date.parse(nowAt);
   return (
     <figure className="min-w-0 space-y-3">
-      <figcaption className="text-muted-foreground flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 text-xs">
+      <figcaption className="flex flex-wrap items-center gap-x-(--page-section-gap) gap-y-1 type-meta">
         <span className="inline-flex items-center gap-(--space-related)">
           <span aria-hidden="true" className="bg-chart-1 inline-block h-3 w-2 rounded-t-mark" />
           {t("helpDeskScheduledCount")}
@@ -130,7 +130,7 @@ function DayRow({
     >
       <div className="min-w-0">
         <h3 className="type-subheading">{label}</h3>
-        <p className="text-muted-foreground text-xs tabular-nums">{summary}</p>
+        <p className="type-meta tabular-nums">{summary}</p>
       </div>
       <div className="min-w-0 space-y-1">
         <div ref={group} className={cn("relative border-b border-border", BAR_AREA)}>
@@ -160,7 +160,7 @@ function DayRow({
                 {slot.scheduled > 0 ? (
                   <span
                     aria-hidden="true"
-                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 text-xs leading-none font-medium text-primary-foreground tabular-nums group-hover:opacity-80"
+                    className="bg-chart-1 flex w-[calc(100%-2px)] max-w-6 justify-center rounded-t-mark pt-0.5 type-label leading-none text-primary-foreground tabular-nums group-hover:opacity-80"
                     style={{ height: `${(slot.scheduled / max) * 100}%` }}
                   >
                     {labelled && (slot.scheduled / max) * 64 >= 14 ? slot.scheduled : null}

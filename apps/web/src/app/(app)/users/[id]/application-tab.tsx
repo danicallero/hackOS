@@ -152,7 +152,7 @@ export function ApplicationTab({ userId }: { userId: number }) {
           <li key={r.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
               <p className="truncate type-label">{r.application_name}</p>
-              <p className="text-muted-foreground text-xs">
+              <p className="type-meta">
                 {grantedRoleNameLabel(r.application_granted_role_name, t)}
                 {r.submitted_at
                   ? t("submittedOnInline", {

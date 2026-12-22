@@ -200,9 +200,7 @@ export function CreateProjectPanel({
               aria-describedby={metadataErrors.name ? "staff-project-name-error" : undefined}
             />
             {metadataErrors.name && (
-              <FieldError id="staff-project-name-error" className="pb-0">
-                {metadataErrors.name}
-              </FieldError>
+              <FieldError id="staff-project-name-error">{metadataErrors.name}</FieldError>
             )}
           </div>
           {definition.loading && <Spinner />}
@@ -310,9 +308,7 @@ export function CreateProjectPanel({
               aria-describedby={metadataErrors.members ? "staff-project-team-error" : undefined}
             />
             {metadataErrors.members && (
-              <FieldError id="staff-project-team-error" className="pb-0">
-                {metadataErrors.members}
-              </FieldError>
+              <FieldError id="staff-project-team-error">{metadataErrors.members}</FieldError>
             )}
           </section>
           <div className="space-y-2">

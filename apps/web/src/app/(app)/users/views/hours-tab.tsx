@@ -58,7 +58,7 @@ export function HoursTab({
       id: "user",
       header: t("columnUser"),
       sortValue: (row) => `${row.surname ?? ""} ${row.name ?? ""}`.trim().toLowerCase(),
-      className: "font-medium",
+      className: "type-row-title",
       cell: (row) => <PersonName row={row} />,
     },
     {

@@ -11,6 +11,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AccessDenied } from "@/components/common/access-denied";
 import { EmptyState } from "@/components/common/empty-state";
+import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
@@ -36,7 +37,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { rolesApi } from "@/lib/roles-api";
@@ -294,12 +294,12 @@ function PermissionsPageContent() {
               control={form.control}
               name="eventAccess"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                  <FormLabel className="font-normal">{t("roleEventAccessLabel")}</FormLabel>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </FormItem>
+                <SwitchRow
+                  plain
+                  label={t("roleEventAccessLabel")}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
               )}
             />
             {templates.length > 0 && (

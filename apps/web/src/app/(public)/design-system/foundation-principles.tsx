@@ -1,6 +1,6 @@
 "use client";
 
-import { PageSection } from "@/components/common/page-section";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Surface } from "@/components/ui/surface";
@@ -72,11 +72,11 @@ function LayoutExamples() {
             demo: (
               <div className="w-full">
                 <PageSection title={t("designSystemSamplePeople")}>
-                  {rows.map((person) => (
-                    <div key={person.id} className="px-2 py-2 text-sm">
-                      {person.name}
-                    </div>
-                  ))}
+                  <RowList>
+                    {rows.map((person) => (
+                      <PageRow key={person.id} href={null} compact title={person.name} />
+                    ))}
+                  </RowList>
                 </PageSection>
               </div>
             ),
@@ -108,13 +108,17 @@ function FeedbackExamples() {
         {
           do: {
             text: "dsPrincipleFeedbackDo",
-            demo: <StaleDataNotice inline onRetry={() => {}} />,
+            demo: (
+              <div className="h-28 w-full transform-gpu [--cookie-notice-inset:0px]">
+                <StaleDataNotice onRetry={() => {}} />
+              </div>
+            ),
           },
           dont: {
             text: "dsPrincipleFeedbackDont",
             demo: (
               <Alert variant="destructive" className="w-full">
-                <AlertTitle>{t("designSystemSampleError")}</AlertTitle>
+                <AlertTitle>{t("designSystemSampleVague")}</AlertTitle>
               </Alert>
             ),
           },

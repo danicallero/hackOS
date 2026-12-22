@@ -1,24 +1,18 @@
-import { EMILIA_ART, type MascotArtKind } from "@hackos/shared/mascot-art";
+import { EMILIA_ART, EMILIA_STANDING, type MascotArtKind } from "@hackos/shared/mascot-art";
 
 /**
  * A deployment rebrands by pointing these at its own files under `public/`, or sets
  * `BRAND_ARTWORK` to `null` (docs/design-web.md § Branding a deployment).
  */
-interface Art {
-  src: string;
-  width: number;
-  height: number;
-}
-
 export interface BrandArtwork {
-  /** Transparent, feet on the bottom edge: it stands on the auth footer's line. */
-  mascot: Art;
+  /** Walks on the auth footer's line, in the empty-state set's style. */
+  mascot: typeof EMILIA_STANDING;
   /** The mascot on the empty-state kinds it draws, as SVG markup of that set. */
   emptyArt: Record<MascotArtKind, readonly string[]>;
 }
 
 export const BRAND_ARTWORK: BrandArtwork | null = {
-  mascot: { src: "/errors/emilia-404.png", width: 310, height: 720 },
+  mascot: EMILIA_STANDING,
   emptyArt: EMILIA_ART,
 };
 

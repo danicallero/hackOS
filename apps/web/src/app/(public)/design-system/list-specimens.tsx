@@ -4,92 +4,77 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserIcon } from "@phosphor-icons/react/dist/csr/User";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
-import { useState } from "react";
-import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
-import { EmptyState } from "@/components/common/empty-state";
+import { useSearchParams } from "next/navigation";
+import { useId, useState } from "react";
+import { DataTable } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { PageHeader } from "@/components/common/page-header";
 import { PageRow } from "@/components/common/page-section";
-import { KeyFacts } from "@/components/common/record-layout";
-import { SplitView } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useLocale } from "@/lib/i18n";
 import { matchesSearch } from "@/lib/search-text";
 import { toast } from "@/lib/toast";
-import { EditorPreview } from "./overlay-demos";
+import { useDemoRows } from "./demo-rows";
+import { EditorField, EditorPreview } from "./overlay-demos";
+import { PersonStatus, usePersonColumns } from "./people-demo";
+import { RequestsDemo } from "./requests-demo";
 import {
   designSystemHref,
   SAMPLE_PEOPLE,
   SAMPLE_REQUESTS,
+  SAMPLE_ROLE_LABELS,
   type SamplePerson,
   type SampleRequest,
 } from "./samples";
 
 type Subset = "all" | "confirmed" | "waiting";
 
+const SUBSET_LABELS = {
+  all: "designSystemSampleAll",
+  confirmed: "confirmed",
+  waiting: "designSystemSampleWaiting",
+} as const;
+
 const inSubset = (subset: Subset) => (person: SamplePerson) =>
   subset === "all" || person.confirmed === (subset === "confirmed");
 
 export function IndexSpecimen() {
-  const { t, language } = useLocale();
-  const [subset, setSubset] = useState<Subset>("all");
+  const { t } = useLocale();
+  const requested = useSearchParams().get("subset");
+  const [subset, setSubset] = useState<Subset>(requested === "confirmed" ? requested : "all");
   const [query, setQuery] = useState("");
   const [roles, setRoles] = useState<string[]>([]);
-  const [editorOpen, setEditorOpen] = useState(false);
-  const joined = new Intl.DateTimeFormat(language, { day: "numeric", month: "short" });
-  const rows = SAMPLE_PEOPLE.filter(inSubset(subset)).filter(
-    (person) =>
-      matchesSearch(`${person.name} ${person.email}`, query) &&
-      (roles.length === 0 || roles.includes(person.role)),
-  );
-  const columns: Column<SamplePerson>[] = [
-    {
-      id: "name",
-      header: t("name"),
-      sortValue: (person) => person.name,
-      cell: (person) => (
-        <>
-          <span className="block truncate font-medium">{person.name}</span>
-          <span {...ROW_META}>{person.email}</span>
-        </>
-      ),
-    },
-    {
-      id: "role",
-      header: t("colRole"),
-      sortValue: (person) => person.role,
-      attribute: (person) => person.role,
-      cell: (person) => person.role,
-    },
-    {
-      id: "status",
-      header: t("statusColumn"),
-      attribute: (person) => person.confirmed,
-      cell: (person) => <PersonStatus confirmed={person.confirmed} />,
-    },
-    {
-      id: "joined",
-      header: t("designSystemSampleJoined"),
-      align: "right",
-      sortValue: (person) => person.joined,
-      cell: (person) => (
-        <span className="tabular-nums">{joined.format(new Date(person.joined))}</span>
-      ),
-    },
-  ];
-  const count = (value: Subset) => SAMPLE_PEOPLE.filter(inSubset(value)).length;
+  const [editing, setEditing] = useState<SamplePerson | "new" | null>(null);
+  const { rows: people, setRows, remove, update } = useDemoRows(SAMPLE_PEOPLE);
+  const rows = people
+    .filter(inSubset(subset))
+    .filter(
+      (person) =>
+        matchesSearch(`${person.name} ${person.email}`, query) &&
+        (roles.length === 0 || roles.includes(person.role)),
+    );
+  const columns = usePersonColumns();
+  const count = (value: Subset) => people.filter(inSubset(value)).length;
   return (
     <Tabs value={subset} onValueChange={(value) => setSubset(value as Subset)}>
       <PageHeader
         headingLevel={2}
         reserveNavigation={false}
         title={t("designSystemSamplePeople")}
-        count={SAMPLE_PEOPLE.length}
+        count={people.length}
         primaryAction={
-          <Button onClick={() => setEditorOpen(true)}>
+          <Button onClick={() => setEditing("new")}>
             <UserPlusIcon aria-hidden="true" />
             {t("designSystemSampleInvite")}
           </Button>
@@ -101,7 +86,7 @@ export function IndexSpecimen() {
             onValueChange={setSubset}
             items={(["all", "confirmed", "waiting"] as const).map((value) => ({
               value,
-              label: t(value === "all" ? "designSystemSampleAll" : value),
+              label: t(SUBSET_LABELS[value]),
               count: count(value),
             }))}
           />
@@ -118,7 +103,7 @@ export function IndexSpecimen() {
               icon: UserIcon,
               options: [...new Set(SAMPLE_PEOPLE.map((person) => person.role))].map((role) => ({
                 value: role,
-                label: role,
+                label: t(SAMPLE_ROLE_LABELS[role]),
               })),
               value: roles,
               onChange: setRoles,
@@ -130,29 +115,30 @@ export function IndexSpecimen() {
           empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
           data={rows}
           getRowId={(person) => person.id}
-          getRowHref={() => designSystemHref("record")}
+          getRowHref={(person) => designSystemHref("record", `&person=${person.id}`)}
           hideConstantColumns
           renderMobileRow={(person) => (
             <PageRow
-              href={designSystemHref("record")}
+              href={designSystemHref("record", `&person=${person.id}`)}
               title={person.name}
               subtitle={person.email}
               trailing={<PersonStatus confirmed={person.confirmed} />}
             />
           )}
-          rowActions={() => [
+          rowName={(person) => person.name}
+          rowActions={(person) => [
             {
               id: "edit",
               label: t("designSystemSampleEdit"),
               icon: <PencilSimpleIcon aria-hidden="true" />,
-              onSelect: () => setEditorOpen(true),
+              onSelect: () => setEditing(person),
             },
             {
               id: "remove",
               label: t("remove"),
               icon: <TrashIcon aria-hidden="true" />,
               destructive: true,
-              onSelect: () => toast.info(t("surfaceDecisionHelp")),
+              onSelect: () => remove([person.id]),
             },
           ]}
           filteredEmpty={{
@@ -164,27 +150,86 @@ export function IndexSpecimen() {
           }}
         />
       </TabsContent>
-      <EditorPreview open={editorOpen} onOpenChange={setEditorOpen} />
+      <PersonEditor
+        person={editing === "new" ? null : editing}
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        onSave={(change) =>
+          editing === "new"
+            ? setRows((current) => [
+                {
+                  ...change,
+                  id: `new-${current.length}`,
+                  confirmed: false,
+                  joined: new Date().toISOString(),
+                },
+                ...current,
+              ])
+            : editing && update(editing.id, change)
+        }
+      />
     </Tabs>
   );
 }
 
-export function InboxSpecimen() {
-  const { t, language } = useLocale();
-  const [selected, setSelected] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [resolved, setResolved] = useState<string[]>([]);
-  const ago = new Intl.RelativeTimeFormat(language, { numeric: "auto", style: "short" });
-  const open = SAMPLE_REQUESTS.filter((request) => !resolved.includes(request.id));
-  const items = open.filter((request) =>
-    matchesSearch(`${request.title} ${request.author} ${request.topic}`, query),
+export function PersonEditor({
+  person,
+  open,
+  onClose,
+  onSave,
+}: {
+  person: SamplePerson | null;
+  open: boolean;
+  onClose: () => void;
+  onSave: (change: Pick<SamplePerson, "name" | "email" | "role">) => void;
+}) {
+  const { t } = useLocale();
+  const roleId = useId();
+  return (
+    <EditorPreview
+      open={open}
+      onOpenChange={onClose}
+      title={t(person ? "designSystemSampleEditPerson" : "designSystemSampleInvitePerson")}
+      onSave={(data) =>
+        onSave({
+          name: String(data.get("name")),
+          email: String(data.get("email")),
+          role: String(data.get("role")),
+        })
+      }
+    >
+      <EditorField name="name" label="name" value={person?.name} required />
+      <EditorField name="email" label="email" type="email" value={person?.email} required />
+      <div className="space-y-2">
+        <Label htmlFor={roleId}>{t("colRole")}</Label>
+        <Select name="role" defaultValue={person?.role ?? "Participant"}>
+          <SelectTrigger id={roleId} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(SAMPLE_ROLE_LABELS).map(([role, label]) => (
+              <SelectItem key={role} value={role}>
+                {t(label)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </EditorPreview>
   );
+}
+
+export function InboxSpecimen() {
+  const { t } = useLocale();
+  const [resolved, setResolved] = useState<string[]>([]);
+  const open = SAMPLE_REQUESTS.filter((request) => !resolved.includes(request.id));
+  const reopen = (id: string) => setResolved((current) => current.filter((other) => other !== id));
   const resolve = (request: SampleRequest) => {
     setResolved((current) => [...current, request.id]);
     toast.success(t("designSystemSampleResolved"), {
       action: {
         label: t("undo"),
-        onClick: () => setResolved((current) => current.filter((id) => id !== request.id)),
+        onClick: () => reopen(request.id),
       },
     });
   };
@@ -196,74 +241,32 @@ export function InboxSpecimen() {
         title={t("helpDeskTitle")}
         count={open.length}
       />
-      <SplitView
-        label={t("designSystemSampleRequests")}
+      <RequestsDemo
         storageKey="design-system-inbox"
-        items={items}
-        getKey={(request) => request.id}
-        selectedKey={selected}
-        onSelectedKeyChange={setSelected}
-        toolbar={
-          <ListToolbar
-            search={{
-              label: t("designSystemSampleSearchRequests"),
-              value: query,
-              onValueChange: setQuery,
-            }}
-          />
-        }
-        empty={
-          query.trim() ? (
-            <EmptyState
-              art="search"
-              title={t("noResultsLabel")}
-              action={
-                <Button variant="outline" onClick={() => setQuery("")}>
-                  {t("clearSearch")}
-                </Button>
-              }
-            />
-          ) : (
-            <EmptyState art="inbox" title={t("designSystemSampleInboxEmpty")} />
+        source={SAMPLE_REQUESTS}
+        open={open}
+        status={(request) =>
+          resolved.includes(request.id) && (
+            <StatusBadge tone="success">{t("helpDeskResolved")}</StatusBadge>
           )
         }
-        renderItem={(request) => (
-          <span className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-sm font-medium">{request.title}</span>
-            <span className="text-muted-foreground flex flex-wrap gap-x-3 text-meta">
-              <span>{request.author}</span>
-              <span className="tabular-nums">{ago.format(-request.minutesAgo, "minute")}</span>
-            </span>
-          </span>
-        )}
-        renderDetail={(request) => (
-          <div className="space-y-(--page-section-gap)">
-            <header className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <h3 className="type-section-title wrap-anywhere">{request.title}</h3>
-                <KeyFacts>
-                  <span key="author">{request.author}</span>
-                  <span key="topic">{request.topic}</span>
-                  <span key="age" className="tabular-nums">
-                    {ago.format(-request.minutesAgo, "minute")}
-                  </span>
-                </KeyFacts>
-              </div>
-              <Button onClick={() => resolve(request)}>{t("designSystemSampleResolve")}</Button>
-            </header>
-            <p className="max-w-prose text-sm text-pretty">{request.body}</p>
-          </div>
-        )}
+        actions={(request, hold) =>
+          resolved.includes(request.id) ? (
+            <Button variant="outline" onClick={() => reopen(request.id)}>
+              {t("editionReopen")}
+            </Button>
+          ) : (
+            <Button
+              onClick={() => {
+                hold();
+                resolve(request);
+              }}
+            >
+              {t("designSystemSampleResolve")}
+            </Button>
+          )
+        }
       />
     </div>
-  );
-}
-
-function PersonStatus({ confirmed }: { confirmed: boolean }) {
-  const { t } = useLocale();
-  return (
-    <StatusBadge tone={confirmed ? "success" : "warning"}>
-      {t(confirmed ? "confirmed" : "waiting")}
-    </StatusBadge>
   );
 }

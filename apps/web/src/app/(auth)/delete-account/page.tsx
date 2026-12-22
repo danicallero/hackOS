@@ -156,9 +156,7 @@ function DeleteAccountInner() {
               }}
             />
             {passwordError ? (
-              <FieldError id="unverified-removal-password-error" className="pb-0">
-                {passwordError}
-              </FieldError>
+              <FieldError id="unverified-removal-password-error">{passwordError}</FieldError>
             ) : null}
           </div>
         ) : null}

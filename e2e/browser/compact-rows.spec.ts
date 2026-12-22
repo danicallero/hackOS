@@ -92,7 +92,7 @@ test("the order of a list shares the search's row and still sorts", async ({ pag
 
 test("the pages of a list are one row", async ({ page }) => {
   await open(page, "/users");
-  const footer = page.getByRole("navigation", { name: /tabla|páginas/i });
+  const footer = page.getByRole("navigation", { name: "Paginación" });
   await expect(footer.getByRole("button", { name: "Siguiente" })).toBeVisible();
   expect((await footer.boundingBox())!.height).toBeLessThan(76);
 });

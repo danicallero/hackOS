@@ -223,10 +223,10 @@ function RowText({
 }) {
   return (
     <span className="min-w-0 flex-1">
-      <span className={cn("block font-medium text-pretty", muted && "text-muted-foreground")}>
+      <span className={cn("block type-row-title text-pretty", muted && "text-muted-foreground")}>
         {title}
       </span>
-      {meta && <span className="block text-meta leading-5 text-muted-foreground">{meta}</span>}
+      {meta && <span className="block type-meta">{meta}</span>}
     </span>
   );
 }

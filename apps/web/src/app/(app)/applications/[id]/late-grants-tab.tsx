@@ -8,6 +8,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useId, useState } from "react";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { DateTimeInput } from "@/components/common/datetime-input";
+import { SwitchRow } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { RowActions } from "@/components/common/row-actions";
@@ -15,7 +16,6 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { api } from "@/lib/api";
 import { fromLocalInput } from "@/lib/applications";
@@ -40,7 +40,6 @@ export function LateGrantsTab({ id }: { id: number }) {
   const { t, language } = useLocale();
   const userFieldId = useId();
   const expiryId = useId();
-  const autoAcceptId = useId();
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [user, setUser] = useState<UserOption | null>(null);
@@ -106,10 +105,10 @@ export function LateGrantsTab({ id }: { id: number }) {
       header: t("lateGrantAccountColumn"),
       cell: (row) => (
         <div className="min-w-0">
-          <div className="truncate font-medium">
+          <div className="truncate type-row-title">
             {[row.name, row.surname].filter(Boolean).join(" ")}
           </div>
-          <div className="text-muted-foreground truncate text-xs">{row.email}</div>
+          <div className="truncate type-meta">{row.email}</div>
         </div>
       ),
     },
@@ -198,12 +197,12 @@ export function LateGrantsTab({ id }: { id: number }) {
               nullOption={{ label: t("lateGrantNoExpiry") }}
             />
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor={autoAcceptId} className="font-normal">
-              {t("lateGrantAutoAccept")}
-            </Label>
-            <Switch id={autoAcceptId} checked={autoAccept} onCheckedChange={setAutoAccept} />
-          </div>
+          <SwitchRow
+            plain
+            label={t("lateGrantAutoAccept")}
+            checked={autoAccept}
+            onCheckedChange={setAutoAccept}
+          />
         </form>
       </Modal>
 

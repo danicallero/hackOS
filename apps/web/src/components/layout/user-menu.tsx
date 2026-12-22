@@ -16,6 +16,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useRef } from "react";
+import { LanguageMenuItems } from "@/components/common/language-select";
+import { ThemeMenuItems } from "@/components/common/theme-toggle";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { APP_STORE_LINKS } from "@/components/onboarding/onboarding-steps";
 import { Button } from "@/components/ui/button";
@@ -37,9 +39,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useEditions, useViewedEditionKey } from "@/hooks/use-editions";
 import { useIsTruncated } from "@/hooks/use-is-truncated";
 import { signOut } from "@/lib/auth-client";
-import { languageName, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import { useSessionContext } from "@/lib/session";
-import type { Language } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { setViewedEdition } from "@/lib/viewed-edition";
 
@@ -47,8 +48,8 @@ import { setViewedEdition } from "@/lib/viewed-edition";
 export function UserMenu({ className }: { className?: string }) {
   const router = useRouter();
   const { me, refresh } = useSessionContext();
-  const { language, setLanguage, t } = useLocale();
-  const { setTheme, theme } = useTheme();
+  const { t } = useLocale();
+  const { theme } = useTheme();
   const { state: sidebarState, isMobile } = useSidebar();
   const identityRef = useRef<HTMLSpanElement>(null);
   const identityTruncated = useIsTruncated(identityRef, `${me?.name ?? ""}${me?.email ?? ""}`);
@@ -94,7 +95,7 @@ export function UserMenu({ className }: { className?: string }) {
                 {me.name && (
                   <>
                     {" "}
-                    <span className="text-muted-foreground block truncate text-xs">{me.email}</span>
+                    <span className="block truncate type-meta">{me.email}</span>
                   </>
                 )}
               </span>
@@ -121,10 +122,8 @@ export function UserMenu({ className }: { className?: string }) {
           }
           <span className="flex min-w-0 flex-col">
             <span className="truncate">{displayName}</span>
-            <span className="text-muted-foreground truncate text-xs font-normal">{me.email}</span>
-            <span className="text-muted-foreground mt-1 text-xs font-normal capitalize">
-              {me.visibleRoleName}
-            </span>
+            <span className="truncate type-meta font-normal">{me.email}</span>
+            <span className="mt-1 type-meta font-normal capitalize">{me.visibleRoleName}</span>
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -161,16 +160,7 @@ export function UserMenu({ className }: { className?: string }) {
             <TranslateIcon aria-hidden="true" className="size-4" /> {t("language")}
           </DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup
-              value={language}
-              onValueChange={(value) => setLanguage(value as Language)}
-            >
-              {(["es", "gl", "en"] as const).map((item) => (
-                <DropdownMenuRadioItem key={item} value={item}>
-                  {languageName(item)}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
+            <LanguageMenuItems />
           </DropdownMenuSubContent>
         </DropdownMenuSub>
         {shouldShowEditionSelector(editions) && (
@@ -191,9 +181,7 @@ export function UserMenu({ className }: { className?: string }) {
                   <DropdownMenuRadioItem key={edition.eventKey} value={edition.eventKey}>
                     {edition.name}
                     {edition.isCurrent && (
-                      <span className="text-muted-foreground ml-auto pl-3 text-xs">
-                        {t("editionCurrent")}
-                      </span>
+                      <span className="ml-auto pl-3 type-meta">{t("editionCurrent")}</span>
                     )}
                   </DropdownMenuRadioItem>
                 ))}
@@ -214,15 +202,7 @@ export function UserMenu({ className }: { className?: string }) {
               {t("toggleTheme")}
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              <DropdownMenuItem onClick={() => setTheme("light")}>
-                <SunIcon aria-hidden="true" className="size-4" /> {t("light")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme("dark")}>
-                <MoonIcon aria-hidden="true" className="size-4" /> {t("dark")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setTheme("system")}>
-                <MonitorIcon aria-hidden="true" className="size-4" /> {t("system")}
-              </DropdownMenuItem>
+              <ThemeMenuItems />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         )}

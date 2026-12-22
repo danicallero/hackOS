@@ -8,11 +8,11 @@ import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { useEffect, useState } from "react";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { AssignmentsEditor } from "@/components/queue/room-panels";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
@@ -158,11 +158,7 @@ export function RoomFormPanel({
               if (hasI18nText(name)) setNameError(false);
             }}
           />
-          {nameError && (
-            <FieldError id="room-form-name-error" className="pb-0">
-              {t("roomNameRequired")}
-            </FieldError>
-          )}
+          {nameError && <FieldError id="room-form-name-error">{t("roomNameRequired")}</FieldError>}
         </div>
 
         <MultilingualInput

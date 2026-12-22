@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 import { Collapsible as CollapsiblePrimitive } from "radix-ui";
 import { type ComponentProps, useEffect, useState } from "react";
 import { BrandMark } from "@/components/common/brand";
+import { Dot } from "@/components/common/dot";
 import { PlainButton } from "@/components/common/plain-button";
 import { ShortcutKbd, ShortcutTooltip } from "@/components/common/shortcut-hint";
 import { ThemeToggle } from "@/components/common/theme-toggle";
@@ -48,21 +49,16 @@ import { setCommandPaletteOpen } from "@/lib/shortcuts";
 /** Only on the collapsed icon rail, where there is no label to anchor a dot to. */
 function UnreadIconDot() {
   return (
-    <span
-      aria-hidden
-      className="border-sidebar bg-destructive absolute -top-0.5 -right-0.5 hidden size-2 rounded-full border group-data-[collapsible=icon]:block"
+    <Dot
+      tone="danger"
+      className="border-card absolute -top-0.5 -right-0.5 hidden size-2 border group-data-[collapsible=icon]:block"
     />
   );
 }
 
 /** Hidden on the collapsed rail, where the icon dot takes over. */
 function UnreadLabelDot() {
-  return (
-    <span
-      aria-hidden
-      className="bg-destructive ml-auto size-2 shrink-0 rounded-full group-data-[collapsible=icon]:hidden"
-    />
-  );
+  return <Dot tone="danger" className="ml-auto size-2 group-data-[collapsible=icon]:hidden" />;
 }
 
 function matchesPath(pathname: string, href: string) {
@@ -198,7 +194,7 @@ function NavGroup({
         <CollapsiblePrimitive.Trigger asChild disabled={!foldable}>
           <SidebarGroupLabel
             asChild
-            className="group/label h-7 cursor-pointer px-2 text-xs font-semibold tracking-[0.04em] text-muted-foreground uppercase hover:text-sidebar-foreground disabled:cursor-default disabled:hover:text-muted-foreground group-data-[collapsible=icon]:sr-only"
+            className="group/label h-7 cursor-pointer px-2 hover:text-foreground disabled:cursor-default disabled:hover:text-muted-foreground group-data-[collapsible=icon]:sr-only"
           >
             <PlainButton type="button" className="button-interaction">
               <span className="flex-1 text-left">{label}</span>
@@ -283,7 +279,7 @@ export function AppSidebar() {
                   }}
                 >
                   <BrandMark className="size-8 shrink-0 group-data-[collapsible=icon]:size-5" />
-                  <span className="text-lg font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+                  <span className="type-section-title group-data-[collapsible=icon]:hidden">
                     hackOS
                   </span>
                 </Link>
@@ -315,7 +311,7 @@ export function AppSidebar() {
           ))}
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-sidebar-border px-2 py-2">
+        <SidebarFooter className="border-t border-border px-2 py-2">
           <div className="flex items-center gap-1">
             <UserMenu className="min-w-0" />
             <div className="ml-auto shrink-0 group-data-[collapsible=icon]:hidden">

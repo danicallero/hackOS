@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { api } from "@/lib/api";
 import { signIn } from "@/lib/auth-client";
+import { handedOverEmail } from "@/lib/card-handover";
 import { API_URL } from "@/lib/env";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { resetOnboardingOffered } from "@/lib/onboarding";
@@ -75,7 +76,7 @@ function LoginInner() {
         password: z.string().min(1, t("required")),
       }),
     ),
-    defaultValues: { email: lockedEmail ?? "", password: "" },
+    defaultValues: { email: lockedEmail ?? handedOverEmail(), password: "" },
   });
 
   const emailValue = useWatch({ control: form.control, name: "email" });
@@ -146,10 +147,7 @@ function LoginInner() {
         )
       }
       footer={
-        <AuthCardFooter
-          lead={t("newToHackos")}
-          href={claimPath ?? withReturnPath("/signup", rawNext)}
-        >
+        <AuthCardFooter href={claimPath ?? withReturnPath("/signup", rawNext)}>
           {t("createAccount")}
         </AuthCardFooter>
       }
@@ -201,10 +199,7 @@ function LoginInner() {
           autoComplete="current-password"
           testId={UI_TEST_IDS.auth.password}
           labelAction={
-            <Link
-              href={forgotHref}
-              className="text-muted-foreground text-xs underline underline-offset-4"
-            >
+            <Link href={forgotHref} className="type-meta underline underline-offset-4">
               {t("forgotPassword")}
             </Link>
           }

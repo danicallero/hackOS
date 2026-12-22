@@ -20,16 +20,12 @@ not build a per-screen table or row layout.
 | Open a record | `getRowHref` (the first cell becomes a link) and/or `onRowClick` (a button) for rows without a page |
 | Row actions | `rowActions`: one `inline` or `showLabel` main task, the rest in a `⋯` shown on row hover or focus |
 | Bulk selection | `selectable`, with `ListToolbar` `selection` replacing the toolbar |
-| Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row` |
+| Narrow screens | `renderMobileRow` returning `MobileRow` (`leading`, `title`, `name`, `control`, `actions`, `trailing`, facts as children) or `MobileLinkRow` (`title`, `href`/`onOpen`, `control`) from `mobile-row`; labelled values are `MobileFacts`. A person in a cell is `PersonCell` |
 
 Change the look in those shared files, not in screens; spacing after a right-aligned
 column belongs to `DataTable`. A table with `renderRow` (sortable rows) mounts one
 layout at a time, because sortable rows register their id on mount. Manage schedule and
 settings libraries are grids edited in place (`grid`, `editable`, `editable-cells`).
-
-DataTable reports `onVisibleRowsChange` only when the row objects or their order
-change. Parent components may store that sequence and recreate column definitions
-without causing a sorted-table render loop that starves route transitions (H13).
 
 ## Server-paginated tables
 

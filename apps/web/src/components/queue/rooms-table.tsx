@@ -51,7 +51,7 @@ export function RoomsTable({
       id: "name",
       header: t("columnRoom"),
       sortValue: (room) => room.name.toLowerCase(),
-      className: "font-medium",
+      className: "type-row-title",
       cell: (room) => <span className="block truncate">{room.name}</span>,
     },
     {

@@ -53,6 +53,9 @@ timeline. A blocking queue-call error opens with its explanation already
 visible, while each notification keeps its own Sileo timeline when another
 toast arrives.
 
+A toast closes when its action runs. `onClose` runs once however it leaves (×, swipe,
+timeout, action), so state that waits for a toast resets there, never only in `action`.
+
 Use an action only when it has a real consequence (for example, Undo). Keep
 critical failures inline with a retry path; a toast should confirm or guide,
 not be the only error surface.

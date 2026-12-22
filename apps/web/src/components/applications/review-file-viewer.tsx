@@ -10,8 +10,8 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVerti
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DragHandle } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
-import { dialogIconButtonClass } from "@/components/common/modal";
 import { IconButton } from "@/components/ui/icon-button";
+import { overlayIconButtonClass } from "@/components/ui/overlay-guard";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { type FileViewerSide, fileViewerDockStyle } from "./review-file-docking";
@@ -102,7 +102,7 @@ export function ApplicationFileViewer({
                 href={file.href}
                 target="_blank"
                 rel="noreferrer"
-                className={dialogIconButtonClass}
+                className={overlayIconButtonClass}
                 aria-label={t("viewFileLabel")}
                 title={t("viewFileLabel")}
               >
@@ -149,10 +149,7 @@ export function ApplicationFileViewer({
               >
                 <CaretLeftIcon aria-hidden="true" />
               </IconButton>
-              <span
-                className="text-muted-foreground min-w-14 text-center text-xs tabular-nums"
-                aria-live="polite"
-              >
+              <span className="min-w-14 text-center type-meta tabular-nums" aria-live="polite">
                 {t("filePosition", { current: activeIndex + 1, total: files.length })}
               </span>
               <IconButton

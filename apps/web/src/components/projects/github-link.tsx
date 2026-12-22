@@ -86,7 +86,7 @@ export function GithubLink({
       {link ? (
         <div className="flex items-center justify-between gap-3">
           <a
-            className="row-link group flex min-h-10 min-w-0 flex-1 items-center gap-2 py-2 font-medium"
+            className="row-link group flex min-h-10 min-w-0 flex-1 items-center gap-2 py-2 type-row-title"
             href={`https://github.com/${link.fullName}`}
             target="_blank"
             rel="noreferrer"

@@ -21,7 +21,7 @@ const sileoMock = vi.hoisted(() => {
 
 vi.mock("sileo", () => ({ sileo: sileoMock }));
 
-import { showErrorToast, toast } from "./toast";
+import { showErrorToast, toast, toastClosed } from "./toast";
 
 describe("toast adapter", () => {
   beforeEach(() => {
@@ -45,12 +45,10 @@ describe("toast adapter", () => {
   });
 
   it("maps descriptions and actions to Sileo's expandable content", () => {
-    const onUndo = vi.fn();
-
     toast.info("Team called", {
       description: "Head to room 3",
       duration: 10_000,
-      action: { label: "Undo", onClick: onUndo },
+      action: { label: "Undo", onClick: () => {} },
     });
 
     expect(sileoMock.info).toHaveBeenCalledWith(
@@ -58,7 +56,7 @@ describe("toast adapter", () => {
         title: "Team called",
         description: "Head to room 3",
         duration: 10_000,
-        button: { title: "Undo", onClick: onUndo },
+        button: { title: "Undo", onClick: expect.any(Function) },
         autopilot: { expand: 150, collapse: 60_000 },
       }),
     );
@@ -236,17 +234,16 @@ describe("toast adapter", () => {
 
   it("preserves descriptions, actions and explicit timing when a title overflows", () => {
     const message = "Challenges can no longer be changed after judging starts";
-    const onClick = vi.fn();
     toast.error(message, {
       description: "Contact the organizers.",
-      action: { label: "Help", onClick },
+      action: { label: "Help", onClick: () => {} },
       duration: 12_000,
       autopilot: false,
     });
     expect(sileoMock.error).toHaveBeenCalledWith(
       expect.objectContaining({
         description: `${message}\n\nContact the organizers.`,
-        button: { title: "Help", onClick },
+        button: { title: "Help", onClick: expect.any(Function) },
         duration: 12_000,
         autopilot: false,
       }),
@@ -274,6 +271,39 @@ describe("toast adapter", () => {
 
     expect(second).toBe(first);
     expect(sileoMock.error).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the same error again once the first one was closed", () => {
+    const first = toast.error("Couldn't call team");
+    toastClosed(first);
+
+    expect(toast.error("Couldn't call team")).not.toBe(first);
+    expect(sileoMock.error).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a close once, whichever way it happens", () => {
+    const onClose = vi.fn();
+    const id = toast.success("Saved", { onClose });
+    toast.dismiss(id);
+    toastClosed(id);
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(sileoMock.success).toHaveBeenCalledWith(
+      expect.not.objectContaining({ onClose: expect.anything() }),
+    );
+  });
+
+  it("closes the toast when its action runs, so it cannot run twice", () => {
+    const onClick = vi.fn();
+    toast.success("Saved", { action: { label: "Undo", onClick } });
+    const options = sileoMock.success.mock.calls[0]?.[0] as {
+      id: string;
+      button: { onClick: () => void };
+    };
+    options.button.onClick();
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(sileoMock.dismiss).toHaveBeenCalledWith(options.id);
   });
 
   it("keeps the top-right stack bounded while preserving persistent work", () => {

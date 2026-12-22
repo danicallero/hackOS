@@ -264,17 +264,14 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                       <h2
                         className={cn(
-                          "min-w-0 wrap-break-word text-sm",
-                          unread ? "font-semibold" : "font-medium",
+                          "min-w-0 wrap-break-word",
+                          unread ? "type-subheading" : "type-row-title",
                         )}
                       >
                         {subject}
                         {unread && <Dot className="ms-2 inline-block size-2 align-middle" />}
                       </h2>
-                      <time
-                        dateTime={item.created_at}
-                        className="shrink-0 text-muted-foreground text-xs tabular-nums"
-                      >
+                      <time dateTime={item.created_at} className="shrink-0 type-meta tabular-nums">
                         {formatEventDate(item.created_at, language, "dateTime")}
                       </time>
                     </div>
@@ -297,11 +294,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
 
                 {isOpen && (
                   <div id={`message-${item.id}`} className="mx-3 space-y-(--page-section-gap) pb-4">
-                    {body && (
-                      <p className="whitespace-pre-line wrap-break-word text-sm leading-relaxed">
-                        {body}
-                      </p>
-                    )}
+                    {body && <p className="whitespace-pre-line wrap-break-word text-sm">{body}</p>}
                     {details.length > 0 && (
                       <dl className="grid max-w-xl gap-x-(--page-section-gap) gap-y-2 border-t border-border/40 pt-4 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                         {details.map((d) => (
@@ -583,9 +576,7 @@ export function PreferencesTab() {
               >
                 <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
                   <p className="type-label">{row.label}</p>
-                  {row.mandatory && (
-                    <span className="text-xs text-muted-foreground">{t("alwaysOn")}</span>
-                  )}
+                  {row.mandatory && <span className="type-meta">{t("alwaysOn")}</span>}
                 </div>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -715,7 +706,7 @@ export function PreferencesTab() {
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       {(removalState === "queued" || removalState === "removing") && (
-                        <span className="text-muted-foreground inline-flex items-center gap-(--space-related) text-xs">
+                        <span className="inline-flex items-center gap-(--space-related) type-meta">
                           <Spinner className="size-3.5" />
                           {t(removalState === "queued" ? "removalQueued" : "removingReminder")}
                         </span>

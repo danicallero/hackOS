@@ -5,11 +5,11 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { FormActions } from "@/components/common/form-actions";
+import { SwitchRow } from "@/components/common/form-rows";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
 import { MultiSelect } from "@/components/common/multi-select";
 import { TopicsPicker } from "@/components/help-desk/shared";
-import { ShareToggleCard } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field-error";
 import { Label } from "@/components/ui/label";
@@ -191,9 +191,11 @@ export function MentorProfileEditor({
       aria-label={t("mentorProfileTitle")}
     >
       {!guidedPhase && (
-        <ShareToggleCard
+        <SwitchRow
+          plain
+          labelClassName="font-semibold"
           checked={shownPublished}
-          onChange={setPublished}
+          onCheckedChange={setPublished}
           label={t("mentorPublish")}
           hint={ownConsentOnly ? t("mentorPublishOwnConsent") : t("mentorPublishHint")}
           disabled={ownConsentOnly}
@@ -264,7 +266,7 @@ export function MentorProfileEditor({
         )}
       </div>
       <div hidden={guidedPhase === "what"}>{extra}</div>
-      {error && <FieldError className="pb-0">{error}</FieldError>}
+      {error && <FieldError standalone>{error}</FieldError>}
       {!guidedPhase &&
         (saveBar ? (
           <ContextualSaveBar

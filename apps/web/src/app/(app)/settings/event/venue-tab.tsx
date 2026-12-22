@@ -60,7 +60,7 @@ function VenuePreview({
         <div className="flex items-start gap-2">
           <MapPinIcon aria-hidden="true" className="text-muted-foreground mt-0.5 size-4 shrink-0" />
           <div>
-            <p className="font-medium">{name || t("venueNameUnset")}</p>
+            <p className="type-row-title">{name || t("venueNameUnset")}</p>
             <p className="text-muted-foreground text-sm tabular-nums">
               {hasPin ? `${lat.toFixed(5)}, ${lon.toFixed(5)}` : t("venuePinUnset")}
             </p>

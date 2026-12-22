@@ -333,7 +333,7 @@ function Answer({
   const { t } = useLocale();
   return (
     <>
-      {error && <FieldError className="pb-0">{error}</FieldError>}
+      {error && <FieldError standalone>{error}</FieldError>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
         <Button
           variant="outline"

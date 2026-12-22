@@ -3,7 +3,8 @@ import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError, api } from "@/lib/api";
-import { UniversityPicker } from "./university-picker";
+import { resetServerStateForTests } from "@/lib/server-state";
+import { DirectoryPicker } from "./directory-picker";
 
 const { toastError } = vi.hoisted(() => ({ toastError: vi.fn() }));
 let sessionStatus: "authenticated" | "unauthenticated" = "unauthenticated";
@@ -80,14 +81,18 @@ vi.mock("radix-ui", () => ({
 const mockGet = api.get as ReturnType<typeof vi.fn>;
 const mockPost = api.post as ReturnType<typeof vi.fn>;
 
-describe("UniversityPicker proposals", () => {
+describe.each([
+  { directory: "universities", addTitle: "toastSaveUniversity" },
+  { directory: "degrees", addTitle: "toastAddDegree" },
+] as const)("DirectoryPicker, $directory", ({ directory, addTitle }) => {
   let root: Root;
   let container: HTMLDivElement;
 
   beforeEach(() => {
     vi.useFakeTimers();
+    resetServerStateForTests();
     sessionStatus = "unauthenticated";
-    mockGet.mockReset().mockResolvedValue({ universities: [] });
+    mockGet.mockReset().mockResolvedValue({ [directory]: [] });
     mockPost.mockReset();
     toastError.mockReset();
     container = document.createElement("div");
@@ -103,7 +108,9 @@ describe("UniversityPicker proposals", () => {
 
   async function openAndSearch(query: string) {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    await act(async () => root.render(<UniversityPicker value="" onChange={vi.fn()} />));
+    await act(async () =>
+      root.render(<DirectoryPicker directory={directory} value="" onChange={vi.fn()} />),
+    );
     await user.type(container.querySelector("input") as HTMLInputElement, query);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);
@@ -131,23 +138,30 @@ describe("UniversityPicker proposals", () => {
       ),
     );
 
-    expect(mockPost).toHaveBeenCalledWith("/api/public/universities/propose", {
+    expect(mockPost).toHaveBeenCalledWith(`/api/public/${directory}/propose`, {
       name: "New University",
     });
-    expect(toastError).toHaveBeenCalledWith("signIn", "toastSaveUniversity");
+    expect(toastError).toHaveBeenCalledWith("signIn", addTitle);
   });
 
-  it("replaces an incorrect selection with an existing university without proposing a row", async () => {
+  it("replaces an incorrect selection with an existing entry without proposing a row", async () => {
     const onChange = vi.fn();
     mockGet.mockResolvedValue({
-      universities: [
+      [directory]: [
         { id: 1, name: "Wrong University" },
         { id: 2, name: "Correct University" },
       ],
     });
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     await act(async () =>
-      root.render(<UniversityPicker value="1" onChange={onChange} allowPropose={false} />),
+      root.render(
+        <DirectoryPicker
+          directory={directory}
+          value="1"
+          onChange={onChange}
+          allowPropose={false}
+        />,
+      ),
     );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(200);
@@ -161,5 +175,82 @@ describe("UniversityPicker proposals", () => {
 
     expect(onChange).toHaveBeenCalledWith("2");
     expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("sends one proposal when the option is pressed twice", async () => {
+    sessionStatus = "authenticated";
+    const user = await openAndSearch("New University");
+    let finish!: (entry: { id: number; name: string }) => void;
+    mockPost.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const add = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("addQuotedInline"),
+    ) as HTMLButtonElement;
+
+    await act(async () => user.click(add));
+    await act(async () => user.click(add));
+    await act(async () => finish({ id: 3, name: "New University" }));
+
+    expect(mockPost).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Retry and no proposal when the search fails", async () => {
+    sessionStatus = "authenticated";
+    mockGet.mockRejectedValue(new Error("offline"));
+    await openAndSearch("New University");
+
+    expect(container.textContent).toContain("couldNotLoad");
+    expect(container.textContent).toContain("retry");
+    expect(container.textContent).not.toContain("addQuotedInline");
+  });
+
+  describe("selected label", () => {
+    const show = (value: string) =>
+      act(async () =>
+        root.render(
+          <DirectoryPicker directory={directory} value={value} onChange={() => {}} disabled />,
+        ),
+      );
+    const label = () => container.querySelector("[role=combobox]")?.textContent;
+
+    it("follows the value forward, back and to an empty answer", async () => {
+      mockGet.mockImplementation((_path, { query }) =>
+        Promise.resolve({
+          [directory]: query.ids ? [{ id: Number(query.ids), name: `Entry ${query.ids}` }] : [],
+        }),
+      );
+      for (const value of ["1", "2", "1"]) {
+        await show(value);
+        expect(label()).toBe(`Entry ${value}`);
+      }
+      await show("");
+      expect(label()).toMatch(/^select.*Placeholder$/);
+    });
+
+    it("ignores a late lookup from the previous value", async () => {
+      let finishFirst!: (result: Record<string, { id: number; name: string }[]>) => void;
+      mockGet.mockImplementation((_path, { query }) =>
+        query.ids === "1"
+          ? new Promise((resolve) => {
+              finishFirst = resolve;
+            })
+          : Promise.resolve({ [directory]: query.ids ? [{ id: 2, name: "Second" }] : [] }),
+      );
+      await show("1");
+      await show("2");
+      expect(label()).toBe("Second");
+      await act(async () => finishFirst({ [directory]: [{ id: 1, name: "First" }] }));
+      expect(label()).toBe("Second");
+    });
+
+    it("falls back to the number when the lookup fails", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockGet.mockRejectedValue(new Error("offline"));
+      await show("7");
+      expect(label()).toMatch(/NumberFallback$/);
+    });
   });
 });

@@ -29,13 +29,14 @@ workflow are in [`docs/design-web.md`](../design-web.md#edition-standard-hackudc
 `/design-system` is the reference site: Foundations (principles, colour, spacing, radius,
 shadow, layers, type, opacity, motion, empty-state art) read live from the
 stylesheet, one page per component with a fixed anatomy, and Patterns that
-build each v2 template (index, record, inbox, settings, dashboard, live
-console) from the shared primitives with synthetic data, without requiring a
+build each v2 template (index, short index, record, inbox, settings, dashboard,
+live console, planner) and the auth page from the shared primitives with synthetic data, without requiring a
 signed-in account. A `playground` in a component's doc adds a live example whose controls come from its
 props table (`values`, a boolean type or `sample` on the row). Entries are registered in `registry.ts` (components grouped by purpose) and
 deep-link with `?view=<id>`. Below `lg`, the navigation and its search start in a collapsed Browse disclosure that closes on selection. Every shared component needs an entry or an
 allowlist reason in `design-system/coverage.test.ts`; docs render the real
-components and follow the Primer-style page anatomy in `docs/DESIGN.md`.
+components and follow the Primer-style page anatomy in `docs/design-web.md`
+§ Design-system reference.
 Use its language/theme controls to check both schemes and all three locales.
 The shadcn CLI's zinc scaffolding preset in `components.json` does not own the
 active edition; preserve the shared token contract when installing primitives.
@@ -81,7 +82,7 @@ Person, company, activity and project pages are built from `page-section.tsx`
 hairline rows, never cards (`docs/design-web.md` § Page layout). A record page (T2) wraps
 them in `RecordLayout` (`record-layout.tsx`, with `KeyFacts` and the
 `UnderlineNav` for its views) beside a `PropertyList` (`property-list.tsx`),
-the only place a single field is edited in place. `PageHeader` accepts `titleState` for state beside the heading. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
+the only place a single field is edited in place. `PageHeader` puts a record's status (`state`) and facts (`meta`) on the line under the title. Text values edit in their row, with a persistent save icon and Enter to save single-line fields; multiline fields preserve newlines. Inboxes (T3) use
 `SplitView` (`split-view.tsx`).
 
 Which component a screen uses is fixed by [`docs/ui-standard.md`](../ui-standard.md)
@@ -122,7 +123,7 @@ uses the same choice. See [default avatars](../directory.md#default-avatars-934-
 
 `StatusBadge` is the only status presentation: a quiet label with a
 semantic marker (the tone dot, or an `icon` in its place), without pill borders
-or tinted backgrounds. A state always keeps its marker. Static roles,
+or tinted backgrounds. Every tone but `neutral` keeps its marker. Static roles,
 identifiers and other metadata remain ordinary text. A count beside a label
 (nav item, tab) is a `CountChip`.
 
@@ -169,7 +170,7 @@ using a control-height override.
 `SelectTrigger size="content"` is the explicit exception for values that must
 wrap. `ActionGroup` owns wrapping and the 8 px gap for adjacent actions, while
 `IconButton` requires a localized accessible name and keeps icon-only hit areas
-consistent.
+consistent. With `asChild` it is a link to a known place, such as settings.
 
 ## Tones and colors
 
@@ -185,6 +186,9 @@ row, open or closed, and `BuilderRowMenu` holds move, duplicate and remove. Open
 and close through `toggleInPlace`, which keeps the row under the pointer and moves
 the focus. Dragging an open question closes it first (`closeForDrag`).
 
+- Every list lives in a `SortableArea`, never a bare `DndContext`: it brings the
+  sensors, the translated screen reader announcements and a stable id. A drop
+  target that is not a row passes its name as `data: { label }`.
 - Drag previews use `SortableOverlay`, never dnd-kit's `DragOverlay`: it hangs
   from the body, so an animating ancestor cannot offset it and pick the wrong
   destination. The preview is the row itself at its own size

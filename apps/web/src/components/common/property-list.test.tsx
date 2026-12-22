@@ -55,24 +55,17 @@ describe("PropertyList (H55 T2)", () => {
     expect(onSave).toHaveBeenLastCalledWith("S");
   });
 
-  it("clears a clearable value through the Not set choice", async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined);
+  it("takes its text size and row height from the parent when compact", async () => {
     await act(async () =>
       dom.root.render(
-        <PropertyList title="Details">
-          <SelectProperty label="Shirt" value="S" options={sizes} onSave={onSave} clearable />
+        <PropertyList title="Talk" compact fold={false}>
+          <Property label="Room">Main hall</Property>
         </PropertyList>,
       ),
     );
-    const user = userEvent.setup();
-    await act(async () =>
-      user.click(dom.container.querySelector("button[aria-label='Shirt: S']")!),
-    );
-    const clear = [...document.querySelectorAll('[role="option"]')].find(
-      (option) => option.textContent === "notSet",
-    ) as HTMLElement;
-    await act(async () => user.click(clear));
-    expect(onSave).toHaveBeenCalledWith(null);
+    for (const cell of dom.container.querySelectorAll("dt, dd"))
+      expect(cell.className).not.toMatch(/text-(sm|meta)|min-h-8/);
+    expect(dom.container.querySelector("dd")?.textContent).toBe("Main hall");
   });
 
   it("closes an open text editor when a select opens in the same list", async () => {

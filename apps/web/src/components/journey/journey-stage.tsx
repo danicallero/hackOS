@@ -216,7 +216,7 @@ export function JourneyPoints({
           <li key={id} className="flex gap-4">
             <PointIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />
             <div className="min-w-0">
-              <p className="text-base font-semibold">{title}</p>
+              <p className="type-section-title">{title}</p>
               {body && <p className="text-muted-foreground text-pretty">{body}</p>}
             </div>
           </li>

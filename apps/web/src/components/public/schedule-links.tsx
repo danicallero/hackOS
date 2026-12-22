@@ -72,7 +72,7 @@ export function SpeakerStack({
       {rest > 0 && (
         <span
           aria-hidden="true"
-          className="relative z-1 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-secondary pl-2 text-xs leading-none font-semibold text-foreground tabular-nums ring-2 ring-background"
+          className="relative z-1 flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted pl-2 text-xs leading-none font-semibold text-foreground tabular-nums ring-2 ring-background"
         >
           +{rest}
         </span>
@@ -113,7 +113,7 @@ export function CompanyMarks({
           </span>
         ),
       )}
-      {rest > 0 && <span className="text-xs text-muted-foreground tabular-nums">+{rest}</span>}
+      {rest > 0 && <span className="type-meta tabular-nums">+{rest}</span>}
     </span>
   );
 }

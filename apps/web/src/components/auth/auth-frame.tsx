@@ -3,6 +3,7 @@
 import { FooterMascot } from "@/components/auth/footer-mascot";
 import { PublicFooter } from "@/components/layout/public-footer";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
+import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { cn } from "@/lib/utils";
 
 /**
@@ -19,13 +20,14 @@ export function AuthFrame({
   children: React.ReactNode;
 }) {
   return (
-    <div className="bg-shell relative flex min-h-dvh flex-col overflow-hidden">
+    <div className="bg-background relative flex min-h-dvh flex-col overflow-hidden">
       <PublicTopBar access={access} />
       <main
-        id="main-content"
+        id={MAIN_CONTENT_ID}
         tabIndex={-1}
         className={cn(
-          "flex flex-1 items-start justify-center px-4 pt-10 pb-16 outline-none md:pt-20",
+          // Above the footer, so the mascot walks behind the card.
+          "relative z-raised flex flex-1 items-start justify-center px-4 pt-10 pb-16 outline-none md:pt-20",
           "[--control-height-default:var(--control-height-prominent)]",
           className,
         )}

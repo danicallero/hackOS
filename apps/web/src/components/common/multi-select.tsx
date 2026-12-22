@@ -151,7 +151,7 @@ export function MultiSelect({
                       key={v}
                       data-slot="multi-select-value"
                       // The pill takes the pointer so the row scrolls under it.
-                      className="pointer-events-auto bg-secondary text-secondary-foreground inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap"
+                      className="pointer-events-auto bg-muted text-foreground inline-flex shrink-0 items-center gap-1 rounded-full py-0.5 pr-0.5 pl-2.5 type-label whitespace-nowrap"
                     >
                       {labelOf(v)}
                       <IconButton
@@ -229,9 +229,7 @@ export function MultiSelect({
             </div>
             <div className="flex flex-col">
               <span>{opt.label}</span>
-              {opt.description && (
-                <span className="text-muted-foreground text-xs">{opt.description}</span>
-              )}
+              {opt.description && <span className="type-meta">{opt.description}</span>}
             </div>
           </CommandItem>
         ))}

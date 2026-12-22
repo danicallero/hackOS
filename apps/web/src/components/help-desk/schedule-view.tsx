@@ -170,7 +170,7 @@ export function NowLine({ day, zone }: { day: string; zone: string }) {
 /** 00 · 06 · 12 · 18 · 24 under a day-wide track. */
 export function HourAxis() {
   return (
-    <div className="text-muted-foreground relative h-4 text-xs tabular-nums">
+    <div className="relative h-4 type-meta tabular-nums">
       {TICKS.map((hour) => (
         <span
           key={hour}

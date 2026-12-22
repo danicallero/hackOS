@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/lib/i18n";
+
 export interface SamplePerson {
   id: string;
   name: string;
@@ -110,3 +112,10 @@ export const SAMPLE_SIGNUPS = [
 export const SAMPLE_BY_ROLE = ROLES.map((label, index) => ({ label, n: [312, 24, 18, 9][index] }));
 
 export const designSystemHref = (view: string, extra = "") => `/design-system?view=${view}${extra}`;
+
+export const SAMPLE_ROLE_LABELS: Record<string, MessageKey> = {
+  Participant: "participant",
+  Mentor: "helpDeskRoleMentor",
+  Judge: "judge",
+  Sponsor: "sponsor",
+};

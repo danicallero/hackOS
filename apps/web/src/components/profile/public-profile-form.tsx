@@ -4,6 +4,7 @@ import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId } from "react";
+import { SwitchRow } from "@/components/common/form-rows";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { CvViewer } from "@/components/profile/cv-viewer";
 import { SOCIAL_ICON, SocialLinks } from "@/components/profile/social-links";
@@ -120,12 +121,15 @@ export function ProfileVisibilityFields({
     return (
       <ul className={cn("divide-y divide-border/60 border-y border-border/60", className)}>
         {items.map(({ key, label }) => (
-          <ToggleRow
-            key={key}
-            checked={settings[key]}
-            onChange={(value) => onChange({ [key]: value })}
-            label={label}
-          />
+          <li key={key}>
+            <SwitchRow
+              plain
+              className="min-h-12 py-2"
+              label={label}
+              checked={settings[key]}
+              onCheckedChange={(value) => onChange({ [key]: value })}
+            />
+          </li>
         ))}
       </ul>
     );
@@ -133,7 +137,7 @@ export function ProfileVisibilityFields({
   return (
     <div className={className}>
       {items.map(({ key, label }) => (
-        <SwitchRow
+        <LeadingSwitch
           key={key}
           checked={settings[key]}
           onChange={(value) => onChange({ [key]: value })}
@@ -141,26 +145,6 @@ export function ProfileVisibilityFields({
         />
       ))}
     </div>
-  );
-}
-
-function ToggleRow({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-}) {
-  const id = useId();
-  return (
-    <li className="flex min-h-12 items-center justify-between gap-4 py-2">
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-      <Switch id={id} checked={checked} onCheckedChange={onChange} />
-    </li>
   );
 }
 
@@ -213,77 +197,23 @@ export function ProfileTextFields({
   );
 }
 
-/**
- * The master consent switch: the label with its consequence under it, the
- * switch at the end. Everything it governs follows below.
- */
-export function ShareToggleCard({
+/** Switch first, for options that sit side by side. */
+function LeadingSwitch({
   checked,
   onChange,
   label,
-  hint,
-  disabled = false,
 }: {
   checked: boolean;
   onChange: (checked: boolean) => void;
   label: string;
-  hint: string;
-  disabled?: boolean;
-}) {
-  const id = useId();
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div className="min-w-0 space-y-0.5">
-        <Label htmlFor={id} className="font-semibold">
-          {label}
-        </Label>
-        <p id={`${id}-hint`} className="text-muted-foreground text-sm text-pretty">
-          {hint}
-        </p>
-      </div>
-      <Switch
-        id={id}
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-describedby={`${id}-hint`}
-      />
-    </div>
-  );
-}
-
-export function SwitchRow({
-  checked,
-  onChange,
-  label,
-  hint,
-  disabled = false,
-}: {
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  label: string;
-  hint?: string;
-  disabled?: boolean;
 }) {
   const id = useId();
   return (
     <div className="flex items-start gap-3">
-      <Switch
-        id={id}
-        className="mt-0.5"
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onChange}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-      />
-      <div className="min-w-0">
-        <Label htmlFor={id}>{label}</Label>
-        {hint && (
-          <p id={`${id}-hint`} className="text-muted-foreground text-sm">
-            {hint}
-          </p>
-        )}
-      </div>
+      <Switch id={id} className="mt-0.5" checked={checked} onCheckedChange={onChange} />
+      <Label htmlFor={id} className="min-w-0">
+        {label}
+      </Label>
     </div>
   );
 }
@@ -292,14 +222,12 @@ function TextField({
   label,
   max,
   placeholder,
-  hint,
   value,
   onChange,
 }: {
   label: string;
   max: number;
   placeholder?: string;
-  hint?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
@@ -311,15 +239,9 @@ function TextField({
         id={id}
         maxLength={max}
         placeholder={placeholder}
-        aria-describedby={hint ? `${id}-hint` : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
       />
-      {hint && (
-        <p id={`${id}-hint`} className="text-muted-foreground text-sm">
-          {hint}
-        </p>
-      )}
     </div>
   );
 }
@@ -337,7 +259,7 @@ export function BioField({
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
         <Label htmlFor={id}>{t("publicProfileBio")}</Label>
-        <span className="text-muted-foreground text-xs tabular-nums" aria-hidden="true">
+        <span className="type-meta tabular-nums" aria-hidden="true">
           {value.length}/{BIO_MAX}
         </span>
       </div>
@@ -448,7 +370,7 @@ function LinksEditor({
         <span id={headingId} className="block type-label">
           {t("publicProfileLinks")}
         </span>
-        <span className="text-muted-foreground text-xs tabular-nums">
+        <span className="type-meta tabular-nums">
           {links.length}/{SOCIALS_MAX}
         </span>
       </div>

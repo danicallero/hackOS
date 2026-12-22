@@ -1,6 +1,7 @@
 "use client";
 
 import type { MessageKey } from "@/lib/i18n";
+import { ColourPage } from "./colour-page";
 import {
   type ComponentDoc,
   ComponentPage,
@@ -8,13 +9,8 @@ import {
   type DocSectionId,
   sectionsOf,
 } from "./doc-kit";
-import {
-  ALERT_DOC,
-  BUTTON_DOC,
-  COUNT_CHIP_DOC,
-  ICON_BUTTON_DOC,
-  STATUS_BADGE_DOC,
-} from "./docs-actions";
+import { BUTTON_DOC, ICON_BUTTON_DOC } from "./docs-actions";
+import { AUTH_CARD_DOC, AUTH_FIELDS_DOC, FORM_STEPS_DOC } from "./docs-auth";
 import {
   INFO_HINT_DOC,
   PERMISSION_STATE_DOC,
@@ -26,12 +22,31 @@ import {
   WRITING_LANGUAGE_DOC,
 } from "./docs-controls";
 import {
+  ACTION_GROUP_DOC,
+  ANNOTATED_SECTION_DOC,
+  BACK_LINK_DOC,
+  CONTEXTUAL_SAVE_BAR_DOC,
+  DATA_TABLE_DOC,
+  DISCLOSURE_BUTTON_DOC,
+  FORM_ACTIONS_DOC,
+  INLINE_CONFIRM_DOC,
+  INLINE_TEXT_FORM_DOC,
+  KPI_STRIP_DOC,
+  LIVE_BAR_DOC,
+  PAGE_ROW_DOC,
+  RECORD_LAYOUT_DOC,
+  SPLIT_VIEW_DOC,
+  TIME_GRID_DOC,
+} from "./docs-core";
+import {
+  AVATAR_DOC,
   CHART_PANEL_DOC,
   COMPANY_MARK_DOC,
   MARKDOWN_DOC,
   QR_CODE_DOC,
   ROW_ACTIONS_DOC,
   SECTION_RECORDS_DOC,
+  SPONSOR_LOGO_DOC,
   TABLE_ADD_ROW_DOC,
   USER_AVATAR_DOC,
 } from "./docs-data";
@@ -42,20 +57,27 @@ import {
   PROPERTY_LIST_DOC,
   SORTABLE_ITEM_DOC,
 } from "./docs-editing";
-import { CONNECTION_DOC, PROGRESS_DOC, SPINNER_DOC, STALE_DATA_DOC } from "./docs-feedback";
 import {
-  CHECKBOX_DOC,
-  INPUT_DOC,
-  LOCALIZED_FIELD_DOC,
-  SEGMENTED_DOC,
-  SELECT_DOC,
-  SWITCH_DOC,
-  TEXTAREA_DOC,
-  UNDERLINE_NAV_DOC,
-} from "./docs-forms";
+  CONNECTION_DOC,
+  CONTEXTUAL_ERROR_DOC,
+  LOAD_FAILURE_DOC,
+  SAVE_STATUS_DOC,
+  STALE_DATA_DOC,
+  TOAST_DOC,
+} from "./docs-feedback";
 import {
-  CHOICE_CARD_DOC,
+  BUILDER_ROW_DOC,
+  COMBOBOX_SHELL_DOC,
+  FIELD_ERROR_DOC,
+  FILE_UPLOAD_DOC,
+  PUBLICATION_FIELDS_DOC,
+  QUESTION_FIELD_DOC,
+  TEMPLATE_FIELD_DOC,
+} from "./docs-fields";
+import { CHECKBOX_DOC, INPUT_DOC, SELECT_DOC, SWITCH_DOC, TEXTAREA_DOC } from "./docs-forms";
+import {
   DATETIME_INPUT_DOC,
+  FIELD_ACTION_DOC,
   FORM_DOC,
   FORM_ROWS_DOC,
   LANGUAGE_SELECT_DOC,
@@ -69,11 +91,21 @@ import {
 } from "./docs-inputs";
 import {
   LIMITED_SECTION_DOC,
+  PAGE_HEADER_DOC,
   PAGE_LAYOUT_DOC,
-  PAGE_TOOLBAR_DOC,
+  PAGE_SECTION_DOC,
   SHELL_BANNER_DOC,
+  SURFACE_DOC,
 } from "./docs-layout";
-import { FILTER_MENU_DOC, RANGE_PAGER_DOC } from "./docs-navigation";
+import { PROGRESS_DOC, SKELETON_DOC, SPINNER_DOC } from "./docs-loading";
+import {
+  FILTER_MENU_DOC,
+  LIST_TOOLBAR_DOC,
+  RANGE_PAGER_DOC,
+  SEGMENTED_DOC,
+  TABS_DOC,
+  UNDERLINE_NAV_DOC,
+} from "./docs-navigation";
 import {
   COMMAND_DOC,
   DISCLOSURE_DOC,
@@ -82,18 +114,23 @@ import {
   SHEET_DOC,
 } from "./docs-overlays";
 import {
-  ALERT_MODAL_DOC,
-  EMPTY_STATE_DOC,
-  MODAL_DOC,
-  PAGE_SECTION_DOC,
-  SIDE_PANEL_DOC,
-  SKELETON_DOC,
-  SURFACE_DOC,
-  TOAST_DOC,
-  TOOLTIP_DOC,
-} from "./docs-surfaces";
+  EXPANDABLE_TEXT_DOC,
+  FIGURE_LIST_DOC,
+  MOBILE_FACTS_DOC,
+  MOBILE_ROW_DOC,
+  PERSON_CELL_DOC,
+  VERSION_HISTORY_DOC,
+} from "./docs-records";
 import {
-  ColourPage,
+  COPY_VALUE_DOC,
+  METER_DOC,
+  MORE_MENU_DOC,
+  SPONSOR_SHEET_DOC,
+  STAR_BUTTON_DOC,
+} from "./docs-shared";
+import { ALERT_DOC, COUNT_CHIP_DOC, EMPTY_STATE_DOC, STATUS_BADGE_DOC } from "./docs-status";
+import { ALERT_MODAL_DOC, MODAL_DOC, SIDE_PANEL_DOC, TOOLTIP_DOC } from "./docs-surfaces";
+import {
   EmptyArtPage,
   FOUNDATION_SECTIONS,
   MotionPage,
@@ -104,9 +141,7 @@ import {
   TypographyPage,
   ZIndexPage,
 } from "./foundation-pages";
-import { InboxSpecimen, IndexSpecimen } from "./list-specimens";
-import { ConsoleSpecimen, DashboardSpecimen } from "./live-specimens";
-import { RecordSpecimen, SettingsSpecimen } from "./record-specimens";
+import { PATTERNS } from "./pattern-pages";
 
 export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   button: BUTTON_DOC,
@@ -116,7 +151,6 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   alert: ALERT_DOC,
   input: INPUT_DOC,
   textarea: TEXTAREA_DOC,
-  "localized-field": LOCALIZED_FIELD_DOC,
   select: SELECT_DOC,
   checkbox: CHECKBOX_DOC,
   switch: SWITCH_DOC,
@@ -140,12 +174,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "range-pager": RANGE_PAGER_DOC,
   "user-avatar": USER_AVATAR_DOC,
   "company-mark": COMPANY_MARK_DOC,
+  "person-cell": PERSON_CELL_DOC,
+  "figure-list": FIGURE_LIST_DOC,
+  "mobile-facts": MOBILE_FACTS_DOC,
+  "expandable-text": EXPANDABLE_TEXT_DOC,
   "qr-code": QR_CODE_DOC,
   "row-actions": ROW_ACTIONS_DOC,
   "table-add-row": TABLE_ADD_ROW_DOC,
   markdown: MARKDOWN_DOC,
   "section-records": SECTION_RECORDS_DOC,
-  "page-toolbar": PAGE_TOOLBAR_DOC,
   "page-layout": PAGE_LAYOUT_DOC,
   "limited-section": LIMITED_SECTION_DOC,
   "shell-banner": SHELL_BANNER_DOC,
@@ -157,23 +194,38 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "shortcut-hint": SHORTCUT_HINT_DOC,
   "permission-state-control": PERMISSION_STATE_DOC,
   "writing-language-menu": WRITING_LANGUAGE_DOC,
+  "field-action": FIELD_ACTION_DOC,
   "password-input": PASSWORD_INPUT_DOC,
+  "auth-fields": AUTH_FIELDS_DOC,
+  "form-steps": FORM_STEPS_DOC,
+  "auth-card": AUTH_CARD_DOC,
   "phone-input": PHONE_INPUT_DOC,
   "search-field": SEARCH_FIELD_DOC,
   "datetime-input": DATETIME_INPUT_DOC,
   "multi-select": MULTI_SELECT_DOC,
   "language-select": LANGUAGE_SELECT_DOC,
   "timezone-picker": TIMEZONE_PICKER_DOC,
-  "choice-card": CHOICE_CARD_DOC,
   "radio-group": RADIO_GROUP_DOC,
   "markdown-field": MARKDOWN_FIELD_DOC,
   "form-rows": FORM_ROWS_DOC,
   form: FORM_DOC,
+  "field-error": FIELD_ERROR_DOC,
+  "combobox-shell": COMBOBOX_SHELL_DOC,
+  "template-field-control": TEMPLATE_FIELD_DOC,
+  "question-field": QUESTION_FIELD_DOC,
+  "builder-row": BUILDER_ROW_DOC,
+  "publication-fields": PUBLICATION_FIELDS_DOC,
+  "file-upload-field": FILE_UPLOAD_DOC,
   "stale-data-notice": STALE_DATA_DOC,
   spinner: SPINNER_DOC,
   progress: PROGRESS_DOC,
   "connection-indicator": CONNECTION_DOC,
   "chart-panel": CHART_PANEL_DOC,
+  "more-menu": MORE_MENU_DOC,
+  "star-button": STAR_BUTTON_DOC,
+  "copy-value": COPY_VALUE_DOC,
+  meter: METER_DOC,
+  "sponsor-sheet": SPONSOR_SHEET_DOC,
   "property-list": PROPERTY_LIST_DOC,
   "inline-text-cell": INLINE_TEXT_CELL_DOC,
   "inline-select-cell": INLINE_SELECT_CELL_DOC,
@@ -192,28 +244,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
   "list-toolbar": LIST_TOOLBAR_DOC,
   "page-header": PAGE_HEADER_DOC,
   "save-status": SAVE_STATUS_DOC,
-  separator: SEPARATOR_DOC,
   "sponsor-logo": SPONSOR_LOGO_DOC,
   tabs: TABS_DOC,
+  "data-table": DATA_TABLE_DOC,
+  "kpi-strip": KPI_STRIP_DOC,
+  "page-row": PAGE_ROW_DOC,
+  "record-layout": RECORD_LAYOUT_DOC,
+  "split-view": SPLIT_VIEW_DOC,
+  "live-bar": LIVE_BAR_DOC,
+  "contextual-save-bar": CONTEXTUAL_SAVE_BAR_DOC,
+  "annotated-section": ANNOTATED_SECTION_DOC,
+  "action-group": ACTION_GROUP_DOC,
+  "form-actions": FORM_ACTIONS_DOC,
+  "inline-confirm": INLINE_CONFIRM_DOC,
+  "inline-text-form": INLINE_TEXT_FORM_DOC,
+  "disclosure-button": DISCLOSURE_BUTTON_DOC,
+  "back-link": BACK_LINK_DOC,
+  "time-grid": TIME_GRID_DOC,
 };
 
 import {
-  AVATAR_DOC,
   COLLAPSIBLE_DOC,
-  CONTEXTUAL_ERROR_DOC,
   ENTITY_COMBOBOX_DOC,
   LABEL_DOC,
-  LIST_TOOLBAR_DOC,
-  LOAD_FAILURE_DOC,
-  MOBILE_ROW_DOC,
   MULTILINGUAL_INPUT_DOC,
-  PAGE_HEADER_DOC,
-  SAVE_STATUS_DOC,
-  SEPARATOR_DOC,
-  SPONSOR_LOGO_DOC,
-  TABS_DOC,
   USER_PICKER_DOC,
-  VERSION_HISTORY_DOC,
 } from "./docs-reference";
 import { PRINCIPLE_ANCHORS, PrinciplesPage } from "./foundation-principles";
 
@@ -243,14 +298,7 @@ const FOUNDATION_PAGES: Record<string, () => React.ReactNode> = {
   "empty-art": EmptyArtPage,
 };
 
-export const PATTERN_SPECIMENS: Record<string, () => React.ReactNode> = {
-  index: IndexSpecimen,
-  record: RecordSpecimen,
-  inbox: InboxSpecimen,
-  settings: SettingsSpecimen,
-  dashboard: DashboardSpecimen,
-  console: ConsoleSpecimen,
-};
+export { PATTERN_SPECIMENS } from "./pattern-pages";
 
 export function viewOf(id: string): {
   body: React.ReactNode;
@@ -274,5 +322,7 @@ export function viewOf(id: string): {
       purpose: FOUNDATION_PURPOSE[id] ?? null,
       anchors: id === "principles" ? PRINCIPLE_ANCHORS : (FOUNDATION_SECTIONS[id] ?? []),
     };
+  const pattern = PATTERNS[id];
+  if (pattern) return { body: null, purpose: pattern.purpose, anchors: [] };
   return null;
 }

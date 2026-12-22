@@ -1,6 +1,6 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import {
   type I18nText,
@@ -13,7 +13,6 @@ import { GraduationCapIcon } from "@phosphor-icons/react/dist/csr/GraduationCap"
 import { HashIcon } from "@phosphor-icons/react/dist/csr/Hash";
 import { ListChecksIcon } from "@phosphor-icons/react/dist/csr/ListChecks";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { QuestionIcon as QuestionMarkIcon } from "@phosphor-icons/react/dist/csr/Question";
 import { RadioButtonIcon } from "@phosphor-icons/react/dist/csr/RadioButton";
 import { SlidersHorizontalIcon } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
 import { TextTIcon } from "@phosphor-icons/react/dist/csr/TextT";
@@ -30,10 +29,9 @@ import {
   toggleInPlace,
 } from "@/components/common/builder-row";
 import { DragHandle, SortableItem, SortableOverlay } from "@/components/common/drag-handle";
-import { PlainButton } from "@/components/common/plain-button";
-import { useTextTranslation } from "@/components/common/translation-review";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
-import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
+import { InfoHint } from "@/components/common/info-hint";
+import { MultilingualInput } from "@/components/common/multilingual-input";
+import { SortableArea } from "@/components/common/sortable-area";
 import { OptionsEditor } from "@/components/forms/field-editor/options-editor";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,10 +51,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { hasI18nText } from "@/lib/application-field-serialize";
-import { LOCALES } from "@/lib/application-form";
 import { type Prize, textForDisplay, trimmedI18n } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { EMPTY_I18N } from "@/lib/i18n-text";
@@ -170,10 +165,6 @@ export function normalizePrizes(prizes: Prize[]): Prize[] {
     .filter((prize) => prize.name.length > 0);
 }
 
-function languageKey(language: Language): "englishTag" | "spanishTag" | "galicianTag" {
-  return language === "en" ? "englishTag" : language === "es" ? "spanishTag" : "galicianTag";
-}
-
 export function PrizeBuilder({
   value,
   onChange,
@@ -263,7 +254,6 @@ export function JudgingPanelBuilder({
   const questionTypes = useMemo(() => buildQuestionTypes(t), [t]);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const [dragId, setDragId] = useState<string | null>(null);
-  const dndSensors = useSortableSensors();
 
   const update = (index: number, question: Question) =>
     onChange(value.map((existing, i) => (i === index ? question : existing)));
@@ -336,7 +326,7 @@ export function JudgingPanelBuilder({
             <QuestionIcon kind={type.kind} />
             <div>
               <div>{type.label}</div>
-              <div className="text-muted-foreground text-xs">{type.description}</div>
+              <div className="type-meta">{type.description}</div>
             </div>
           </DropdownMenuItem>
         ))}
@@ -349,10 +339,8 @@ export function JudgingPanelBuilder({
   const dragged = value.find((question) => question.key === dragId);
 
   return (
-    <DndContext
-      sensors={dndSensors}
+    <SortableArea
       modifiers={[rowUnderPointer]}
-      collisionDetection={closestCenter}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setDragId(null)}
@@ -397,7 +385,7 @@ export function JudgingPanelBuilder({
           />
         )}
       </SortableOverlay>
-    </DndContext>
+    </SortableArea>
   );
 }
 
@@ -656,82 +644,6 @@ function QuestionSettings({
   return null;
 }
 
-export function MultilingualInput({
-  label,
-  value,
-  onChange,
-  textarea,
-  optional,
-  hint,
-  id,
-  disabled,
-  required,
-  maxLength,
-  placeholder,
-  autoFocus,
-  errorId,
-}: {
-  label: string;
-  id?: string;
-  autoFocus?: boolean;
-  /** The element that explains why the text is invalid. */
-  errorId?: string;
-  disabled?: boolean;
-  required?: boolean;
-  maxLength?: number;
-  placeholder?: string;
-  hint?: React.ReactNode;
-  value: I18nText;
-  onChange: (value: I18nText) => void;
-  textarea?: boolean;
-  optional?: boolean;
-}) {
-  const { t, language } = useLocale();
-  const [writingLanguage, setWritingLanguage] = useState<Language>(() =>
-    value[language].trim()
-      ? language
-      : (LOCALES.find((locale) => value[locale].trim()) ?? language),
-  );
-  const translation = useTextTranslation({ label, value, onChange });
-  const Control = textarea ? Textarea : Input;
-  const filled = new Set(LOCALES.filter((language) => Boolean(value[language].trim())));
-  return (
-    <div className="space-y-2">
-      <div className="flex min-h-control items-center gap-2">
-        <div className="flex items-center gap-1">
-          <p className="type-label">
-            {label}
-            {optional ? t("optionalSuffix") : ""}
-          </p>
-          {hint}
-        </div>
-        <WritingLanguageMenu
-          writing={writingLanguage}
-          onWriting={setWritingLanguage}
-          filled={filled}
-          disabled={disabled}
-          {...translation.menuProps}
-        />
-      </div>
-      <Control
-        value={value[writingLanguage]}
-        id={id}
-        lang={writingLanguage}
-        disabled={disabled}
-        required={required}
-        maxLength={maxLength}
-        placeholder={placeholder}
-        autoFocus={autoFocus}
-        aria-invalid={errorId ? true : undefined}
-        aria-describedby={errorId}
-        aria-label={`${label} — ${t(languageKey(writingLanguage))}`}
-        onChange={(event) => translation.write(writingLanguage, event.target.value)}
-      />
-      {translation.panel}
-    </div>
-  );
-}
-
 function Field({
   id,
   label,
@@ -747,30 +659,10 @@ function Field({
     <div className="space-y-2">
       <div className="flex min-h-5 items-center gap-(--space-related)">
         <Label htmlFor={id}>{label}</Label>
-        {hint && <FieldHint text={hint} />}
+        {hint && <InfoHint label={label}>{hint}</InfoHint>}
       </div>
       {children}
     </div>
-  );
-}
-
-function FieldHint({ text }: { text: string }) {
-  const { t } = useLocale();
-  return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PlainButton
-            type="button"
-            aria-label={t("moreInformationAria")}
-            className="button-interaction touch-target text-muted-foreground hover:text-foreground focus-visible:text-foreground inline-flex size-(--target-min) items-center justify-center rounded-full"
-          >
-            <QuestionMarkIcon className="size-3.5" aria-hidden="true" />
-          </PlainButton>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-60 text-pretty">{text}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   );
 }
 

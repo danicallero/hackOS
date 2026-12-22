@@ -1,0 +1,114 @@
+"use client";
+
+import type { I18nText } from "@hackos/shared/questions";
+import { useId, useState } from "react";
+import { useTextTranslation } from "@/components/common/translation-review";
+import { languageLabel, WritingLanguageMenu } from "@/components/common/writing-language-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { LOCALES } from "@/lib/application-form";
+import { useLocale } from "@/lib/i18n";
+import type { Language } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+export function MultilingualInput({
+  label,
+  hideLabel = false,
+  value,
+  onChange,
+  initialLanguage,
+  textarea,
+  optional,
+  hint,
+  id: providedId,
+  disabled,
+  required,
+  maxLength,
+  placeholder,
+  autoFocus,
+  errorId,
+}: {
+  label: string;
+  /** Only where a table header already names the field: the language menu moves inside it. */
+  hideLabel?: boolean;
+  id?: string;
+  autoFocus?: boolean;
+  /** The element that explains why the text is invalid. */
+  errorId?: string;
+  disabled?: boolean;
+  required?: boolean;
+  maxLength?: number;
+  placeholder?: string;
+  hint?: React.ReactNode;
+  value: I18nText;
+  onChange: (value: I18nText) => void;
+  /** Otherwise the interface language, or the first one that has text. */
+  initialLanguage?: Language;
+  textarea?: boolean;
+  optional?: boolean;
+}) {
+  const { t, language } = useLocale();
+  const generatedId = useId();
+  const id = providedId ?? generatedId;
+  const [writingLanguage, setWritingLanguage] = useState<Language>(() => {
+    if (initialLanguage) return initialLanguage;
+    if (value[language].trim()) return language;
+    return LOCALES.find((locale) => value[locale].trim()) ?? language;
+  });
+  const translation = useTextTranslation({ label, value, onChange });
+  const Control = textarea ? Textarea : Input;
+  const menu = (
+    <WritingLanguageMenu
+      size={hideLabel ? "xs" : undefined}
+      writing={writingLanguage}
+      onWriting={setWritingLanguage}
+      filled={new Set(LOCALES.filter((locale) => Boolean(value[locale].trim())))}
+      disabled={disabled}
+      {...translation.menuProps}
+    />
+  );
+  const control = (
+    <Control
+      value={value[writingLanguage]}
+      id={id}
+      lang={writingLanguage}
+      disabled={disabled}
+      required={required}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      autoFocus={autoFocus}
+      aria-invalid={errorId ? true : undefined}
+      aria-describedby={errorId}
+      aria-label={`${label} — ${languageLabel(writingLanguage, t)}`}
+      onChange={(event) => translation.write(writingLanguage, event.target.value)}
+      className={hideLabel ? "pr-28" : undefined}
+    />
+  );
+  if (hideLabel)
+    return (
+      <div className="relative w-full">
+        {control}
+        <div className={cn("absolute right-1", textarea ? "top-1" : "top-1/2 -translate-y-1/2")}>
+          {menu}
+        </div>
+        {translation.panel}
+      </div>
+    );
+  return (
+    <div className="space-y-2">
+      <div className="flex min-h-control items-center gap-2">
+        <div className="flex items-center gap-1">
+          <Label htmlFor={id}>
+            {label}
+            {optional ? t("optionalSuffix") : ""}
+          </Label>
+          {hint}
+        </div>
+        {menu}
+      </div>
+      {control}
+      {translation.panel}
+    </div>
+  );
+}

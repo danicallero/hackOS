@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/common/empty-state";
+import { LANGS } from "@/lib/locale";
 
 // H48, H59
 
@@ -34,6 +35,7 @@ import {
   ChoiceRow,
   Row,
   RowGroup,
+  RowLabel,
   SummaryRow,
   SwitchRow,
 } from "@/components/common/form-rows";
@@ -77,7 +79,7 @@ import type { RsvpKind } from "@/lib/rsvp";
 import { sponsorSlotsApi } from "@/lib/sponsor-slots";
 import { toast } from "@/lib/toast";
 import type { Language } from "@/lib/types";
-import { LANGUAGES, useScheduleContent } from "./schedule-content-section";
+import { useScheduleContent } from "./schedule-content-section";
 import { CoordinatorField, type PendingOwner, useCoordinators } from "./schedule-coordinator-field";
 import { ScheduleLinksFields, useScheduleLinks } from "./schedule-links-fields";
 import {
@@ -184,7 +186,7 @@ function mergeScheduleRefresh(
     }
   }
   merged.locationI18n = { ...next.locationI18n };
-  for (const language of LANGUAGES) {
+  for (const language of LANGS) {
     if (current.locationI18n[language] !== previous.locationI18n[language])
       merged.locationI18n[language] = current.locationI18n[language];
   }
@@ -197,7 +199,7 @@ export function mergeScheduleTranslationsRefresh(
   next: ScheduleTranslations,
 ): ScheduleTranslations {
   const merged: ScheduleTranslations = { ...next };
-  for (const language of LANGUAGES) {
+  for (const language of LANGS) {
     const currentLocale = current[language] ?? {};
     const previousLocale = previous[language] ?? {};
     const nextLocale = { ...(merged[language] ?? {}) };
@@ -268,16 +270,15 @@ function TimeRow({
   return (
     <Row
       marker={timeline ? <TimelineMarker end={end} /> : <span className="w-6 shrink-0" />}
-      error={error}
       className="flex-wrap justify-between gap-y-1 py-2"
     >
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
+      <RowLabel id={id} label={label} error={error} />
       <div className="w-full sm:w-80 [&_input[type=time]]:w-32 [&_input[type=time]]:flex-none">
         <DateTimeInput
           id={id}
           value={value}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
           onChange={onChange}
           className="border-0 bg-muted shadow-none"
         />
@@ -731,11 +732,15 @@ export function ScheduleFormModal({
                     if (e.key === "Enter") e.preventDefault();
                   }}
                   placeholder={t("titleLabel")}
-                  className={`${BARE_FIELD} min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-bold md:text-2xl`}
+                  className={`${BARE_FIELD} min-h-0 min-w-0 flex-1 resize-none py-4 text-2xl font-semibold pointer-fine:text-2xl`}
                 />
                 {content.languageMenu}
               </div>
-              {shown.title && <FieldError id="schedule-title-error">{shown.title}</FieldError>}
+              {shown.title && (
+                <FieldError id="schedule-title-error" className="-mt-4.5 mb-0">
+                  {shown.title}
+                </FieldError>
+              )}
             </div>
           </RowGroup>
 
@@ -983,7 +988,9 @@ export function ScheduleFormModal({
               {rsvpEnabled && isMeal && (
                 <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
               )}
-              {rsvpEnabled && rsvpInvalid && <FieldError>{t("rsvpKindsRequired")}</FieldError>}
+              {rsvpEnabled && rsvpInvalid && (
+                <FieldError standalone>{t("rsvpKindsRequired")}</FieldError>
+              )}
             </>
           )}
         </>,

@@ -93,8 +93,8 @@ function Person({ response, t }: { response: DuplicateResponse | undefined; t: T
   }
   return (
     <div className="min-w-0 space-y-0.5">
-      <div className="truncate font-medium">{response.name}</div>
-      <div className="text-muted-foreground truncate text-xs">{response.email}</div>
+      <div className="truncate type-row-title">{response.name}</div>
+      <div className="truncate type-meta">{response.email}</div>
     </div>
   );
 }
@@ -293,14 +293,11 @@ function keyLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-function PairTag({ index, className }: { index: number; className?: string }) {
+function PairTag({ index }: { index: number }) {
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        "text-muted-foreground w-3 shrink-0 text-xs font-semibold sm:hidden",
-        className,
-      )}
+      className="text-muted-foreground w-3 shrink-0 text-xs font-semibold sm:hidden"
     >
       {index === 0 ? "A" : "B"}
     </span>
@@ -517,16 +514,16 @@ function ComparePanel({
       <div className="space-y-(--page-section-gap)">
         <div className="grid gap-x-2 gap-y-3 sm:grid-cols-2">
           {pair.map((response, index) => (
-            <div key={response.id} className="flex min-w-0 items-start gap-2">
-              <PairTag index={index} className="leading-6" />
+            <div key={response.id} className="flex min-w-0 items-baseline gap-2">
+              <PairTag index={index} />
               <div className="min-w-0 flex-1 space-y-0.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="truncate font-medium">{response.name}</span>
+                  <span className="truncate type-row-title">{response.name}</span>
                   <StatusBadge tone={applicationStatusTone(response.status)} className="shrink-0">
                     {applicationStatusLabel(response.status, t)}
                   </StatusBadge>
                 </div>
-                <div className="text-muted-foreground truncate text-xs">{response.email}</div>
+                <div className="truncate type-meta">{response.email}</div>
               </div>
             </div>
           ))}
@@ -591,23 +588,23 @@ function ChoiceRow({
     <div className="border-border space-y-2 border-t pt-4">
       {same ? (
         <>
-          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <p className="text-muted-foreground type-label">{label}</p>
           <p className="whitespace-pre-wrap break-words text-sm">{a.text}</p>
         </>
       ) : readOnly ? (
         <>
-          <p className="text-muted-foreground text-xs font-medium">{label}</p>
+          <p className="text-muted-foreground type-label">{label}</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {options.map((option, index) => (
               <div
                 key={option.id}
                 className={cn(
-                  "flex min-w-0 gap-2 rounded-control border p-2.5 text-sm",
+                  "flex min-w-0 items-baseline gap-2 rounded-control border p-2.5 text-sm",
                   selected === option.id ? "border-primary bg-primary/5" : "border-border",
                   option.disabled && "text-muted-foreground",
                 )}
               >
-                <PairTag index={index} className="leading-5" />
+                <PairTag index={index} />
                 <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
               </div>
             ))}
@@ -617,7 +614,7 @@ function ChoiceRow({
         <RadioGroup
           label={label}
           showLabel
-          labelClassName="text-muted-foreground text-xs"
+          labelClassName="text-muted-foreground type-label"
           name={name}
           variant="card"
           layout="grid"
@@ -629,8 +626,8 @@ function ChoiceRow({
               key={option.id}
               value={option.id}
               label={
-                <span className="flex min-w-0 gap-2">
-                  <PairTag index={index} className="leading-5" />
+                <span className="flex min-w-0 items-baseline gap-2">
+                  <PairTag index={index} />
                   <span className="min-w-0 whitespace-pre-wrap break-words">{option.text}</span>
                 </span>
               }

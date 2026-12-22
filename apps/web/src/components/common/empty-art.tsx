@@ -74,7 +74,7 @@ function useVariant(kind: EmptyArtKind, count: number, fixed?: number) {
 
 const TROPHY = (
   <>
-    <path d="M42 18h36v24c0 12-8 20-18 20s-18-8-18-20z" fill="var(--secondary)" />
+    <path d="M42 18h36v24c0 12-8 20-18 20s-18-8-18-20z" fill="var(--muted)" />
     <path d="M42 26H28c0 14 6 20 16 22M78 26h14c0 14-6 20-16 22" />
     <path d="M60 62v12M46 80h28M50 74h20" />
     <path d="M92 12l4-5M98 20l7-2M28 12l-4-5" />
@@ -86,7 +86,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
     <>
       <path
         d="M22 46c8-6 18-9 38-9s30 3 38 9l-3 26c-1 4-3 6-7 6H32c-4 0-6-2-7-6z"
-        fill="var(--secondary)"
+        fill="var(--muted)"
         stroke="none"
       />
       <path d="M20 48l9-22c1-3 3-4 6-4h50c3 0 5 1 6 4l9 22" />
@@ -100,7 +100,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
     <>
       <path
         d="M30 24c1-3 3-4 6-4h48c3 0 5 1 6 4l2 46c0 4-2 6-6 6H34c-4 0-6-2-6-6z"
-        fill="var(--secondary)"
+        fill="var(--muted)"
         stroke="none"
       />
       <path d="M32 21h56c3 0 4 2 4 5l-1 47c0 3-2 5-5 5H35c-3 0-5-2-5-5l-1-47c0-3 1-5 3-5z" />
@@ -110,7 +110,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   ),
   search: (
     <>
-      <circle cx="54" cy="42" r="26" fill="var(--secondary)" stroke="none" />
+      <circle cx="54" cy="42" r="26" fill="var(--muted)" stroke="none" />
       <path d="M54 18c14-1 27 9 27 24s-11 26-26 26-26-11-26-25 11-24 25-25z" />
       <path d="M74 62l22 20" />
       <path d="M42 36c3-5 8-7 13-7" />
@@ -126,7 +126,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   shop: drawing(EMPTY_ICONS.shop),
   clock: (
     <>
-      <circle cx="60" cy="50" r="28" fill="var(--secondary)" stroke="none" />
+      <circle cx="60" cy="50" r="28" fill="var(--muted)" stroke="none" />
       <circle cx="58" cy="48" r="27" />
       <path d="M58 48V30M58 48l12 8" />
       <path d="M58 24v3M58 69v3M31 48h3M82 48h3" strokeWidth="2.2" />
@@ -140,7 +140,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
     <>
       <path
         d="M24 38l36 22 36-22v38H24z"
-        fill="var(--secondary)"
+        fill="var(--muted)"
         stroke="none"
         transform="translate(2 2)"
       />
@@ -158,14 +158,14 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
         width="80"
         height="52"
         rx="5"
-        fill="var(--secondary)"
+        fill="var(--muted)"
         stroke="none"
         transform="translate(3 3)"
       />
       <rect x="20" y="22" width="80" height="52" rx="5" fill="var(--card)" />
       <path d="M32 38h38M32 48h28" />
       <path d="M32 60h20" strokeWidth="2.2" />
-      <circle cx="80" cy="58" r="9" fill="var(--secondary)" />
+      <circle cx="80" cy="58" r="9" fill="var(--muted)" />
       <path d="M75 65l-3 14 8-5 8 5-3-14" fill="var(--card)" />
       <path d="M92 12l4-5M98 20l7-2M24 12l-4-5" />
     </>
@@ -173,7 +173,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   chart: drawing(EMPTY_ICONS.chart),
   none: (
     <>
-      <circle cx="62" cy="52" r="28" fill="var(--secondary)" stroke="none" />
+      <circle cx="62" cy="52" r="28" fill="var(--muted)" stroke="none" />
       <circle cx="60" cy="50" r="27" />
       <path d="M49 39l22 22M71 39L49 61" />
       <path d="M96 14l4-5M102 22l7-2M24 14l-4-5" />
@@ -181,10 +181,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
   ),
   megaphone: (
     <>
-      <path
-        d="M26 42h14l34-16v52L40 62H26a4 4 0 0 1-4-4V46a4 4 0 0 1 4-4z"
-        fill="var(--secondary)"
-      />
+      <path d="M26 42h14l34-16v52L40 62H26a4 4 0 0 1-4-4V46a4 4 0 0 1 4-4z" fill="var(--muted)" />
       <path d="M40 42v20M34 62l4 18h10l-4-18" />
       <path d="M74 26v52" />
       <path d="M84 40c5 6 5 14 0 20" />
@@ -207,7 +204,7 @@ const ART: Record<Exclude<EmptyArtKind, "lost">, React.ReactNode> = {
     <>
       <path
         d="M22 34h30l8 8h38l2 32c0 3-2 5-5 5H27c-3 0-5-2-5-5z"
-        fill="var(--secondary)"
+        fill="var(--muted)"
         stroke="none"
       />
       <path d="M24 28c0-3 2-5 5-5h20l9 9h38c3 0 5 2 5 5l-2 36c0 3-2 5-5 5H29c-3 0-5-2-5-5z" />
@@ -225,25 +222,23 @@ const FILTER_REGION = { x: -20, y: -20, width: 160, height: 130 };
 /** How many drawings a kind takes turns with. */
 export const emptyArtVariants = (kind: EmptyArtKind) => MASCOT[kind]?.length ?? 1;
 
-export function EmptyArt({
-  kind,
+/** The pen of every drawing: rough strokes whose outline never quite holds still. */
+export function Sketch({
+  viewBox,
   className,
-  variant: fixed,
+  children,
 }: {
-  kind: EmptyArtKind;
+  viewBox: string;
   className?: string;
-  /** Pins one drawing; without it they take turns. */
-  variant?: number;
+  children: React.ReactNode;
 }) {
-  const mascot = MASCOT[kind];
-  const variant = useVariant(kind, mascot?.length ?? 1, fixed);
   const id = `empty-art${useId().replace(/\W/g, "-")}`;
   const svg = useRef<SVGSVGElement>(null);
   useEffect(() => (svg.current ? boil(svg.current) : undefined), []);
   return (
     <svg
       ref={svg}
-      viewBox="0 0 120 90"
+      viewBox={viewBox}
       overflow="visible"
       aria-hidden="true"
       focusable="false"
@@ -252,7 +247,7 @@ export function EmptyArt({
       strokeWidth="2.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn("h-32 w-44 max-w-full shrink-0 text-foreground", className)}
+      className={cn("max-w-full shrink-0 text-foreground", className)}
     >
       {/* Displacement roughens strokes like pen on paper. */}
       <filter
@@ -300,12 +295,29 @@ export function EmptyArt({
         />
       </filter>
       <g filter={`url(#${id}-rough)`}>
-        <g filter={`url(#${id}-grit)`}>
-          {mascot
-            ? variant !== null && drawing(mascot[variant] ?? mascot[0] ?? "")
-            : ART[kind as Exclude<EmptyArtKind, "lost">]}
-        </g>
+        <g filter={`url(#${id}-grit)`}>{children}</g>
       </g>
     </svg>
+  );
+}
+
+export function EmptyArt({
+  kind,
+  className,
+  variant: fixed,
+}: {
+  kind: EmptyArtKind;
+  className?: string;
+  /** Pins one drawing; without it they take turns. */
+  variant?: number;
+}) {
+  const mascot = MASCOT[kind];
+  const variant = useVariant(kind, mascot?.length ?? 1, fixed);
+  return (
+    <Sketch viewBox="0 0 120 90" className={cn("h-32 w-44", className)}>
+      {mascot
+        ? variant !== null && drawing(mascot[variant] ?? mascot[0] ?? "")
+        : ART[kind as Exclude<EmptyArtKind, "lost">]}
+    </Sketch>
   );
 }

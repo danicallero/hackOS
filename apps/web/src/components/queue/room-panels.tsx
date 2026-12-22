@@ -124,7 +124,7 @@ export function AssignmentsEditor({
           )}
         </div>
         {assigned && (
-          <p className="text-muted-foreground text-xs">
+          <p className="type-meta">
             {serving
               ? t("roomServingQueue", { queue: serving.display_name })
               : t("manageFromQueuePage")}

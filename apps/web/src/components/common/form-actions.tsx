@@ -13,14 +13,12 @@ export function FormActions({
   pending,
   state,
   disabled = false,
-  form,
   secondaryActions,
   submitLabel,
 }: {
   pending: boolean;
   state: SaveState;
   disabled?: boolean;
-  form?: string;
   secondaryActions?: React.ReactNode;
   /** In a guided flow the primary action is always enabled and the save status is hidden. */
   submitLabel?: string;
@@ -39,7 +37,6 @@ export function FormActions({
           <SubmitButton
             pending={pending}
             disabled={submitLabel ? false : disabled}
-            form={form}
             {...{ [SAVE_SHORTCUT_ATTR]: pending ? "saving" : state }}
           >
             {submitLabel ?? t("saveChanges")}

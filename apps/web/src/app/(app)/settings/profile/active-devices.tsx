@@ -224,9 +224,7 @@ export function ActiveDevices() {
             value={password}
           />
           {passwordError ? (
-            <FieldError id="revoke-session-password-error" className="pb-0">
-              {passwordError}
-            </FieldError>
+            <FieldError id="revoke-session-password-error">{passwordError}</FieldError>
           ) : null}
         </div>
       </AlertModal>

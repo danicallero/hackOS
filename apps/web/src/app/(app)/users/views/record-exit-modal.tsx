@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
-import { errorMessage, Field, InlineError } from "@/components/logistics/ui";
+import { errorMessage, Field } from "@/components/logistics/ui";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { fromDatetimeLocal } from "@/lib/datetime";
@@ -83,7 +84,7 @@ export function RecordExitModal({
         <Field id="exit-time" label={t("timeLabel")}>
           <DateTimeInput id="exit-time" value={scannedAt} onChange={setScannedAt} />
         </Field>
-        {error && <InlineError message={error} />}
+        {error && <ContextualError message={error} />}
       </div>
     </Modal>
   );

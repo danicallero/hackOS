@@ -6,6 +6,7 @@ import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
+import { StatsChart, type StatsChartType } from "@/components/common/stats-chart";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
 import { attendanceByRole, percent, type RoleAttendance } from "./attendance";
@@ -13,7 +14,6 @@ import { ChartCard, hasData, NoDataYet } from "./chart-card";
 import { useEventChartRows } from "./event-charts";
 import { Freshness } from "./freshness";
 import { FRESHNESS_LABEL_KEYS, type FreshnessKind } from "./model";
-import { StatsChart, type StatsChartType } from "./stats-chart";
 import { TopicSections } from "./topic-sections";
 
 interface LiveStatsState {
@@ -309,7 +309,7 @@ function Count({ value, of }: { value: number; of: string }) {
   return (
     <span className="tabular-nums">
       {value}
-      {value > 0 && of && <span className="text-muted-foreground ml-1.5 text-xs">{of}</span>}
+      {value > 0 && of && <span className="ml-1.5 type-meta">{of}</span>}
     </span>
   );
 }

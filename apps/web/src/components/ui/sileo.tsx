@@ -2,8 +2,9 @@
 
 import { useTheme } from "next-themes";
 import { type ComponentProps, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Toaster as SileoToaster, sileo } from "sileo";
+import { Toaster as SileoToaster } from "sileo";
 import { useLocale } from "@/lib/i18n";
+import { toast, toastClosed } from "@/lib/toast";
 
 type SileoToasterProps = ComponentProps<typeof SileoToaster>;
 type ToastTarget = { id: string; node: HTMLElement };
@@ -22,6 +23,7 @@ function useToastTargets(rootRef: React.RefObject<HTMLDivElement | null>) {
     const root = rootRef.current;
     if (!root) return;
 
+    let open = new Set<string>();
     const sync = () => {
       const next = Array.from(root.querySelectorAll<HTMLElement>("[data-sileo-toast]"))
         .map((node) => {
@@ -31,6 +33,13 @@ function useToastTargets(rootRef: React.RefObject<HTMLDivElement | null>) {
           return id && header ? { id, node } : null;
         })
         .filter((target): target is ToastTarget => target !== null);
+
+      // Sileo reports no dismissal, and a swipe or timeout reaches us only as this change.
+      const stillOpen = new Set(
+        next.filter(({ node }) => node.dataset.exiting !== "true").map(({ id }) => id),
+      );
+      for (const id of open) if (!stillOpen.has(id)) toastClosed(id);
+      open = stillOpen;
 
       setTargets((current) => {
         if (
@@ -105,7 +114,7 @@ function ToastCloseLayer({
         };
         const dismiss = (event: Event) => {
           stop(event);
-          sileo.dismiss(id);
+          toast.dismiss(id);
         };
         const onKeyDown = (event: KeyboardEvent) => {
           if (event.key !== "Enter" && event.key !== " ") return;
@@ -154,6 +163,8 @@ const Toaster = ({ options, theme: requestedTheme, ...props }: SileoToasterProps
     <div
       ref={rootRef}
       data-hackos-toast-boundary
+      // Sileo inverts its surface against the page, so its tokens come from the other theme.
+      className={theme === "dark" ? "light" : "dark"}
       // Toasts are siblings of dialogs: without this, Radix outside-interaction
       // handlers would dismiss the active modal.
       onPointerDownCapture={(event) => {

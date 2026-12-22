@@ -219,7 +219,9 @@ export function SponsorTalkPanel({
           )}
         </RowGroup>
         {checked && !slot && (
-          <FieldError id="talk-hour-error">{t("sponsorHourRequired")}</FieldError>
+          <FieldError standalone id="talk-hour-error">
+            {t("sponsorHourRequired")}
+          </FieldError>
         )}
         {hours.length === 0 && <EmptyState art="clock" inline title={t("sponsorNoHourLeft")} />}
         {briefText && <Markdown className="px-4 text-sm">{briefText}</Markdown>}

@@ -5,6 +5,7 @@
 import type { StatisticsVisualization } from "@hackos/shared/forms";
 import { useId, useRef } from "react";
 import { BuilderRow, BuilderRowMenu, toggleInPlace } from "@/components/common/builder-row";
+import { SwitchRow } from "@/components/common/form-rows";
 import { LibraryManager } from "@/components/common/library-manager";
 import {
   FieldKindIcon,
@@ -219,7 +220,7 @@ export function FieldEditor({
               id={`field-label-${uid}`}
               value={field.label[primaryLocale]}
               onChange={(e) => setLabel(primaryLocale, e.target.value)}
-              className="text-base font-medium"
+              className="font-medium"
             />
           </div>
           <div className="space-y-(--space-related)">
@@ -394,7 +395,7 @@ export function FieldEditor({
                 onChange={(e) => onChange({ key: e.target.value })}
                 aria-describedby={`field-key-hint-${uid}`}
               />
-              <p id={`field-key-hint-${uid}`} className="text-muted-foreground text-xs">
+              <p id={`field-key-hint-${uid}`} className="type-meta">
                 {t("generatedAutomatically")}
               </p>
             </div>
@@ -432,15 +433,11 @@ export function FieldEditor({
                       </SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-muted-foreground text-xs">
-                    {t("anonymousAuditRetentionHint")}
-                  </p>
+                  <p className="type-meta">{t("anonymousAuditRetentionHint")}</p>
                 </div>
                 {field.retention_mode === "anonymous_audit" && (
                   <>
-                    <FieldError className="pb-0 text-pretty">
-                      {t("anonymousAuditRetentionWarning")}
-                    </FieldError>
+                    <FieldError standalone>{t("anonymousAuditRetentionWarning")}</FieldError>
                     <div className="space-y-(--space-related)">
                       <Label htmlFor={`audit-dimension-${uid}`}>
                         {t("anonymousAuditDimensionLabel")}
@@ -454,32 +451,23 @@ export function FieldEditor({
                         placeholder={t("anonymousAuditDimensionPlaceholder")}
                         aria-describedby={`audit-dimension-hint-${uid}`}
                       />
-                      <p
-                        id={`audit-dimension-hint-${uid}`}
-                        className="text-muted-foreground text-xs"
-                      >
+                      <p id={`audit-dimension-hint-${uid}`} className="type-meta">
                         {t("anonymousAuditDimensionHint")}
                       </p>
                     </div>
                   </>
                 )}
-                <div className="flex items-center justify-between gap-3 border-t pt-4">
-                  <Label htmlFor={`statistics-enabled-${uid}`} className="text-sm">
-                    {t("includeInStatistics")}
-                  </Label>
-                  <Switch
-                    id={`statistics-enabled-${uid}`}
-                    checked={statisticsEnabled}
-                    onCheckedChange={(enabled) =>
-                      onChange({
-                        statistics: {
-                          ...(field.statistics ?? {}),
-                          enabled,
-                        },
-                      })
-                    }
-                  />
-                </div>
+                <SwitchRow
+                  plain
+                  className="border-t pt-4"
+                  id={`statistics-enabled-${uid}`}
+                  label={t("includeInStatistics")}
+                  labelClassName="font-medium"
+                  checked={statisticsEnabled}
+                  onCheckedChange={(enabled) =>
+                    onChange({ statistics: { ...(field.statistics ?? {}), enabled } })
+                  }
+                />
                 {statisticsEnabled && (
                   <div className="grid gap-3 border-t pt-4 @md:grid-cols-3">
                     <div className="space-y-(--space-related)">

@@ -13,6 +13,7 @@ import { useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
 import { ListToolbar } from "@/components/common/list-toolbar";
+import { MobileFacts } from "@/components/common/mobile-row";
 import { PageLayout } from "@/components/common/page-layout";
 import { RangePager } from "@/components/common/range-pager";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -129,7 +130,7 @@ export default function ProjectsPage() {
       id: "name",
       header: t("projectNameLabel"),
       sortable: true,
-      cell: (project) => <span className="block truncate font-medium">{project.name}</span>,
+      cell: (project) => <span className="block truncate type-row-title">{project.name}</span>,
     },
     {
       id: "members",
@@ -370,22 +371,17 @@ export default function ProjectsPage() {
               </div>
             )}
             {can(CAPABILITIES.PROJECTS_READ) && (
-              <dl className="flex flex-wrap gap-x-3 gap-y-1 px-4 pb-3 text-sm">
-                {(
+              <MobileFacts
+                className="px-4 pb-3 text-sm tabular-nums"
+                items={(
                   [
                     ["githubCommits", activityOf.get(project.id)?.commits],
                     ["githubPullRequests", activityOf.get(project.id)?.pullRequests],
                   ] as const
-                ).map(
-                  ([label, value]) =>
-                    value != null && (
-                      <div key={label} className="flex items-baseline gap-2">
-                        <dt className="text-muted-foreground">{t(label)}</dt>
-                        <dd className="tabular-nums">{value}</dd>
-                      </div>
-                    ),
+                ).flatMap(([label, value]) =>
+                  value == null ? [] : [{ id: label, label: t(label), value }],
                 )}
-              </dl>
+              />
             )}
           </>
         )}

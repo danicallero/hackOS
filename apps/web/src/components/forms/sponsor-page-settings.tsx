@@ -5,7 +5,7 @@ import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { Modal } from "@/components/common/modal";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -133,9 +133,7 @@ export function SponsorPageSettings({
             />
           </div>
           {error ? (
-            <FieldError className="pb-0">
-              {apiErrorText(error, t, t("sponsorPageSaveError"))}
-            </FieldError>
+            <FieldError standalone>{apiErrorText(error, t, t("sponsorPageSaveError"))}</FieldError>
           ) : null}
         </div>
       </Modal>

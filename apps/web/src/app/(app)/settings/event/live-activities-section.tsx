@@ -2,7 +2,7 @@
 
 // #966, H8: the PUT replaces the whole configuration.
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import {
@@ -26,7 +26,7 @@ import { FieldRow, RowGroup } from "@/components/common/form-rows";
 import { PlainButton } from "@/components/common/plain-button";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRows } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Label } from "@/components/ui/label";
@@ -152,7 +152,6 @@ export function useLiveActivities(enabled: boolean) {
 
 export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useLiveActivities> }) {
   const { t } = useLocale();
-  const sensors = useSortableSensors();
   const [open, setOpen] = useState<ReadonlySet<LiveActivityConfigKind>>(new Set());
   const { draft, data, update } = state;
 
@@ -233,11 +232,7 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
         </RowGroup>
         <RowGroup title={t("priorityLabel")}>
           <ul className="divide-y" aria-label={t("liveActivitiesTitle")}>
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragEnd={handleDragEnd}
-            >
+            <SortableArea onDragEnd={handleDragEnd}>
               <SortableContext
                 items={draft.kinds.map((k) => k.kind)}
                 strategy={verticalListSortingStrategy}
@@ -264,7 +259,7 @@ export function LiveActivitiesSection({ state }: { state: ReturnType<typeof useL
                   />
                 ))}
               </SortableContext>
-            </DndContext>
+            </SortableArea>
           </ul>
         </RowGroup>
       </div>
@@ -327,9 +322,7 @@ function KindRow({
               listeners={listeners}
               label={t("dragToReorderAria", { name })}
             />
-            <span className="w-4 shrink-0 text-center text-muted-foreground text-xs tabular-nums">
-              {index + 1}
-            </span>
+            <span className="w-4 shrink-0 text-center type-meta tabular-nums">{index + 1}</span>
             <PlainButton
               type="button"
               onClick={onToggleOpen}
@@ -346,7 +339,7 @@ function KindRow({
                 >
                   {name}
                 </span>
-                <span className="block truncate text-muted-foreground text-xs">
+                <span className="block truncate type-meta">
                   {roleSummary(setting.roleIds, roles, t)}
                 </span>
               </span>

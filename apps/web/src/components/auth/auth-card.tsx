@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ReactNode, Ref } from "react";
 import { PageTitle } from "@/components/common/page-title";
 import { Spinner } from "@/components/ui/spinner";
 import { Surface } from "@/components/ui/surface";
+import { handOverCard, useCardArrival } from "@/lib/card-handover";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +14,8 @@ interface AuthCardProps {
   title: string;
   description?: ReactNode;
   wide?: boolean;
+  /** Design specimens use h2; a page keeps the h1 and the tab title. */
+  headingLevel?: 1 | 2;
   headingRef?: Ref<HTMLHeadingElement>;
   header?: ReactNode;
   footer?: ReactNode;
@@ -21,14 +27,18 @@ export function AuthCard({
   title,
   description,
   wide,
+  headingLevel = 1,
   headingRef,
   header,
   footer,
   contentClassName,
   children,
 }: AuthCardProps) {
+  useCardArrival();
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   return (
     <Surface
+      data-auth-card=""
       padding="none"
       className={cn(
         "shadow-floating flex w-full flex-col gap-(--page-section-gap) py-6",
@@ -36,14 +46,14 @@ export function AuthCard({
       )}
     >
       <div className="grid auto-rows-min items-start gap-2 px-6">
-        <PageTitle title={title} />
-        <h1
+        {headingLevel === 1 && <PageTitle title={title} />}
+        <Heading
           ref={headingRef}
           tabIndex={headingRef ? -1 : undefined}
           className="type-page-title text-balance"
         >
           {title}
-        </h1>
+        </Heading>
         {description ? (
           <div className="text-muted-foreground text-pretty text-sm">{description}</div>
         ) : null}
@@ -67,30 +77,26 @@ export function OrDivider({ className }: { className?: string }) {
 }
 
 export function AuthFooter({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn("flex flex-col px-6", className)}>{children}</div>;
+  return (
+    <div data-auth-footer="" className={cn("flex flex-col px-6", className)}>
+      {children}
+    </div>
+  );
 }
 
-export function AuthCardFooter({
-  lead,
-  divided,
-  href,
-  children,
-}: {
-  lead?: ReactNode;
-  divided?: boolean;
-  href: string;
-  children: ReactNode;
-}) {
+export function AuthCardFooter({ href, children }: { href: string; children: ReactNode }) {
+  const router = useRouter();
   return (
-    <AuthFooter
-      className={cn(
-        "text-muted-foreground items-stretch gap-3 text-center text-sm",
-        // The divider is the separator; a card border above it would double the rule.
-        !divided && "border-t pt-6",
-      )}
-    >
-      {divided ? <OrDivider /> : lead}
-      <Link href={href} className="text-foreground underline underline-offset-4">
+    <AuthFooter className="text-muted-foreground items-stretch gap-3 text-center text-sm">
+      <OrDivider />
+      <Link
+        href={href}
+        className="text-foreground underline underline-offset-4"
+        onNavigate={(event) => {
+          event.preventDefault();
+          handOverCard(() => router.push(href));
+        }}
+      >
         {children}
       </Link>
     </AuthFooter>

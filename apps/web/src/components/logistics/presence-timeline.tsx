@@ -58,11 +58,9 @@ export function PresenceTimeline({
       <span className="flex min-w-0 items-start gap-2">
         <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0">
-          <span className="block font-medium wrap-break-word">{title(row)}</span>
+          <span className="block type-row-title wrap-break-word">{title(row)}</span>
           {row.signal.notes && (
-            <span className="text-muted-foreground block text-xs wrap-break-word">
-              {row.signal.notes}
-            </span>
+            <span className="block type-meta wrap-break-word">{row.signal.notes}</span>
           )}
         </span>
       </span>

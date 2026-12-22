@@ -16,7 +16,7 @@ import { PageLayout } from "@/components/common/page-layout";
 import { Property, PropertyList } from "@/components/common/property-list";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/common/skeletons";
-import { SplitView } from "@/components/common/split-view";
+import { SplitView, SplitViewHeader, SplitViewItem } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useHeldList } from "@/hooks/use-held-list";
@@ -209,24 +209,18 @@ export default function ReportsPage() {
             )
           }
           renderItem={(r) => (
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="flex items-start justify-between gap-3">
-                <span className="min-w-0 type-label wrap-anywhere">{reportedName(r)}</span>
-                <ReportStatus status={r.status} />
-              </span>
-              <span className="text-muted-foreground text-meta">{t(REASON_KEY[r.reason])}</span>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatEventDate(r.createdAt, language, "dateTime")}
-              </span>
-            </span>
+            <SplitViewItem
+              title={reportedName(r)}
+              status={<ReportStatus status={r.status} />}
+              meta={t(REASON_KEY[r.reason])}
+              time={formatEventDate(r.createdAt, language, "dateTime")}
+            />
           )}
           renderDetail={(r) => (
             <div className="space-y-(--page-section-gap)">
-              <header className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 space-y-1">
-                  <h2 className="type-section-title wrap-anywhere">
-                    <ReportedLink report={r} />
-                  </h2>
+              <SplitViewHeader
+                title={<ReportedLink report={r} />}
+                facts={
                   <KeyFacts>
                     <span key="kind">
                       {t(r.kind === "project" ? "reportKindProject" : "reportKindProfile")}
@@ -235,23 +229,25 @@ export default function ReportsPage() {
                       <ReportStatus status={r.status} />
                     </span>
                   </KeyFacts>
-                </div>
-                {r.status === "open" && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="outline"
-                      disabled={busy === r.id}
-                      onClick={() => void close(r, "dismissed")}
-                    >
-                      <XIcon aria-hidden="true" />
-                      {t("dismiss")}
-                    </Button>
-                    <Button disabled={busy === r.id} onClick={() => void close(r, "actioned")}>
-                      {t("reportMarkHandled")}
-                    </Button>
-                  </div>
-                )}
-              </header>
+                }
+                actions={
+                  r.status === "open" && (
+                    <>
+                      <Button
+                        variant="outline"
+                        disabled={busy === r.id}
+                        onClick={() => void close(r, "dismissed")}
+                      >
+                        <XIcon aria-hidden="true" />
+                        {t("dismiss")}
+                      </Button>
+                      <Button disabled={busy === r.id} onClick={() => void close(r, "actioned")}>
+                        {t("reportMarkHandled")}
+                      </Button>
+                    </>
+                  )
+                }
+              />
               <div className="space-y-2">
                 <p className="type-label">{t(REASON_KEY[r.reason])}</p>
                 {r.details && (

@@ -9,7 +9,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { useRef } from "react";
 import { CityPicker } from "@/components/common/city-picker";
 import { DateTimeInput } from "@/components/common/datetime-input";
-import { DegreePicker } from "@/components/common/degree-picker";
+import { DirectoryPicker } from "@/components/common/directory-picker";
 import { FileLink } from "@/components/common/file-link";
 import { FileUploadField } from "@/components/common/file-upload-field";
 import { LibraryPicker } from "@/components/common/library-picker";
@@ -19,7 +19,6 @@ import {
   type ProjectImageFile,
   ProjectImagesField,
 } from "@/components/common/project-images-field";
-import { UniversityPicker } from "@/components/common/university-picker";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
@@ -167,6 +166,9 @@ export function TemplateFieldControl({
     case "textarea":
       control = isReadOnlyUrl ? (
         <a
+          id={id}
+          aria-labelledby={`${labelId} ${id}`}
+          aria-describedby={describedBy}
           href={externalUrlHrefValue}
           target="_blank"
           rel="noreferrer"
@@ -258,7 +260,7 @@ export function TemplateFieldControl({
             aria-invalid={hasError || undefined}
             aria-required={field.required || undefined}
           />
-          <Label id={labelId} htmlFor={id} className="text-sm font-normal">
+          <Label id={labelId} htmlFor={id} className="font-normal">
             <LinkifiedText text={label} />
             {field.required && (
               <>
@@ -386,12 +388,12 @@ export function TemplateFieldControl({
                   onCheckedChange={(c) => onSharedWithSponsorsChange?.(c === true)}
                   disabled={disabled}
                 />
-                <Label htmlFor={shareId} className="text-sm font-normal">
+                <Label htmlFor={shareId} className="font-normal">
                   {t("shareWithSponsorsConsentLabel")}
                 </Label>
               </div>
             ) : value ? (
-              <p className="text-muted-foreground text-xs">
+              <p className="type-meta">
                 {sharedWithSponsors
                   ? t("shareWithSponsorsStaffYes")
                   : t("shareWithSponsorsStaffNo")}
@@ -421,7 +423,8 @@ export function TemplateFieldControl({
       break;
     case "degree":
       control = (
-        <DegreePicker
+        <DirectoryPicker
+          directory="degrees"
           value={value != null && value !== "" ? String(value) : ""}
           onChange={(v) => onChange(v ? Number(v) : null)}
           onBlur={onBlur}
@@ -460,7 +463,8 @@ export function TemplateFieldControl({
     case "university":
       // The API stores a university as a numeric id; the picker uses strings.
       control = (
-        <UniversityPicker
+        <DirectoryPicker
+          directory="universities"
           onBlur={onBlur}
           value={value != null && value !== "" ? String(value) : ""}
           onChange={(v) => onChange(v ? Number(v) : null)}
@@ -476,6 +480,9 @@ export function TemplateFieldControl({
     default:
       control = isReadOnlyUrl ? (
         <a
+          id={id}
+          aria-labelledby={`${labelId} ${id}`}
+          aria-describedby={describedBy}
           href={externalUrlHrefValue}
           target="_blank"
           rel="noreferrer"
@@ -503,7 +510,7 @@ export function TemplateFieldControl({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 pb-3">
       {field.kind !== "checkbox" && (
         <Label id={labelId} htmlFor={id}>
           {label}
@@ -519,21 +526,17 @@ export function TemplateFieldControl({
       )}
       {control}
       {helpText && (
-        <p id={helpId} className="text-muted-foreground text-xs">
+        <p id={helpId} className="type-meta">
           <LinkifiedText text={helpText} />
         </p>
       )}
       {(field.kind === "text" || field.kind === "textarea") &&
         field.validation?.max_length != null && (
-          <p className="text-muted-foreground text-xs tabular-nums">
+          <p className="type-meta tabular-nums">
             {typeof value === "string" ? value.length : 0} / {field.validation.max_length}
           </p>
         )}
-      {error && (
-        <FieldError id={errorId} className="pb-0">
-          {error}
-        </FieldError>
-      )}
+      {error && <FieldError id={errorId}>{error}</FieldError>}
     </div>
   );
 }

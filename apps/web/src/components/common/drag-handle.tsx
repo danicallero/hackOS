@@ -9,6 +9,7 @@ import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVerti
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "@/components/ui/icon-button";
+import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /** dnd-kit's KeyboardSensor: Space/Enter picks up, arrows move, Escape cancels. */
@@ -23,6 +24,7 @@ export function DragHandle({
   label: string;
   disabled?: boolean;
 }) {
+  const { t } = useLocale();
   return (
     <IconButton
       variant="ghost"
@@ -30,6 +32,7 @@ export function DragHandle({
       className="button-static text-muted-foreground hover:bg-muted hover:text-foreground -ml-1.5 cursor-grab touch-none active:cursor-grabbing"
       {...attributes}
       {...listeners}
+      aria-roledescription={attributes && t("sortableRole")}
       disabled={disabled}
     >
       <DotsSixVerticalIcon className="size-4" aria-hidden="true" />

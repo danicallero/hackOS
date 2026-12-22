@@ -26,8 +26,7 @@ export function PageHeader({
   narrowTitle,
   count,
   state,
-  titleState,
-  aside,
+  titleControl,
   meta,
   description,
   primaryAction,
@@ -49,10 +48,10 @@ export function PageHeader({
   reserveNavigation?: boolean;
   /** docs/ui-standard.md §3 */
   count?: number;
+  /** Under the title, before `meta` and at its size. */
   state?: React.ReactNode;
-  titleState?: React.ReactNode;
-  /** Only a capsule: bare text beside a title reads as stray, so use `state` for that. */
-  aside?: React.ReactNode;
+  /** A control that changes what the title names; a status goes in `state`. */
+  titleControl?: React.ReactNode;
   /** Identity metadata (email, badge id), not a description. */
   meta?: React.ReactNode;
   description?: string;
@@ -84,7 +83,10 @@ export function PageHeader({
 
   // On phones only the title row makes room for the sidebar control: what goes under the title takes
   // the whole width, below the actions too.
-  const underTitle = !leading && "max-md:order-last max-md:basis-full";
+  // Past the arrow, so the line starts where the title does.
+  const underTitle =
+    !leading &&
+    cn("max-md:order-last max-md:basis-full", context && "md:pl-(--shell-trigger-room)");
   // docs/ui-standard.md §1: beside an avatar or logo, the sidebar control and the way back crowd a
   // phone's title row, so they form a bar above it, shared with the page's actions.
   const backRow = Boolean(leading && context);
@@ -133,7 +135,6 @@ export function PageHeader({
         className={cn(
           "relative flex min-w-0 items-start gap-(--space-related) md:pl-0",
           leading ? !backRow && "max-md:flex-1" : "max-md:contents",
-          aside && "md:flex-1",
           backRow && "max-md:order-last max-md:col-span-2",
           reserveNavigation && leading && !backRow && "max-md:pl-(--shell-trigger-room)",
         )}
@@ -144,7 +145,6 @@ export function PageHeader({
           className={cn(
             "min-w-0 md:space-y-1",
             leading ? "space-y-1" : "max-md:contents",
-            aside && "flex-1",
             backRow && "max-md:flex-1",
           )}
         >
@@ -172,19 +172,30 @@ export function PageHeader({
               {count !== undefined ? (
                 <div className="heading-pair">
                   {heading}
-                  {/* Digits share the title's baseline and the pill hangs below, keeping the
-                      title's height. */}
-                  <CountChip className="heading-pair-count -mb-1.5">{count}</CountChip>
+                  <CountChip>{count}</CountChip>
                 </div>
               ) : (
                 heading
               )}
-              {titleState && <div className="flex min-h-control items-center">{titleState}</div>}
+              {titleControl && (
+                <div
+                  className={cn(
+                    "flex min-h-control items-center",
+                    context && !leading && "max-md:ms-(--space-related)",
+                  )}
+                >
+                  {titleControl}
+                </div>
+              )}
             </div>
-            {aside && <div className={cn("ml-auto flex items-center gap-2")}>{aside}</div>}
           </div>
           {(state || meta) && (
-            <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", underTitle)}>
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-x-4 gap-y-1 [&_[data-tone]]:text-xs",
+                underTitle,
+              )}
+            >
               {state}
               {meta}
             </div>

@@ -2,10 +2,10 @@
 
 import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useState } from "react";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TranslateButton } from "@/components/common/translation-review";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { api } from "@/lib/api";

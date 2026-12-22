@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Tabs as TabsPrimitive } from "radix-ui";
 import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { CountChip } from "@/components/common/count-chip";
+import { Dot } from "@/components/common/dot";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,13 +23,13 @@ interface ItemBase {
   unsaved?: boolean;
 }
 
-export interface UnderlineNavLink extends ItemBase {
+interface UnderlineNavLink extends ItemBase {
   href: string;
   current: boolean;
 }
 
 /** An in-page view; the nav must sit inside the `Tabs` root that owns the panels. */
-export interface UnderlineNavTab<V extends string = string> extends ItemBase {
+interface UnderlineNavTab<V extends string = string> extends ItemBase {
   value: V;
 }
 
@@ -38,8 +39,7 @@ type Props<V extends string> = { label: string; className?: string } & (
 );
 
 const ITEM =
-  "relative inline-flex h-10 shrink-0 items-center gap-(--space-related) type-label whitespace-nowrap text-muted-foreground outline-none transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground [&_svg]:size-4 [&_svg]:shrink-0";
-const GAP = 24;
+  "relative inline-flex h-control shrink-0 items-center justify-center gap-(--space-related) type-label whitespace-nowrap text-muted-foreground outline-none transition-colors duration-(--motion-instant) hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full hover:after:bg-border aria-[current=page]:text-foreground aria-[current=page]:after:bg-foreground data-[state=active]:text-foreground data-[state=active]:after:bg-foreground pointer-coarse:min-w-control [&_svg]:size-4 [&_svg]:shrink-0";
 const NARROW = 768;
 
 function ItemContent({ item }: { item: ItemBase }) {
@@ -48,9 +48,10 @@ function ItemContent({ item }: { item: ItemBase }) {
     <>
       {item.label}
       {item.unsaved && (
-        <span className="size-1.5 shrink-0 rounded-full bg-primary">
+        <>
+          <Dot />
           <span className="sr-only">{t("unsavedChanges")}</span>
-        </span>
+        </>
       )}
       {item.badge ?? (item.count ? <CountChip>{item.count}</CountChip> : null)}
     </>
@@ -111,13 +112,14 @@ export function UnderlineNav<V extends string = string>(props: Props<V>) {
       const more = widths.pop() ?? 0;
       const available = container.clientWidth;
       if (available === 0) return setFit(items.length);
-      const total = widths.reduce((sum, width, index) => sum + width + (index ? GAP : 0), 0);
+      const gap = Number.parseFloat(getComputedStyle(container).columnGap) || 0;
+      const total = widths.reduce((sum, width, index) => sum + width + (index ? gap : 0), 0);
       if (total <= available) return setFit(items.length);
       let used = more;
       let count = 0;
       for (const width of widths) {
-        if (used + width + GAP > available) break;
-        used += width + GAP;
+        if (used + width + gap > available) break;
+        used += width + gap;
         count += 1;
       }
       setFit(Math.max(1, count));

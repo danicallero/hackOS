@@ -123,7 +123,7 @@ export function IssuedCertificates({
     {
       id: "recipient",
       header: t("certificateRecipientName"),
-      className: "font-medium",
+      className: "type-row-title",
       cell: (c) => c.recipientName,
       sortable: true,
     },
@@ -133,7 +133,7 @@ export function IssuedCertificates({
       cell: (c) => (
         <div>
           <p>{c.typeName}</p>
-          {c.activityName && <p className="text-muted-foreground text-xs">{c.activityName}</p>}
+          {c.activityName && <p className="type-meta">{c.activityName}</p>}
         </div>
       ),
     },

@@ -18,8 +18,6 @@ export function LibraryPicker({
   onBlur,
   disabled,
   id,
-  placeholder,
-  searchPlaceholder,
   ...aria
 }: {
   libraryId?: string;
@@ -28,8 +26,6 @@ export function LibraryPicker({
   onBlur?: () => void;
   disabled?: boolean;
   id?: string;
-  placeholder?: string;
-  searchPlaceholder?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
@@ -72,8 +68,6 @@ export function LibraryPicker({
         onChange={onChange}
         onBlur={onBlur}
         disabled={disabled || busy || !libraryId}
-        placeholder={placeholder}
-        searchPlaceholder={searchPlaceholder ?? placeholder}
         searchQuery={query}
         onSearchChange={setQuery}
         onCreateOption={libraryId ? (name) => void propose(name) : undefined}

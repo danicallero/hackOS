@@ -10,9 +10,9 @@ import { ToggleRightIcon } from "@phosphor-icons/react/dist/csr/ToggleRight";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
@@ -28,12 +28,11 @@ import {
   ProfileVisibilityFields,
   type PublicProfile,
   type Settings,
-  ShareToggleCard,
-  SwitchRow,
   savedLinks,
   settingsFrom,
 } from "@/components/profile/public-profile-form";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -356,7 +355,7 @@ export function PublicProfileCard({
             <div className="flex min-w-0 items-center gap-4">
               <ProfilePhoto publicProfile={{ onShown: photoShown, onBusyChange: setPhotoBusy }} />
               <div className="min-w-0">
-                <p className="truncate font-medium">
+                <p className="truncate type-row-title">
                   {[me.name, me.surname].filter(Boolean).join(" ")}
                 </p>
                 <p className="text-muted-foreground truncate text-sm">{me.email}</p>
@@ -375,24 +374,27 @@ export function PublicProfileCard({
                   >
                     {t("networkingOnboardingQuestion")}
                   </h2>
-                  <ChoiceGroup labelledBy="networking-question" className="space-y-3">
-                    <ChoiceCard
+                  <RadioGroup
+                    label={t("networkingOnboardingQuestion")}
+                    variant="card"
+                    size="lg"
+                    value={answer}
+                    onValueChange={setAnswer}
+                    disabled={pending}
+                  >
+                    <RadioOption
+                      value="create"
                       icon={IdentificationBadgeIcon}
-                      title={t("networkingOnboardingSetUp")}
-                      body={t("networkingOnboardingSetUpBody")}
-                      checked={answer === "create"}
-                      disabled={pending}
-                      onSelect={() => setAnswer("create")}
+                      label={t("networkingOnboardingSetUp")}
+                      description={t("networkingOnboardingSetUpBody")}
                     />
-                    <ChoiceCard
+                    <RadioOption
+                      value="hidden"
                       icon={EyeSlashIcon}
-                      title={t("networkingOnboardingHidden")}
-                      body={t("networkingOnboardingHiddenBody")}
-                      checked={answer === "hidden"}
-                      disabled={pending}
-                      onSelect={() => setAnswer("hidden")}
+                      label={t("networkingOnboardingHidden")}
+                      description={t("networkingOnboardingHiddenBody")}
                     />
-                  </ChoiceGroup>
+                  </RadioGroup>
                   <JourneyDock
                     primary={{
                       label: t("onboardingContinue"),
@@ -428,9 +430,11 @@ export function PublicProfileCard({
               </div>
             )
           ) : (
-            <ShareToggleCard
+            <SwitchRow
+              plain
+              labelClassName="font-semibold"
               checked={settings.directoryVisible}
-              onChange={(directoryVisible) => update({ directoryVisible })}
+              onCheckedChange={(directoryVisible) => update({ directoryVisible })}
               label={t("publicProfileVisible")}
               hint={t("publicProfileAudience")}
             />
@@ -695,12 +699,18 @@ function CvField({
       <p
         id={hintId}
         role={error ? "alert" : undefined}
-        className={error ? "text-destructive text-sm" : "text-muted-foreground text-xs"}
+        className={error ? "text-destructive text-sm" : "type-meta"}
       >
         {error ?? t(locked ? "cvFromApplication" : "cvFileHint")}
       </p>
       {cv && (
-        <SwitchRow checked={shareCv} onChange={onShareChange} label={t("publicProfileShareCv")} />
+        <SwitchRow
+          plain
+          label={t("publicProfileShareCv")}
+          labelClassName="font-medium"
+          checked={shareCv}
+          onCheckedChange={onShareChange}
+        />
       )}
     </fieldset>
   );

@@ -4,15 +4,14 @@
 
 import { ATTENDANCE_KINDS, ONBOARDING_STEPS, type OnboardingStep } from "@hackos/shared/onboarding";
 import { useEffect, useState } from "react";
-import { Row, RowGroup } from "@/components/common/form-rows";
+import { Row, RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { AnnotatedSection } from "@/components/common/settings-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { STEP_TITLES } from "@/components/onboarding/onboarding-steps";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -119,28 +118,26 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         return (
           <AnnotatedSection key={step} title={t(STEP_TITLES[step])}>
             <RowGroup>
-              <Row className="flex-wrap gap-x-(--page-section-gap) gap-y-2 py-3">
-                <ToggleField
-                  id={`${id}-enabled`}
-                  label={t("onboardingSettingEnabled")}
-                  checked={item.enabled}
-                  onChange={(enabled) => patchStep(step, { enabled })}
-                />
-                <ToggleField
-                  id={`${id}-required`}
-                  label={t("onboardingSettingRequired")}
-                  checked={item.required}
-                  disabled={!item.enabled || step === "networking" || optOut}
-                  onChange={(required) => patchStep(step, { required })}
-                />
-                <ToggleField
-                  id={`${id}-reask`}
-                  label={t("onboardingSettingReask")}
-                  checked={item.reaskOnChange}
-                  disabled={!item.enabled}
-                  onChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
-                />
-              </Row>
+              <SwitchRow
+                id={`${id}-enabled`}
+                label={t("onboardingSettingEnabled")}
+                checked={item.enabled}
+                onCheckedChange={(enabled) => patchStep(step, { enabled })}
+              />
+              <SwitchRow
+                id={`${id}-required`}
+                label={t("onboardingSettingRequired")}
+                checked={item.required}
+                disabled={!item.enabled || step === "networking" || optOut}
+                onCheckedChange={(required) => patchStep(step, { required })}
+              />
+              <SwitchRow
+                id={`${id}-reask`}
+                label={t("onboardingSettingReask")}
+                checked={item.reaskOnChange}
+                disabled={!item.enabled}
+                onCheckedChange={(reaskOnChange) => patchStep(step, { reaskOnChange })}
+              />
               <Row>
                 <fieldset
                   disabled={!item.enabled}
@@ -188,28 +185,5 @@ export function OnboardingTab({ onDirtyChange }: { onDirtyChange: (dirty: boolea
         );
       })}
     </ConfigForm>
-  );
-}
-
-function ToggleField({
-  id,
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
-      <Label htmlFor={id} className="font-normal">
-        {label}
-      </Label>
-    </div>
   );
 }

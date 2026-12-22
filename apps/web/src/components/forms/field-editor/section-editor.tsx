@@ -62,7 +62,7 @@ export function SectionEditor({
           placeholder={t("sectionTitleLabel")}
           value={section.title[primaryLocale]}
           onChange={(e) => setTitle(primaryLocale, e.target.value)}
-          className={cn(QUIET_INPUT, "text-base font-semibold")}
+          className={cn(QUIET_INPUT, "font-semibold")}
         />
         <Input
           aria-label={t("sectionDescriptionLabel")}
@@ -73,9 +73,7 @@ export function SectionEditor({
         />
 
         <details className="px-2 pt-1">
-          <summary className="text-muted-foreground cursor-pointer text-xs">
-            {t("translationsAndSettings")}
-          </summary>
+          <summary className="cursor-pointer type-meta">{t("translationsAndSettings")}</summary>
           <div className="mt-4 space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               {LOCALES.filter((loc) => loc !== primaryLocale).map((loc) => (

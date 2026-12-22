@@ -14,6 +14,8 @@ import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
 import { InfoHint } from "@/components/common/info-hint";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
+import { PageRow, RowList } from "@/components/common/page-section";
 import { PublicationFormFields } from "@/components/common/publication-form-fields";
 import { RecordLayout } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -21,7 +23,6 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { TranslateButton } from "@/components/common/translation-review";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import {
-  MultilingualInput,
   normalizePrizes,
   normalizeQuestions,
   PrizeBuilder,
@@ -690,28 +691,32 @@ function WinnersCard({ challengeId }: { challengeId: number }) {
           {winners.length === 0 ? (
             <EmptyState art="trophy" title={t("noWinnersSetTitle")} />
           ) : (
-            <ul className="divide-border divide-y">
+            <RowList>
               {winners.map((winner) => (
-                <li key={winner.rank} className="flex items-center justify-between gap-3 py-2.5">
-                  <div className="flex items-center gap-3">
+                <PageRow
+                  key={winner.rank}
+                  href={null}
+                  leading={
                     <StatusBadge tone="success" icon={<TrophyIcon aria-hidden="true" />}>
                       {t("rankLabel", { rank: winner.rank })}
                     </StatusBadge>
-                    <span className="font-medium">{winner.repoName}</span>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() => removeWinner(winner.rank)}
-                    loading={busy}
-                  >
-                    <TrashIcon aria-hidden="true" className="size-4" />
-                    {t("remove")}
-                  </Button>
-                </li>
+                  }
+                  title={winner.repoName}
+                  actions={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => removeWinner(winner.rank)}
+                      loading={busy}
+                    >
+                      <TrashIcon aria-hidden="true" className="size-4" />
+                      {t("remove")}
+                    </Button>
+                  }
+                />
               ))}
-            </ul>
+            </RowList>
           )}
 
           <div>

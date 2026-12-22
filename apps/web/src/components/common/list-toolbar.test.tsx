@@ -36,7 +36,7 @@ function render(props: { scope?: React.ReactNode; selection?: ListSelection } = 
 
 describe("ListToolbar", () => {
   it("puts search, filter, a phone list's order and actions on one row, in that order", () => {
-    const toolbar = render().querySelector("[data-slot=page-toolbar]");
+    const toolbar = render().querySelector("fieldset");
     const children = [...(toolbar?.children ?? [])];
     expect(children[0]?.querySelector("input")).not.toBeNull();
     expect(children[1]?.getAttribute("data-testid")).toBe("filters");

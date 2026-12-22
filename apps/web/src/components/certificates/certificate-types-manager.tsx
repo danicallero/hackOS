@@ -118,7 +118,7 @@ export function CertificateTypesManager({
     {
       id: "name",
       header: t("certificateType"),
-      className: "font-medium",
+      className: "type-row-title",
       sortValue: (type) => type.name[language].toLowerCase(),
       cell: (type) => type.name[language],
     },

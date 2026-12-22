@@ -16,9 +16,9 @@ import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { Markdown } from "@/components/common/markdown";
 import { Modal } from "@/components/common/modal";
-import { SplitView } from "@/components/common/split-view";
+import { PersonCell } from "@/components/common/person-cell";
+import { SplitView, SplitViewItem } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
-import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -264,23 +264,21 @@ export function RequestTable({
         )
       }
       renderItem={(request) => (
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="flex items-start justify-between gap-3">
-            <span className="min-w-0 type-label wrap-anywhere">{request.description}</span>
-            <RequestStatus request={request} />
-          </span>
-          <span className="text-muted-foreground text-meta wrap-anywhere">
-            {[
-              contextLine(request, t, request.queuePosition ?? undefined),
-              ...(audience === "helper" ? [requestFor(request, t), request.location] : []),
-            ]
-              .filter(Boolean)
-              .join(", ")}
-          </span>
-          <time dateTime={request.createdAt} className="text-muted-foreground text-xs tabular-nums">
-            {formatEventDate(request.createdAt, language, "dayMonthTime")}
-          </time>
-        </span>
+        <SplitViewItem
+          title={request.description}
+          status={<RequestStatus request={request} />}
+          meta={[
+            contextLine(request, t, request.queuePosition ?? undefined),
+            ...(audience === "helper" ? [requestFor(request, t), request.location] : []),
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          time={
+            <time dateTime={request.createdAt}>
+              {formatEventDate(request.createdAt, language, "dayMonthTime")}
+            </time>
+          }
+        />
       )}
       renderDetail={(request) => (
         <div className="space-y-(--page-section-gap)">
@@ -292,7 +290,7 @@ export function RequestTable({
             )}
             <Link
               href={requestHref(request)}
-              className="text-muted-foreground hover:text-foreground text-meta underline-offset-4 hover:underline"
+              className="hover:text-foreground type-meta underline-offset-4 hover:underline"
             >
               {t("helpDeskOpenRequestPage")}
             </Link>
@@ -410,21 +408,16 @@ export function RequestDetail({
           {helper ? (
             <Link
               href={helperHref}
-              className="focus-visible:ring-ring flex min-w-0 items-center gap-3 rounded-control py-2 outline-none hover:underline focus-visible:ring-2"
+              className="focus-visible:ring-ring block min-w-0 rounded-control py-2 outline-none hover:underline focus-visible:ring-2"
             >
-              <UserAvatar
+              <PersonCell
+                size="lg"
+                wrap
                 userId={helper.userId}
                 name={helper.displayName}
                 image={helper.photoUrl}
-                decorative
-                className="size-10 shrink-0"
+                meta={[helper.visibleRoleName, helper.affiliation].filter(Boolean).join(", ")}
               />
-              <span className="min-w-0">
-                <span className="block font-medium wrap-anywhere">{helper.displayName}</span>
-                <span className="text-muted-foreground block text-sm wrap-anywhere">
-                  {[helper.visibleRoleName, helper.affiliation].filter(Boolean).join(", ")}
-                </span>
-              </span>
             </Link>
           ) : (
             <p className="text-muted-foreground text-sm">{t("helpDeskRemovedAccount")}</p>

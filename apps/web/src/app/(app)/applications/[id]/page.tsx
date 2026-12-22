@@ -271,11 +271,15 @@ export default function ApplicationDetailPage() {
           nav={views}
           context={<BackLink href="/applications" label={t("applications")} />}
           title={form ? form.name : t("applicationNumber", { id })}
-          titleState={w && <StatusBadge tone={w.tone}>{w.label}</StatusBadge>}
           state={
-            builderDirty && tab !== "questions" && tab !== "settings" ? (
-              <SaveStatus state="unsaved" />
-            ) : undefined
+            w && (
+              <>
+                <StatusBadge tone={w.tone}>{w.label}</StatusBadge>
+                {builderDirty && tab !== "questions" && tab !== "settings" && (
+                  <SaveStatus state="unsaved" />
+                )}
+              </>
+            )
           }
           secondaryActions={
             canDecide && tab === "outbox" && sendTarget && !sendTarget.numbered ? (

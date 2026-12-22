@@ -242,7 +242,7 @@ export function JudgingTour({
           <p className="text-sm text-pretty">{t(step.body)}</p>
         </div>
         <div className="flex items-center justify-between gap-3">
-          <span className="text-muted-foreground text-xs tabular-nums">
+          <span className="type-meta tabular-nums">
             {resolved + 1} / {TOUR_STEPS.length}
           </span>
           <div className="flex items-center gap-2">

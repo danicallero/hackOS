@@ -59,7 +59,7 @@ export function ApplicationTimeline({ response }: { response: MyResponseDetail |
             <span
               aria-hidden="true"
               className={cn(
-                "relative z-raised inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+                "relative z-raised inline-flex size-6 shrink-0 items-center justify-center rounded-full border type-label tabular-nums",
                 current && "border-primary bg-primary text-primary-foreground",
                 done && "border-primary bg-background text-primary",
                 !current && !done && "bg-background text-muted-foreground",
@@ -96,9 +96,7 @@ export function ReadOnlyAnswers({ responses }: { responses: Record<string, unkno
     <dl className="divide-y divide-border/60">
       {entries.map(([key, value], index) => (
         <div key={key} className="min-w-0 space-y-0.5 py-2.5">
-          <dt className="text-meta leading-5 text-muted-foreground">
-            {t("savedAnswerLabel", { number: index + 1 })}
-          </dt>
+          <dt className="type-meta">{t("savedAnswerLabel", { number: index + 1 })}</dt>
           <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
             {Array.isArray(value) ? value.join(", ") : String(value ?? t("notAvailable"))}
           </dd>
@@ -131,16 +129,14 @@ export function ApplicationAnswers({
       {groups.map((group, i) => (
         <div key={group.section?.key ?? `ungrouped-${i}`} className="min-w-0 space-y-1">
           {group.section && (
-            <h3 className="font-semibold text-sm text-balance">
+            <h3 className="type-subheading text-balance">
               {pickText(group.section.title, language)}
             </h3>
           )}
           <dl className="grid gap-x-(--page-section-gap) lg:grid-cols-2">
             {group.fields.map((field) => (
               <div key={field.key} className="border-border/60 min-w-0 space-y-0.5 border-b py-2.5">
-                <dt className="text-meta leading-5 text-muted-foreground text-pretty">
-                  {pickText(field.label, language)}
-                </dt>
+                <dt className="type-meta text-pretty">{pickText(field.label, language)}</dt>
                 <dd className="text-sm whitespace-pre-wrap wrap-anywhere">
                   <AnswerValue
                     field={field}
@@ -201,11 +197,7 @@ function AnswerValue({
       return (
         <span className="block space-y-0.5">
           <FileLink value={String(value)} />
-          {shared && (
-            <span className="block text-meta leading-5 text-muted-foreground">
-              {t("fileSharedWithSponsors")}
-            </span>
-          )}
+          {shared && <span className="block type-meta">{t("fileSharedWithSponsors")}</span>}
         </span>
       );
     default: {
@@ -282,7 +274,7 @@ export function ApplicationFields({
     >
       {group.section && (
         <div className="space-y-0.5">
-          <h3 className="font-semibold text-sm text-balance">
+          <h3 className="type-subheading text-balance">
             {pickText(group.section.title, language)}
           </h3>
           {group.section.description && pickText(group.section.description, language) && (

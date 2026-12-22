@@ -6,7 +6,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { FloppyDiskIcon } from "@phosphor-icons/react/dist/csr/FloppyDisk";
@@ -43,17 +42,15 @@ import { ReviewViewMenu, useReviewView } from "@/components/applications/review-
 import { useReviewAutosave } from "@/components/applications/use-review-autosave";
 import { InlineConfirm } from "@/components/common/inline-confirm";
 import { Modal } from "@/components/common/modal";
+import { MoreMenu } from "@/components/common/more-menu";
 import { StatusBadge } from "@/components/common/status-badge";
 import { type FieldValue, templateFieldId } from "@/components/common/template-field-control";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
   DropdownMenuCheckboxItem,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
@@ -762,54 +759,45 @@ export function ReviewModal({
                 {t("saveAnswers")}
               </Button>
             )}
-            <DropdownMenu dir="ltr">
-              <DropdownMenuTrigger asChild>
-                <IconButton type="button" variant="ghost" label={t("moreActions")}>
-                  <DotsThreeIcon aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuItem onSelect={copyResponseLink}>
-                  <LinkIcon aria-hidden="true" />
-                  {t("copyResponseLink")}
+            <MoreMenu variant="ghost" menuClassName="min-w-52">
+              <DropdownMenuItem onSelect={copyResponseLink}>
+                <LinkIcon aria-hidden="true" />
+                {t("copyResponseLink")}
+              </DropdownMenuItem>
+              {showEditAction && !editing && (
+                <DropdownMenuItem onSelect={startEdit}>
+                  <PencilIcon aria-hidden="true" />
+                  {t("editAnswers")}
                 </DropdownMenuItem>
-                {showEditAction && !editing && (
-                  <DropdownMenuItem onSelect={startEdit}>
-                    <PencilIcon aria-hidden="true" />
-                    {t("editAnswers")}
-                  </DropdownMenuItem>
-                )}
-                {showExportAction && (
-                  <DropdownMenuItem
-                    onSelect={() =>
-                      void exportAnswers(response, answerFields, answerValues, lang, t)
-                    }
-                  >
-                    <DownloadSimpleIcon aria-hidden="true" />
-                    {t("exportAnswers")}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t("viewMenuLabel")}</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem
-                  checked={viewAll || editing}
-                  disabled={editing}
-                  onCheckedChange={(checked) => setViewAll(checked === true)}
+              )}
+              {showExportAction && (
+                <DropdownMenuItem
+                  onSelect={() => void exportAnswers(response, answerFields, answerValues, lang, t)}
                 >
-                  {t("viewAllDetails")}
-                </DropdownMenuCheckboxItem>
-                <ReviewViewMenu
-                  groups={groupApplicationFields(answerFields, answerSections)}
-                  hidden={reviewView.hidden}
-                  customized={reviewView.customized}
-                  lang={lang}
-                  disabled={editing}
-                  onChange={reviewView.setHidden}
-                  onSaveStandard={canManage ? saveStandardView : undefined}
-                  savingStandard={savingStandardView}
-                />
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <DownloadSimpleIcon aria-hidden="true" />
+                  {t("exportAnswers")}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>{t("viewMenuLabel")}</DropdownMenuLabel>
+              <DropdownMenuCheckboxItem
+                checked={viewAll || editing}
+                disabled={editing}
+                onCheckedChange={(checked) => setViewAll(checked === true)}
+              >
+                {t("viewAllDetails")}
+              </DropdownMenuCheckboxItem>
+              <ReviewViewMenu
+                groups={groupApplicationFields(answerFields, answerSections)}
+                hidden={reviewView.hidden}
+                customized={reviewView.customized}
+                lang={lang}
+                disabled={editing}
+                onChange={reviewView.setHidden}
+                onSaveStandard={canManage ? saveStandardView : undefined}
+                savingStandard={savingStandardView}
+              />
+            </MoreMenu>
             <div className="ms-auto flex shrink-0 items-center gap-(--space-related) sm:hidden">
               <ReviewStatus st={st} returnOnSend={returnOnSend} t={t} />
             </div>

@@ -307,7 +307,7 @@ export function AvailabilityTimeline({
                         !piece.toNext && "rounded-r-mark",
                       );
                       const shared = cn(
-                        "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left text-xs leading-8 font-medium tabular-nums text-ellipsis whitespace-nowrap",
+                        "bg-chart-1 text-background absolute inset-y-1 overflow-hidden px-2 text-left content-center type-label tabular-nums text-ellipsis whitespace-nowrap",
                         shape,
                       );
                       // The same tree while dragging, so the pressed element is never remounted.
@@ -382,7 +382,7 @@ export function AvailabilityTimeline({
                         <span
                           key="new"
                           aria-hidden="true"
-                          className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-mark text-xs font-medium tabular-nums whitespace-nowrap"
+                          className="bg-chart-1/50 pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-mark type-label tabular-nums whitespace-nowrap"
                           style={{
                             left: `${(piece.start / DAY_MINUTES) * 100}%`,
                             width: `${((piece.end - piece.start) / DAY_MINUTES) * 100}%`,

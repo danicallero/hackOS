@@ -1,6 +1,7 @@
 "use client";
 
 import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
+import { FigureList } from "@/components/common/figure-list";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useLocale } from "@/lib/i18n";
@@ -16,12 +17,12 @@ export function AttendingDiets({ activity }: { activity: RsvpSummary | undefined
   if (!activity || (activity.intolerances.length === 0 && activity.withNotes === 0)) return null;
   const rows = [
     ...activity.intolerances.map(({ id, label, n }) => ({
-      key: String(id),
+      id: String(id),
       label: dietLabel(label, language),
-      n,
+      value: n,
     })),
     ...(activity.withNotes > 0
-      ? [{ key: "notes", label: t("dietaryWithNotes"), n: activity.withNotes }]
+      ? [{ id: "notes", label: t("dietaryWithNotes"), value: activity.withNotes }]
       : []),
   ];
   return (
@@ -38,14 +39,7 @@ export function AttendingDiets({ activity }: { activity: RsvpSummary | undefined
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-2 p-4 text-sm">
         <h3 className="font-medium">{t("rsvpDietaryAttending", { count: activity.attending })}</h3>
-        <dl className="space-y-1">
-          {rows.map(({ key, label, n }) => (
-            <div key={key} className="flex items-baseline justify-between gap-4">
-              <dt className="min-w-0 wrap-anywhere">{label}</dt>
-              <dd className="font-medium tabular-nums">{n}</dd>
-            </div>
-          ))}
-        </dl>
+        <FigureList size="sm" items={rows} />
       </PopoverContent>
     </Popover>
   );

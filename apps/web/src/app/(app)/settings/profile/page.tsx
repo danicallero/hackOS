@@ -171,7 +171,7 @@ function ProfilePart({
       }
     >
       {title && (
-        <h3 id={id} className="font-semibold text-sm">
+        <h3 id={id} className="type-subheading">
           {title}
         </h3>
       )}

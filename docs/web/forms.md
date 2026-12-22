@@ -14,7 +14,7 @@ work in the **event's** timezone (`GET /api/me` `eventTimezone`, published by
 
 ## Popovers and pickers
 
-Popovers (`MultiSelect`, `UniversityPicker`, `TimezonePicker`, `UserPicker`,
+Popovers (`MultiSelect`, `DirectoryPicker`, `TimezonePicker`, `UserPicker`,
 `EntityCombobox`, `CityPicker`) find the overlay they live in by themselves
 (`useDialogPortal`): call sites pass nothing. Sizing rules are in
 [`docs/design-web.md` § Lists that open](../design-web.md#lists-that-open-select-menu-combobox).

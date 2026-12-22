@@ -438,7 +438,7 @@ function Overview({
                 <StepIcon aria-hidden="true" className="journey-hue mt-0.5 size-6 shrink-0" />
               )}
               <div className="min-w-0 flex-1">
-                <p className="text-base font-semibold">{title}</p>
+                <p className="type-section-title">{title}</p>
                 {note && <p className="text-muted-foreground text-pretty">{t(note)}</p>}
               </div>
               {status && (

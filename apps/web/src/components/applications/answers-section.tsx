@@ -159,7 +159,7 @@ export function AnswersSection({
         <div className="divide-border divide-y">
           {Object.entries(response.responses).map(([k, v]) => (
             <div key={k} className="py-3 first:pt-0 last:pb-0">
-              <p className="text-muted-foreground mb-1 text-xs font-medium">{k}</p>
+              <p className="text-muted-foreground mb-1 type-label">{k}</p>
               <div className="whitespace-pre-wrap text-sm">
                 {typeof v === "object" ? JSON.stringify(v) : String(v)}
               </div>
@@ -348,9 +348,7 @@ function ReviewBubble({ review }: { review: ReviewEntry }) {
           {review.score != null && (
             <span className="type-label tabular-nums">{review.score}/5</span>
           )}
-          <span className="text-muted-foreground text-xs">
-            {formatEventDate(review.updated_at, language, "date")}
-          </span>
+          <span className="type-meta">{formatEventDate(review.updated_at, language, "date")}</span>
         </div>
       </div>
       {review.notes && (

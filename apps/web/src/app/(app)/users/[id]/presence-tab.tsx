@@ -8,6 +8,7 @@ import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimpl
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
 import { EntityCombobox } from "@/components/common/entity-combobox";
@@ -17,7 +18,7 @@ import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { PresenceTimeline } from "@/components/logistics/presence-timeline";
-import { errorMessage, InlineError } from "@/components/logistics/ui";
+import { errorMessage } from "@/components/logistics/ui";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -154,9 +155,7 @@ export function PresenceSection({ userId }: { userId: number }) {
       <div className="space-y-4">
         <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <dt className="sr-only">{t("columnHours")}</dt>
-          <dd className="text-2xl font-semibold tabular-nums">
-            {formatDurationMinutes(guaranteed + provisional, t)}
-          </dd>
+          <dd className="type-figure">{formatDurationMinutes(guaranteed + provisional, t)}</dd>
           {provisional > 0 && (
             <dd className="text-muted-foreground text-sm tabular-nums">
               {t("presenceProvisionalTotal", {
@@ -354,7 +353,7 @@ function EditTimeLogModal({
           <Label htmlFor="edit-presence-time">{t("timeLabel")}</Label>
           <DateTimeInput id="edit-presence-time" value={scannedAt} onChange={setScannedAt} />
         </div>
-        {error && <InlineError message={error} />}
+        {error && <ContextualError message={error} />}
       </div>
     </Modal>
   );
@@ -556,7 +555,7 @@ function PresenceSignalModal({
             onChange={setOccurredAt}
           />
         </div>
-        {error && <InlineError message={error} />}
+        {error && <ContextualError message={error} />}
       </div>
     </Modal>
   );
@@ -605,7 +604,7 @@ function DeletePresenceActivityModal({
       destructive
       onConfirm={() => void remove()}
     >
-      {error && <InlineError message={error} />}
+      {error && <ContextualError message={error} />}
     </AlertModal>
   );
 }

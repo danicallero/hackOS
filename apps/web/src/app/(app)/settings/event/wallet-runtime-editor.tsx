@@ -12,13 +12,14 @@ import {
 import Image from "next/image";
 import { useCallback, useEffect, useEffectEvent, useId, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { SwitchRow } from "@/components/common/form-rows";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { PageSection } from "@/components/common/page-section";
+import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { TranslateButton } from "@/components/common/translation-review";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -116,7 +117,7 @@ function ArtworkSlotEditor({
     <div className="space-y-3 border-t border-border/60 pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="type-label">{t(assetLabels[slot])}</p>
-        <p className="text-muted-foreground text-xs">
+        <p className="type-meta">
           {custom
             ? t("walletArtworkCustom")
             : preview
@@ -138,7 +139,7 @@ function ArtworkSlotEditor({
                   alt={`${t(assetLabels[slot])} ${scale}×`}
                   className="h-16 max-w-40 rounded-control border object-contain"
                 />
-                <figcaption className="text-muted-foreground text-xs">{scale}×</figcaption>
+                <figcaption className="type-meta">{scale}×</figcaption>
               </figure>
             ) : null;
           })}
@@ -179,9 +180,7 @@ function ArtworkSlotEditor({
           >
             {t("walletApplyArtwork")}
           </Button>
-          <p className="text-muted-foreground self-center text-xs">
-            {t("walletArtworkScaleMissing")}
-          </p>
+          <p className="self-center type-meta">{t("walletArtworkScaleMissing")}</p>
         </div>
       )}
       {custom && (
@@ -417,7 +416,12 @@ export function WalletRuntimeEditor({
         <Button onClick={reload}>{t("retry")}</Button>
       </div>
     );
-  if (!settings) return <p role="status">{t("loading")}</p>;
+  if (!settings)
+    return (
+      <SkeletonRegion>
+        <SkeletonForm />
+      </SkeletonRegion>
+    );
   return (
     <fieldset
       disabled={pending}
@@ -465,15 +469,16 @@ export function WalletRuntimeEditor({
                   ["showSchedule", "walletScheduleAction"],
                 ] as const
               ).map(([key, label]) => (
-                <div key={key} className="flex items-center justify-between gap-4">
-                  <Label htmlFor={`${id}-${key}`}>{t(label)}</Label>
-                  <Switch
-                    id={`${id}-${key}`}
-                    checked={settings[key]}
-                    onCheckedChange={(value) => setSettings({ ...settings, [key]: value })}
-                    disabled={busy}
-                  />
-                </div>
+                <SwitchRow
+                  key={key}
+                  plain
+                  id={`${id}-${key}`}
+                  label={t(label)}
+                  labelClassName="font-medium"
+                  checked={settings[key]}
+                  disabled={busy}
+                  onCheckedChange={(value) => setSettings({ ...settings, [key]: value })}
+                />
               ))}
             </fieldset>
           </PageSection>

@@ -3,6 +3,7 @@
 import { AlertDialog } from "radix-ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { scrimClass } from "@/components/ui/overlay-guard";
 import { overlayVariants } from "@/components/ui/surface";
 import { useFocusRestore } from "@/components/ui/use-focus-restore";
 import { cn } from "@/lib/utils";
@@ -45,7 +46,6 @@ export function AlertModal({
   const focusRestore = useFocusRestore({});
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const isOpen = open ?? uncontrolledOpen;
-  const setOpen = onOpenChange ?? setUncontrolledOpen;
   // The caller clears its subject to close; the title must keep naming it while the dialog leaves.
   const [shown, setShown] = useState({ title, description });
   if (isOpen && (shown.title !== title || shown.description !== description)) {
@@ -53,7 +53,8 @@ export function AlertModal({
   }
   function changeOpen(next: boolean) {
     if (!next && pending) return;
-    setOpen(next);
+    setUncontrolledOpen(next);
+    onOpenChange?.(next);
   }
 
   const confirmButton = (
@@ -78,7 +79,7 @@ export function AlertModal({
       <AlertDialog.Portal>
         <AlertDialog.Overlay
           data-slot="alert-dialog-overlay"
-          className="fixed inset-0 z-overlay bg-scrim"
+          className={scrimClass}
           onClick={(event) => {
             if (event.target === event.currentTarget) changeOpen(false);
           }}
@@ -95,7 +96,7 @@ export function AlertModal({
             data-slot="alert-dialog-portal-container"
             className="pointer-events-none fixed inset-0 z-overlay"
           />
-          <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-6 [&>*]:min-w-0">
+          <div className="relative grid min-h-0 min-w-0 gap-4 overflow-y-auto p-6 [&>*]:min-w-0">
             <div className="space-y-2">
               <AlertDialog.Title className="type-section-title text-balance">
                 {shown.title}

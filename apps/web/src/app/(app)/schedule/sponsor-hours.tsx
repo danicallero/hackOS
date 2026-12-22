@@ -153,8 +153,8 @@ function HourBlock({
   const detail = look?.detail;
   const label = [time, look?.action, look?.note, name, detail, place].filter(Boolean).join(", ");
   const className = cn(
-    "absolute flex overflow-hidden rounded-control px-2 text-left text-xs leading-tight",
-    lines === 1 ? "items-center gap-2 py-0.5" : "flex-col justify-start gap-0.5 py-1.5",
+    "absolute flex overflow-hidden rounded-control px-2 text-left text-xs",
+    lines === 1 ? "items-center gap-2 py-0.5" : "flex-col justify-start gap-0.5 py-1",
     LOOKS[look?.state ?? "reference"],
     look?.onPress &&
       "cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50",

@@ -13,6 +13,13 @@ export const overlayIconButtonClass = cn(
   "text-muted-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
 )
 
+export const scrimClass = "fixed inset-0 z-overlay bg-scrim"
+
+export const fadingScrimClass = cn(
+  scrimClass,
+  "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
+)
+
 export function OverlayClose({ slot, className }: { slot: string; className?: string }) {
   const { t } = useLocale()
   return (

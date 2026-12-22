@@ -23,7 +23,7 @@ export function StatusBadge({
     <span
       data-tone={tone}
       className={cn(
-        "inline-flex items-center gap-(--space-related) text-sm whitespace-normal",
+        "inline-flex items-center gap-1.5 text-sm whitespace-normal",
         quiet ? "text-muted-foreground" : "text-foreground",
         className,
       )}

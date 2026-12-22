@@ -2,7 +2,7 @@
 
 // H46: a route, not a dialog: operators link to it and keep it open beside the judging panel.
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
@@ -23,7 +23,7 @@ import { PageState } from "@/components/common/page-state";
 import { QueueStatusBadge } from "@/components/common/queue-status-badge";
 import { SearchField } from "@/components/common/search-field";
 import { SkeletonRecord } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import {
   JudgingPanelBuilder,
   normalizeQuestions,
@@ -83,7 +83,6 @@ export default function QueueDetailPage() {
   const [movePositions, setMovePositions] = useState<Record<number, string>>({});
   const [editingPosition, setEditingPosition] = useState<number | null>(null);
   const [droppedOrder, setDroppedOrder] = useState<number[] | null>(null);
-  const sensors = useSortableSensors();
   const [status, setStatus] = useState<"loading" | "ready" | "missing" | "error">("loading");
   const [name, setName] = useState("");
   const [doorBuffer, setDoorBuffer] = useState("");
@@ -315,11 +314,7 @@ export default function QueueDetailPage() {
               }
             />
           ) : (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragEnd={(event) => void onDragEnd(event)}
-            >
+            <SortableArea onDragEnd={(event) => void onDragEnd(event)}>
               <SortableContext
                 items={filteredEntries.map((entry) => String(entry.id))}
                 strategy={verticalListSortingStrategy}
@@ -382,7 +377,7 @@ export default function QueueDetailPage() {
                                     }));
                                     setEditingPosition(entry.id);
                                   }}
-                                  className="text-foreground hover:bg-muted/60 w-10 shrink-0 px-1.5 text-sm font-semibold tabular-nums disabled:pointer-events-none disabled:opacity-100"
+                                  className="text-foreground hover:bg-muted/60 w-10 shrink-0 px-1.5 tabular-nums disabled:pointer-events-none disabled:opacity-100"
                                 >
                                   {displayPosition == null ? (
                                     <span className="sr-only">
@@ -407,7 +402,7 @@ export default function QueueDetailPage() {
                                 </Link>
                               </div>
                               {entry.room_name && (
-                                <span className="text-muted-foreground shrink-0 text-xs">
+                                <span className="shrink-0 type-meta">
                                   {resolveMirroredText(
                                     entry.room_name,
                                     entry.room_name_i18n,
@@ -434,7 +429,7 @@ export default function QueueDetailPage() {
                   })}
                 </ol>
               </SortableContext>
-            </DndContext>
+            </SortableArea>
           )}
         </PageSection>
 

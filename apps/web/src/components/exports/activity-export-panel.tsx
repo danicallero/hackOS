@@ -4,10 +4,10 @@ import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockw
 import { CalendarCheckIcon } from "@phosphor-icons/react/dist/csr/CalendarCheck";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { ExportSensitivityNote } from "@/components/exports/export-sensitivity-note";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
@@ -141,12 +141,7 @@ export function ActivityExportPanel({
         </Button>
       </div>
       <ExportSensitivityNote />
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>{t("activityExportFailed")}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {error && <ContextualError title={t("activityExportFailed")} message={error} />}
 
       <div className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -181,7 +176,7 @@ export function ActivityExportPanel({
           emptyText={t("noActivitiesToExport")}
           aria-label={t("selectActivitiesToExport")}
         />
-        <p className="text-muted-foreground text-xs" role="status" aria-live="polite">
+        <p className="type-meta" role="status" aria-live="polite">
           {t("activitiesSelected", { count: selectedIds.length })}
         </p>
       </div>

@@ -10,9 +10,9 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { DisclosureButton } from "@/components/common/disclosure-button";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection, RowList } from "@/components/common/page-section";
+import { PersonCell } from "@/components/common/person-cell";
 import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
-import { UserAvatar } from "@/components/common/user-avatar";
 import { UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -168,16 +168,14 @@ export function MembersCard({
           <RowList>
             {people.map((person) => (
               <div key={person.userId} className="flex min-w-0 items-center gap-3 py-2.5">
-                <UserAvatar
-                  decorative
-                  userId={person.userId}
-                  name={fullName(person) || person.email}
-                  image={person.photoUrl}
-                  className="size-9"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate type-label">{fullName(person) || person.email}</p>
-                  <p className="text-muted-foreground truncate text-xs">{person.email}</p>
+                <div className="min-w-0 flex-1 text-sm">
+                  <PersonCell
+                    size="md"
+                    userId={person.userId}
+                    name={fullName(person) || person.email}
+                    image={person.photoUrl}
+                    meta={person.email}
+                  />
                 </div>
                 {(canManage || person.external) && (
                   <RowActions

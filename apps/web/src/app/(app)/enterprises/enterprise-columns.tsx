@@ -4,16 +4,13 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import Link from "next/link";
-import { useState } from "react";
+import { CompanyMark } from "@/components/common/company-mark";
 import type { Column } from "@/components/common/data-table";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PublicationCell } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type Enterprise, websiteLabel } from "@/lib/enterprises";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { initials } from "@/lib/initials";
 
 /** The website column leaves below 64 rem, so the rest fits without scrolling. */
 export const ENTERPRISE_TABLE_CLASS = "min-w-[40rem]";
@@ -23,27 +20,6 @@ const kindLabel = (t: Translate, kind: string) =>
 
 export const enterpriseHref = (enterprise: Enterprise) => `/enterprises/${enterprise.id}`;
 
-function EnterpriseAvatar({ enterprise }: { enterprise: Enterprise }) {
-  const [broken, setBroken] = useState(false);
-  return (
-    <Avatar size="sm">
-      {enterprise.logo_url && !broken ? (
-        <SponsorLogo
-          logoUrl={enterprise.logo_url}
-          logoNegativeUrl={enterprise.logo_negative_url}
-          alt=""
-          className="size-full object-contain"
-          onError={() => setBroken(true)}
-        />
-      ) : (
-        <AvatarFallback aria-hidden="true" className="bg-secondary">
-          {initials(enterprise.name)}
-        </AvatarFallback>
-      )}
-    </Avatar>
-  );
-}
-
 /** docs/ui-standard.md §3 */
 export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
   return [
@@ -51,10 +27,15 @@ export function buildEnterpriseColumns(t: Translate): Column<Enterprise>[] {
       id: "name",
       header: t("roomEnterpriseColumn"),
       sortValue: (e) => e.name.toLowerCase(),
-      className: "font-medium",
+      className: "type-row-title",
       cell: (e) => (
         <div className="flex min-w-0 items-center gap-3">
-          <EnterpriseAvatar enterprise={e} />
+          <CompanyMark
+            compact
+            name={e.name}
+            logoUrl={e.logo_url}
+            logoNegativeUrl={e.logo_negative_url}
+          />
           <span className="min-w-0 truncate">{e.name}</span>
         </div>
       ),
@@ -145,7 +126,14 @@ export function EnterpriseMobileRow({
   const { t } = useLocale();
   return (
     <MobileRow
-      leading={<EnterpriseAvatar enterprise={enterprise} />}
+      leading={
+        <CompanyMark
+          compact
+          name={enterprise.name}
+          logoUrl={enterprise.logo_url}
+          logoNegativeUrl={enterprise.logo_negative_url}
+        />
+      }
       title={
         <Link
           href={enterpriseHref(enterprise)}

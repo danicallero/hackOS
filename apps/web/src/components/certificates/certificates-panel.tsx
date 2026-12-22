@@ -1,22 +1,16 @@
 "use client";
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useCallback, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
-import { PageSection } from "@/components/common/page-section";
+import { MoreMenu } from "@/components/common/more-menu";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
 import { StatusBadge } from "@/components/common/status-badge";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -139,23 +133,16 @@ export function CertificatesPanel({
   const editionGroups = staff ? null : groupCertificatesByEdition(data.certificates);
 
   const rowMenu = (cert: Certificate) => (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton variant="ghost" label={cert.typeName ?? t("certificates")}>
-          <DotsThreeIcon />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem asChild>
-          <a href={`/verify/${encodeURIComponent(cert.code)}`} target="_blank" rel="noreferrer">
-            {t("certificateVerifyTitle")}
-          </a>
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onSelect={() => setRevoking(cert)}>
-          {t("certificateRevoke")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <MoreMenu variant="ghost" label={cert.typeName ?? t("certificates")}>
+      <DropdownMenuItem asChild>
+        <a href={`/verify/${encodeURIComponent(cert.code)}`} target="_blank" rel="noreferrer">
+          {t("certificateVerifyTitle")}
+        </a>
+      </DropdownMenuItem>
+      <DropdownMenuItem variant="destructive" onSelect={() => setRevoking(cert)}>
+        {t("certificateRevoke")}
+      </DropdownMenuItem>
+    </MoreMenu>
   );
 
   const body = (
@@ -196,88 +183,86 @@ export function CertificatesPanel({
         editionGroups.map((group) => (
           <section key={group.key} className="space-y-1">
             <h3 className="type-subheading text-muted-foreground">{group.name}</h3>
-            <ul className="divide-border/60 divide-y">
+            <RowList>
               {group.certificates.map((cert) => (
-                <li key={cert.id} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="font-medium">{cert.typeName}</p>
-                    <p className="text-muted-foreground text-sm">
-                      {[cert.activityName, dateFormat.format(new Date(cert.issuedAt))]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </p>
-                  </div>
-                  <Button
-                    variant="outline"
-                    loading={pending === `cert-${cert.id}`}
-                    disabled={pending !== null}
-                    onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}
-                  >
-                    <DownloadSimpleIcon />
-                    {t("certificateDownload")}
-                  </Button>
-                </li>
+                <PageRow
+                  key={cert.id}
+                  href={null}
+                  title={cert.typeName ?? t("certificates")}
+                  subtitle={[cert.activityName, dateFormat.format(new Date(cert.issuedAt))]
+                    .filter(Boolean)
+                    .join(", ")}
+                  actions={
+                    <Button
+                      variant="outline"
+                      loading={pending === `cert-${cert.id}`}
+                      disabled={pending !== null}
+                      onClick={() => void run(`cert-${cert.id}`, () => download(cert.id))}
+                    >
+                      <DownloadSimpleIcon />
+                      {t("certificateDownload")}
+                    </Button>
+                  }
+                />
               ))}
-            </ul>
+            </RowList>
           </section>
         ))
       ) : rows.length === 0 ? (
         <EmptyState inline art="diploma" title={t("certificatesNone")} />
       ) : (
-        <ul className="divide-border/60 divide-y">
+        <RowList>
           {rows.map((type) => {
             const cert = live(type);
             const blocked = !cert && Boolean(type.availability);
             return (
-              <li key={type.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
-                  <p className="font-medium">{type.name[language]}</p>
-                  {cert && (
-                    <p className="text-muted-foreground text-sm">
-                      {dateFormat.format(new Date(cert.issuedAt))}
-                      {cert.outdated && `, ${t("certificateOutdated")}`}
-                    </p>
-                  )}
-                  {blocked && type.availability && (
-                    <p className="text-muted-foreground text-sm">
-                      {t(`apiError_certificate_${type.availability}` as MessageKey)}
-                    </p>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  {cert?.outdated && (
+              <PageRow
+                key={type.id}
+                href={null}
+                title={type.name[language]}
+                subtitle={
+                  cert
+                    ? `${dateFormat.format(new Date(cert.issuedAt))}${cert.outdated ? `, ${t("certificateOutdated")}` : ""}`
+                    : blocked
+                      ? t(`apiError_certificate_${type.availability}` as MessageKey)
+                      : null
+                }
+                actions={
+                  <>
+                    {cert?.outdated && (
+                      <Button
+                        variant="outline"
+                        loading={pending === `update-${type.id}`}
+                        disabled={pending !== null}
+                        onClick={() =>
+                          void run(`update-${type.id}`, async () => {
+                            await download((await issue(type, true)).id);
+                          })
+                        }
+                      >
+                        {t("certificateUpdate")}
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
-                      loading={pending === `update-${type.id}`}
-                      disabled={pending !== null}
+                      loading={pending === `type-${type.id}`}
+                      disabled={pending !== null || blocked}
                       onClick={() =>
-                        void run(`update-${type.id}`, async () => {
-                          await download((await issue(type, true)).id);
+                        void run(`type-${type.id}`, async () => {
+                          await download((cert ?? (await issue(type))).id);
                         })
                       }
                     >
-                      {t("certificateUpdate")}
+                      <DownloadSimpleIcon />
+                      {t("certificateDownload")}
                     </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    loading={pending === `type-${type.id}`}
-                    disabled={pending !== null || blocked}
-                    onClick={() =>
-                      void run(`type-${type.id}`, async () => {
-                        await download((cert ?? (await issue(type))).id);
-                      })
-                    }
-                  >
-                    <DownloadSimpleIcon />
-                    {t("certificateDownload")}
-                  </Button>
-                  {staff && cert ? rowMenu(cert) : null}
-                </div>
-              </li>
+                    {staff && cert ? rowMenu(cert) : null}
+                  </>
+                }
+              />
             );
           })}
-        </ul>
+        </RowList>
       )}
 
       {staff && others.length > 0 && (
@@ -289,7 +274,7 @@ export function CertificatesPanel({
             {others.map((cert) => (
               <li key={cert.id} className="flex items-center justify-between gap-3 py-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2">
-                  <span className="font-medium">{cert.typeName}</span>
+                  <span className="type-row-title">{cert.typeName}</span>
                   <span className="text-muted-foreground text-sm">
                     {[
                       cert.activityName,

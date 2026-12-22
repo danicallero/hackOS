@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/design-system");
   const cookies = page.locator('aside[aria-labelledby="cookie-notice-title"]');
   if (await cookies.isVisible()) await cookies.locator("button").first().click();
-  await expect(page.getByRole("heading", { name: "Design system" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 const views = (page: Page) => page.getByRole("navigation", { name: "Design system" });
@@ -57,7 +57,8 @@ test("the sidebar filters entries and the open page lists its sections", async (
     ).not.toHaveCount(0);
   await browse(page);
   await page.getByRole("searchbox", { name: "Search" }).fill("switch");
-  await expect(views(page).getByRole("link")).toHaveText(["Switch"]);
+  await expect(views(page).getByRole("link", { name: "Switch", exact: true })).toBeVisible();
+  await expect(views(page).getByRole("link", { name: "Button", exact: true })).toHaveCount(0);
 });
 
 test("the index searches its table and offers a way back from no results", async ({ page }) => {
@@ -102,7 +103,7 @@ test("side editor keeps actions visible while its body scrolls and protects dirt
   page,
 }) => {
   await page.goto("/design-system?view=side-panel-editor");
-  const trigger = page.getByRole("button", { name: "Open record editor", exact: true }).first();
+  const trigger = page.getByRole("button", { name: "Edit project", exact: true }).first();
   await trigger.click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Project name", { exact: true }).fill("Unsaved panel");
@@ -128,20 +129,18 @@ test("side editor keeps actions visible while its body scrolls and protects dirt
   expect(geometry.scroll).toBeGreaterThan(0);
   expect(geometry.footerBottom).toBeLessThanOrEqual(geometry.height);
   if (geometry.viewport < 640) expect(geometry.width).toBeCloseTo(geometry.viewport, 1);
-  await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
-  await expect(dialog.getByRole("status")).toContainText("Saved");
   await page.screenshot({
     path: `artifacts/surfaces/editor-${test.info().project.name}.png`,
     style: "nextjs-portal { visibility: hidden }",
   });
-  if (geometry.viewport < 640) await page.keyboard.press("Escape");
-  else await page.locator('[data-slot="sheet-overlay"]').click({ position: { x: 1, y: 1 } });
+  await dialog.getByRole("button", { name: "Save changes", exact: true }).click();
   await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 test("short decisions fit and actionable feedback is available without hover", async ({ page }) => {
   await page.goto("/design-system?view=modal");
-  await page.getByRole("button", { name: "Open short decision" }).click();
+  await page.getByRole("button", { name: "Rename room", exact: true }).click();
   const dialog = page.getByRole("dialog");
   const width = await dialog.evaluate((element) => element.getBoundingClientRect().width);
   expect(width).toBeLessThanOrEqual(384);
@@ -161,12 +160,12 @@ test("outside dismisses both a regular decision and an alert without confirming"
   page,
 }) => {
   await page.goto("/design-system?view=modal");
-  await page.getByRole("button", { name: "Open short decision", exact: true }).click();
+  await page.getByRole("button", { name: "Rename room", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.locator('[data-slot="dialog-overlay"]').click({ position: { x: 2, y: 2 } });
   await expect(page.getByRole("dialog")).toBeHidden();
   await page.goto("/design-system?view=alert-modal");
-  const trigger = page.getByRole("button", { name: "Open confirmation", exact: true });
+  const trigger = page.getByRole("button", { name: "Delete room", exact: true }).first();
   await trigger.click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await page.mouse.click(2, 2);

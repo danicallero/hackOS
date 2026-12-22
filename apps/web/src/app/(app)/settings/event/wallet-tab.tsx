@@ -18,13 +18,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ContextualError } from "@/components/common/contextual-error";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { SwitchRow } from "@/components/common/form-rows";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
@@ -83,26 +83,19 @@ function PassFrontFieldsEditor({
         const shown = visibility[key] !== false;
         return (
           <div key={key} className="space-y-3 border-b border-border/60 py-4 last:border-b-0">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <Label htmlFor={`pass-visible-${key}`}>{t(titleKey)}</Label>
-                {key === "university" && (
-                  <p className="text-muted-foreground mt-1 text-sm">{t("passFillUniversity")}</p>
-                )}
-              </div>
-              <Switch
-                id={`pass-visible-${key}`}
-                checked={shown}
-                onCheckedChange={(checked) => onVisibilityChange({ ...visibility, [key]: checked })}
-              />
-            </div>
+            <SwitchRow
+              plain
+              id={`pass-visible-${key}`}
+              label={t(titleKey)}
+              labelClassName="font-medium"
+              hint={key === "university" ? t("passFillUniversity") : undefined}
+              checked={shown}
+              onCheckedChange={(checked) => onVisibilityChange({ ...visibility, [key]: checked })}
+            />
             {shown && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-(--space-related)">
-                  <Label
-                    htmlFor={`pass-label-${key}`}
-                    className="text-muted-foreground text-xs font-normal"
-                  >
+                  <Label htmlFor={`pass-label-${key}`} className="type-meta font-normal">
                     {t("captionOnPassLabel")}
                   </Label>
                   <Input
@@ -114,10 +107,7 @@ function PassFrontFieldsEditor({
                 {key === "passType" && (
                   <>
                     <div className="space-y-(--space-related)">
-                      <Label
-                        htmlFor="pass-label-ticketValue"
-                        className="text-muted-foreground text-xs font-normal"
-                      >
+                      <Label htmlFor="pass-label-ticketValue" className="type-meta font-normal">
                         {t("passTicketValueText")}
                       </Label>
                       <Input
@@ -127,10 +117,7 @@ function PassFrontFieldsEditor({
                       />
                     </div>
                     <div className="space-y-(--space-related)">
-                      <Label
-                        htmlFor="pass-label-badgeValue"
-                        className="text-muted-foreground text-xs font-normal"
-                      >
+                      <Label htmlFor="pass-label-badgeValue" className="type-meta font-normal">
                         {t("passBadgeValueText")}
                       </Label>
                       <Input
@@ -245,7 +232,7 @@ function CustomFieldBuilder({
   );
 }
 
-function CustomPreviewRows({ fields }: { fields: PassBackField[] }) {
+function PreviewRows({ fields }: { fields: PassBackField[] }) {
   const { t } = useLocale();
   return fields.map((f, index) => (
     <div
@@ -288,55 +275,28 @@ function PassPreview({
     university: t("passSampleUniversity"),
     email: t("passSampleEmail"),
   };
-  const visibleFronts = FRONT_FIELDS.filter(({ key }) => visibility[key] !== false);
-  const builtinBack: { caption: string; value: string }[] = [
-    { caption: labels.event || t("eventTitle"), value: eventName || t("notSetYet") },
-    { caption: labels.location || t("venueSectionTitle"), value: venueName || t("notSetYet") },
-    {
-      caption: labels.organizedBy || t("passFillOrganizer"),
-      value: organizerName || t("notSetYet"),
-    },
+  const visibleFronts: PassBackField[] = FRONT_FIELDS.filter(
+    ({ key }) => visibility[key] !== false,
+  ).map(({ key, titleKey }) => ({ label: labels[key] || t(titleKey), value: sample[key] }));
+  const builtinBack: PassBackField[] = [
+    { label: labels.event || t("eventTitle"), value: eventName },
+    { label: labels.location || t("venueSectionTitle"), value: venueName },
+    { label: labels.organizedBy || t("passFillOrganizer"), value: organizerName },
   ];
 
   return (
     <div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-control border p-3">
-          <p className="text-muted-foreground mb-2 text-xs font-medium">
-            {t("passFrontFieldsLabel")}
-          </p>
+          <p className="text-muted-foreground mb-2 type-label">{t("passFrontFieldsLabel")}</p>
           <dl className="space-y-(--space-related)">
-            {visibleFronts.map(({ key, titleKey }) => (
-              <div
-                key={key}
-                className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-2 text-sm"
-              >
-                <dt className="text-muted-foreground min-w-0 wrap-break-word text-pretty">
-                  {labels[key] || t(titleKey)}
-                </dt>
-                <dd className="min-w-0 wrap-break-word text-pretty font-medium">{sample[key]}</dd>
-              </div>
-            ))}
-            <CustomPreviewRows fields={frontFields} />
+            <PreviewRows fields={[...visibleFronts, ...frontFields]} />
           </dl>
         </div>
         <div className="rounded-control border p-3">
-          <p className="text-muted-foreground mb-2 text-xs font-medium">
-            {t("passBackBuiltinLabel")}
-          </p>
+          <p className="text-muted-foreground mb-2 type-label">{t("passBackBuiltinLabel")}</p>
           <dl className="space-y-(--space-related)">
-            {builtinBack.map((f) => (
-              <div
-                key={f.caption}
-                className="grid min-w-0 grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] items-start gap-2 text-sm"
-              >
-                <dt className="text-muted-foreground min-w-0 wrap-break-word text-pretty">
-                  {f.caption}
-                </dt>
-                <dd className="min-w-0 wrap-break-word text-pretty font-medium">{f.value}</dd>
-              </div>
-            ))}
-            <CustomPreviewRows fields={backFields} />
+            <PreviewRows fields={[...builtinBack, ...backFields]} />
           </dl>
         </div>
       </div>

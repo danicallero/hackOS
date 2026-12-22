@@ -3,6 +3,7 @@
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { SparkleIcon } from "@phosphor-icons/react/dist/csr/Sparkle";
 import { TranslateIcon } from "@phosphor-icons/react/dist/csr/Translate";
+import { Dot } from "@/components/common/dot";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,11 +14,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { type Translate, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import type { Language } from "@/lib/types";
 
-const LANGUAGES = ["es", "gl", "en"] as const satisfies readonly Language[];
-
-function languageLabel(language: Language, t: Translate): string {
+export function languageLabel(language: Language, t: Translate): string {
   return t(language === "es" ? "spanishTag" : language === "gl" ? "galicianTag" : "englishTag");
 }
 
@@ -52,20 +52,19 @@ export function WritingLanguageMenu({
         >
           <TranslateIcon aria-hidden="true" className="size-4" />
           <span className="sr-only">{t("writingLanguage")}: </span>
-          <span className="text-xs uppercase">{writing}</span>
+          <span className="text-xs">{writing.toUpperCase()}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {LANGUAGES.map((language) => (
-          <DropdownMenuItem key={language} onSelect={() => onWriting(language)}>
+        {LANGS.map((language) => (
+          <DropdownMenuItem
+            key={language}
+            role="menuitemradio"
+            aria-checked={language === writing}
+            onSelect={() => onWriting(language)}
+          >
             <span className="flex-1">{languageLabel(language, t)}</span>
-            {filled.has(language) ? (
-              <span
-                role="img"
-                aria-label={t("languageHasContent")}
-                className="bg-primary size-1.5 rounded-full"
-              />
-            ) : null}
+            {filled.has(language) ? <Dot role="img" aria-label={t("languageHasContent")} /> : null}
             {language === writing ? <CheckIcon aria-hidden="true" className="size-4" /> : null}
           </DropdownMenuItem>
         ))}

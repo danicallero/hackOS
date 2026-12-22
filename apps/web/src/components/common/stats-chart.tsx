@@ -219,7 +219,7 @@ export function StatsChart({
       <div
         className={
           type === "bar" && height === undefined
-            ? "max-h-[32rem] min-w-0 overflow-y-auto"
+            ? "relative max-h-[32rem] min-w-0 overflow-y-auto"
             : "min-w-0"
         }
       >
@@ -303,7 +303,7 @@ function createStatsChartOption(
       textStyle: {
         color: palette.foreground,
         fontFamily: palette.fontFamily,
-        fontSize: 12,
+        fontSize: 13,
         rich: {
           active: {
             color: palette.foreground,
@@ -441,7 +441,7 @@ function createStatsChartOption(
           emphasis: { focus: "adjacency" },
           lineStyle: { opacity: 0.4, curveness: 0.5 },
           itemStyle: { color: palette.muted, borderWidth: 0 },
-          label: { color: palette.foreground, fontSize: 12, width: 176, overflow: "truncate" },
+          label: { color: palette.foreground, fontSize: 13, width: 176, overflow: "truncate" },
           data: [
             { name: "total", label: { position: "right", formatter: title } },
             // Ids keep challenges with the same title apart.
@@ -499,7 +499,7 @@ function createStatsChartOption(
         data: labels,
         axisLabel: {
           color: palette.foreground,
-          fontSize: 12,
+          fontSize: 13,
           width: 200,
           overflow: "truncate",
         },
@@ -519,7 +519,7 @@ function createStatsChartOption(
           show: true,
           position: "right",
           color: palette.foreground,
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: 500,
         },
         emphasis: { focus: "series" },
@@ -560,7 +560,7 @@ function createStatsChartOption(
       data: categories,
       axisLabel: {
         color: palette.muted,
-        fontSize: 11,
+        fontSize: 13,
         hideOverlap: true,
         rotate: categories.length > 12 ? 35 : 0,
         margin: 12,
@@ -573,7 +573,7 @@ function createStatsChartOption(
       min: 0,
       minInterval: 1,
       splitNumber: 4,
-      axisLabel: { color: palette.muted, fontSize: 11 },
+      axisLabel: { color: palette.muted, fontSize: 13 },
       axisLine: { show: false },
       axisTick: { show: false },
       splitLine: { lineStyle: { color: palette.border, opacity: 0.55, type: "dashed" } },

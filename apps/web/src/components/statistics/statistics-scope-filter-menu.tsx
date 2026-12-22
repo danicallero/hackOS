@@ -339,7 +339,7 @@ export function StatisticsScopeFilterMenu({
                     >
                       <span className="min-w-0 flex-1 truncate">{scope.name}</span>
                       {selected.has(scope.key) && (
-                        <span className="text-muted-foreground max-w-28 truncate text-xs">
+                        <span className="max-w-28 truncate type-meta">
                           {applicationSummary(scope)}
                         </span>
                       )}
@@ -371,9 +371,7 @@ export function StatisticsScopeFilterMenu({
                 >
                   <TicketIcon aria-hidden="true" />
                   <span className="flex-1">{t("applications")}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {selectedApplications.length}
-                  </span>
+                  <span className="type-meta">{selectedApplications.length}</span>
                   <CaretRightIcon aria-hidden="true" className="size-3.5" />
                 </DropdownMenuItem>
               )}
@@ -385,7 +383,7 @@ export function StatisticsScopeFilterMenu({
                   }}
                 >
                   <span className="flex-1">{t("rolesTitle")}</span>
-                  <span className="text-muted-foreground text-xs">{selectedRoles.length}</span>
+                  <span className="type-meta">{selectedRoles.length}</span>
                   <CaretRightIcon aria-hidden="true" className="size-3.5" />
                 </DropdownMenuItem>
               )}
@@ -406,7 +404,7 @@ export function StatisticsScopeFilterMenu({
                   <DropdownMenuSubTrigger indicatorDirection="left">
                     <TicketIcon aria-hidden="true" />
                     <span className="flex-1">{t("applications")}</span>
-                    <span className="text-muted-foreground text-xs">
+                    <span className="type-meta">
                       {selectedApplications.length}/{applications.length}
                     </span>
                   </DropdownMenuSubTrigger>
@@ -448,7 +446,7 @@ export function StatisticsScopeFilterMenu({
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger indicatorDirection="left">
                     <span className="flex-1">{t("rolesTitle")}</span>
-                    <span className="text-muted-foreground text-xs">
+                    <span className="type-meta">
                       {selectedRoles.length}/{roles.length}
                     </span>
                   </DropdownMenuSubTrigger>

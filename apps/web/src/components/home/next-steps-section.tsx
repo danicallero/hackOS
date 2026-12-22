@@ -174,7 +174,7 @@ export function NextStepsSection({
                     <p
                       className={cn(
                         "wrap-anywhere text-pretty",
-                        row.urgent ? "text-lg font-semibold" : "font-medium",
+                        row.urgent ? "type-section-title" : "type-row-title",
                       )}
                     >
                       {row.title}

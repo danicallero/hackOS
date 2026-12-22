@@ -345,9 +345,7 @@ export function InviteUserDialog({
                 aria-describedby={enterprisesError ? "invite-enterprises-error" : undefined}
                 placeholder={t("selectEnterprisePlaceholder")}
               />
-              {enterpriseId && (
-                <p className="text-muted-foreground text-xs">{t("sponsorRoleAutomatic")}</p>
-              )}
+              {enterpriseId && <p className="type-meta">{t("sponsorRoleAutomatic")}</p>}
               {enterprisesError && (
                 <OptionLoadError
                   id="invite-enterprises-error"
@@ -441,7 +439,7 @@ export function InviteUserDialog({
               </div>
             </section>
           )}
-          {error && <FieldError className="pb-0">{error}</FieldError>}
+          {error && <FieldError standalone>{error}</FieldError>}
         </div>
       )}
     </SidePanelEditor>

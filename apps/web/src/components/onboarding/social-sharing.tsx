@@ -79,15 +79,9 @@ export const SHARE_SIZES: Record<ShareFormat, { width: number; height: number }>
 };
 export const SHARE_SCALE = 2;
 
-/** The Wallet pass palette: brand blue body, ink type, red labels, ink canvas (docs/design-web.md § Edition standard). */
-const COLORS = {
-  ink: "#030846",
-  inkSoft: "rgba(3, 8, 70, 0.72)",
-  blue: "#a3d5ff",
-  cream: "#fafafa",
-  red: "#bf2100",
-  white: "#ffffff",
-};
+/** The Wallet pass palette (docs/design-web.md § Edition standard). A canvas cannot resolve `var()`. */
+const token = (name: string) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const MONO_FONT = `ui-monospace, "SF Mono", Menlo, Consolas, monospace`;
 const FALLBACK_SANS = "system-ui, -apple-system, Segoe UI, sans-serif";
 
@@ -382,7 +376,7 @@ interface Rect {
 /** The photo tile sits where the Wallet pass puts its QR: a white rounded square. */
 function drawPhotoTile(ctx: Ctx, o: DrawCardOptions, r: Rect) {
   const pad = 10;
-  ctx.fillStyle = COLORS.white;
+  ctx.fillStyle = token("--print");
   ctx.beginPath();
   ctx.roundRect(r.x, r.y, r.w, r.h, 18);
   ctx.fill();
@@ -392,7 +386,7 @@ function drawPhotoTile(ctx: Ctx, o: DrawCardOptions, r: Rect) {
   ctx.roundRect(inner.x, inner.y, inner.w, inner.h, 10);
   ctx.clip();
   const image = o.photo ?? o.mascot;
-  ctx.fillStyle = o.mascotBackground ?? COLORS.blue;
+  ctx.fillStyle = o.mascotBackground ?? token("--brand-blue");
   ctx.fillRect(inner.x, inner.y, inner.w, inner.h);
   if (image) {
     const side = Math.min(image.width, image.height);
@@ -413,7 +407,7 @@ function drawBand(ctx: Ctx, o: DrawCardOptions, r: Rect) {
     ctx.drawImage(band.image, 0, 0, band.image.width - crop, band.image.height, r.x, r.y, r.w, r.h);
     return;
   }
-  ctx.fillStyle = COLORS.cream;
+  ctx.fillStyle = token("--brand-cream");
   ctx.fillRect(r.x, r.y, r.w, r.h);
   if (band.kind === "logo") {
     const scale = Math.min((r.w - 80) / band.image.width, (r.h * 0.6) / band.image.height);
@@ -423,7 +417,7 @@ function drawBand(ctx: Ctx, o: DrawCardOptions, r: Rect) {
     return;
   }
   const fit = fitText(ctx, o.eventName, (s) => `600 ${s}px ${o.sansFont}`, 64, 28, r.w - 80, 1);
-  ctx.fillStyle = COLORS.ink;
+  ctx.fillStyle = token("--brand-ink");
   ctx.font = `600 ${fit.size}px ${o.sansFont}`;
   ctx.textBaseline = "middle";
   ctx.fillText(fit.lines[0], r.x + 40, r.y + r.h / 2);
@@ -440,7 +434,7 @@ function drawField(
   maxLines: number,
 ): number {
   const labelSize = Math.max(11, Math.round(size * 0.5));
-  ctx.fillStyle = COLORS.red;
+  ctx.fillStyle = token("--brand-red");
   ctx.font = `500 ${labelSize}px ${MONO_FONT}`;
   ctx.fillText(label, at.x, at.y + labelSize);
   const fit = fitText(
@@ -452,7 +446,7 @@ function drawField(
     at.w,
     maxLines,
   );
-  ctx.fillStyle = COLORS.ink;
+  ctx.fillStyle = token("--brand-ink");
   ctx.font = `500 ${fit.size}px ${o.sansFont}`;
   let y = at.y + labelSize + 8;
   for (const line of fit.lines) {
@@ -466,7 +460,7 @@ function drawField(
 function drawPass(ctx: Ctx, o: DrawCardOptions, w: number) {
   const h = w * (1165 / 838);
   const pad = w * 0.06;
-  ctx.fillStyle = COLORS.blue;
+  ctx.fillStyle = token("--brand-blue");
   ctx.beginPath();
   ctx.roundRect(0, 0, w, h, w * 0.04);
   ctx.fill();
@@ -480,7 +474,7 @@ function drawPass(ctx: Ctx, o: DrawCardOptions, w: number) {
   if (o.date) {
     const right = fitText(ctx, o.date, (s) => `500 ${s}px ${MONO_FONT}`, w * 0.04, 10, w * 0.5, 1);
     ctx.font = `500 ${right.size}px ${MONO_FONT}`;
-    ctx.fillStyle = COLORS.ink;
+    ctx.fillStyle = token("--brand-ink");
     ctx.textAlign = "right";
     ctx.fillText(right.lines[0], w - pad, headerH / 2 + right.size * 0.4);
     ctx.textAlign = "left";
@@ -572,7 +566,7 @@ function posterRows(
     rows.push({
       text,
       font: sans(700, kicker.size),
-      color: COLORS.blue,
+      color: token("--brand-blue"),
       lineHeight: kicker.size * 1.1,
     });
   }
@@ -590,7 +584,7 @@ function posterRows(
     rows.push({
       text,
       font: sans(700, name.size),
-      color: COLORS.cream,
+      color: token("--brand-cream"),
       lineHeight: name.size * 1.08,
     });
   }
@@ -599,7 +593,7 @@ function posterRows(
     rows.push({
       text: role.lines[0],
       font: sans(500, role.size),
-      color: COLORS.blue,
+      color: token("--brand-blue"),
       lineHeight: role.size * 1.5,
     });
   }
@@ -628,7 +622,7 @@ function drawPosterRows(
 /** Logical units; the caller applies the 2x scale. */
 export function drawShareCard(ctx: Ctx, o: DrawCardOptions): void {
   const { width, height } = SHARE_SIZES[o.format];
-  ctx.fillStyle = COLORS.ink;
+  ctx.fillStyle = token("--brand-ink");
   ctx.fillRect(0, 0, width, height);
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
@@ -642,7 +636,7 @@ export function drawShareCard(ctx: Ctx, o: DrawCardOptions): void {
   ) => {
     if (!o.host) return;
     const host = fitText(ctx, o.host, (s) => sans(600, s), size, 18, maxWidth, 1);
-    ctx.fillStyle = COLORS.blue;
+    ctx.fillStyle = token("--brand-blue");
     ctx.font = sans(600, host.size);
     ctx.textAlign = align;
     ctx.fillText(host.lines[0], x, y);
@@ -1051,7 +1045,7 @@ export function SocialSharing({
       )}
       {render.status === "error" && (
         <div className="flex size-full flex-col items-center justify-center gap-3 p-4 text-center">
-          <FieldError className="pb-0">{copy.renderError}</FieldError>
+          <FieldError standalone>{copy.renderError}</FieldError>
           <Button variant="outline" onClick={retry}>
             {copy.retry}
           </Button>
@@ -1085,7 +1079,7 @@ export function SocialSharing({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
-        <DropdownMenuLabel className="text-muted-foreground text-xs font-normal text-pretty">
+        <DropdownMenuLabel className="type-meta font-normal text-pretty">
           {copy.attachNote}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

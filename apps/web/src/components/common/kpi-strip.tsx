@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Meter } from "@/components/common/meter";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -20,9 +21,9 @@ export interface Kpi {
 export const KPI_STRIP =
   "grid grid-cols-2 gap-y-px border-b sm:flex sm:divide-x [&>*]:min-w-0 sm:[&>*]:flex-1";
 export const KPI_CELL = "relative flex flex-col gap-0.5 py-3 pr-4 sm:pl-4 sm:first:pl-0";
-export const KPI_LABEL = "min-h-10 sm:min-h-5";
+export const KPI_LABEL = "min-h-9 sm:min-h-4.5";
 export const KPI_VALUE = "h-8";
-export const KPI_CONTEXT = "min-h-4";
+export const KPI_CONTEXT = "min-h-4.5";
 
 /**
  * T5: draws only the closing hairline because the views above provide the top one. Labels reserve
@@ -41,12 +42,7 @@ export function KpiStrip({
     <dl aria-label={label} data-slot="kpi-strip" className={cn(KPI_STRIP, className)}>
       {items.map((item) => (
         <div key={item.id} data-kpi={item.id} className={cn(KPI_CELL, item.href && "group")}>
-          <dt
-            className={cn(
-              "text-muted-foreground line-clamp-2 text-meta leading-5 text-pretty",
-              KPI_LABEL,
-            )}
-          >
+          <dt className={cn("line-clamp-2 type-meta text-pretty", KPI_LABEL)}>
             {item.href ? (
               <Link
                 href={item.href}
@@ -58,27 +54,10 @@ export function KpiStrip({
               item.label
             )}
           </dt>
-          {item.value === null ? (
-            <NoData />
-          ) : (
-            <dd className="text-2xl leading-8 font-semibold tabular-nums">{item.value}</dd>
-          )}
-          <dd className={cn("text-muted-foreground truncate text-xs leading-4", KPI_CONTEXT)}>
+          {item.value === null ? <NoData /> : <dd className="type-figure">{item.value}</dd>}
+          <dd className={cn("truncate type-meta", KPI_CONTEXT)}>
             {item.meter !== undefined ? (
-              // biome-ignore lint/a11y/useSemanticElements: a native <meter> cannot take the hairline bar's rounded track and fill
-              <span
-                role="meter"
-                aria-label={item.label}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(meterPercent(item.meter))}
-                className="bg-border mt-1.5 block h-1 w-full overflow-hidden rounded-full"
-              >
-                <span
-                  className="bg-primary block h-full rounded-full"
-                  style={{ width: `${meterPercent(item.meter)}%` }}
-                />
-              </span>
+              <Meter share={item.meter} label={item.label} className="mt-1.5" />
             ) : (
               item.context
             )}
@@ -88,8 +67,6 @@ export function KpiStrip({
     </dl>
   );
 }
-
-const meterPercent = (share: number) => Math.min(100, Math.max(0, share * 100));
 
 function NoData() {
   const { t } = useLocale();

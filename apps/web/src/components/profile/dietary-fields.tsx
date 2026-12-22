@@ -4,12 +4,12 @@ import { ForkKnifeIcon } from "@phosphor-icons/react/dist/csr/ForkKnife";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useId } from "react";
 import { useFormContext } from "react-hook-form";
-import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { ContextualError } from "@/components/common/contextual-error";
 import { MultiSelect } from "@/components/common/multi-select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { pickText, useLocale } from "@/lib/i18n";
@@ -56,22 +56,27 @@ export function DietaryFields({
             };
             return (
               <FormItem>
-                <ChoiceGroup label={t("dietaryRestrictions")} className="grid gap-3 sm:grid-cols-2">
-                  <ChoiceCard
+                <RadioGroup
+                  label={t("dietaryRestrictions")}
+                  variant="card"
+                  size="lg"
+                  layout="grid"
+                  value={question.answered ? (field.value ? "some" : "none") : null}
+                  onValueChange={(next) => answer(next === "some")}
+                >
+                  <RadioOption
+                    value="none"
                     icon={ForkKnifeIcon}
-                    title={t("onboardingDietaryNone")}
-                    body={t("onboardingDietaryNoneBody")}
-                    checked={question.answered && !field.value}
-                    onSelect={() => answer(false)}
+                    label={t("onboardingDietaryNone")}
+                    description={t("onboardingDietaryNoneBody")}
                   />
-                  <ChoiceCard
+                  <RadioOption
+                    value="some"
                     icon={WarningCircleIcon}
-                    title={t("onboardingDietarySome")}
-                    body={t("onboardingDietarySomeBody")}
-                    checked={question.answered && field.value}
-                    onSelect={() => answer(true)}
+                    label={t("onboardingDietarySome")}
+                    description={t("onboardingDietarySomeBody")}
                   />
-                </ChoiceGroup>
+                </RadioGroup>
                 <FormMessage />
               </FormItem>
             );
@@ -123,7 +128,7 @@ export function DietaryFields({
                     disabled={dietaryLocked}
                   />
                 </FormControl>
-                {note ? <p className="text-muted-foreground text-xs">{note}</p> : null}
+                {note ? <p className="type-meta">{note}</p> : null}
                 <FormMessage />
               </FormItem>
             )}

@@ -5,7 +5,12 @@ import { Dialog as SheetPrimitive } from "radix-ui"
 
 import { useFocusRestore } from "@/components/ui/use-focus-restore"
 import { cn } from "@/lib/utils"
-import { closestMatches, OverlayClose, useOutsideGuard } from "@/components/ui/overlay-guard"
+import {
+  closestMatches,
+  fadingScrimClass,
+  OverlayClose,
+  useOutsideGuard,
+} from "@/components/ui/overlay-guard"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />
@@ -30,10 +35,7 @@ function SheetOverlay({
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
-      className={cn(
-        "fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
-        className
-      )}
+      className={cn(fadingScrimClass, className)}
       {...props}
     />
   )

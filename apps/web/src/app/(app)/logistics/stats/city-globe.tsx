@@ -22,10 +22,10 @@ import * as echarts from "echarts/core";
 import { CanvasRenderer } from "echarts/renderers";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LoadFailure } from "@/components/common/load-failure";
+import { resolveThemeColor, type StatsChartDatum } from "@/components/common/stats-chart";
 import { IconButton } from "@/components/ui/icon-button";
 import { type CityPlace, loadCityIndex, type PlacedCities, placeCities } from "@/lib/city-geocode";
 import { useLocale } from "@/lib/i18n";
-import { resolveThemeColor, type StatsChartDatum } from "./stats-chart";
 
 // H27
 

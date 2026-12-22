@@ -215,7 +215,7 @@ describe("ScheduleFormModal writing language", () => {
       button.textContent?.startsWith("writingLanguage: "),
     );
     await act(async () => user.click(menu as HTMLButtonElement));
-    const galician = [...document.querySelectorAll('[role="menuitem"]')].find((item) =>
+    const galician = [...document.querySelectorAll('[role="menuitemradio"]')].find((item) =>
       item.textContent?.includes("galicianTag"),
     );
     await act(async () => user.click(galician as HTMLElement));

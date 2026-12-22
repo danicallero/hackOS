@@ -6,9 +6,10 @@ import { FilePdfIcon } from "@phosphor-icons/react/dist/csr/FilePdf";
 import { type ReactNode, useEffect, useState } from "react";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
-import { dialogIconButtonClass, Modal } from "@/components/common/modal";
+import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { overlayIconButtonClass } from "@/components/ui/overlay-guard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
@@ -130,7 +131,7 @@ export function CvViewer({
               <a
                 href={state.url}
                 download={state.filename}
-                className={dialogIconButtonClass}
+                className={overlayIconButtonClass}
                 aria-label={t("downloadCv")}
                 title={t("downloadCv")}
               >
@@ -151,7 +152,7 @@ export function CvViewer({
               href={apiAssetUrl(path)}
               target="_blank"
               rel="noreferrer"
-              className={dialogIconButtonClass}
+              className={overlayIconButtonClass}
               aria-label={t("openInNewTab")}
               title={t("openInNewTab")}
             >

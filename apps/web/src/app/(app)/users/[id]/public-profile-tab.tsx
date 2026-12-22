@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { FormActions } from "@/components/common/form-actions";
+import { SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonForm, SkeletonRegion } from "@/components/common/skeletons";
 import { CvViewer } from "@/components/profile/cv-viewer";
@@ -15,7 +16,6 @@ import {
   ProfileVisibilityFields,
   type PublicProfile,
   type Settings,
-  SwitchRow,
   savedLinks,
   settingsFrom,
 } from "@/components/profile/public-profile-form";
@@ -206,8 +206,10 @@ export function PublicProfileTab({
                 />
                 {profile.cv && (
                   <SwitchRow
+                    plain
+                    labelClassName="font-medium"
                     checked={settings.shareCv}
-                    onChange={(shareCv) => update({ shareCv })}
+                    onCheckedChange={(shareCv) => update({ shareCv })}
                     label={t("publicProfileShareCv")}
                   />
                 )}

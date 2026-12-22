@@ -13,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
-import { cn } from "@/lib/utils";
 
 const HEADER_HEIGHT_PROPERTY = "--public-header-height";
 
@@ -32,13 +31,7 @@ export function syncPublicHeaderHeight() {
 }
 
 /** Pages never title themselves here: the event name belongs in content. */
-export function PublicTopBar({
-  access = true,
-  className,
-}: {
-  access?: boolean;
-  className?: string;
-}) {
+export function PublicTopBar({ access = true }: { access?: boolean }) {
   const { t } = useLocale();
   const { status } = useSessionContext();
   const pathname = usePathname();
@@ -58,10 +51,7 @@ export function PublicTopBar({
     <header
       ref={header}
       data-public-top-bar
-      className={cn(
-        "bg-background/50 sticky top-0 z-nav shrink-0 border-b border-border/40 backdrop-blur-xl supports-[backdrop-filter]:bg-background/40",
-        className,
-      )}
+      className="bg-background/50 sticky top-0 z-nav shrink-0 border-b border-border/40 backdrop-blur-xl supports-[backdrop-filter]:bg-background/40"
     >
       <SkipLink />
       <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">

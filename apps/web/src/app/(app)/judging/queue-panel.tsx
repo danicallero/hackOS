@@ -6,7 +6,6 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { ArrowLineDownIcon } from "@phosphor-icons/react/dist/csr/ArrowLineDown";
 import { ArrowLineUpIcon } from "@phosphor-icons/react/dist/csr/ArrowLineUp";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
@@ -17,14 +16,9 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
 import { Lane, LaneSection } from "@/components/common/live-bar";
 import { Modal } from "@/components/common/modal";
+import { MoreMenu } from "@/components/common/more-menu";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -281,84 +275,76 @@ export function CalledEntryActions({
           </Button>
         </>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            {...(inline ? judgingAnchor(JUDGING_ANCHORS.entryMenu, entry.id) : {})}
-            label={t("moreActions")}
-            variant="ghost"
-            size="icon-xs"
-            disabled={busy != null || canModerate}
-          >
-            <DotsThreeIcon aria-hidden="true" weight="bold" />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {!inline && (
-            <>
-              <DropdownMenuItem disabled={!canJudge} onSelect={bringIn}>
-                <DoorOpenIcon aria-hidden="true" className="size-4" />
-                {t("bringIn")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={notify}>
-                <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
-                {t("callIn")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
-          <DropdownMenuItem
-            disabled={!canOperate}
-            onSelect={() =>
-              onEntryAction(entry, "remind-waiting", undefined, t("queueWaitingRoomReminderSent"))
-            }
-          >
-            <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
-            {t("queueRemindWaiting")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onClick={() =>
-              onEntryAction(
-                entry,
-                "requeue",
-                { position: "top", reason: "Returned to top of queue" },
-                t("teamReturnedQueue"),
-              )
-            }
-          >
-            <ArrowLineUpIcon aria-hidden="true" className="size-4" />
-            {t("requeueTop")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() =>
-              onEntryAction(
-                entry,
-                "requeue",
-                { position: "bottom", reason: "Returned from waiting room" },
-                t("teamReturnedQueue"),
-              )
-            }
-          >
-            <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
-            {t("requeueBottom")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
-            <ListNumbersIcon aria-hidden="true" className="size-4" />
-            {t("queueMoveToPosition")}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem variant="destructive" onClick={() => setConfirming("no-show")}>
-            <WarningIcon aria-hidden="true" className="size-4" />
-            {t("noShow")}
-          </DropdownMenuItem>
-          {canAdmin && (
-            <DropdownMenuItem variant="destructive" onClick={() => setConfirming("disqualify")}>
-              {t("disqualify")}
+      <MoreMenu
+        {...(inline ? judgingAnchor(JUDGING_ANCHORS.entryMenu, entry.id) : {})}
+        variant="ghost"
+        size="icon-xs"
+        disabled={busy != null || canModerate}
+      >
+        {!inline && (
+          <>
+            <DropdownMenuItem disabled={!canJudge} onSelect={bringIn}>
+              <DoorOpenIcon aria-hidden="true" className="size-4" />
+              {t("bringIn")}
             </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <DropdownMenuItem onSelect={notify}>
+              <PaperPlaneTiltIcon aria-hidden="true" className="size-4" />
+              {t("callIn")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem
+          disabled={!canOperate}
+          onSelect={() =>
+            onEntryAction(entry, "remind-waiting", undefined, t("queueWaitingRoomReminderSent"))
+          }
+        >
+          <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
+          {t("queueRemindWaiting")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() =>
+            onEntryAction(
+              entry,
+              "requeue",
+              { position: "top", reason: "Returned to top of queue" },
+              t("teamReturnedQueue"),
+            )
+          }
+        >
+          <ArrowLineUpIcon aria-hidden="true" className="size-4" />
+          {t("requeueTop")}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() =>
+            onEntryAction(
+              entry,
+              "requeue",
+              { position: "bottom", reason: "Returned from waiting room" },
+              t("teamReturnedQueue"),
+            )
+          }
+        >
+          <ArrowCounterClockwiseIcon aria-hidden="true" className="size-4" />
+          {t("requeueBottom")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
+          <ListNumbersIcon aria-hidden="true" className="size-4" />
+          {t("queueMoveToPosition")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onClick={() => setConfirming("no-show")}>
+          <WarningIcon aria-hidden="true" className="size-4" />
+          {t("noShow")}
+        </DropdownMenuItem>
+        {canAdmin && (
+          <DropdownMenuItem variant="destructive" onClick={() => setConfirming("disqualify")}>
+            {t("disqualify")}
+          </DropdownMenuItem>
+        )}
+      </MoreMenu>
       <MoveToPositionDialog
         entry={entry}
         open={positionOpen}
@@ -500,7 +486,7 @@ function QueueList({
                       )}
                       {entryLabel(entry, t)}
                     </p>
-                    {meta && <p className="text-muted-foreground text-xs tabular-nums">{meta}</p>}
+                    {meta && <p className="type-meta tabular-nums">{meta}</p>}
                   </div>
                   {renderTrailing && (
                     <div className="flex shrink-0 items-center gap-1">{renderTrailing(entry)}</div>
@@ -596,33 +582,25 @@ function WaitingEntryMenu({
   const [positionOpen, setPositionOpen] = useState(false);
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton
-            {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
-            label={t("moreActions")}
-            variant="ghost"
-            size="icon-xs"
-            disabled={disabled}
-          >
-            <DotsThreeIcon aria-hidden="true" weight="bold" />
-          </IconButton>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() =>
-              onEntryAction(entry, "skip", { reason: "Skipped by operator" }, t("teamSkipped"))
-            }
-          >
-            <ArrowLineDownIcon aria-hidden="true" className="size-4" />
-            {t("queueMoveToEnd")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
-            <ListNumbersIcon aria-hidden="true" className="size-4" />
-            {t("queueMoveToPosition")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <MoreMenu
+        {...judgingAnchor(JUDGING_ANCHORS.skip, entry.id)}
+        variant="ghost"
+        size="icon-xs"
+        disabled={disabled}
+      >
+        <DropdownMenuItem
+          onSelect={() =>
+            onEntryAction(entry, "skip", { reason: "Skipped by operator" }, t("teamSkipped"))
+          }
+        >
+          <ArrowLineDownIcon aria-hidden="true" className="size-4" />
+          {t("queueMoveToEnd")}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setPositionOpen(true)}>
+          <ListNumbersIcon aria-hidden="true" className="size-4" />
+          {t("queueMoveToPosition")}
+        </DropdownMenuItem>
+      </MoreMenu>
       <MoveToPositionDialog
         entry={entry}
         open={positionOpen}

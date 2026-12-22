@@ -127,10 +127,6 @@ test.describe("real button interaction", () => {
     await button.focus();
     expect(await button.evaluate((el) => el.matches(":focus-visible"))).toBe(true);
     expect(await button.evaluate((el) => getComputedStyle(el).outlineWidth)).toBe("2px");
-    await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(button).toBeFocused();
   });
 
   test("loading stays inside the action, replaces its icon and clears after completion", async ({

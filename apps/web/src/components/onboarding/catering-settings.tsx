@@ -4,10 +4,11 @@ import { UserCheckIcon } from "@phosphor-icons/react/dist/csr/UserCheck";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { EmptyState } from "@/components/common/empty-state";
+import { FigureList } from "@/components/common/figure-list";
 import { RowGroup, SwitchRow } from "@/components/common/form-rows";
 import { LoadFailure } from "@/components/common/load-failure";
+import { MultilingualInput } from "@/components/common/multilingual-input";
 import { RsvpAudienceRows } from "@/components/common/rsvp-audience-select";
-import { MultilingualInput } from "@/components/forms/questionnaire-builder";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FieldError } from "@/components/ui/field-error";
@@ -115,7 +116,7 @@ function SettingsForm({
       {draft.enabled && settings.isMeal && (
         <EmptyState art="people" inline title={t("rsvpMealsNoParticipants")} />
       )}
-      {invalid && <FieldError>{t(invalid)}</FieldError>}
+      {invalid && <FieldError standalone>{t(invalid)}</FieldError>}
 
       {draft.enabled && (
         <Collapsible>
@@ -173,20 +174,15 @@ function SettingsForm({
 export function RsvpCounts({ counts }: { counts: RsvpSummary }) {
   const { t } = useLocale();
   return (
-    <dl className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-1 text-sm sm:grid-cols-4">
-      <Count label={t("rsvpYes")} value={counts.attending} />
-      <Count label={t("rsvpNo")} value={counts.notAttending} />
-      <Count label={t("rsvpUnsure")} value={counts.unsure} />
-      <Count label={t("rsvpUnanswered")} value={counts.unanswered} />
-    </dl>
-  );
-}
-
-function Count({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-2">
-      <dt className="text-muted-foreground wrap-anywhere">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
-    </div>
+    <FigureList
+      size="sm"
+      className="grid-cols-2 gap-x-(--page-section-gap) text-muted-foreground sm:grid-cols-4"
+      items={[
+        { label: t("rsvpYes"), value: counts.attending },
+        { label: t("rsvpNo"), value: counts.notAttending },
+        { label: t("rsvpUnsure"), value: counts.unsure },
+        { label: t("rsvpUnanswered"), value: counts.unanswered },
+      ]}
+    />
   );
 }

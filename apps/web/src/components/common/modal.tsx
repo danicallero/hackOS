@@ -12,8 +12,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-export { dialogIconButtonClass } from "@/components/ui/dialog";
-
 import { cn } from "@/lib/utils";
 
 const SIZES = {
@@ -26,7 +24,6 @@ const SIZES = {
 export function Modal({
   open,
   onOpenChange,
-  onCloseAutoFocus,
   onKeyDown,
   trigger,
   title,
@@ -43,7 +40,6 @@ export function Modal({
 }: {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  onCloseAutoFocus?: React.ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
   onKeyDown?: React.ComponentProps<typeof DialogContent>["onKeyDown"];
   trigger?: React.ReactNode;
   title: string;
@@ -65,7 +61,6 @@ export function Modal({
     <Dialog open={open} onOpenChange={onOpenChange} modal={!(floatingContent && floatingFocus)}>
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
-        onCloseAutoFocus={onCloseAutoFocus}
         onKeyDown={onKeyDown}
         className={cn(SIZES[size], className)}
         floatingContent={floatingContent}
@@ -114,7 +109,7 @@ export function Modal({
           )}
         </DialogHeader>
         {/* The vertical bleed keeps a field's focus ring inside the scroll clip. */}
-        <div className="-mx-6 -my-1 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6 py-1">
+        <div className="relative -mx-6 -my-1 min-h-0 flex-1 overscroll-contain overflow-y-auto px-6 py-1">
           <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && <DialogFooter className="shrink-0">{footer}</DialogFooter>}

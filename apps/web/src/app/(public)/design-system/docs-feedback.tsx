@@ -1,78 +1,546 @@
 "use client";
 
-import { ConnectionIndicator } from "@/components/common/live-bar";
+import { SealCheckIcon } from "@phosphor-icons/react/dist/csr/SealCheck";
+import { useId, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
+import { EmptyState } from "@/components/common/empty-state";
+import { FormActions } from "@/components/common/form-actions";
+import { ConnectionIndicator, LiveBar } from "@/components/common/live-bar";
+import { LoadFailure } from "@/components/common/load-failure";
+import { SaveStatus } from "@/components/common/save-status";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StaleDataNotice } from "@/components/common/stale-data-notice";
-import { Progress } from "@/components/ui/progress";
-import { Spinner } from "@/components/ui/spinner";
-import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
+import { StatusBadge } from "@/components/common/status-badge";
+import { SubmitButton } from "@/components/common/submit-button";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ApiError } from "@/lib/api";
+import { useLocale } from "@/lib/i18n";
+import type { SaveState } from "@/lib/save-state";
+import { showErrorToast, toast } from "@/lib/toast";
+import {
+  booleanProp,
+  type ComponentDoc,
+  MatrixRow,
+  type PlaygroundValues,
+  Preview,
+  prop,
+  requiredProp,
+} from "./doc-kit";
+import { union } from "./doc-props";
+import { SAMPLE_PEOPLE } from "./samples";
+import { useDemoRequest } from "./use-demo-request";
 
-export const SPINNER_DOC: ComponentDoc = {
-  purpose: "dsDocSpinnerPurpose",
-  usage: "dsDocSpinnerUsage",
-  accessibility: "dsDocSpinnerA11y",
-  preview: (
-    <Preview>
-      <Spinner />
-      <Spinner className="size-6" />
-    </Preview>
-  ),
-  props: [{ name: "className", type: "string", description: "dsPropSpinnerClassname" }],
-  related: ["skeleton", "button"],
-};
+const TEAM = SAMPLE_PEOPLE.slice(0, 3);
 
-export const PROGRESS_DOC: ComponentDoc = {
-  purpose: "dsDocProgressPurpose",
-  usage: "dsDocProgressUsage",
-  accessibility: "dsDocProgressA11y",
-  preview: (
-    <Preview className="block">
-      <Progress value={64} aria-label="64%" className="max-w-sm" />
+function TeamRows() {
+  return (
+    <ul className="w-full divide-y border-y">
+      {TEAM.map((person) => (
+        <li key={person.id} className="flex min-h-12 items-center text-sm">
+          {person.name}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function FailedRefresh() {
+  const { t } = useLocale();
+  const [stale, setStale] = useState(false);
+  return (
+    <Preview className="block space-y-3">
+      <Button variant="outline" disabled={stale} onClick={() => setStale(true)}>
+        {t("designSystemSampleFailRefresh")}
+      </Button>
+      <TeamRows />
+      {stale && <StaleDataNotice onRetry={() => setStale(false)} />}
     </Preview>
-  ),
-  variants: (
-    <Preview className="block">
-      <div className="w-full space-y-3">
-        <MatrixRow label="value, max">
-          <Progress value={3} max={5} aria-label="3 of 5" className="max-w-sm" />
-        </MatrixRow>
-        <MatrixRow label="indeterminate">
-          <Progress aria-label="Loading" className="max-w-sm" />
-        </MatrixRow>
-      </div>
-    </Preview>
-  ),
-  props: [
-    { name: "value", type: "number", description: "dsPropProgressValue" },
-    { name: "max", type: "number", default: "100", description: "dsPropProgressMax" },
-    { name: "aria-label", type: "string", description: "dsPropProgressLabel" },
-  ],
-  related: ["spinner", "skeleton"],
-};
+  );
+}
+
+/** `transform-gpu` makes the box the containing block of the notice, which is fixed to the window. */
+function ContainedStaleData({ blank }: { blank?: boolean }) {
+  const { t } = useLocale();
+  const [stale, setStale] = useState(true);
+  return (
+    <div className="relative min-h-64 w-full transform-gpu pb-28 [--cookie-notice-inset:0px]">
+      {blank ? (
+        <EmptyState inline art="people" title={t("designSystemSampleEmpty")} />
+      ) : (
+        <>
+          <TeamRows />
+          {stale && <StaleDataNotice onRetry={() => setStale(false)} />}
+        </>
+      )}
+    </div>
+  );
+}
 
 export const STALE_DATA_DOC: ComponentDoc = {
   purpose: "dsDocStaleDataPurpose",
   usage: "dsDocStaleDataUsage",
   accessibility: "dsDocStaleDataA11y",
-  preview: (
-    <Preview>
-      <StaleDataNotice inline onRetry={() => {}} />
-    </Preview>
-  ),
+  preview: <FailedRefresh />,
   props: [requiredProp("onRetry", "() => void", "dsPropStaleDataRetry")],
-  guidelines: [textGuideline("dsDocStaleDataDo1", "dsDocStaleDataDont1")],
-  related: ["alert", "skeleton"],
+  guidelines: [
+    {
+      do: { text: "dsDocStaleDataDo1", demo: <ContainedStaleData /> },
+      dont: { text: "dsDocStaleDataDont1", demo: <ContainedStaleData blank /> },
+    },
+  ],
+  related: ["contextual-error", "connection-indicator"],
 };
+
+function LiveRoom() {
+  const { t } = useLocale();
+  const [connected, setConnected] = useState(true);
+  const id = useId();
+  return (
+    <Preview className="block space-y-4">
+      <LiveBar
+        scope={<span className="type-label">{t("designSystemSampleRoom")}</span>}
+        connected={connected}
+        className="static"
+      />
+      <Label htmlFor={id} className="font-normal">
+        <Checkbox
+          id={id}
+          checked={connected}
+          onCheckedChange={(checked) => setConnected(checked === true)}
+        />
+        connected
+      </Label>
+    </Preview>
+  );
+}
+
+function ColourOnly() {
+  const { t } = useLocale();
+  return (
+    <StatusBadge tone="success">
+      <span className="sr-only">{t("live")}</span>
+    </StatusBadge>
+  );
+}
 
 export const CONNECTION_DOC: ComponentDoc = {
   purpose: "dsDocConnectionPurpose",
   usage: "dsDocConnectionUsage",
   accessibility: "dsDocConnectionA11y",
-  preview: (
-    <Preview>
-      <ConnectionIndicator connected />
-      <ConnectionIndicator connected={false} />
+  preview: <LiveRoom />,
+  states: (
+    <Preview className="block space-y-3">
+      <MatrixRow label="connected">
+        <ConnectionIndicator connected />
+      </MatrixRow>
+      <MatrixRow label="connected={false}">
+        <ConnectionIndicator connected={false} />
+      </MatrixRow>
     </Preview>
   ),
-  props: [requiredProp("connected", "boolean", "dsPropConnectionConnected")],
-  related: ["status-badge"],
+  props: [
+    requiredProp("connected", "boolean", "dsPropConnectionConnected"),
+    prop("hasConnected", "boolean", "dsPropConnectionHasConnected", "true"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocConnectionDo1", demo: <ConnectionIndicator connected /> },
+      dont: { text: "dsDocConnectionDont1", demo: <ColourOnly /> },
+    },
+  ],
+  related: ["stale-data-notice", "status-badge"],
+};
+
+function MoveTeam() {
+  const { t } = useLocale();
+  const [failed, setFailed] = useState(true);
+  const [retrying, retry] = useDemoRequest();
+  return (
+    <Preview className="block space-y-3">
+      {failed && (
+        <ContextualError
+          message={t("couldNotMoveQueueTeam")}
+          retrying={retrying}
+          onRetry={() => retry(() => setFailed(false))}
+          onDismiss={() => setFailed(false)}
+        />
+      )}
+      <TeamRows />
+      <Button variant="outline" disabled={failed} onClick={() => setFailed(true)}>
+        {t("designSystemReset")}
+      </Button>
+    </Preview>
+  );
+}
+
+function ContextualErrorVariants() {
+  const { t } = useLocale();
+  return (
+    <Preview className="block space-y-4">
+      <MatrixRow label="message">
+        <ContextualError message={t("couldNotMoveQueueTeam")} />
+      </MatrixRow>
+      <MatrixRow label="title, onRetry">
+        <ContextualError
+          title={t("couldNotSaveRoom")}
+          message={t("surfacePreviewFailed")}
+          onRetry={() => toast.info(t("surfaceDecisionHelp"))}
+        />
+      </MatrixRow>
+      <MatrixRow label="retrying">
+        <ContextualError message={t("couldNotMoveQueueTeam")} retrying onRetry={() => {}} />
+      </MatrixRow>
+    </Preview>
+  );
+}
+
+function FailedSave({ generic }: { generic?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="w-full space-y-3">
+      <ContextualError message={t(generic ? "actionFailedGeneric" : "surfacePreviewFailed")} />
+      <Input aria-label={t("surfacePreviewName")} defaultValue="Open Campus" />
+    </div>
+  );
+}
+
+export const CONTEXTUAL_ERROR_DOC: ComponentDoc = {
+  purpose: "dsDocContextualErrorPurpose",
+  usage: "dsDocContextualErrorUsage",
+  accessibility: "dsDocContextualErrorA11y",
+  playground: (values) => (
+    <ContextualError
+      title={String(values.title)}
+      message={values.message}
+      retrying={values.retrying === true}
+      onRetry={() => {}}
+    />
+  ),
+  preview: <MoveTeam />,
+  variants: <ContextualErrorVariants />,
+  props: [
+    {
+      ...requiredProp("message", "ReactNode", "dsPropContextualErrorMessage"),
+      sample: "surfacePreviewFailed",
+    },
+    {
+      name: "title",
+      type: "string",
+      description: "dsPropContextualErrorTitle",
+      sample: "couldNotSaveRoom",
+    },
+    prop("onRetry", "() => void", "dsPropContextualErrorRetry"),
+    booleanProp("retrying", "dsPropContextualErrorRetrying"),
+    prop("onDismiss", "() => void", "dsPropContextualErrorDismiss"),
+    prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocContextualErrorDo1", demo: <FailedSave /> },
+      dont: { text: "dsDocContextualErrorDont1", demo: <FailedSave generic /> },
+    },
+  ],
+  related: ["load-failure", "alert", "stale-data-notice", "toast"],
+};
+
+const UNAVAILABLE = new ApiError(503, "UNAVAILABLE", "");
+const FORBIDDEN = new ApiError(403, "FORBIDDEN", "");
+
+function RecoveringList() {
+  const { t } = useLocale();
+  const [failed, setFailed] = useState(true);
+  const [loading, load] = useDemoRequest();
+  if (loading)
+    return (
+      <Preview className="block">
+        <SkeletonRegion>
+          <SkeletonRows rows={TEAM.length} framed />
+        </SkeletonRegion>
+      </Preview>
+    );
+  return (
+    <Preview className="block space-y-3">
+      {failed ? (
+        <LoadFailure
+          title={t("couldNotLoadPeople")}
+          error={UNAVAILABLE}
+          onRetry={() => load(() => setFailed(false))}
+        />
+      ) : (
+        <>
+          <TeamRows />
+          <Button variant="outline" onClick={() => setFailed(true)}>
+            {t("designSystemReset")}
+          </Button>
+        </>
+      )}
+    </Preview>
+  );
+}
+
+function LoadFailureVariants() {
+  const { t } = useLocale();
+  return (
+    <Preview className="block space-y-6">
+      <MatrixRow label="ApiError 403">
+        <LoadFailure title={t("couldNotLoadPeople")} error={FORBIDDEN} onRetry={() => {}} />
+      </MatrixRow>
+      <MatrixRow label="title">
+        <LoadFailure title={t("couldNotLoadPeople")} />
+      </MatrixRow>
+    </Preview>
+  );
+}
+
+function FailedList({ hidden }: { hidden?: boolean }) {
+  const { t } = useLocale();
+  return hidden ? (
+    <EmptyState inline art="people" title={t("designSystemSampleEmpty")} />
+  ) : (
+    <LoadFailure title={t("couldNotLoadPeople")} error={UNAVAILABLE} />
+  );
+}
+
+export const LOAD_FAILURE_DOC: ComponentDoc = {
+  purpose: "dsDocLoadFailurePurpose",
+  usage: "dsDocLoadFailureUsage",
+  accessibility: "dsDocLoadFailureA11y",
+  preview: <RecoveringList />,
+  variants: <LoadFailureVariants />,
+  props: [
+    requiredProp("title", "string", "dsPropLoadFailureTitle"),
+    prop("error", "unknown", "dsPropLoadFailureError"),
+    prop("onRetry", "() => void", "dsPropContextualErrorRetry"),
+    prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocLoadFailureDo1", demo: <FailedList /> },
+      dont: { text: "dsDocLoadFailureDont1", demo: <FailedList hidden /> },
+    },
+  ],
+  related: ["contextual-error", "empty-state", "skeleton"],
+};
+
+const SAVE_STATES = ["unsaved", "saving", "saved", "error"] as const satisfies readonly SaveState[];
+
+function SavingForm() {
+  const { t } = useLocale();
+  const id = useId();
+  const [name, setName] = useState("Open Campus");
+  const [fails, setFails] = useState(false);
+  const [state, setState] = useState<SaveState>("saved");
+  const [pending, save] = useDemoRequest();
+  return (
+    <Preview>
+      <form
+        className="w-full max-w-md space-y-4"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save(() => setState(fails ? "error" : "saved"));
+        }}
+      >
+        <div className="space-y-2">
+          <Label htmlFor={`${id}-name`}>{t("surfacePreviewName")}</Label>
+          <Input
+            id={`${id}-name`}
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              setState("unsaved");
+            }}
+          />
+        </div>
+        <Label htmlFor={`${id}-fails`} className="font-normal">
+          <Checkbox
+            id={`${id}-fails`}
+            checked={fails}
+            onCheckedChange={(checked) => setFails(checked === true)}
+          />
+          {t("surfaceSimulateError")}
+        </Label>
+        <FormActions pending={pending} state={state} disabled={state === "saved"} />
+      </form>
+    </Preview>
+  );
+}
+
+function SaveStatusPlayground({ values }: { values: PlaygroundValues }) {
+  return <SaveStatus state={values.state as SaveState} showIcon={values.showIcon === true} />;
+}
+
+function SaveFooter({ twice }: { twice?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <div className="flex w-full flex-wrap items-center justify-between gap-3">
+      <SaveStatus state="saving" showIcon={twice === true} />
+      <SubmitButton pending>{t("saveChanges")}</SubmitButton>
+    </div>
+  );
+}
+
+export const SAVE_STATUS_DOC: ComponentDoc = {
+  purpose: "dsDocSaveStatusPurpose",
+  usage: "dsDocSaveStatusUsage",
+  accessibility: "dsDocSaveStatusA11y",
+  playground: (values) => <SaveStatusPlayground values={values} />,
+  preview: <SavingForm />,
+  states: (
+    <Preview className="block space-y-3">
+      {(["unsaved", "saving", "error"] as const).map((state) => (
+        <MatrixRow key={state} label={state}>
+          <SaveStatus state={state} />
+          <SaveStatus state={state} showIcon={false} />
+        </MatrixRow>
+      ))}
+    </Preview>
+  ),
+  props: [
+    {
+      ...requiredProp("state", union(SAVE_STATES), "dsPropSaveStatusState"),
+      values: SAVE_STATES,
+    },
+    prop("showIcon", "boolean", "dsPropSaveStatusIcon", "true"),
+    prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocSaveStatusDo1", demo: <SaveFooter /> },
+      dont: { text: "dsDocSaveStatusDont1", demo: <SaveFooter twice /> },
+    },
+  ],
+  related: ["submit-button", "form", "toast", "spinner"],
+};
+
+function UndoableNotice() {
+  const { t } = useLocale();
+  const [visible, setVisible] = useState(true);
+  const [toastOpen, setToastOpen] = useState(false);
+  return (
+    <Preview className="block space-y-3">
+      {visible && (
+        <p data-preview-notice className="text-sm">
+          {t("surfaceDecisionHelp")}
+        </p>
+      )}
+      <Button
+        variant="outline"
+        disabled={toastOpen}
+        onClick={() => {
+          setVisible(false);
+          setToastOpen(true);
+          toast.success(t("surfacePreviewSaved"), {
+            description: t("surfaceDecisionHelp"),
+            action: {
+              label: t("undo"),
+              onClick: () => {
+                setVisible(true);
+                toast.info(t("surfaceUndoNotice"));
+              },
+            },
+            onClose: () => setToastOpen(false),
+          });
+        }}
+      >
+        {t("surfaceActionToast")}
+      </Button>
+    </Preview>
+  );
+}
+
+function ToastMethods() {
+  const { t } = useLocale();
+  const methods: [string, string, () => void][] = [
+    ["success", t("roomCreated"), () => toast.success(t("roomCreated"))],
+    ["info", t("surfaceUndoNotice"), () => toast.info(t("surfaceUndoNotice"))],
+    ["warning", t("waitlistFull"), () => toast.warning(t("waitlistFull"))],
+    ["error", t("couldNotSaveRoom"), () => toast.error(t("couldNotSaveRoom"))],
+    [
+      "showErrorToast",
+      t("couldNotLoadPeople"),
+      () => showErrorToast(FORBIDDEN, t("couldNotLoadPeople")),
+    ],
+    [
+      "promise",
+      t("saveStateSaving"),
+      () =>
+        toast.promise(new Promise((resolve) => setTimeout(resolve, 1500)), {
+          loading: { title: t("saveStateSaving") },
+          success: { title: t("saved") },
+          error: { title: t("couldNotSaveRoom") },
+        }),
+    ],
+    [
+      "icon",
+      t("confirmed"),
+      () => toast.icon(t("confirmed"), { icon: <SealCheckIcon aria-hidden="true" /> }),
+    ],
+  ];
+  return (
+    <Preview className="block space-y-3">
+      {methods.map(([method, title, show]) => (
+        <MatrixRow key={method} label={method}>
+          <Button variant="outline" onClick={show}>
+            {title}
+          </Button>
+        </MatrixRow>
+      ))}
+    </Preview>
+  );
+}
+
+function ToastGuideline({ critical }: { critical?: boolean }) {
+  const { t } = useLocale();
+  return (
+    <Button
+      variant="outline"
+      onClick={() =>
+        critical ? toast.error(t("surfacePreviewFailed")) : toast.success(t("roomCreated"))
+      }
+    >
+      {t(critical ? "saveChanges" : "createRoom")}
+    </Button>
+  );
+}
+
+const TOAST_METHOD = "(message, options?) => string";
+
+export const TOAST_DOC: ComponentDoc = {
+  purpose: "dsDocToastPurpose",
+  usage: "dsDocToastUsage",
+  related: ["alert", "contextual-error", "alert-modal"],
+  accessibility: "dsDocToastA11y",
+  preview: <UndoableNotice />,
+  variants: <ToastMethods />,
+  props: [
+    prop("toast.success", TOAST_METHOD, "dsPropToastSuccess"),
+    prop("toast.info", TOAST_METHOD, "dsPropToastInfo"),
+    prop("toast.warning", TOAST_METHOD, "dsPropToastWarning"),
+    prop("toast.error", TOAST_METHOD, "dsPropToastError"),
+    prop("showErrorToast(…)", "(error, title, options?) => string", "dsPropToastShowError"),
+    prop("toast.loading", TOAST_METHOD, "dsPropToastLoading"),
+    prop(
+      "toast.promise",
+      "(promise, { loading, success, error }) => Promise",
+      "dsPropToastPromise",
+    ),
+    prop("toast.action", TOAST_METHOD, "dsPropToastActionMethod"),
+    prop("toast.icon", "(message, { icon, … }) => string", "dsPropToastIconMethod"),
+    prop("toast.dismiss", "(id: string) => void", "dsPropToastDismiss"),
+    prop("toast.clear", "() => void", "dsPropToastClear"),
+    prop("options.description", "ReactNode", "dsPropToastOptionsDescription"),
+    prop("options.action", "{ label, onClick }", "dsPropToastOptionsAction"),
+    prop("options.onClose", "() => void", "dsPropToastOptionsClose"),
+    prop("options.compactTitle", "string", "dsPropToastOptionsCompact"),
+    prop("options.duration", "number | null", "dsPropToastOptionsDuration"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocToastDo1", demo: <ToastGuideline /> },
+      dont: { text: "dsDocToastDont1", demo: <ToastGuideline critical /> },
+    },
+  ],
 };

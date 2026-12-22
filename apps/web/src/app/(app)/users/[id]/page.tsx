@@ -3,13 +3,13 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { mascotAvatarChoice } from "@hackos/shared/mascot-avatars";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/IdentificationBadge";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import { CertificatesPanel } from "@/components/certificates/certificates-panel";
 import { AccessDenied } from "@/components/common/access-denied";
 import { BackLink } from "@/components/common/back-link";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
@@ -27,12 +27,6 @@ import { StatusBadge } from "@/components/common/status-badge";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
 import { useFoodIntolerances } from "@/hooks/use-food-intolerances";
 import { useLiveQuery } from "@/hooks/use-live-query";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -480,18 +474,7 @@ function DeskRecord({
             </KeyFacts>
           }
           primaryAction={badge.primary}
-          secondaryActions={
-            badge.menuItems ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton label={t("moreActions")} variant="outline">
-                    <DotsThreeIcon aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">{badge.menuItems}</DropdownMenuContent>
-              </DropdownMenu>
-            ) : undefined
-          }
+          secondaryActions={badge.menuItems ? <MoreMenu>{badge.menuItems}</MoreMenu> : undefined}
         />
       }
       aside={readsAttendance ? properties : undefined}

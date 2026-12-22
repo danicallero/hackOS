@@ -20,7 +20,6 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { ChoiceCard, ChoiceGroup } from "@/components/common/choice-card";
 import { LoadFailure } from "@/components/common/load-failure";
 import { QrCode } from "@/components/common/qr-code";
 import { WalletButtons } from "@/components/common/wallet-buttons";
@@ -40,6 +39,7 @@ import { PersonalDetails } from "@/components/profile/personal-details";
 import { ProfilePhoto } from "@/components/profile/profile-photo";
 import { PublicProfileCard } from "@/components/profile/public-profile-card";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
 import { Spinner } from "@/components/ui/spinner";
 import { useOwnHelperProfile } from "@/hooks/use-own-helper-profile";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -221,24 +221,27 @@ export function MentorStep(props: StepProps) {
             {t("onboardingMentorQuestion")}
           </h2>
           {canDecline ? (
-            <ChoiceGroup labelledBy="onboarding-mentor-question" className="space-y-3">
-              <ChoiceCard
+            <RadioGroup
+              label={t("onboardingMentorQuestion")}
+              variant="card"
+              size="lg"
+              value={answer}
+              onValueChange={setAnswer}
+              disabled={props.pending}
+            >
+              <RadioOption
+                value="mentor"
                 icon={HandHeartIcon}
-                title={t("onboardingMentorYes")}
-                body={t("onboardingMentorYesBody")}
-                checked={answer === "mentor"}
-                disabled={props.pending}
-                onSelect={() => setAnswer("mentor")}
+                label={t("onboardingMentorYes")}
+                description={t("onboardingMentorYesBody")}
               />
-              <ChoiceCard
+              <RadioOption
+                value="decline"
                 icon={ProhibitIcon}
-                title={t("onboardingNotTechnical")}
-                body={t("onboardingNotTechnicalBody")}
-                checked={answer === "decline"}
-                disabled={props.pending}
-                onSelect={() => setAnswer("decline")}
+                label={t("onboardingNotTechnical")}
+                description={t("onboardingNotTechnicalBody")}
               />
-            </ChoiceGroup>
+            </RadioGroup>
           ) : (
             <p className="text-muted-foreground max-w-prose text-pretty">
               {t("onboardingMentorYesBody")}

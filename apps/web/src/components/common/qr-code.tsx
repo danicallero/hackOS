@@ -56,13 +56,13 @@ export function QrCode({
           level="Q"
           marginSize={2}
           bgColor="var(--print)"
-          fgColor="var(--print-ink)"
+          fgColor="var(--print-dark)"
           size={QR_SIZE}
           className="h-auto max-w-full rounded-control border bg-print p-2"
         />
         {(showLabel || showValue) && (
           <div className="w-full space-y-2">
-            {showLabel && <p className="text-muted-foreground text-xs">{label}</p>}
+            {showLabel && <p className="type-meta">{label}</p>}
             {showValue && (
               <>
                 <code className="bg-muted block rounded-control px-2 py-1 font-mono text-xs break-all">

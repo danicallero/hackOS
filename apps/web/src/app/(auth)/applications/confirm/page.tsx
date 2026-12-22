@@ -313,9 +313,7 @@ function ConfirmInner() {
                 className="flex-col items-start"
               />
             )}
-            {result.wallet_token && (
-              <p className="text-muted-foreground text-xs">{t("confirmWalletLinkExpiry")}</p>
-            )}
+            {result.wallet_token && <p className="type-meta">{t("confirmWalletLinkExpiry")}</p>}
           </section>
           <QrCode
             value={result.ticket_token}

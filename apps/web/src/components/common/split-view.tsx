@@ -12,6 +12,7 @@ const DEFAULT_WIDTH = 360;
 const MIN_WIDTH = 320;
 const MAX_WIDTH = 400;
 const KEY_STEP = 8;
+const NARROW = 768;
 
 function clampWidth(width: number) {
   return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
@@ -51,6 +52,55 @@ export function resolveSplitSelection<K>(
 ): K | null {
   if (requested !== null && keys.includes(requested)) return requested;
   return autoSelect ? (keys[0] ?? null) : null;
+}
+
+/** The content of a row in `renderItem`. */
+export function SplitViewItem({
+  title,
+  status,
+  meta,
+  time,
+}: {
+  title: ReactNode;
+  status?: ReactNode;
+  meta?: ReactNode;
+  time?: ReactNode;
+}) {
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="flex items-start justify-between gap-3">
+        <span className="min-w-0 type-label wrap-anywhere">{title}</span>
+        {status}
+      </span>
+      {meta && <span className="type-meta wrap-anywhere">{meta}</span>}
+      {time && <span className="type-meta tabular-nums">{time}</span>}
+    </span>
+  );
+}
+
+/** The top of what `renderDetail` returns. */
+export function SplitViewHeader({
+  title,
+  facts,
+  actions,
+  headingLevel = 2,
+}: {
+  title: ReactNode;
+  /** A `KeyFacts`. */
+  facts?: ReactNode;
+  actions?: ReactNode;
+  headingLevel?: 2 | 3;
+}) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
+  return (
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0 space-y-1">
+        <Heading className="type-section-title wrap-anywhere">{title}</Heading>
+        {facts}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </header>
+  );
 }
 
 /** docs/ui-standard.md §1, T3: J/K move the selection, Esc returns to the list on phones. */
@@ -96,6 +146,8 @@ export function SplitView<T>({
   // H55: the item shown on arrival is the one being read, so the caller has to
   // know it: `useHeldList` keeps it, and a newer item cannot take its place.
   useEffect(() => {
+    // `useIsMobile` answers "desktop" on the first render, and a phone starts on the list (H55).
+    if (window.innerWidth < NARROW) return;
     if (selected !== null && selected !== selectedKey) onSelectedKeyChange(selected);
   }, [selected, selectedKey, onSelectedKeyChange]);
 
@@ -196,7 +248,7 @@ export function SplitView<T>({
           <ul
             ref={listRef}
             aria-label={label}
-            className="divide-border/60 divide-y md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto md:overscroll-contain"
+            className="relative divide-border/60 divide-y md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto md:overscroll-contain"
           >
             {items.map((item) => {
               const key = getKey(item);

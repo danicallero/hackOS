@@ -330,7 +330,7 @@ export function ScheduleCalendar({
             <span className={cn(timeBlockTitleClass(box.height), "w-full")}>{drag.item.title}</span>
           )}
           {(!drag.item || box.height >= 42) && (
-            <span className="w-full truncate text-xs font-medium tabular-nums">
+            <span className="w-full truncate type-label tabular-nums">
               {clock(span.start)}–{clock(span.end)}
             </span>
           )}

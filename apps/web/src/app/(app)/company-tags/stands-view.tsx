@@ -5,7 +5,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { FileCsvIcon } from "@phosphor-icons/react/dist/csr/FileCsv";
@@ -16,25 +15,20 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
+import { CompanyMark } from "@/components/common/company-mark";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
 import { VisibilityBadge } from "@/components/common/publication-status";
 import type { RowAction } from "@/components/common/row-actions";
-import { SponsorLogo } from "@/components/common/sponsor-logo";
 import { StatusBadge } from "@/components/common/status-badge";
 import { CompanyTagChip } from "@/components/sponsors/company-tag-chip";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { useHeldList } from "@/hooks/use-held-list";
 import { useLiveReload } from "@/hooks/use-live-reload";
@@ -43,7 +37,6 @@ import { usePersistedState } from "@/hooks/use-persisted-state";
 import { ApiError, api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
-import { initials } from "@/lib/initials";
 import { normalizeSearchText } from "@/lib/search-text";
 import { useCan } from "@/lib/session";
 import { normalizeUid, type StandSummary, type StandTag, standQrSvgPath } from "@/lib/stands";
@@ -59,23 +52,6 @@ interface StandActions {
   onGenerateQr: (stand: StandSummary) => void;
   onLinkNfc: (stand: StandSummary) => void;
   onDownloadQr: (stand: StandSummary) => void;
-}
-
-function StandLogo({ stand, className }: { stand: StandSummary; className?: string }) {
-  return (
-    <Avatar size="sm" className={className}>
-      {stand.logoUrl ? (
-        <SponsorLogo
-          logoUrl={stand.logoUrl}
-          logoNegativeUrl={stand.logoNegativeUrl}
-          alt=""
-          className="size-full object-contain"
-        />
-      ) : (
-        <AvatarFallback>{initials(stand.name)}</AvatarFallback>
-      )}
-    </Avatar>
-  );
 }
 
 function ScannableStatus({ stand, t }: { stand: StandSummary; t: Translate }) {
@@ -157,8 +133,13 @@ function buildColumns(t: Translate): Column<StandSummary>[] {
       sortValue: (s) => s.name.toLowerCase(),
       cell: (s) => (
         <div className="flex min-w-0 items-center gap-3">
-          <StandLogo stand={s} />
-          <span className="truncate font-medium">{s.name}</span>
+          <CompanyMark
+            compact
+            name={s.name}
+            logoUrl={s.logoUrl}
+            logoNegativeUrl={s.logoNegativeUrl}
+          />
+          <span className="truncate type-row-title">{s.name}</span>
         </div>
       ),
     },
@@ -198,7 +179,14 @@ function StandMobileRow({
 }) {
   return (
     <MobileRow
-      leading={<StandLogo stand={stand} />}
+      leading={
+        <CompanyMark
+          compact
+          name={stand.name}
+          logoUrl={stand.logoUrl}
+          logoNegativeUrl={stand.logoNegativeUrl}
+        />
+      }
       title={
         <Link
           href={standHref(stand)}
@@ -494,32 +482,23 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
         secondaryActions={
           <>
             {stands.length > 0 && (
-              <span className="text-muted-foreground text-xs tabular-nums">
+              <span className="type-meta tabular-nums">
                 {t("standsScannableCount", { count: scannable.length, total: stands.length })}
               </span>
             )}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  label={t("moreActions")}
-                  variant="outline"
-                  loading={bulkBusy === "zip" || bulkBusy === "csv"}
-                  disabled={bulkBusy !== null}
-                >
-                  <DotsThreeIcon aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
-                  <FileZipIcon aria-hidden="true" />
-                  {t("standsDownloadAllQr")}
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
-                  <FileCsvIcon aria-hidden="true" />
-                  {t("standsExportCodes")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <MoreMenu
+              loading={bulkBusy === "zip" || bulkBusy === "csv"}
+              disabled={bulkBusy !== null}
+            >
+              <DropdownMenuItem disabled={!printableQr} onSelect={() => void download("zip")}>
+                <FileZipIcon aria-hidden="true" />
+                {t("standsDownloadAllQr")}
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled={!exportable} onSelect={() => void download("csv")}>
+                <FileCsvIcon aria-hidden="true" />
+                {t("standsExportCodes")}
+              </DropdownMenuItem>
+            </MoreMenu>
           </>
         }
         primaryAction={
@@ -581,11 +560,7 @@ export function StandsView({ nav }: { nav?: React.ReactNode }) {
           filters={filters}
         />
         {hasFilters && (
-          <span
-            role="status"
-            aria-live="polite"
-            className="text-muted-foreground block text-xs tabular-nums"
-          >
+          <span role="status" aria-live="polite" className="block type-meta tabular-nums">
             {t("tableResultCount", { count: filtered.length })}
           </span>
         )}

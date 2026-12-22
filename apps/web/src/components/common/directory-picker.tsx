@@ -1,6 +1,6 @@
 "use client";
 
-// H12. Only the university id is stored, never a free-text name.
+// H12. Only the catalogue id is stored, never a free-text name.
 
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useEffect, useState } from "react";
@@ -9,37 +9,57 @@ import { CommandGroup, CommandItem } from "@/components/ui/command";
 import { useDebouncedSearch } from "@/hooks/use-debounced-search";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
-import { useLocale } from "@/lib/i18n";
+import { type MessageKey, useLocale } from "@/lib/i18n";
 import { normalizeSearchText } from "@/lib/search-text";
 import { readServerState } from "@/lib/server-state";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 
-interface University {
+type Directory = "universities" | "degrees";
+
+interface Entry {
   id: number;
   name: string;
 }
 
-export function UniversityPicker({
+const COPY = {
+  universities: {
+    placeholder: "selectYourUniversityPlaceholder",
+    search: "searchUniversitiesShortPlaceholder",
+    empty: "typeToSearchUniversities",
+    couldNotLoad: "couldNotLoadUniversities",
+    numberFallback: "universityNumberFallback",
+    added: "addedUniversityInline",
+    addTitle: "toastSaveUniversity",
+    couldNotAdd: "couldNotAddUniversity",
+  },
+  degrees: {
+    placeholder: "selectDegreePlaceholder",
+    search: "searchDegreesPlaceholder",
+    empty: "typeToSearchDegrees",
+    couldNotLoad: "couldNotLoadDegrees",
+    numberFallback: "degreeNumberFallback",
+    added: "degreeAdded",
+    addTitle: "toastAddDegree",
+    couldNotAdd: "couldNotSaveDegree",
+  },
+} as const satisfies Record<Directory, Record<string, MessageKey>>;
+
+export function DirectoryPicker({
+  directory,
   value,
   onChange,
   onBlur,
   disabled,
-  className,
-  placeholder,
   allowPropose = true,
   id,
-  "aria-labelledby": ariaLabelledBy,
-  "aria-describedby": ariaDescribedBy,
-  "aria-invalid": ariaInvalid,
-  "aria-required": ariaRequired,
+  ...aria
 }: {
+  directory: Directory;
   value: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
   disabled?: boolean;
-  className?: string;
-  placeholder?: string;
   allowPropose?: boolean;
   id?: string;
   "aria-labelledby"?: string;
@@ -49,6 +69,8 @@ export function UniversityPicker({
 }) {
   const { t } = useLocale();
   const { status } = useSessionContext();
+  const copy = COPY[directory];
+  const path = `/api/public/${directory}`;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [searchAttempt, setSearchAttempt] = useState(0);
@@ -56,29 +78,21 @@ export function UniversityPicker({
   // The id is kept with its name so a stale label cannot outlive a `value` change.
   const [resolvedLabel, setResolvedLabel] = useState<{ id: string; name: string } | null>(null);
 
-  function retrySearch() {
-    setSearchAttempt((attempt) => attempt + 1);
-  }
-
   // A closed picker must not cost a request on every page that renders it (#1227). Results carry
   // their query so stale ones read as loading until the current query has answered.
   const trimmedQuery = query.trim();
   const { result, error: searchError } = useDebouncedSearch(
     query,
     async (q) => {
-      const { universities } = await readServerState(
-        ["public", "universities", { q: q || undefined }],
-        (signal) =>
-          api.get<{ universities: University[] }>("/api/public/universities", {
-            query: { q: q || undefined },
-            signal,
-          }),
+      const params = { q: q || undefined };
+      const found = await readServerState(["public", directory, params], (signal) =>
+        api.get<Record<Directory, Entry[]>>(path, { query: params, signal }),
       );
-      return { query: q, universities };
+      return { query: q, entries: found[directory] };
     },
     { enabled: open, delayMs: 200, retryKey: searchAttempt },
   );
-  const options = result?.universities ?? [];
+  const options = result?.entries ?? [];
   const loading = !searchError && result?.query !== trimmedQuery;
 
   const knownLabel = value ? (options.find((o) => String(o.id) === value)?.name ?? null) : null;
@@ -86,41 +100,34 @@ export function UniversityPicker({
   useEffect(() => {
     if (!value || knownLabel || resolvedLabel?.id === value) return;
     let active = true;
-    readServerState(["public", "universities", { ids: value }], (signal) =>
-      api.get<{ universities: University[] }>("/api/public/universities", {
-        query: { ids: value },
-        signal,
-      }),
+    readServerState(["public", directory, { ids: value }], (signal) =>
+      api.get<Record<Directory, Entry[]>>(path, { query: { ids: value }, signal }),
     )
-      .then(({ universities }) => {
-        const match = universities.find((o) => String(o.id) === value);
+      .then((found) => {
+        const match = found[directory].find((o) => String(o.id) === value);
         if (active && match) setResolvedLabel({ id: value, name: match.name });
       })
-      .catch((error) => console.error("[university-picker] label lookup failed", error));
+      .catch((error) => console.error("[directory-picker] label lookup failed", error));
     return () => {
       active = false;
     };
-  }, [value, knownLabel, resolvedLabel]);
+  }, [directory, path, value, knownLabel, resolvedLabel]);
 
-  function select(u: University) {
-    onChange(String(u.id));
+  function select(entry: Entry) {
+    onChange(String(entry.id));
     onBlur?.();
-    setResolvedLabel({ id: String(u.id), name: u.name });
+    setResolvedLabel({ id: String(entry.id), name: entry.name });
     setQuery("");
     setOpen(false);
   }
 
   async function propose() {
-    const name = query.trim();
-    if (!name || status !== "authenticated") return;
+    if (!trimmedQuery || status !== "authenticated") return;
     setProposing(true);
     try {
-      const created = await api.post<University>("/api/public/universities/propose", { name });
-      toast.success(t("addedUniversityInline", { name: created.name }), {
-        compactTitle: t("toastSaveUniversity"),
-      });
+      const created = await api.post<Entry>(`${path}/propose`, { name: trimmedQuery });
+      toast.success(t(copy.added, { name: created.name }), { compactTitle: t(copy.addTitle) });
       select(created);
-      setQuery("");
     } catch (err) {
       // The session can expire after this authenticated-only action becomes
       // available. Point back to sign-in rather than presenting it as a
@@ -128,8 +135,8 @@ export function UniversityPicker({
       toast.error(
         err instanceof ApiError && err.status === 401
           ? t("signIn")
-          : apiErrorText(err, t, t("couldNotAddUniversity")),
-        t("toastSaveUniversity"),
+          : apiErrorText(err, t, t(copy.couldNotAdd)),
+        t(copy.addTitle),
       );
     } finally {
       setProposing(false);
@@ -143,13 +150,11 @@ export function UniversityPicker({
     allowPropose &&
     status === "authenticated" &&
     !searchError &&
-    query.trim().length > 1 &&
+    trimmedQuery.length > 1 &&
     !exactMatch &&
     !loading;
   const asyncLabel = resolvedLabel?.id === value ? resolvedLabel.name : null;
-  const label = value
-    ? (knownLabel ?? asyncLabel ?? t("universityNumberFallback", { id: value }))
-    : null;
+  const label = value ? (knownLabel ?? asyncLabel ?? t(copy.numberFallback, { id: value })) : null;
 
   return (
     <ComboboxShell
@@ -157,38 +162,34 @@ export function UniversityPicker({
       onOpenChange={setOpen}
       onBlur={onBlur}
       label={label}
-      placeholder={placeholder ?? t("selectYourUniversityPlaceholder")}
-      searchPlaceholder={t("searchUniversitiesShortPlaceholder")}
+      placeholder={t(copy.placeholder)}
+      searchPlaceholder={t(copy.search)}
       query={query}
       onQueryChange={setQuery}
       loading={loading}
       loadingText={t("loading")}
-      error={searchError ? t("couldNotLoadUniversities") : null}
-      onRetry={retrySearch}
-      empty={t("typeToSearchUniversities")}
+      error={searchError ? t(copy.couldNotLoad) : null}
+      onRetry={() => setSearchAttempt((attempt) => attempt + 1)}
+      empty={t(copy.empty)}
       disabled={disabled}
-      className={className}
       id={id}
-      aria-labelledby={ariaLabelledBy}
-      aria-describedby={ariaDescribedBy}
-      aria-invalid={ariaInvalid}
-      aria-required={ariaRequired}
+      {...aria}
     >
       <CommandGroup>
-        {options.map((u) => (
+        {options.map((o) => (
           <ComboboxItem
-            key={u.id}
-            selected={String(u.id) === value}
-            value={String(u.id)}
-            onSelect={() => select(u)}
+            key={o.id}
+            selected={String(o.id) === value}
+            value={String(o.id)}
+            onSelect={() => select(o)}
           >
-            <span className="min-w-0 whitespace-normal wrap-anywhere">{u.name}</span>
+            <span className="min-w-0 whitespace-normal wrap-anywhere">{o.name}</span>
           </ComboboxItem>
         ))}
         {canPropose && (
           <CommandItem value={`propose-${query}`} onSelect={propose} disabled={proposing}>
             <PlusIcon aria-hidden="true" className="size-4" />
-            {t("addQuotedInline", { query: query.trim() })}
+            {t("addQuotedInline", { query: trimmedQuery })}
           </CommandItem>
         )}
       </CommandGroup>

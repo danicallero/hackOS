@@ -5,9 +5,10 @@ import Link from "next/link";
 import { PlainButton } from "@/components/common/plain-button";
 import { type RowAction, RowActions } from "@/components/common/row-actions";
 import { useLocale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 
 const FACTS =
-  "text-muted-foreground flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs wrap-anywhere [&_[data-tone]]:text-xs";
+  "flex flex-wrap items-baseline gap-x-3 gap-y-1 type-meta wrap-anywhere [&_[data-tone]]:text-xs";
 
 export function MobileRow({
   title,
@@ -33,7 +34,7 @@ export function MobileRow({
       {leading && <div className="flex h-9 shrink-0 items-center">{leading}</div>}
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 text-sm font-semibold wrap-anywhere">{title}</div>
+          <div className="min-w-0 type-subheading wrap-anywhere">{title}</div>
           <div className="flex shrink-0 items-center gap-1">
             {control}
             {actions.length > 0 && (
@@ -66,7 +67,7 @@ export function MobileLinkRow({
     <>
       {leading && <div className="flex h-9 shrink-0 items-center self-start">{leading}</div>}
       <div className="min-w-0 flex-1 space-y-1">
-        <div className="text-sm font-semibold wrap-anywhere">{title}</div>
+        <div className="type-subheading wrap-anywhere">{title}</div>
         {children && <div className={FACTS}>{children}</div>}
       </div>
       <CaretRightIcon aria-hidden="true" className="text-muted-foreground size-4 shrink-0" />
@@ -89,5 +90,30 @@ export function MobileLinkRow({
     </div>
   ) : (
     row
+  );
+}
+
+/** The labelled values of a phone row, wrapped along its line. */
+export function MobileFacts({
+  items,
+  className,
+}: {
+  items: readonly { id: string; label: React.ReactNode; value: React.ReactNode }[];
+  className?: string;
+}) {
+  return (
+    <dl
+      className={cn(
+        "flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-foreground text-xs",
+        className,
+      )}
+    >
+      {items.map(({ id, label, value }) => (
+        <div key={id} className="flex max-w-full items-baseline gap-1 wrap-anywhere">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="min-w-0">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

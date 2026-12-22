@@ -65,16 +65,13 @@ export function ScheduleAgendaRow({
     <>
       <span className="flex items-start justify-between gap-2">
         <span
-          className={cn(
-            "block text-sm font-semibold wrap-anywhere",
-            past && "text-muted-foreground",
-          )}
+          className={cn("block type-subheading wrap-anywhere", past && "text-muted-foreground")}
         >
           {item.title}
         </span>
         {badge}
       </span>
-      <span className="mt-0.5 block text-xs text-muted-foreground">
+      <span className="mt-0.5 block type-meta">
         {[scheduleTypeMeta(kind, t), item.location].filter(Boolean).join(", ")}
       </span>
       <ScheduleLinks item={item} maxSpeakers={5} className="mt-2" />
@@ -91,7 +88,7 @@ export function ScheduleAgendaRow({
         >
           {start}
         </span>
-        <span className="block text-xs text-muted-foreground">{end}</span>
+        <span className="block type-meta">{end}</span>
       </time>
       <span aria-hidden="true" className="relative flex justify-center">
         <span

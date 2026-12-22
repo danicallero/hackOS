@@ -198,7 +198,7 @@ export function DangerZone() {
         <div className="space-y-2">
           <p className="text-muted-foreground text-pretty text-sm">{t("deleteMyAccountDesc")}</p>
           {eligibility.requiresVenueExit && (
-            <FieldError className="pb-0 text-pretty">{t("accountRemovalExitRequired")}</FieldError>
+            <FieldError standalone>{t("accountRemovalExitRequired")}</FieldError>
           )}
           <Button
             type="button"
@@ -215,12 +215,10 @@ export function DangerZone() {
             {t("accountAnonymizeDescription")}
           </p>
           {eligibility.activeEventConsequences && (
-            <FieldError className="pb-0 text-pretty">{t("accountAnonymizeActiveEvent")}</FieldError>
+            <FieldError standalone>{t("accountAnonymizeActiveEvent")}</FieldError>
           )}
           {eligibility.requiresVenueExit && (
-            <FieldError className="pb-0 text-pretty">
-              {t("accountAnonymizeExitRequired")}
-            </FieldError>
+            <FieldError standalone>{t("accountAnonymizeExitRequired")}</FieldError>
           )}
           <Button
             type="button"
@@ -233,7 +231,7 @@ export function DangerZone() {
           </Button>
         </div>
       ) : (
-        <FieldError className="pb-0 text-pretty">{t("removalEligibilityUnavailable")}</FieldError>
+        <FieldError standalone>{t("removalEligibilityUnavailable")}</FieldError>
       )}
       {eligibility && (
         <AlertModal
@@ -298,7 +296,7 @@ export function DangerZone() {
                     value={reauthenticationPassword}
                   />
                   {reauthenticationError ? (
-                    <FieldError id="account-removal-current-password-error" className="pb-0">
+                    <FieldError id="account-removal-current-password-error">
                       {reauthenticationError}
                     </FieldError>
                   ) : null}
@@ -335,9 +333,7 @@ export function DangerZone() {
                         value={securityPin}
                       />
                       {pinError ? (
-                        <FieldError id="account-removal-security-pin-error" className="pb-0">
-                          {pinError}
-                        </FieldError>
+                        <FieldError id="account-removal-security-pin-error">{pinError}</FieldError>
                       ) : null}
                     </div>
                   ) : null}

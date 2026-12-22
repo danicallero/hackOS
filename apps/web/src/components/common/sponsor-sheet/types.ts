@@ -16,14 +16,14 @@ export interface SheetCompany {
   name: string;
 }
 
-export interface SheetCellContext {
+interface SheetCellContext {
   writable: boolean;
   grid: string;
   /** The side panel keeps a choice's field frame; a table cell does not. */
   inPanel: boolean;
 }
 
-export interface SheetDraftContext<D> {
+interface SheetDraftContext<D> {
   draft: D;
   patch: (patch: Partial<D>) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLElement>) => void;

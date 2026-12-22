@@ -116,14 +116,14 @@ export function FunnelSummary({
     <div className={cn("space-y-(--page-section-gap)", className)}>
       <div className="flex flex-wrap items-end justify-between gap-x-(--page-section-gap) gap-y-2">
         <div>
-          <div className="text-2xl font-semibold tabular-nums">{f.total}</div>
+          <div className="type-figure">{f.total}</div>
           <div className="text-muted-foreground text-sm">
             {t("submittedApplications")}
             {f.drafts > 0 && `, ${t("nonDraftHint", { n: f.drafts })}`}
           </div>
         </div>
         <div className="sm:text-right">
-          <div className="text-2xl font-semibold tabular-nums">
+          <div className="type-figure">
             {f.placesTaken}
             {f.capacity !== null && (
               <span className="text-muted-foreground font-normal"> / {f.capacity}</span>
@@ -166,7 +166,7 @@ export function FunnelSummary({
       {hover && hovered && (
         <div
           role="tooltip"
-          className="bg-popover text-popover-foreground pointer-events-none fixed z-overlay flex items-center gap-2 rounded-control border px-2.5 py-2 text-meta shadow-overlay"
+          className="bg-popover text-foreground pointer-events-none fixed z-overlay flex items-center gap-2 rounded-control border px-2.5 py-2 text-xs shadow-overlay"
           style={{ left: hover.x + 12, top: hover.y + 16 }}
         >
           <span
@@ -180,12 +180,10 @@ export function FunnelSummary({
       <dl className="grid grid-cols-3 gap-x-3 gap-y-(--page-section-gap) sm:gap-x-(--page-section-gap) lg:grid-cols-6">
         {items.map((item) => (
           <div key={item.key} className="min-w-0">
-            <dt className="text-muted-foreground truncate text-xs leading-5 sm:text-sm">
-              {item.label}
-            </dt>
-            <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
+            <dt className="truncate type-meta sm:text-sm">{item.label}</dt>
+            <dd className="type-figure">{item.value}</dd>
             {Boolean(item.unsent) && (
-              <div className="text-muted-foreground flex items-center gap-1 text-xs">
+              <div className="flex items-center gap-1 type-meta">
                 <span className="relative">
                   {item.key === "accepted" && (
                     <FunnelSwatches colors={item.waves?.map(({ wave }) => waveColors.get(wave))} />
@@ -202,7 +200,7 @@ export function FunnelSummary({
               </div>
             )}
             {Boolean(item.awaitingReply) && (
-              <p className="text-muted-foreground text-xs">
+              <p className="type-meta">
                 <span className="relative">
                   <FunnelSwatches awaitingReply />
                   {item.awaitingReply} {t("funnelAwaiting").toLowerCase()}
@@ -210,7 +208,7 @@ export function FunnelSummary({
               </p>
             )}
             {item.lines.map((line) => (
-              <p key={line} className="text-muted-foreground text-xs">
+              <p key={line} className="type-meta">
                 {line}
               </p>
             ))}

@@ -3,13 +3,10 @@
 import { ArrowDownIcon } from "@phosphor-icons/react/dist/csr/ArrowDown";
 import { ArrowsDownUpIcon } from "@phosphor-icons/react/dist/csr/ArrowsDownUp";
 import { ArrowUpIcon } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRightIcon } from "@phosphor-icons/react/dist/csr/CaretRight";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ContextualError } from "@/components/common/contextual-error";
 import {
   editableTableCellProps,
   editableTableControlProps,
@@ -18,6 +15,7 @@ import type { EmptyArtKind } from "@/components/common/empty-art";
 import { EmptyState } from "@/components/common/empty-state";
 import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
+import { Pager } from "@/components/common/range-pager";
 import { type RowAction, RowActions, tableRowActionSlots } from "@/components/common/row-actions";
 import { SkeletonCell, SkeletonRows } from "@/components/common/skeletons";
 import { useToolbarSortHost } from "@/components/common/toolbar-sort-slot";
@@ -258,8 +256,6 @@ export interface DataTableProps<T> {
   };
   /** `title` names what could not load; `cause` is the caught error or its localized reason. */
   error?: { title: string; cause?: unknown; onRetry?: () => void };
-  /** Keeps the current rows available. */
-  mutationError?: { message: string; onRetry?: () => void };
   className?: string;
   /** e.g. a min width so a fixed layout scrolls instead of squeezing flexible columns. */
   tableClassName?: string;
@@ -275,11 +271,6 @@ export interface DataTableProps<T> {
   /** Server-ordered rows: header clicks are reported instead of reordering `data`. */
   sort?: readonly SortKey[];
   onSortChange?: (sort: SortKey[]) => void;
-  /**
-   * Search and sort applied but not paginated, so a caller can page through rows in the on-screen
-   * order.
-   */
-  onVisibleRowsChange?: (rows: T[]) => void;
   /** Must render a `DataTableRow` with `key={getRowId(row)}`. */
   renderRow?: (
     row: T,
@@ -329,16 +320,20 @@ const LABELLED_ACTION_WIDTH = { className: "w-48", rem: 12 } as const;
 
 export const TOTALS_ROW = "border-t-2 border-t-foreground bg-muted font-normal";
 
-const alignClass = { left: "text-left", right: "text-right", center: "text-center" } as const;
+const alignClass = {
+  left: "text-left",
+  right: "text-right tabular-nums",
+  center: "text-center",
+} as const;
 
 /** docs/ui-standard.md §2: a cell marks its meta line with `ROW_META` to get the taller row. */
 export const DataTableRow = TableRow;
 
-export const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
+const ROW_CELL = "h-10 py-1 has-[[data-row-meta]]:h-14";
 
 export const ROW_META = {
   "data-row-meta": "",
-  className: "text-muted-foreground block truncate text-meta",
+  className: "block truncate type-meta",
 } as const;
 const ROW_LINK =
   "block w-full min-w-0 rounded-control text-left outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -515,7 +510,6 @@ export function DataTable<T>({
   empty,
   filteredEmpty,
   error,
-  mutationError,
   className,
   tableClassName,
   selectable,
@@ -525,7 +519,6 @@ export function DataTable<T>({
   stateKey,
   sort: controlledSort,
   onSortChange,
-  onVisibleRowsChange,
   renderRow,
   appendRow,
 }: DataTableProps<T>) {
@@ -568,21 +561,6 @@ export function DataTable<T>({
     () => (sort.length && !serverSorted ? sortRows(data, sort, columns) : data),
     [data, sort, serverSorted, columns],
   );
-
-  const reportedRows = useRef<T[] | null>(null);
-  // Inline column definitions can recompute the same sorted sequence after a
-  // parent stores it (H13). Report only changed rows/order to avoid a render loop.
-  useEffect(() => {
-    const previous = reportedRows.current;
-    if (
-      previous &&
-      previous.length === sorted.length &&
-      previous.every((row, index) => row === sorted[index])
-    )
-      return;
-    reportedRows.current = sorted;
-    onVisibleRowsChange?.(sorted);
-  }, [sorted, onVisibleRowsChange]);
 
   const pageCount = pageSize ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1;
   const current = Math.min(page, pageCount - 1);
@@ -671,13 +649,6 @@ export function DataTable<T>({
     <div className={cn("min-w-0 space-y-4", renderMobileRow && "@container", className)}>
       {/* docs/ui-standard.md §3 */}
       <div ref={frameRef} data-enter="" className="@container flex flex-col overflow-hidden">
-        {mutationError && (
-          <ContextualError
-            message={mutationError.message}
-            onRetry={mutationError.onRetry}
-            className="m-4"
-          />
-        )}
         {showTable && (
           <div className={cn("overflow-x-auto", renderMobileRow && "hidden @3xl:block")}>
             {error ? (
@@ -774,7 +745,6 @@ export function DataTable<T>({
                                   : undefined
                             }
                             className={cn(
-                              "text-muted-foreground text-meta",
                               alignClass[col.align ?? "left"],
                               col.width,
                               followsNumbers(columns, index) && "pl-6",
@@ -993,70 +963,42 @@ export function DataTable<T>({
         {/* H72: the footer is held so arriving rows never push the page down. */}
         {pageSize &&
           (loading || sorted.length > Math.min(pageSize, ...(pageSizeOptions ?? []))) && (
-            <nav
-              className="flex items-center justify-between gap-3 border-t p-3 max-sm:px-0"
-              aria-label={t("tablePagination")}
-            >
-              {pageSizeOptions && (
-                <div className="flex items-center gap-2">
-                  <label
-                    htmlFor={pageSizeId}
-                    className="text-muted-foreground text-xs max-sm:sr-only"
-                  >
-                    {t("rowsPerPage")}
-                  </label>
-                  <Select
-                    value={String(pageSize)}
-                    onValueChange={(value) => {
-                      setPreferredPageSize(Number(value));
-                      setPage(0);
-                    }}
-                  >
-                    <SelectTrigger id={pageSizeId} disabled={loading}>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {pageSizeOptions.map((size) => (
-                        <SelectItem key={size} value={String(size)}>
-                          {size}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              <span
-                role="status"
-                aria-live="polite"
-                className={cn("text-muted-foreground text-xs tabular-nums", loading && "invisible")}
-              >
-                {t("rangeOfTotal", {
-                  start: sorted.length ? current * pageSize + 1 : 0,
-                  end: Math.min((current + 1) * pageSize, sorted.length),
-                  total: sorted.length,
-                })}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="max-sm:w-control max-sm:px-0"
-                  disabled={loading || current === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  <CaretLeftIcon aria-hidden="true" className="sm:hidden" />
-                  <span className="max-sm:sr-only">{t("previous")}</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  className="max-sm:w-control max-sm:px-0"
-                  disabled={loading || current >= pageCount - 1}
-                  onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))}
-                >
-                  <CaretRightIcon aria-hidden="true" className="sm:hidden" />
-                  <span className="max-sm:sr-only">{t("next")}</span>
-                </Button>
-              </div>
-            </nav>
+            <Pager
+              className="border-t p-3 max-sm:px-0"
+              start={sorted.length ? current * pageSize + 1 : 0}
+              end={Math.min((current + 1) * pageSize, sorted.length)}
+              total={sorted.length}
+              loading={loading}
+              onPrevious={current > 0 ? () => setPage(current - 1) : undefined}
+              onNext={current < pageCount - 1 ? () => setPage(current + 1) : undefined}
+              leading={
+                pageSizeOptions && (
+                  <div className="flex items-center gap-2">
+                    <label htmlFor={pageSizeId} className="type-meta max-sm:sr-only">
+                      {t("rowsPerPage")}
+                    </label>
+                    <Select
+                      value={String(pageSize)}
+                      onValueChange={(value) => {
+                        setPreferredPageSize(Number(value));
+                        setPage(0);
+                      }}
+                    >
+                      <SelectTrigger id={pageSizeId} disabled={loading}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {pageSizeOptions.map((size) => (
+                          <SelectItem key={size} value={String(size)}>
+                            {size}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )
+              }
+            />
           )}
         {selectable && (
           <p role="status" aria-live="polite" className="sr-only">

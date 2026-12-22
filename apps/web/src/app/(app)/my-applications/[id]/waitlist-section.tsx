@@ -41,7 +41,7 @@ export function WaitlistAck({
         onCheckedChange={(value) => onChange(value === true)}
         disabled={disabled}
       />
-      <Label htmlFor="waitlist-ack" className="text-pretty font-normal leading-snug">
+      <Label htmlFor="waitlist-ack" className="text-pretty font-normal">
         {t("waitlistAckLabel")}
         <span aria-hidden="true" className="text-destructive">
           {" "}

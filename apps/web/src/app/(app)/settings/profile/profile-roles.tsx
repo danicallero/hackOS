@@ -28,10 +28,8 @@ export function ProfileRoles({ me }: { me: Me }) {
         <ul className="flex flex-wrap gap-x-(--page-section-gap) gap-y-1 text-sm">
           {me.roles.map((role) => (
             <li key={role.id} className="flex min-w-0 items-baseline gap-2">
-              <span className="min-w-0 wrap-anywhere font-medium">{role.name}</span>
-              {role.id === visibleRoleId && (
-                <span className="text-muted-foreground text-xs">{t("visibleRole")}</span>
-              )}
+              <span className="min-w-0 wrap-anywhere type-row-title">{role.name}</span>
+              {role.id === visibleRoleId && <span className="type-meta">{t("visibleRole")}</span>}
             </li>
           ))}
         </ul>

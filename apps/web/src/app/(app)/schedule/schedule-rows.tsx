@@ -31,7 +31,7 @@ export function DayGroupHeaderRow({
   const { setNodeRef, isOver } = useDroppable({
     id: `day-${group.label}`,
     disabled: !droppable,
-    data: { date: group.date },
+    data: { date: group.date, label: group.label },
   });
   return (
     <TableRow
@@ -39,10 +39,7 @@ export function DayGroupHeaderRow({
       className={cn("hover:bg-transparent", isOver && "ring-primary/40 ring-2")}
       title={droppable ? t("dropOnDayHint", { day: group.label }) : undefined}
     >
-      <TableCell
-        colSpan={colSpan}
-        className="bg-muted/50 text-muted-foreground py-1.5 text-xs font-medium"
-      >
+      <TableCell colSpan={colSpan} className="bg-muted/50 text-muted-foreground py-1.5 type-label">
         {onToggle ? (
           <PlainButton
             type="button"
@@ -79,7 +76,10 @@ export function NewDayDropzoneRow({
   onPickDate: (dayKey: string) => void;
 }) {
   const { t } = useLocale();
-  const { setNodeRef, isOver } = useDroppable({ id: "new-day-dropzone" });
+  const { setNodeRef, isOver } = useDroppable({
+    id: "new-day-dropzone",
+    data: { label: t("newDateAction") },
+  });
   const [date, setDate] = useState("");
 
   useEffect(() => {
@@ -124,7 +124,7 @@ export function NewDayDropzoneRow({
       <TableCell
         colSpan={colSpan}
         className={cn(
-          "text-muted-foreground border-t border-dashed py-2 text-center text-xs",
+          "border-t border-dashed py-2 text-center type-meta",
           isOver && "bg-muted/50 text-foreground",
         )}
         // The button beside the label is the same action for keyboards.
@@ -179,7 +179,7 @@ export function DraftActivityRow({
               if (e.key === "Escape") onCancel();
             }}
           />
-          <span className="text-muted-foreground text-xs tabular-nums">
+          <span className="type-meta tabular-nums">
             {scheduleTimeOfDay(draft.startsAt, language)}–
             {scheduleTimeOfDay(draft.endsAt, language)}
           </span>

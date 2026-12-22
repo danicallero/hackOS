@@ -10,6 +10,7 @@ import { type Control, useForm } from "react-hook-form";
 import { z } from "zod";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { SwitchRow } from "@/components/common/form-rows";
 import { PlainButton } from "@/components/common/plain-button";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
@@ -313,7 +314,7 @@ export function GrantRulesPanel({
                   onClick={() => openEdit(rule)}
                 >
                   <p className="truncate type-label">{ruleTriggerLabel(rule, t)}</p>
-                  <p className="text-muted-foreground truncate text-xs">
+                  <p className="truncate type-meta">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}
                     {scopedRole ? "" : `, ${rule.roleName}`}
                     {rule.enterpriseName ? `, ${rule.enterpriseName}` : ""}
@@ -430,12 +431,12 @@ export function GrantRulesPanel({
               control={form.control}
               name="enabled"
               render={({ field }) => (
-                <FormItem className="flex flex-row items-center justify-between gap-2 space-y-0">
-                  <FormLabel className="font-normal">{t("grantRuleEnabledLabel")}</FormLabel>
-                  <FormControl>
-                    <Switch checked={field.value} onCheckedChange={field.onChange} />
-                  </FormControl>
-                </FormItem>
+                <SwitchRow
+                  plain
+                  label={t("grantRuleEnabledLabel")}
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                />
               )}
             />
           </form>

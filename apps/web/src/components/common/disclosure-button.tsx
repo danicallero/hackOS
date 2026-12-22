@@ -9,13 +9,11 @@ export function DisclosureButton({
   open,
   controls,
   onOpenChange,
-  disabled,
   children,
 }: {
   open: boolean;
   controls: string;
   onOpenChange: (open: boolean) => void;
-  disabled?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -24,7 +22,6 @@ export function DisclosureButton({
       variant="link"
       aria-expanded={open}
       aria-controls={open ? controls : undefined}
-      disabled={disabled}
       onClick={() => onOpenChange(!open)}
     >
       {children}

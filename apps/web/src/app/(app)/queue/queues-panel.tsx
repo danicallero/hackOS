@@ -4,7 +4,6 @@
 // because sharing a queue is a decision about its challenges.
 
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
@@ -12,16 +11,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { EmptyState } from "@/components/common/empty-state";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageSection } from "@/components/common/page-section";
 import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/common/skeletons";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useScrollRestoration } from "@/hooks/use-scroll-restoration";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -216,11 +210,11 @@ function EnterpriseQueuesCard({
               <div className="min-w-0 flex-1">
                 <p className="truncate type-label">{queue.displayName}</p>
                 {queue.challenges.length > 1 && (
-                  <p className="text-muted-foreground truncate text-meta">
+                  <p className="truncate type-meta">
                     {queue.challenges.map((challenge) => challenge.title).join(", ")}
                   </p>
                 )}
-                <p className="text-muted-foreground truncate text-meta tabular-nums">
+                <p className="truncate type-meta tabular-nums">
                   {t(
                     queue.challenges.length > 1 ? "queueSummary" : "queueSummaryWithoutChallenges",
                     queueSummaryValues(t, {
@@ -242,34 +236,28 @@ function EnterpriseQueuesCard({
                   {t("splitSharedQueue")}
                 </Button>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton
-                    variant="ghost"
-                    size="icon-xs"
-                    disabled={busy || queueActionBusyId !== null}
-                    label={t("queueActions")}
-                    className="opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 pointer-coarse:opacity-100"
+              <MoreMenu
+                variant="ghost"
+                size="icon-xs"
+                disabled={busy || queueActionBusyId !== null}
+                label={t("queueActions")}
+                revealOnRowHover
+                className="[&_svg]:size-4!"
+              >
+                <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>
+                  <ArrowsClockwiseIcon className="size-4" aria-hidden="true" />
+                  {t("generateQueue")}
+                </DropdownMenuItem>
+                {!queue.evaluationStarted && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onSelect={() => setClearQueueId(queue.id)}
                   >
-                    <DotsThreeIcon className="size-4" aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void generateOneQueue(queue.id)}>
-                    <ArrowsClockwiseIcon className="size-4" aria-hidden="true" />
-                    {t("generateQueue")}
+                    <TrashIcon className="size-4" aria-hidden="true" />
+                    {t("clearQueue")}
                   </DropdownMenuItem>
-                  {!queue.evaluationStarted && (
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => setClearQueueId(queue.id)}
-                    >
-                      <TrashIcon className="size-4" aria-hidden="true" />
-                      {t("clearQueue")}
-                    </DropdownMenuItem>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+                )}
+              </MoreMenu>
             </div>
           </li>
         ))}

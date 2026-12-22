@@ -145,7 +145,7 @@ function AnswerPreviewControl({ field: f, locale }: { field: TemplateField; loca
           ))
         )}
         {f.kind === "multiselect" && opts.length > 0 && (
-          <span className="text-muted-foreground text-xs">{t("chooseAnyHint")}</span>
+          <span className="type-meta">{t("chooseAnyHint")}</span>
         )}
       </div>
     );
@@ -197,7 +197,7 @@ function FieldPreviewRow({ field: f, locale }: { field: TemplateField; locale: L
       )}
       <AnswerPreviewControl field={f} locale={locale} />
       {f.help_text && pickText(f.help_text, locale) && (
-        <p className="text-muted-foreground text-xs">
+        <p className="type-meta">
           <LinkifiedText text={pickText(f.help_text, locale)} />
         </p>
       )}

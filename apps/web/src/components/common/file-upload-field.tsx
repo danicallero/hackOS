@@ -199,15 +199,16 @@ export function FileUploadField({
           {ariaLabel}
         </span>
       )}
-      {uploadError && (
-        <FieldError id={uploadErrorId} className="pb-0">
+      {uploadError ? (
+        <FieldError standalone id={uploadErrorId}>
           {uploadError}
         </FieldError>
+      ) : (
+        <p className="flex items-center gap-1 type-meta">
+          <PaperclipIcon aria-hidden="true" className="size-3" />
+          {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")}, {maxMb} MB
+        </p>
       )}
-      <p className="text-muted-foreground flex items-center gap-1 text-xs">
-        <PaperclipIcon aria-hidden="true" className="size-3" />
-        {allowedTypes?.length ? allowedTypes.join(", ") : t("anyFile")}, {maxMb} MB
-      </p>
     </div>
   );
 }

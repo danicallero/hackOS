@@ -5,7 +5,7 @@ import { TrophyIcon } from "@phosphor-icons/react/dist/csr/Trophy";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Column } from "@/components/common/data-table";
-import { UserAvatar } from "@/components/common/user-avatar";
+import { PersonCell } from "@/components/common/person-cell";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { type I18nText, pickText, type Translate, useLocale } from "@/lib/i18n";
 import { getPublicChallenges } from "@/lib/public-content";
@@ -32,21 +32,14 @@ interface ChallengeOption {
 /** The whole row is the link, not this name. */
 function Person({ entry }: { entry: DirectoryEntry }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <UserAvatar
-        userId={entry.userId}
-        name={entry.displayName}
-        image={entry.photoUrl}
-        className="size-10 shrink-0"
-        decorative
-      />
-      <div className="min-w-0">
-        <p className="wrap-break-word font-medium">{entry.displayName}</p>
-        {entry.headline && (
-          <p className="text-muted-foreground wrap-break-word text-sm">{entry.headline}</p>
-        )}
-      </div>
-    </div>
+    <PersonCell
+      size="lg"
+      wrap
+      userId={entry.userId}
+      name={entry.displayName}
+      image={entry.photoUrl}
+      meta={entry.headline}
+    />
   );
 }
 

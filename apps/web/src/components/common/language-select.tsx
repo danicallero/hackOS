@@ -10,11 +10,29 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { languageName, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import type { Language } from "@/lib/types";
+
+/** The options of a menu, or of a submenu inside another one. */
+export function LanguageMenuItems() {
+  const { language, setLanguage } = useLocale();
+  return (
+    <DropdownMenuRadioGroup
+      value={language}
+      onValueChange={(value) => setLanguage(value as Language)}
+    >
+      {LANGS.map((item) => (
+        <DropdownMenuRadioItem key={item} value={item}>
+          {languageName(item)}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+}
 
 /** For routes without the authenticated account menu. */
 export function LanguageSelect() {
-  const { language, setLanguage, t } = useLocale();
+  const { language, t } = useLocale();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -25,16 +43,7 @@ export function LanguageSelect() {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup
-          value={language}
-          onValueChange={(value) => setLanguage(value as Language)}
-        >
-          {(["es", "gl", "en"] as const).map((item) => (
-            <DropdownMenuRadioItem key={item} value={item}>
-              {languageName(item)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
+        <LanguageMenuItems />
       </DropdownMenuContent>
     </DropdownMenu>
   );

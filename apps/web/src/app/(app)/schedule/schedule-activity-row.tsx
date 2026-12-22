@@ -227,7 +227,7 @@ export function ActivityRow({
   const { setNodeRef: setDropNodeRef, isOver } = useDroppable({
     id: `row-drop-${item.id}`,
     disabled: !canEdit,
-    data: { date: dayKey },
+    data: { date: dayKey, label: item.title },
   });
 
   const setRowNodeRef = useCallback(
@@ -374,7 +374,7 @@ export function ActivityRow({
             )}
           >
             {canEdit && <span className="sr-only">{t("editItemAria")}: </span>}
-            <p className="truncate font-medium">{item.title}</p>
+            <p className="truncate type-row-title">{item.title}</p>
             <ScheduleLinks item={links} className="mt-1" />
             {sponsorship.length > 0 && (
               <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5">

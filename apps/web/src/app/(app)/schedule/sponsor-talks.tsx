@@ -1,6 +1,7 @@
 "use client";
 
 import { resolveLocation, resolveScheduleText } from "@hackos/shared/localized-text";
+import { Property, PropertyList } from "@/components/common/property-list";
 import { StatusBadge } from "@/components/common/status-badge";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
@@ -49,26 +50,28 @@ export function SponsorTalks({
                 )}
                 {company && <p className="text-muted-foreground text-sm">{company}</p>}
               </div>
-              <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-                {slot ? (
-                  <>
-                    <Fact label={t("sponsorHour")}>
-                      {formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")},{" "}
-                      {hourRange(slot, language)}
-                    </Fact>
-                    <Fact label={t("roomLabel")}>
-                      {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
-                    </Fact>
-                  </>
-                ) : (
-                  <Fact label={t("sponsorHour")}>
+              <PropertyList
+                compact
+                fold={false}
+                title={title || t("sponsorTalkUntitled")}
+                className="text-sm"
+              >
+                <Property label={t("sponsorHour")}>
+                  {slot ? (
+                    `${formatEventDate(slot.startsAt, language, "weekdayDayMonthLong")}, ${hourRange(slot, language)}`
+                  ) : (
                     <StatusBadge tone="warning">{t("sponsorNoHour")}</StatusBadge>
-                  </Fact>
+                  )}
+                </Property>
+                {slot && (
+                  <Property label={t("roomLabel")}>
+                    {resolveLocation(slot, language) ?? t("sponsorRoomPending")}
+                  </Property>
                 )}
                 {speakers.length > 0 && (
-                  <Fact label={t("scheduleSpeakersLabel")}>{speakers.join(", ")}</Fact>
+                  <Property label={t("scheduleSpeakersLabel")}>{speakers.join(", ")}</Property>
                 )}
-              </dl>
+              </PropertyList>
             </div>
             {actions && (
               <div className="flex shrink-0 flex-wrap items-center gap-2">{actions(talk)}</div>
@@ -77,14 +80,5 @@ export function SponsorTalks({
         );
       })}
     </ul>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 wrap-anywhere">{children}</dd>
-    </>
   );
 }

@@ -24,7 +24,7 @@ function buildProjectColumns(t: Translate, language: Language): Column<RepoWithE
       id: "name",
       header: t("colProject"),
       sortValue: (project) => project.name.toLowerCase(),
-      cell: (project) => <span className="font-medium">{project.name}</span>,
+      cell: (project) => <span className="type-row-title">{project.name}</span>,
     },
     {
       id: "challenges",

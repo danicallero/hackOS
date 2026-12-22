@@ -34,7 +34,7 @@ export function ActivityRecords() {
     {
       id: "name",
       header: t("columnActivity"),
-      className: "font-medium",
+      className: "type-row-title",
       sortValue: (row) => row.name.toLowerCase(),
       cell: (row) => row.name,
     },

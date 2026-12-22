@@ -7,6 +7,7 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
+import { FigureList } from "@/components/common/figure-list";
 import { PageLayout } from "@/components/common/page-layout";
 import { PageSection } from "@/components/common/page-section";
 import { CountFacts } from "@/components/common/record-layout";
@@ -114,11 +115,11 @@ export function NowSection({ report }: { report: CoverageReport }) {
       <dl className="grid items-start gap-x-(--page-section-gap) gap-y-(--page-section-gap) sm:grid-cols-2">
         <div className="space-y-1">
           <dt className="type-label">{t("helpDeskScheduledCount")}</dt>
-          <dd className="text-2xl font-semibold tabular-nums">{scheduled}</dd>
+          <dd className="type-figure">{scheduled}</dd>
         </div>
         <div className="space-y-1">
           <dt className="type-label">{t("helpDeskPresent")}</dt>
-          <dd className="text-2xl font-semibold tabular-nums">{present}</dd>
+          <dd className="type-figure">{present}</dd>
         </div>
       </dl>
     </PageSection>
@@ -199,7 +200,7 @@ function TimelineSection({
                     .join(" ")}
                 </p>
               </div>
-              <p className="text-2xl font-semibold tabular-nums">
+              <p className="type-figure">
                 {selected.scheduled}
                 <span className="text-muted-foreground ml-2 text-sm font-normal">
                   {t("helpDeskScheduledCount")}
@@ -213,14 +214,15 @@ function TimelineSection({
                       count: selected.byKind[kind],
                     }))}
                   />
-                  <ul className="divide-y divide-border/60 text-sm">
-                    {selected.topics.map((topic) => (
-                      <li key={topic.id} className="flex justify-between gap-3 py-1.5">
-                        <span className="min-w-0 wrap-anywhere">{topic.name}</span>
-                        <span className="tabular-nums">{topic.scheduled}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <FigureList
+                    size="sm"
+                    divided
+                    items={selected.topics.map((topic) => ({
+                      id: String(topic.id),
+                      label: topic.name,
+                      value: topic.scheduled,
+                    }))}
+                  />
                 </>
               ) : (
                 <StatusBadge tone="warning">{t("helpDeskNoHelpersScheduled")}</StatusBadge>
@@ -250,7 +252,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
     {
       id: "topic",
       header: t("helpDeskCategory"),
-      cell: (topic) => <span className="font-medium">{topic.name}</span>,
+      cell: (topic) => <span className="type-row-title">{topic.name}</span>,
       sortValue: (topic) => topic.name,
     },
     {
@@ -297,7 +299,7 @@ function TopicsSection({ report }: { report: CoverageReport }) {
               <span className="font-semibold wrap-anywhere">{topic.name}</span>
               {gap(topic)}
             </div>
-            <p className="text-muted-foreground text-xs tabular-nums wrap-anywhere">
+            <p className="type-meta tabular-nums wrap-anywhere">
               {[
                 `${t("helpDeskCoveredTime")} ${formatDurationMinutes(topic.coveredMinutes, t)}`,
                 `${t("helpDeskPeak")} ${topic.peak}`,

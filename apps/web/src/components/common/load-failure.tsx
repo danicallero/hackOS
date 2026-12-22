@@ -14,7 +14,6 @@ export function LoadFailure({
   title,
   error,
   onRetry,
-  retrying = false,
   className,
 }: {
   /** What could not load, already localized. */
@@ -23,7 +22,6 @@ export function LoadFailure({
   error?: unknown;
   /** Omit for non-retriable failures. */
   onRetry?: () => void;
-  retrying?: boolean;
   className?: string;
 }) {
   const { t } = useLocale();
@@ -37,7 +35,7 @@ export function LoadFailure({
         description={reason === title ? undefined : reason}
         action={
           onRetry && canRetry(error) ? (
-            <Button type="button" variant="outline" onClick={onRetry} loading={retrying}>
+            <Button type="button" variant="outline" onClick={onRetry}>
               {t("retry")}
             </Button>
           ) : undefined

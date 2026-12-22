@@ -2,7 +2,7 @@
 
 // H48, H59: participants use /timetable; never fall back to its public feed here.
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { resolveScheduleText } from "@hackos/shared/localized-text";
@@ -19,7 +19,7 @@ import { LoadFailure } from "@/components/common/load-failure";
 import { ObjectViewsNav } from "@/components/common/object-views-nav";
 import { PageLayout } from "@/components/common/page-layout";
 import { SkeletonCell } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -129,7 +129,6 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
     () => ({ ...tableConfig.widths, ...liveWidths }),
     [tableConfig.widths, liveWidths],
   );
-  const rowDragSensors = useSortableSensors();
 
   const handleColumnResize = useCallback((id: ColumnId, width: number) => {
     setLiveWidths((prev) => ({ ...prev, [id]: width }));
@@ -458,11 +457,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
             ) : items !== null && groups.length === 0 ? (
               <EmptyState art="calendar" title={t("noScheduleItemsYet")} />
             ) : (
-              <DndContext
-                sensors={rowDragSensors}
-                collisionDetection={closestCenter}
-                onDragEnd={onRowDragEnd}
-              >
+              <SortableArea onDragEnd={onRowDragEnd}>
                 <Table className="table-fixed" style={{ minWidth }}>
                   <colgroup>
                     {canEdit && <col style={{ width: 64 }} />}
@@ -595,7 +590,7 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
                     )}
                   </TableBody>
                 </Table>
-              </DndContext>
+              </SortableArea>
             )}
           </div>
         </div>

@@ -18,7 +18,7 @@
   z-index: var(--z-raised);
   min-height: 3.5rem;
   /* Pages sit on the shell; a form inside a card sets --form-footer-bg to the card. */
-  background: var(--form-footer-bg, var(--hackos-shell));
+  background: var(--form-footer-bg, var(--background));
   padding-block: 1rem calc(1rem + env(safe-area-inset-bottom));
   /* A focused last field must remain clear of the persistent action row. */
   scroll-margin-block-end: 6rem;
@@ -68,7 +68,7 @@ body {
 
 /* Tinted heroes reach under the sidebar too (H47, H48). */
 body:has([data-hero-bleed]) [data-slot="sidebar-inner"] {
-  background-color: color-mix(in srgb, var(--sidebar) 78%, transparent);
+  background-color: color-mix(in srgb, var(--card) 78%, transparent);
   backdrop-filter: blur(24px);
 }
 

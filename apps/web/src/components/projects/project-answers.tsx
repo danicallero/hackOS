@@ -53,10 +53,8 @@ export function ProjectAnswers({
     <div className="min-w-0 space-y-(--page-section-gap)">
       {!description && project.description && (
         <div className="min-w-0 space-y-2">
-          {descriptionLabel && (
-            <h2 className="type-meta font-medium text-muted-foreground">{descriptionLabel}</h2>
-          )}
-          <div className="text-sm leading-relaxed wrap-anywhere text-pretty">
+          {descriptionLabel && <h2 className="type-subheading">{descriptionLabel}</h2>}
+          <div className="text-sm wrap-anywhere text-pretty">
             <ProjectText text={project.description} projectName={project.name} />
           </div>
         </div>
@@ -102,10 +100,8 @@ export function ProjectAnswers({
               const about = field.key === description?.key;
               return (
                 <div key={field.key} className="min-w-0 space-y-2">
-                  <dt className="type-meta font-medium text-balance text-muted-foreground">
-                    {label}
-                  </dt>
-                  <dd className="min-w-0 text-sm leading-relaxed wrap-anywhere text-pretty">
+                  <dt className="type-label text-balance text-muted-foreground">{label}</dt>
+                  <dd className="min-w-0 text-sm wrap-anywhere text-pretty">
                     {field.project_video ? (
                       <ProjectVideo value={value} title={label} />
                     ) : files.length ? (

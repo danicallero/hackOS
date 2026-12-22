@@ -5,8 +5,9 @@ import { IdentificationBadgeIcon } from "@phosphor-icons/react/dist/csr/Identifi
 import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { Modal } from "@/components/common/modal";
-import { errorMessage, Field, InlineError } from "@/components/logistics/ui";
+import { errorMessage, Field } from "@/components/logistics/ui";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -164,7 +165,7 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
                 autoComplete="off"
               />
             </Field>
-            {error && <InlineError message={error} />}
+            {error && <ContextualError message={error} />}
           </form>
         </Modal>
         <AlertModal
@@ -178,7 +179,7 @@ export function useBadgeActions(person: AccreditationLookup | null, onChanged: (
           pending={busy}
           onConfirm={() => void remove()}
         >
-          {error && <InlineError message={error} />}
+          {error && <ContextualError message={error} />}
         </AlertModal>
       </>
     ),

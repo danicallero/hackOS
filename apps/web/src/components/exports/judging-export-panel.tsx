@@ -4,9 +4,9 @@ import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockw
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { GavelIcon } from "@phosphor-icons/react/dist/csr/Gavel";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { EntityCombobox } from "@/components/common/entity-combobox";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -65,12 +65,7 @@ export function JudgingExportPanel({ trigger }: { trigger?: ReactNode }) {
           {t("refresh")}
         </Button>
       </div>
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>{t("judgingExportLoadFailed")}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {error && <ContextualError title={t("judgingExportLoadFailed")} message={error} />}
       <div className="space-y-2">
         <label htmlFor="judging-export-challenge" className="type-label">
           {t("selectChallengeToExport")}

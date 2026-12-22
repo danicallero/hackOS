@@ -26,11 +26,14 @@ export function permissionStateMessageKey(state: PermissionState): MessageKey {
 }
 
 export function PermissionStateControl({
+  label,
   state,
   disabled = false,
   hints,
   onChange,
 }: {
+  /** The permission, already localized. */
+  label: string;
   state: PermissionState;
   disabled?: boolean;
   hints?: Partial<Record<PermissionState, string>>;
@@ -39,7 +42,10 @@ export function PermissionStateControl({
   const { t } = useLocale();
   return (
     <TooltipProvider>
-      <div className="inline-flex shrink-0 overflow-hidden rounded-control border">
+      <fieldset
+        aria-label={label}
+        className="m-0 inline-flex min-w-0 shrink-0 overflow-hidden rounded-control border p-0"
+      >
         {PERMISSION_STATES.map((candidate, index) => {
           const StateIcon = STATE_ICONS[candidate];
           const option = (
@@ -51,7 +57,7 @@ export function PermissionStateControl({
               onClick={() => onChange(candidate)}
               className={cn(
                 "button-interaction",
-                "min-h-control px-2.5 py-1 max-sm:flex max-sm:w-control max-sm:items-center max-sm:justify-center max-sm:px-0 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                "min-h-control px-2.5 py-1 max-sm:flex max-sm:w-control max-sm:items-center max-sm:justify-center max-sm:px-0 type-label transition-colors disabled:cursor-not-allowed disabled:opacity-50",
                 index > 0 && "border-l",
                 state === candidate
                   ? "bg-primary text-primary-foreground"
@@ -71,7 +77,7 @@ export function PermissionStateControl({
             </Tooltip>
           );
         })}
-      </div>
+      </fieldset>
     </TooltipProvider>
   );
 }

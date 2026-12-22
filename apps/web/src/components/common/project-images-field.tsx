@@ -230,7 +230,7 @@ export function ProjectImagesField({
           if (event.target.files?.length) void upload(event.target.files);
         }}
       />
-      {error && <FieldError className="pb-0">{error}</FieldError>}
+      {error && <FieldError standalone>{error}</FieldError>}
     </div>
   );
 }

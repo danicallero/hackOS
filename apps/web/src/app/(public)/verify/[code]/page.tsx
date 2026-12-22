@@ -12,6 +12,7 @@ import { AuthCard, AuthLoading } from "@/components/auth/auth-card";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { PdfCheck } from "@/components/certificates/pdf-check";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
+import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { ApiError, api, isNotFoundError } from "@/lib/api";
@@ -107,7 +108,7 @@ export default function VerifyCertificatePage() {
     <div className="flex h-dvh flex-col">
       <PublicTopBar />
       <main
-        id="main-content"
+        id={MAIN_CONTENT_ID}
         tabIndex={-1}
         className="outline-none bg-muted/40 relative min-h-0 flex-1"
       >

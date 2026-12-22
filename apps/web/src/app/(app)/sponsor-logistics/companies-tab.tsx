@@ -150,7 +150,7 @@ export default function CompaniesTab() {
                       logoUrl={company.logo_url}
                       logoNegativeUrl={company.logo_negative_url}
                     />
-                    <span className="min-w-0 font-medium wrap-anywhere">{company.name}</span>
+                    <span className="min-w-0 type-row-title wrap-anywhere">{company.name}</span>
                   </span>
                 ),
               },

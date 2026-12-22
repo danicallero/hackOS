@@ -4,7 +4,6 @@
 
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/ContactlessPayment";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { QrCodeIcon } from "@phosphor-icons/react/dist/csr/QrCode";
@@ -12,6 +11,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { CopyValue } from "@/components/common/copy-value";
 import { EmptyState } from "@/components/common/empty-state";
 import { InlineTextForm } from "@/components/common/inline-text-form";
 import { PageSection, RowList } from "@/components/common/page-section";
@@ -19,13 +19,12 @@ import { RowActions } from "@/components/common/row-actions";
 import { SectionRecords } from "@/components/common/section-records";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { api, apiDownload } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
-import { LABEL_MAX, type StandTag, standQrSvgPath } from "@/lib/stands";
+import { LABEL_MAX, STAND_TAG_COPY, type StandTag, standQrSvgPath } from "@/lib/stands";
 import { toast } from "@/lib/toast";
 import { LinkNfcDialog } from "../../company-tags/link-nfc-dialog";
 
@@ -56,7 +55,6 @@ export function StandTagsCard({
   const [busy, setBusy] = useState<"nfc" | "qr" | "scannable" | number | null>(null);
   const [removing, setRemoving] = useState<StandTag | null>(null);
   const [labelling, setLabelling] = useState<ReadonlySet<number>>(new Set());
-  const copy = useCopyToClipboard({ title: "standTagCopyCode", failure: "standTagCouldNotCopy" });
 
   async function enableScanning() {
     setBusy("scannable");
@@ -189,7 +187,7 @@ export function StandTagsCard({
                       level="Q"
                       marginSize={1}
                       bgColor="var(--print)"
-                      fgColor="var(--print-ink)"
+                      fgColor="var(--print-dark)"
                       size={56}
                     />
                   </div>
@@ -218,20 +216,13 @@ export function StandTagsCard({
                   ) : (
                     tag.label && <p className="truncate type-label">{tag.label}</p>
                   )}
-                  <div className="flex min-w-0 items-center gap-1">
-                    <p className="truncate font-mono text-sm">{tag.code}</p>
-                    <IconButton
-                      variant="ghost"
-                      size="icon-xs"
-                      label={t("standTagCopyCodeOf", { code: tag.label ?? tag.code })}
-                      onClick={() => void copy(tag.code)}
-                    >
-                      <CopyIcon aria-hidden="true" className="size-4" />
-                    </IconButton>
-                  </div>
-                  <p className="text-muted-foreground text-xs">
-                    {formatEventDate(tag.createdAt, language, "date")}
-                  </p>
+                  <CopyValue
+                    value={tag.code}
+                    label={t("standTagCopyCodeOf", { code: tag.label ?? tag.code })}
+                    messages={STAND_TAG_COPY}
+                    className="text-sm"
+                  />
+                  <p className="type-meta">{formatEventDate(tag.createdAt, language, "date")}</p>
                 </div>
                 <RowActions
                   actions={[

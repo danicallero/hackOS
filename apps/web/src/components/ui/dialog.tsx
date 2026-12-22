@@ -8,14 +8,13 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
   closestMatches,
+  fadingScrimClass,
   OverlayClose,
-  overlayIconButtonClass,
+  scrimClass,
   useOutsideGuard,
 } from "@/components/ui/overlay-guard"
 import { overlayVariants } from "@/components/ui/surface"
 import { useLocale } from "@/lib/i18n"
-
-export const dialogIconButtonClass = overlayIconButtonClass
 
 function Dialog({
   ...props
@@ -42,10 +41,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 z-overlay bg-scrim data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:transition-none! motion-reduce:animate-none!",
-        className
-      )}
+      className={cn(fadingScrimClass, className)}
       {...props}
     />
   )
@@ -89,7 +85,7 @@ function DialogContent({
         <div
           data-slot="dialog-floating-overlay"
           aria-hidden="true"
-          className="fixed inset-0 z-overlay bg-scrim"
+          className={scrimClass}
         />
       )}
       <DialogPrimitive.Content

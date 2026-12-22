@@ -45,11 +45,11 @@ test("controlled side panel traps focus and returns to its external opener", asy
   });
   await signIn.open();
   await page.goto("/design-system?view=side-panel-editor");
-  const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
+  const opener = page.getByRole("button", { name: "Edit project", exact: true }).first();
   // Safari's default omits buttons from Tab traversal; explicit focus models Full Keyboard Access.
   await opener.focus();
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "Open record editor" });
+  const dialog = page.getByRole("dialog", { name: "Edit project" });
   await expect(dialog).toBeVisible();
   await expect(dialog.locator(":focus")).toHaveCount(1);
   const close = dialog.getByRole("button", { name: "Close", exact: true });
@@ -104,20 +104,18 @@ test("native dialog trigger and a nested select retain their focus destinations"
     localStorage.setItem("hackos.cookie-notice.dismissed", "true");
   });
   await signIn.open();
-  await page.goto("/design-system?view=button");
-  const primary = page.locator(
-    '[data-button-specimen="default"] [data-button-state="default"] button',
-  );
-  await primary.focus();
+  await page.goto("/design-system?view=modal");
+  const trigger = page.getByRole("button", { name: "Rename room", exact: true });
+  await trigger.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Dialog", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(primary).toBeFocused();
+  await expect(trigger).toBeFocused();
   await page.goto("/design-system?view=side-panel-editor");
-  const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
+  const opener = page.getByRole("button", { name: "Edit project", exact: true }).first();
   await opener.focus();
   await page.keyboard.press("Enter");
-  const panel = page.getByRole("dialog", { name: "Open record editor" });
+  const panel = page.getByRole("dialog", { name: "Edit project" });
   const width = panel.getByRole("combobox", { name: "Editor width" });
   await width.focus();
   await page.keyboard.press("ArrowDown");
@@ -140,11 +138,11 @@ test("reduced motion suppresses overlay animation without breaking focus", async
   });
   await signIn.open();
   await page.goto("/design-system?view=side-panel-editor");
-  const opener = page.getByRole("button", { name: "Open record editor", exact: true }).first();
+  const opener = page.getByRole("button", { name: "Edit project", exact: true }).first();
   // WebKit does not focus buttons on mouse click.
   await opener.focus();
   await page.keyboard.press("Enter");
-  const panel = page.getByRole("dialog", { name: "Open record editor" });
+  const panel = page.getByRole("dialog", { name: "Edit project" });
   await expect(panel).toHaveCSS("animation-name", "none");
   await expect(panel).toHaveCSS("transition-property", "none");
   await expect(panel.locator(":focus")).toHaveCount(1);

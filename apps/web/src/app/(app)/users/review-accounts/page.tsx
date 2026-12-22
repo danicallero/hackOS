@@ -112,7 +112,7 @@ function ReviewAccounts() {
       header: t("reviewFixturesScenario"),
       cell: (account) => (
         <div className="min-w-0">
-          <span className="block truncate font-medium">{account.fixtureKey}</span>
+          <span className="block truncate type-row-title">{account.fixtureKey}</span>
           <span {...ROW_META}>{fixtureKindLabel(account.kind, t)}</span>
         </div>
       ),

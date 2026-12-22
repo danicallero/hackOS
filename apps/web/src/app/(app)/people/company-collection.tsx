@@ -84,7 +84,7 @@ function CompanyBadge({ item }: { item: CollectionItem }) {
             className="max-h-full max-w-full object-contain"
           />
         ) : (
-          <span className="text-muted-foreground text-lg font-semibold">{initials(item.name)}</span>
+          <span className="text-muted-foreground type-section-title">{initials(item.name)}</span>
         )}
       </span>
       {collected && item.entry?.starred && (
@@ -153,7 +153,7 @@ export function CompanyCollection() {
       <div className="flex items-center gap-4">
         <ProgressRing collected={collection.collected} total={collection.total} />
         <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-2xl font-semibold tabular-nums">
+          <p className="type-figure">
             {t("diaryCollectionCount", {
               collected: collection.collected,
               total: collection.total,

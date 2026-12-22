@@ -2,15 +2,13 @@
 
 import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { type ComponentProps, useEffect, useId, useRef, useState } from "react";
+import type { ComponentProps } from "react";
 import { ActionGroup } from "@/components/common/action-group";
-import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { type MessageKey, useLocale } from "@/lib/i18n";
 import { BUTTON_VARIANTS } from "./doc-props";
+import { useDemoRequest } from "./use-demo-request";
 
 export const VARIANT_LABEL = {
   default: "designSystemPrimary",
@@ -39,24 +37,20 @@ export function ButtonStateMatrix() {
         const label = VARIANT_LABEL[variant];
         return (
           <div key={variant} className="space-y-3" data-button-specimen={variant}>
-            <h3 className="text-sm font-semibold">{t(label)}</h3>
+            <h3 className="type-subheading">{t(label)}</h3>
             <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4">
               {STATES.map(([state, stateLabel]) => (
                 <div key={state} className="space-y-2" data-button-state={state}>
                   <p className="type-meta">{t(stateLabel)}</p>
-                  {state === "default" ? (
-                    <PreviewDialog variant={variant} label={label} />
-                  ) : (
-                    <Button
-                      type="button"
-                      variant={variant}
-                      data-preview-state={state}
-                      loading={state === "loading"}
-                      disabled={state === "disabled"}
-                    >
-                      {t(label)}
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    variant={variant}
+                    data-preview-state={state}
+                    loading={state === "loading"}
+                    disabled={state === "disabled"}
+                  >
+                    {t(label)}
+                  </Button>
                 </div>
               ))}
             </div>
@@ -64,7 +58,7 @@ export function ButtonStateMatrix() {
         );
       })}
       <div className="space-y-3" data-button-specimen="icon">
-        <h3 className="text-sm font-semibold">{t("designSystemIconButton")}</h3>
+        <h3 className="type-subheading">{t("designSystemIconButton")}</h3>
         <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-4">
           {STATES.map(([state, stateLabel]) => (
             <div key={state} className="space-y-2" data-button-state={state}>
@@ -83,7 +77,7 @@ export function ButtonStateMatrix() {
         </div>
       </div>
       <div className="space-y-3 border-t pt-4">
-        <h3 className="text-sm font-semibold">{t("designSystemTryLoading")}</h3>
+        <h3 className="type-subheading">{t("designSystemTryLoading")}</h3>
         <ActionGroup data-live-actions>
           {BUTTON_VARIANTS.map((variant) => (
             <LoadingPreview key={variant} variant={variant} label={VARIANT_LABEL[variant]} />
@@ -91,36 +85,6 @@ export function ButtonStateMatrix() {
         </ActionGroup>
       </div>
     </div>
-  );
-}
-
-function PreviewDialog({
-  variant,
-  label,
-}: {
-  variant: ComponentProps<typeof Button>["variant"];
-  label: MessageKey;
-}) {
-  const { t } = useLocale();
-  const fieldId = useId();
-  const [open, setOpen] = useState(false);
-  return (
-    <Modal
-      open={open}
-      onOpenChange={setOpen}
-      title={t("designSystemOverlay")}
-      trigger={
-        <Button type="button" variant={variant}>
-          {t(label)}
-        </Button>
-      }
-      footer={<Button onClick={() => setOpen(false)}>{t("close")}</Button>}
-    >
-      <div className="space-y-2">
-        <Label htmlFor={fieldId}>{t("name")}</Label>
-        <Input id={fieldId} defaultValue="Ada Lovelace" />
-      </div>
-    </Modal>
   );
 }
 
@@ -132,28 +96,11 @@ function LoadingPreview({
   label: MessageKey;
 }) {
   const { t } = useLocale();
-  const [loading, setLoading] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
+  const [loading, request] = useDemoRequest();
   return (
-    <Button
-      type="button"
-      variant={variant}
-      loading={loading}
-      onClick={() => {
-        setLoading(true);
-        timer.current = setTimeout(() => setLoading(false), 1500);
-      }}
-    >
+    <Button type="button" variant={variant} loading={loading} onClick={() => request()}>
       <ArrowRightIcon aria-hidden="true" />
       {t(label)}
     </Button>
   );
 }
-
-/** The `SidePanelEditor` that creates or edits one record from a list, in its three widths. */

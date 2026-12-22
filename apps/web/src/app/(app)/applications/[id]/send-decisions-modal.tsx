@@ -5,6 +5,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useState } from "react";
+import { SwitchRow } from "@/components/common/form-rows";
 import { Modal } from "@/components/common/modal";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,8 +15,6 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -140,16 +139,15 @@ export function SendDecisionsModal({
           ["send-rejected", "sendRejectedLabel", includeRejected, setIncludeRejected],
           ["send-waitlisted", "sendWaitlistedLabel", includeWaitlisted, setIncludeWaitlisted],
         ].map(([key, label, checked, setChecked]) => (
-          <div key={key as string} className="flex items-center justify-between gap-4">
-            <Label htmlFor={key as string} className="text-sm">
-              {t(label as MessageKey)}
-            </Label>
-            <Switch
-              id={key as string}
-              checked={checked as boolean}
-              onCheckedChange={setChecked as (value: boolean) => void}
-            />
-          </div>
+          <SwitchRow
+            key={key as string}
+            plain
+            id={key as string}
+            label={t(label as MessageKey)}
+            labelClassName="font-medium"
+            checked={checked as boolean}
+            onCheckedChange={setChecked as (value: boolean) => void}
+          />
         ))}
       </div>
     </Modal>

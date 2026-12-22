@@ -4,23 +4,16 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { UserMinusIcon } from "@phosphor-icons/react/dist/csr/UserMinus";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
-import { IconButton } from "@/components/ui/icon-button";
 import { useLiveReload } from "@/hooks/use-live-reload";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
@@ -70,33 +63,26 @@ export function ProfileHeader({
         primaryAction={primaryAction}
         secondaryActions={
           hasMenu ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton label={t("moreActions")} variant="outline">
-                  <DotsThreeIcon aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {menuItems}
-                {menuItems && removal.canDelete && <DropdownMenuSeparator />}
-                {removal.canDelete && (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={removal.loading || !removal.eligibility}
-                    onSelect={() => removal.setOpen(true)}
-                  >
-                    <UserMinusIcon aria-hidden="true" />
-                    {removal.label}
-                  </DropdownMenuItem>
-                )}
-                {/* Beside the action it blocks: above the tabs it moved them under the pointer. */}
-                {removal.eligibilityError && (
-                  <FieldError className="max-w-64 px-2 pb-2 text-pretty">
-                    {removal.eligibilityError}
-                  </FieldError>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <MoreMenu>
+              {menuItems}
+              {menuItems && removal.canDelete && <DropdownMenuSeparator />}
+              {removal.canDelete && (
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={removal.loading || !removal.eligibility}
+                  onSelect={() => removal.setOpen(true)}
+                >
+                  <UserMinusIcon aria-hidden="true" />
+                  {removal.label}
+                </DropdownMenuItem>
+              )}
+              {/* Beside the action it blocks: above the tabs it moved them under the pointer. */}
+              {removal.eligibilityError && (
+                <FieldError standalone className="max-w-64 px-2 pb-2">
+                  {removal.eligibilityError}
+                </FieldError>
+              )}
+            </MoreMenu>
           ) : undefined
         }
       />
@@ -222,10 +208,10 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
             <div className="text-muted-foreground space-y-2 text-pretty text-sm">
               <p>{t("accountAnonymizeConfirmBody")}</p>
               {eligibility.activeEventConsequences && (
-                <FieldError className="pb-0">{t("accountAnonymizeActiveEvent")}</FieldError>
+                <FieldError standalone>{t("accountAnonymizeActiveEvent")}</FieldError>
               )}
               {eligibility.requiresVenueExit && (
-                <FieldError className="pb-0">{t("accountAnonymizeExitRequired")}</FieldError>
+                <FieldError standalone>{t("accountAnonymizeExitRequired")}</FieldError>
               )}
               <p>
                 <Link href="/privacy" className="underline underline-offset-2">

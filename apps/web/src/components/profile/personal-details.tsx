@@ -31,11 +31,10 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { languageName, type Translate, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import { useSessionContext } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import type { Language, Me } from "@/lib/types";
-
-const LANGS: Language[] = ["es", "gl", "en"];
 
 function profileSchema(t: Translate) {
   return z.object({
@@ -225,7 +224,7 @@ function PersonalDetailsForm({
               <div className="flex min-w-0 items-center gap-4">
                 <ProfilePhoto />
                 <div className="min-w-0">
-                  <p className="truncate font-medium">
+                  <p className="truncate type-row-title">
                     {[me.name, me.surname].filter(Boolean).join(" ")}
                   </p>
                   <p className="text-muted-foreground truncate text-sm">{me.email}</p>

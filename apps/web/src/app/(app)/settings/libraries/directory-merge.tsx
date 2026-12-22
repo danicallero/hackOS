@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { DirectoryPicker } from "@/components/common/directory-picker";
 import { FieldError } from "@/components/ui/field-error";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -14,7 +15,7 @@ export function useDirectoryMerge(
   onMerged: (removedId: number) => void,
 ) {
   const { t } = useLocale();
-  const { copy, Picker, path, pickerId } = definition;
+  const { collection, copy, path, pickerId } = definition;
   const [source, setSource] = useState<DirectoryEntry | null>(null);
   const [targetId, setTargetId] = useState("");
   const [pending, setPending] = useState(false);
@@ -69,7 +70,9 @@ export function useDirectoryMerge(
           <label htmlFor={pickerId} className="type-label">
             {t(copy.toKeep)}
           </label>
-          <Picker
+          <DirectoryPicker
+            directory={collection}
+            allowPropose={false}
             id={pickerId}
             value={targetId}
             onChange={(value) => {
@@ -77,7 +80,7 @@ export function useDirectoryMerge(
               setError(null);
             }}
           />
-          {error && <FieldError className="pb-0">{error}</FieldError>}
+          {error && <FieldError>{error}</FieldError>}
         </div>
       </AlertModal>
     ),

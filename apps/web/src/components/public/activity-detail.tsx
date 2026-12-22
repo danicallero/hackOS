@@ -3,12 +3,14 @@
 import { scheduleTypeMeta } from "@hackos/shared/display-labels";
 import { CalendarPlusIcon } from "@phosphor-icons/react/dist/csr/CalendarPlus";
 import { MapPinIcon } from "@phosphor-icons/react/dist/csr/MapPin";
+import { Dot } from "@/components/common/dot";
 import { Markdown } from "@/components/common/markdown";
 import { PageSection } from "@/components/common/page-section";
 import { ScheduleLinksDetail } from "@/components/public/schedule-links";
 import { Button } from "@/components/ui/button";
 import { useNow } from "@/hooks/use-now";
 import { calendarFile } from "@/lib/calendar-file";
+import { saveBlob } from "@/lib/download";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 
@@ -37,10 +39,7 @@ function ActivityStatus({ item }: { item: PublicScheduleItem }) {
     );
   return (
     <p className="flex items-center gap-2">
-      <span
-        aria-hidden="true"
-        className="size-2 animate-pulse rounded-full bg-destructive motion-reduce:animate-none"
-      />
+      <Dot tone="danger" className="size-2 animate-pulse motion-reduce:animate-none" />
       <span className="font-semibold text-destructive">{t("live")}</span>
       <span className="text-muted-foreground tabular-nums">
         {t("scheduleEndsInLabel")} {remaining(ends - now)}
@@ -50,12 +49,7 @@ function ActivityStatus({ item }: { item: PublicScheduleItem }) {
 }
 
 function download(item: PublicScheduleItem) {
-  const url = URL.createObjectURL(new Blob([calendarFile(item)], { type: "text/calendar" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `activity-${item.id}.ics`;
-  link.click();
-  URL.revokeObjectURL(url);
+  saveBlob(new Blob([calendarFile(item)], { type: "text/calendar" }), `activity-${item.id}.ics`);
 }
 
 /** H45, H48 */

@@ -144,7 +144,7 @@ export function PasswordRow() {
               />
             </div>
             {form.formState.errors.root && (
-              <FieldError className="pb-0">{form.formState.errors.root.message}</FieldError>
+              <FieldError standalone>{form.formState.errors.root.message}</FieldError>
             )}
             <SubmitButton pending={form.formState.isSubmitting}>{t("updatePassword")}</SubmitButton>
           </form>

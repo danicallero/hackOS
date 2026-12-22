@@ -1,17 +1,11 @@
 "use client";
 
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useState } from "react";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useLocale } from "@/lib/i18n";
 import type { PublicScheduleItem } from "@/lib/logistics";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
@@ -38,23 +32,16 @@ export function ScheduleHeader({
   const { open: dialogOpen, value: displayedDialog, key: dialogKey } = useOverlayPresence(dialog);
 
   const overflow = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton variant="outline" label={t("moreActions")}>
-          <DotsThreeIcon aria-hidden="true" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {canEdit && (
-          <DropdownMenuItem onSelect={() => setDialog("claimLimit")}>
-            {t("slotClaimLimit")}
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={() => setDialog("export")}>
-          {t("exportCsvAction")}
+    <MoreMenu>
+      {canEdit && (
+        <DropdownMenuItem onSelect={() => setDialog("claimLimit")}>
+          {t("slotClaimLimit")}
         </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+      <DropdownMenuItem onSelect={() => setDialog("export")}>
+        {t("exportCsvAction")}
+      </DropdownMenuItem>
+    </MoreMenu>
   );
   const create = canEdit && (
     <Button onClick={onCreate}>

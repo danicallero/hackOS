@@ -67,3 +67,28 @@ it.each([
   await act(async () => root.unmount());
   container.remove();
 });
+
+it("opens from its trigger when the caller only listens to onOpenChange", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  const onOpenChange = vi.fn();
+  await act(async () => {
+    root.render(
+      <AlertModal
+        trigger={<button type="button">Delete</button>}
+        title="Delete room"
+        description="It cannot be undone"
+        cancelLabel="Cancel"
+        confirmLabel="Confirm"
+        onOpenChange={onOpenChange}
+        onConfirm={() => undefined}
+      />,
+    );
+  });
+  await act(async () => container.querySelector("button")?.click());
+  expect(onOpenChange).toHaveBeenCalledWith(true);
+  expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+  await act(async () => root.unmount());
+  container.remove();
+});

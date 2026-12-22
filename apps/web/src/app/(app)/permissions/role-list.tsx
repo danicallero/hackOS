@@ -1,13 +1,13 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import Link from "next/link";
 import { useMemo } from "react";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
+import { SortableArea } from "@/components/common/sortable-area";
 import { StatusBadge } from "@/components/common/status-badge";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { useLocale } from "@/lib/i18n";
 import type { RoleSummary } from "@/lib/types";
 
@@ -25,7 +25,6 @@ export function RoleList({
     () => [...roles].filter((r) => !r.isProtected).sort((a, b) => b.position - a.position),
     [roles],
   );
-  const sensors = useSortableSensors();
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
@@ -41,7 +40,7 @@ export function RoleList({
 
   return (
     <div className="divide-border/60 divide-y border-b">
-      <div className="text-muted-foreground flex h-8 items-center gap-1 text-xs font-medium">
+      <div className="text-muted-foreground flex h-8 items-center gap-1 type-label">
         <span className="w-8 shrink-0" />
         <span className="w-80 min-w-0 shrink">{t("name")}</span>
         <span className="w-20 shrink-0 text-right">{t("membersTitle")}</span>
@@ -49,7 +48,7 @@ export function RoleList({
       {protectedRoles.map((role) => (
         <RoleRow key={role.id} role={role} locked />
       ))}
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+      <SortableArea onDragEnd={handleDragEnd}>
         <SortableContext
           items={sortable.map((r) => String(r.id))}
           strategy={verticalListSortingStrategy}
@@ -71,7 +70,7 @@ export function RoleList({
             </SortableItem>
           ))}
         </SortableContext>
-      </DndContext>
+      </SortableArea>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent, useDroppable } from "@dnd-kit/core";
+import { type DragEndEvent, useDroppable } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { createContext, useContext, useMemo } from "react";
 import { type Column, DataTable, DataTableRow } from "@/components/common/data-table";
@@ -10,7 +10,7 @@ import {
   SortableItem,
   sortableRowStyle,
 } from "@/components/common/drag-handle";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
 import { type Enterprise, GROUP_PREFIX, groupEnterprises, moveEnterprise } from "@/lib/enterprises";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -73,7 +73,7 @@ function DropSection({
   title: string;
   children?: React.ReactNode;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id });
+  const { setNodeRef, isOver } = useDroppable({ id, data: { label: title } });
   return (
     <section
       ref={setNodeRef}
@@ -106,7 +106,6 @@ export function GroupedEnterprises({
 }) {
   const { t } = useLocale();
   const groups = useMemo(() => groupEnterprises(visible), [visible]);
-  const sensors = useSortableSensors();
   const tableColumns = useMemo(
     // Manual order, so no column sorting.
     () =>
@@ -124,7 +123,7 @@ export function GroupedEnterprises({
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <SortableArea onDragEnd={handleDragEnd}>
       <div className="space-y-(--page-section-gap)">
         {groups.map((group) => (
           <DropSection
@@ -180,6 +179,6 @@ export function GroupedEnterprises({
           <div className="h-12 rounded-surface border border-dashed" />
         </DropSection>
       </div>
-    </DndContext>
+    </SortableArea>
   );
 }

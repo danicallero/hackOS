@@ -4,8 +4,11 @@ import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
+import { SwitchRow } from "@/components/common/form-rows";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { SubmitButton } from "@/components/common/submit-button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,7 +16,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioOption } from "@/components/ui/radio-group";
-import { Switch } from "@/components/ui/switch";
 import { api, apiDownload, parseExportFailures } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type I18nText, type MessageKey, pickText, useLocale } from "@/lib/i18n";
@@ -426,20 +428,18 @@ export function ApplicationExportPanel({
         onSubmit={handleExport}
         className="space-y-(--page-section-gap)"
       >
-        {catalogLoading && <p className="text-muted-foreground text-sm">{t("loading")}</p>}
+        {catalogLoading && (
+          <SkeletonRegion>
+            <SkeletonRows rows={4} />
+          </SkeletonRegion>
+        )}
 
         {catalogError && (
-          <Alert variant="destructive">
-            <AlertTitle>{t("applicationExportCatalogFailed")}</AlertTitle>
-            <AlertDescription>{catalogError}</AlertDescription>
-          </Alert>
+          <ContextualError title={t("applicationExportCatalogFailed")} message={catalogError} />
         )}
 
         {exportError && (
-          <Alert variant="destructive">
-            <AlertTitle>{t("applicationExportFailed")}</AlertTitle>
-            <AlertDescription>{exportError}</AlertDescription>
-          </Alert>
+          <ContextualError title={t("applicationExportFailed")} message={exportError} />
         )}
 
         {missingFiles && (
@@ -463,9 +463,7 @@ export function ApplicationExportPanel({
         {catalog && (
           <>
             <fieldset className="space-y-3">
-              <legend className="type-meta font-medium text-foreground">
-                {t("applicationExportScope")}
-              </legend>
+              <legend className="type-label">{t("applicationExportScope")}</legend>
               {listCount > 0 && (
                 <div
                   className="flex gap-2"
@@ -571,25 +569,19 @@ export function ApplicationExportPanel({
               )}
             </fieldset>
 
-            <div className="flex items-start gap-3 rounded-control border border-border px-3 py-2.5">
-              <Switch
-                id="application-export-no-pii"
-                checked={withoutPersonalData}
-                onCheckedChange={togglePersonalData}
-                className="mt-0.5"
-              />
-              <Label htmlFor="application-export-no-pii" className="flex-col items-start gap-0.5">
-                <span className="font-medium">{t("applicationExportWithoutPersonalData")}</span>
-                <span className="text-muted-foreground text-sm font-normal text-pretty">
-                  {t("applicationExportWithoutPersonalDataDesc")}
-                </span>
-              </Label>
-            </div>
+            <SwitchRow
+              plain
+              className="rounded-control border border-border px-3 py-2.5"
+              id="application-export-no-pii"
+              label={t("applicationExportWithoutPersonalData")}
+              labelClassName="font-medium"
+              hint={t("applicationExportWithoutPersonalDataDesc")}
+              checked={withoutPersonalData}
+              onCheckedChange={togglePersonalData}
+            />
 
             <fieldset className="space-y-3">
-              <legend className="type-meta font-medium text-foreground">
-                {t("applicationExportFields")}
-              </legend>
+              <legend className="type-label">{t("applicationExportFields")}</legend>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted-foreground text-sm" role="status" aria-live="polite">
                   {t("applicationExportFieldsSelected", { count: selectedFields.length })}
@@ -672,7 +664,7 @@ export function ApplicationExportPanel({
                               )}
                             </span>
                             <span className="min-w-0 break-words type-label">{group.label}</span>
-                            <span className="ms-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+                            <span className="ms-auto shrink-0 type-meta tabular-nums">
                               {selectedCount}/{group.options.length}
                             </span>
                           </label>
@@ -727,7 +719,7 @@ export function ApplicationExportPanel({
                               />
                               <span className="min-w-0">
                                 <span className="block break-words text-sm">{option.label}</span>
-                                <span className="text-muted-foreground block break-all text-xs">
+                                <span className="block break-all type-meta">
                                   {option.description}
                                 </span>
                               </span>

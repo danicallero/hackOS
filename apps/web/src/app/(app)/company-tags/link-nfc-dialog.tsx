@@ -4,6 +4,7 @@ import { ContactlessPaymentIcon } from "@phosphor-icons/react/dist/csr/Contactle
 import { useEffect, useId, useState } from "react";
 import { Modal } from "@/components/common/modal";
 import { SubmitButton } from "@/components/common/submit-button";
+import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -118,11 +119,7 @@ export function LinkNfcDialog<S extends Pick<StandSummary, "enterpriseId" | "nam
               setError(null);
             }}
           />
-          {error && (
-            <p id={`${inputId}-error`} className="text-destructive text-sm">
-              {error}
-            </p>
-          )}
+          {error && <FieldError id={`${inputId}-error`}>{error}</FieldError>}
         </div>
         <div className="space-y-2">
           <Label htmlFor={labelId}>{t("standTagLabel")}</Label>

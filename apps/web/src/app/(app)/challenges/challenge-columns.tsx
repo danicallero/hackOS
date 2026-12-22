@@ -35,7 +35,7 @@ export function challengeColumns({
 }): SheetColumn<ChallengeRow, ChallengeDraft>[] {
   const description = (row: ChallengeRow) => textForDisplay(row.description, language);
   const title = (row: ChallengeRow) => (
-    <span className="block truncate font-medium">{challengeTitle(row, language)}</span>
+    <span className="block truncate type-row-title">{challengeTitle(row, language)}</span>
   );
 
   return [

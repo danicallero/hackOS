@@ -4,7 +4,7 @@ import type { Icon } from "@phosphor-icons/react";
 import { useEffect, useId, useRef } from "react";
 import { cn } from "@/lib/utils";
 
-export interface SegmentedOption<V extends string> {
+interface SegmentedOption<V extends string> {
   value: V;
   label: React.ReactNode;
   /** Stands for the label on a phone, where the control shares the search's row. */
@@ -48,7 +48,7 @@ export function SegmentedControl<V extends string>({
       ref={listRef}
       data-slot="segmented-control"
       className={cn(
-        "m-0 inline-flex h-control w-fit max-w-full min-w-0 items-center justify-start gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-surface border-0 bg-secondary p-1 text-muted-foreground scrollbar-none [&::-webkit-scrollbar]:hidden",
+        "m-0 inline-flex h-control w-fit max-w-full min-w-0 items-center justify-start gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-surface border-0 bg-muted p-1 text-muted-foreground scrollbar-none [&::-webkit-scrollbar]:hidden",
         className,
       )}
     >

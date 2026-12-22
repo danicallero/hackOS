@@ -99,7 +99,10 @@ export function SidePanelEditor({
             </SheetDescription>
           )}
         </SheetHeader>
-        <div ref={bodyRef} className="min-h-0 flex-1 overscroll-contain overflow-y-auto p-5">
+        <div
+          ref={bodyRef}
+          className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto p-5"
+        >
           <InlineEmptyScope>{children}</InlineEmptyScope>
         </div>
         {footer && (

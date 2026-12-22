@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const LIGHT = ":root,\\s*\\.light";
+const LIGHT = ":root,\\s*\\.light,\\s*\\.dark";
 
 type Rgb = readonly [number, number, number];
 
@@ -71,9 +71,9 @@ describe("warning text contrast", () => {
     for (const selector of [LIGHT, "\\.dark"]) {
       const theme = themeTokens(selector);
       const warning = tokenColor(theme, "--warning");
-      const warningForeground = tokenColor(theme, "--warning-foreground");
+      const warningForeground = tokenColor(theme, "--foreground");
       const card = tokenColor(theme, "--card");
-      const shell = tokenColor(theme, "--hackos-shell");
+      const shell = tokenColor(theme, "--background");
 
       // Statistic cards use the card canvas; alerts and banners retain a 10% wash.
       expectAa(warningForeground, card);
@@ -89,35 +89,21 @@ describe("edition theme contrast", () => {
   it("keeps action labels, muted text, status text and field outlines legible in both themes", () => {
     for (const selector of [LIGHT, "\\.dark"]) {
       const theme = themeTokens(selector);
-      for (const surface of [
-        "background",
-        "card",
-        "popover",
-        "primary",
-        "secondary",
-        "accent",
-        "destructive",
-        "success",
-        "sidebar",
-        "sidebar-primary",
-        "sidebar-accent",
-      ]) {
-        expectAa(
-          tokenColor(
-            theme,
-            `--${surface}-foreground`.replace("--background-foreground", "--foreground"),
-          ),
-          tokenColor(theme, `--${surface}`),
-        );
+      for (const surface of ["background", "card", "popover", "muted", "accent"]) {
+        expectAa(tokenColor(theme, "--foreground"), tokenColor(theme, `--${surface}`));
       }
-      for (const surface of ["--background", "--card", "--hackos-shell", "--secondary"]) {
+      for (const fill of ["--primary", "--destructive"]) {
+        expectAa(tokenColor(theme, "--primary-foreground"), tokenColor(theme, fill));
+      }
+      for (const surface of ["--background", "--card", "--muted"]) {
         const background = tokenColor(theme, surface);
         expectAa(tokenColor(theme, "--muted-foreground"), background);
         // H49/H55
         expect(contrast(tokenColor(theme, "--input"), background)).toBeGreaterThanOrEqual(3);
         for (const tone of ["--success", "--destructive", "--info"]) {
           const color = tokenColor(theme, tone);
-          expectAa(color, blend(color, background, 0.05));
+          // A tinted wash never sits on a --muted fill; plain status text does.
+          expectAa(color, surface === "--muted" ? background : blend(color, background, 0.05));
           expectAa(tokenColor(theme, "--foreground"), blend(color, background, 0.1));
         }
       }

@@ -61,6 +61,7 @@ describe("SplitView (H55 T3)", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.unstubAllGlobals();
   });
 
   it("opens the first item and moves with J and K", async () => {
@@ -90,6 +91,15 @@ describe("SplitView (H55 T3)", () => {
     expect(detail()).toBe("Ada");
     await press("Escape");
     expect(detail()).toBeNull();
+  });
+
+  it("keeps a phone on the list when it first renders as desktop", async () => {
+    vi.stubGlobal("innerWidth", 390);
+    await act(async () => root.render(<Inbox />));
+    mobile = true;
+    await act(async () => root.render(<Inbox />));
+    expect(detail()).toBeNull();
+    expect(container.querySelectorAll("[data-split-key]")).toHaveLength(3);
   });
 
   it("shows only the empty state without items", async () => {

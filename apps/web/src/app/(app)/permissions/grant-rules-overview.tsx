@@ -77,7 +77,7 @@ export function GrantRulesOverview() {
               >
                 <span className="min-w-0">
                   <span className="block type-label text-pretty">{ruleTriggerLabel(rule, t)}</span>
-                  <span className="text-muted-foreground block text-xs text-pretty">
+                  <span className="block type-meta text-pretty">
                     {t(rule.action === "grant" ? "grantActionGrant" : "grantActionRevoke")}{" "}
                     {[rule.roleName, rule.enterpriseName].filter(Boolean).join(", ")}
                   </span>

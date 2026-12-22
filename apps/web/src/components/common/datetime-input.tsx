@@ -2,8 +2,8 @@
 
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useId, useRef } from "react";
+import { FieldAction } from "@/components/common/field-action";
 import { Checkbox } from "@/components/ui/checkbox";
-import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { toDatetimeLocal } from "@/lib/datetime";
 import { useEventZoneHint } from "@/lib/event-time";
@@ -66,7 +66,6 @@ export function DateTimeInput({
   min,
   max,
   step,
-  size = "default",
   ...props
 }: {
   value: string;
@@ -79,7 +78,7 @@ export function DateTimeInput({
   disabled?: boolean;
   onClear?: () => void;
   clearable?: boolean;
-} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type" | "disabled">) {
+} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type" | "disabled" | "size">) {
   const { t, language } = useLocale();
   const zoneHint = useEventZoneHint(language);
   const checkboxId = useId();
@@ -138,7 +137,6 @@ export function DateTimeInput({
       <div className="flex min-w-0 items-center gap-2">
         <div className="relative flex min-w-0 flex-1 gap-2">
           <Input
-            size={size}
             id={inputId}
             type="date"
             value={shownDate}
@@ -153,7 +151,7 @@ export function DateTimeInput({
             {...dateFocusHandlers}
             className={cn(
               "min-w-0 max-w-full sm:min-w-38",
-              type === "date" && clearable && value && "pr-9",
+              type === "date" && clearable && value && "pr-10",
               className,
             )}
             {...props}
@@ -162,7 +160,6 @@ export function DateTimeInput({
               midnight when a date is picked. */}
           {type === "datetime-local" && (
             <Input
-              size={size}
               type="time"
               value={timePart}
               onChange={(e) => handleTimeChange(e.target.value)}
@@ -178,27 +175,24 @@ export function DateTimeInput({
               aria-describedby={props["aria-describedby"]}
               aria-invalid={props["aria-invalid"]}
               aria-required={props["aria-required"]}
-              className={cn("min-w-0 max-w-full sm:min-w-26", value && "pr-9", className)}
+              className={cn("min-w-0 max-w-full sm:min-w-26", value && "pr-10", className)}
             />
           )}
           {clearable && value && !disabled && (
-            <IconButton
-              type="button"
-              variant="ghost"
+            <FieldAction
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 onChange("");
                 onClear?.();
               }}
-              className="text-muted-foreground absolute top-1/2 right-1 -translate-y-1/2"
               label={t("clearDate")}
             >
-              <XIcon aria-hidden="true" className="size-4" />
-            </IconButton>
+              <XIcon aria-hidden="true" />
+            </FieldAction>
           )}
         </div>
         {type === "datetime-local" && zoneHint && (
-          <span className="text-muted-foreground shrink-0 text-xs">{zoneHint}</span>
+          <span className="shrink-0 type-meta">{zoneHint}</span>
         )}
       </div>
     </div>

@@ -146,7 +146,7 @@ export function QuestionField({
           disabled={disabled}
           onValueChange={onChange}
         >
-          <SelectTrigger id={id} className="w-full">
+          <SelectTrigger id={id} {...controlAria} className="w-full">
             <SelectValue placeholder={t("selectOptionPlaceholder")} />
           </SelectTrigger>
           <SelectContent>

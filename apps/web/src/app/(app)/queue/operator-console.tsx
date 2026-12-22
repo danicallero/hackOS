@@ -2,22 +2,15 @@
 
 import { resolveRoom } from "@hackos/shared/localized-text";
 import { DoorOpenIcon } from "@phosphor-icons/react/dist/csr/DoorOpen";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { ListBulletsIcon } from "@phosphor-icons/react/dist/csr/ListBullets";
 import { UsersIcon } from "@phosphor-icons/react/dist/csr/Users";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/common/empty-state";
 import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { MoreMenu } from "@/components/common/more-menu";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { IconButton } from "@/components/ui/icon-button";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { entryAction, moveQueueEntryToPosition, type QueueEntry, type RoomView } from "@/lib/queue";
@@ -132,12 +125,7 @@ export function QueueOperatorConsole({
 
   return (
     <div className="flex flex-col gap-(--page-section-gap)">
-      <LiveBar
-        className="flex-wrap"
-        connected={connected}
-        hasConnected={hasConnected}
-        action={toolbar}
-      >
+      <LiveBar connected={connected} hasConnected={hasConnected} action={toolbar}>
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
           {figures.map((figure) =>
             figure.value === undefined ? (
@@ -232,10 +220,10 @@ function RoomLane({
     <section data-room={room.room.id} aria-label={name} className="min-w-0">
       <div className="flex min-h-12 items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-base leading-6 font-semibold" title={name}>
+          <h3 className="truncate type-section-title" title={name}>
             {name}
           </h3>
-          <p className="text-muted-foreground truncate text-meta leading-5" title={queueName}>
+          <p className="truncate type-meta" title={queueName}>
             {queueName}
           </p>
         </div>
@@ -378,38 +366,31 @@ function QueueEntryMenu({
 }) {
   const disabled = !canOperate || Boolean(busy?.endsWith(`-${entry.id}`));
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton variant="ghost" size="icon-xs" disabled={disabled} label={t("moreActions")}>
-          <DotsThreeIcon aria-hidden="true" weight="bold" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {includeNotify && (
-          <DropdownMenuItem onSelect={() => void onAction(entry, "notify-enter")}>
-            <DoorOpenIcon aria-hidden="true" className="size-4" />
-            {t("queueNotifyEntrance")}
-          </DropdownMenuItem>
-        )}
-        {includeManualCall && (
-          <DropdownMenuItem onSelect={() => void onAction(entry, "manual-call", roomId)}>
-            <UsersIcon aria-hidden="true" className="size-4" />
-            {t("queueManualAdd")}
-          </DropdownMenuItem>
-        )}
-        <DropdownMenuItem onSelect={() => void onAction(entry, "top")}>
-          <ListBulletsIcon aria-hidden="true" className="size-4 rotate-180" />
-          {t("queuePrioritize")}
+    <MoreMenu variant="ghost" size="icon-xs" disabled={disabled}>
+      {includeNotify && (
+        <DropdownMenuItem onSelect={() => void onAction(entry, "notify-enter")}>
+          <DoorOpenIcon aria-hidden="true" className="size-4" />
+          {t("queueNotifyEntrance")}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => void onAction(entry, "requeue")}>
-          <ListBulletsIcon aria-hidden="true" className="size-4" />
-          {t("queueMoveToEnd")}
+      )}
+      {includeManualCall && (
+        <DropdownMenuItem onSelect={() => void onAction(entry, "manual-call", roomId)}>
+          <UsersIcon aria-hidden="true" className="size-4" />
+          {t("queueManualAdd")}
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
-          {t("absent")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      )}
+      <DropdownMenuItem onSelect={() => void onAction(entry, "top")}>
+        <ListBulletsIcon aria-hidden="true" className="size-4 rotate-180" />
+        {t("queuePrioritize")}
+      </DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => void onAction(entry, "requeue")}>
+        <ListBulletsIcon aria-hidden="true" className="size-4" />
+        {t("queueMoveToEnd")}
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem variant="destructive" onSelect={() => void onAction(entry, "absent")}>
+        {t("absent")}
+      </DropdownMenuItem>
+    </MoreMenu>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent, type DragStartEvent } from "@dnd-kit/core";
+import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import {
   arrayMove,
   rectSortingStrategy,
@@ -18,6 +18,7 @@ import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PanelTone as StatTone } from "@/components/common/chart-panel";
+import { Dot } from "@/components/common/dot";
 import { DragHandle, SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
@@ -28,7 +29,8 @@ import {
   SkeletonKpiStrip,
   SkeletonRegion,
 } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
+import type { StatsChartDatum, StatsChartType } from "@/components/common/stats-chart";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import {
@@ -47,7 +49,6 @@ import { ChartCard, chartEmptyReason, NoDataYet } from "./chart-card";
 import { cumulativeDailyRows } from "./cumulative-series";
 import { applicationFunnel } from "./funnel";
 import type { ApplicationStats } from "./model";
-import type { StatsChartDatum, StatsChartType } from "./stats-chart";
 import {
   defaultStatsChartType,
   defaultStatsPanelSize,
@@ -261,8 +262,6 @@ export function BeforePanels({
   const renderedKeys = editMode ? gridKeys : visibleKeys.filter((key) => !isEmptyPanel(key));
   const hasEmptyPanels = !editMode && visibleKeys.some(isEmptyPanel);
 
-  const sensors = useSortableSensors();
-
   const onPanelDragEnd = (event: DragEndEvent) => {
     setActivePanel(null);
     setActivePanelSize(null);
@@ -338,9 +337,7 @@ export function BeforePanels({
           </Button>
         </div>
       )}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
+      <SortableArea
         onDragEnd={onPanelDragEnd}
         onDragStart={onPanelDragStart}
         onDragCancel={cancelPanelDrag}
@@ -384,7 +381,7 @@ export function BeforePanels({
             </div>
           )}
         </SortableOverlay>
-      </DndContext>
+      </SortableArea>
       {hasEmptyPanels && <NoDataYet />}
     </div>
   );
@@ -441,7 +438,7 @@ function SortablePanel({
             listeners={listeners}
             label={t("reorderStatisticsPanelAria", { name: label })}
           />
-          <span className="min-w-0 flex-1 truncate px-1 text-xs font-medium">{label}</span>
+          <span className="min-w-0 flex-1 truncate px-1 type-label">{label}</span>
           <ToneSelect value={tone} label={label} onChange={onToneChange} />
           <IconButton
             label={hidden ? t("showStatisticsPanel") : t("hideStatisticsPanel")}
@@ -506,27 +503,20 @@ function ToneSelect({
     warning: "statisticsColorWarning",
     info: "statisticsColorInfo",
   };
-  const dotClass: Record<StatTone, string> = {
-    neutral: "bg-muted-foreground",
-    success: "bg-success",
-    danger: "bg-destructive",
-    warning: "bg-warning",
-    info: "bg-info",
-  };
   return (
     <Select value={value} onValueChange={(next) => onChange(next as StatTone)}>
       <SelectTrigger
         className="w-9 gap-0 px-1.5"
         aria-label={t("statisticsColorFor", { name: label })}
       >
-        <span className={cn("size-3 rounded-full", dotClass[value])} aria-hidden="true" />
+        <Dot tone={value} className="size-3" />
         <SelectValue className="sr-only" />
       </SelectTrigger>
       <SelectContent align="end">
         {STAT_TONES.map((tone) => (
           <SelectItem key={tone} value={tone}>
             <span className="flex items-center gap-2">
-              <span className={cn("size-3 rounded-full", dotClass[tone])} aria-hidden="true" />
+              <Dot tone={tone} className="size-3" />
               {t(toneLabels[tone])}
             </span>
           </SelectItem>

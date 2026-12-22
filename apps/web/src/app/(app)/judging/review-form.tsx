@@ -9,6 +9,7 @@ import { WifiSlashIcon } from "@phosphor-icons/react/dist/csr/WifiSlash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
+import { ContextualError } from "@/components/common/contextual-error";
 import { EmptyState } from "@/components/common/empty-state";
 import { QuestionField } from "@/components/common/question-field";
 import { ReviewStatusBadge } from "@/components/common/review-status-badge";
@@ -26,6 +27,7 @@ import { changedFieldLabel, requiredUnanswered, unanswered } from "@/lib/attempt
 import { type Challenge, textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
+import { initials } from "@/lib/initials";
 import { collaborationState } from "@/lib/judging-workspace";
 import { type Answers, normalizeAnswers } from "@/lib/question-answers";
 import type {
@@ -431,12 +433,7 @@ export function ReviewForm({
           column ? "h-10 px-0" : "min-h-12 px-4 py-2",
         )}
       >
-        <h2
-          className={cn(
-            "mr-auto truncate font-semibold",
-            column ? "text-sm leading-5" : "text-base leading-6",
-          )}
-        >
+        <h2 className={cn("mr-auto truncate", column ? "type-subheading" : "type-section-title")}>
           {fill ? entryLabel(entry, t) : t("scoring")}
         </h2>
         {/* H36 */}
@@ -448,7 +445,7 @@ export function ReviewForm({
                 <li
                   key={session.id}
                   title={name}
-                  className="bg-muted text-muted-foreground ring-background flex size-7 items-center justify-center rounded-full text-xs font-medium ring-2"
+                  className="bg-muted text-muted-foreground ring-background flex size-7 items-center justify-center rounded-full type-label ring-2"
                 >
                   <span aria-hidden="true">{initials(name)}</span>
                   <span className="sr-only">{name}</span>
@@ -472,7 +469,8 @@ export function ReviewForm({
       <div
         className={cn(
           column ? "-mx-1 px-1 py-4" : "p-4 pb-20",
-          (floating || fill || column) && "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+          (floating || fill || column) &&
+            "relative min-h-0 flex-1 overflow-y-auto overscroll-contain",
         )}
       >
         {loading ? (
@@ -563,27 +561,17 @@ export function ReviewForm({
         className={cn(
           "flex flex-wrap items-center justify-end gap-x-3 gap-y-2",
           column
-            ? "bg-shell sticky bottom-0 border-t py-3"
+            ? "bg-background sticky bottom-0 border-t py-3"
             : "pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-3 max-sm:[&>*]:px-3 [&>*]:pointer-events-auto",
         )}
       >
         {/* Raised states live in the footer, which never moves the criteria above it (H72). */}
         <div className="bg-background rounded-control w-full space-y-2 empty:hidden">
           {saveError && (
-            <Alert variant="destructive">
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>{saveError}</span>
-                {dirty && canJudge && (
-                  <Button
-                    variant="outline"
-                    disabled={!online || saving}
-                    onClick={() => void save(false)}
-                  >
-                    {t("retry")}
-                  </Button>
-                )}
-              </AlertDescription>
-            </Alert>
+            <ContextualError
+              message={saveError}
+              onRetry={dirty && canJudge && online ? () => void save(false) : undefined}
+            />
           )}
           {syncState === "offline" && (
             <Alert variant="warning" role="status">
@@ -684,13 +672,4 @@ export function ReviewForm({
   if (standalone) return renderPanel(false, true);
 
   return renderPanel(false, false, true);
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
 }

@@ -92,7 +92,12 @@ const titleOf = (button: Element) => {
   return (title ? document.getElementById(title) : button)?.textContent;
 };
 const button = (label: string) =>
-  [...container.querySelectorAll("button")].find((item) => titleOf(item) === label);
+  [
+    ...container.querySelectorAll<HTMLButtonElement | HTMLInputElement>(
+      "button, input[type=radio]",
+    ),
+  ].find((item) => titleOf(item) === label);
+const chosen = (label: string) => (button(label) as HTMLInputElement).checked;
 const click = (label: string) =>
   act(async () => {
     const found = button(label);
@@ -152,7 +157,7 @@ describe("DietaryStep (#933, H7)", () => {
     expect(container.textContent).toContain("Gluten");
     expect(container.textContent).toContain("No nuts");
     await click("change");
-    expect(button("onboardingDietarySome")?.getAttribute("aria-checked")).toBe("true");
+    expect(chosen("onboardingDietarySome")).toBe(true);
     await click("cancel");
     await click("onboardingContinue");
     expect(mocks.patch).not.toHaveBeenCalled();
@@ -186,7 +191,7 @@ describe("MentorStep (H61, H62)", () => {
     expect(container.textContent).toContain("onboardingNotTechnicalBody");
     expect(button("onboardingContinue")?.disabled).toBe(true);
     await click("onboardingNotTechnical");
-    expect(button("onboardingNotTechnical")?.getAttribute("aria-checked")).toBe("true");
+    expect(chosen("onboardingNotTechnical")).toBe(true);
     expect(decide).not.toHaveBeenCalled();
     await click("onboardingContinue");
     expect(decide).toHaveBeenCalledWith("decline");
@@ -195,7 +200,7 @@ describe("MentorStep (H61, H62)", () => {
   it("turns a question with one allowed answer into that answer's action", async () => {
     await act(async () => root.render(<Host {...props({ allowed: ["complete", "defer"] })} />));
     expect(button("onboardingNotTechnical")).toBeUndefined();
-    expect(container.querySelector('[role="radio"]')).toBeNull();
+    expect(container.querySelector("input[type=radio]")).toBeNull();
     const yes = button("onboardingMentorYes");
     expect(yes?.disabled).toBe(false);
     await click("onboardingMentorYes");

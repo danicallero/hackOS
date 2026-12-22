@@ -136,7 +136,7 @@ function ProjectProperties({ project, showQueue }: { project: NativeProject; sho
               <li key={challenge.id} className="space-y-1">
                 <Link
                   href={`/challenge/${challenge.id}`}
-                  className="font-medium wrap-anywhere hover:underline"
+                  className="type-row-title wrap-anywhere hover:underline"
                 >
                   {textForDisplay(challenge.title, language)}
                 </Link>

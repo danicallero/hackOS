@@ -3,7 +3,7 @@
 // H12: people store the size as text, so renaming one would orphan its holders; the API refuses to
 // drop a size in use.
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
+import type { DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
@@ -14,7 +14,8 @@ import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { DragHandle, SortableItem } from "@/components/common/drag-handle";
 import { LoadFailure } from "@/components/common/load-failure";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
+import { SortableArea } from "@/components/common/sortable-area";
+import { FieldError } from "@/components/ui/field-error";
 import { Form, FormControl, FormField, FormItem, FormMessage } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
@@ -49,7 +50,6 @@ export function ShirtSizesManager() {
   });
   const { reset, formState, control } = form;
   const shirtSizeFields = useFieldArray({ control, name: "shirtSizes" });
-  const sensors = useSortableSensors();
 
   useEffect(() => {
     if (config) {
@@ -105,7 +105,7 @@ export function ShirtSizesManager() {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-132 space-y-2">
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+        <SortableArea onDragEnd={handleDragEnd}>
           <SortableContext
             items={shirtSizeFields.fields.map((f) => f.id)}
             strategy={verticalListSortingStrategy}
@@ -161,13 +161,13 @@ export function ShirtSizesManager() {
               ))}
             </div>
           </SortableContext>
-        </DndContext>
+        </SortableArea>
         <LibraryAddButton
           label={t("addSize")}
           onClick={() => shirtSizeFields.append({ value: "", saved: false })}
         />
         {form.formState.errors.shirtSizes?.root?.message && (
-          <p className="text-destructive text-sm">{t("shirtSizesDuplicateError")}</p>
+          <FieldError standalone>{t("shirtSizesDuplicateError")}</FieldError>
         )}
         <ContextualSaveBar
           dirty={formState.isDirty}

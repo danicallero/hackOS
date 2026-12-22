@@ -12,13 +12,13 @@ import { PageLayout } from "@/components/common/page-layout";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-export interface SettingsNavItem {
+interface SettingsNavItem {
   id: string;
   label: string;
   href: string;
 }
 
-export interface SettingsNavGroup {
+interface SettingsNavGroup {
   id: string;
   label?: string;
   items: SettingsNavItem[];
@@ -66,10 +66,7 @@ function SettingsNavSection({
   return (
     <section aria-labelledby={label ? id : undefined}>
       {label && (
-        <h2
-          id={id}
-          className="mb-1 font-semibold text-muted-foreground text-xs uppercase tracking-[0.04em] max-lg:mb-2"
-        >
+        <h2 id={id} className="type-label mb-1 text-muted-foreground max-lg:mb-2">
           {label}
         </h2>
       )}
@@ -106,7 +103,6 @@ function SettingsNavSection({
 export function SettingsLayout({
   title,
   back,
-  navLabel,
   groups,
   active,
   indexHref,
@@ -116,7 +112,6 @@ export function SettingsLayout({
 }: {
   title: string;
   back?: { href: string; label: string };
-  navLabel?: string;
   groups: SettingsNavGroup[];
   /** Null shows the index below lg and the first section from lg. */
   active: string | null;
@@ -162,7 +157,7 @@ export function SettingsLayout({
       >
         {withNav && (
           <SettingsNav
-            label={navLabel ?? t("sections")}
+            label={t("sections")}
             groups={groups}
             current={shown}
             className={cn("lg:sticky lg:top-6 lg:self-start", !onIndex && "max-lg:hidden")}
@@ -186,17 +181,7 @@ export function SettingsLayout({
   );
 }
 
-export function AnnotatedSection({
-  title,
-  description,
-  className,
-  children,
-}: {
-  title?: ReactNode;
-  description?: string;
-  className?: string;
-  children: ReactNode;
-}) {
+export function AnnotatedSection({ title, children }: { title?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <section
@@ -205,17 +190,13 @@ export function AnnotatedSection({
       className={cn(
         "grid min-w-0 gap-3 border-t pt-(--page-section-gap) first:border-t-0 first:pt-0",
         "@[50rem]/settings:grid-cols-[15rem_minmax(0,33rem)] @[50rem]/settings:gap-(--page-section-gap)",
-        className,
       )}
     >
       {title ? (
-        <div className="min-w-0 space-y-1 @[50rem]/settings:pt-2">
-          <h3 id={id} className="font-semibold text-sm text-balance">
+        <div className="min-w-0 @[50rem]/settings:pt-2">
+          <h3 id={id} className="type-subheading text-balance">
             {title}
           </h3>
-          {description && (
-            <p className="text-muted-foreground text-sm text-pretty">{description}</p>
-          )}
         </div>
       ) : null}
       <div className={cn("min-w-0 space-y-4", !title && "@[50rem]/settings:col-span-2 max-w-132")}>

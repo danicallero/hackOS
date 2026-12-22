@@ -187,7 +187,7 @@ export default function AnnouncementsPage() {
       sortValue: (a) => a.title.toLowerCase(),
       cell: (a) => (
         <div className="min-w-0">
-          <p className="truncate font-medium">{a.title}</p>
+          <p className="truncate type-row-title">{a.title}</p>
           <p {...ROW_META}>{a.body}</p>
         </div>
       ),

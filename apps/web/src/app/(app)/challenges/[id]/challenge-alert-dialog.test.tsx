@@ -60,7 +60,7 @@ it("opens and sends without submitting the challenge editor around it (H44)", as
       const menu = input.parentElement?.querySelector("button") as HTMLElement;
       await act(async () => userEvent.click(menu));
       await act(async () =>
-        userEvent.click(getByRole(document.body, "menuitem", { name: new RegExp(language) })),
+        userEvent.click(getByRole(document.body, "menuitemradio", { name: new RegExp(language) })),
       );
       await act(async () =>
         userEvent.type(dialog.querySelector(`#alert-${field}`) as Element, text),

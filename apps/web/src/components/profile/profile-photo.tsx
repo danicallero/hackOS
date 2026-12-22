@@ -1,18 +1,11 @@
 "use client";
 
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect } from "react";
 import { UserAvatar } from "@/components/common/user-avatar";
+import { PhotoMenu } from "@/components/profile/photo-menu";
 import { usePhotoUpload } from "@/components/profile/use-photo-upload";
 import { buttonVariants } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { FieldError } from "@/components/ui/field-error";
 import { Spinner } from "@/components/ui/spinner";
 import { useLocale } from "@/lib/i18n";
@@ -70,26 +63,17 @@ export function ProfilePhoto({
           />
         ) : null}
         {me.image ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={t("changePhoto")}
-              disabled={pending !== null}
-              className={triggerClass}
-            >
-              {icon}
-              {variant === "button" ? label : null}
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem onSelect={pick}>
-                <UploadSimpleIcon aria-hidden="true" />
-                {t("changePhoto")}
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onSelect={() => void remove()}>
-                <TrashIcon aria-hidden="true" />
-                {t("removePhoto")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <PhotoMenu
+            label={t("changePhoto")}
+            hasPhoto
+            onPick={pick}
+            onRemove={() => void remove()}
+            disabled={pending !== null}
+            className={triggerClass}
+          >
+            {icon}
+            {variant === "button" ? label : null}
+          </PhotoMenu>
         ) : (
           // A label, not a button calling `input.click()`: iOS browsers were reported to ignore the scripted
           // click on a hidden input (H15).
@@ -114,7 +98,7 @@ export function ProfilePhoto({
           </label>
         )}
       </div>
-      {error && <FieldError className="pb-0">{error}</FieldError>}
+      {error && <FieldError standalone>{error}</FieldError>}
     </fieldset>
   );
 }

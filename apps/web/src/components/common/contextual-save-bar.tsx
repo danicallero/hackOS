@@ -61,7 +61,7 @@ export function ContextualSaveBar({
       <section
         data-contextual-save-bar=""
         aria-label={t("unsavedChanges")}
-        className="fixed inset-x-0 bottom-(--cookie-notice-inset,0px) z-sticky border-t bg-shell pb-[env(safe-area-inset-bottom)]"
+        className="fixed inset-x-0 bottom-(--cookie-notice-inset,0px) z-sticky border-t bg-background pb-[env(safe-area-inset-bottom)]"
         style={bounds ? { left: bounds.left, width: bounds.width, right: "auto" } : undefined}
       >
         <div className="flex min-h-14 items-center justify-end gap-3 px-4 sm:px-6">

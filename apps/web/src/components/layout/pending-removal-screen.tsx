@@ -119,7 +119,7 @@ export function PendingRemovalScreen({
         className="w-full max-w-lg space-y-(--page-section-gap) rounded-surface border bg-background p-6 shadow-floating"
       >
         <div className="space-y-2">
-          <p className="text-primary text-sm font-semibold">hackOS</p>
+          <p className="text-primary type-subheading">hackOS</p>
           <h1 id="pending-removal-title" className="type-page-title text-balance">
             {t(processing ? "accountRemovalProcessingTitle" : "accountRemovalPendingTitle")}
           </h1>
@@ -141,13 +141,13 @@ export function PendingRemovalScreen({
         {!processing && (
           <div aria-live="polite" role="status" className="rounded-control bg-muted/30 p-4">
             <p className="text-muted-foreground text-sm">{t("accountRemovalExpiryLabel")}</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{countdown}</p>
+            <p className="mt-1 font-mono type-figure">{countdown}</p>
             <p className="text-muted-foreground mt-1 text-sm">{t("accountRemovalExpiryHint")}</p>
           </div>
         )}
 
         {(error || refreshError || refreshFailure) && (
-          <FieldError className="pb-0">{error ?? t("accountRemovalRefreshError")}</FieldError>
+          <FieldError standalone>{error ?? t("accountRemovalRefreshError")}</FieldError>
         )}
 
         {(refreshError || refreshFailure) && (

@@ -1,7 +1,6 @@
 "use client";
 
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { LockIcon } from "@phosphor-icons/react/dist/csr/Lock";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UserPlusIcon } from "@phosphor-icons/react/dist/csr/UserPlus";
@@ -11,6 +10,7 @@ import { AlertModal } from "@/components/common/alert-modal";
 import { BackLink } from "@/components/common/back-link";
 import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
 import { EmptyState } from "@/components/common/empty-state";
+import { MoreMenu } from "@/components/common/more-menu";
 import { PageHeader } from "@/components/common/page-header";
 import { PageSection } from "@/components/common/page-section";
 import {
@@ -27,12 +27,7 @@ import { type UserOption, UserPicker } from "@/components/common/user-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { capabilityTitle, filterCapabilityGroups } from "@/lib/capability-presentation";
@@ -315,14 +310,14 @@ export function RoleEditor({
       onConfirm={confirmReset}
     >
       {seedDiff && seedDiff.diff.length > 0 && (
-        <ul className="divide-border max-h-64 divide-y overflow-y-auto rounded-control border text-sm">
+        <ul className="relative divide-border max-h-64 divide-y overflow-y-auto rounded-control border text-sm">
           {seedDiff.diff.map((entry) => (
             <li
               key={entry.capability}
               className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
             >
               <span className="text-sm">{capabilityTitle(entry.capability, t)}</span>
-              <span className="text-muted-foreground shrink-0 text-xs">
+              <span className="shrink-0 type-meta">
                 {t(permissionStateMessageKey(entry.current))} →{" "}
                 {t(permissionStateMessageKey(entry.default))}
               </span>
@@ -356,25 +351,18 @@ export function RoleEditor({
           }
           secondaryActions={
             isProtected ? undefined : (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton label={t("moreActions")} variant="outline">
-                    <DotsThreeIcon aria-hidden="true" />
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    variant="destructive"
-                    disabled={deleting}
-                    onSelect={() =>
-                      deletingRoleIsReversible(role) ? void confirmDelete() : setDeleteOpen(true)
-                    }
-                  >
-                    <TrashIcon aria-hidden="true" />
-                    {t("deleteRole")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <MoreMenu>
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={deleting}
+                  onSelect={() =>
+                    deletingRoleIsReversible(role) ? void confirmDelete() : setDeleteOpen(true)
+                  }
+                >
+                  <TrashIcon aria-hidden="true" />
+                  {t("deleteRole")}
+                </DropdownMenuItem>
+              </MoreMenu>
             )
           }
         />
@@ -487,7 +475,7 @@ function CapabilityGroup({
                   {source && (
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <PlainButton className="text-muted-foreground block w-fit cursor-default text-left text-xs">
+                        <PlainButton className="block w-fit cursor-default text-left type-meta">
                           {source.summary}
                         </PlainButton>
                       </TooltipTrigger>
@@ -498,6 +486,7 @@ function CapabilityGroup({
                   )}
                 </div>
                 <PermissionStateControl
+                  label={capabilityTitle(cap, t)}
                   state={state}
                   disabled={disabled}
                   hints={{ inherit: t("capabilityInheritRule") }}
@@ -622,7 +611,7 @@ function MembersPanel({
                   aria-label={t("selectAll")}
                 />
                 {selectedIds.size > 0 && (
-                  <span className="text-muted-foreground text-xs">
+                  <span className="type-meta">
                     {t("selectedCount", { count: selectedIds.size })}
                   </span>
                 )}
@@ -661,9 +650,7 @@ function MembersPanel({
                     >
                       {user ? userDisplayName(user, t) : t("userNumberFallback", { id })}
                     </Link>
-                    {user?.email && (
-                      <p className="text-muted-foreground truncate text-xs">{user.email}</p>
-                    )}
+                    {user?.email && <p className="truncate type-meta">{user.email}</p>}
                   </div>
                 </div>
                 {!disabled && (

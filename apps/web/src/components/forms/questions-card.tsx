@@ -5,7 +5,6 @@
 import {
   type CollisionDetection,
   closestCenter,
-  DndContext,
   type DragEndEvent,
   type DragStartEvent,
   pointerWithin,
@@ -29,9 +28,9 @@ import { SortableOverlay } from "@/components/common/drag-handle";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { SaveStatus } from "@/components/common/save-status";
+import { SortableArea } from "@/components/common/sortable-area";
 import { SubmitButton } from "@/components/common/submit-button";
 import { TranslateButton } from "@/components/common/translation-review";
-import { useSortableSensors } from "@/components/common/use-sortable-sensors";
 import { FieldEditor, fieldMeta } from "@/components/forms/field-editor/field-editor";
 import { AddFieldMenu, FieldKindIcon } from "@/components/forms/field-editor/field-kinds";
 import { SectionEditor } from "@/components/forms/field-editor/section-editor";
@@ -220,7 +219,6 @@ export function QuestionsCard({
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const { intolerances } = useFoodIntolerances();
   const { sizes: shirtSizes } = useShirtSizes();
-  const dndSensors = useSortableSensors();
 
   useEffect(() => {
     if (saveState !== "saved") return;
@@ -721,8 +719,7 @@ export function QuestionsCard({
             }
           />
         ) : (
-          <DndContext
-            sensors={dndSensors}
+          <SortableArea
             modifiers={[rowUnderPointer]}
             collisionDetection={questionCollision}
             onDragStart={handleDragStart}
@@ -730,7 +727,11 @@ export function QuestionsCard({
             onDragCancel={() => setDragActive(null)}
           >
             <div className="space-y-4">
-              <DroppableBlock id="ungrouped" empty={ungroupedBlock.fields.length === 0}>
+              <DroppableBlock
+                id="ungrouped"
+                empty={ungroupedBlock.fields.length === 0}
+                label={t("noSection")}
+              >
                 {renderBlock(ungroupedBlock, (kind) => add(kind))}
               </DroppableBlock>
               <SortableContext
@@ -745,7 +746,11 @@ export function QuestionsCard({
                     <SortableSection key={section._id} id={section._id}>
                       {(sectionDrag) => (
                         <>
-                          <DroppableBlock id={block.id} empty={block.fields.length === 0}>
+                          <DroppableBlock
+                            id={block.id}
+                            empty={block.fields.length === 0}
+                            label={name}
+                          >
                             <section aria-label={name}>
                               <SectionEditor
                                 section={section}
@@ -770,6 +775,7 @@ export function QuestionsCard({
                           <DroppableBlock
                             id={after.id}
                             empty={after.fields.length === 0}
+                            label={t("applicationDropAfterSection", { name })}
                             className={cn(
                               "mt-4 flex h-10 items-center justify-center border border-dashed px-3 text-sm",
                               dragActive?.type === "field"
@@ -830,13 +836,15 @@ export function QuestionsCard({
                         padding="compact"
                         className="shadow-overlay outline-2 outline-primary"
                       >
-                        <div className="font-medium">{section.title[language] || section.key}</div>
+                        <div className="type-row-title">
+                          {section.title[language] || section.key}
+                        </div>
                       </Surface>
                     )
                   );
                 })()}
             </SortableOverlay>
-          </DndContext>
+          </SortableArea>
         )}
         {!saveDefinition && (
           <Collapsible>

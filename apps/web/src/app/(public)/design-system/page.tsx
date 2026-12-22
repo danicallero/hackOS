@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageTitle } from "@/components/common/page-title";
 import { SearchField } from "@/components/common/search-field";
 import { PublicTopBar } from "@/components/layout/public-top-bar";
+import { MAIN_CONTENT_ID } from "@/components/layout/skip-link";
 import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { type MessageKey, useLocale } from "@/lib/i18n";
@@ -25,10 +26,10 @@ import { designSystemHref } from "./samples";
 /** Specimens use synthetic data; nothing here reads or changes application data. */
 export default function DesignSystemPage() {
   return (
-    <div className="flex min-h-dvh flex-col bg-shell lg:h-dvh lg:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-background lg:h-dvh lg:overflow-hidden">
       <PublicTopBar />
       <main
-        id="main-content"
+        id={MAIN_CONTENT_ID}
         tabIndex={-1}
         className="mx-auto flex w-full max-w-screen-2xl flex-1 flex-col px-4 pt-6 pb-16 outline-none sm:px-6 lg:min-h-0 lg:pb-0"
       >
@@ -76,11 +77,11 @@ function DesignSystemViews() {
       <Sidebar current={entry.id} />
       <div
         key={entry.id}
-        className="min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:-ml-1 lg:overflow-y-auto lg:pr-2 lg:pb-16 lg:pl-1"
+        className="relative min-w-0 scroll-pt-2 space-y-6 lg:min-h-0 lg:-ml-1 lg:overflow-y-auto lg:pr-2 lg:pb-16 lg:pl-1"
       >
         <header className="space-y-2">
-          <h1 className="type-page-title">{t("designSystemTitle")}</h1>
-          <h2 className="type-section-title">{name}</h2>
+          <p className="type-meta">{t("designSystemTitle")}</p>
+          <h1 className="type-page-title">{name}</h1>
           {view?.purpose && <p className="text-muted-foreground">{t(view.purpose)}</p>}
           {entry.anatomy && <p className="type-meta">{t(entry.anatomy)}</p>}
           {view && view.anchors.length > 0 && (
@@ -97,7 +98,7 @@ function DesignSystemViews() {
             padding="none"
             aria-label={name}
             data-specimen={entry.id}
-            className="bg-shell px-4 py-6 md:px-8"
+            className="bg-background px-4 py-6 md:px-8"
           >
             <Specimen />
           </Surface>
@@ -108,7 +109,7 @@ function DesignSystemViews() {
       {view && view.anchors.length > 0 && (
         <nav
           aria-label={t("designSystemOnThisPage")}
-          className="hidden min-h-0 overflow-y-auto xl:block"
+          className="relative hidden min-h-0 overflow-y-auto xl:block"
         >
           <p className="type-meta mb-2">{t("designSystemOnThisPage")}</p>
           <ul className="space-y-1.5 border-l pl-3 text-sm">
@@ -164,7 +165,7 @@ function Sidebar({ current }: { current: string }) {
     ),
   })).filter((group) => group.entries.length > 0);
   return (
-    <aside className="min-w-0 lg:min-h-0 lg:overflow-y-auto lg:pb-8">
+    <aside className="relative min-w-0 lg:-mx-1 lg:-mt-1 lg:min-h-0 lg:overflow-y-auto lg:px-1 lg:pt-1 lg:pb-8">
       <Button
         variant="outline"
         className="w-full justify-between lg:hidden"
@@ -179,13 +180,13 @@ function Sidebar({ current }: { current: string }) {
         id="design-system-navigation"
         className={cn("space-y-4 lg:block", open ? "mt-4" : "hidden")}
       >
-        <div className="z-sticky bg-shell pb-2 lg:sticky lg:top-0">
+        <div className="z-sticky bg-background pb-3 lg:sticky lg:-top-1 lg:-mx-1 lg:-mt-1 lg:px-1 lg:pt-1">
           <SearchField label={t("designSystemSearch")} value={query} onValueChange={setQuery} />
         </div>
         <nav
           ref={navRef}
           aria-label={t("designSystemTitle")}
-          className="max-h-64 overflow-y-auto lg:max-h-none lg:overflow-visible"
+          className="relative max-h-64 overflow-y-auto lg:max-h-none lg:overflow-visible"
         >
           {groups.length === 0 && <p className="type-meta">{t("designSystemNoMatches")}</p>}
           {groups.map((group) => (

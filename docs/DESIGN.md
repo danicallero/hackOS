@@ -68,8 +68,9 @@ layout explains, text is the exception.**
 - **Schedule category colors** identify a category, not a status, and stay the
   same across surfaces, dates, filters and themes.
 - **Hierarchy is scale, weight and color.** No uppercase or letter-spacing for
-  it; reserve uppercase for real codes (badge IDs, room codes). Numbers in
-  columns are tabular; monospace only for identifiers and timers.
+  it; reserve uppercase for real codes (badge IDs, room codes). TV labels are the
+  one exception ([`design-tv.md`](./design-tv.md)). Numbers in columns are tabular;
+  monospace only for codes, identifiers and countdowns to a date.
 
 ## 7. Information architecture
 

@@ -45,7 +45,7 @@ const tokenRules = [
     /^z-(?:[3-9]\d*|\d{2,}|\[.+\])$/,
     "z-index outside the scale (z-raised/sticky/pinned/nav/overlay/docked)",
   ],
-  [/^text-\[[\d.]+(?:px|rem)\]$/, "arbitrary text size (type-* or text-xs/meta)"],
+  [/^text-\[[\d.]+(?:px|rem)\]$/, "arbitrary text size (type-* or text-xs)"],
   [
     /^rounded(?:-(?:xs|sm|md|lg|xl|2xl|3xl|t|b|l|r|tl|tr|bl|br)(?:-(?:xs|sm|md|lg|xl|2xl))?)?$/,
     "generic radius (rounded-control/surface/overlay/frame)",
@@ -85,6 +85,18 @@ const nativeInputTypes = /^(?:radio|checkbox|file|hidden)$/;
 // docs/design-web.md § Stable page height: a placeholder takes its height from the real component's constant, in
 // components/common/skeletons.tsx, never from a number chosen at the call site.
 const skeletonOwner = "apps/web/src/components/common/skeletons.tsx";
+// docs/ui-standard.md §3: one "⋯" trigger.
+const moreMenuOwner = "apps/web/src/components/common/more-menu.tsx";
+// These hold a list, a choice or a warning, which a `ContextualError` cannot.
+const destructiveAlerts = new Set([
+  "apps/web/src/components/common/contextual-error.tsx",
+  "apps/web/src/app/(app)/settings/event/reset-judging-data-tab.tsx",
+  "apps/web/src/app/(app)/judging/review-form.tsx",
+  "apps/web/src/app/(app)/applications/[id]/responses-tab.tsx",
+  "apps/web/src/components/applications/application-export-panel.tsx",
+  "apps/web/src/components/layout/pending-removal-screen.tsx",
+  "apps/web/src/components/logistics/presence-timeline.tsx",
+]);
 const violations = [];
 // docs/ui-standard.md §3: one view row per screen. Follows what each route draws, layouts
 // included, so a subset tab row under a tabbed section fails here.
@@ -202,7 +214,7 @@ function checkRoute(page, layouts) {
 }
 function splitViewKeepsSelection(file) {
   const source = readFileSync(file, "utf8");
-  if (/<SplitView\b/.test(source) && !/\buseHeldList\(/.test(source) && !file.startsWith(docSite))
+  if (/<SplitView\b/.test(source) && !/\buseHeldList\(/.test(source))
     violations.push(`${file}: SplitView items without useHeldList (the item being read vanishes)`);
 }
 
@@ -383,6 +395,20 @@ function scan(file) {
         )
           report(node, "inline error text (FieldError)");
       }
+      if (tag === "DotsThreeIcon" && file !== moreMenuOwner && !file.startsWith(docSite))
+        report(node, "hand-built ⋯ menu (MoreMenu, RowActions)");
+      if (
+        tag === "Alert" &&
+        !destructiveAlerts.has(file) &&
+        !file.startsWith(docSite) &&
+        attrs.some(
+          (a) =>
+            ts.isJsxAttribute(a) &&
+            a.name.getText(source) === "variant" &&
+            /"destructive"/.test(a.getText(source)),
+        )
+      )
+        report(node, "hand-built error box (ContextualError)");
       if (tag === "Skeleton" && file !== skeletonOwner && !file.startsWith(docSite)) {
         const className = attrs.find(
           (a) => ts.isJsxAttribute(a) && a.name.getText(source) === "className",
@@ -549,7 +575,136 @@ function scan(file) {
   }
   visit(source);
 }
+// H72: theme.css is the only file that holds a colour, so one edit there reaches every screen and the
+// design system alike. A canvas reads its token with getComputedStyle.
+const colourFiles = new Set([
+  "apps/web/src/styles/theme.css",
+  // Pixels inside a picture, not interface colours.
+  "apps/web/src/lib/compress-image.ts",
+  "packages/shared/src/mascot-avatars.ts",
+  "apps/web/src/app/(public)/design-system/sample-images.ts",
+]);
+const rawColour =
+  /#(?:[\da-f]{8}|[\da-f]{6})\b|["']#[\da-f]{3,4}["']|\b(?:rgba?|hsla?|oklch|oklab)\(\s*[\d.]/i;
+// Second names for a colour that already has one. Tailwind drops an unknown class in silence.
+const retiredColour =
+  /(?<![\w-])(?:(?:bg|text|border|ring|fill|stroke|from|to|via|outline|divide)-(?:[lrtbxy]-)?|--)(?:surface-(?:canvas|1|2|overlay|inset)|(?:card|popover|secondary|accent|warning|success|destructive|field)-foreground|secondary|print-ink|schedule-other|(?:hackos-)?shell|sidebar(?:-(?:foreground|primary|accent|border|ring)(?:-foreground)?)?)(?![\w-])/;
+// The scale in theme.css, plus Tailwind names it leaves out, which would render as nothing. TV sizes
+// in `em` against its own canvas.
+const looseType = /(?<![\w-])text-(?:(?:lg|xl|3xl|8xl|9xl|meta)(?![\w-])|\[[\d.]+(?:px|rem)\])/;
+const cssSize =
+  /(?<![\w-])font-size:(?!\s*(?:var\(--(?:font-size|text)-|0\s*;|inherit\b|[\d.]+em\b))/;
+// docs/design-web.md § Web tokens: the hand-written pieces of a type role, and the role that owns them.
+const roleCopies = [
+  [["text-xs", "text-muted-foreground"], "type-meta", /^font-(?:medium|semibold|bold)$/],
+  [["text-xs", "font-medium"], "type-label"],
+  [["type-meta", "font-medium"], "type-label"],
+  [["text-sm", "font-medium"], "type-row-title"],
+  [["text-sm", "font-semibold"], "type-subheading"],
+  [["text-base", "font-semibold"], "type-section-title"],
+  [["text-2xl", "font-semibold", "tabular-nums"], "type-figure"],
+  [["text-4xl", "font-semibold", "tabular-nums"], "type-figure text-4xl"],
+];
+// A control's label is not a heading: its size variants restyle it.
+const buttonLabel = "apps/web/src/components/ui/button.tsx";
+const tvSurface = "apps/web/src/app/(public)/tv/";
+const wordmark = "apps/web/src/components/common/brand.tsx";
+const fieldTag = /^(?:Input|Textarea|PasswordInput|SelectTrigger|input|textarea|select)$/;
+const fieldFile = /\/components\/ui\/(?:input|textarea|select|password-input)\.tsx$/;
+function typography(file) {
+  if (file.startsWith(tvSurface)) return;
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const report = (node, rule) => {
+    const line = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
+    violations.push(`${file}:${line}: ${rule}`);
+  };
+  const visit = (node, tag) => {
+    const inner =
+      ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)
+        ? node.tagName.getText(source)
+        : tag;
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "titleControl" &&
+      /<\w*Status(?:Badge)?\b/.test(node.getText(source))
+    )
+      report(node, "status beside the title (PageHeader state)");
+    if (
+      ts.isStringLiteral(node) ||
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node)
+    ) {
+      const words = node.text.split(/\s+/);
+      const bare = words.map((word) => word.replace(/^(?:\[[^\]]*\]:|[^\s:[]+:)+/, ""));
+      if (file !== buttonLabel)
+        for (const [parts, role, unless] of roleCopies)
+          if (
+            parts.every((part) => words.includes(part)) &&
+            !words.some((word) => unless?.test(word))
+          )
+            report(node, `hand-written type role (${role})`);
+      if (
+        words.some((word) => /^(?:type-[a-z-]+|text-(?:xs|sm|base|\dxl))$/.test(word)) &&
+        bare.some((word) => /^leading-(?!none$)/.test(word))
+      )
+        report(node, "line height beside a type size (the size brings its own)");
+      if (
+        file !== wordmark &&
+        words.some((word, index) =>
+          /^-?tracking-/.test(bare[index])
+            ? true
+            : bare[index] === "uppercase" && !word.startsWith("first-letter:"),
+        )
+      )
+        report(node, "uppercase or letter-spacing (docs/DESIGN.md § 2)");
+      if (
+        (fieldTag.test(tag ?? "") || fieldFile.test(file)) &&
+        words.some((word) => /^(?:sm|md|lg|xl|2xl):text-(?:xs|sm)$/.test(word))
+      )
+        report(node, "field text shrunk by width (pointer-fine:text-sm)");
+    }
+    ts.forEachChild(node, (child) => visit(child, inner));
+  };
+  visit(source);
+}
+function colours(dir) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) colours(path);
+    else if (/\.(?:tsx?|css)$/.test(path) && !/\.(?:test|spec)\.tsx?$/.test(path)) {
+      const code = readFileSync(path, "utf8").replace(
+        /\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*/gm,
+        (comment) => comment.replace(/[^\n]/g, " "),
+      );
+      if (path.startsWith("apps/web/") && !path.endsWith(".css")) typography(path);
+      for (const [index, line] of code.split("\n").entries()) {
+        if (path.endsWith(".css") && cssSize.test(line))
+          violations.push(`${path}:${index + 1}: font-size without a token (theme.css)`);
+        if (!colourFiles.has(path) && rawColour.test(line))
+          violations.push(`${path}:${index + 1}: colour outside theme.css (use a token)`);
+        if (looseType.test(line))
+          violations.push(
+            `${path}:${index + 1}: size outside the type scale (docs/design-web.md § Web tokens)`,
+          );
+        if (retiredColour.test(line))
+          violations.push(
+            `${path}:${index + 1}: retired colour name (docs/design-web.md § Elevation ladder)`,
+          );
+      }
+    }
+  }
+}
 for (const root of roots) walk(root);
+colours("apps/web/src");
+colours("packages/shared/src");
 routes(appRoot, []);
 const current = [...new Set(violations)].sort((a, b) => a.localeCompare(b));
 for (const entry of current) console.error(entry);

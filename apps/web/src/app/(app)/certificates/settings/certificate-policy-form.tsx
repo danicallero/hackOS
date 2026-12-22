@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
+import { SwitchRow } from "@/components/common/form-rows";
 import {
   Form,
   FormControl,
@@ -15,7 +16,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { useCategorySaveState } from "@/hooks/use-category-save-state";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -131,16 +131,13 @@ export function CertificatePolicyForm({
             control={form.control}
             name="automatic"
             render={({ field }) => (
-              <FormItem className="flex items-center justify-between gap-4">
-                <FormLabel>{t("certificateAutomaticIssue")}</FormLabel>
-                <FormControl>
-                  <Switch
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    onBlur={field.onBlur}
-                  />
-                </FormControl>
-              </FormItem>
+              <SwitchRow
+                plain
+                label={t("certificateAutomaticIssue")}
+                labelClassName="font-medium"
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
             )}
           />
           {automatic && (

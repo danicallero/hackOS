@@ -38,7 +38,7 @@ export const PROPERTY_ROW = "min-h-8 py-1.5 leading-5";
 /** Bleeds 6px so the value stays on the column's text edge in every state. */
 const VALUE_BLEED = "-mx-1.5 w-[calc(100%+0.75rem)]";
 const VALUE_CONTROL = cn(
-  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm leading-5 hover:bg-muted/60",
+  "button-interaction min-h-8 min-w-0 rounded-control px-1.5 py-1.5 text-left text-sm hover:bg-muted/60",
   VALUE_BLEED,
 );
 
@@ -48,11 +48,14 @@ const OpenEditor = createContext<{
   setOpen: Dispatch<SetStateAction<string | null>>;
 } | null>(null);
 
+const CompactContext = createContext(false);
+
 /** docs/ui-standard.md §3 Records. */
 export function PropertyList({
   title,
   fold = true,
   stacked = false,
+  compact = false,
   className,
   children,
 }: {
@@ -60,6 +63,8 @@ export function PropertyList({
   title: string;
   fold?: boolean;
   stacked?: boolean;
+  /** Read-only facts inside a row or panel: text size comes from the parent. */
+  compact?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -70,26 +75,32 @@ export function PropertyList({
   const folds = fold && rows.length > FOLDED_ROWS;
   return (
     <section aria-label={title} className={cn("min-w-0", className)}>
-      <OpenEditor.Provider value={{ open, setOpen }}>
-        <dl
-          className={cn(
-            "grid gap-x-4",
-            stacked ? "grid-cols-1 gap-y-3" : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
-          )}
-        >
-          {rows.map((row, index) => (
-            <div
-              key={isValidElement(row) ? row.key : index}
-              className={cn(
-                stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
-                folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
-              )}
-            >
-              {row}
-            </div>
-          ))}
-        </dl>
-      </OpenEditor.Provider>
+      <CompactContext.Provider value={compact}>
+        <OpenEditor.Provider value={{ open, setOpen }}>
+          <dl
+            className={cn(
+              "grid gap-x-4",
+              stacked
+                ? "grid-cols-1 gap-y-3"
+                : compact
+                  ? "grid-cols-[max-content_minmax(0,1fr)] gap-y-(--space-related)"
+                  : "grid-cols-[fit-content(160px)_minmax(0,1fr)]",
+            )}
+          >
+            {rows.map((row, index) => (
+              <div
+                key={isValidElement(row) ? row.key : index}
+                className={cn(
+                  stacked ? "min-w-0" : "col-span-2 grid grid-cols-subgrid",
+                  folds && !expanded && index >= FOLDED_ROWS && "max-md:hidden",
+                )}
+              >
+                {row}
+              </div>
+            ))}
+          </dl>
+        </OpenEditor.Provider>
+      </CompactContext.Provider>
       {folds && (
         <Button
           type="button"
@@ -106,8 +117,14 @@ export function PropertyList({
 }
 
 function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string }) {
+  const compact = useContext(CompactContext);
   return (
-    <dt className={cn("text-muted-foreground min-w-28 text-meta whitespace-nowrap", PROPERTY_ROW)}>
+    <dt
+      className={cn(
+        "text-muted-foreground",
+        !compact && cn("min-w-28 text-xs whitespace-nowrap", PROPERTY_ROW),
+      )}
+    >
       {htmlFor ? <label htmlFor={htmlFor}>{children}</label> : children}
     </dt>
   );
@@ -115,10 +132,16 @@ function Label({ children, htmlFor }: { children: ReactNode; htmlFor?: string })
 
 /** Leave `children` empty for a blank value, never "—". */
 export function Property({ label, children }: { label: string; children?: ReactNode }) {
+  const compact = useContext(CompactContext);
   return (
     <>
       <Label>{label}</Label>
-      <dd className={cn("flex min-w-0 items-start gap-2 text-sm wrap-anywhere", PROPERTY_ROW)}>
+      <dd
+        className={cn(
+          "min-w-0 wrap-anywhere",
+          !compact && cn("flex items-start gap-2 text-sm", PROPERTY_ROW),
+        )}
+      >
         {children}
       </dd>
     </>
@@ -183,23 +206,18 @@ function ValueTrigger({
   );
 }
 
-/** A Radix item cannot hold an empty value. */
-const CLEAR_VALUE = "__clear__";
-
 export function SelectProperty({
   label,
   value,
   options,
   onSave,
   disabled,
-  clearable = false,
 }: {
   label: string;
   value: string | null;
   options: readonly Option[];
   onSave: (next: string | null) => Promise<unknown>;
   disabled?: boolean;
-  clearable?: boolean;
 }) {
   const { t } = useLocale();
   const group = useContext(OpenEditor);
@@ -214,7 +232,7 @@ export function SelectProperty({
           value={value ?? ""}
           disabled={pending}
           onOpenChange={(next) => next && group?.setOpen(null)}
-          onValueChange={(next) => void save(next === CLEAR_VALUE ? null : next)}
+          onValueChange={(next) => void save(next)}
         >
           <SelectTrigger
             aria-label={`${label}: ${current}`}
@@ -228,11 +246,6 @@ export function SelectProperty({
             <SelectValue placeholder={t("notSet")}>{current}</SelectValue>
           </SelectTrigger>
           <SelectContent attached>
-            {clearable && value !== null && (
-              <SelectItem value={CLEAR_VALUE} className="text-muted-foreground">
-                {t("notSet")}
-              </SelectItem>
-            )}
             {options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
                 {option.label}

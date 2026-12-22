@@ -1,5 +1,6 @@
 "use client";
 
+import type { Icon } from "@phosphor-icons/react";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CircleIcon } from "@phosphor-icons/react/dist/csr/Circle";
 import { createContext, useContext, useId } from "react";
@@ -13,6 +14,7 @@ interface RadioGroupState {
   onValueChange: (value: never) => void;
   disabled: boolean;
   card: boolean;
+  large: boolean;
 }
 
 const RadioGroupContext = createContext<RadioGroupState | null>(null);
@@ -31,6 +33,7 @@ export function RadioGroup<V extends RadioValue>({
   name,
   disabled = false,
   variant = "list",
+  size = "default",
   layout = "stack",
   className,
   children,
@@ -43,6 +46,8 @@ export function RadioGroup<V extends RadioValue>({
   name?: string;
   disabled?: boolean;
   variant?: "list" | "card";
+  /** `lg` is for a card that is the whole question of a guided step. */
+  size?: "default" | "lg";
   layout?: "stack" | "inline" | "grid";
   className?: string;
   children: React.ReactNode;
@@ -54,6 +59,7 @@ export function RadioGroup<V extends RadioValue>({
     onValueChange: onValueChange as (value: never) => void,
     disabled,
     card: variant === "card",
+    large: variant === "card" && size === "lg",
   };
   return (
     <RadioGroupContext.Provider value={state}>
@@ -63,7 +69,7 @@ export function RadioGroup<V extends RadioValue>({
         className="m-0 min-w-0 space-y-2 border-0 p-0"
       >
         <legend
-          className={showLabel ? cn("mb-2 text-sm font-medium leading-none", labelClassName) : "sr-only"}
+          className={showLabel ? cn("mb-2 type-row-title", labelClassName) : "sr-only"}
         >
           {label}
         </legend>
@@ -73,6 +79,7 @@ export function RadioGroup<V extends RadioValue>({
             layout === "grid" && "grid gap-2 sm:grid-cols-2",
             layout === "inline" && "flex flex-wrap items-center gap-x-4 gap-y-2",
             variant === "list" && layout === "stack" && "gap-0.5",
+            state.large && "gap-3",
             className,
           )}
         >
@@ -87,28 +94,42 @@ export function RadioOption<V extends RadioValue>({
   value,
   label,
   description,
+  icon,
   disabled = false,
 }: {
   value: V;
   label: React.ReactNode;
   /** Only for a consequence the label does not make obvious. */
   description?: React.ReactNode;
+  /** Takes the place of the radio mark and fills when chosen. */
+  icon?: Icon;
   disabled?: boolean;
 }) {
   const group = useContext(RadioGroupContext);
   if (!group) throw new Error("RadioOption belongs inside a RadioGroup");
+  const id = useId();
   const checked = group.value === value;
-  const Mark = checked ? CheckCircleIcon : CircleIcon;
+  const Mark = icon ?? (checked ? CheckCircleIcon : CircleIcon);
   return (
     <label
       className={cn(
-        "flex min-w-0 cursor-pointer items-start gap-3 text-sm has-disabled:cursor-not-allowed has-disabled:opacity-50",
-        group.card
+        "flex min-w-0 cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-50",
+        group.large
           ? cn(
-              "rounded-control border p-3",
-              checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
+              "items-center gap-4 rounded-surface border bg-card p-4 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
+              checked
+                ? "border-primary bg-primary/10 ring-1 ring-primary"
+                : "not-has-disabled:hover:border-primary/50 not-has-disabled:hover:bg-accent",
             )
-          : "py-1.5",
+          : cn(
+              "items-start gap-3 text-sm",
+              group.card
+                ? cn(
+                    "rounded-control border p-3",
+                    checked ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50",
+                  )
+                : "py-1.5",
+            ),
       )}
     >
       <input
@@ -117,21 +138,36 @@ export function RadioOption<V extends RadioValue>({
         value={String(value)}
         checked={checked}
         disabled={disabled || group.disabled}
+        aria-labelledby={`${id}-label`}
+        aria-describedby={description ? `${id}-description` : undefined}
         onChange={() => group.onValueChange(value as never)}
         className="peer sr-only"
       />
       <Mark
         aria-hidden="true"
-        weight={checked ? "fill" : "regular"}
+        weight={checked ? "fill" : icon ? "duotone" : "regular"}
         className={cn(
-          "size-5 shrink-0 rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
-          checked ? "text-primary" : "text-muted-foreground",
+          "shrink-0",
+          group.large
+            ? "size-6"
+            : "size-5 rounded-full peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50",
+          checked || icon ? "text-primary" : "text-muted-foreground",
         )}
       />
       <span className="min-w-0 flex-1">
-        <span className={cn("block wrap-anywhere", description && "font-medium")}>{label}</span>
+        <span
+          id={`${id}-label`}
+          className={cn("block wrap-anywhere", description && "font-medium")}
+        >
+          {label}
+        </span>
         {description && (
-          <span className="block text-muted-foreground text-sm text-pretty">{description}</span>
+          <span
+            id={`${id}-description`}
+            className="block text-muted-foreground text-sm text-pretty"
+          >
+            {description}
+          </span>
         )}
       </span>
     </label>

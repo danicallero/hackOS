@@ -6,8 +6,8 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
 import { PageLayout } from "@/components/common/page-layout";
+import { PersonCell } from "@/components/common/person-cell";
 import { RangePager } from "@/components/common/range-pager";
-import { UserAvatar } from "@/components/common/user-avatar";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { useServerResource } from "@/hooks/use-server-resource";
@@ -48,18 +48,7 @@ export function ScanPeopleView({ nav }: { nav: React.ReactNode }) {
     {
       id: "name",
       header: t("name"),
-      cell: (row) => (
-        <span className="flex min-w-0 items-center gap-2">
-          <UserAvatar
-            name={name(row)}
-            userId={row.id}
-            image={row.image}
-            decorative
-            className="size-7"
-          />
-          <span className="truncate font-medium">{name(row)}</span>
-        </span>
-      ),
+      cell: (row) => <PersonCell size="sm" userId={row.id} name={name(row)} image={row.image} />,
     },
     {
       id: "role",

@@ -74,9 +74,7 @@ export function EditionsTab() {
   }
 
   if (error && !data) {
-    return (
-      <FieldError className="pb-0">{apiErrorText(error, t, t("couldNotUpdateEdition"))}</FieldError>
-    );
+    return <FieldError standalone>{apiErrorText(error, t, t("couldNotUpdateEdition"))}</FieldError>;
   }
 
   const items = data?.items ?? [];
@@ -94,7 +92,7 @@ export function EditionsTab() {
             <li key={edition.eventKey} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
               <div className="min-w-0 flex-1">
                 <p className="truncate type-label">{edition.name}</p>
-                <p className="text-muted-foreground truncate text-xs">
+                <p className="truncate type-meta">
                   {[edition.eventKey, dates].filter(Boolean).join(", ")}
                 </p>
               </div>

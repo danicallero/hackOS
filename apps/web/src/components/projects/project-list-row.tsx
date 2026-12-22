@@ -60,7 +60,7 @@ export function ProjectListRow({
       )}
       <div className="min-w-0 flex-1 space-y-1">
         <div className="flex min-w-0 items-center justify-between gap-3">
-          <span className="truncate font-medium">{project.name}</span>
+          <span className="truncate type-row-title">{project.name}</span>
           <StatusBadge className="shrink-0" tone={submitted ? "success" : "neutral"}>
             {t(submitted ? "dataStatusSubmitted" : "dataStatusDraft")}
           </StatusBadge>
@@ -69,9 +69,7 @@ export function ProjectListRow({
           <p className="text-muted-foreground line-clamp-2 text-sm text-pretty">{summary}</p>
         )}
         {(challenges || team) && (
-          <p className="text-muted-foreground truncate text-xs">
-            {[challenges, team].filter(Boolean).join(", ")}
-          </p>
+          <p className="truncate type-meta">{[challenges, team].filter(Boolean).join(", ")}</p>
         )}
       </div>
     </Link>

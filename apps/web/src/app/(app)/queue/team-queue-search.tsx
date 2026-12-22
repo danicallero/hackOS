@@ -9,8 +9,10 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyLine, EmptyState } from "@/components/common/empty-state";
+import { LoadFailure } from "@/components/common/load-failure";
 import { PlainButton } from "@/components/common/plain-button";
 import { SearchField } from "@/components/common/search-field";
+import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,7 +23,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { Surface } from "@/components/ui/surface";
-import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
 import {
   collapseRepoQueueMemberships,
@@ -95,7 +96,7 @@ export function TeamQueueSearch({
   const [memberships, setMemberships] = useState<RepoChallenge[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyEntryId, setBusyEntryId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   const candidates = useMemo(() => {
     const byRepo = new Map<number, TeamCandidate>();
@@ -114,21 +115,18 @@ export function TeamQueueSearch({
 
   const matchingTeams = useMemo(() => filterTeamCandidates(candidates, query), [candidates, query]);
 
-  const loadMemberships = useCallback(
-    async (repoId: number) => {
-      setLoading(true);
-      setError(null);
-      try {
-        setMemberships(collapseRepoQueueMemberships(await getRepoChallenges(repoId)));
-      } catch (err) {
-        setMemberships([]);
-        setError(apiErrorText(err, t, t("queueTeamSearchFailed")));
-      } finally {
-        setLoading(false);
-      }
-    },
-    [t],
-  );
+  const loadMemberships = useCallback(async (repoId: number) => {
+    setLoading(true);
+    setError(null);
+    try {
+      setMemberships(collapseRepoQueueMemberships(await getRepoChallenges(repoId)));
+    } catch (err) {
+      setMemberships([]);
+      setError(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (selectedRepoId === null) return;
@@ -261,14 +259,18 @@ export function TeamQueueSearch({
             <h3 className="type-subheading min-w-0 truncate" title={selectedTeam.repoName}>
               {selectedTeam.repoName}
             </h3>
-            {!loading && (
-              <span className="text-muted-foreground text-xs">{t("queueTeamQueues")}</span>
-            )}
+            {!loading && <span className="type-meta">{t("queueTeamQueues")}</span>}
           </div>
           {loading ? (
-            <p className="text-muted-foreground text-sm">{t("loading")}</p>
+            <SkeletonRegion>
+              <SkeletonRows rows={2} meta />
+            </SkeletonRegion>
           ) : error ? (
-            <p className="text-destructive text-sm">{error}</p>
+            <LoadFailure
+              title={t("queueTeamSearchFailed")}
+              error={error}
+              onRetry={() => void loadMemberships(selectedTeam.repoId)}
+            />
           ) : memberships.length === 0 ? (
             <EmptyState art="list" inline title={t("queueTeamNoQueues")} />
           ) : (
@@ -289,7 +291,7 @@ export function TeamQueueSearch({
                       >
                         {entry.queue_name ?? entry.title}
                       </p>
-                      <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 type-meta">
                         {entry.position != null && (
                           <span>{t("queueTeamPosition", { position: entry.position })}</span>
                         )}

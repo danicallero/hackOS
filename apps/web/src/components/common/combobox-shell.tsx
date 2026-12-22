@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 export const ComboboxAnchor = PopoverPrimitive.Anchor;
 export const ComboboxTrigger = PopoverPrimitive.Trigger;
 
-export interface ComboboxTriggerProps {
+interface ComboboxTriggerProps {
   ref: (node: HTMLElement | null) => void;
   id?: string;
   disabled?: boolean;
@@ -203,7 +203,7 @@ export function ComboboxShell({
           collisionPadding={8}
           id={listboxId}
           className={cn(
-            "pointer-events-auto bg-popover text-popover-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden",
+            "pointer-events-auto bg-popover text-foreground z-overlay flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col rounded-control border shadow-floating outline-hidden",
             attached && [attachedList, "[--attached-head:var(--radix-popover-trigger-height)]"],
           )}
         >

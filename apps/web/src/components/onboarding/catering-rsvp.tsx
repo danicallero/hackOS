@@ -288,8 +288,8 @@ function RsvpRow({
           </Choice>
         ))}
       </div>
-      {missing && <FieldError className="pb-0">{t("rsvpUnanswered")}</FieldError>}
-      <p className="text-muted-foreground text-xs">
+      {missing && <FieldError standalone>{t("rsvpUnanswered")}</FieldError>}
+      <p className="type-meta">
         {item.locked
           ? t("rsvpClosed")
           : t("rsvpAnswerBy", { when: formatEventDate(item.closesAt, language, "dayMonthTime") })}

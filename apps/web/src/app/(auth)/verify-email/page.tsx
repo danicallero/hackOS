@@ -7,8 +7,8 @@ import { Suspense, useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthCard } from "@/components/auth/auth-card";
+import { ContextualError } from "@/components/common/contextual-error";
 import { SubmitButton } from "@/components/common/submit-button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -137,12 +137,7 @@ function VerifyEmailInner() {
         </div>
       }
     >
-      {errorInfo && (
-        <Alert variant="destructive">
-          <AlertTitle>{errorInfo.title}</AlertTitle>
-          <AlertDescription>{errorInfo.body}</AlertDescription>
-        </Alert>
-      )}
+      {errorInfo && <ContextualError title={errorInfo.title} message={errorInfo.body} />}
       <Form {...form}>
         <form onSubmit={form.handleSubmit(resend)} className="space-y-4">
           <FormField
@@ -158,11 +153,7 @@ function VerifyEmailInner() {
               </FormItem>
             )}
           />
-          {error && (
-            <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+          {error && <ContextualError message={error} />}
           <SubmitButton className="w-full" pending={resending} disabled={cooldown > 0}>
             {cooldown > 0 ? t("resendIn", { seconds: cooldown }) : t("resendVerificationEmail")}
           </SubmitButton>

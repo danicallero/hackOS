@@ -1,5 +1,7 @@
 "use client";
 
+import { MobileFacts } from "@/components/common/mobile-row";
+import { MoreMenu } from "@/components/common/more-menu";
 import type { SortKey } from "@/lib/data-table";
 
 // H13, H14
@@ -8,7 +10,6 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { ChecksIcon } from "@phosphor-icons/react/dist/csr/Checks";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { ExportIcon } from "@phosphor-icons/react/dist/csr/Export";
 import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
@@ -513,7 +514,7 @@ export function ResponsesTab({
                   type="button"
                   aria-label={t("decisionWaves")}
                   disabled={waveBusy}
-                  className="inline-flex h-control items-center gap-(--space-related) rounded-surface bg-secondary p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+                  className="inline-flex h-control items-center gap-(--space-related) rounded-surface bg-muted p-1 type-label outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
                 >
                   <span className="inline-flex h-full items-center gap-(--space-related) rounded-control bg-background px-2 text-foreground shadow-floating">
                     {/* Stacked invisible labels keep the width fixed. */}
@@ -628,15 +629,11 @@ export function ResponsesTab({
         }
         feedback={
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <span
-              role="status"
-              aria-live="polite"
-              className="text-muted-foreground text-xs tabular-nums"
-            >
+            <span role="status" aria-live="polite" className="type-meta tabular-nums">
               {filtersActive && t("tableResultCount", { count: total })}
             </span>
             {(workspace === "review" || workspace === "waitlist") && canDecide && numberedWaves && (
-              <span className="text-muted-foreground text-xs">
+              <span className="type-meta">
                 {t("reviewActiveDecisionWave", { wave: activeWave })}
               </span>
             )}
@@ -846,8 +843,8 @@ export function ResponsesTab({
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
 
       {canDecide && selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-surface bg-secondary px-3 py-1.5">
-          <span className="text-xs font-medium tabular-nums">
+        <div className="flex flex-wrap items-center gap-2 rounded-surface bg-muted px-3 py-1.5">
+          <span className="type-label tabular-nums">
             {t("selectedCount", { count: selectedIds.size })}
           </span>
           {total > selectedIds.size && (
@@ -959,67 +956,54 @@ export function ResponsesTab({
               </Button>
             )}
             {(workspace === "outbox" || workspace === "sent") && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <IconButton
-                    size={isMobile ? "icon" : "default"}
-                    variant="outline"
-                    disabled={batchBusy}
-                    label={t("more")}
-                  >
-                    <DotsThreeIcon aria-hidden="true" />
-                    {!isMobile && t("more")}
-                  </IconButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>{t("revert")}</DropdownMenuLabel>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(
-                        t("revertedToAcceptedInternal"),
-                        "/api/responses/batch/revert-decision",
-                        { decision: "accepted" },
-                      )
-                    }
-                  >
-                    {t("toAcceptedUnsend")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(
-                        t("revertedToRejectedInternal"),
-                        "/api/responses/batch/revert-decision",
-                        { decision: "rejected" },
-                      )
-                    }
-                  >
-                    {t("toRejectedUnsend")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() =>
-                      batchAction(t("movedBackToReview"), "/api/responses/batch/revert-decision", {
-                        decision: "review",
-                      })
-                    }
-                  >
-                    {t("backToReview")}
-                  </DropdownMenuItem>
-                  {workspace === "sent" && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => setConfirmBatchReaccept(true)}>
-                        {t("reacceptDeclinedExpired")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onClick={() => setConfirmBatchRevoke(true)}
-                      >
-                        {t("revokeSpot")}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <MoreMenu disabled={batchBusy} label={t("more")} showLabel={!isMobile}>
+                <DropdownMenuLabel>{t("revert")}</DropdownMenuLabel>
+                <DropdownMenuItem
+                  onClick={() =>
+                    batchAction(
+                      t("revertedToAcceptedInternal"),
+                      "/api/responses/batch/revert-decision",
+                      { decision: "accepted" },
+                    )
+                  }
+                >
+                  {t("toAcceptedUnsend")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    batchAction(
+                      t("revertedToRejectedInternal"),
+                      "/api/responses/batch/revert-decision",
+                      { decision: "rejected" },
+                    )
+                  }
+                >
+                  {t("toRejectedUnsend")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() =>
+                    batchAction(t("movedBackToReview"), "/api/responses/batch/revert-decision", {
+                      decision: "review",
+                    })
+                  }
+                >
+                  {t("backToReview")}
+                </DropdownMenuItem>
+                {workspace === "sent" && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => setConfirmBatchReaccept(true)}>
+                      {t("reacceptDeclinedExpired")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setConfirmBatchRevoke(true)}
+                    >
+                      {t("revokeSpot")}
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </MoreMenu>
             )}
             <IconButton
               size={isMobile ? "icon" : "default"}
@@ -1055,7 +1039,7 @@ export function ResponsesTab({
               ))}
             </ul>
             {exportFailures.total > exportFailures.items.length && (
-              <p className="text-muted-foreground mt-2 text-xs">
+              <p className="mt-2 type-meta">
                 {t("exportFailuresMoreNotShown", {
                   count: exportFailures.total - exportFailures.items.length,
                 })}
@@ -1153,15 +1137,11 @@ export function ResponsesTab({
                 className="button-interaction block w-full min-w-0 rounded-control text-left"
               >
                 <span className="block font-semibold wrap-anywhere">{row.name ?? row.email}</span>
-                {row.name && (
-                  <span className="block text-xs text-muted-foreground wrap-anywhere">
-                    {row.email}
-                  </span>
-                )}
+                {row.name && <span className="block type-meta wrap-anywhere">{row.email}</span>}
               </PlainButton>
               <ResponseStatus response={row} t={t} />
-              <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-                {columns
+              <MobileFacts
+                items={columns
                   .filter((column) => {
                     if (column.id === "applicant" || column.id === "status") return false;
                     if (column.id === "score") return row.avg_score != null || row.review_count > 0;
@@ -1170,16 +1150,12 @@ export function ResponsesTab({
                     if (column.id === "deadline") return Boolean(row.confirmation_expires_at);
                     return true;
                   })
-                  .map((column) => (
-                    <div
-                      key={column.id}
-                      className="flex max-w-full items-baseline gap-1 wrap-anywhere"
-                    >
-                      <dt className="text-muted-foreground">{column.header}</dt>
-                      <dd className="min-w-0">{column.cell(row)}</dd>
-                    </div>
-                  ))}
-              </dl>
+                  .map((column) => ({
+                    id: column.id,
+                    label: column.header,
+                    value: column.cell(row),
+                  }))}
+              />
             </div>
           </div>
         )}

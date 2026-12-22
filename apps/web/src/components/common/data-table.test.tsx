@@ -186,38 +186,27 @@ describe("DataTable accessibility and interactions", () => {
     expect(spaced).toEqual(["Name", "Ada", "Grace"]);
   });
 
-  it("settles sorted row notifications when a parent recreates columns (H13)", async () => {
-    const report = vi.fn();
-    function ReviewTable({ data = rows }: { data?: Row[] }) {
-      const [visible, setVisible] = useState<Row[]>([]);
-      return (
-        <>
-          <output>{visible.map((row) => row.name).join(",")}</output>
-          <DataTable
-            empty={{ art: "list", title: "empty" }}
-            columns={[...columns]}
-            data={data}
-            getRowId={(row) => row.id}
-            onVisibleRowsChange={(next) => {
-              report(next);
-              if (report.mock.calls.length > 10) throw new Error("Row notification loop");
-              setVisible(next);
-            }}
-          />
-        </>
+  it("keeps the chosen order when the parent recreates columns or data (H13)", async () => {
+    const show = (data: Row[]) =>
+      render(
+        <DataTable
+          empty={{ art: "list", title: "empty" }}
+          columns={[...columns]}
+          data={data}
+          getRowId={(row) => row.id}
+        />,
       );
-    }
-    render(<ReviewTable />);
+    const names = () =>
+      [...container.querySelectorAll("tbody tr")].map(
+        (row) => row.querySelector("td")?.textContent,
+      );
+    show(rows);
     const sortButton = container.querySelector("th button") as HTMLButtonElement;
     await act(async () => sortButton.click());
-    expect(report).toHaveBeenCalledTimes(1);
     await act(async () => sortButton.click());
-    expect(report).toHaveBeenCalledTimes(2);
-    expect(container.querySelector("output")?.textContent).toBe("Grace,Ada");
-    const updated = [{ ...rows[0], name: "Zoe" }, rows[1]] as Row[];
-    render(<ReviewTable data={updated} />);
-    expect(report).toHaveBeenCalledTimes(3);
-    expect(container.querySelector("output")?.textContent).toBe("Zoe,Grace");
+    expect(names()).toEqual(["Grace", "Ada"]);
+    show([{ ...rows[0], name: "Zoe" }, rows[1]] as Row[]);
+    expect(names()).toEqual(["Zoe", "Grace"]);
   });
 
   it("makes the first cell the row's real link, with no chevron column", async () => {
@@ -677,30 +666,6 @@ describe("DataTable accessibility and interactions", () => {
     expect(retry).toHaveBeenCalledOnce();
   });
 
-  it("keeps rows available beside persistent mutation errors and safely retries", () => {
-    const retry = vi.fn();
-    render(
-      <DataTable
-        empty={{ art: "list", title: "empty" }}
-        columns={columns}
-        data={rows}
-        getRowId={(row) => row.id}
-        mutationError={{ message: "Could not update selected rows", onRetry: retry }}
-      />,
-    );
-
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      "Could not update selected rows",
-    );
-    expect(container.textContent).toContain("Ada");
-    expect(container.textContent).toContain("Grace");
-    const retryButton = [...container.querySelectorAll("button")].find(
-      (button) => button.textContent === "Retry",
-    );
-    act(() => retryButton?.click());
-    expect(retry).toHaveBeenCalledOnce();
-  });
-
   it("sorts by a tiebreaker added with Shift+click", () => {
     interface Graded {
       id: string;
@@ -987,7 +952,7 @@ describe("DataTable rows (docs/ui-standard.md §2, §3)", () => {
       />,
     );
     expect(container.querySelector("tbody td")?.className).toContain("h-10");
-    expect(container.querySelector("thead th")?.className).toContain("text-meta");
+    expect(container.querySelector("thead th")?.className).toContain("type-label");
     expect(container.querySelector("thead th")?.className).toContain("text-muted-foreground");
     unmount();
   });

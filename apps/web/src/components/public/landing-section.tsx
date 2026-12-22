@@ -21,7 +21,7 @@ export function LandingSection({
     >
       <h2
         id={`${id}-title`}
-        className="font-display text-2xl font-normal text-balance wrap-anywhere sm:text-3xl"
+        className="font-display text-2xl font-normal text-balance wrap-anywhere sm:text-4xl"
       >
         {title}
       </h2>
@@ -51,8 +51,8 @@ export function LandingRow({
     >
       {leading}
       <span className="min-w-0 flex-1">
-        <span className="block text-lg font-medium wrap-anywhere">{title}</span>
-        <span className="text-muted-foreground line-clamp-2 text-base wrap-anywhere">{detail}</span>
+        <span className="block type-section-title wrap-anywhere">{title}</span>
+        <span className="text-muted-foreground line-clamp-2 text-sm wrap-anywhere">{detail}</span>
       </span>
       {trailing}
       <CaretRightIcon

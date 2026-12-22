@@ -24,9 +24,11 @@ interface ToastOptions {
     label: string;
     onClick: () => void;
   };
+  /** Runs once when the toast leaves: ×, swipe, timeout, its action, or `toast.dismiss`. */
+  onClose?: () => void;
 }
 
-type ToastPromiseContent = ToastOptions & { title: string };
+type ToastPromiseContent = Omit<ToastOptions, "onClose"> & { title: string };
 type ToastIconOptions = ToastOptions & {
   icon: NonNullable<SileoOptions["icon"]>;
 };
@@ -67,7 +69,6 @@ const DEFAULT_DURATIONS: Record<ToastState, number | null> = {
 
 const DEFAULT_POSITION: SileoPosition = "top-right";
 const MAX_VISIBLE_TOASTS = 3;
-const TOAST_EXIT_BUFFER_MS = 700;
 function titleFits(title: string) {
   if (title.includes("\n")) return false;
   if (typeof document === "undefined") return title.length <= 36;
@@ -87,35 +88,32 @@ type TrackedToast = {
   persistent: boolean;
   position: SileoPosition;
   priority: number;
-  cleanupTimer?: ReturnType<typeof setTimeout>;
+  onClose?: () => void;
 };
 
 const trackedToasts = new Map<string, TrackedToast>();
 const dedupedToastIds = new Map<string, string>();
 
-function clearTrackedToast(id: string) {
+/** Safe to call twice: only the first call for a toast finds it. */
+export function toastClosed(id: string) {
   const tracked = trackedToasts.get(id);
   if (!tracked) return;
-  if (tracked.cleanupTimer) clearTimeout(tracked.cleanupTimer);
   trackedToasts.delete(id);
   if (tracked.dedupeKey && dedupedToastIds.get(tracked.dedupeKey) === id) {
     dedupedToastIds.delete(tracked.dedupeKey);
   }
+  tracked.onClose?.();
+}
+
+function dismissToast(id: string) {
+  toastClosed(id);
+  sileo.dismiss(id);
 }
 
 function clearTrackedToasts(position?: SileoPosition) {
   for (const [id, tracked] of trackedToasts) {
-    if (position === undefined || tracked.position === position) clearTrackedToast(id);
+    if (position === undefined || tracked.position === position) toastClosed(id);
   }
-}
-
-function scheduleTrackedCleanup(id: string, duration: number | null) {
-  const tracked = trackedToasts.get(id);
-  if (!tracked || duration === null) return;
-  tracked.cleanupTimer = setTimeout(
-    () => clearTrackedToast(id),
-    Math.max(TOAST_EXIT_BUFFER_MS, duration + TOAST_EXIT_BUFFER_MS),
-  );
 }
 
 function dedupeKey(method: ToastState, options: SileoOptions): string | undefined {
@@ -160,8 +158,7 @@ function trimToastStack(position: SileoPosition) {
     if (!oldestDismissible) return;
 
     const [id] = oldestDismissible;
-    clearTrackedToast(id);
-    sileo.dismiss(id);
+    dismissToast(id);
   }
 }
 
@@ -170,17 +167,17 @@ function trackToast(
   options: Pick<SileoOptions, "duration" | "position">,
   state: ToastState | "loading",
   key?: string,
+  onClose?: () => void,
 ) {
-  clearTrackedToast(id);
   trackedToasts.set(id, {
     createdAt: Date.now(),
     dedupeKey: key,
     persistent: options.duration === null,
     position: options.position ?? DEFAULT_POSITION,
     priority: priorityFor(state),
+    onClose,
   });
   if (key) dedupedToastIds.set(key, id);
-  scheduleTrackedCleanup(id, options.duration === undefined ? 6_000 : options.duration);
   trimToastStack(options.position ?? DEFAULT_POSITION);
 }
 
@@ -195,10 +192,8 @@ function findDedupedToast(key: string | undefined) {
 function settlePromiseToast(id: string, duration: number | null, state: ToastState) {
   const tracked = trackedToasts.get(id);
   if (!tracked) return;
-  if (tracked.cleanupTimer) clearTimeout(tracked.cleanupTimer);
   tracked.persistent = duration === null;
   tracked.priority = priorityFor(state);
-  scheduleTrackedCleanup(id, duration);
   trimToastStack(tracked.position);
 }
 
@@ -210,8 +205,8 @@ function nextToastId() {
   return `hackos-toast-${Date.now()}-${toastSequence}`;
 }
 
-function withButton(options: ToastOptions): Omit<SileoOptions, "type"> {
-  const { action, title, compactTitle: _compactTitle, ...rest } = options;
+function withButton(options: ToastOptions, id: string): Omit<SileoOptions, "type"> {
+  const { action, title, compactTitle: _compactTitle, onClose: _onClose, ...rest } = options;
   return {
     ...(title ? { title } : {}),
     ...rest,
@@ -222,7 +217,11 @@ function withButton(options: ToastOptions): Omit<SileoOptions, "type"> {
           duration: rest.duration === undefined ? null : rest.duration,
           button: {
             title: action.label,
-            onClick: action.onClick,
+            onClick: () => {
+              // Sileo leaves the toast open, so an Undo could run twice.
+              dismissToast(id);
+              action.onClick();
+            },
           },
         }
       : {}),
@@ -243,7 +242,7 @@ function normalizeMessage(
 
   return {
     id,
-    ...withButton(rest),
+    ...withButton(rest, id),
     ...(resolvedTitle ? { title: resolvedTitle } : {}),
     ...(resolvedDescription !== undefined ? { description: resolvedDescription } : {}),
   };
@@ -255,7 +254,7 @@ function normalizePromiseContent(
   defaultDuration?: number | null,
   state: ToastState | "loading" = "loading",
 ): SileoOptionsWithId {
-  const options = { id, ...withButton(content) };
+  const options = { id, ...withButton(content, id) };
   const spilled = spillLongTitle(state, options, content.compactTitle);
   if ((state === "error" || state === "action") && content.duration === undefined)
     options.duration = null;
@@ -319,7 +318,7 @@ function show(
   if (sileoOptions.duration === undefined) sileoOptions.duration = DEFAULT_DURATIONS[method];
 
   const result = sileo[method](sileoOptions);
-  trackToast(result, sileoOptions, method, key);
+  trackToast(result, sileoOptions, method, key, options?.onClose);
   return result;
 }
 
@@ -332,7 +331,7 @@ function showLoading(message: ToastMessage, options?: ToastOptions) {
   } satisfies SileoOptionsWithId;
   spillLongTitle("loading", sileoOptions, options?.compactTitle);
   const result = sileo.show(sileoOptions);
-  trackToast(result, sileoOptions, "loading");
+  trackToast(result, sileoOptions, "loading", undefined, options?.onClose);
   return result;
 }
 
@@ -344,7 +343,7 @@ function showAction(message: ToastMessage, options?: ToastOptions) {
   if (sileoOptions.autopilot === undefined && !spilled) sileoOptions.autopilot = false;
   if (sileoOptions.duration === undefined) sileoOptions.duration = DEFAULT_DURATIONS.action;
   const result = sileo.action(sileoOptions);
-  trackToast(result, sileoOptions, "action");
+  trackToast(result, sileoOptions, "action", undefined, options?.onClose);
   return result;
 }
 
@@ -358,7 +357,13 @@ function showIcon(message: ToastMessage, options: ToastIconOptions) {
   if (sileoOptions.duration === undefined) sileoOptions.duration = DEFAULT_DURATIONS.success;
 
   const result = sileo.show({ ...sileoOptions, icon: options.icon });
-  trackToast(result, { ...sileoOptions, position: options.position }, "success");
+  trackToast(
+    result,
+    { ...sileoOptions, position: options.position },
+    "success",
+    undefined,
+    options.onClose,
+  );
   return result;
 }
 
@@ -466,10 +471,7 @@ export const toast: ToastApi = Object.assign(
     action: showAction,
     icon: showIcon,
     promise: showPromise,
-    dismiss: (id: string) => {
-      clearTrackedToast(id);
-      return sileo.dismiss(id);
-    },
+    dismiss: dismissToast,
     clear: (position?: SileoPosition) => {
       clearTrackedToasts(position);
       return sileo.clear(position);

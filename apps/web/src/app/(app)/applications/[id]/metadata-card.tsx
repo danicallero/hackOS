@@ -11,6 +11,7 @@ import { z } from "zod";
 import { ContextualError } from "@/components/common/contextual-error";
 import { DateTimeInput } from "@/components/common/datetime-input";
 import { FormActions } from "@/components/common/form-actions";
+import { SwitchRow } from "@/components/common/form-rows";
 import { MultiSelect } from "@/components/common/multi-select";
 import { PageSection } from "@/components/common/page-section";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -24,7 +25,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useRoles } from "@/hooks/use-roles";
 import { api } from "@/lib/api";
@@ -309,12 +309,12 @@ export function MetadataCard({
                   control={rhf.control}
                   name="waitlist_enabled"
                   render={({ field }) => (
-                    <FormItem className="flex items-center justify-between gap-4">
-                      <FormLabel className="font-normal">{t("waitlistSettingLabel")}</FormLabel>
-                      <FormControl>
-                        <Switch checked={field.value} onCheckedChange={field.onChange} />
-                      </FormControl>
-                    </FormItem>
+                    <SwitchRow
+                      plain
+                      label={t("waitlistSettingLabel")}
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
                   )}
                 />
               </div>
@@ -327,33 +327,29 @@ export function MetadataCard({
                     control={rhf.control}
                     name="ask_shirt_size"
                     render={({ field }) => (
-                      <FormItem className="flex items-center justify-between gap-4">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <FormLabel className="font-normal">{t("askShirtSizeLabel")}</FormLabel>
-                          {field.value && (
-                            <span className="text-muted-foreground text-xs">
-                              {t("requiredAtSubmitBadge")}
-                            </span>
-                          )}
-                        </div>
-                        <FormControl>
-                          <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                      </FormItem>
+                      <SwitchRow
+                        plain
+                        label={t("askShirtSizeLabel")}
+                        aside={
+                          field.value && (
+                            <span className="type-meta">{t("requiredAtSubmitBadge")}</span>
+                          )
+                        }
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
                     )}
                   />
                   <FormField
                     control={rhf.control}
                     name="ask_food_intolerances"
                     render={({ field }) => (
-                      <FormItem className="flex items-center justify-between gap-4">
-                        <FormLabel className="font-normal">
-                          {t("askFoodIntolerancesLabel")}
-                        </FormLabel>
-                        <FormControl>
-                          <Switch checked={field.value} onCheckedChange={field.onChange} />
-                        </FormControl>
-                      </FormItem>
+                      <SwitchRow
+                        plain
+                        label={t("askFoodIntolerancesLabel")}
+                        checked={field.value}
+                        onCheckedChange={field.onChange}
+                      />
                     )}
                   />
                 </div>

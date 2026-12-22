@@ -31,10 +31,7 @@ export function PageSection({
   const id = useId();
   const actionRow = useCompactActions<HTMLDivElement>();
   const heading = (
-    <h2
-      id={id}
-      className={prominent ? "type-section-title" : "type-meta font-medium text-muted-foreground"}
-    >
+    <h2 id={id} className={prominent ? "type-section-title" : "type-subheading"}>
       {title}
     </h2>
   );
@@ -90,7 +87,7 @@ export function PageRow({
   live = false,
   compact = false,
   trailing,
-  prominent = false,
+  actions,
 }: {
   href: string | null;
   leading?: ReactNode;
@@ -99,22 +96,19 @@ export function PageRow({
   live?: boolean;
   compact?: boolean;
   trailing?: ReactNode;
-  prominent?: boolean;
+  /** Controls: they sit outside the link, where `trailing` cannot hold one. */
+  actions?: ReactNode;
 }) {
   const className = cn(
     "group flex min-w-0 items-center gap-3",
+    actions && "flex-1",
     compact ? ROW_CLASS.compact : ROW_CLASS.regular,
   );
   const content = (
     <>
       {leading}
       <span className="min-w-0 flex-1">
-        <span
-          className={cn(
-            "block wrap-anywhere",
-            compact ? "text-sm" : prominent ? "type-section-title" : "font-medium",
-          )}
-        >
+        <span className={cn("block wrap-anywhere", compact ? "text-sm" : "type-row-title")}>
           {title}
         </span>
         {subtitle && (
@@ -137,12 +131,20 @@ export function PageRow({
       )}
     </>
   );
-  return href ? (
+  const row = href ? (
     <Link href={href} className={cn("row-link", className)}>
       {content}
     </Link>
   ) : (
     <div className={className}>{content}</div>
+  );
+  return actions ? (
+    <div className="flex min-w-0 items-center gap-3">
+      {row}
+      <div className="flex shrink-0 items-center gap-1">{actions}</div>
+    </div>
+  ) : (
+    row
   );
 }
 

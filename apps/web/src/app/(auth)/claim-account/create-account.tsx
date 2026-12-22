@@ -10,11 +10,11 @@ import { accountShape, CredentialFields, passwordsMatch } from "@/components/aut
 import { AuthCard, AuthCardFooter, AuthFooter, OrDivider } from "@/components/auth/auth-card";
 import { AuthLanguageSelect, AuthNameFields } from "@/components/auth/auth-fields";
 import { AuthForm } from "@/components/auth/auth-form";
+import { StepBack, useFormSteps } from "@/components/auth/form-steps";
 import { SubmitButton } from "@/components/common/submit-button";
 import { DietaryFields } from "@/components/profile/dietary-fields";
 import { NO_SHIRT_SIZE, ShirtSizeField } from "@/components/profile/shirt-size-select";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { ApiError, api } from "@/lib/api";
 import { apiErrorReason } from "@/lib/api-error-reason";
 import { signIn } from "@/lib/auth-client";
@@ -110,20 +110,10 @@ export function CreateAccount({
     if (done) confirmationHeading.current?.focus();
   }, [done]);
   const asksForEvent = lookup.requireShirtSize || lookup.requireDietary;
-  const steps: Step[] = asksForEvent ? ["name", "credentials", "event"] : ["name", "credentials"];
-  const [index, setIndex] = useState(0);
-  const step = steps[index] ?? "name";
-  const lastStep = index === steps.length - 1;
-  const panels = useRef<Partial<Record<Step, HTMLDivElement | null>>>({});
-  const moved = useRef(false);
-  useEffect(() => {
-    if (!moved.current) return;
-    panels.current[step]?.querySelector<HTMLElement>("input:not([readonly]), button")?.focus();
-  }, [step]);
-  function goTo(next: number) {
-    moved.current = true;
-    setIndex(next);
-  }
+  const steps = useFormSteps<Step>(
+    asksForEvent ? ["name", "credentials", "event"] : ["name", "credentials"],
+  );
+  const { step } = steps;
   const schema = useMemo(
     () => claimSchema(t, lookup, step) as unknown as z.ZodType<Values, Values>,
     [t, lookup, step],
@@ -145,7 +135,7 @@ export function CreateAccount({
     },
   });
   async function onSubmit(values: Values) {
-    if (!lastStep) return goTo(index + 1);
+    if (!steps.last) return steps.next();
     try {
       const account = await api.post<{ email: string }>("/api/invites/accept", {
         token,
@@ -209,20 +199,17 @@ export function CreateAccount({
 
   return (
     <AuthCard
+      key={step}
       title={t(STEP_TITLES[step])}
       header={
         <>
-          <Progress
-            className="h-1"
-            value={((index + 1) / steps.length) * 100}
-            aria-label={`${index + 1} / ${steps.length}`}
-          />
-          {index === 0 && lookup.reusable && (
+          {steps.progress}
+          {steps.first && lookup.reusable && (
             <p className="text-muted-foreground text-pretty text-sm">
               {t("reusableInviteRole", { role: t(role) })}
             </p>
           )}
-          {index === 0 && lookup.enterpriseName && (
+          {steps.first && lookup.enterpriseName && (
             <p className="text-muted-foreground text-pretty text-sm">
               {t("enterpriseInviteJoin", { enterprise: lookup.enterpriseName })}
             </p>
@@ -230,12 +217,8 @@ export function CreateAccount({
         </>
       }
       footer={
-        index > 0 ? (
-          <AuthFooter className="items-center">
-            <Button variant="link" onClick={() => goTo(index - 1)}>
-              {t("back")}
-            </Button>
-          </AuthFooter>
+        !steps.first ? (
+          <StepBack onBack={steps.back} />
         ) : signedIn ? (
           <AuthFooter className="text-muted-foreground items-stretch gap-3 text-sm">
             <OrDivider />
@@ -244,61 +227,49 @@ export function CreateAccount({
             </Button>
           </AuthFooter>
         ) : (
-          <AuthCardFooter divided href={loginHref}>
-            {t("useExistingAccountInstead")}
-          </AuthCardFooter>
+          <AuthCardFooter href={loginHref}>{t("useExistingAccountInstead")}</AuthCardFooter>
         )
       }
     >
       <AuthForm
         form={form}
         onSubmit={onSubmit}
-        submit={lastStep ? t("createAccount") : t("continue")}
-        legal={lastStep}
+        submit={steps.last ? t("createAccount") : t("continue")}
+        legal={steps.last}
       >
-        <div
-          ref={(node) => {
-            panels.current.name = node;
-          }}
-          className="space-y-4"
-          hidden={step !== "name"}
-        >
-          <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
-          <AuthLanguageSelect />
-        </div>
-        <div
-          ref={(node) => {
-            panels.current.credentials = node;
-          }}
-          className="space-y-4"
-          hidden={step !== "credentials"}
-        >
+        {steps.panel(
+          "name",
+          <>
+            <AuthNameFields control={form.control} nameKey="name" surnameKey="surname" />
+            <AuthLanguageSelect />
+          </>,
+        )}
+        {steps.panel(
+          "credentials",
           <CredentialFields
             control={form.control}
             emailLocked={!lookup.reusable}
             emailHint={lookup.reusable ? t("enterpriseInviteEmailNote") : undefined}
-          />
-        </div>
-        {asksForEvent && (
-          <div
-            ref={(node) => {
-              panels.current.event = node;
-            }}
-            className="space-y-4"
-            hidden={step !== "event"}
-          >
-            {lookup.requireShirtSize && <ShirtSizeField control={form.control} name="shirtSize" />}
-            {lookup.requireDietary && (
-              <section className="space-y-4 pt-2">
-                <h3 className="type-label text-muted-foreground flex items-center gap-3">
-                  {t("dietaryRestrictions")}
-                  <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
-                </h3>
-                <DietaryFields note={t("dietaryDataHandlingNote")} />
-              </section>
-            )}
-          </div>
+          />,
         )}
+        {asksForEvent &&
+          steps.panel(
+            "event",
+            <>
+              {lookup.requireShirtSize && (
+                <ShirtSizeField control={form.control} name="shirtSize" />
+              )}
+              {lookup.requireDietary && (
+                <section className="space-y-4 pt-2">
+                  <h3 className="type-label text-muted-foreground flex items-center gap-3">
+                    {t("dietaryRestrictions")}
+                    <span aria-hidden="true" className="bg-border/60 h-px flex-1" />
+                  </h3>
+                  <DietaryFields note={t("dietaryDataHandlingNote")} />
+                </section>
+              )}
+            </>,
+          )}
       </AuthForm>
     </AuthCard>
   );

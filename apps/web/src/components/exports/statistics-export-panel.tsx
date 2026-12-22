@@ -3,9 +3,9 @@
 import type { StatisticsParticipantStatus } from "@hackos/shared/statistics";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { ContextualError } from "@/components/common/contextual-error";
 import { SidePanelEditor } from "@/components/common/side-panel-editor";
 import { StatisticsScopeFilterMenu } from "@/components/statistics/statistics-scope-filter-menu";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -110,12 +110,7 @@ export function StatisticsExportPanel({
         )
       }
     >
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>{t("statisticsExportLoadFailed")}</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {error && <ContextualError title={t("statisticsExportLoadFailed")} message={error} />}
       <section className="space-y-3" aria-labelledby="statistics-export-scope-heading">
         <div className="flex items-center justify-between gap-3">
           <h3 id="statistics-export-scope-heading" className="type-label">
@@ -123,7 +118,7 @@ export function StatisticsExportPanel({
           </h3>
         </div>
         {scopes.length > 0 && (
-          <div className="max-h-52 overflow-y-auto rounded-control border border-border bg-muted/20 p-3">
+          <div className="relative max-h-52 overflow-y-auto rounded-control border border-border bg-muted/20 p-3">
             <StatisticsScopeFilterMenu
               scopes={scopes}
               selectedScopeKeys={selectedScopes}
@@ -140,7 +135,7 @@ export function StatisticsExportPanel({
             />
           </div>
         )}
-        <p className="text-muted-foreground text-xs" role="status" aria-live="polite">
+        <p className="type-meta" role="status" aria-live="polite">
           {t("statisticsScopesSelected", { count: selectedScopes.length })}
         </p>
       </section>

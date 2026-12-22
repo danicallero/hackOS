@@ -2,9 +2,9 @@
 
 import { CameraIcon } from "@phosphor-icons/react/dist/csr/Camera";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
-import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { CompanyMark } from "@/components/common/company-mark";
+import { ExpandableText } from "@/components/common/expandable-text";
 import { PageSection } from "@/components/common/page-section";
 import { PlainButton } from "@/components/common/plain-button";
 import { StatusBadge } from "@/components/common/status-badge";
@@ -101,7 +101,6 @@ export function EnterpriseHeader({
 /** H44, H73 */
 export function EnterpriseAbout({ enterprise }: { enterprise: Enterprise }) {
   const { t, language } = useLocale();
-  const [expanded, setExpanded] = useState(false);
   const description = textForDisplay(
     enterprise.description_i18n ?? enterprise.description ?? "",
     language,
@@ -109,29 +108,7 @@ export function EnterpriseAbout({ enterprise }: { enterprise: Enterprise }) {
   if (!description) return null;
   return (
     <PageSection prominent title={t("descriptionLabel")}>
-      {description && (
-        <>
-          <p
-            className={
-              expanded
-                ? "max-w-prose whitespace-pre-line wrap-anywhere text-pretty"
-                : "line-clamp-3 max-w-prose wrap-anywhere text-pretty"
-            }
-          >
-            {description}
-          </p>
-          {description.length > 240 && (
-            <Button
-              type="button"
-              variant="link"
-              aria-expanded={expanded}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {t(expanded ? "showLess" : "more")}
-            </Button>
-          )}
-        </>
-      )}
+      <ExpandableText text={description} />
     </PageSection>
   );
 }

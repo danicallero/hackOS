@@ -32,7 +32,7 @@ import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { subscribeViewedEdition } from "@/lib/viewed-edition";
 import type { SheetAdd, SheetColumn, SheetCompany, SheetDraft, SheetRow } from "./types";
 
-export function companyName(companies: SheetCompany[], row: SheetRow): string {
+function companyName(companies: SheetCompany[], row: SheetRow): string {
   return (
     companies.find((company) => company.id === row.enterpriseId)?.name ?? row.enterpriseName ?? ""
   );
@@ -52,8 +52,7 @@ interface TableProps<R extends SheetRow, D extends SheetDraft> {
   add?: SheetAdd<D>;
 }
 
-export interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft>
-  extends TableProps<R, D> {
+interface SponsorSheetProps<R extends SheetRow, D extends SheetDraft> extends TableProps<R, D> {
   id: string;
   /** H71 */
   actions?: React.ReactNode;
@@ -257,7 +256,7 @@ export function SponsorSheet<R extends SheetRow, D extends SheetDraft>({
                   <span
                     role="status"
                     aria-live="polite"
-                    className="text-muted-foreground text-xs whitespace-nowrap tabular-nums"
+                    className="type-meta whitespace-nowrap tabular-nums"
                   >
                     {hasFilters &&
                       t("sheetFilteredCount", { shown: held.items.length, total: allRows.length })}

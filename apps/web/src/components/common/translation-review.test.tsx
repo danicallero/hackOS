@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetServerStateForTests } from "@/lib/server-state";
 import type { ReviewText } from "@/lib/translations";
-import { LocalizedField } from "./localized-field";
+import { MultilingualInput } from "./multilingual-input";
 import { TranslateButton, TranslationReview } from "./translation-review";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
@@ -95,7 +95,7 @@ describe("translation review (H50)", () => {
       .mockResolvedValueOnce({ recorded: 1 });
     function Form() {
       const [text, setText] = useState({ es: "Hol", gl: "", en: "" });
-      return <LocalizedField label="Title" value={text} onChange={setText} />;
+      return <MultilingualInput label="Title" value={text} onChange={setText} />;
     }
     await act(async () => root.render(<Form />));
     await act(async () => userEvent.type(getByRole(container, "textbox"), "a"));
@@ -131,7 +131,9 @@ describe("translation review (H50)", () => {
     function Form() {
       const [text, setText] = useState(value);
       value = text;
-      return <LocalizedField label="Title" value={text} onChange={setText} initialLanguage="en" />;
+      return (
+        <MultilingualInput label="Title" value={text} onChange={setText} initialLanguage="en" />
+      );
     }
     await act(async () => root.render(<Form />));
     expect(queryByRole(container, "button", { name: "toastTranslate" })).toBeNull();

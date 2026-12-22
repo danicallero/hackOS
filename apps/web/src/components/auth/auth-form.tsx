@@ -42,7 +42,7 @@ export function AuthForm<T extends FieldValues>({
           {submit}
         </SubmitButton>
         {legal && (
-          <p className="text-muted-foreground text-pretty text-center text-xs leading-5">
+          <p className="text-pretty text-center type-meta">
             {t("signUpLegalPrefix")}{" "}
             <Link className="text-foreground underline underline-offset-4" href="/terms">
               {t("termsAndConditions").toLocaleLowerCase()}

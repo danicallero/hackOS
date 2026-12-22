@@ -88,7 +88,7 @@ export function useComputedValue(prop: string | readonly string[]) {
 }
 
 export function Code({ children }: { children: ReactNode }) {
-  return <code className="font-mono text-[0.8125rem] wrap-anywhere">{children}</code>;
+  return <code className="font-mono text-xs wrap-anywhere">{children}</code>;
 }
 
 export function Sample({
@@ -218,7 +218,11 @@ export function PropsTable({ rows }: { rows: readonly PropRow[] }) {
             <Code>{row.type}</Code>
           </TableCell>
           <TableCell className="align-top whitespace-normal">
-            {row.default && <Code>{row.default}</Code>}
+            {row.default && (
+              <span className="wrap-normal">
+                <code className="font-mono text-xs">{row.default}</code>
+              </span>
+            )}
           </TableCell>
           <TableCell className="min-w-56 align-top whitespace-normal text-pretty">
             {t(row.description)}
@@ -347,7 +351,7 @@ export function Preview({ children, className }: { children: ReactNode; classNam
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-4 rounded-surface border bg-shell p-6",
+        "flex flex-wrap items-center gap-4 rounded-surface border bg-background p-6",
         className,
       )}
     >
@@ -420,9 +424,9 @@ export function DocSection({
   const { t } = useLocale();
   return (
     <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6 space-y-3">
-      <h3 id={`${id}-heading`} className="type-section-title border-b pb-2">
+      <h2 id={`${id}-heading`} className="type-section-title border-b pb-2">
         {t(title)}
-      </h3>
+      </h2>
       {children}
     </section>
   );
@@ -440,6 +444,15 @@ export function MatrixRow({ label, children }: { label: string; children: ReactN
 export interface VariantNote {
   label: string;
   text: MessageKey;
+}
+
+export function prop(
+  name: string,
+  type: string,
+  description: MessageKey,
+  defaultValue?: string,
+): PropRow {
+  return { name, type, description, default: defaultValue };
 }
 
 export function booleanProp(name: string, description: MessageKey): PropRow {

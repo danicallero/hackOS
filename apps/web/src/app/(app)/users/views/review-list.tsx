@@ -8,7 +8,7 @@ import { ListToolbar } from "@/components/common/list-toolbar";
 import { LoadFailure } from "@/components/common/load-failure";
 import { KeyFacts } from "@/components/common/record-layout";
 import { SkeletonRegion, SkeletonRows, SkeletonToolbar } from "@/components/common/skeletons";
-import { SplitView } from "@/components/common/split-view";
+import { SplitView, SplitViewHeader, SplitViewItem } from "@/components/common/split-view";
 import { StatusBadge } from "@/components/common/status-badge";
 import { Button } from "@/components/ui/button";
 import { useHeldList } from "@/hooks/use-held-list";
@@ -169,44 +169,45 @@ export function ReviewList({
             />
           }
           renderItem={(row) => (
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="type-label wrap-anywhere">
-                {row.name || t("diaryPersonUnavailable")}
-              </span>
-              <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-meta">
-                {problem(row)}
-                <span className="tabular-nums">{since(row)}</span>
-              </span>
-            </span>
+            <SplitViewItem
+              title={row.name || t("diaryPersonUnavailable")}
+              meta={
+                <span className="flex flex-wrap items-center gap-x-3">
+                  {problem(row)}
+                  <span className="tabular-nums">{since(row)}</span>
+                </span>
+              }
+            />
           )}
           renderDetail={(row) => {
             const target = href(row);
             return (
               <div className="space-y-(--page-section-gap)">
-                <header className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1">
-                    <h3 className="type-section-title wrap-anywhere">
-                      {row.name || t("diaryPersonUnavailable")}
-                    </h3>
+                <SplitViewHeader
+                  headingLevel={3}
+                  title={row.name || t("diaryPersonUnavailable")}
+                  facts={
                     <KeyFacts>
                       <span key="problem">{problem(row)}</span>
                       <span key="since" className="tabular-nums">
                         {since(row)}
                       </span>
                     </KeyFacts>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {target && (
-                      <Link
-                        href={target}
-                        className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
-                      >
-                        {t("openPersonRecord")}
-                      </Link>
-                    )}
-                    {action(row)}
-                  </div>
-                </header>
+                  }
+                  actions={
+                    <>
+                      {target && (
+                        <Link
+                          href={target}
+                          className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+                        >
+                          {t("openPersonRecord")}
+                        </Link>
+                      )}
+                      {action(row)}
+                    </>
+                  }
+                />
                 {row.userId != null && <PresenceSection userId={row.userId} />}
               </div>
             );

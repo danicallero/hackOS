@@ -27,6 +27,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
 import { isLanguage, languageName, useLocale } from "@/lib/i18n";
+import { LANGS } from "@/lib/locale";
 import { useCan } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import {
@@ -201,7 +202,7 @@ export default function TvControlPage() {
       />
 
       <div className="flex flex-col gap-(--page-section-gap)">
-        <LiveBar className="flex-wrap" connected={connected} hasConnected={hasConnected}>
+        <LiveBar connected={connected} hasConnected={hasConnected}>
           {current && (
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-(--page-section-gap) gap-y-1 text-sm">
               {broadcastLabel && <span className="font-semibold">{broadcastLabel}</span>}
@@ -258,7 +259,7 @@ export default function TvControlPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="default">{t("tvDisplayLanguageDefault")}</SelectItem>
-                    {(["es", "gl", "en"] as const).map((item) => (
+                    {LANGS.map((item) => (
                       <SelectItem key={item} value={item}>
                         {languageName(item)}
                       </SelectItem>

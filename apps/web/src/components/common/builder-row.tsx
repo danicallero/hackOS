@@ -124,7 +124,7 @@ export function BuilderRow({
           <span className="shrink-0">{icon}</span>
           <span className="min-w-0">
             <span className="type-label block wrap-anywhere">{title}</span>
-            <span className="text-muted-foreground block text-xs">{meta}</span>
+            <span className="block type-meta">{meta}</span>
           </span>
         </PlainButton>
       )}

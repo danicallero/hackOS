@@ -1,8 +1,8 @@
 "use client";
 import { EVENTS, REALTIME_SCOPES } from "@hackos/shared/events";
 import { useEffect, useId, useState } from "react";
+import { SwitchRow } from "@/components/common/form-rows";
 import { HelpdeskError, TopicsPicker } from "@/components/help-desk/shared";
-import { SwitchRow } from "@/components/profile/public-profile-form";
 import { FieldError } from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -134,9 +134,7 @@ export function RequestForm({
           <p className="text-muted-foreground text-sm text-pretty">
             {t("helpDeskCategoriesPresentOnly")}
           </p>
-          {topics.length > 5 ? (
-            <FieldError className="pb-0">{t("helpDeskMaxCategories")}</FieldError>
-          ) : null}
+          {topics.length > 5 ? <FieldError>{t("helpDeskMaxCategories")}</FieldError> : null}
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-challenge`}>{t("helpDeskChallenge")}</Label>
@@ -180,9 +178,11 @@ export function RequestForm({
           ) : null}
         </div>
         <SwitchRow
+          plain
+          labelClassName="font-medium"
           checked={preferSponsor && challenge !== "none"}
           disabled={pending || challenge === "none"}
-          onChange={setPreferSponsor}
+          onCheckedChange={setPreferSponsor}
           label={t("helpDeskPreferSponsor")}
           hint={t("helpDeskPreferSponsorHint")}
         />

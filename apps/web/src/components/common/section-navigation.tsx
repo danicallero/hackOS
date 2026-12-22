@@ -2,7 +2,6 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { usePathname } from "next/navigation";
-import { BackLink } from "@/components/common/back-link";
 import { PageHeader } from "@/components/common/page-header";
 import { UnderlineNav } from "@/components/common/underline-nav";
 import { useUnreadCount } from "@/hooks/use-unread-count";
@@ -92,46 +91,29 @@ export function HomeSectionHeader() {
 }
 
 export function ProjectsSectionHeader({
-  recordAction,
-  recordName,
-  recordState,
   primaryAction,
   secondaryActions,
   management = false,
 }: {
-  recordAction?: React.ReactNode;
-  recordName?: string;
-  recordState?: React.ReactNode;
   primaryAction?: React.ReactNode;
   secondaryActions?: React.ReactNode;
   management?: boolean;
 }) {
   const { t } = useLocale();
   const { status, canAny } = useSessionContext();
-  const pathname = usePathname();
-  const galleryRecord = pathname.startsWith("/gallery");
-  const workspaceTitle = projectsTitle(
-    canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT),
-  );
-  const authenticated = status === "authenticated";
-  const backHref = management ? "/projects" : galleryRecord ? "/gallery" : "/my-project?view=all";
-  const backLabel = t(
-    management ? workspaceTitle : galleryRecord ? "projectGallery" : "myProjects",
-  );
+  const title = management
+    ? projectsTitle(canAny(CAPABILITIES.PROJECTS_READ, CAPABILITIES.PROJECTS_EDIT))
+    : status === "authenticated"
+      ? "projects"
+      : "projectGallery";
   return (
     <div className="space-y-(--page-section-gap)">
       <PageHeader
-        title={
-          recordName ??
-          t(management ? workspaceTitle : authenticated ? "projects" : "projectGallery")
-        }
-        context={recordName ? <BackLink href={backHref} label={backLabel} /> : undefined}
-        state={recordState}
-        primaryAction={recordAction ?? primaryAction}
+        title={t(title)}
+        primaryAction={primaryAction}
         secondaryActions={secondaryActions}
-        nav={recordName ? undefined : <ProjectsNavigation />}
+        nav={<ProjectsNavigation />}
       />
-      {recordName ? <ProjectsNavigation /> : null}
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { formatEventDate } from "@/lib/datetime";
 import { useLocale } from "@/lib/i18n";
 
-export interface VersionHistoryChange {
+interface VersionHistoryChange {
   field: string;
   before: string | null;
   after: string | null;
@@ -138,19 +138,14 @@ export function VersionHistoryPanel({
             <li key={entry.id} className="space-y-2 py-4 first:pt-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="min-w-0 break-words type-label">{entry.title}</p>
-                <time
-                  className="text-muted-foreground text-xs tabular-nums"
-                  dateTime={entry.createdAt}
-                >
+                <time className="type-meta tabular-nums" dateTime={entry.createdAt}>
                   {formatEventDate(entry.createdAt, language, "dateTime")}
                 </time>
               </div>
-              <p className="text-muted-foreground text-xs">
-                {entry.author || t("editedBySystemLabel")}
-              </p>
-              {entry.note && <p className="text-xs font-medium">{entry.note}</p>}
+              <p className="type-meta">{entry.author || t("editedBySystemLabel")}</p>
+              {entry.note && <p className="type-label">{entry.note}</p>}
               {entry.initial ? (
-                <p className="text-muted-foreground text-xs">{t("initialVersionLabel")}</p>
+                <p className="type-meta">{t("initialVersionLabel")}</p>
               ) : entry.changes.length ? (
                 <dl className="space-y-2">
                   {entry.changes.map((change) => (

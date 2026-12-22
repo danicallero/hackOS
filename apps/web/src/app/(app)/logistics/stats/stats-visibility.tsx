@@ -243,10 +243,10 @@ export function StatsVisibility({
           <SkeletonRows rows={3} compact />
         </SkeletonRegion>
       ) : error && roles.length === 0 ? (
-        <FieldError className="pb-0">{error}</FieldError>
+        <FieldError standalone>{error}</FieldError>
       ) : (
         <div className="space-y-4">
-          {error && <FieldError className="pb-0">{error}</FieldError>}
+          {error && <FieldError standalone>{error}</FieldError>}
           <p className="text-muted-foreground text-pretty text-sm">
             {t("statisticsInheritanceHint")}
           </p>
@@ -277,9 +277,7 @@ export function StatsVisibility({
                           className={`text-muted-foreground size-4 shrink-0 ${expanded ? "rotate-180" : ""}`}
                           aria-hidden="true"
                         />
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-                          {role.name}
-                        </span>
+                        <span className="min-w-0 flex-1 truncate type-subheading">{role.name}</span>
                         <StatusBadge
                           tone={
                             role.general_state === "allow"
@@ -318,7 +316,7 @@ export function StatsVisibility({
                         id={`statistics-role-${role.id}`}
                         className="space-y-4 border-t px-4 py-4"
                       >
-                        <p className="text-muted-foreground text-xs">
+                        <p className="type-meta">
                           {t("statisticsRolePermissionHint", { position: role.position })}
                         </p>
                         <div className="divide-border/60 divide-y">
@@ -347,6 +345,7 @@ export function StatsVisibility({
                                     </StatusBadge>
                                   )}
                                   <PermissionStateControl
+                                    label={panelLabel(panel, panelLabels, language, t)}
                                     state={state}
                                     disabled={pending !== null}
                                     onChange={(next) => void setPanelState(panel, role.id, next)}
@@ -377,7 +376,7 @@ export function StatsVisibility({
                   ))}
                 </SelectContent>
               </Select>
-              <span className="text-muted-foreground text-xs">{t("addStatisticsRoleHint")}</span>
+              <span className="type-meta">{t("addStatisticsRoleHint")}</span>
             </div>
           )}
         </div>

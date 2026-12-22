@@ -4,7 +4,9 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { type Column, DataTable } from "@/components/common/data-table";
+import { Meter } from "@/components/common/meter";
 import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
+import { PersonCell } from "@/components/common/person-cell";
 import { PlainButton } from "@/components/common/plain-button";
 import { UserAvatar } from "@/components/common/user-avatar";
 import { memberName } from "@/components/logistics/rsvp-matrix";
@@ -107,17 +109,9 @@ export function DietTiles({
                       <CheckIcon aria-hidden="true" weight="bold" className="size-4 shrink-0" />
                     )}
                   </span>
-                  <span className="font-semibold text-lg tabular-nums @lg:text-2xl">{n}</span>
+                  <span className="type-figure text-base @lg:text-2xl">{n}</span>
                 </span>
-                <span
-                  aria-hidden="true"
-                  className="block h-1.5 overflow-hidden rounded-full bg-foreground/10"
-                >
-                  <span
-                    className="block h-full rounded-full bg-primary"
-                    style={{ width: `${(n / max) * 100}%` }}
-                  />
-                </span>
+                <Meter share={n / max} className="h-1.5 bg-foreground/10" />
               </PlainButton>
             </li>
           );
@@ -134,16 +128,6 @@ export function DietTiles({
 
 const WRAP = "whitespace-normal wrap-anywhere";
 
-const avatar = (entry: DietEntry) => (
-  <UserAvatar
-    decorative
-    name={memberName(entry)}
-    userId={entry.userId}
-    image={entry.photoUrl}
-    className="size-7"
-  />
-);
-
 export function DietsTable({ people }: { people: DietEntry[] }) {
   const { t, language } = useLocale();
   const canReadUsers = useCan(CAPABILITIES.USERS_READ);
@@ -155,12 +139,15 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
       header: t("columnPerson"),
       width: "w-[25%]",
       headerClassName: "pl-4",
-      className: `${WRAP} pl-4 font-medium`,
+      className: `${WRAP} pl-4 type-row-title`,
       cell: (entry) => (
-        <span className="flex items-center gap-2">
-          {avatar(entry)}
-          <span className="min-w-0">{memberName(entry)}</span>
-        </span>
+        <PersonCell
+          size="sm"
+          wrap
+          userId={entry.userId}
+          name={memberName(entry)}
+          image={entry.photoUrl}
+        />
       ),
     },
     {
@@ -222,16 +209,21 @@ export function DietsTable({ people }: { people: DietEntry[] }) {
             )}
           </>
         );
+        const leading = (
+          <UserAvatar
+            decorative
+            name={memberName(entry)}
+            userId={entry.userId}
+            image={entry.photoUrl}
+            className="size-7"
+          />
+        );
         return canReadUsers ? (
-          <MobileLinkRow
-            title={memberName(entry)}
-            leading={avatar(entry)}
-            href={profileHref(entry)}
-          >
+          <MobileLinkRow title={memberName(entry)} leading={leading} href={profileHref(entry)}>
             {facts}
           </MobileLinkRow>
         ) : (
-          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={avatar(entry)}>
+          <MobileRow name={memberName(entry)} title={memberName(entry)} leading={leading}>
             {facts}
           </MobileRow>
         );

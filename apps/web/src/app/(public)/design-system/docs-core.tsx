@@ -1,0 +1,1595 @@
+"use client";
+
+import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
+import Link from "next/link";
+import { useState } from "react";
+import { ActionGroup } from "@/components/common/action-group";
+import { BackLink } from "@/components/common/back-link";
+import { ContextualSaveBar } from "@/components/common/contextual-save-bar";
+import { type Column, DataTable } from "@/components/common/data-table";
+import { DisclosureButton } from "@/components/common/disclosure-button";
+import { InlineTextCell } from "@/components/common/editable-cells";
+import { EmptyState } from "@/components/common/empty-state";
+import { FormActions } from "@/components/common/form-actions";
+import { FieldRow, FormRowsVariant } from "@/components/common/form-rows";
+import { InlineConfirm } from "@/components/common/inline-confirm";
+import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
+import { KpiStrip } from "@/components/common/kpi-strip";
+import { ListToolbar } from "@/components/common/list-toolbar";
+import { Lane, LaneSection, LiveBar } from "@/components/common/live-bar";
+import { PageRow, PageSection, RowList } from "@/components/common/page-section";
+import { CountFacts, KeyFacts } from "@/components/common/record-layout";
+import {
+  AnnotatedSection,
+  SettingsNav,
+  SettingsSections,
+} from "@/components/common/settings-layout";
+import { StatusBadge } from "@/components/common/status-badge";
+import { TableAddRow } from "@/components/common/table-add-row";
+import {
+  DayHeading,
+  TimeGrid,
+  TimeGridRows,
+  timeAxis,
+  timeBlockClass,
+  timeBlockTitleClass,
+  timeWindows,
+} from "@/components/common/time-grid";
+import { UserAvatar } from "@/components/common/user-avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useLocale } from "@/lib/i18n";
+import type { SaveState } from "@/lib/save-state";
+import { matchesSearch } from "@/lib/search-text";
+import { useDemoRows } from "./demo-rows";
+import {
+  booleanProp,
+  type ComponentDoc,
+  MatrixRow,
+  type PlaygroundValues,
+  Preview,
+  prop,
+  requiredProp,
+} from "./doc-kit";
+import { PersonStatus, useCopyAndDelete, usePersonColumns } from "./people-demo";
+import { RecordSpecimen } from "./record-specimens";
+import { RequestsDemo } from "./requests-demo";
+import {
+  designSystemHref,
+  SAMPLE_DOOR,
+  SAMPLE_PEOPLE,
+  SAMPLE_QUEUE,
+  SAMPLE_REQUESTS,
+  SAMPLE_ROLE_LABELS,
+  type SamplePerson,
+  type SampleQueueEntry,
+} from "./samples";
+
+const wait = () => new Promise((resolve) => setTimeout(resolve, 600));
+
+/** The reference column is narrower than the page a table gets, so only phones and `phone` use rows. */
+function usePeopleTable({ phone = false } = {}) {
+  const { t } = useLocale();
+  const narrow = useIsMobile() || phone;
+  const columns = usePersonColumns();
+  return {
+    columns,
+    getRowId: (person: SamplePerson) => person.id,
+    rowName: (person: SamplePerson) => person.name,
+    empty: { title: t("designSystemSampleEmpty"), art: "people" as const },
+    renderMobileRow: narrow
+      ? (person: SamplePerson) => (
+          <PageRow
+            href={designSystemHref("record")}
+            title={person.name}
+            subtitle={person.email}
+            trailing={<PersonStatus confirmed={person.confirmed} />}
+          />
+        )
+      : undefined,
+  };
+}
+
+function PeopleTableDemo() {
+  const { t } = useLocale();
+  const table = usePeopleTable();
+  const { rows, setRows, remove } = useDemoRows(SAMPLE_PEOPLE);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState(() => new Set<string>());
+  const clear = () => setSelected(new Set());
+  const rowActions = useCopyAndDelete(setRows, remove);
+  return (
+    <div className="space-y-4">
+      <ListToolbar
+        search={{ label: t("designSystemSampleSearch"), value: query, onValueChange: setQuery }}
+        selection={{
+          count: selected.size,
+          onClear: clear,
+          actions: (
+            <Button
+              variant="outline"
+              onClick={() => {
+                remove([...selected]);
+                clear();
+              }}
+            >
+              {t("remove")}
+            </Button>
+          ),
+        }}
+      />
+      <DataTable
+        {...table}
+        data={rows.filter((person) => matchesSearch(`${person.name} ${person.email}`, query))}
+        getRowHref={() => designSystemHref("record")}
+        rowActions={rowActions}
+        pageSize={5}
+        selectable
+        selectedIds={selected}
+        onSelectionChange={setSelected}
+        filteredEmpty={{ active: Boolean(query.trim()), onClear: () => setQuery("") }}
+      />
+    </div>
+  );
+}
+
+function EditableTableDemo() {
+  const { t } = useLocale();
+  const { rows, setRows, remove, update } = useDemoRows(SAMPLE_PEOPLE.slice(0, 3));
+  const grid = "ds-table-grid";
+  const text = (id: "name" | "email", label: string): Column<SamplePerson> => ({
+    id,
+    header: label,
+    editable: true,
+    cell: (person) => (
+      <InlineTextCell
+        grid={grid}
+        fieldLabel={label}
+        value={person[id]}
+        errorTitle={label}
+        errorMessage={t("designSystemSampleSaveError")}
+        onSave={async (next) => {
+          update(person.id, { [id]: next });
+          return true;
+        }}
+      />
+    ),
+  });
+  return (
+    <DataTable
+      grid={grid}
+      columns={[text("name", t("name")), text("email", t("email"))]}
+      data={rows}
+      getRowId={(person) => person.id}
+      rowName={(person) => person.name}
+      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      rowActions={(person) => [
+        {
+          id: "remove",
+          label: t("remove"),
+          icon: <TrashIcon aria-hidden="true" />,
+          destructive: true,
+          onSelect: () => remove([person.id]),
+        },
+      ]}
+      appendRow={
+        <TableAddRow
+          label={t("addAction")}
+          colSpan={3}
+          empty={rows.length === 0}
+          onClick={() =>
+            setRows((current) => [
+              ...current,
+              { ...SAMPLE_PEOPLE[current.length % SAMPLE_PEOPLE.length], id: `new-${Date.now()}` },
+            ])
+          }
+        />
+      }
+    />
+  );
+}
+
+function TableStates() {
+  const { t } = useLocale();
+  const table = usePeopleTable();
+  const [filtered, setFiltered] = useState(true);
+  const [failed, setFailed] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const people = SAMPLE_PEOPLE.slice(0, 2);
+  const retry = async () => {
+    setFailed(false);
+    setLoading(true);
+    await wait();
+    setLoading(false);
+  };
+  const states = [
+    { name: "loading", table: <DataTable {...table} data={[]} loading skeletonMeta /> },
+    { name: "empty", table: <DataTable {...table} data={[]} /> },
+    {
+      name: "filteredEmpty",
+      table: (
+        <DataTable
+          {...table}
+          data={filtered ? [] : people}
+          filteredEmpty={{ active: filtered, onClear: () => setFiltered(false) }}
+        />
+      ),
+    },
+    {
+      name: "error",
+      table: (
+        <DataTable
+          {...table}
+          data={failed || loading ? [] : people}
+          loading={loading}
+          skeletonMeta
+          error={
+            failed ? { title: t("couldNotLoadPeople"), onRetry: () => void retry() } : undefined
+          }
+        />
+      ),
+    },
+  ];
+  return (
+    <div className="space-y-8">
+      {states.map((state) => (
+        <div key={state.name} className="min-w-0 space-y-2">
+          <p className="type-meta">{state.name}</p>
+          {state.table}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TablePlayground({ values }: { values: PlaygroundValues }) {
+  const table = usePeopleTable();
+  const [selected, setSelected] = useState(() => new Set<string>());
+  return (
+    <div className="w-full min-w-0">
+      <DataTable
+        {...table}
+        data={SAMPLE_PEOPLE.filter((person) => person.role === "Participant")}
+        loading={values.loading === true}
+        hideConstantColumns={values.hideConstantColumns === true}
+        selectable={values.selectable === true}
+        pageSize={Number(values.pageSize)}
+        selectedIds={selected}
+        onSelectionChange={setSelected}
+      />
+    </div>
+  );
+}
+
+function RemoveInMenu({ exposed = false }: { exposed?: boolean }) {
+  const { t } = useLocale();
+  const { rows, remove } = useDemoRows(SAMPLE_PEOPLE.slice(0, 2));
+  return (
+    <DataTable
+      columns={[{ id: "name", header: t("name"), cell: (person) => person.name }]}
+      data={rows}
+      getRowId={(person) => person.id}
+      rowName={(person) => person.name}
+      empty={{ title: t("designSystemSampleEmpty"), art: "people" }}
+      rowControl={
+        exposed
+          ? {
+              width: "w-28",
+              cell: (person) => (
+                <Button variant="destructive" onClick={() => remove([person.id])}>
+                  {t("remove")}
+                </Button>
+              ),
+            }
+          : undefined
+      }
+      rowActions={
+        exposed
+          ? undefined
+          : (person) => [
+              {
+                id: "remove",
+                label: t("remove"),
+                icon: <TrashIcon aria-hidden="true" />,
+                destructive: true,
+                onSelect: () => remove([person.id]),
+              },
+            ]
+      }
+    />
+  );
+}
+
+export const DATA_TABLE_DOC: ComponentDoc = {
+  purpose: "dsDocDataTablePurpose",
+  usage: "dsDocDataTableUsage",
+  accessibility: "dsDocDataTableA11y",
+  playground: (values) => <TablePlayground values={values} />,
+  preview: (
+    <Preview className="block">
+      <PeopleTableDemo />
+    </Preview>
+  ),
+  variantNotes: [
+    { label: "sortValue", text: "dsDocDataTableSort" },
+    { label: "renderMobileRow", text: "dsDocDataTablePhone" },
+    { label: "grid, appendRow", text: "dsDocDataTableGrid" },
+  ],
+  variants: (
+    <Preview className="block space-y-8">
+      <div className="max-w-sm space-y-2">
+        <p className="type-meta">renderMobileRow</p>
+        <PhoneTable />
+      </div>
+      <div className="min-w-0 space-y-2">
+        <p className="type-meta">grid, appendRow</p>
+        <EditableTableDemo />
+      </div>
+    </Preview>
+  ),
+  states: (
+    <Preview className="block">
+      <TableStates />
+    </Preview>
+  ),
+  props: [
+    requiredProp("columns", "Column<T>[]", "dsPropDataTableColumns"),
+    prop("columns[].sortValue", "(row: T) => string | number", "dsPropDataTableSortValue"),
+    prop("columns[].attribute", "(row: T) => unknown", "dsPropDataTableAttribute"),
+    prop("columns[].align", '"left" | "right" | "center"', "dsPropDataTableAlign", '"left"'),
+    prop("columns[].width", "string", "dsPropDataTableWidth"),
+    prop("columns[].footer", "ReactNode", "dsPropDataTableFooter"),
+    {
+      name: "columns[].editable",
+      type: "boolean",
+      fixed: true,
+      description: "dsPropDataTableEditable",
+    },
+    requiredProp("data", "T[]", "dsPropDataTableData"),
+    requiredProp("getRowId", "(row: T) => string", "dsPropDataTableRowId"),
+    requiredProp("empty", "{ title, description?, action?, art }", "dsPropDataTableEmpty"),
+    prop("filteredEmpty", "{ active, onClear, title? }", "dsPropDataTableFiltered"),
+    prop("error", "{ title, cause?, onRetry? }", "dsPropDataTableError"),
+    booleanProp("loading", "dsPropDataTableLoading"),
+    { ...booleanProp("skeletonMeta", "dsPropDataTableSkeletonMeta"), fixed: true },
+    prop("getRowHref", "(row: T) => string | null", "dsPropDataTableHref"),
+    prop("onRowClick", "(row: T) => void", "dsPropDataTableClick"),
+    prop("rowActions", "(row: T) => RowAction[]", "dsPropDataTableActions"),
+    prop("rowName", "(row: T) => string", "dsPropDataTableRowName"),
+    prop("rowControl", "{ width, cell }", "dsPropDataTableControl"),
+    prop("renderMobileRow", "(row: T) => ReactNode", "dsPropDataTableMobile"),
+    booleanProp("hideConstantColumns", "dsPropDataTableConstant"),
+    booleanProp("selectable", "dsPropDataTableSelectable"),
+    prop("selectedIds", "Set<string>", "dsPropDataTableSelected"),
+    prop("onSelectionChange", "(ids: Set<string>) => void", "dsPropDataTableSelection"),
+    prop("selectionMenu", "ReactNode", "dsPropDataTableSelectionMenu"),
+    {
+      name: "pageSize",
+      type: "number",
+      values: ["3", "10"],
+      description: "dsPropDataTablePageSize",
+    },
+    prop("pageSizeOptions", "readonly number[]", "dsPropDataTablePageOptions"),
+    prop("stateKey", "string", "dsPropDataTableStateKey"),
+    prop("sort", "readonly SortKey[]", "dsPropDataTableServerSort"),
+    prop("onSortChange", "(sort: SortKey[]) => void", "dsPropDataTableSortChange"),
+    prop("grid", "string", "dsPropDataTableGrid"),
+    prop("appendRow", "ReactNode", "dsPropDataTableAppend"),
+    prop("renderRow", "(row, props, cells) => ReactNode", "dsPropDataTableRenderRow"),
+    prop("className", "string", "dsPropClassName"),
+    prop("tableClassName", "string", "dsPropDataTableTableClass"),
+  ],
+  guidelines: [
+    {
+      do: {
+        text: "dsDocDataTableDo1",
+        demo: (
+          <div className="w-full">
+            <RemoveInMenu />
+          </div>
+        ),
+      },
+      dont: {
+        text: "dsDocDataTableDont1",
+        demo: (
+          <div className="w-full">
+            <RemoveInMenu exposed />
+          </div>
+        ),
+      },
+    },
+  ],
+  related: [
+    "row-actions",
+    "mobile-row",
+    "list-toolbar",
+    "table-add-row",
+    "inline-text-cell",
+    "page-row",
+    "split-view",
+    "editable-row-actions",
+    "sponsor-sheet",
+    "kpi-strip",
+  ],
+};
+
+function PhoneTable() {
+  const table = usePeopleTable({ phone: true });
+  return <DataTable {...table} data={SAMPLE_PEOPLE.slice(0, 3)} />;
+}
+
+function KpiDemo() {
+  const { t } = useLocale();
+  return (
+    <KpiStrip
+      className="w-full"
+      label={t("designSystemSampleOverview")}
+      items={[
+        {
+          id: "submitted",
+          label: t("designSystemSampleSubmitted"),
+          value: 534,
+          href: designSystemHref("index"),
+        },
+        { id: "confirmed", label: t("confirmed"), value: 312, meter: 312 / 500 },
+        { id: "projects", label: t("projects"), value: 64, context: "+8" },
+        { id: "accredited", label: t("accredited"), value: null },
+      ]}
+    />
+  );
+}
+
+function KpiGuideline({ value }: { value: number | null }) {
+  const { t } = useLocale();
+  return (
+    <KpiStrip
+      className="w-full"
+      label={t("designSystemSampleOverview")}
+      items={[{ id: "accredited", label: t("accredited"), value }]}
+    />
+  );
+}
+
+export const KPI_STRIP_DOC: ComponentDoc = {
+  purpose: "dsDocKpiStripPurpose",
+  usage: "dsDocKpiStripUsage",
+  accessibility: "dsDocKpiStripA11y",
+  preview: (
+    <Preview>
+      <KpiDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("items", "Kpi[]", "dsPropKpiStripItems"),
+    { name: "items[].id", type: "string", required: true, description: "dsPropKpiStripId" },
+    {
+      name: "items[].label",
+      type: "string",
+      required: true,
+      description: "dsPropKpiStripItemLabel",
+    },
+    {
+      name: "items[].value",
+      type: "ReactNode | null",
+      required: true,
+      description: "dsPropKpiStripValue",
+    },
+    prop("items[].context", "ReactNode", "dsPropKpiStripContext"),
+    prop("items[].meter", "number", "dsPropKpiStripMeter"),
+    prop("items[].href", "string", "dsPropKpiStripHref"),
+    requiredProp("label", "string", "dsPropKpiStripLabel"),
+    prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocKpiStripDo1", demo: <KpiGuideline value={null} /> },
+      dont: { text: "dsDocKpiStripDont1", demo: <KpiGuideline value={0} /> },
+    },
+  ],
+  related: ["chart-panel", "figure-list", "data-table", "meter"],
+};
+
+function PageRowDemo() {
+  const { t } = useLocale();
+  const { rows, remove } = useDemoRows(SAMPLE_PEOPLE.slice(0, 3));
+  return (
+    <div className="w-full max-w-xl">
+      <RowList>
+        {rows.map((person) => (
+          <PageRow
+            key={person.id}
+            href={designSystemHref("record")}
+            leading={
+              <UserAvatar
+                name={person.name}
+                userId={person.id}
+                image={null}
+                decorative
+                className="size-9"
+              />
+            }
+            title={person.name}
+            subtitle={t(SAMPLE_ROLE_LABELS[person.role])}
+            actions={
+              <Button variant="outline" onClick={() => remove([person.id])}>
+                {t("remove")}
+              </Button>
+            }
+          />
+        ))}
+      </RowList>
+    </div>
+  );
+}
+
+function PageRowVariants() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="space-y-4">
+      <MatrixRow label="href, trailing">
+        <div className="min-w-0 flex-1">
+          <PageRow
+            href={designSystemHref("record")}
+            title="Open Campus"
+            subtitle="Ada Lovelace, Grace Hopper"
+            trailing={<PersonStatus confirmed />}
+          />
+        </div>
+      </MatrixRow>
+      <MatrixRow label="href={null}">
+        <div className="min-w-0 flex-1">
+          <PageRow href={null} title="LocalLens" trailing="12" />
+        </div>
+      </MatrixRow>
+      <MatrixRow label="actions">
+        <div className="min-w-0 flex-1">
+          <PageRow
+            href={null}
+            title={t("designSystemSampleRoom")}
+            actions={
+              <Switch
+                aria-label={t("designSystemSampleRoom")}
+                checked={open}
+                onCheckedChange={setOpen}
+              />
+            }
+          />
+        </div>
+      </MatrixRow>
+      <MatrixRow label="live">
+        <div className="min-w-0 flex-1">
+          <PageRow href={null} live title="GreenRoutes" subtitle={t("presentingNow")} />
+        </div>
+      </MatrixRow>
+      <MatrixRow label="compact">
+        <div className="min-w-0 flex-1">
+          <PageRow href={null} compact title="AquaSense" />
+        </div>
+      </MatrixRow>
+    </div>
+  );
+}
+
+function PageRowGuideline({ linked }: { linked: boolean }) {
+  const { t } = useLocale();
+  const href = designSystemHref("record");
+  return (
+    <div className="min-w-0 flex-1">
+      <PageRow
+        href={linked ? href : null}
+        title="Open Campus"
+        actions={
+          linked ? undefined : (
+            <Button asChild variant="outline">
+              <Link href={href}>{t("open")}</Link>
+            </Button>
+          )
+        }
+      />
+    </div>
+  );
+}
+
+export const PAGE_ROW_DOC: ComponentDoc = {
+  purpose: "dsDocPageRowPurpose",
+  usage: "dsDocPageRowUsage",
+  accessibility: "dsDocPageRowA11y",
+  playground: ({ title, subtitle, live, compact }) => (
+    <div className="w-full max-w-md">
+      <PageRow
+        href={designSystemHref("record")}
+        title={String(title)}
+        subtitle={String(subtitle)}
+        live={live === true}
+        compact={compact === true}
+      />
+    </div>
+  ),
+  preview: (
+    <Preview>
+      <PageRowDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <PageRowVariants />
+    </Preview>
+  ),
+  props: [
+    requiredProp("href", "string | null", "dsPropPageRowHref"),
+    { ...requiredProp("title", "string", "dsPropPageRowTitle"), sample: "designSystemSampleRoom" },
+    {
+      name: "subtitle",
+      type: "string | null",
+      sample: "presentingNow",
+      description: "dsPropPageRowSubtitle",
+    },
+    prop("leading", "ReactNode", "dsPropPageRowLeading"),
+    prop("trailing", "ReactNode", "dsPropPageRowTrailing"),
+    prop("actions", "ReactNode", "dsPropPageRowActions"),
+    booleanProp("live", "dsPropPageRowLive"),
+    booleanProp("compact", "dsPropPageRowCompact"),
+    requiredProp("RowList children", "ReactNode", "dsPropPageRowList"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocPageRowDo1", demo: <PageRowGuideline linked /> },
+      dont: { text: "dsDocPageRowDont1", demo: <PageRowGuideline linked={false} /> },
+    },
+  ],
+  related: ["page-section", "limited-section", "data-table", "mobile-row", "sortable-item"],
+};
+
+function FactsVariants() {
+  const { t } = useLocale();
+  const person = SAMPLE_PEOPLE[1];
+  return (
+    <div className="space-y-4">
+      <MatrixRow label="KeyFacts">
+        <KeyFacts>
+          <span key="email">{person.email}</span>
+          <span key="role">{t(SAMPLE_ROLE_LABELS[person.role])}</span>
+        </KeyFacts>
+      </MatrixRow>
+      <MatrixRow label="CountFacts">
+        <CountFacts
+          items={[
+            { label: t("projects"), count: 2 },
+            { label: t("activity"), count: 14 },
+          ]}
+        />
+      </MatrixRow>
+    </div>
+  );
+}
+
+function FactsGuideline({ joined }: { joined: boolean }) {
+  const { t } = useLocale();
+  const { email, role } = SAMPLE_PEOPLE[1];
+  const label = t(SAMPLE_ROLE_LABELS[role]);
+  return joined ? (
+    <span className="type-meta">{`${email} | ${label}`}</span>
+  ) : (
+    <KeyFacts>
+      <span key="email">{email}</span>
+      <span key="role">{label}</span>
+    </KeyFacts>
+  );
+}
+
+export const RECORD_LAYOUT_DOC: ComponentDoc = {
+  purpose: "dsDocRecordLayoutPurpose",
+  usage: "dsDocRecordLayoutUsage",
+  accessibility: "dsDocRecordLayoutA11y",
+  preview: (
+    <Preview className="block">
+      <RecordSpecimen />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <FactsVariants />
+    </Preview>
+  ),
+  props: [
+    requiredProp("header", "ReactNode", "dsPropRecordLayoutHeader"),
+    prop("views", "ReactNode", "dsPropRecordLayoutViews"),
+    prop("aside", "ReactNode", "dsPropRecordLayoutAside"),
+    requiredProp("children", "ReactNode", "dsPropRecordLayoutChildren"),
+    booleanProp("wide", "dsPropRecordLayoutWide"),
+    prop("backdrop", "{ color?, ambient? }", "dsPropRecordLayoutBackdrop"),
+    requiredProp("KeyFacts children", "ReactNode", "dsPropRecordLayoutFacts"),
+    prop("KeyFacts className", "string", "dsPropClassName"),
+    requiredProp("CountFacts items", "{ label, count }[]", "dsPropRecordLayoutCounts"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocRecordLayoutDo1", demo: <FactsGuideline joined={false} /> },
+      dont: { text: "dsDocRecordLayoutDont1", demo: <FactsGuideline joined /> },
+    },
+  ],
+  related: [
+    "page-header",
+    "property-list",
+    "underline-nav",
+    "page-section",
+    "back-link",
+    "split-view",
+    "page-layout",
+  ],
+};
+
+function SplitViewDemo() {
+  const { t } = useLocale();
+  const { rows, remove } = useDemoRows(SAMPLE_REQUESTS);
+  return (
+    <RequestsDemo
+      storageKey="design-system-split-view"
+      source={rows}
+      status={(request) =>
+        request.minutesAgo < 10 && (
+          <StatusBadge tone="info">{t("designSystemSampleNew")}</StatusBadge>
+        )
+      }
+      actions={(request) => <Button onClick={() => remove([request.id])}>{t("remove")}</Button>}
+    />
+  );
+}
+
+export const SPLIT_VIEW_DOC: ComponentDoc = {
+  purpose: "dsDocSplitViewPurpose",
+  usage: "dsDocSplitViewUsage",
+  accessibility: "dsDocSplitViewA11y",
+  preview: (
+    <Preview className="block">
+      <SplitViewDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("label", "string", "dsPropSplitViewLabel"),
+    requiredProp("items", "readonly T[]", "dsPropSplitViewItems"),
+    requiredProp("getKey", "(item: T) => string", "dsPropSplitViewKey"),
+    requiredProp(
+      "renderItem",
+      "(item: T, selected: boolean) => ReactNode",
+      "dsPropSplitViewRenderItem",
+    ),
+    requiredProp("renderDetail", "(item: T) => ReactNode", "dsPropSplitViewRenderDetail"),
+    requiredProp("selectedKey", "string | null", "dsPropSplitViewSelected"),
+    requiredProp("onSelectedKeyChange", "(key: string | null) => void", "dsPropSplitViewChange"),
+    prop("toolbar", "ReactNode", "dsPropSplitViewToolbar"),
+    prop("ruled", "boolean", "dsPropSplitViewRuled", "true"),
+    requiredProp("empty", "ReactNode", "dsPropSplitViewEmpty"),
+    requiredProp("storageKey", "string", "dsPropSplitViewStorage"),
+    requiredProp("SplitViewItem title", "ReactNode", "dsPropSplitViewItemTitle"),
+    prop("SplitViewItem status", "ReactNode", "dsPropSplitViewItemStatus"),
+    prop("SplitViewItem meta", "ReactNode", "dsPropSplitViewItemMeta"),
+    prop("SplitViewItem time", "ReactNode", "dsPropSplitViewItemTime"),
+    requiredProp("SplitViewHeader title", "ReactNode", "dsPropSplitViewHeaderTitle"),
+    prop("SplitViewHeader facts", "ReactNode", "dsPropSplitViewHeaderFacts"),
+    prop("SplitViewHeader actions", "ReactNode", "dsPropSplitViewHeaderActions"),
+    prop("SplitViewHeader headingLevel", "2 | 3", "dsPropHeadingLevel", "2"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocSplitViewDo1" },
+      dont: { text: "dsDocSplitViewDont1" },
+    },
+  ],
+  related: ["data-table", "list-toolbar", "record-layout", "empty-state"],
+};
+
+function LiveConsoleDemo() {
+  const { t } = useLocale();
+  const [paused, setPaused] = useState(false);
+  const [door, setDoor] = useState<SampleQueueEntry[]>(SAMPLE_DOOR);
+  const [queue, setQueue] = useState<SampleQueueEntry[]>(SAMPLE_QUEUE);
+  const [evaluated, setEvaluated] = useState(0);
+  const move = (entry: SampleQueueEntry) => {
+    setQueue((current) => current.filter((item) => item.id !== entry.id));
+    setDoor((current) => [...current, entry]);
+  };
+  const finish = (entry: SampleQueueEntry) => {
+    setDoor((current) => current.filter((item) => item.id !== entry.id));
+    setEvaluated((count) => count + 1);
+  };
+  const rows = (entries: SampleQueueEntry[], label: string, act: typeof move) => (
+    <RowList>
+      {entries.map((entry) => (
+        <PageRow
+          key={entry.id}
+          href={null}
+          title={entry.project}
+          subtitle={entry.team}
+          actions={
+            <Button variant="outline" disabled={paused} onClick={() => act(entry)}>
+              {label}
+            </Button>
+          }
+        />
+      ))}
+    </RowList>
+  );
+  return (
+    <div>
+      <LiveBar
+        scope={<span className="type-row-title">{t("designSystemSampleRoom")}</span>}
+        connected
+        action={
+          <Button variant={paused ? "default" : "outline"} onClick={() => setPaused(!paused)}>
+            {t(paused ? "resume" : "pause")}
+          </Button>
+        }
+      >
+        <CountFacts items={[{ label: t("designSystemSampleEvaluated"), count: evaluated }]} />
+      </LiveBar>
+      <Lane className="pt-6">
+        <LaneSection headingLevel={4} title={t("designSystemSampleAtDoor")} count={door.length}>
+          {door.length === 0 && <EmptyState art="hand" title={t("designSystemSampleDoorEmpty")} />}
+          {rows(door, t("designSystemSampleFinish"), finish)}
+        </LaneSection>
+        <LaneSection headingLevel={4} title={t("judgingQueue")} count={queue.length}>
+          {queue.length === 0 && (
+            <EmptyState art="people" title={t("designSystemSampleQueueEmpty")} />
+          )}
+          {rows(queue, t("call"), move)}
+        </LaneSection>
+      </Lane>
+    </div>
+  );
+}
+
+function LiveBarSample({
+  connected,
+  hasConnected = true,
+}: {
+  connected?: boolean;
+  hasConnected?: boolean;
+}) {
+  const { t } = useLocale();
+  return (
+    <LiveBar
+      className="static w-full"
+      scope={<span className="type-row-title">{t("designSystemSampleRoom")}</span>}
+      connected={connected}
+      hasConnected={hasConnected}
+    />
+  );
+}
+
+export const LIVE_BAR_DOC: ComponentDoc = {
+  purpose: "dsDocLiveBarPurpose",
+  usage: "dsDocLiveBarUsage",
+  accessibility: "dsDocLiveBarA11y",
+  playground: ({ connected, hasConnected }) => (
+    <LiveBarSample connected={connected === true} hasConnected={hasConnected === true} />
+  ),
+  preview: (
+    <Preview className="block">
+      <LiveConsoleDemo />
+    </Preview>
+  ),
+  props: [
+    prop("scope", "ReactNode", "dsPropLiveBarScope"),
+    prop("connected", "boolean", "dsPropLiveBarConnected"),
+    prop("hasConnected", "boolean", "dsPropLiveBarHasConnected", "true"),
+    prop("children", "ReactNode", "dsPropLiveBarChildren"),
+    prop("action", "ReactNode", "dsPropLiveBarAction"),
+    prop("className", "string", "dsPropClassName"),
+    prop("Lane children", "ReactNode", "dsPropLiveBarLane"),
+    requiredProp("LaneSection title", "string", "dsPropLiveBarSectionTitle"),
+    prop("LaneSection count", "ReactNode", "dsPropLiveBarCount"),
+    prop("LaneSection action", "ReactNode", "dsPropPageSectionAction"),
+    prop("LaneSection headingLevel", "2 | 3 | 4", "dsPropHeadingLevel", "2"),
+    requiredProp("LaneSection children", "ReactNode", "dsPropLiveBarSectionChildren"),
+    prop("LaneSection className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocLiveBarDo1", demo: <LiveBarSample connected /> },
+      dont: { text: "dsDocLiveBarDont1", demo: <LiveBarSample connected={false} /> },
+    },
+  ],
+  related: ["connection-indicator", "page-header", "page-row", "stale-data-notice"],
+};
+
+function SaveBarDemo() {
+  const { t, language } = useLocale();
+  return <SaveBarForm key={language} name={t("designSystemSampleRoom")} />;
+}
+
+function SaveBarForm({ name }: { name: string }) {
+  const { t } = useLocale();
+  const [saved, setSaved] = useState(name);
+  const [draft, setDraft] = useState(saved);
+  const [pending, setPending] = useState(false);
+  return (
+    <form
+      className="w-full max-w-md"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setPending(true);
+        await wait();
+        setSaved(draft);
+        setPending(false);
+      }}
+    >
+      <FieldRow id="ds-save-bar-name" label={t("name")}>
+        <Input
+          id="ds-save-bar-name"
+          value={draft}
+          disabled={pending}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+      </FieldRow>
+      <ContextualSaveBar
+        dirty={draft !== saved}
+        pending={pending}
+        disabled={!draft.trim()}
+        onDiscard={() => setDraft(saved)}
+      />
+    </form>
+  );
+}
+
+export const CONTEXTUAL_SAVE_BAR_DOC: ComponentDoc = {
+  purpose: "dsDocSaveBarPurpose",
+  usage: "dsDocSaveBarUsage",
+  accessibility: "dsDocSaveBarA11y",
+  preview: (
+    <Preview>
+      <SaveBarDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("dirty", "boolean", "dsPropSaveBarDirty"),
+    requiredProp("pending", "boolean", "dsPropSaveBarPending"),
+    booleanProp("disabled", "dsPropSaveBarDisabled"),
+    requiredProp("onDiscard", "() => void", "dsPropSaveBarDiscard"),
+  ],
+  guidelines: [{ do: { text: "dsDocSaveBarDo1" }, dont: { text: "dsDocSaveBarDont1" } }],
+  related: ["form-actions", "save-status", "annotated-section"],
+};
+
+const SETTINGS = ["eventTitle", "venueSectionTitle"] as const;
+
+function AnnotatedDemo() {
+  const { t } = useLocale();
+  return (
+    <div className="grid min-w-0 gap-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
+      <SettingsNav
+        label={t("sections")}
+        current="eventTitle"
+        groups={[
+          {
+            id: "general",
+            items: SETTINGS.map((id) => ({
+              id,
+              label: t(id),
+              href:
+                id === "eventTitle"
+                  ? designSystemHref("annotated-section")
+                  : designSystemHref("settings", "&section=venue"),
+            })),
+          },
+        ]}
+      />
+      <div className="@container/settings min-w-0">
+        <FormRowsVariant value="settings">
+          <SettingsSections>
+            <AnnotatedSection title={t("surfaceIdentity")}>
+              <FieldRow id="ds-annotated-name" label={t("name")}>
+                <Input id="ds-annotated-name" defaultValue="HackUDC 2027" />
+              </FieldRow>
+              <FieldRow id="ds-annotated-tagline" label={t("taglineLabel")}>
+                <Input id="ds-annotated-tagline" defaultValue={t("surfaceTagline")} />
+              </FieldRow>
+            </AnnotatedSection>
+            <AnnotatedSection title={t("venueSectionTitle")}>
+              <FieldRow id="ds-annotated-venue" label={t("venueNameLabel")}>
+                <Input id="ds-annotated-venue" defaultValue={t("designSystemSampleRoom")} />
+              </FieldRow>
+            </AnnotatedSection>
+          </SettingsSections>
+        </FormRowsVariant>
+      </div>
+    </div>
+  );
+}
+
+export const ANNOTATED_SECTION_DOC: ComponentDoc = {
+  purpose: "dsDocAnnotatedPurpose",
+  usage: "dsDocAnnotatedUsage",
+  accessibility: "dsDocAnnotatedA11y",
+  preview: (
+    <Preview className="block">
+      <AnnotatedDemo />
+    </Preview>
+  ),
+  props: [
+    prop("title", "ReactNode", "dsPropAnnotatedTitle"),
+    requiredProp("children", "ReactNode", "dsPropAnnotatedChildren"),
+    requiredProp("SettingsSections children", "ReactNode", "dsPropAnnotatedSections"),
+    prop("SettingsSections className", "string", "dsPropClassName"),
+    requiredProp("SettingsNav label", "string", "dsPropAnnotatedNavLabel"),
+    requiredProp("SettingsNav groups", "{ id, label?, items }[]", "dsPropAnnotatedNavGroups"),
+    requiredProp("SettingsNav current", "string | null", "dsPropAnnotatedNavCurrent"),
+    prop("SettingsNav className", "string", "dsPropClassName"),
+  ],
+  guidelines: [{ do: { text: "dsDocAnnotatedDo1" }, dont: { text: "dsDocAnnotatedDont1" } }],
+  related: ["form-rows", "contextual-save-bar", "page-section", "underline-nav"],
+};
+
+function ActionGroupDemo({ loose = false }: { loose?: boolean }) {
+  const { t } = useLocale();
+  const [draft, setDraft] = useState("");
+  const buttons = (
+    <>
+      <Button variant="outline" disabled={!draft} onClick={() => setDraft("")}>
+        {t("discardAction")}
+      </Button>
+      <Button onClick={() => setDraft("")}>{t("save")}</Button>
+    </>
+  );
+  return (
+    <div className="w-full max-w-sm space-y-3">
+      <Input
+        aria-label={t("name")}
+        placeholder={t("name")}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      {loose ? (
+        <div className="flex justify-between">{buttons}</div>
+      ) : (
+        <ActionGroup className="justify-end">{buttons}</ActionGroup>
+      )}
+    </div>
+  );
+}
+
+export const ACTION_GROUP_DOC: ComponentDoc = {
+  purpose: "dsDocActionGroupPurpose",
+  usage: "dsDocActionGroupUsage",
+  accessibility: "dsDocActionGroupA11y",
+  preview: (
+    <Preview>
+      <ActionGroupDemo />
+    </Preview>
+  ),
+  props: [
+    prop("children", "ReactNode", "dsPropActionGroupChildren"),
+    prop("className", "string", "dsPropActionGroupClass"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocActionGroupDo1", demo: <ActionGroupDemo /> },
+      dont: { text: "dsDocActionGroupDont1", demo: <ActionGroupDemo loose /> },
+    },
+  ],
+  related: ["button", "form-actions", "page-header"],
+};
+
+const SAVE_STATES = ["unsaved", "saving", "saved", "error"] as const satisfies readonly SaveState[];
+
+function FormActionsDemo() {
+  const { t } = useLocale();
+  const [draft, setDraft] = useState("");
+  const [state, setState] = useState<SaveState>("saved");
+  return (
+    <form
+      className="w-full max-w-lg space-y-4"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        setState("saving");
+        await wait();
+        setState("saved");
+      }}
+    >
+      <Input
+        aria-label={t("name")}
+        placeholder={t("name")}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setState("unsaved");
+        }}
+      />
+      <FormActions pending={state === "saving"} state={state} disabled={state === "saved"} />
+    </form>
+  );
+}
+
+function FormActionsVariants() {
+  const { t } = useLocale();
+  const [step, setStep] = useState(1);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        setStep((current) => current + 1);
+      }}
+    >
+      <MatrixRow label="submitLabel, secondaryActions">
+        <span className="text-sm tabular-nums">{step}</span>
+        <div className="min-w-0 flex-1">
+          <FormActions
+            pending={false}
+            state="saved"
+            submitLabel={t("next")}
+            secondaryActions={
+              <Button
+                variant="outline"
+                disabled={step === 1}
+                onClick={() => setStep((current) => current - 1)}
+              >
+                {t("back")}
+              </Button>
+            }
+          />
+        </div>
+      </MatrixRow>
+    </form>
+  );
+}
+
+function FailedSave({ told }: { told: boolean }) {
+  return (
+    <form className="w-full" onSubmit={(event) => event.preventDefault()}>
+      <FormActions state={told ? "error" : "saved"} pending={false} />
+    </form>
+  );
+}
+
+export const FORM_ACTIONS_DOC: ComponentDoc = {
+  purpose: "dsDocFormActionsPurpose",
+  usage: "dsDocFormActionsUsage",
+  accessibility: "dsDocFormActionsA11y",
+  playground: ({ state, pending, disabled }) => (
+    <form className="w-full" onSubmit={(event) => event.preventDefault()}>
+      <FormActions
+        state={state as SaveState}
+        pending={pending === true}
+        disabled={disabled === true}
+      />
+    </form>
+  ),
+  preview: (
+    <Preview>
+      <FormActionsDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <FormActionsVariants />
+    </Preview>
+  ),
+  props: [
+    {
+      ...requiredProp(
+        "state",
+        '"saved" | "saving" | "unsaved" | "error"',
+        "dsPropFormActionsState",
+      ),
+      values: SAVE_STATES,
+    },
+    requiredProp("pending", "boolean", "dsPropFormActionsPending"),
+    booleanProp("disabled", "dsPropFormActionsDisabled"),
+    prop("secondaryActions", "ReactNode", "dsPropFormActionsSecondary"),
+    prop("submitLabel", "string", "dsPropFormActionsLabel"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocFormActionsDo1", demo: <FailedSave told /> },
+      dont: { text: "dsDocFormActionsDont1", demo: <FailedSave told={false} /> },
+    },
+  ],
+  related: ["save-status", "submit-button", "contextual-save-bar", "action-group"],
+};
+
+function InlineConfirmDemo({ variant }: { variant?: "bar" }) {
+  const { t } = useLocale();
+  const { rows, setRows, remove } = useDemoRows(SAMPLE_PEOPLE.slice(0, 2));
+  const [asking, setAsking] = useState<string | null>(null);
+  if (rows.length === 0)
+    return (
+      <EmptyState
+        art="people"
+        title={t("designSystemSampleEmpty")}
+        action={
+          <Button variant="outline" onClick={() => setRows(SAMPLE_PEOPLE.slice(0, 2))}>
+            {t("designSystemReset")}
+          </Button>
+        }
+      />
+    );
+  return (
+    <ul className="w-full divide-y">
+      {rows.map((person) => (
+        <li key={person.id} className="py-3">
+          {asking === person.id ? (
+            <InlineConfirm
+              destructive
+              variant={variant}
+              title={`${t("remove")}: ${person.name}`}
+              description={t("designSystemSampleRemoveBody", { name: person.name })}
+              cancelLabel={t("cancel")}
+              confirmLabel={t("remove")}
+              onCancel={() => setAsking(null)}
+              onConfirm={() => {
+                setAsking(null);
+                remove([person.id]);
+              }}
+            />
+          ) : (
+            <div className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate text-sm">{person.name}</span>
+              <Button variant="outline" onClick={() => setAsking(person.id)}>
+                {t("remove")}
+                <span className="sr-only">{person.name}</span>
+              </Button>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ConfirmLabel({ generic = false }: { generic?: boolean }) {
+  const { t } = useLocale();
+  const [asking, setAsking] = useState(false);
+  const { name } = SAMPLE_PEOPLE[0];
+  if (!asking)
+    return (
+      <Button variant="outline" onClick={() => setAsking(true)}>
+        {t("remove")}
+      </Button>
+    );
+  return (
+    <InlineConfirm
+      destructive
+      className="w-full"
+      title={`${t("remove")}: ${name}`}
+      description={t("designSystemSampleRemoveBody", { name })}
+      cancelLabel={t("cancel")}
+      confirmLabel={generic ? "OK" : t("remove")}
+      onCancel={() => setAsking(false)}
+      onConfirm={() => setAsking(false)}
+    />
+  );
+}
+
+export const INLINE_CONFIRM_DOC: ComponentDoc = {
+  purpose: "dsDocInlineConfirmPurpose",
+  usage: "dsDocInlineConfirmUsage",
+  accessibility: "dsDocInlineConfirmA11y",
+  preview: (
+    <Preview>
+      <InlineConfirmDemo />
+    </Preview>
+  ),
+  variantNotes: [
+    { label: "box", text: "dsDocInlineConfirmBox" },
+    { label: "bar", text: "dsDocInlineConfirmBar" },
+  ],
+  variants: (
+    <Preview>
+      <InlineConfirmDemo variant="bar" />
+    </Preview>
+  ),
+  props: [
+    requiredProp("title", "string", "dsPropInlineConfirmTitle"),
+    requiredProp("description", "string", "dsPropInlineConfirmDescription"),
+    requiredProp("cancelLabel", "string", "dsPropInlineConfirmCancel"),
+    requiredProp("confirmLabel", "string", "dsPropInlineConfirmConfirm"),
+    requiredProp("onCancel", "() => void", "dsPropInlineConfirmOnCancel"),
+    requiredProp("onConfirm", "() => void", "dsPropInlineConfirmOnConfirm"),
+    booleanProp("destructive", "dsPropInlineConfirmDestructive"),
+    booleanProp("pending", "dsPropInlineConfirmPending"),
+    prop("variant", '"box" | "bar"', "dsPropInlineConfirmVariant", '"box"'),
+    prop("active", "boolean", "dsPropInlineConfirmActive", "true"),
+    prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [
+    {
+      do: { text: "dsDocInlineConfirmDo1", demo: <ConfirmLabel /> },
+      dont: { text: "dsDocInlineConfirmDont1", demo: <ConfirmLabel generic /> },
+    },
+  ],
+  related: ["alert-modal", "button", "toast", "version-history"],
+};
+
+function InlineTextFormDemo({ multiline = false }: { multiline?: boolean }) {
+  const { t } = useLocale();
+  const id = multiline ? "ds-text-form-long" : "ds-text-form";
+  const label = t(multiline ? "designSystemSampleDescription" : "name");
+  const sample = multiline ? t("designSystemSampleInfoBody") : SAMPLE_PEOPLE[0].name;
+  const [edited, setEdited] = useState<{ text: string | null } | null>(null);
+  const value = edited ? edited.text : sample;
+  const [editing, setEditing] = useState(false);
+  return (
+    <div className="flex min-h-control w-full max-w-md items-start gap-3">
+      {editing ? (
+        <InlineTextForm
+          id={id}
+          label={label}
+          value={value}
+          multiline={multiline}
+          maxLength={multiline ? 200 : 60}
+          className="min-w-0 flex-1"
+          onSave={async (next) => {
+            await wait();
+            setEdited({ text: next });
+            return true;
+          }}
+          onClose={() => setEditing(false)}
+        />
+      ) : (
+        <>
+          <span className="min-w-0 flex-1 self-center text-sm">{value ?? t("notSet")}</span>
+          <Button id={inlineEditorTriggerId(id)} variant="outline" onClick={() => setEditing(true)}>
+            {t("designSystemSampleEdit")}
+            <span className="sr-only">{label}</span>
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
+export const INLINE_TEXT_FORM_DOC: ComponentDoc = {
+  purpose: "dsDocTextFormPurpose",
+  usage: "dsDocTextFormUsage",
+  accessibility: "dsDocTextFormA11y",
+  preview: (
+    <Preview>
+      <InlineTextFormDemo />
+    </Preview>
+  ),
+  variants: (
+    <Preview className="block">
+      <MatrixRow label="multiline">
+        <InlineTextFormDemo multiline />
+      </MatrixRow>
+    </Preview>
+  ),
+  props: [
+    requiredProp("id", "string", "dsPropTextFormId"),
+    prop("label", "string", "dsPropTextFormLabel"),
+    requiredProp("value", "string | null", "dsPropTextFormValue"),
+    requiredProp("onSave", "(next: string | null) => Promise<boolean>", "dsPropTextFormSave"),
+    requiredProp("onClose", "(focusWithin: boolean) => void", "dsPropTextFormClose"),
+    booleanProp("multiline", "dsPropTextFormMultiline"),
+    prop("maxLength", "number", "dsPropInlineMaxLength"),
+    prop("placeholder", "string", "dsPropInlineTextPlaceholder"),
+    prop("className", "string", "dsPropClassName"),
+    prop("actionsClassName", "string", "dsPropTextFormActionsClass"),
+  ],
+  guidelines: [{ do: { text: "dsDocTextFormDo1" }, dont: { text: "dsDocTextFormDont1" } }],
+  related: ["inline-text-cell", "property-list", "row-actions"],
+};
+
+function DisclosureDemo() {
+  const { t } = useLocale();
+  const [open, setOpen] = useState(false);
+  const [people, setPeople] = useState(() => SAMPLE_PEOPLE.slice(0, 2));
+  const [draft, setDraft] = useState("");
+  return (
+    <div className="w-full max-w-md">
+      <PageSection
+        title={t("designSystemSamplePeople")}
+        action={
+          <DisclosureButton open={open} controls="ds-disclosure-form" onOpenChange={setOpen}>
+            {t("addAction")}
+          </DisclosureButton>
+        }
+      >
+        {open && (
+          <form
+            id="ds-disclosure-form"
+            className="flex gap-2 py-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!draft.trim()) return;
+              setPeople((current) => [
+                ...current,
+                { ...current[0], id: `new-${current.length}`, name: draft.trim() },
+              ]);
+              setDraft("");
+              setOpen(false);
+            }}
+          >
+            <Input
+              aria-label={t("name")}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+            <Button type="submit">{t("save")}</Button>
+          </form>
+        )}
+        <RowList>
+          {people.map((person) => (
+            <PageRow key={person.id} href={null} title={person.name} />
+          ))}
+        </RowList>
+      </PageSection>
+    </div>
+  );
+}
+
+export const DISCLOSURE_BUTTON_DOC: ComponentDoc = {
+  purpose: "dsDocDisclosureButtonPurpose",
+  usage: "dsDocDisclosureButtonUsage",
+  accessibility: "dsDocDisclosureButtonA11y",
+  preview: (
+    <Preview>
+      <DisclosureDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("open", "boolean", "dsPropDisclosureButtonOpen"),
+    requiredProp("controls", "string", "dsPropDisclosureButtonControls"),
+    requiredProp("onOpenChange", "(open: boolean) => void", "dsPropDisclosureButtonChange"),
+    requiredProp("children", "ReactNode", "dsPropDisclosureButtonChildren"),
+  ],
+  guidelines: [
+    { do: { text: "dsDocDisclosureButtonDo1" }, dont: { text: "dsDocDisclosureButtonDont1" } },
+  ],
+  related: ["collapsible", "page-section", "side-panel-editor"],
+};
+
+function BackLinkDemo() {
+  const { t } = useLocale();
+  return (
+    <div className="flex items-center gap-2">
+      <BackLink
+        useOrigin={false}
+        href={designSystemHref("index")}
+        label={t("designSystemSamplePeople")}
+      />
+      <span className="type-page-title">Ada Lovelace</span>
+    </div>
+  );
+}
+
+export const BACK_LINK_DOC: ComponentDoc = {
+  purpose: "dsDocBackLinkPurpose",
+  usage: "dsDocBackLinkUsage",
+  accessibility: "dsDocBackLinkA11y",
+  preview: (
+    <Preview>
+      <BackLinkDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("href", "string", "dsPropBackLinkHref"),
+    requiredProp("label", "string", "dsPropBackLinkLabel"),
+    {
+      name: "useOrigin",
+      type: "boolean",
+      default: "true",
+      description: "dsPropBackLinkOrigin",
+      fixed: true,
+    },
+    prop("className", "string", "dsPropClassName"),
+  ],
+  guidelines: [{ do: { text: "dsDocBackLinkDo1" }, dont: { text: "dsDocBackLinkDont1" } }],
+  related: ["page-header", "record-layout"],
+};
+
+const TALKS = [
+  { day: "fri", title: "openingCeremonyPlaceholder", start: 9 * 60, end: 10 * 60 },
+  { day: "fri", title: "meal", start: 18 * 60, end: 19 * 60 + 30 },
+  { day: "sat", title: "talk", start: 9 * 60 + 30, end: 10 * 60 + 30 },
+  { day: "sat", title: "judgingTabLabel", start: 17 * 60, end: 19 * 60 },
+] as const;
+const DAYS = [
+  { key: "fri", date: "2027-02-26T12:00:00Z" },
+  { key: "sat", date: "2027-02-27T12:00:00Z" },
+];
+const clock = (minute: number) =>
+  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+const NOW = { resource: "sat", minute: 10 * 60 + 5, label: "10:05", iso: "2027-02-27T10:05" };
+
+function useTalkDays() {
+  const { language } = useLocale();
+  const day = new Intl.DateTimeFormat(language, { weekday: "short", day: "numeric" });
+  return DAYS.map(({ key, date }) => ({ key, label: day.format(new Date(date)) }));
+}
+
+function TimeGridDemo() {
+  const { t } = useLocale();
+  const axis = timeAxis(timeWindows([...TALKS], { pad: 0, minGap: 120 }), 72);
+  return (
+    <TimeGrid
+      resources={useTalkDays()}
+      axis={axis}
+      now={NOW}
+      renderHeader={(resource) => (
+        <DayHeading label={String(resource.label)} isToday={resource.key === NOW.resource} />
+      )}
+      renderResource={(resource) =>
+        TALKS.filter((talk) => talk.day === resource.key).map((talk) => {
+          const place = axis.place(talk.start, talk.end);
+          const height = Number(place.height);
+          return (
+            <div
+              key={talk.title}
+              className={`${timeBlockClass(height)} inset-x-1 border-l-chart-1 bg-background`}
+              style={place}
+            >
+              <span className={timeBlockTitleClass(height)}>{t(talk.title)}</span>
+              <span className="type-meta tabular-nums">
+                {`${clock(talk.start)} - ${clock(talk.end)}`}
+              </span>
+            </div>
+          );
+        })
+      }
+    />
+  );
+}
+
+function TimeGridRowsDemo() {
+  const { t } = useLocale();
+  const axis = timeAxis([{ from: 6 * 60, to: 24 * 60 }], 60, "horizontal");
+  return (
+    <TimeGridRows
+      resources={useTalkDays()}
+      axis={axis}
+      now={NOW}
+      renderResource={(resource) =>
+        TALKS.filter((talk) => talk.day === resource.key).map((talk) => (
+          <span
+            key={talk.title}
+            role="img"
+            aria-label={`${t(talk.title)}, ${clock(talk.start)} - ${clock(talk.end)}`}
+            title={t(talk.title)}
+            className="absolute inset-y-1 rounded-control bg-chart-1"
+            style={axis.place(talk.start, talk.end)}
+          />
+        ))
+      }
+    />
+  );
+}
+
+export const TIME_GRID_DOC: ComponentDoc = {
+  purpose: "dsDocTimeGridPurpose",
+  usage: "dsDocTimeGridUsage",
+  accessibility: "dsDocTimeGridA11y",
+  preview: (
+    <Preview className="block">
+      <TimeGridDemo />
+    </Preview>
+  ),
+  variantNotes: [{ label: "TimeGridRows", text: "dsDocTimeGridRows" }],
+  variants: (
+    <Preview className="block">
+      <TimeGridRowsDemo />
+    </Preview>
+  ),
+  props: [
+    requiredProp("resources", "{ key, label }[]", "dsPropTimeGridResources"),
+    requiredProp("axis", "TimeAxis", "dsPropTimeGridAxis"),
+    requiredProp("renderResource", "(resource, index) => ReactNode", "dsPropTimeGridRender"),
+    prop("now", "{ resource, minute, label?, iso? } | null", "dsPropTimeGridNow"),
+    prop("resourceProps", "(resource, index) => div props", "dsPropTimeGridResourceProps"),
+    prop("renderHeader", "(resource, index) => ReactNode", "dsPropTimeGridHeader"),
+    prop("scrollTo", "number", "dsPropTimeGridScrollTo"),
+    prop("scrollKey", "string", "dsPropTimeGridScrollKey"),
+    prop("scrollerRef", "RefObject<HTMLDivElement | null>", "dsPropTimeGridScroller"),
+    prop("above", "ReactNode", "dsPropTimeGridAbove"),
+    { ...booleanProp("fill", "dsPropTimeGridFill"), fixed: true },
+    prop("gridClassName", "string", "dsPropTimeGridClass"),
+    prop("TimeGridRows className", "string", "dsPropClassName"),
+    requiredProp("DayHeading label", "string", "dsPropTimeGridDayLabel"),
+    requiredProp("DayHeading isToday", "boolean", "dsPropTimeGridDayToday"),
+  ],
+  guidelines: [{ do: { text: "dsDocTimeGridDo1" }, dont: { text: "dsDocTimeGridDont1" } }],
+  related: ["data-table", "chart-panel"],
+};

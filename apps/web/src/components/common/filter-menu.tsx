@@ -134,12 +134,12 @@ export function FilterMenu({
             >
               <FunnelIcon aria-hidden="true" />
               {activeCount > 0 && (
-                <span
+                <CountChip
                   aria-hidden="true"
-                  className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-xs leading-none text-primary-foreground tabular-nums"
+                  className="absolute -top-1 -right-1 h-4 min-w-4 border-0 bg-primary px-1 font-normal text-primary-foreground"
                 >
                   {activeCount}
-                </span>
+                </CountChip>
               )}
             </IconButton>
           ) : (
@@ -190,9 +190,7 @@ export function FilterMenu({
                     <Icon aria-hidden="true" />
                     <span className="flex-1">{filter.label}</span>
                     {values.length > 0 && (
-                      <span className="text-muted-foreground max-w-28 truncate text-xs">
-                        {summary}
-                      </span>
+                      <span className="max-w-28 truncate type-meta">{summary}</span>
                     )}
                   </>
                 );
@@ -294,7 +292,7 @@ function OptionContent({ option }: { option: FilterOption }) {
       )}
       <span className="flex-1 wrap-break-word">{option.label}</span>
       {option.count !== undefined && (
-        <span aria-hidden="true" className="text-muted-foreground ml-2 text-xs tabular-nums">
+        <span aria-hidden="true" className="ml-2 type-meta tabular-nums">
           {option.count}
         </span>
       )}

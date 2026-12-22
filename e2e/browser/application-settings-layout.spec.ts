@@ -58,7 +58,7 @@ test("application settings protect a draft when switching sections", async ({ pa
       .getByRole("navigation", { name: "Settings" })
       .getByRole("link", { name: "Late submissions" }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("heading", { name: "Participant form" }).locator("..")).toContainText(
-    "Open",
-  );
+  await expect(
+    page.locator("[data-slot=page-header]").getByText("Open", { exact: true }),
+  ).toBeVisible();
 });

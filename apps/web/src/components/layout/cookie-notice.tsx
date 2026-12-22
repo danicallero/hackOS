@@ -68,7 +68,7 @@ export function CookieNotice() {
     <aside
       ref={asideRef}
       aria-labelledby="cookie-notice-title"
-      className="bg-card text-card-foreground fixed z-overlay w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-overlay"
+      className="bg-card text-foreground fixed z-overlay w-[calc(100vw-2rem)] max-w-2xl overflow-hidden rounded-surface border shadow-overlay"
       style={{
         bottom: "max(1rem, env(safe-area-inset-bottom))",
         right: "max(1rem, env(safe-area-inset-right))",
@@ -80,10 +80,8 @@ export function CookieNotice() {
           <h2 id="cookie-notice-title" className="type-subheading text-balance">
             {t("cookieNoticeTitle")}
           </h2>
-          <p className="text-muted-foreground mt-1.5 text-pretty text-xs leading-5 sm:text-sm">
-            {t("cookieNoticeBody")}
-          </p>
-          <p className="text-muted-foreground mt-1.5 text-pretty text-xs leading-5 sm:text-sm whitespace-pre-line">
+          <p className="mt-1.5 text-pretty type-meta sm:text-sm">{t("cookieNoticeBody")}</p>
+          <p className="mt-1.5 text-pretty type-meta sm:text-sm whitespace-pre-line">
             <Image
               alt=""
               aria-hidden="true"
@@ -103,7 +101,7 @@ export function CookieNotice() {
 
         <IconButton
           label={t("dismissCookieNotice")}
-          className="text-muted-foreground hover:bg-accent hover:text-accent-foreground col-start-2 row-start-1 shrink-0 sm:col-start-3"
+          className="text-muted-foreground hover:bg-accent hover:text-foreground col-start-2 row-start-1 shrink-0 sm:col-start-3"
           onClick={dismiss}
           type="button"
           variant="ghost"

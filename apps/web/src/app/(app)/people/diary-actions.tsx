@@ -1,16 +1,12 @@
 "use client";
 
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { useCallback, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { MoreMenu } from "@/components/common/more-menu";
+import { StarButton } from "@/components/common/star-button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/icon-button";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
@@ -44,34 +40,6 @@ export interface DiaryHandlers {
 
 const NOTE_MAX = 500;
 
-function StarButton({
-  mark,
-  name,
-  handlers,
-  t,
-}: {
-  mark: DiaryMark;
-  name: string;
-  handlers: DiaryHandlers;
-  t: Translate;
-}) {
-  return (
-    <IconButton
-      variant="ghost"
-      label={`${t("diaryFavourite")}: ${name}`}
-      aria-pressed={mark.starred}
-      disabled={handlers.busyId === mark.id}
-      onClick={() => handlers.onToggleStar(mark)}
-    >
-      <StarIcon
-        aria-hidden="true"
-        weight={mark.starred ? "fill" : "regular"}
-        className={cn("size-5", mark.starred ? "text-warning" : "text-foreground/60")}
-      />
-    </IconButton>
-  );
-}
-
 function DiaryMenu({
   mark,
   name,
@@ -84,34 +52,26 @@ function DiaryMenu({
   t: Translate;
 }) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton
-          variant="ghost"
-          id={inlineEditorTriggerId(noteEditorId(mark.id))}
-          label={`${t("openMenuAria")}: ${name}`}
-          disabled={handlers.busyId === mark.id}
-        >
-          <DotsThreeIcon aria-hidden="true" weight="bold" className="size-5 text-foreground/60" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        onCloseAutoFocus={(event) => {
-          const field = document.getElementById(noteEditorId(mark.id));
-          if (!field) return;
-          event.preventDefault();
-          field.focus();
-        }}
-      >
-        <DropdownMenuItem onSelect={() => handlers.onEditNote(mark)}>
-          {mark.note ? t("diaryEditNote") : t("diaryAddNote")}
-        </DropdownMenuItem>
-        <DropdownMenuItem variant="destructive" onSelect={() => handlers.onRemove(mark, name)}>
-          {t("diaryRemoveTitle")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <MoreMenu
+      variant="ghost"
+      className="[&_svg]:size-5! [&_svg]:text-foreground/60"
+      id={inlineEditorTriggerId(noteEditorId(mark.id))}
+      label={`${t("openMenuAria")}: ${name}`}
+      disabled={handlers.busyId === mark.id}
+      onCloseAutoFocus={(event) => {
+        const field = document.getElementById(noteEditorId(mark.id));
+        if (!field) return;
+        event.preventDefault();
+        field.focus();
+      }}
+    >
+      <DropdownMenuItem onSelect={() => handlers.onEditNote(mark)}>
+        {mark.note ? t("diaryEditNote") : t("diaryAddNote")}
+      </DropdownMenuItem>
+      <DropdownMenuItem variant="destructive" onSelect={() => handlers.onRemove(mark, name)}>
+        {t("diaryRemoveTitle")}
+      </DropdownMenuItem>
+    </MoreMenu>
   );
 }
 
@@ -135,7 +95,13 @@ export function PersonActions({
       className="flex items-center justify-end gap-0.5"
       onClick={(event) => event.stopPropagation()}
     >
-      <StarButton mark={mark} name={name} handlers={handlers} t={t} />
+      <StarButton
+        starred={mark.starred}
+        label={`${t("diaryFavourite")}: ${name}`}
+        iconClassName="size-5 text-foreground/60"
+        disabled={handlers.busyId === mark.id}
+        onToggle={() => handlers.onToggleStar(mark)}
+      />
       <DiaryMenu mark={mark} name={name} handlers={handlers} t={t} />
     </div>
   );
