@@ -106,7 +106,7 @@ async function assertPassIssuable(pass: PassRow, holder: PassHolder): Promise<vo
 
 async function loadEvent(settings: WalletSettings): Promise<PassEvent> {
   const { rows } = await pool.query(
-    `SELECT name, tagline, timezone, event_starts_at, event_ends_at, hacking_starts_at,
+    `SELECT name, timezone, event_starts_at, event_ends_at, hacking_starts_at,
             venue_name, venue_latitude, venue_longitude,
             pass_front_fields, pass_back_fields, pass_field_labels, pass_field_visibility
        FROM event_config WHERE id = 1`,

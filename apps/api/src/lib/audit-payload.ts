@@ -195,7 +195,7 @@ const PUBLIC_CONTENT_FIELDS: Record<string, readonly string[]> = {
   enterprise: ["name", "description", "descriptionI18n", "description_i18n"],
   sponsor_faq: ["items"],
   application: ["name", "description"],
-  event_config: ["name", "tagline", "venueName", "venue_name"],
+  event_config: ["name", "tagline", "taglineI18n", "tagline_i18n", "venueName", "venue_name"],
   certificate_type: ["name", "title", "body", "name_i18n", "title_i18n", "body_i18n"],
   university: ["name"],
   university_degree: ["name"],

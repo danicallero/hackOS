@@ -35,11 +35,13 @@ export function LandingHero({
   actions: HeroAction[];
   applicationsCloseAt: string | null;
 }) {
+  const { language } = useLocale();
+  const tagline = event.taglineI18n?.[language] || event.tagline;
   return (
     <section>
       <div className={HERO_INTRO}>
         <h1 className={`text-balance wrap-break-word ${HERO_TITLE}`}>{event.name ?? "hackOS"}</h1>
-        {event.tagline && <p className={HERO_TAGLINE}>{event.tagline}</p>}
+        {tagline && <p className={HERO_TAGLINE}>{tagline}</p>}
         {actions.length > 0 && (
           <div className="mt-8 flex flex-wrap gap-3">
             {actions.map(({ href, label }, index) => (

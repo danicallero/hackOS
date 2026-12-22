@@ -1,4 +1,5 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
+import { type I18nText, i18nTextSchema } from "@hackos/shared/questions";
 import {
   PASS_FIELD_LABEL_KEYS,
   PASS_FIELD_VISIBILITY_KEYS,
@@ -19,6 +20,7 @@ import {
   userHasCapability,
 } from "../../lib/capabilities.js";
 import { BadRequestError, ConflictError, ForbiddenError } from "../../lib/errors.js";
+import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
 import {
   type RouteAccessPolicy,
@@ -48,6 +50,7 @@ const EVENT_SETTINGS_CAPABILITIES: Record<string, Capability> = {
 
   eventReminderScheduledAt: CAPABILITIES.EVENT_MANAGE,
   tagline: CAPABILITIES.EVENT_MANAGE,
+  taglineI18n: CAPABILITIES.EVENT_MANAGE,
   timezone: CAPABILITIES.EVENT_MANAGE,
   eventStartsAt: CAPABILITIES.EVENT_MANAGE,
   eventEndsAt: CAPABILITIES.EVENT_MANAGE,
@@ -137,6 +140,7 @@ const eventConfigBody = z
       .optional(),
     eventReminderScheduledAt: z.coerce.date().nullable().optional(),
     tagline: z.string().nullable().optional(),
+    taglineI18n: i18nTextSchema.nullable().optional(),
     timezone: z.string().min(1).refine(isKnownTimeZone, "Unknown IANA timezone").optional(),
     eventStartsAt: z.coerce.date().nullable().optional(),
     eventEndsAt: z.coerce.date().nullable().optional(),
@@ -186,6 +190,7 @@ const DEFAULTS = {
   event_key: "default",
   name: null,
   tagline: null,
+  tagline_i18n: null,
   timezone: "Europe/Madrid",
   event_starts_at: null,
   event_ends_at: null,
@@ -230,6 +235,7 @@ export interface EventConfigRow {
 
   name: string | null;
   tagline: string | null;
+  tagline_i18n: I18nText | null;
   timezone: string;
   event_starts_at: string | null;
   event_ends_at: string | null;
@@ -325,6 +331,7 @@ async function assertShirtSizesRemovable(client: Queryable, before: string[], af
 
 // Columns are literals, never request input.
 const EXTRA_SETTINGS: ReadonlyArray<[keyof EventConfigBody, string, string]> = [
+  ["taglineI18n", "tagline_i18n", "$1::jsonb"],
   ["projectDraftsOpenAt", "project_drafts_open_at", "$1"],
   ["projectSubmissionsCloseAt", "project_submissions_close_at", "$1"],
   ["projectDraftVisibility", "project_draft_visibility", "$1"],
@@ -347,7 +354,7 @@ async function applyExtraSettings(client: Queryable, b: EventConfigBody) {
 
 export async function readConfig(db: Queryable = pool): Promise<EventConfigRow> {
   const { rows } = await db.query(
-    `SELECT event_key, name, tagline, timezone, event_starts_at, event_ends_at,
+    `SELECT event_key, name, tagline, tagline_i18n, timezone, event_starts_at, event_ends_at,
             hacking_starts_at, hacking_ends_at,
             show_start_countdown,
             presence_auto_entry_at, presence_certainty_window_minutes,
@@ -384,6 +391,7 @@ function toPublic(
     eventKey: row.event_key,
     name: row.name,
     tagline: row.tagline,
+    taglineI18n: row.tagline_i18n,
     timezone: row.timezone,
     eventStartsAt: row.event_starts_at,
     eventEndsAt: row.event_ends_at,
@@ -450,11 +458,23 @@ export async function lockEventConfig(client: Queryable): Promise<void> {
   await client.query("SELECT pg_advisory_xact_lock(603, 1)");
 }
 
+/** H49: a different plain `tagline` replaces the translations, which would otherwise hide it. */
+function withTaglineMirror(input: EventConfigBody, current: EventConfigRow): EventConfigBody {
+  if (input.taglineI18n) {
+    const { text, translations } = mirrorTranslations(input.taglineI18n);
+    return { ...input, tagline: text, taglineI18n: translations };
+  }
+  if (input.taglineI18n === null) return { ...input, tagline: input.tagline ?? null };
+  if (input.tagline !== undefined && input.tagline !== current.tagline)
+    return { ...input, taglineI18n: null };
+  return input;
+}
+
 /** H45, H53 */
 export async function saveEventConfig(
   client: PoolClient,
   actorId: number | null,
-  b: EventConfigBody,
+  input: EventConfigBody,
 ) {
   // H45/H52: serialize edits, including first-save scheduling.
   await lockEventConfig(client);
@@ -462,18 +482,19 @@ export async function saveEventConfig(
   const reminderBefore = await readEventReminder(client);
   // A key change activates the target edition first: activation replaces the live row, so edits
   // must apply onto the target. `current` stays the pre-change state for audit and wallet diff.
-  if (b.eventKey !== undefined && b.eventKey !== current.event_key) {
-    if (current.event_key !== "default" && b.eventKey === "default") {
+  if (input.eventKey !== undefined && input.eventKey !== current.event_key) {
+    if (current.event_key !== "default" && input.eventKey === "default") {
       throw new BadRequestError("The legacy default event key cannot be reused");
     }
     // The first rename adopts the legacy default edition; later keys open another and keep the
     // previous one (docs/multi-edition-plan.md).
-    await changeCurrentEditionKey(client, actorId, current.event_key, b.eventKey);
+    await changeCurrentEditionKey(client, actorId, current.event_key, input.eventKey);
   }
   const base =
-    b.eventKey !== undefined && b.eventKey !== current.event_key
+    input.eventKey !== undefined && input.eventKey !== current.event_key
       ? await readConfig(client)
       : current;
+  const b = withTaglineMirror(input, base);
   const next = applyConfigPatch(base, b);
   assertEndAfterStart(next.hacking_starts_at, next.hacking_ends_at, "hacking");
   await assertShirtSizesRemovable(client, base.shirt_sizes, next.shirt_sizes);
@@ -601,7 +622,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Public event countdown feed",
         description:
-          "Anonymous event identity, public countdown windows and venue projection for website and TV consumers. It never includes venue Wi-Fi credentials.",
+          "Anonymous event identity (`tagline` is the fallback text, `taglineI18n` the es/gl/en one), public countdown windows and venue projection for website and TV consumers. It never includes venue Wi-Fi credentials.",
       },
     },
     () =>
@@ -635,7 +656,7 @@ export function registerEventRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Update event config",
         description:
-          "Atomically saves the edition eventKey (first rename adopts legacy evidence; later changes preserve history) and an optional eventReminderScheduledAt (null cancels a pending pre-event email) alongside the event settings. The reminder requires event:manage and a future send before doors open. Updates name/tagline/timezone, event start (doors open — the time shown on the Wallet pass), hacking window, venue (name + GPS), the Wallet pass custom front fields (`passFrontFields`, up to 4 short label/value rows shown after the holder fields) and back-field list, field-label overrides, per-field show/hide toggles, whether participants may create their own project (H19), presence-detection policy, whether invited sponsors/staff must supply a shirt size and/or see dietary-restriction fields when claiming their account (H10), the shirt-size options offered by every picker in the app (H12), and `mealPlanCutoffHours` (0–168, #933): how many hours before each meal sponsor meal plans lock. Fields omitted from the body are left unchanged. Each field is additionally gated by its own owning capability (EVENT_MANAGE for identity/timing, VENUE_MANAGE, WALLET_MANAGE, PRESENCE_MANAGE, INVITES_MANAGE for the sponsor/staff requirements, INTOLERANCES_MANAGE for shirtSizes and mealPlanCutoffHours) — a 403 names exactly which field(s) the caller lacks rights to. When the saved config actually changes, Apple Wallet devices are pushed and the shared Google Wallet event-ticket class is refreshed for saved tickets. A change to the event start, the hacking window or the timezone also runs the Live Activity worker early, so running deadline and accreditation Live Activities follow it within seconds.",
+          "Atomically saves the edition eventKey (first rename adopts legacy evidence; later changes preserve history) and an optional eventReminderScheduledAt (null cancels a pending pre-event email) alongside the event settings. The reminder requires event:manage and a future send before doors open. Updates name/tagline/timezone (`taglineI18n` holds the es/gl/en tagline and `tagline` mirrors its first non-empty text; a different `tagline` sent alone replaces the translations), event start (doors open — the time shown on the Wallet pass), hacking window, venue (name + GPS), the Wallet pass custom front fields (`passFrontFields`, up to 4 short label/value rows shown after the holder fields) and back-field list, field-label overrides, per-field show/hide toggles, whether participants may create their own project (H19), presence-detection policy, whether invited sponsors/staff must supply a shirt size and/or see dietary-restriction fields when claiming their account (H10), the shirt-size options offered by every picker in the app (H12), and `mealPlanCutoffHours` (0–168, #933): how many hours before each meal sponsor meal plans lock. Fields omitted from the body are left unchanged. Each field is additionally gated by its own owning capability (EVENT_MANAGE for identity/timing, VENUE_MANAGE, WALLET_MANAGE, PRESENCE_MANAGE, INVITES_MANAGE for the sponsor/staff requirements, INTOLERANCES_MANAGE for shirtSizes and mealPlanCutoffHours) — a 403 names exactly which field(s) the caller lacks rights to. When the saved config actually changes, Apple Wallet devices are pushed and the shared Google Wallet event-ticket class is refreshed for saved tickets. A change to the event start, the hacking window or the timezone also runs the Live Activity worker early, so running deadline and accreditation Live Activities follow it within seconds.",
         body: eventConfigBody,
       },
     },

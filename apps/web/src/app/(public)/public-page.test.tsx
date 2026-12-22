@@ -95,6 +95,20 @@ describe("public landing (H49)", () => {
     expect(links()).toEqual([]);
   });
 
+  it.each([
+    ["gl", "Fai algo grande"],
+    ["es", "Build something great"],
+  ])("shows the %s tagline, or the fallback text without one", async (language, expected) => {
+    mocks.language = language;
+    mocks.feeds["/api/public/event"] = {
+      ...event,
+      tagline: "Build something great",
+      taglineI18n: { en: "Build something great", es: "", gl: "Fai algo grande" },
+    };
+    await render();
+    expect(container.querySelector("h1 + p")?.textContent).toBe(expected);
+  });
+
   it("takes a single open form straight from the hero", async () => {
     mocks.feeds["/api/public/applications"] = {
       applications: [{ ...form(4), close_at: "2027-02-21T12:00:00Z" }],

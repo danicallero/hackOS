@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import type { I18nText } from "@hackos/shared/questions";
 import { TRIGGER_EVENTS } from "@hackos/shared/role-grant-triggers";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit, auditMany } from "../../lib/audit.js";
@@ -11,6 +12,7 @@ import {
   assertFixtureEnterpriseScopes,
 } from "../../lib/fixture-queue-scope.js";
 import { assertFixtureSubjectScope, isSyntheticOperator } from "../../lib/fixture-subject-scope.js";
+import { mirrorTranslations } from "../../lib/i18n-text.js";
 import { likeTokens, matchesAllTokens } from "../../lib/like.js";
 import { type OptionalPage, pageClause } from "../../lib/pagination.js";
 import { photoUrl } from "../../lib/profile-files.js";
@@ -104,8 +106,6 @@ async function publishTicketAccess(
   await enqueueWalletSync(access.voidedPassIds);
 }
 
-const DESCRIPTION_ORDER = ["en", "es", "gl"] as const;
-
 /** H44 */
 export function descriptionTranslations(i18n: unknown): Record<string, string> {
   const out: Record<string, string> = {};
@@ -119,22 +119,16 @@ export function descriptionTranslations(i18n: unknown): Record<string, string> {
 
 /** H44: `description` mirrors the first translation for clients that read only it. */
 function withDescriptionMirror<
-  T extends { description?: string | null; descriptionI18n?: unknown },
+  T extends { description?: string | null; descriptionI18n?: I18nText | null },
 >(input: T): Omit<T, "descriptionI18n"> & { descriptionI18n?: string | null } {
   const { descriptionI18n, ...rest } = input;
   if (descriptionI18n === undefined) return rest;
   if (descriptionI18n === null) return { ...rest, descriptionI18n: null };
-  const trimmed = Object.fromEntries(
-    DESCRIPTION_ORDER.map((lang) => [
-      lang,
-      String((descriptionI18n as Record<string, unknown>)[lang] ?? "").trim(),
-    ]),
-  );
-  const first = DESCRIPTION_ORDER.map((lang) => trimmed[lang]).find(Boolean) ?? null;
+  const { text, translations } = mirrorTranslations(descriptionI18n);
   return {
     ...rest,
-    description: first,
-    descriptionI18n: first ? JSON.stringify(trimmed) : null,
+    description: text,
+    descriptionI18n: translations && JSON.stringify(translations),
   };
 }
 
