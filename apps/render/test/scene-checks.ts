@@ -8,6 +8,7 @@ import type { Box } from "../src/blocks/poster.js";
 import type { Fitted } from "../src/blocks/scene.js";
 import { type MeasuredFont, textWidth, wrappedLines } from "../src/blocks/text-fit.js";
 import type { CampaignTemplate } from "../src/templates/template.js";
+import { inside, overlap } from "./layout-checks.js";
 
 const LINK_PREVIEW: CampaignFormat = {
   width: 1200,
@@ -24,18 +25,6 @@ export const FORMATS: [string, CampaignFormat][] = [
 /** Every field at its maximum length in the widest letter, with no space to wrap at. */
 export const widest = ({ fieldMaxLength = {} }: CampaignTemplate): Record<string, string> =>
   Object.fromEntries(Object.entries(fieldMaxLength).map(([name, max]) => [name, "W".repeat(max)]));
-
-export const inside = (box: Box, area: Box) =>
-  box.left >= area.left - 0.5 &&
-  box.top >= area.top - 0.5 &&
-  box.left + box.width <= area.left + area.width + 0.5 &&
-  box.top + box.height <= area.top + area.height + 0.5;
-
-export const overlap = (a: Box, b: Box) =>
-  a.left < b.left + b.width &&
-  b.left < a.left + a.width &&
-  a.top < b.top + b.height &&
-  b.top < a.top + a.height;
 
 export function expectApart(blocks: Record<string, Box>, safe: Box) {
   const drawn = Object.entries(blocks);

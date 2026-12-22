@@ -14,13 +14,13 @@ import {
   countdownTemplate,
   pagesOf,
 } from "../src/templates/countdown.js";
+import { overlap } from "./layout-checks.js";
 import {
   endsOfMotion,
   expectApart,
   expectFits,
   FORMATS,
   fontSize,
-  overlap,
   unloadedWeights,
   widest,
 } from "./scene-checks.js";

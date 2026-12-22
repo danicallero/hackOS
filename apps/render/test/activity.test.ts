@@ -12,14 +12,13 @@ import {
   activityLayout,
   activityTemplate,
 } from "../src/templates/activity.js";
+import { inside, overlap } from "./layout-checks.js";
 import {
   endsOfMotion,
   expectApart,
   expectFits,
   FORMATS,
   fontSize,
-  inside,
-  overlap,
   unloadedWeights,
   widest,
 } from "./scene-checks.js";
