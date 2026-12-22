@@ -299,8 +299,10 @@ export function SponsorScheduleTab({
           key={deleteKey}
           open={deleteOpen}
           onOpenChange={(next) => !next && !busy && setOpen(null)}
-          title={t("sponsorDeleteTalkTitle")}
-          description={resolveScheduleText(deleting.activity, language).title}
+          title={t("sponsorDeleteTalkTitle", {
+            title: resolveScheduleText(deleting.activity, language).title,
+          })}
+          description={t("sponsorDeleteTalkDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive

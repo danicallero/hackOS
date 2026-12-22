@@ -370,7 +370,7 @@ export function CalledEntryActions({
       <AlertModal
         open={confirming === "no-show"}
         onOpenChange={(open) => !open && setConfirming(null)}
-        title={t("confirmNoShowTitle")}
+        title={t("confirmNoShowTitle", { team: entryLabel(entry, t) })}
         description={t("confirmNoShowDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("noShow")}
@@ -384,7 +384,7 @@ export function CalledEntryActions({
         <AlertModal
           open={confirming === "disqualify"}
           onOpenChange={(open) => !open && setConfirming(null)}
-          title={t("confirmDisqualifyTitle")}
+          title={t("confirmDisqualifyTitle", { team: entryLabel(entry, t) })}
           description={t("confirmDisqualifyDescription")}
           cancelLabel={t("cancel")}
           confirmLabel={t("disqualify")}

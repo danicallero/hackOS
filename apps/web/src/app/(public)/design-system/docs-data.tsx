@@ -6,6 +6,7 @@ import { useState } from "react";
 import { StatsChart } from "@/app/(app)/logistics/stats/stats-chart";
 import { ChartPanel, type PanelTone } from "@/components/common/chart-panel";
 import { CompanyMark } from "@/components/common/company-mark";
+import { InlineTextForm } from "@/components/common/inline-text-form";
 import { LinkifiedText } from "@/components/common/linkified-text";
 import { Markdown } from "@/components/common/markdown";
 import { QrCode } from "@/components/common/qr-code";
@@ -156,13 +157,17 @@ export const QR_CODE_DOC: ComponentDoc = {
 
 function RowActionsDemo() {
   const { t } = useLocale();
-  const actions: RowAction[] = [
+  const [names, setNames] = useState(() => SAMPLE_PEOPLE.slice(0, 3).map((person) => person.name));
+  const [editing, setEditing] = useState<number | null>(null);
+  const editorId = (index: number) => `ds-row-name-${index}`;
+  const actionsFor = (index: number): RowAction[] => [
     {
       id: "edit",
       label: t("designSystemSampleEdit"),
       icon: <PencilIcon aria-hidden="true" />,
       inline: true,
-      onSelect: () => {},
+      editorId: editorId(index),
+      onSelect: () => setEditing(index),
     },
     {
       id: "delete",
@@ -181,11 +186,26 @@ function RowActionsDemo() {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {SAMPLE_PEOPLE.slice(0, 3).map((person) => (
+        {SAMPLE_PEOPLE.slice(0, 3).map((person, index) => (
           <TableRow key={person.id}>
-            <TableCell>{person.name}</TableCell>
             <TableCell>
-              <RowActions actions={actions} menuLabel={t("designSystemSampleMore")} />
+              {editing === index ? (
+                <InlineTextForm
+                  id={editorId(index)}
+                  label={t("name")}
+                  value={names[index]}
+                  onSave={async (next) => {
+                    setNames((current) => current.map((n, i) => (i === index ? (next ?? n) : n)));
+                    return true;
+                  }}
+                  onClose={() => setEditing(null)}
+                />
+              ) : (
+                names[index]
+              )}
+            </TableCell>
+            <TableCell>
+              <RowActions actions={actionsFor(index)} menuLabel={t("designSystemSampleMore")} />
             </TableCell>
           </TableRow>
         ))}
@@ -206,6 +226,7 @@ export const ROW_ACTIONS_DOC: ComponentDoc = {
   props: [
     requiredProp("actions", "RowAction[]", "dsPropRowActionsActions"),
     { name: "actions[].inline", type: "boolean", description: "dsPropRowActionsInline" },
+    { name: "actions[].editorId", type: "string", description: "dsPropRowActionsEditorId" },
     { name: "actions[].destructive", type: "boolean", description: "dsPropRowActionsDestructive" },
     { name: "menuLabel", type: "string", description: "dsPropRowActionsMenuLabel" },
     {

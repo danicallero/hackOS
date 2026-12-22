@@ -134,6 +134,9 @@ function EnterpriseQueuesCard({
     .flatMap((queue) => queue.challenges);
   const canAddSharedQueue = availableChallenges.length > 1;
 
+  const queueName = (id: number | null) =>
+    enterprise.queues.find((queue) => queue.id === id)?.displayName ?? "";
+
   const guard = async (action: () => Promise<unknown>) => {
     setBusy(true);
     try {
@@ -288,7 +291,7 @@ function EnterpriseQueuesCard({
         onOpenChange={(open) => {
           if (!open && !busy) setSplitQueueId(null);
         }}
-        title={t("splitSharedQueueTitle")}
+        title={t("splitSharedQueueTitle", { name: queueName(splitQueueId) })}
         description={t("splitSharedQueueDesc")}
         cancelLabel={t("cancel")}
         confirmLabel={t("splitSharedQueue")}
@@ -308,7 +311,7 @@ function EnterpriseQueuesCard({
         onOpenChange={(open) => {
           if (!open && queueActionBusyId === null) setClearQueueId(null);
         }}
-        title={t("clearQueueTitle")}
+        title={t("clearQueueTitle", { name: queueName(clearQueueId) })}
         description={t("clearQueueDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("clearQueue")}

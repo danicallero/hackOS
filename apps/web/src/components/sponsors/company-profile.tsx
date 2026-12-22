@@ -213,8 +213,8 @@ export function CompanyView({ company, context }: { company: Company; context: R
           <AlertModal
             open={removing}
             onOpenChange={setRemoving}
-            title={t("diaryRemoveTitle")}
-            description={company.name}
+            title={t("diaryRemoveQuestion", { name: company.name })}
+            description={t("companyRemoveBody")}
             cancelLabel={t("cancel")}
             confirmLabel={t("remove")}
             destructive

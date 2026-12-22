@@ -477,7 +477,9 @@ export function EditCard({
         <AlertModal
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
-          title={t("deleteChallengeConfirmTitle")}
+          title={t("deleteChallengeConfirmTitle", {
+            name: textForDisplay(challenge.title, language),
+          })}
           description={t("deleteChallengeConfirmDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteChallenge")}
@@ -590,7 +592,7 @@ function BulkEnrollment({ challengeId }: { challengeId: number }) {
           key={confirmKey}
           open={confirmOpen}
           onOpenChange={(open) => !open && busy === null && setConfirming(null)}
-          title={t("bulkEnrollmentTitle")}
+          title={t(confirmingRemove ? "bulkRemoveQuestion" : "bulkAddQuestion")}
           description={t(confirmingRemove ? "bulkRemoveConfirm" : "bulkAddConfirm")}
           cancelLabel={t("cancel")}
           confirmLabel={t(confirmingRemove ? "bulkRemoveAllProjects" : "bulkAddAllProjects")}

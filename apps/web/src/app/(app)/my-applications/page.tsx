@@ -87,10 +87,10 @@ export default function MyApplicationsPage() {
         onOpenChange={(open) => {
           if (!open) setDraftToDelete(null);
         }}
-        title={t("deleteApplicationDraft")}
-        description={t("deleteApplicationDraftDescription", {
+        title={t("deleteApplicationDraftQuestion", {
           name: draftToDelete?.application_name ?? "",
         })}
+        description={t("deleteApplicationDraftDescription")}
         cancelLabel={t("cancel")}
         confirmLabel={t("deleteApplicationDraft")}
         destructive

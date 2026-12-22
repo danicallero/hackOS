@@ -479,7 +479,7 @@ export function RequestDetail({
       <AlertModal
         open={confirmCancel}
         onOpenChange={setConfirmCancel}
-        title={t("helpDeskCancel")}
+        title={t("helpDeskCancelQuestion")}
         description={t("helpDeskCancelConsequence")}
         cancelLabel={t("keepEditing")}
         confirmLabel={t("helpDeskCancel")}

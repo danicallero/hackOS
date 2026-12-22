@@ -344,3 +344,47 @@ describe("RoleEditor capabilities", () => {
     container.remove();
   });
 });
+
+describe("deleting a role (H8)", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  beforeEach(() => {
+    HTMLElement.prototype.hasPointerCapture ??= () => false;
+    HTMLElement.prototype.scrollIntoView ??= () => undefined;
+    search = new URLSearchParams();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  async function chooseDelete(changes: Partial<typeof role>) {
+    const onDelete = vi.fn().mockResolvedValue(undefined);
+    renderEditor(root, { role: { ...role, ...changes }, onDelete });
+    const user = userEvent.setup();
+    await act(async () =>
+      user.click(container.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')!),
+    );
+    await act(async () =>
+      user.click(
+        document.querySelector<HTMLElement>('[role="menuitem"][data-variant="destructive"]')!,
+      ),
+    );
+    return onDelete;
+  }
+
+  it("runs at once when restoring brings everything back", async () => {
+    const onDelete = await chooseDelete({ eventAccess: false, memberIds: [10] });
+    expect(onDelete).toHaveBeenCalledOnce();
+    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it("asks first when members would lose their Wallet passes for good", async () => {
+    const onDelete = await chooseDelete({ eventAccess: true, memberIds: [10] });
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+  });
+});

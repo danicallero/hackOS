@@ -164,7 +164,7 @@ test("room actions open the side panel and confirm deletion (H29, H46)", async (
 
   await actions.click();
   await page.getByRole("menuitem", { name: "Delete room" }).click();
-  const confirmation = page.getByRole("alertdialog", { name: "Delete room" });
+  const confirmation = page.getByRole("alertdialog", { name: "Delete “North room”?" });
   await expect(confirmation).toContainText("North room");
   await confirmation.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(deleteRequests).toBe(0);

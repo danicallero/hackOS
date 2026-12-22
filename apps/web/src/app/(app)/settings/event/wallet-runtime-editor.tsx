@@ -673,7 +673,7 @@ export function WalletRuntimeEditor({
       <AlertModal
         open={confirm}
         onOpenChange={setConfirm}
-        title={t("walletSendAlert")}
+        title={t("walletSendAlertQuestion")}
         description={t("walletAlertConfirm")}
         cancelLabel={t("cancel")}
         confirmLabel={t("walletSendAlert")}

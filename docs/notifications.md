@@ -361,9 +361,10 @@ a checkbox menu for the existing in-app, email and push channels. Queue calls
 remain read-only and always enabled (H51): their row shows "always on" beside
 the label and a lock in the same trailing gutter the menu rows use for their
 caret, so values align down the column. Activity and kind reminders share a
-separate open section. Its Add reminder action opens a dialog with searchable
-activity and activity-kind comboboxes; selecting an option subscribes immediately
-on the existing default channels and closes the dialog after success. Active
+separate open section. Its Add reminder action discloses searchable
+activity and activity-kind comboboxes in the section; selecting an option
+subscribes immediately on the existing default channels and leaves them open for
+the next one. Active
 reminders retain their queued removal and retry flow.
 
 ## Web admin UI

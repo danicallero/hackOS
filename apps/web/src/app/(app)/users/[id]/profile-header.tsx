@@ -202,7 +202,9 @@ function DeleteAccountButton({ user, removal }: { user: UserDetail; removal: Acc
           open={open}
           onOpenChange={setOpen}
           title={
-            eligibility.action === "delete" ? t("deleteThisAccount") : t("anonymizeThisAccount")
+            eligibility.action === "delete"
+              ? t("deleteThisAccount", { name: fullName(user) })
+              : t("anonymizeThisAccount", { name: fullName(user) })
           }
           description={
             eligibility.action === "delete"

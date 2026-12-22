@@ -5,15 +5,13 @@ import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { useCallback, useMemo, useState } from "react";
 import { AlertModal } from "@/components/common/alert-modal";
 import { IconButton } from "@/components/common/icon-button";
-import { Modal } from "@/components/common/modal";
-import { Button } from "@/components/ui/button";
+import { InlineTextForm, inlineEditorTriggerId } from "@/components/common/inline-text-form";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { type Translate, useLocale } from "@/lib/i18n";
@@ -55,7 +53,11 @@ export interface DiaryEntry {
 export interface DiaryHandlers {
   busyId: number | null;
   onToggleStar: (mark: DiaryMark) => void;
-  onEditNote: (mark: DiaryMark, title: string) => void;
+  /** Every open note keeps its own draft, so opening another loses nothing. */
+  editingNotes: ReadonlySet<number>;
+  onEditNote: (mark: DiaryMark) => void;
+  onSaveNote: (mark: DiaryMark, note: string) => Promise<boolean>;
+  onCloseNote: (mark: DiaryMark) => void;
   onRemove: (mark: DiaryMark, title: string) => void;
 }
 
@@ -105,14 +107,23 @@ function DiaryMenu({
       <DropdownMenuTrigger asChild>
         <IconButton
           variant="ghost"
+          id={inlineEditorTriggerId(noteEditorId(mark.id))}
           label={`${t("openMenuAria")}: ${name}`}
           disabled={handlers.busyId === mark.id}
         >
           <DotsThreeIcon aria-hidden="true" weight="bold" className="size-5 text-foreground/60" />
         </IconButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => handlers.onEditNote(mark, name)}>
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          const field = document.getElementById(noteEditorId(mark.id));
+          if (!field) return;
+          event.preventDefault();
+          field.focus();
+        }}
+      >
+        <DropdownMenuItem onSelect={() => handlers.onEditNote(mark)}>
           {mark.note ? t("diaryEditNote") : t("diaryAddNote")}
         </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onSelect={() => handlers.onRemove(mark, name)}>
@@ -178,61 +189,48 @@ export function FavouritesToggle({
   );
 }
 
-export function NoteDialog({
-  target,
-  pending,
-  onClose,
-  onSave,
+const noteEditorId = (id: number) => `diary-note-${id}`;
+
+export function hasContactNote(mark: DiaryMark, handlers: DiaryHandlers): boolean {
+  return Boolean(mark.note) || handlers.editingNotes.has(mark.id);
+}
+
+/** #935: private to the reader, read and edited in the same place. */
+export function ContactNote({
+  mark,
+  handlers,
+  clamp = false,
 }: {
-  target: (DiaryMark & { title: string }) | null;
-  pending: boolean;
-  onClose: () => void;
-  onSave: (note: string) => void;
+  mark: DiaryMark;
+  handlers: DiaryHandlers;
+  clamp?: boolean;
 }) {
   const { t } = useLocale();
-  const [draft, setDraft] = useState(target?.note ?? "");
-  const [trackedId, setTrackedId] = useState(target?.id ?? null);
-  if ((target?.id ?? null) !== trackedId) {
-    setTrackedId(target?.id ?? null);
-    setDraft(target?.note ?? "");
+  if (!handlers.editingNotes.has(mark.id)) {
+    return (
+      <p
+        className={cn(
+          "text-muted-foreground text-sm whitespace-pre-line wrap-break-word",
+          clamp && "line-clamp-2",
+        )}
+      >
+        {mark.note}
+      </p>
+    );
   }
-  const unchanged = draft.trim() === (target?.note ?? "");
   return (
-    <Modal
-      open={target !== null}
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
-      title={target?.title ?? t("diaryNote")}
-      size="sm"
-      footer={
-        <>
-          <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
-            {t("cancel")}
-          </Button>
-          <Button
-            type="button"
-            loading={pending}
-            disabled={pending || unchanged}
-            onClick={() => onSave(draft)}
-          >
-            {t("save")}
-          </Button>
-        </>
-      }
-    >
-      <label htmlFor="diary-note" className="sr-only">
-        {t("diaryNote")}
-      </label>
-      <Textarea
-        id="diary-note"
-        value={draft}
+    <div className="relative z-raised">
+      <InlineTextForm
+        id={noteEditorId(mark.id)}
+        label={t("diaryNote")}
+        value={mark.note}
+        multiline
         maxLength={NOTE_MAX}
-        rows={5}
-        disabled={pending}
-        onChange={(event) => setDraft(event.target.value)}
+        className="-mx-1.5"
+        onSave={(note) => handlers.onSaveNote(mark, note ?? "")}
+        onClose={() => handlers.onCloseNote(mark)}
       />
-    </Modal>
+    </div>
   );
 }
 
@@ -246,7 +244,7 @@ export function useDiaryMutations({
 }) {
   const { t } = useLocale();
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [noteTarget, setNoteTarget] = useState<(DiaryMark & { title: string }) | null>(null);
+  const [editingNotes, setEditingNotes] = useState<ReadonlySet<number>>(new Set());
   const [removeTarget, setRemoveTarget] = useState<(DiaryMark & { title: string }) | null>(null);
 
   const patch = useCallback(
@@ -270,19 +268,20 @@ export function useDiaryMutations({
     () => ({
       busyId,
       onToggleStar: (mark) => void patch(mark.id, { starred: !mark.starred }, t("diaryFavourite")),
-      onEditNote: (mark, title) => setNoteTarget({ ...mark, title }),
+      editingNotes,
+      onEditNote: (mark) => setEditingNotes((current) => new Set(current).add(mark.id)),
+      onSaveNote: async (mark, note) => {
+        if (note === (mark.note ?? "")) return true;
+        const saved = await patch(mark.id, { note }, t("diaryNote"));
+        if (saved) toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
+        return saved;
+      },
+      onCloseNote: (mark) =>
+        setEditingNotes((current) => new Set([...current].filter((id) => id !== mark.id))),
       onRemove: (mark, title) => setRemoveTarget({ ...mark, title }),
     }),
-    [busyId, patch, t],
+    [busyId, editingNotes, patch, t],
   );
-
-  async function saveNote(note: string) {
-    if (!noteTarget) return;
-    if (await patch(noteTarget.id, { note }, t("diaryNote"))) {
-      setNoteTarget(null);
-      toast.success(t("diaryNoteSaved"), { compactTitle: t("diaryNote") });
-    }
-  }
 
   async function confirmRemove() {
     if (!removeTarget) return;
@@ -302,27 +301,19 @@ export function useDiaryMutations({
 
   const dialogs = (
     <>
-      <NoteDialog
-        target={noteTarget}
-        pending={noteTarget !== null && busyId === noteTarget.id}
-        onClose={() => setNoteTarget(null)}
-        onSave={(note) => void saveNote(note)}
-      />
       <AlertModal
         open={removeTarget !== null}
         onOpenChange={(open) => {
           if (!open) setRemoveTarget(null);
         }}
-        title={t("diaryRemoveTitle")}
-        description={removeTarget?.title ?? ""}
+        title={t("diaryRemoveQuestion", { name: removeTarget?.title ?? "" })}
+        description={t("diaryRemoveBody")}
         cancelLabel={t("cancel")}
         confirmLabel={t("remove")}
         destructive
         pending={removeTarget !== null && busyId === removeTarget.id}
         onConfirm={() => void confirmRemove()}
-      >
-        <p className="text-muted-foreground text-pretty text-sm">{t("diaryRemoveBody")}</p>
-      </AlertModal>
+      />
     </>
   );
 

@@ -5,6 +5,7 @@
 import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import type { ActivityKind } from "@hackos/shared/activity-kinds";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
+import { resolveScheduleText } from "@hackos/shared/localized-text";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
 import { HandshakeIcon } from "@phosphor-icons/react/dist/csr/Handshake";
@@ -608,7 +609,9 @@ function ManageSchedule({ canEdit, nav }: { canEdit: boolean; nav: React.ReactNo
           onOpenChange={(open) => {
             if (!open) setDeletingItem(null);
           }}
-          title={t("deleteScheduleItemConfirmTitle")}
+          title={t("deleteScheduleItemConfirmTitle", {
+            title: resolveScheduleText(deleted, language).title,
+          })}
           description={t("deleteScheduleItemConfirmDesc")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}

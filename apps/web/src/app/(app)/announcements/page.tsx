@@ -41,7 +41,7 @@ import { toast } from "@/lib/toast";
 import type { Tone } from "@/lib/tones";
 import { useOverlayPresence } from "@/lib/use-overlay-presence";
 import { AnnouncementFormModal, EMPTY_ANNOUNCEMENT_FORM } from "./announcement-form";
-import { TestEmailModal } from "./test-email-modal";
+import { SendEmailPanel } from "./send-email-panel";
 
 type AnnouncementStatus = "scheduled" | "live" | "expired";
 
@@ -255,7 +255,7 @@ export default function AnnouncementsPage() {
             </Button>
           )
         }
-        secondaryActions={canSendEmail ? <TestEmailModal /> : undefined}
+        secondaryActions={canSendEmail ? <SendEmailPanel /> : undefined}
         mobileAction={
           <IconButton label={t("newAnnouncement")} onClick={openCreate}>
             <PlusIcon aria-hidden="true" />
@@ -350,8 +350,8 @@ export default function AnnouncementsPage() {
               setDeleting(null);
             }
           }}
-          title={t("deleteThisAnnouncement")}
-          description={t("willStopAppearing", { title: deleted.title })}
+          title={t("deleteThisAnnouncement", { title: deleted.title })}
+          description={t("willStopAppearing")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
           destructive

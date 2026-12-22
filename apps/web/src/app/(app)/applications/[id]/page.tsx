@@ -298,7 +298,9 @@ export default function ApplicationDetailPage() {
         <AlertModal
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
-          title={t("deleteApplication")}
+          title={t("deleteApplicationQuestion", {
+            name: form ? form.name : t("applicationNumber", { id }),
+          })}
           description={t("deleteApplicationWarning")}
           cancelLabel={t("cancel")}
           confirmLabel={t("deleteAction")}
