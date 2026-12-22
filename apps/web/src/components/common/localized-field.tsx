@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTextTranslation } from "@/components/common/translation-review";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,6 +18,7 @@ export type LocalizedValue = Record<Language, string>;
  */
 export function LocalizedField({
   id,
+  label,
   value,
   onChange,
   multiline = false,
@@ -28,6 +30,8 @@ export function LocalizedField({
   ...props
 }: {
   id?: string;
+  /** Names the text in the translation panel; the visible label stays with the form. */
+  label: string;
   value: LocalizedValue;
   onChange: (value: LocalizedValue) => void;
   multiline?: boolean;
@@ -38,6 +42,7 @@ export function LocalizedField({
   className?: string;
 } & Pick<React.ComponentProps<"input">, "maxLength" | "required" | "aria-describedby">) {
   const [writing, setWriting] = useState<Language>(initialLanguage);
+  const translation = useTextTranslation({ label, value, onChange });
   const filled = new Set(LANGUAGES.filter((language) => value[language].trim() !== ""));
   const shared = {
     id,
@@ -63,8 +68,10 @@ export function LocalizedField({
           onWriting={setWriting}
           filled={filled}
           disabled={disabled}
+          {...translation.menuProps}
         />
       </div>
+      {translation.panel}
     </div>
   );
 }

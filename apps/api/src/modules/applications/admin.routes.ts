@@ -10,6 +10,7 @@ import { audit } from "../../lib/audit.js";
 import { requireAnyCapability, requireCapability } from "../../lib/capabilities.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors.js";
 import { idempotencyGuard } from "../../lib/idempotency.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { routeAccessConfig as routeAccess } from "../../lib/route-policy.js";
 import { currentEventKey } from "../event/context.js";
 import { syncFieldLibraries } from "../form-libraries/service.js";
@@ -396,6 +397,27 @@ async function updateApplicationForm(
   return finalRows[0];
 }
 
+// H8/H11
+const GRANTS_ROLE_IDS_EXPR = `COALESCE(
+      (SELECT array_agg(agr.role_id ORDER BY agr.role_id)
+         FROM application_grants_roles agr WHERE agr.application_id = applications.id),
+      ARRAY[]::integer[]
+    ) AS grants_role_ids`;
+// H8: roles are granted once at confirmation, so editing grants_role_ids is not retroactive and the
+// builder UI warns about it.
+const HAS_CONFIRMED_RESPONSES_EXPR = `EXISTS (
+      SELECT 1 FROM application_responses ar
+       WHERE ar.application_id = applications.id AND ar.status = 'confirmed'
+    ) AS has_confirmed_responses`;
+// H8: derived from the granted roles so it cannot drift from what the form actually grants.
+const GRANTED_ROLE_NAME_EXPR = grantedRoleNameSql("applications", "granted_role_name");
+const COLUMNS = `id, name, template, sections, description, open_at, close_at,
+                 capacity, confirmation_window_hours, ask_shirt_size, ask_food_intolerances,
+                 waitlist_enabled,
+                 event_key, attendance_kind,
+                 review_hidden_fields, current_form_version, created_at, ${GRANTS_ROLE_IDS_EXPR},
+                 ${HAS_CONFIRMED_RESPONSES_EXPR}, ${GRANTED_ROLE_NAME_EXPR}`;
+
 /** H11 */
 export function registerAdminRoutes(app: FastifyInstance): void {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -415,27 +437,6 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     );
     return rows.length > 0;
   };
-
-  // H8/H11
-  const GRANTS_ROLE_IDS_EXPR = `COALESCE(
-        (SELECT array_agg(agr.role_id ORDER BY agr.role_id)
-           FROM application_grants_roles agr WHERE agr.application_id = applications.id),
-        ARRAY[]::integer[]
-      ) AS grants_role_ids`;
-  // H8: roles are granted once at confirmation, so editing grants_role_ids is not retroactive and the
-  // builder UI warns about it.
-  const HAS_CONFIRMED_RESPONSES_EXPR = `EXISTS (
-        SELECT 1 FROM application_responses ar
-         WHERE ar.application_id = applications.id AND ar.status = 'confirmed'
-      ) AS has_confirmed_responses`;
-  // H8: derived from the granted roles so it cannot drift from what the form actually grants.
-  const GRANTED_ROLE_NAME_EXPR = grantedRoleNameSql("applications", "granted_role_name");
-  const COLUMNS = `id, name, template, sections, description, open_at, close_at,
-                   capacity, confirmation_window_hours, ask_shirt_size, ask_food_intolerances,
-                   waitlist_enabled,
-                   event_key, attendance_kind,
-                   review_hidden_fields, current_form_version, created_at, ${GRANTS_ROLE_IDS_EXPR},
-                   ${HAS_CONFIRMED_RESPONSES_EXPR}, ${GRANTED_ROLE_NAME_EXPR}`;
 
   // H10: a late invited participant can discover and fetch a closed form, matching what saveDraft and
   // submitResponse allow.
@@ -746,3 +747,30 @@ export function registerAdminRoutes(app: FastifyInstance): void {
     },
   );
 }
+
+export const applicationTexts: LocalizedContentSource = {
+  type: "application",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT id, name, template, sections FROM applications
+        WHERE event_key = current_edition() ORDER BY name, id`,
+    );
+    return rows.map(({ id, name, template, sections }) => ({
+      id: String(id),
+      label: name,
+      content: { template, sections },
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT template, sections FROM applications
+          WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Application not found");
+      const next = change(rows[0]) as Pick<UpdateBody, "template" | "sections">;
+      await updateApplicationForm(client, Number(id), actorId, next, COLUMNS);
+    });
+  },
+};

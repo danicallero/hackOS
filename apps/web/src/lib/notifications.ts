@@ -136,15 +136,6 @@ export const notificationsApi = {
   targetingOptions: () =>
     api.get<{ roles: Array<{ id: number; name: string }> }>("/api/announcements/targeting-options"),
 
-  translateAvailability: () =>
-    api.get<{ available: boolean }>("/api/announcements/translate-availability"),
-  translateAnnouncement: (body: {
-    title: string;
-    body: string;
-    sourceLanguage: Language;
-    targetLanguages: Language[];
-  }) => api.post<{ translations: AnnouncementTranslations }>("/api/announcements/translate", body),
-
   listInbox: (opts: { unread?: boolean; limit: number; offset: number }) =>
     api.get<{ items: InboxItem[]; total: number }>("/api/me/notifications", {
       query: { unread: opts.unread, limit: opts.limit, offset: opts.offset },

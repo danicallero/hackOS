@@ -11,6 +11,7 @@ import { UserAvatar } from "@/components/common/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Surface } from "@/components/ui/surface";
+import { textForDisplay } from "@/lib/challenges";
 import { apiAssetUrl } from "@/lib/directory";
 import { useLocale } from "@/lib/i18n";
 import type { NativeProject } from "@/lib/native-projects";
@@ -26,10 +27,7 @@ export function GalleryProjectCard({ project }: { project: NativeProject }) {
   const cover = project.files?.find((file) => file.mimeType.startsWith("image/"));
   const challenges = project.challenges.map((challenge) => ({
     id: challenge.id,
-    title:
-      typeof challenge.title === "string"
-        ? challenge.title
-        : (challenge.title[language] ?? challenge.title.en),
+    title: textForDisplay(challenge.title, language),
   }));
   const members = project.members.filter((member) => member.status === "active");
   return (

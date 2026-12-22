@@ -7,6 +7,7 @@ import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { requireCapability } from "../../lib/capabilities.js";
 import { NotFoundError } from "../../lib/errors.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import {
   type RouteAccessPolicy,
   routeAccessOption as routeAccess,
@@ -160,3 +161,43 @@ export function registerIntoleranceRoutes(app: FastifyInstance): void {
     },
   );
 }
+
+export const intoleranceTexts: LocalizedContentSource = {
+  type: "food_intolerance",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT id, label, description FROM food_intolerances ORDER BY id`,
+    );
+    return rows.map(({ id, label, description }) => ({
+      id: String(id),
+      label: label.es || label.en || label.gl,
+      content: { label, description },
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT label, description FROM food_intolerances WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Food intolerance not found", { id });
+      const next = change(rows[0]);
+      await client.query(
+        `UPDATE food_intolerances SET label = $2::jsonb, description = $3::jsonb WHERE id = $1`,
+        [
+          id,
+          JSON.stringify(next.label),
+          next.description ? JSON.stringify(next.description) : null,
+        ],
+      );
+      await audit(client, {
+        actorId,
+        entityType: "food_intolerance",
+        entityId: id,
+        action: "updated",
+        before: rows[0],
+        after: next,
+      });
+    });
+  },
+};

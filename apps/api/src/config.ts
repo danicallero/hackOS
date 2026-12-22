@@ -436,7 +436,7 @@ const envSchema = z.object({
    * Optional automatic translation for announcement content (H50). Entirely
    * optional — every translation surface (API and both frontends) must keep
    * working with manual-only entry when neither provider is configured; see
-   * modules/notifications/translate/ for the isolated provider boundary.
+   * modules/translations/provider/ for the isolated provider boundary.
    */
   TRANSLATE_PROVIDER: z.enum(["google", "libretranslate"]).default("google"),
   GOOGLE_TRANSLATE_API_KEY: z.string().optional(),

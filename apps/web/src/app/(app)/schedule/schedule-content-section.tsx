@@ -1,11 +1,10 @@
 "use client";
 
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
+import { useFormTranslation } from "@/components/common/translation-review";
 import { WritingLanguageMenu } from "@/components/common/writing-language-menu";
-import { apiErrorText } from "@/lib/api-error-text";
 import { useLocale } from "@/lib/i18n";
-import { logisticsApi, type ScheduleInput, type ScheduleTranslations } from "@/lib/logistics";
-import { toast } from "@/lib/toast";
+import type { ScheduleInput, ScheduleTranslations } from "@/lib/logistics";
 import type { Language } from "@/lib/types";
 
 export const LANGUAGES = ["es", "gl", "en"] as const;
@@ -27,66 +26,34 @@ export function useScheduleContent({
   setWritingLanguage: (language: Language) => void;
 }) {
   const { t, language: accountLanguage } = useLocale();
-  const [translateAvailable, setTranslateAvailable] = useState(false);
-  const [translating, setTranslating] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    logisticsApi
-      .scheduleTranslateAvailability()
-      .then((result) => {
-        if (!cancelled) setTranslateAvailable(result.available);
-      })
-      .catch(() => {
-        if (!cancelled) setTranslateAvailable(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Automatic translation only fills a blank locale: redoing one means clearing it first.
-  const blankTargetLanguages = LANGUAGES.filter(
-    (language) => language !== accountLanguage && !translations[language]?.title,
-  );
-
-  async function autoTranslate() {
-    if (blankTargetLanguages.length === 0) return;
-    setTranslating(true);
-    try {
-      const result = await logisticsApi.translateScheduleContent({
-        title: values.title,
-        description: values.description,
-        targetLanguages: blankTargetLanguages,
-      });
-      setTranslations((prev) => ({ ...prev, ...result }));
-    } catch (err) {
-      toast.error(apiErrorText(err, t, t("couldNotTranslate")), t("toastTranslate"));
-    } finally {
-      setTranslating(false);
-    }
-  }
-
-  const writingOwn = writingLanguage === accountLanguage;
-  const titleValue = writingOwn ? values.title : (translations[writingLanguage]?.title ?? "");
-  const descriptionValue = writingOwn
-    ? (values.description ?? "")
-    : (translations[writingLanguage]?.description ?? "");
-  function writeField(field: "title" | "description", value: string) {
-    if (writingOwn) setValues((v) => ({ ...v, [field]: value }));
+  const read = (language: Language, field: "title" | "description") =>
+    (language === accountLanguage ? values[field] : translations[language]?.[field]) ?? "";
+  function write(language: Language, field: "title" | "description", value: string) {
+    if (language === accountLanguage) setValues((v) => ({ ...v, [field]: value }));
     else
       setTranslations((prev) => ({
         ...prev,
-        [writingLanguage]: { ...prev[writingLanguage], [field]: value },
+        [language]: { ...prev[language], [field]: value },
       }));
   }
+  const translation = useFormTranslation(
+    () =>
+      (["title", "description"] as const).map((field) => ({
+        key: field,
+        label: t(field === "title" ? "titleLabel" : "descriptionLabel"),
+        values: { es: read("es", field), gl: read("gl", field), en: read("en", field) },
+        // Entries carry the author's account language, whatever they were written in.
+        detectSource: true,
+      })),
+    (approved) => {
+      for (const item of approved)
+        write(item.target, item.key as "title" | "description", item.text);
+    },
+  );
   const filled = new Set<Language>(
     LANGUAGES.filter((language) =>
-      language === accountLanguage
-        ? Boolean(values.title.trim() || values.description?.trim())
-        : Boolean(
-            translations[language]?.title?.trim() || translations[language]?.description?.trim(),
-          ),
+      Boolean(read(language, "title").trim() || read(language, "description").trim()),
     ),
   );
   const languageMenu = (
@@ -94,16 +61,19 @@ export function useScheduleContent({
       writing={writingLanguage}
       onWriting={setWritingLanguage}
       filled={filled}
-      canTranslate={translateAvailable && blankTargetLanguages.length > 0}
-      translating={translating}
-      onTranslate={() => void autoTranslate()}
+      onTranslate={translation.available && filled.size > 0 ? translation.open : undefined}
     />
   );
 
   return {
-    title: titleValue,
-    description: descriptionValue,
-    write: writeField,
-    languageMenu,
+    title: read(writingLanguage, "title"),
+    description: read(writingLanguage, "description"),
+    write: (field: "title" | "description", value: string) => write(writingLanguage, field, value),
+    languageMenu: (
+      <>
+        {languageMenu}
+        {translation.panel}
+      </>
+    ),
   };
 }

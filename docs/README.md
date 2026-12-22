@@ -82,6 +82,7 @@ route schemas. Root [`README.md`](../README.md) covers local setup,
 | [Live Activities / Live Updates](./live-activities.md) | State builders, device registry, push worker, APNs/Android formats (#966) |
 | [Multi-edition support](./multi-edition-plan.md) | Editions, roles per edition, `X-Edition`, read-only closed editions, closing effects |
 | [Native projects](./projects.md) | Drafts, snapshots, phases, gallery, invitations, winners |
+| [Translations](./translations.md) | Review panel, Translations page, translation memory and provider for every multilingual text (H50) |
 | [Notifications & announcements](./notifications.md) | Announcement model, targeting, and the outbox/dispatch pipeline (H50–H53) |
 | [Onboarding](./onboarding.md) | Edition identity, resumable steps, RSVP answers, mentor publication |
 | [Public profile](./directory.md) | The opt-in profile, who sees it, moderation (#934) |

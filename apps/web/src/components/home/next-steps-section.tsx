@@ -7,6 +7,7 @@ import { PageSection } from "@/components/common/page-section";
 import { Button } from "@/components/ui/button";
 import type { useNextSteps } from "@/hooks/use-next-steps";
 import { apiErrorText } from "@/lib/api-error-text";
+import { textForDisplay } from "@/lib/challenges";
 import { formatEventDate } from "@/lib/datetime";
 import { type MessageKey, type Translate, useLocale } from "@/lib/i18n";
 import type { Language } from "@/lib/types";
@@ -35,10 +36,7 @@ function calledRow(
   language: Language,
 ): StepRow {
   const room = challenge.assignedRoomName ?? t("yourRoom");
-  const challengeTitle =
-    typeof challenge.title === "string"
-      ? challenge.title
-      : challenge.title[language] || challenge.title.en;
+  const challengeTitle = textForDisplay(challenge.title, language);
   return {
     key: `called-${project.id}-${challenge.id}`,
     title: t(challenge.status === "called" ? "queueGoToDoor" : "yourTurn", { room }),

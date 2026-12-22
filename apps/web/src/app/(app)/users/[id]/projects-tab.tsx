@@ -12,11 +12,13 @@ import { LoadFailure } from "@/components/common/load-failure";
 import { Button } from "@/components/ui/button";
 import { useListSearch } from "@/hooks/use-list-search";
 import { useServerResource } from "@/hooks/use-server-resource";
+import { textForDisplay } from "@/lib/challenges";
 import { type Translate, useLocale } from "@/lib/i18n";
 import { type RepoWithExtras, userProjects } from "@/lib/projects";
 import { matchesSearch } from "@/lib/search-text";
+import type { Language } from "@/lib/types";
 
-function buildProjectColumns(t: Translate): Column<RepoWithExtras>[] {
+function buildProjectColumns(t: Translate, language: Language): Column<RepoWithExtras>[] {
   return [
     {
       id: "name",
@@ -32,9 +34,7 @@ function buildProjectColumns(t: Translate): Column<RepoWithExtras>[] {
         project.challenges?.length ? (
           <span className="text-muted-foreground wrap-anywhere text-sm">
             {project.challenges
-              .map((challenge) =>
-                typeof challenge.title === "string" ? challenge.title : challenge.title.en,
-              )
+              .map((challenge) => textForDisplay(challenge.title, language))
               .join(", ")}
           </span>
         ) : (
@@ -74,13 +74,13 @@ function ProjectLink({ href, label }: { href: string; label: string }) {
 }
 
 export function ProjectsTab({ userId }: { userId: number }) {
-  const { t } = useLocale();
+  const { t, language } = useLocale();
   const search = useListSearch();
   const resource = useServerResource(["user", userId, "projects"], (signal) =>
     userProjects(userId, signal),
   );
   const projects = resource.data?.projects ?? [];
-  const projectColumns = useMemo(() => buildProjectColumns(t), [t]);
+  const projectColumns = useMemo(() => buildProjectColumns(t, language), [t, language]);
 
   if (resource.error) {
     return (
@@ -108,7 +108,7 @@ export function ProjectsTab({ userId }: { userId: number }) {
 
   const visible = projects.filter((project) =>
     matchesSearch(
-      `${project.name} ${(project.challenges ?? []).map((challenge) => (typeof challenge.title === "string" ? challenge.title : challenge.title.en)).join(" ")}`,
+      `${project.name} ${(project.challenges ?? []).map((challenge) => textForDisplay(challenge.title, language)).join(" ")}`,
       search.query,
     ),
   );

@@ -31,6 +31,7 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useServerResource } from "@/hooks/use-server-resource";
 import { api } from "@/lib/api";
+import { textForDisplay } from "@/lib/challenges";
 import { API_URL } from "@/lib/env";
 import { useLocale } from "@/lib/i18n";
 import {
@@ -313,10 +314,7 @@ export default function ProjectsPage() {
                   options: [
                     ...(challenges.data ?? []).map((challenge) => ({
                       value: String(challenge.challengeId),
-                      label:
-                        typeof challenge.title === "string"
-                          ? challenge.title
-                          : challenge.title[language] || challenge.title.en || "",
+                      label: textForDisplay(challenge.title, language),
                     })),
                     { value: "all", label: t("allChallenges") },
                   ],

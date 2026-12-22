@@ -1,19 +1,19 @@
 import { ERROR_REASONS } from "@hackos/shared/error-reasons";
+import type { Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../lib/errors.js";
-import type { Language } from "../notifications/translate/index.js";
-import { isTranslationAvailable } from "../notifications/translate/index.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { listEnterprises } from "../sponsors/service.js";
 import {
-  applyScheduleTranslations,
   applyScheduleUpdate,
+  authoredContent,
   emitScheduleChanged,
   getUserLanguage,
   loadScheduleLinks,
   serialize,
-  translateScheduleContent,
+  translationsFrom,
   writeSlotContent,
 } from "./schedule.js";
 import {
@@ -700,64 +700,6 @@ export async function assignSlot(
   return { id: scheduleId };
 }
 
-/** Translation runs outside the write so a provider failure cannot undo the save. */
-async function translateActivity(actorId: number, enterpriseId: number, activityId: number) {
-  if (!isTranslationAvailable()) return;
-  const { rows } = await pool.query<ActivityRow>(`SELECT * FROM sponsor_activities WHERE id = $1`, [
-    activityId,
-  ]);
-  const activity = rows[0];
-  if (!activity) return;
-  try {
-    const translations = await translateScheduleContent(
-      { title: activity.title, description: activity.description },
-      (["es", "gl", "en"] as const).filter((l) => l !== activity.primary_language),
-    );
-    const scheduleId = await withTransaction((client) =>
-      saveActivityTranslations(client, actorId, enterpriseId, activity, translations),
-    );
-    if (scheduleId !== null) await broadcastSlot(scheduleId);
-  } catch (err) {
-    console.error("[sponsor-activity] auto-translate failed", activityId, err);
-  }
-}
-
-/**
- * The activity may have moved or changed while the provider answered, so the destination is
- * decided under the locks.
- */
-async function saveActivityTranslations(
-  client: PoolClient,
-  actorId: number,
-  enterpriseId: number,
-  source: ActivityRow,
-  translations: Awaited<ReturnType<typeof translateScheduleContent>>,
-) {
-  await lockEnterprise(client, enterpriseId);
-  const { rows: peek } = await client.query<{ schedule_id: number | null }>(
-    `SELECT schedule_id FROM sponsor_activities WHERE id = $1`,
-    [source.id],
-  );
-  if (!peek[0]) return null;
-  if (peek[0].schedule_id !== null) await lockScheduleItem(client, peek[0].schedule_id);
-  const current = await lockActivity(client, enterpriseId, source.id);
-  if (current.title !== source.title || current.description !== source.description) return null;
-  if (current.schedule_id !== null) {
-    await applyScheduleTranslations(client, actorId, current.schedule_id, translations);
-    return current.schedule_id;
-  }
-  const entries = Object.entries(translations);
-  await client.query(
-    `UPDATE sponsor_activities SET title_i18n = $2, description_i18n = $3 WHERE id = $1`,
-    [
-      source.id,
-      Object.fromEntries(entries.map(([l, v]) => [l, v.title])),
-      Object.fromEntries(entries.map(([l, v]) => [l, v.description])),
-    ],
-  );
-  return null;
-}
-
 export async function createActivity(
   actorId: number,
   enterpriseId: number,
@@ -799,7 +741,6 @@ export async function createActivity(
     return activity.id;
   });
   if (input.scheduleId !== undefined) await broadcastSlot(input.scheduleId);
-  await translateActivity(actorId, enterpriseId, id);
   return { id };
 }
 
@@ -809,7 +750,7 @@ export async function updateActivity(
   activityId: number,
   { scheduleId, ...patch }: ActivityFields,
 ) {
-  const result = await withTransaction(async (client) => {
+  const changed = await withTransaction(async (client) => {
     await lockEnterprise(client, enterpriseId);
     const { rows: peek } = await client.query<{ schedule_id: number | null }>(
       `SELECT schedule_id FROM sponsor_activities WHERE id = $1 AND enterprise_id = $2`,
@@ -879,10 +820,9 @@ export async function updateActivity(
       before,
       after,
     });
-    return { changed: [...slots.keys()], translate: retitled || redescribed };
+    return [...slots.keys()];
   });
-  for (const id of result.changed) await broadcastSlot(id);
-  if (result.translate) await translateActivity(actorId, enterpriseId, activityId);
+  for (const id of changed) await broadcastSlot(id);
   return { id: activityId };
 }
 
@@ -905,3 +845,59 @@ export async function deleteActivity(actorId: number, enterpriseId: number, acti
   });
   return { deleted: true as const };
 }
+
+/** H69: a placed activity mirrors its schedule item, whose texts are translated there. */
+export const sponsorActivityTexts: LocalizedContentSource = {
+  type: "sponsor_activity",
+  detectSource: true,
+  async list(db) {
+    const { rows } = await db.query<ActivityRow>(
+      `SELECT * FROM sponsor_activities
+        WHERE event_key = current_edition() AND schedule_id IS NULL ORDER BY id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.id),
+      label: row.title,
+      content: authoredContent({ ...row }),
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query<ActivityRow>(
+        `SELECT * FROM sponsor_activities
+          WHERE id = $1 AND event_key = current_edition() AND schedule_id IS NULL FOR UPDATE`,
+        [id],
+      );
+      const before = rows[0];
+      if (!before)
+        throw new NotFoundError("Activity not found", {
+          id,
+          code: ERROR_REASONS.SPONSOR_ACTIVITY_NOT_FOUND,
+        });
+      const next = translationsFrom(
+        change(authoredContent({ ...before })),
+        before.primary_language,
+      );
+      const column = (field: "title" | "description") =>
+        Object.fromEntries(
+          Object.entries(next).flatMap(([language, text]) =>
+            text[field] ? [[language, text[field]]] : [],
+          ),
+        );
+      const { rows: updated } = await client.query<ActivityRow>(
+        `UPDATE sponsor_activities SET title_i18n = $2, description_i18n = $3
+          WHERE id = $1 RETURNING *`,
+        [before.id, column("title"), column("description")],
+      );
+      await recordActivityVersion(client, actorId, before.id, "edit");
+      await audit(client, {
+        actorId,
+        entityType: "sponsor_activity",
+        entityId: before.id,
+        action: "update_translations",
+        before,
+        after: updated[0],
+      });
+    });
+  },
+};

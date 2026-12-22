@@ -4,6 +4,7 @@ import type { Queryable } from "../../db/pool.js";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { BadRequestError, NotFoundError } from "../../lib/errors.js";
+import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { currentEventKey } from "../event/context.js";
 import { broadcastRsvpSettings } from "./broadcast.js";
 import { CUTOFF_HOURS_SQL, mealKinds } from "./service.js";
@@ -207,3 +208,48 @@ export async function putRsvpSettings(
   await broadcastRsvpSettings([activityId]);
   return getRsvpSettings(actorId, scheduleId);
 }
+
+/** Blank names fall back to the schedule item's, so only written ones need translations. */
+export const rsvpTexts: LocalizedContentSource = {
+  type: "rsvp",
+  async list(db) {
+    const { rows } = await db.query(
+      `SELECT st.activity_id, a.name, st.name_i18n, st.description_i18n
+         FROM activity_rsvp_settings st JOIN activities a ON a.id = st.activity_id
+        WHERE st.event_key = current_edition() AND st.enabled ORDER BY a.name, a.id`,
+    );
+    return rows.map((row) => ({
+      id: String(row.activity_id),
+      label: row.name,
+      content: { name: row.name_i18n, description: row.description_i18n },
+    }));
+  },
+  async edit(actorId, id, change) {
+    await withTransaction(async (client) => {
+      const { rows } = await client.query(
+        `SELECT st.name_i18n, st.description_i18n, a.schedule_id
+           FROM activity_rsvp_settings st JOIN activities a ON a.id = st.activity_id
+          WHERE st.activity_id = $1 AND st.event_key = current_edition() FOR UPDATE OF a, st`,
+        [id],
+      );
+      if (!rows[0]) throw new NotFoundError("Schedule entry has no activity", { id });
+      const { schedule_id: scheduleId, ...before } = rows[0];
+      const next = change({ name: before.name_i18n, description: before.description_i18n });
+      const after = { name_i18n: next.name, description_i18n: next.description };
+      await client.query(
+        `UPDATE activity_rsvp_settings SET name_i18n = $2, description_i18n = $3
+          WHERE activity_id = $1 AND event_key = current_edition()`,
+        [id, after.name_i18n, after.description_i18n],
+      );
+      await audit(client, {
+        actorId,
+        entityType: "schedule",
+        entityId: scheduleId,
+        action: "rsvp_settings.updated",
+        before,
+        after,
+      });
+    });
+    await broadcastRsvpSettings([Number(id)]);
+  },
+};

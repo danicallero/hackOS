@@ -135,7 +135,7 @@ export function enterpriseAccessFor(request: FastifyRequest): EnterpriseAccess {
 }
 
 /** H58: judges are deliberately excluded; this is logistics for sponsor companies. */
-export const requireSponsorPortalAccess: preHandlerHookHandler = async (request) => {
+export async function requireSponsorPortalAccess(request: FastifyRequest): Promise<void> {
   if (request.userId == null) throw new UnauthorizedError();
   const { rowCount: activeCount } = await pool.query(
     `SELECT 1 FROM users WHERE id = $1 AND account_state = 'active' AND anonymized_at IS NULL`,
@@ -152,4 +152,4 @@ export const requireSponsorPortalAccess: preHandlerHookHandler = async (request)
     [request.userId],
   );
   if (!rowCount) throw new ForbiddenError("Not a sponsor representative");
-};
+}

@@ -78,9 +78,12 @@ jest.mock("@/lib/i18n", () => ({
       })[key] ?? key,
   }),
 }));
+jest.mock("@/components/translation-review-sheet", () => ({ TranslationReviewSheet: () => null }));
+jest.mock("@/lib/translations", () => ({
+  fetchTranslationAvailability: jest.fn().mockResolvedValue(false),
+}));
 jest.mock("@/lib/schedule", () => ({
   ...jest.requireActual("@/lib/schedule"),
-  fetchScheduleTranslateAvailability: jest.fn().mockResolvedValue(false),
   saveScheduleTranslations: (...args: unknown[]) => mockSaveTranslations(...args),
   deleteScheduleItem: (...args: unknown[]) => mockDelete(...args),
   fetchScheduleRsvp: jest.fn().mockResolvedValue(null),

@@ -1693,6 +1693,21 @@ Table time_logs {
   user_id integer
 }
 
+Table translation_memory {
+  is_whole boolean [not null]
+  origin text [not null]
+  source_hash bytea [not null]
+  source_language text [not null]
+  target_hash bytea [not null]
+  target_language text [not null]
+  target_text text [not null]
+  updated_at "timestamp with time zone" [not null, default: `now()`]
+
+  indexes {
+  (source_language, target_language, source_hash, target_hash) [pk]
+  }
+}
+
 Table universities {
   created_at "timestamp with time zone" [not null, default: `now()`]
   id integer [pk, increment, not null]

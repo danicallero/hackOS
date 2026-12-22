@@ -179,6 +179,7 @@ describe("POST /api/announcements/translate", () => {
         targetLanguages: ["en"],
       },
     });
-    expect(res.statusCode).toBe(500);
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.details.code).toBe("translation_failed");
   });
 });

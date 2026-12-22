@@ -1,4 +1,5 @@
 import { CAPABILITIES, type Capability } from "@hackos/shared/capabilities";
+import { TRANSLATION_CAPABILITIES } from "@hackos/shared/translation";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
 import { AddressBookIcon } from "@phosphor-icons/react/dist/ssr/AddressBook";
 import { BellIcon } from "@phosphor-icons/react/dist/ssr/Bell";
@@ -24,6 +25,7 @@ import { SealCheckIcon } from "@phosphor-icons/react/dist/ssr/SealCheck";
 import { ShieldCheckIcon } from "@phosphor-icons/react/dist/ssr/ShieldCheck";
 import { TagIcon } from "@phosphor-icons/react/dist/ssr/Tag";
 import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/ssr/TelevisionSimple";
+import { TranslateIcon } from "@phosphor-icons/react/dist/ssr/Translate";
 import { UserIcon } from "@phosphor-icons/react/dist/ssr/User";
 import { UserCheckIcon } from "@phosphor-icons/react/dist/ssr/UserCheck";
 import { UsersIcon } from "@phosphor-icons/react/dist/ssr/Users";
@@ -639,7 +641,12 @@ export const WORKSPACES: Workspace[] = [
           }),
         ],
       },
-
+      {
+        title: "translationsTitle",
+        href: "/translations",
+        icon: TranslateIcon,
+        anyCapability: TRANSLATION_CAPABILITIES,
+      },
       {
         title: "rolesTitle",
         href: "/permissions",

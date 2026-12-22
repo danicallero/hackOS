@@ -367,8 +367,6 @@
   "announcementEmptyTitle": "No announcements",
   "announcementEmpty": "Publish the first one.",
   "translateAutomatically": "Translate automatically",
-  "translatingInProgress": "Translating…",
-  "couldNotTranslate": "Could not translate automatically. You can still fill these in by hand.",
   "notificationsUnreadOnly": "Unread only",
   "notificationsNoUnread": "You're all caught up",
   "notificationsEmptyTitle": "No notifications",
@@ -1393,5 +1391,6 @@
   "helpAlertScope": "Request alerts",
   "helpAlertOwn": "Only from {company}'s challenges",
   "helpAlertSome": "Only from some challenges",
-  "helpAlertSomeShort": "Some challenges"
+  "helpAlertSomeShort": "Some challenges",
+  "translationsTitle": "Translations"
 }

@@ -25,7 +25,8 @@ import {
 } from "../../lib/route-policy.js";
 import { sharedCache } from "../../lib/shared-cache.js";
 import { subscribe } from "../../lib/sse.js";
-import { isTranslationAvailable } from "../notifications/translate/index.js";
+import { isTranslationAvailable } from "../translations/provider/index.js";
+import { translateFieldsForReleasedApps } from "../translations/released-apps.js";
 import {
   checkIn,
   checkInUser,
@@ -65,6 +66,7 @@ import {
   callerScheduleAudiences,
   createScheduleItem,
   deleteScheduleItem,
+  getUserLanguage,
   listAudienceRoles,
   listSchedule,
   listScheduleForAudiences,
@@ -74,7 +76,6 @@ import {
   saveScheduleTranslations,
   setScheduleBulkPublishAt,
   setScheduleVisibility,
-  translateScheduleContent,
   updateScheduleItem,
 } from "./schedule.js";
 import {
@@ -996,7 +997,7 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       schema: {
         summary: "Whether automatic translation is configured",
         description:
-          "Lets the schedule editor hide/disable the auto-translate action when no provider is configured, instead of offering an action that will fail (H50 extension — modules/notifications/translate/).",
+          "Kept for released app versions; current clients read `/api/translations/availability`. False when no translation provider is configured (H50).",
       },
     },
     async () => ({ available: isTranslationAvailable() }),
@@ -1009,15 +1010,17 @@ export function registerLogisticsRoutes(app: FastifyInstance): void {
       preHandler: scheduleManage,
       schema: {
         body: scheduleTranslateBody,
-        summary: "Auto-translate schedule content",
+        summary: "Auto-translate schedule content (released apps)",
         description:
-          "Machine-translates a title+description into each of targetLanguages via the configured provider, auto-detecting the source language — content-scoped (no id) so both the create and edit forms can call it before the item is saved. Doesn't persist; the caller saves the result via PUT /api/schedule/:id/translations. Only request targets that are actually still blank — this never overwrites a locale that already has translated text (H50 extension).",
+          "Kept for released app versions; current clients use `/api/translations/suggest`. Machine-translates a title+description into each of targetLanguages via the configured provider, auto-detecting the source language — content-scoped (no id) so both the create and edit forms can call it before the item is saved. Doesn't persist; the caller saves the result via PUT /api/schedule/:id/translations. Only request targets that are actually still blank — this never overwrites a locale that already has translated text (H50 extension).",
       },
     },
     async (req) =>
-      translateScheduleContent(
-        { title: req.body.title, description: req.body.description },
+      translateFieldsForReleasedApps(
+        { title: req.body.title, description: req.body.description ?? "" },
+        await getUserLanguage(actor(req.userId)),
         req.body.targetLanguages,
+        true,
       ),
   );
 
