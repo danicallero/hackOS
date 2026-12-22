@@ -182,11 +182,13 @@ function RoomCell({ room, names, t }: { room: RoomView; names: number; t: Transl
         changeKey={`${paused}-${inside?.id ?? ""}`}
         className="flex h-[3em] shrink-0 items-center justify-between gap-[1em] px-[1.1em]"
       >
-        <h3 className="font-display shrink-0 text-[1.8em] font-bold">
-          {resolveRoom(room.room, language).name}
+        <h3 className="font-display min-w-0 text-[1.8em] font-bold">
+          <MarqueeText text={resolveRoom(room.room, language).name} />
         </h3>
         {paused ? (
-          <p className="text-[1.1em] font-bold tracking-[0.12em] uppercase">{t("paused")}</p>
+          <p className="shrink-0 text-[1.1em] font-bold tracking-[0.12em] uppercase">
+            {t("paused")}
+          </p>
         ) : (
           inside && (
             <p className="min-w-0 flex-1 text-right text-[1.1em] opacity-70">

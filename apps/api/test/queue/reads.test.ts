@@ -551,8 +551,14 @@ describe("participant view (H38)", () => {
     expect(waitingEntry.room).toBeNull();
     expect(waitingEntry.rooms).toEqual(
       expect.arrayContaining([
-        { id: roomA, name: "Room A", location: "Building 1, 2nd floor" },
-        { id: roomB, name: "Room B", location: null },
+        {
+          id: roomA,
+          name: "Room A",
+          name_i18n: null,
+          location: "Building 1, 2nd floor",
+          location_i18n: null,
+        },
+        { id: roomB, name: "Room B", name_i18n: null, location: null, location_i18n: null },
       ]),
     );
 
@@ -572,7 +578,9 @@ describe("participant view (H38)", () => {
     expect(calledEntry.room).toEqual({
       id: roomA,
       name: "Room A",
+      name_i18n: null,
       location: "Building 1, 2nd floor",
+      location_i18n: null,
     });
   });
 });

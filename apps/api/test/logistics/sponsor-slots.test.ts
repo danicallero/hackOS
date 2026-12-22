@@ -151,6 +151,7 @@ describe("sponsor slots and activities", () => {
       id: taken,
       ...window,
       location: "Aula 1",
+      locationI18n: null,
       claimedBy: { id: acme.id, name: "Acme" },
       content: null,
     });
