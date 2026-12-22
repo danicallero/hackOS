@@ -10,7 +10,7 @@ import { useCan } from "@/lib/session";
 import { RequestEditor } from "./request-editor";
 
 /** H64 */
-export function RequestHelpAction({ compact = false }: { compact?: boolean }) {
+export function RequestHelpAction() {
   const { t } = useLocale();
   const allowed = useCan(CAPABILITIES.HELPDESK_REQUEST);
   const router = useRouter();
@@ -22,15 +22,8 @@ export function RequestHelpAction({ compact = false }: { compact?: boolean }) {
   return (
     <>
       <Button disabled={hours.closed} onClick={() => setOpen(true)}>
-        {!compact && <QuestionIcon aria-hidden="true" />}
-        {compact ? (
-          <>
-            <span aria-hidden="true">{t("helpDeskRequestShort")}</span>
-            <span className="sr-only">{t("helpDeskRequestHelp")}</span>
-          </>
-        ) : (
-          t("helpDeskRequestHelp")
-        )}
+        <QuestionIcon aria-hidden="true" />
+        {t("helpDeskRequestHelp")}
       </Button>
       <RequestEditor
         open={open}

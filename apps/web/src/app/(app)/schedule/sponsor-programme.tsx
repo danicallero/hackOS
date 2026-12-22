@@ -14,7 +14,6 @@ import { SkeletonRegion, SkeletonRows, SkeletonSection } from "@/components/comm
 import { SponsorPageSettings } from "@/components/common/sponsor-page-settings";
 import { Button } from "@/components/ui/button";
 import { useLiveQuery } from "@/hooks/use-live-query";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { ApiError } from "@/lib/api";
 import { apiErrorText } from "@/lib/api-error-text";
 import { formatEventDate } from "@/lib/datetime";
@@ -63,7 +62,6 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
   const { open: assignOpen, value: assigned, key: assignKey } = useOverlayPresence(assigning);
   const canInstruct = can(CAPABILITIES.SPONSORS_MANAGE);
   const instructions = useScheduleInstructions(canInstruct);
-  const isMobile = useIsMobile();
 
   const settings = instructions.settings && (
     <SponsorPageSettings
@@ -74,12 +72,7 @@ export function SponsorProgramme({ nav }: { nav: React.ReactNode }) {
     />
   );
   const header = (
-    <PageHeader
-      title={t("workspaceProgramme")}
-      nav={nav}
-      secondaryActions={!isMobile && settings}
-      mobileAction={isMobile && settings}
-    />
+    <PageHeader title={t("workspaceProgramme")} nav={nav} secondaryActions={settings} />
   );
 
   if (!data || !instructions.settled) {

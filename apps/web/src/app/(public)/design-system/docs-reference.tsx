@@ -26,7 +26,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ApiError } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import type { SaveState } from "@/lib/save-state";
-import { type ComponentDoc, MatrixRow, Preview, requiredProp } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 
 const NOOP = () => {};
 
@@ -70,7 +70,7 @@ function PageHeaderSlots() {
           </BackRow>
         </div>
       </MatrixRow>
-      <MatrixRow label="tabTitle, narrowTitle, mobileAction, nav">
+      <MatrixRow label="tabTitle, narrowTitle, nav">
         <div className="w-full">
           <PageHeader
             headingLevel={2}
@@ -78,7 +78,6 @@ function PageHeaderSlots() {
             title="Event settings"
             tabTitle="General"
             narrowTitle="General"
-            mobileAction={<Button variant="ghost">{"Save"}</Button>}
             nav={
               <UnderlineNav
                 label="Settings"
@@ -128,7 +127,6 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
       type: "ReactNode",
       description: "dsPropPageHeaderActions",
     },
-    { name: "mobileAction", type: "ReactNode", description: "dsPropPageHeaderMobileAction" },
     { name: "nav", type: "ReactNode", description: "dsPropPageHeaderNav" },
     { name: "headingLevel", type: "1 | 2", default: "1", description: "dsPropPageHeaderLevel" },
     {
@@ -138,6 +136,7 @@ export const PAGE_HEADER_DOC: ComponentDoc = {
       description: "dsPropPageHeaderReserve",
     },
   ],
+  guidelines: [textGuideline("dsDocPageHeaderDo1", "dsDocPageHeaderDont1")],
   related: ["underline-nav", "page-layout", "count-chip"],
 };
 

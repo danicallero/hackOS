@@ -3,6 +3,7 @@
 import { type FilterDefinition, FilterMenu } from "@/components/common/filter-menu";
 import { PageToolbar } from "@/components/common/page-toolbar";
 import { SearchField, type SearchFieldProps } from "@/components/common/search-field";
+import { ToolbarSortSlot } from "@/components/common/toolbar-sort-slot";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ export interface ListSelection {
 }
 
 export const TOOLBAR_SEARCH =
-  "min-w-[min(100%,12rem)] flex-1 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
+  "min-w-[min(100%,9rem)] flex-1 sm:min-w-48 @3xl:w-[clamp(20rem,32cqw,25rem)] @3xl:flex-none";
 
 /** docs/ui-standard.md §3: the selection bar replaces it at the same height. */
 export function ListToolbar({
@@ -73,6 +74,7 @@ export function ListToolbar({
               scrollChips={scrollFilterChips}
             />
           )}
+          <ToolbarSortSlot />
           {trailing}
         </PageToolbar>
       )}

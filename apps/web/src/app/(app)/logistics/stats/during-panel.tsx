@@ -5,7 +5,7 @@ import { ChartPanel } from "@/components/common/chart-panel";
 import { type Column, DataTable } from "@/components/common/data-table";
 import { EmptyState } from "@/components/common/empty-state";
 import { KpiStrip } from "@/components/common/kpi-strip";
-import { MobileLinkRow } from "@/components/common/mobile-row";
+import { MobileLinkRow, MobileRow } from "@/components/common/mobile-row";
 import { useLocale } from "@/lib/i18n";
 import type { LogisticsStats, MealPlanSummary } from "@/lib/logistics";
 import { attendanceByRole, percent, type RoleAttendance } from "./attendance";
@@ -211,20 +211,19 @@ export function DuringPanel({
                 error={error}
                 empty={{ title: t("noAttendanceData"), art: "chart" }}
                 renderMobileRow={(row) => (
-                  <div className="space-y-1">
-                    <p className="font-medium">{roleName(row.role)}</p>
-                    <p className="text-muted-foreground text-sm">
+                  <MobileRow title={roleName(row.role)} name={roleName(row.role)}>
+                    <span>
                       {t("columnExpected")}: {row.eligible}
-                    </p>
-                    <p className="text-muted-foreground text-sm">
+                    </span>
+                    <span>
                       {t("accredited")}:{" "}
                       <Count value={row.accredited} of={share(row.accredited, row.eligible)} />
-                    </p>
-                    <p className="text-muted-foreground text-sm">
+                    </span>
+                    <span>
                       {t("columnInside")}:{" "}
                       <Count value={row.inside} of={share(row.inside, row.accredited)} />
-                    </p>
-                  </div>
+                    </span>
+                  </MobileRow>
                 )}
               />
               {hasData({ rows: charts.hourly, chartType: hourlyChart }) ? (

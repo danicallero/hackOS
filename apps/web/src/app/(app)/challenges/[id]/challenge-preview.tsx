@@ -34,7 +34,7 @@ export function ChallengePreview({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button type="button" variant="ghost" onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
         <EyeIcon aria-hidden="true" />
         {t("previewAction")}
       </Button>

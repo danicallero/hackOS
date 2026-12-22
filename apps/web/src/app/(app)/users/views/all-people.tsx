@@ -10,7 +10,6 @@ import { TagIcon } from "@phosphor-icons/react/dist/csr/Tag";
 import { TicketIcon } from "@phosphor-icons/react/dist/csr/Ticket";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActionGroup } from "@/components/common/action-group";
 import { type Column, DataTable } from "@/components/common/data-table";
 import type { FilterDefinition } from "@/components/common/filter-menu";
 import { IconButton } from "@/components/common/icon-button";
@@ -543,16 +542,8 @@ export function AllPeopleView({ nav }: { nav: React.ReactNode }) {
         title={t("workspacePeople")}
         nav={nav}
         count={users.length > 0 ? users.length : undefined}
-        primaryAction={!isMobile && canInvite && <InviteUserDialog />}
-        secondaryActions={!isMobile && <UsersActions users={filteredUsers} />}
-        mobileAction={
-          isMobile && (
-            <ActionGroup>
-              <UsersActions users={filteredUsers} />
-              {canInvite && <InviteUserDialog />}
-            </ActionGroup>
-          )
-        }
+        primaryAction={canInvite && <InviteUserDialog />}
+        secondaryActions={<UsersActions users={filteredUsers} />}
       />
 
       <div className="space-y-4">

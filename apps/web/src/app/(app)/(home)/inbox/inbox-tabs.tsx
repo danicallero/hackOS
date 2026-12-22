@@ -25,6 +25,7 @@ import { Modal } from "@/components/common/modal";
 import { PageSection } from "@/components/common/page-section";
 import { PageState } from "@/components/common/page-state";
 import { PlainButton } from "@/components/common/plain-button";
+import { RangePager } from "@/components/common/range-pager";
 import { SkeletonRegion, SkeletonRows } from "@/components/common/skeletons";
 import { Spinner } from "@/components/common/spinner";
 import { Dot } from "@/components/common/status-dot";
@@ -215,7 +216,6 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
 
   const items = held.items;
   const total = data?.total ?? 0;
-  const rangeEnd = Math.min(offset + LIMIT, total);
 
   return (
     <div className="space-y-4">
@@ -338,29 +338,7 @@ export function MessagesTab({ unreadOnly }: { unreadOnly: boolean }) {
         </ul>
       )}
 
-      {total > LIMIT && (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-muted-foreground text-xs">
-            {t("rangeOfTotal", { start: offset + 1, end: rangeEnd, total })}
-          </span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={offset === 0}
-              onClick={() => setOffset((o) => Math.max(0, o - LIMIT))}
-            >
-              {t("previous")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={rangeEnd >= total}
-              onClick={() => setOffset((o) => o + LIMIT)}
-            >
-              {t("next")}
-            </Button>
-          </div>
-        </div>
-      )}
+      <RangePager offset={offset} pageSize={LIMIT} total={total} onOffsetChange={setOffset} />
 
       {deleted && (
         <AlertModal

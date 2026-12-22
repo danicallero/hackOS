@@ -5,9 +5,10 @@ import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { BuildingsIcon } from "@phosphor-icons/react/dist/csr/Buildings";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { GearSixIcon } from "@phosphor-icons/react/dist/csr/GearSix";
 import { ListNumbersIcon } from "@phosphor-icons/react/dist/csr/ListNumbers";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
+import { QuestionIcon } from "@phosphor-icons/react/dist/csr/Question";
+import { TableIcon } from "@phosphor-icons/react/dist/csr/Table";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -101,7 +102,7 @@ function useLinkedCompany(): number | undefined {
 function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React.ReactNode }) {
   const { t } = useLocale();
   const router = useRouter();
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   // A failed background refetch keeps the list and selection (#1012).
   const {
     data,
@@ -242,22 +243,15 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
         secondaryActions={
           <IconButton asChild variant="outline" label={t("companyFaqTitle")}>
             <Link href="/sponsor-faq">
-              <GearSixIcon aria-hidden="true" />
+              <QuestionIcon aria-hidden="true" />
             </Link>
           </IconButton>
         }
-        mobileAction={
-          <IconButton label={t("newEnterprise")} onClick={openCreate}>
-            <PlusIcon aria-hidden="true" />
-          </IconButton>
-        }
         primaryAction={
-          !isMobile && (
-            <Button onClick={openCreate}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("newEnterprise")}
-            </Button>
-          )
+          <Button onClick={openCreate}>
+            <PlusIcon aria-hidden="true" className="size-4" />
+            {t("newEnterprise")}
+          </Button>
         }
       />
 
@@ -297,8 +291,8 @@ function ManagedEnterprises({ canManage, nav }: { canManage: boolean; nav: React
                 value={view}
                 onValueChange={setView}
                 items={[
-                  { value: "table", label: t("viewTable") },
-                  { value: "priority", label: t("viewByPriority") },
+                  { value: "table", label: t("viewTable"), icon: TableIcon },
+                  { value: "priority", label: t("viewByPriority"), icon: ListNumbersIcon },
                 ]}
               />
             }

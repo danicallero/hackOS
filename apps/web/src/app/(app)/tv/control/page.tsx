@@ -2,7 +2,9 @@
 
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
+import { TelevisionSimpleIcon } from "@phosphor-icons/react/dist/csr/TelevisionSimple";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccessDenied } from "@/components/common/access-denied";
 import { IconButton } from "@/components/common/icon-button";
@@ -110,7 +112,7 @@ export default function TvControlPage() {
     if (canControl) void load(false);
   }, [canControl, load]);
 
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const { connected, hasConnected } = useEventSource(domainScope(SSE_TOPICS.TV), {
     events: [EVENTS.TV_MODE_CHANGED, EVENTS.TV_CONFIG_CHANGED],
     onEvent: () => {
@@ -178,6 +180,7 @@ export default function TvControlPage() {
 
   const showOnTvs = (
     <SubmitButton pending={busy} onClick={requestBroadcast}>
+      <TelevisionSimpleIcon aria-hidden="true" />
       {t("showOnTvs")}
     </SubmitButton>
   );
@@ -186,11 +189,11 @@ export default function TvControlPage() {
     <PageLayout width="workspace">
       <PageHeader
         title={t("tvControl")}
-        primaryAction={!isMobile && showOnTvs}
-        mobileAction={isMobile && showOnTvs}
+        primaryAction={showOnTvs}
         secondaryActions={
           isManuallySelected && (
             <Button variant="outline" disabled={busy} onClick={() => void resetToRooms()}>
+              <ArrowCounterClockwiseIcon aria-hidden="true" />
               {t("resetTvDisplay")}
             </Button>
           )

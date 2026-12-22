@@ -78,6 +78,30 @@ Common to all:
 
 Switch 40×24, checkbox 16 px box in a 24 px target.
 
+**Height on a phone.** The content starts as high as it can: one title row, one
+view row, one row of controls. Below 768 px:
+
+- Header and section actions stay on their title's row. `PageHeader` and
+  `PageSection` turn labels into icons, secondary actions first
+  (`useCompactActions`), so every action there has an icon before its label. Only
+  when icons do not fit either do they take a row, with their labels.
+- The header holds what people open the record for. A rare command (delete, return
+  to the team) is a text button at the foot of the record.
+- The facts of a row wrap on one line (`MobileRow`, `MobileLinkRow`), never one
+  line each.
+- The order of a list is an icon in its `ListToolbar`; `DataTable` puts it there.
+  Without a toolbar, a list of 10 rows or fewer has no order control.
+- The representation, and anything that only applies to it, share one row. A
+  legend is one line that scrolls sideways.
+- A choice of two or three states in a row uses icons beside the label, not a
+  row under it (`PermissionStateControl`).
+- A segmented control beside a search passes an `icon` per option, which replaces
+  the label.
+- What filters or scopes the content leaves the header for the page, as in
+  Statistics. A third header action goes into its `⋯` menu.
+
+`e2e/browser/compact-rows.spec.ts` checks the header, the toolbar and the footer.
+
 | Radius | px | Used for |
 | --- | --- | --- |
 | control | 6 | Inputs, selects, search, filter and every toolbar button |
@@ -141,7 +165,7 @@ buttons are outline, never primary.
   table: a "+" under it, shown on hover, and the header's create action append
   an empty row (`TableAddRow`, `TableDraftRow`). Enter saves, Escape drops it.
   Never a panel or dialog; phones keep one, the row does not fit.
-- Paging: 50 per page, "1–50 of N", and no footer while the rows fit one page.
+- Paging: one row, with arrows below 640 px. 50 per page, "1–50 of N", and no footer while the rows fit one page.
   Below 768 px, `renderMobileRow`.
 - `DataTable` requires `empty`: the list names what is missing.
 - Loading shows 8 skeleton rows.

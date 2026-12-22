@@ -474,9 +474,9 @@ function CapabilityGroup({
             return (
               <div
                 key={cap}
-                className="flex min-h-12 flex-wrap items-center justify-between gap-3 py-2 pl-1"
+                className="flex min-h-12 items-center justify-between gap-3 py-2 pl-1 sm:flex-wrap"
               >
-                <div className="min-w-0 flex-1 basis-60">
+                <div className="min-w-0 flex-1 sm:basis-60">
                   <p className="type-label text-pretty">{capabilityTitle(cap, t)}</p>
                   {source && (
                     <Tooltip>

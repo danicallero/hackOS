@@ -242,6 +242,27 @@ export default function LogisticsStatsPage() {
     return <AccessDenied ask={t("logisticsStatsDeniedDesc")} />;
   }
 
+  const scopeMenu = (
+    <StatisticsScopeMenu
+      activePhase={activePhase}
+      scopes={scopes}
+      defaultScopeKeys={defaultScopeKeys(scopes)}
+      selectedScopeKeys={activeScopeFilters}
+      participantStatusesByApplication={activeParticipantStatusFilters}
+      onScopeChange={setSelectedScopeKeys}
+      onParticipantStatusesChange={(scopeKey, statuses) =>
+        setParticipantStatusesByApplication((current) => ({
+          ...(current ?? {}),
+          [scopeKey]: statuses,
+        }))
+      }
+      onReset={() => {
+        setSelectedScopeKeys(defaultScopeKeys(scopes));
+        setParticipantStatusesByApplication(null);
+      }}
+    />
+  );
+
   return (
     <PageLayout width="workspace">
       <PageHeader
@@ -260,24 +281,7 @@ export default function LogisticsStatsPage() {
         }
         secondaryActions={
           <>
-            <StatisticsScopeMenu
-              activePhase={activePhase}
-              scopes={scopes}
-              defaultScopeKeys={defaultScopeKeys(scopes)}
-              selectedScopeKeys={activeScopeFilters}
-              participantStatusesByApplication={activeParticipantStatusFilters}
-              onScopeChange={setSelectedScopeKeys}
-              onParticipantStatusesChange={(scopeKey, statuses) =>
-                setParticipantStatusesByApplication((current) => ({
-                  ...(current ?? {}),
-                  [scopeKey]: statuses,
-                }))
-              }
-              onReset={() => {
-                setSelectedScopeKeys(defaultScopeKeys(scopes));
-                setParticipantStatusesByApplication(null);
-              }}
-            />
+            {!isMobile && scopeMenu}
 
             {activePhase === "before" &&
               (editMode ? (
@@ -308,22 +312,12 @@ export default function LogisticsStatsPage() {
                   {t("customizePanel")}
                 </Button>
               ))}
-            {!isMobile && (
-              <StatsExportMenu
-                statistics={canExport}
-                attendance={activePhase === "after"}
-                compact={false}
-              />
-            )}
+            <StatsExportMenu statistics={canExport} attendance={activePhase === "after"} />
           </>
-        }
-        mobileAction={
-          isMobile ? (
-            <StatsExportMenu statistics={canExport} attendance={activePhase === "after"} compact />
-          ) : undefined
         }
       />
       <div className="space-y-4">
+        {isMobile && <div className="-ms-3 empty:hidden">{scopeMenu}</div>}
         {activePhase === "before" && (
           <>
             <BeforePanel

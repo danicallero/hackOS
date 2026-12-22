@@ -421,8 +421,9 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
     />
   );
 
-  const headerActions = (
+  const headerActions = (only?: "menu" | "room") => (
     <JudgingHeaderActions
+      only={only}
       hasRoom={activeRoomId !== null && view != null}
       isPaused={isPaused}
       canPause={canPause}
@@ -469,13 +470,13 @@ export function JudgingWorkspace({ demoControls }: { demoControls?: React.ReactN
         titleState={isMobile ? undefined : roomSelect}
         nav={
           isMobile ? (
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <div className="flex min-w-0 items-center justify-between gap-2">
               {roomSelect}
-              <div className="ml-auto flex shrink-0 items-center gap-2">{headerActions}</div>
+              <div className="flex shrink-0 items-center gap-2">{headerActions("room")}</div>
             </div>
           ) : undefined
         }
-        secondaryActions={isMobile ? undefined : headerActions}
+        secondaryActions={headerActions(isMobile ? "menu" : undefined)}
       />
       {view && (
         <JudgingLiveBar

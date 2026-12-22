@@ -15,7 +15,6 @@ import { AccessDenied } from "@/components/common/access-denied";
 import { AlertModal } from "@/components/common/alert-modal";
 import { ContextualError } from "@/components/common/contextual-error";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileRow } from "@/components/common/mobile-row";
 import { PageHeader } from "@/components/common/page-header";
@@ -115,7 +114,7 @@ export default function AnnouncementsPage() {
   const { t, language } = useLocale();
   const canManage = useCan(CAPABILITIES.ANNOUNCEMENTS_MANAGE);
   const canSendEmail = useCan(CAPABILITIES.NOTIFICATIONS_SEND);
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const search = useListSearch();
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<Announcement | null>(null);
@@ -248,19 +247,12 @@ export default function AnnouncementsPage() {
       <PageHeader
         title={t("announcements")}
         primaryAction={
-          !isMobile && (
-            <Button onClick={openCreate}>
-              <PlusIcon aria-hidden="true" className="size-4" />
-              {t("newAnnouncement")}
-            </Button>
-          )
+          <Button onClick={openCreate}>
+            <PlusIcon aria-hidden="true" className="size-4" />
+            {t("newAnnouncement")}
+          </Button>
         }
         secondaryActions={canSendEmail ? <TestEmailModal /> : undefined}
-        mobileAction={
-          <IconButton label={t("newAnnouncement")} onClick={openCreate}>
-            <PlusIcon aria-hidden="true" />
-          </IconButton>
-        }
       />
 
       <div className="space-y-4">

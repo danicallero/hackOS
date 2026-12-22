@@ -177,10 +177,12 @@ export function FunnelSummary({
           <strong className="tabular-nums">{hovered.n}</strong>
         </div>
       )}
-      <dl className="grid grid-cols-2 gap-x-(--page-section-gap) gap-y-(--page-section-gap) sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-3 gap-x-3 gap-y-(--page-section-gap) sm:gap-x-(--page-section-gap) lg:grid-cols-6">
         {items.map((item) => (
           <div key={item.key} className="min-w-0">
-            <dt className="text-muted-foreground text-sm">{item.label}</dt>
+            <dt className="text-muted-foreground truncate text-xs leading-5 sm:text-sm">
+              {item.label}
+            </dt>
             <dd className="text-2xl font-semibold tabular-nums">{item.value}</dd>
             {Boolean(item.unsent) && (
               <div className="text-muted-foreground flex items-center gap-1 text-xs">

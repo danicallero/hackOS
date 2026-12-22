@@ -407,6 +407,17 @@ html[data-locale-ready="false"] body {
   text-transform: none;
 }
 
+/* useCompactActions: the label stays the accessible name. */
+[data-size][data-icon-only] {
+  width: var(--control-height-default);
+  padding-inline: 0;
+  gap: 0;
+  font-size: 0;
+}
+[data-size][data-icon-only] > :not(svg) {
+  display: none;
+}
+
 /* Shares the toast's corner radius (sileo.tsx roundness). */
 [data-sileo-viewport][data-position] [data-sileo-button] {
   display: flex;

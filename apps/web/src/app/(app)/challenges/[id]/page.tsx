@@ -3,7 +3,9 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { domainScope, EVENTS, SSE_TOPICS } from "@hackos/shared/events";
 import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import { MegaphoneIcon } from "@phosphor-icons/react/dist/csr/Megaphone";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { BackLink } from "@/components/common/back-link";
 import { IconButton } from "@/components/common/icon-button";
 import { PageHeader } from "@/components/common/page-header";
@@ -15,6 +17,7 @@ import { StaleDataNotice } from "@/components/common/stale-data-notice";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useLiveQuery } from "@/hooks/use-live-query";
@@ -31,6 +34,7 @@ export default function ChallengeDetailPage() {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const { t, language } = useLocale();
+  const [alertOpen, setAlertOpen] = useState(false);
   const { canAny, me } = useSessionContext();
   const canAdmin = canAny(
     CAPABILITIES.SPONSORS_MANAGE,
@@ -104,16 +108,33 @@ export default function ChallengeDetailPage() {
               <>
                 {preview}
                 {canAlert && (
-                  <ChallengeAlertDialog challengeId={id} canTargetParticipants={canAdmin} />
+                  <ChallengeAlertDialog
+                    challengeId={id}
+                    canTargetParticipants={canAdmin}
+                    open={alertOpen}
+                    onOpenChange={setAlertOpen}
+                  />
                 )}
-                {menuItems && (
+                {(menuItems || canAlert) && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <IconButton label={t("moreActions")} variant="outline">
+                      <IconButton
+                        label={t("moreActions")}
+                        variant="outline"
+                        className={menuItems ? undefined : "md:hidden"}
+                      >
                         <DotsThreeIcon aria-hidden="true" />
                       </IconButton>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">{menuItems}</DropdownMenuContent>
+                    <DropdownMenuContent align="end">
+                      {canAlert && (
+                        <DropdownMenuItem className="md:hidden" onSelect={() => setAlertOpen(true)}>
+                          <MegaphoneIcon aria-hidden="true" />
+                          {t("sendChallengeAlert")}
+                        </DropdownMenuItem>
+                      )}
+                      {menuItems}
+                    </DropdownMenuContent>
                   </DropdownMenu>
                 )}
               </>

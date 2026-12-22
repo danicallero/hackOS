@@ -37,7 +37,11 @@ export function LiveBar({
       {scope && <div className="min-w-0 sm:w-56">{scope}</div>}
       {children && <div className="min-w-0 flex-1">{children}</div>}
       {connected !== undefined && hasConnected && <ConnectionIndicator connected={connected} />}
-      {action && <div className="ml-auto flex shrink-0 items-center gap-2">{action}</div>}
+      {action && (
+        <div className="ml-auto flex shrink-0 items-center gap-2 max-md:basis-full max-md:justify-between">
+          {action}
+        </div>
+      )}
     </div>
   );
 }

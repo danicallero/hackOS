@@ -336,7 +336,10 @@ capability gates in [`navigation.md`](./navigation.md).
   with a reserved scrollbar gutter.
 - **Phones.** The sidebar control shares the title's top band; `PageHeader`
   reserves room for it in the title row only, and `state`, `meta` and
-  `description` return to the page edge. `mobileAction` shares the title row.
+  `description` take the whole width under it. Pass the same `primaryAction` and
+  `secondaryActions` as on a desktop: the header compacts them itself, so no page
+  builds a phone version. A control that filters or scopes the content moves from
+  the header to the page (`StatisticsScopeMenu`), and a third action to its menu.
 
 ### Sidebar
 

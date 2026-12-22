@@ -52,7 +52,7 @@ export default function QueueOperationsPage() {
   });
   const tab = canViewRooms ? requestedTab : "queues";
   const [roomActionHost, setRoomActionHost] = useState<HTMLDivElement | null>(null);
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const [busy, setBusy] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   // Older clients stored "1"/"0".
@@ -193,12 +193,11 @@ export default function QueueOperationsPage() {
             />
           )
         }
-        mobileAction={isMobile && roomCreateHost}
         primaryAction={
           canAdmin && tab === "queues" ? (
             <GenerateQueuesAction busy={busy} onGenerate={() => void onGenerate()} />
           ) : (
-            !isMobile && roomCreateHost
+            roomCreateHost
           )
         }
         secondaryActions={

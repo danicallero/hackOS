@@ -1,6 +1,6 @@
 import { getByRole } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
-import { act } from "react";
+import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChallengeAlertDialog } from "./challenge-alert-dialog";
@@ -9,6 +9,18 @@ const post = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/api", () => ({ api: { post } }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/i18n", () => ({ useLocale: () => ({ t: (key: string) => key }) }));
+
+function Alert() {
+  const [open, setOpen] = useState(false);
+  return (
+    <ChallengeAlertDialog
+      challengeId={7}
+      canTargetParticipants={false}
+      open={open}
+      onOpenChange={setOpen}
+    />
+  );
+}
 
 let root: Root, container: HTMLDivElement;
 beforeEach(() => {
@@ -28,7 +40,7 @@ it("opens and sends without submitting the challenge editor around it (H44)", as
   await act(async () =>
     root.render(
       <form onSubmit={outerSubmit}>
-        <ChallengeAlertDialog challengeId={7} canTargetParticipants={false} />
+        <Alert />
       </form>,
     ),
   );

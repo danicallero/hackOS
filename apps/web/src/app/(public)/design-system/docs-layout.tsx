@@ -34,6 +34,7 @@ export const PAGE_TOOLBAR_DOC: ComponentDoc = {
     requiredProp("label", "string", "dsPropPageToolbarLabel"),
     { name: "className", type: "string", description: "dsPropClassName" },
   ],
+  guidelines: [textGuideline("dsDocPageToolbarDo1", "dsDocPageToolbarDont1")],
   related: ["search-field", "filter-menu", "segmented-control"],
 };
 

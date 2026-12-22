@@ -6,7 +6,6 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { type Column, DataTable, ROW_META } from "@/components/common/data-table";
-import { IconButton } from "@/components/common/icon-button";
 import { ListToolbar } from "@/components/common/list-toolbar";
 import { MobileLinkRow } from "@/components/common/mobile-row";
 import { Modal } from "@/components/common/modal";
@@ -48,7 +47,7 @@ export function StaffChallengeList({
 }) {
   const { t, language } = useLocale();
   const router = useRouter();
-  const isMobile = useIsMobile();
+  const _isMobile = useIsMobile();
   const resource = challengesResource(true);
   const { data, error, loading, stale, refetch } = useLiveQuery(
     (signal) => fetchListResource<{ challenges: Challenge[] }>(resource, signal),
@@ -122,14 +121,10 @@ export function StaffChallengeList({
   ];
 
   const create = canCreate && (
-    <IconButton
-      size={isMobile ? "icon" : "default"}
-      label={t("newChallenge")}
-      onClick={() => setCreating(true)}
-    >
+    <Button onClick={() => setCreating(true)}>
       <PlusIcon aria-hidden="true" />
-      {!isMobile && t("newChallenge")}
-    </IconButton>
+      {t("newChallenge")}
+    </Button>
   );
   const filtered = query.trim().length > 0 || companies.length > 0;
 
@@ -143,19 +138,7 @@ export function StaffChallengeList({
   );
   return (
     <>
-      <PageHeader
-        title={t("challenges")}
-        primaryAction={!isMobile && create}
-        mobileAction={
-          isMobile && (
-            <div className="flex items-center gap-2">
-              {settings}
-              {create}
-            </div>
-          )
-        }
-        secondaryActions={!isMobile && settings}
-      />
+      <PageHeader title={t("challenges")} primaryAction={create} secondaryActions={settings} />
       {stale && <StaleDataNotice onRetry={() => refetch()} />}
       <div className="space-y-4">
         <ListToolbar

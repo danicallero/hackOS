@@ -2,7 +2,6 @@
 
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/csr/DownloadSimple";
 import { useState } from "react";
-import { IconButton } from "@/components/common/icon-button";
 import { StatisticsExportPanel } from "@/components/exports/statistics-export-panel";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,21 +17,15 @@ import { useLocale } from "@/lib/i18n";
 export function StatsExportMenu({
   statistics,
   attendance,
-  compact,
 }: {
   statistics: boolean;
   attendance: boolean;
-  compact: boolean;
 }) {
   const { t } = useLocale();
   const [panelOpen, setPanelOpen] = useState(false);
   if (!statistics && !attendance) return null;
   const open = attendance ? undefined : () => setPanelOpen(true);
-  const trigger = compact ? (
-    <IconButton variant="outline" label={t("export")} onClick={open}>
-      <DownloadSimpleIcon aria-hidden="true" />
-    </IconButton>
-  ) : (
+  const trigger = (
     <Button variant="outline" onClick={open}>
       <DownloadSimpleIcon aria-hidden="true" />
       {t("export")}
