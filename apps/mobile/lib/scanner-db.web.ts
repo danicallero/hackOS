@@ -1,3 +1,4 @@
+import { searchScannerPeople } from "./scanner-model";
 import type {
   PendingScan,
   ScannerActivity,
@@ -70,20 +71,7 @@ export async function findPersonById(userId: number): Promise<ScannerPerson | nu
 }
 
 export async function listScannerPeople(query = ""): Promise<ScannerPerson[]> {
-  const needle = query.trim().toLocaleLowerCase();
-  return snapshot.people
-    .filter((person) =>
-      [person.name, person.surname, person.email, person.badgeId]
-        .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(needle),
-    )
-    .sort((a, b) =>
-      [a.surname, a.name, a.userId]
-        .join(" ")
-        .localeCompare([b.surname, b.name, b.userId].join(" ")),
-    );
+  return searchScannerPeople(snapshot.people, query);
 }
 
 export async function findPersonByBadge(

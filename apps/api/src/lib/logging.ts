@@ -8,7 +8,8 @@ import { pino } from "pino";
 import { config } from "../config.js";
 import { register } from "./metrics.js";
 
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
+/** The lookbehind starts a match only at the beginning of a word, which keeps it linear. */
+const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]+/g;
 /** Path segments after these prefixes are credentials. */
 const TOKEN_PATH = /(\/(?:reset-password|verify-email|unsubscribe)\/)[^/?]+/g;
 

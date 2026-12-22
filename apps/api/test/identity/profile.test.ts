@@ -31,6 +31,16 @@ async function addCredentialPassword(
   );
 }
 
+function auditedField(key: string, kind: string, label: string, dimension = key) {
+  return {
+    key,
+    kind,
+    label: { en: label },
+    retention_mode: "anonymous_audit",
+    anonymous_audit_dimension: dimension,
+  };
+}
+
 async function requestRemovalPin(a: App, userId: number): Promise<string> {
   const { pool } = await import("../../src/db/pool.js");
   const response = await a.inject({
@@ -52,6 +62,25 @@ async function requestRemovalPin(a: App, userId: number): Promise<string> {
   const pin = rows[0]?.payload?.vars?.pin;
   expect(pin).toMatch(/^\d{6}$/);
   return pin as string;
+}
+
+async function expectSelfDeletion(a: App, userId: number, idempotencyKey: string): Promise<void> {
+  const eligibility = await a.inject({
+    method: "GET",
+    url: "/api/me/removal-eligibility",
+    headers: asUser(userId),
+  });
+  expect(eligibility.statusCode).toBe(200);
+  expect(eligibility.json().action).toBe("delete");
+
+  const deleted = await a.inject({
+    method: "DELETE",
+    url: "/api/me",
+    headers: { ...asUser(userId), "idempotency-key": idempotencyKey },
+    payload: { reauthenticationPassword: UNVERIFIED_TEST_PASSWORD },
+  });
+  expect(deleted.statusCode).toBe(200);
+  expect(deleted.json().deleted).toBe(true);
 }
 
 describe("GET /api/users/:id meal-plan eligibility (#933)", () => {
@@ -669,22 +698,7 @@ describe("self-service account removal (H54)", () => {
       [user, applications[0].id, formVersionId],
     );
 
-    const eligibility = await a.inject({
-      method: "GET",
-      url: "/api/me/removal-eligibility",
-      headers: asUser(user),
-    });
-    expect(eligibility.statusCode).toBe(200);
-    expect(eligibility.json().action).toBe("delete");
-
-    const deleted = await a.inject({
-      method: "DELETE",
-      url: "/api/me",
-      headers: { ...asUser(user), "idempotency-key": "unaccepted-delete" },
-      payload: { reauthenticationPassword: UNVERIFIED_TEST_PASSWORD },
-    });
-    expect(deleted.statusCode).toBe(200);
-    expect(deleted.json().deleted).toBe(true);
+    await expectSelfDeletion(a, user, "unaccepted-delete");
     expect(
       (await pool.query(`SELECT 1 FROM application_responses WHERE user_id = $1`, [user])).rowCount,
     ).toBe(0);
@@ -746,22 +760,7 @@ describe("self-service account removal (H54)", () => {
       [user],
     );
 
-    const eligibility = await a.inject({
-      method: "GET",
-      url: "/api/me/removal-eligibility",
-      headers: asUser(user),
-    });
-    expect(eligibility.statusCode).toBe(200);
-    expect(eligibility.json().action).toBe("delete");
-
-    const deleted = await a.inject({
-      method: "DELETE",
-      url: "/api/me",
-      headers: { ...asUser(user), "idempotency-key": "invited-delete" },
-      payload: { reauthenticationPassword: UNVERIFIED_TEST_PASSWORD },
-    });
-    expect(deleted.statusCode).toBe(200);
-    expect(deleted.json().deleted).toBe(true);
+    await expectSelfDeletion(a, user, "invited-delete");
     expect(
       (
         await pool.query(`SELECT 1 FROM enterprise_invite_link_redemptions WHERE user_id = $1`, [
@@ -811,22 +810,7 @@ describe("self-service account removal (H54)", () => {
       [user],
     );
 
-    const eligibility = await a.inject({
-      method: "GET",
-      url: "/api/me/removal-eligibility",
-      headers: asUser(user),
-    });
-    expect(eligibility.statusCode).toBe(200);
-    expect(eligibility.json().action).toBe("delete");
-
-    const deleted = await a.inject({
-      method: "DELETE",
-      url: "/api/me",
-      headers: { ...asUser(user), "idempotency-key": "confirmed-delete" },
-      payload: { reauthenticationPassword: UNVERIFIED_TEST_PASSWORD },
-    });
-    expect(deleted.statusCode).toBe(200);
-    expect(deleted.json().deleted).toBe(true);
+    await expectSelfDeletion(a, user, "confirmed-delete");
     expect((await pool.query(`SELECT 1 FROM tickets WHERE user_id = $1`, [user])).rowCount).toBe(0);
     expect(
       (await pool.query(`SELECT 1 FROM wallet_passes WHERE user_id = $1`, [user])).rowCount,
@@ -1488,55 +1472,13 @@ describe("self-service account removal (H54)", () => {
       [user],
     );
     const demographicTemplate = [
-      {
-        key: "dob",
-        kind: "date",
-        label: { en: "Date of birth" },
-        retention_mode: "anonymous_audit",
-        anonymous_audit_dimension: "age",
-      },
-      {
-        key: "birth_year",
-        kind: "birth_year",
-        label: { en: "Birth year" },
-        retention_mode: "anonymous_audit",
-        anonymous_audit_dimension: "age",
-      },
-      {
-        key: "gender",
-        kind: "select",
-        label: { en: "Gender" },
-        retention_mode: "anonymous_audit",
-        anonymous_audit_dimension: "gender",
-      },
-      {
-        key: "degree",
-        kind: "text",
-        label: { en: "Degree" },
-        retention_mode: "anonymous_audit",
-        anonymous_audit_dimension: "degree",
-      },
-      {
-        key: "graduation_year",
-        kind: "number",
-        label: { en: "Graduation year" },
-        retention_mode: "anonymous_audit",
-        anonymous_audit_dimension: "graduation_year",
-      },
-      {
-        key: "origin_city",
-        kind: "text",
-        label: { en: "Origin city" },
-        retention_mode: "anonymous_audit",
-        anonymous_audit_dimension: "origin_city",
-      },
-      {
-        key: "university",
-        kind: "university",
-        label: { en: "University" },
-        retention_mode: "anonymous_audit",
-        anonymous_audit_dimension: "university",
-      },
+      auditedField("dob", "date", "Date of birth", "age"),
+      auditedField("birth_year", "birth_year", "Birth year", "age"),
+      auditedField("gender", "select", "Gender"),
+      auditedField("degree", "text", "Degree"),
+      auditedField("graduation_year", "number", "Graduation year"),
+      auditedField("origin_city", "text", "Origin city"),
+      auditedField("university", "university", "University"),
     ];
     const { rows: applicationRows } = await pool.query(
       `INSERT INTO applications (name, template)

@@ -172,6 +172,18 @@ export const liveActivityKit = () => {
       </Text>
     ) : null;
 
+  const liveBadge = (label: string | null | undefined, size: number, color: string) =>
+    label ? (
+      <HStack spacing={Math.round(size / 3)} modifiers={[fixedSize({ horizontal: true })]}>
+        <Image systemName="circle.fill" color={color} size={Math.round(size * 0.5)} />
+        <Text
+          modifiers={[font({ size, weight: "semibold" }), lineLimit(1), foregroundStyle(color)]}
+        >
+          {label}
+        </Text>
+      </HStack>
+    ) : null;
+
   // #966
   const scanButton = (destination: string, label: string | undefined, color: string | null) =>
     label ? (
@@ -246,6 +258,7 @@ export const liveActivityKit = () => {
     fallback,
     islandAccent,
     islandSide,
+    liveBadge,
     neutral,
     ratioParts,
     ratioView,

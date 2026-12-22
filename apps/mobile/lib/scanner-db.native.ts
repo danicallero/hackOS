@@ -8,7 +8,7 @@ import {
   resetQueueKey,
   resetRosterKey,
 } from "./scanner-crypto";
-import { revokedBadgesFromSnapshot } from "./scanner-model";
+import { revokedBadgesFromSnapshot, searchScannerPeople } from "./scanner-model";
 import { clearRosterBackup, loadRosterBackup, saveRosterBackup } from "./scanner-roster-backup";
 import { forgetSnapshot } from "./scanner-snapshot-memo";
 import type {
@@ -742,7 +742,6 @@ export async function findPersonById(userId: number): Promise<ScannerPerson | nu
  * decrypted once per call and filtered/sorted in JS instead.
  */
 export async function listScannerPeople(query = ""): Promise<ScannerPerson[]> {
-  const needle = query.trim().toLocaleLowerCase();
   const rows = await withSerializedRosterOperation((database) =>
     database.getAllAsync<PersonRow>(`SELECT * FROM scanner_people`),
   );
@@ -750,19 +749,7 @@ export async function listScannerPeople(query = ""): Promise<ScannerPerson[]> {
     rows.length > 0
       ? await Promise.all(rows.map(personFromRow))
       : ((await loadRosterBackup())?.people ?? []);
-  return people
-    .filter((person) =>
-      [person.name, person.surname, person.email, person.badgeId]
-        .filter(Boolean)
-        .join(" ")
-        .toLocaleLowerCase()
-        .includes(needle),
-    )
-    .sort((a, b) =>
-      [a.surname, a.name, a.userId]
-        .join(" ")
-        .localeCompare([b.surname, b.name, b.userId].join(" ")),
-    );
+  return searchScannerPeople(people, query);
 }
 
 export async function findPersonByBadge(

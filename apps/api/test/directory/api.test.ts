@@ -2,6 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
+import { requestAnonymization } from "../exports/fixtures.js";
 import {
   asUser,
   createRole,
@@ -732,20 +733,7 @@ describe("moderation and removal (#934)", () => {
     const admin = await createUserWithCapabilities(["*"]);
     const me = await person("Ana", "Pérez");
     await putProfile(me, VISIBLE);
-    await pool.query(`UPDATE users SET badge_id = 'B-DIR-ANON' WHERE id = $1`, [me]);
-    await pool.query(
-      `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-DIR-ANON', $2)`,
-      [me, admin],
-    );
-    const created = await app.inject({
-      method: "POST",
-      url: "/api/exports/requests",
-      headers: asUser(admin),
-      payload: { subjectUserId: me, type: "deletion" },
-    });
-    expect(created.statusCode).toBe(201);
-    const { processDataSubjectRequest } = await import("../../src/modules/exports/worker.js");
-    await processDataSubjectRequest(created.json().id);
+    await requestAnonymization(app, admin, me);
     const { rows } = await pool.query(`SELECT 1 FROM user_public_profiles WHERE user_id = $1`, [
       me,
     ]);

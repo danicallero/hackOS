@@ -67,5 +67,11 @@ export function useUrlTab<T extends string>({
     [searchParams, param],
   );
 
-  return { tab, setTab, requested, hrefFor };
+  const navItem = (value: T, label: string) => ({
+    href: hrefFor(value),
+    label,
+    current: tab === value,
+  });
+
+  return { tab, setTab, requested, hrefFor, navItem };
 }

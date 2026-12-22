@@ -21,7 +21,7 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { INPUT_SIZES, union } from "./doc-props";
 
 type FieldState = "default" | "invalid" | "disabled";
@@ -155,12 +155,11 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "value / onChange",
-      type: "Record<es | gl | en, string>",
-      description: "dsPropLocalizedFieldValueOnchange",
-      required: true,
-    },
+    requiredProp(
+      "value / onChange",
+      "Record<es | gl | en, string>",
+      "dsPropLocalizedFieldValueOnchange",
+    ),
     {
       name: "multiline",
       type: "boolean",
@@ -179,7 +178,7 @@ export const LOCALIZED_FIELD_DOC: ComponentDoc = {
       description: "dsPropLocalizedFieldInvalidDisabled",
     },
   ],
-  guidelines: [{ do: { text: "dsDocLocalizedDo1" }, dont: { text: "dsDocLocalizedDont1" } }],
+  guidelines: [textGuideline("dsDocLocalizedDo1", "dsDocLocalizedDont1")],
 };
 
 export const TEXTAREA_DOC: ComponentDoc = {
@@ -298,7 +297,7 @@ export const SELECT_DOC: ComponentDoc = {
       description: "dsPropSelectSelecttriggerSize",
     },
   ],
-  guidelines: [{ do: { text: "dsDocSelectDo1" }, dont: { text: "dsDocSelectDont1" } }],
+  guidelines: [textGuideline("dsDocSelectDo1", "dsDocSelectDont1")],
 };
 
 function CheckboxStates() {
@@ -392,7 +391,7 @@ export const SWITCH_DOC: ComponentDoc = {
     },
     { name: "disabled", type: "boolean", default: "false", description: "dsPropDisabled" },
   ],
-  guidelines: [{ do: { text: "dsDocSwitchDo1" }, dont: { text: "dsDocSwitchDont1" } }],
+  guidelines: [textGuideline("dsDocSwitchDo1", "dsDocSwitchDont1")],
 };
 
 function UnderlineNavDemo() {
@@ -461,18 +460,8 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "label",
-      type: "string (required)",
-      description: "dsPropUnderlineNavLabel",
-      required: true,
-    },
-    {
-      name: "items",
-      type: "UnderlineNavLink[] | UnderlineNavTab[]",
-      description: "dsPropUnderlineNavItems",
-      required: true,
-    },
+    requiredProp("label", "string (required)", "dsPropUnderlineNavLabel"),
+    requiredProp("items", "UnderlineNavLink[] | UnderlineNavTab[]", "dsPropUnderlineNavItems"),
     {
       name: "value / onValueChange",
       type: "in-page tabs only",
@@ -490,7 +479,7 @@ export const UNDERLINE_NAV_DOC: ComponentDoc = {
     },
     { name: "item.unsaved", type: "boolean", description: "dsPropUnderlineNavItemUnsaved" },
   ],
-  guidelines: [{ do: { text: "dsDocUnderlineNavDo1" }, dont: { text: "dsDocUnderlineNavDont1" } }],
+  guidelines: [textGuideline("dsDocUnderlineNavDo1", "dsDocUnderlineNavDont1")],
 };
 
 function SegmentedDemo() {
@@ -520,26 +509,9 @@ export const SEGMENTED_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "label",
-      type: "string (required)",
-      description: "dsPropSegmentedLabel",
-      required: true,
-    },
-    {
-      name: "value / onValueChange",
-      type: "string (required)",
-      description: "dsPropSegmentedValueOnvaluechange",
-      required: true,
-    },
-    {
-      name: "items",
-      type: "{ value, label }[] (2–4)",
-      description: "dsPropSegmentedItems",
-      required: true,
-    },
+    requiredProp("label", "string (required)", "dsPropSegmentedLabel"),
+    requiredProp("value / onValueChange", "string (required)", "dsPropSegmentedValueOnvaluechange"),
+    requiredProp("items", "{ value, label }[] (2–4)", "dsPropSegmentedItems"),
   ],
-  guidelines: [
-    { do: { text: "dsDocSegmentedControlDo1" }, dont: { text: "dsDocSegmentedControlDont1" } },
-  ],
+  guidelines: [textGuideline("dsDocSegmentedControlDo1", "dsDocSegmentedControlDont1")],
 };

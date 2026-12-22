@@ -12,7 +12,7 @@ import {
   createUser,
   createUserWithCapabilities,
 } from "../helpers.js";
-import { resetNotificationsState } from "./notif-helpers.js";
+import { expectDeniedWithoutCapability, resetNotificationsState } from "./notif-helpers.js";
 
 /** H50, DELTA(H50) */
 
@@ -568,22 +568,12 @@ describe("role, dietary, and recipient targeting (H50, DELTA 0601)", () => {
     const targetId = await createUser({ name: "Findable Person" });
     await createUser({ name: "Someone Else" });
 
-    const anon = await app.inject({
-      method: "GET",
-      url: "/api/announcements/recipient-candidates?q=Findable",
-    });
-    expect(anon.statusCode).toBe(401);
-
-    const forbidden = await app.inject({
-      method: "GET",
-      url: "/api/announcements/recipient-candidates?q=Findable",
-      headers: asUser(await createUser()),
-    });
-    expect(forbidden.statusCode).toBe(403);
+    const url = "/api/announcements/recipient-candidates?q=Findable";
+    await expectDeniedWithoutCapability(app, url);
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/announcements/recipient-candidates?q=Findable",
+      url,
       headers: asUser(adminId),
     });
     expect(res.statusCode).toBe(200);

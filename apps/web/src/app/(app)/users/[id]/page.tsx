@@ -159,7 +159,7 @@ function AttendanceView({ userId, user }: { userId: number; user?: UserDetail })
 function FullRecord({ userId, accreditation }: { userId: number; accreditation: Accreditation }) {
   const { t, language } = useLocale();
   const canWrite = useCan(CAPABILITIES.USERS_WRITE);
-  const { tab, hrefFor } = useUrlTab({
+  const { tab, navItem } = useUrlTab({
     values: USER_TABS,
     defaultValue: "attendance",
     aliases: {
@@ -265,16 +265,14 @@ function FullRecord({ userId, accreditation }: { userId: number; accreditation: 
       views={
         <UnderlineNav
           label={t("profileSections")}
-          items={(
-            [
-              ["attendance", t("attendanceTab")],
-              ["application", t("tabApplication")],
-              ["projects", t("projects")],
-              ["public-profile", t("publicProfileTitle")],
-              ["access", t("accessTab")],
-              ["activity", t("tabLogs")],
-            ] as const
-          ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+          items={[
+            navItem("attendance", t("attendanceTab")),
+            navItem("application", t("tabApplication")),
+            navItem("projects", t("projects")),
+            navItem("public-profile", t("publicProfileTitle")),
+            navItem("access", t("accessTab")),
+            navItem("activity", t("tabLogs")),
+          ]}
         />
       }
       aside={

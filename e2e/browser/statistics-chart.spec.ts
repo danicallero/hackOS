@@ -1,41 +1,13 @@
-import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, test } from "./fixtures";
+import { shirtSizeResults, stubStatistics } from "./statistics-stub";
 
 // H27
 test("statistics legends show counts and follow the active theme", async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.route("**/api/**", async (route) => {
-    if (new URL(route.request().url()).pathname === "/api/me/public-profile") {
-      return route.fallback();
-    }
-    const path = new URL(route.request().url()).pathname;
-    const json =
-      path === "/api/me"
-        ? { ...shellUser, capabilities: [CAPABILITIES.LOGISTICS_STATS] }
-        : path === "/api/statistics/scopes"
-          ? {
-              scopes: [
-                {
-                  key: "application:1",
-                  kind: "application",
-                  id: 1,
-                  name: "Participants",
-                  panelKeys: ["shirt-sizes", "food-intolerances"],
-                },
-              ],
-            }
-          : path === "/api/statistics/query"
-            ? {
-                panel_keys: ["shirt-sizes", "food-intolerances"],
-                shirt_sizes_confirmed: [
-                  { value: "M", n: 10 },
-                  { value: "L", n: 2 },
-                ],
-                food_intolerances_confirmed: [{ value: "None", n: 8 }],
-              }
-            : {};
-    await route.fulfill({ json });
+  await stubStatistics(page, {
+    panelKeys: ["shirt-sizes", "food-intolerances"],
+    results: { ...shirtSizeResults, food_intolerances_confirmed: [{ value: "None", n: 8 }] },
   });
   await page.goto("/logistics/stats?tab=before");
   const notice = page.locator('aside[aria-labelledby="cookie-notice-title"]');
@@ -141,42 +113,21 @@ test("application time series show accumulated totals and daily increments", asy
 }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem("hackos.cookie-notice.dismissed", "true"));
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/me/public-profile") return route.fallback();
-    const panels = ["applications-over-time", "confirmations-over-time"];
-    const json =
-      path === "/api/me"
-        ? { ...shellUser, capabilities: [CAPABILITIES.LOGISTICS_STATS] }
-        : path === "/api/statistics/scopes"
-          ? {
-              scopes: [
-                {
-                  key: "application:1",
-                  kind: "application",
-                  id: 1,
-                  name: "Participants",
-                  panelKeys: panels,
-                },
-              ],
-            }
-          : path === "/api/statistics/query"
-            ? {
-                panel_keys: panels,
-                time_series: {
-                  submissions_by_day: [
-                    { bucket: "2026-11-01", n: 100 },
-                    { bucket: "2026-11-03", n: 45 },
-                    { bucket: "2026-11-04", n: 25 },
-                  ],
-                  confirmations_by_day: [
-                    { bucket: "2026-11-01", n: 50 },
-                    { bucket: "2026-11-03", n: 20 },
-                  ],
-                },
-              }
-            : {};
-    await route.fulfill({ json });
+  await stubStatistics(page, {
+    panelKeys: ["applications-over-time", "confirmations-over-time"],
+    results: {
+      time_series: {
+        submissions_by_day: [
+          { bucket: "2026-11-01", n: 100 },
+          { bucket: "2026-11-03", n: 45 },
+          { bucket: "2026-11-04", n: 25 },
+        ],
+        confirmations_by_day: [
+          { bucket: "2026-11-01", n: 50 },
+          { bucket: "2026-11-03", n: 20 },
+        ],
+      },
+    },
   });
   await page.goto("/logistics/stats?tab=before");
   const chart = page.getByRole("img", { name: "Applications over time", exact: true });

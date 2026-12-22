@@ -1,3 +1,4 @@
+import { withoutTrailingSlashes } from "@hackos/shared/url";
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
 import { ActionTile } from "@/components/project-ui";
@@ -18,7 +19,7 @@ export function CopyLinkButton({
   const [visibleProjectId, setVisibleProjectId] = useState<number | null>(null);
   const readVisibility = useCallback(async () => {
     const response = await fetch(
-      `${API_URL.replace(/\/+$/, "")}/api/public/projects/${projectId}`,
+      `${withoutTrailingSlashes(API_URL)}/api/public/projects/${projectId}`,
       {
         credentials: "omit",
       },
@@ -39,7 +40,7 @@ export function CopyLinkButton({
         return;
       }
       const copied = await clipboard.setStringAsync(
-        `${EVENT_WEBSITE_URL.replace(/\/+$/, "")}/gallery/${projectId}`,
+        `${withoutTrailingSlashes(EVENT_WEBSITE_URL)}/gallery/${projectId}`,
         {},
       );
       Alert.alert(t(copied ? "copyLinkSuccess" : "copyLinkError"));

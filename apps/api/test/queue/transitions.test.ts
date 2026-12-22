@@ -1,14 +1,8 @@
 import "./env.js";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
 import {
   assignChallengeToRoom,
   broadcastCount,
@@ -23,15 +17,14 @@ import {
 
 /** H29-H35, H37, plan/07 invariant 5. */
 
+const getApp = useTestApp();
 let app: App;
 let operatorId: number;
 let judgeId: number;
 let adminId: number;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
+  app = await getApp();
   // H29, H35: truncateAll preserves queue_settings, so a closed window from another suite
   // would block the automatic refill.
   const { pool } = await import("../../src/db/pool.js");
@@ -45,22 +38,37 @@ beforeEach(async () => {
   adminId = await createUserWithCapabilities([CAPABILITIES.QUEUE_ADMIN]);
 });
 
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
-});
-
 async function setup() {
-  app ??= await buildTestApp();
   const challengeId = await createChallenge();
   const roomId = await createRoom({ maxInWaitingArea: 2 });
   await assignChallengeToRoom(roomId, challengeId);
   return { challengeId, roomId };
+}
+
+async function firstOfTwoCalled() {
+  const { challengeId, roomId } = await setup();
+  const { repoId: r1 } = await createRepoWithTeam();
+  const { repoId: r2 } = await createRepoWithTeam();
+  const e1 = await enqueueRepo(challengeId, r1, 1);
+  await enqueueRepo(challengeId, r2, 2);
+  await app.inject({
+    method: "POST",
+    url: `/api/queue/rooms/${roomId}/call-next`,
+    headers: asUser(operatorId),
+    payload: {},
+  });
+  return { challengeId, roomId, e1 };
+}
+
+async function firstOfTwoInRoom() {
+  const { challengeId, e1 } = await firstOfTwoCalled();
+  await app.inject({
+    method: "POST",
+    url: `/api/queue/entries/${e1}/bring-in`,
+    headers: asUser(judgeId),
+    payload: {},
+  });
+  return { challengeId, e1 };
 }
 
 describe("call_next (H29, H30)", () => {
@@ -714,23 +722,7 @@ describe("bring_in / start / complete (H32)", () => {
 
 describe("send_back / requeue / re_enter (H33)", () => {
   it("send_back: in_room -> called at the TOP of the queue", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/entries/${e1}/bring-in`,
-      headers: asUser(judgeId),
-      payload: {},
-    });
+    const { challengeId, e1 } = await firstOfTwoInRoom();
 
     const res = await app.inject({
       method: "POST",
@@ -750,23 +742,7 @@ describe("send_back / requeue / re_enter (H33)", () => {
   });
 
   it("send_back: forbidden for a queue operator, allowed for the room's judge (#59)", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/entries/${e1}/bring-in`,
-      headers: asUser(judgeId),
-      payload: {},
-    });
+    const { e1 } = await firstOfTwoInRoom();
 
     // Queue Operations (QUEUE_OPERATE only) must not re-queue a team already in the room.
     const operatorRes = await app.inject({
@@ -789,17 +765,7 @@ describe("send_back / requeue / re_enter (H33)", () => {
   });
 
   it("requeue: called -> waiting honoring top|bottom; cannot requeue in_room straight to waiting", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
+    const { challengeId, roomId, e1 } = await firstOfTwoCalled();
 
     const bottom = await app.inject({
       method: "POST",
@@ -921,17 +887,7 @@ describe("send_back / requeue / re_enter (H33)", () => {
 
 describe("no_show / skip / disqualify (H34)", () => {
   it("no_show is a human decision: sends to the END and raises the call_count ladder", async () => {
-    const { challengeId, roomId } = await setup();
-    const { repoId: r1 } = await createRepoWithTeam();
-    const { repoId: r2 } = await createRepoWithTeam();
-    const e1 = await enqueueRepo(challengeId, r1, 1);
-    await enqueueRepo(challengeId, r2, 2);
-    await app.inject({
-      method: "POST",
-      url: `/api/queue/rooms/${roomId}/call-next`,
-      headers: asUser(operatorId),
-      payload: {},
-    });
+    const { challengeId, e1 } = await firstOfTwoCalled();
 
     // H34
     const res = await app.inject({
@@ -1017,7 +973,6 @@ describe("no_show / skip / disqualify (H34)", () => {
   });
 
   it("exposes the per-entry history endpoint (H34)", async () => {
-    app ??= await buildTestApp();
     const challengeId = await createChallenge();
     // cap 1 + a second team so the auto-refill after no-show pulls the OTHER
     // team, leaving this entry's history at exactly [call_next, no_show].

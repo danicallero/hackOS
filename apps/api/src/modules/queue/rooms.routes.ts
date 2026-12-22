@@ -91,6 +91,27 @@ async function emitQueueTopologyChanged(
 
 type AuditRequestContext = ReturnType<typeof auditRequest>;
 
+/** Groups are locked before rooms, the order queue-group mutations use. */
+async function lockRoomAndServingQueues(client: PoolClient, userId: number, roomId: number) {
+  const { rows: serving } = await client.query<{ queue_group_id: number }>(
+    `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
+    [roomId],
+  );
+  if (serving.length) {
+    await client.query(
+      `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
+      [serving.map((row) => row.queue_group_id)],
+    );
+  }
+  const { rows } = await client.query(
+    `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
+    [roomId],
+  );
+  if (!rows[0]) throw new NotFoundError("Room not found", { roomId });
+  await assertFixtureQueueScope(client, userId, "room", roomId);
+  return rows[0];
+}
+
 /**
  * Groups are locked before rooms, the order queue-group mutations use. A split/merge may
  * commit while waiting, so the groups are re-read after locking.
@@ -443,24 +464,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const { roomId } = req.params;
       const userId = actor(req.userId);
       const result = await withTransaction(async (client) => {
-        const { rows: servingSnapshot } = await client.query<{ queue_group_id: number }>(
-          `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
-          [roomId],
-        );
-        if (servingSnapshot.length) {
-          await client.query(
-            `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
-            [servingSnapshot.map((row) => row.queue_group_id)],
-          );
-        }
-        const room = (
-          await client.query(
-            `SELECT * FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [roomId],
-          )
-        ).rows[0];
-        if (!room) throw new NotFoundError("Room not found", { roomId });
-        await assertFixtureQueueScope(client, userId, "room", roomId);
+        const room = await lockRoomAndServingQueues(client, userId, roomId);
         const { rows } = await client.query(
           `SELECT EXISTS(SELECT 1 FROM queue_entries WHERE assigned_room_id = $1)
                OR EXISTS(SELECT 1 FROM judging_session WHERE room_id = $1) AS in_use`,
@@ -576,29 +580,7 @@ export function registerRoomsRoutes(app: FastifyInstance): void {
       const { roomId } = req.params;
       const userId = actor(req.userId);
       const result = await withTransaction(async (client) => {
-        const { rows: servingSnapshot } = await client.query<{ queue_group_id: number }>(
-          `SELECT queue_group_id FROM room_queue_groups WHERE room_id = $1`,
-          [roomId],
-        );
-        const groupIdsToLock = [
-          ...new Set(servingSnapshot.map((row) => Number(row.queue_group_id))),
-        ]
-          .filter(Number.isFinite)
-          .sort((a, b) => a - b);
-        if (groupIdsToLock.length) {
-          await client.query(
-            `SELECT id FROM queue_groups WHERE id = ANY($1::int[]) ORDER BY id FOR UPDATE`,
-            [groupIdsToLock],
-          );
-        }
-        const room = (
-          await client.query(
-            `SELECT id FROM rooms WHERE id = $1 AND event_key = current_edition() FOR UPDATE`,
-            [roomId],
-          )
-        ).rows[0];
-        if (!room) throw new NotFoundError("Room not found", { roomId });
-        await assertFixtureQueueScope(client, userId, "room", roomId);
+        await lockRoomAndServingQueues(client, userId, roomId);
         const beforePool = (
           await client.query(`SELECT * FROM room_enterprises WHERE room_id = $1 FOR UPDATE`, [
             roomId,
