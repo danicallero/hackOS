@@ -1,5 +1,5 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, keyboardDragReady, shellUser, test } from "./fixtures";
 
 // #849
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
@@ -59,6 +59,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
     await expect(page.locator("[inert][aria-hidden=true]")).toBeVisible();
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowRight");
     const placeholder = page.locator('[data-drop-placeholder="true"]');
     await expect
@@ -93,6 +94,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(placeholder).toHaveCount(1);
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowRight");
     await expect
       .poll(async () => (await placeholder.boundingBox())?.x)
@@ -173,8 +175,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
-    // Arrows do nothing until dnd-kit has measured the list.
-    await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("over droppable area");
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowDown");
     const placeholder = page.locator('[data-drop-placeholder="true"]');
     await expect(placeholder).toHaveCount(1);
@@ -194,8 +195,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
     await handles.first().focus();
     await page.keyboard.press("Space");
     await expect(page.locator('[data-drop-placeholder="true"]')).toHaveCount(1);
-    // Arrows do nothing until dnd-kit has measured the list.
-    await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("over droppable area");
+    await keyboardDragReady(page);
     await page.keyboard.press("ArrowDown");
     await expect(placeholder).toHaveCSS("outline-style", "dashed");
     await page.keyboard.press("Escape");

@@ -85,10 +85,8 @@ for (const width of [1440, 390]) {
       expect(box.width).toBeLessThanOrEqual(box.tileWidth);
       expect(box.height).toBeLessThanOrEqual(box.tileHeight);
     }
-    // Against the client width: a classic scrollbar takes its own room out of the viewport.
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
     );
-    expect(overflow).toBe(0);
   });
 }

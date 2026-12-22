@@ -1,5 +1,5 @@
 import { CAPABILITIES } from "../../packages/shared/src/capabilities";
-import { expect, shellUser, test } from "./fixtures";
+import { expect, keyboardDragReady, shellUser, test } from "./fixtures";
 import { responsesApiJson } from "./responses-stub";
 
 // H12
@@ -148,9 +148,9 @@ for (const width of [1536, 1920]) {
     await page.keyboard.press("Space");
     await expect(viewer).toHaveAttribute("data-file-viewer-dragging", "true");
     // H12: the keyboard sensor must have measured its initial destination first.
-    await expect(page.locator('div[data-file-viewer-dropzone="right"]')).toHaveAttribute(
-      "data-drop-active",
-      "true",
+    await keyboardDragReady(
+      page,
+      page.locator('div[data-file-viewer-dropzone="right"][data-drop-active="true"]'),
     );
     await page.keyboard.press("ArrowLeft");
     await expect(slot).toHaveAttribute("data-file-viewer-preview-slot", "left");
@@ -168,9 +168,9 @@ for (const width of [1536, 1920]) {
     await viewer.getByRole("button", { name: "Move the file viewer to the right" }).focus();
     await page.keyboard.press("Space");
     await expect(viewer).toHaveAttribute("data-file-viewer-dragging", "true");
-    await expect(page.locator('div[data-file-viewer-dropzone="left"]')).toHaveAttribute(
-      "data-drop-active",
-      "true",
+    await keyboardDragReady(
+      page,
+      page.locator('div[data-file-viewer-dropzone="left"][data-drop-active="true"]'),
     );
     await page.keyboard.press("ArrowRight");
     await expect(page.locator('div[data-file-viewer-dropzone="right"]')).toHaveAttribute(
