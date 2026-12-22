@@ -11,15 +11,24 @@ function remaining(target: string | null, now: number) {
 }
 
 /** `withDays` keeps a countdown of weeks readable; venue screens stay in hours. */
-function formatted(ms: number | null, withDays = false) {
-  if (ms === null) return "--:--:--";
+function clockParts(ms: number, withDays: boolean) {
   const seconds = Math.floor(ms / 1000);
   const totalHours = Math.floor(seconds / 3600);
   const days = withDays && totalHours >= 100 ? Math.floor(totalHours / 24) : 0;
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const clock = [totalHours - days * 24, minutes, seconds % 60]
-    .map((part) => String(part).padStart(2, "0"))
-    .join(":");
+  return {
+    days,
+    hours: totalHours - days * 24,
+    minutes: Math.floor((seconds % 3600) / 60),
+    seconds: seconds % 60,
+  };
+}
+
+const padded = (value: number) => String(value).padStart(2, "0");
+
+function formatted(ms: number | null, withDays = false) {
+  if (ms === null) return "--:--:--";
+  const { days, hours, minutes, seconds } = clockParts(ms, withDays);
+  const clock = [hours, minutes, seconds].map(padded).join(":");
   return days ? `${days} d ${clock}` : clock;
 }
 
@@ -133,5 +142,34 @@ export function EventPhaseDisplay({
         <EventTimer endsAt={phase.target} className={className} fixedCells={fixedCells} />
       )}
     </>
+  );
+}
+
+export function EventCountdown({ phase }: { phase: Exclude<EventPhase, { kind: "none" }> }) {
+  const { t } = useLocale();
+  const now = useNow(1000);
+  const ms = phase.kind === "hacking-frozen" ? phase.ms : (remaining(phase.target, now) ?? 0);
+  const { days, hours, minutes, seconds } = clockParts(ms, true);
+  const units = [
+    { label: t("countdownDays"), value: days },
+    { label: t("countdownHours"), value: hours },
+    { label: t("countdownMinutes"), value: minutes },
+    { label: t("countdownSeconds"), value: seconds },
+  ].slice(days ? 0 : 1);
+  return (
+    <time className="flex divide-x py-4">
+      {units.map(({ label, value }) => (
+        <span
+          key={label}
+          className="flex min-w-0 flex-1 flex-col gap-2 pl-3 first:pl-0 sm:gap-4 sm:pl-8"
+        >
+          <FixedDigits
+            text={padded(value)}
+            className="font-display text-5xl leading-none sm:text-7xl xl:text-8xl"
+          />{" "}
+          <span className="text-muted-foreground text-sm sm:text-base">{label}</span>
+        </span>
+      ))}
+    </time>
   );
 }

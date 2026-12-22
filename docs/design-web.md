@@ -165,7 +165,8 @@ surface, or `--input` under 3:1.
   rows, `SegmentedControl` (a native radio group, not tabs) for 2–4 options that
   switch representation.
 - **Big numbers.** Dashboards use `KpiStrip`; a numeral inside a section or
-  sentence is `text-2xl font-semibold tabular-nums`. No `text-3xl` outside TV.
+  sentence is `text-2xl font-semibold tabular-nums`. No `text-3xl` outside TV,
+  the landing hero and Home's `EventCountdown`.
 - **Selected editor.** `border-primary/60` plus `ring-1 ring-primary/30`, never a
   colored left stripe. Placeholders use `Skeleton`, never `animate-pulse` blocks.
 

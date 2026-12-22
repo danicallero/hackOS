@@ -349,7 +349,7 @@ function PublicPageContent({
   );
 }
 
-const LOGOS = "sm:grid-cols-3 xl:grid-cols-4";
+const LOGOS = "lg:grid-cols-2 xl:grid-cols-3";
 
 // The jump links collapse when focus moves to the section, shifting the layout. A native anchor
 // jump lands before that and leaves the title under the sticky header in Firefox and WebKit.

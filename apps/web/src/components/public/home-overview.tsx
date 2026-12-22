@@ -1,6 +1,5 @@
 "use client";
 
-import { ClockCountdownIcon } from "@phosphor-icons/react/dist/csr/ClockCountdown";
 import { EmptyState } from "@/components/common/empty-state";
 import { PageSection } from "@/components/common/page-section";
 import { ChallengeCard } from "@/components/public/challenge-card";
@@ -12,7 +11,7 @@ import type {
   PublicEvent,
   PublicSponsor,
 } from "./public-types";
-import { EventPhaseDisplay, useEventPhase } from "./timer";
+import { EventCountdown, useEventPhase } from "./timer";
 
 /** H41/H45/H47: the event overview owns event information; program and inbox keep their own views. */
 export function HomeOverview({
@@ -33,19 +32,9 @@ export function HomeOverview({
   return (
     <div className="space-y-(--page-section-gap)">
       {phase.kind !== "none" && (
-        <section className="flex items-start gap-4 py-2" aria-label={phase.label}>
-          <ClockCountdownIcon
-            aria-hidden="true"
-            className="mt-1 size-6 shrink-0 text-muted-foreground"
-          />
-          <div className="min-w-0">
-            <EventPhaseDisplay
-              phase={phase}
-              labelClassName="type-section-title"
-              className="mt-4 block font-mono text-4xl font-semibold tabular-nums sm:text-6xl"
-            />
-          </div>
-        </section>
+        <PageSection prominent title={phase.label}>
+          <EventCountdown phase={phase} />
+        </PageSection>
       )}
       {screenAnnouncements.length > 0 && (
         <PageSection prominent title={t("publicAnnouncements")}>
@@ -78,7 +67,7 @@ export function HomeOverview({
         </PageSection>
         <PageSection prominent title={t("sponsors")}>
           {sponsors.length ? (
-            <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-3" />
+            <SponsorGrid sponsors={sponsors} boxed className="2xl:grid-cols-2" />
           ) : (
             <EmptyState art="shop" inline title={t("sponsorsPending")} />
           )}
