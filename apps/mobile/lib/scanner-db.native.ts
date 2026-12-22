@@ -297,7 +297,8 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
         last_error TEXT,
         created_at TEXT NOT NULL,
         acknowledged_at TEXT,
-        clock_corrected INTEGER NOT NULL DEFAULT 0
+        clock_corrected INTEGER NOT NULL DEFAULT 0,
+        rejections INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS pending_scans_owner_status
         ON pending_scans(created_by_user_id, status, created_at);
@@ -313,6 +314,15 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
       CREATE INDEX IF NOT EXISTS scanner_sync_errors_owner_time
         ON scanner_sync_errors(created_by_user_id, occurred_at, id);
     `);
+
+    if (!(await tableColumns(opened, "pending_scans")).has("rejections")) {
+      await opened.execAsync(`
+        BEGIN;
+        ALTER TABLE pending_scans ADD COLUMN rejections INTEGER NOT NULL DEFAULT 0;
+        UPDATE pending_scans SET rejections = 1 WHERE status = 'failed' OR clock_corrected = 1;
+        COMMIT;
+      `);
+    }
 
     // Never reinterpret a legacy/plaintext queue as encrypted data. The old
     // combined database is retired separately below, while a malformed current
@@ -330,6 +340,7 @@ async function openQueueDatabase(): Promise<SQLite.SQLiteDatabase> {
         "created_at",
         "acknowledged_at",
         "clock_corrected",
+        "rejections",
       ]) ||
       !hasExactColumns(await tableColumns(opened, "scanner_sync_errors"), [
         "id",
@@ -928,6 +939,7 @@ type PendingScanRow = {
   created_at: string;
   acknowledged_at: string | null;
   clock_corrected: number;
+  rejections: number;
 };
 
 async function pendingScanFromRow(row: PendingScanRow): Promise<PendingScan> {
@@ -943,6 +955,7 @@ async function pendingScanFromRow(row: PendingScanRow): Promise<PendingScan> {
     createdAt: row.created_at,
     acknowledgedAt: row.acknowledged_at,
     clockCorrected: row.clock_corrected === 1,
+    rejections: row.rejections,
   };
 }
 
@@ -1022,7 +1035,7 @@ export async function failScan(id: string, message: string, ownerUserId: number)
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
     const result = await database.runAsync(
-      `UPDATE pending_scans SET status = 'failed', last_error = ?
+      `UPDATE pending_scans SET status = 'failed', last_error = ?, rejections = rejections + 1
         WHERE id = ? AND created_by_user_id = ?
           AND (last_error IS NULL OR last_error <> ? OR status <> 'failed')`,
       message,
@@ -1076,26 +1089,22 @@ export async function noteRetryableError(
   });
 }
 
-/**
- * Applies a device-clock-skew correction to a scan's stored payload (only
- * ever done once per scan, see scanner-sync.ts) rather than discarding the
- * originally logged time — the correction shifts it by the measured skew
- * instead of replacing it with "now". Re-encrypted with the scan's own
- * owner's key.
- */
-export async function correctScanTimestamp(
+/** Stores what a rejected scan is sent with next, so a restart resumes with the same request. */
+export async function amendRejectedScan(
   id: string,
   ownerUserId: number,
-  payload: ScanPayload,
+  { payload, clockCorrected }: Pick<PendingScan, "payload" | "clockCorrected">,
 ): Promise<void> {
   const key = await getQueueKey(ownerUserId);
   const encrypted = await encryptJson(payload, key);
   const database = await queueDb(ownerUserId);
   await withSerializedTransaction(queueChainRef, database, async () => {
     await database.runAsync(
-      `UPDATE pending_scans SET encrypted_payload = ?, clock_corrected = 1, last_error = NULL
+      `UPDATE pending_scans SET encrypted_payload = ?, clock_corrected = ?,
+              rejections = rejections + 1, last_error = NULL
         WHERE id = ? AND created_by_user_id = ?`,
       encrypted,
+      clockCorrected ? 1 : 0,
       id,
       ownerUserId,
     );

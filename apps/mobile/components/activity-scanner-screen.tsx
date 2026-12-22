@@ -1,4 +1,5 @@
 import { isMealActivityKind } from "@hackos/shared/activity-kinds";
+import { ERROR_REASONS } from "@hackos/shared/error-reasons";
 import { EVENTS } from "@hackos/shared/events";
 import { UI_TEST_IDS } from "@hackos/shared/ui-test-ids";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
@@ -33,7 +34,9 @@ import { SymbolView } from "@/components/symbol";
 import { UserAvatar } from "@/components/user-avatar";
 import { resultCardMaxHeight } from "@/lib/activity-pane";
 import { apiFetch } from "@/lib/api";
+import { scanFailureText } from "@/lib/api-error-reason";
 import { useLocale } from "@/lib/i18n";
+import { liveActivityDeviceId } from "@/lib/live-activities/store";
 import { bumpActivityScanned } from "@/lib/live-activities/sync";
 import { subscribeToManualActivityScan } from "@/lib/manual-activity-scan";
 import { useMeContext } from "@/lib/me-context";
@@ -122,7 +125,7 @@ export function ActivityScannerScreen({
   const { me } = useMeContext();
   const ownerUserId = me?.id;
   const syncState = useScannerSync();
-  const { sync: runSync, refreshLocal, lastSync } = syncState;
+  const { sync: runSync, refreshLocal, lastSync, discardScan } = syncState;
   const [localActivity, setLocalActivity] = useState<ScannerActivity | null>(null);
   const [result, setResult] = useState<ActivityScanResult | null>(null);
   const focused = useIsFocused();
@@ -288,6 +291,7 @@ export function ActivityScannerScreen({
             ...(ticketToken ? { ticketToken } : { badgeId }),
             ...(expectedUserId ? { expectedUserId } : {}),
             allowRepeat,
+            deviceId: await liveActivityDeviceId(),
             scannedAt: new Date().toISOString(),
           },
           ownerUserId,
@@ -315,17 +319,35 @@ export function ActivityScannerScreen({
     [activityId, loadStats, ownerUserId, refreshLocal, runSync],
   );
 
+  const registerAnother = useCallback(
+    async (repeat: ActivityScanResult) => {
+      await store(repeat.person, repeat.badgeId, true, repeat.count, repeat.ticketToken);
+      if (repeat.scanId) await discardScan(repeat.scanId);
+    },
+    [discardScan, store],
+  );
+
   useEffect(() => {
     if (!result?.scanId || result.state !== "saved") return;
     const scan = syncState.queue.find((item) => item.id === result.scanId);
-    if (scan?.status === "failed") {
+    if (scan?.status === "failed" && scan.lastError === ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED) {
+      // H25: another scanner served this person since the last sync; the operator decides.
+      void scanOutcomeHaptic("duplicate");
+      setResult((current) =>
+        current?.scanId === scan.id
+          ? { ...current, state: "repeat_pending", wasRepeat: true }
+          : current,
+      );
+    } else if (scan?.status === "failed") {
       void scanOutcomeHaptic("rejected");
       setResult((current) =>
         current?.scanId === scan.id
           ? {
               ...current,
               state: "attention",
-              error: scan.lastError ?? t("presenceScanRejectedBody"),
+              error: scan.lastError
+                ? scanFailureText(scan.lastError, t)
+                : t("presenceScanRejectedBody"),
             }
           : current,
       );
@@ -747,15 +769,14 @@ export function ActivityScannerScreen({
           tabBarBottomInset={tabBarBottomInset}
           pane={embedded ? { height: paneHeight, band: nativePane ? 0 : topInset } : null}
           onCancel={() => {
+            if (result.scanId) void discardScan(result.scanId);
             setResult(null);
             setRegistering(false);
           }}
           onContinue={() => {
             setResult(null);
           }}
-          onRegisterAnother={() =>
-            void store(result.person, result.badgeId, true, result.count, result.ticketToken)
-          }
+          onRegisterAnother={() => void registerAnother(result)}
         />
       ) : null}
     </View>

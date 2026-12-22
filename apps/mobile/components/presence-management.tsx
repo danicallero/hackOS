@@ -30,6 +30,7 @@ import { SegmentedControl } from "@/components/segmented-control";
 import { SymbolView, type SymbolViewProps } from "@/components/symbol";
 import { alert } from "@/lib/alert";
 import { apiFetch } from "@/lib/api";
+import { scanFailureText } from "@/lib/api-error-reason";
 import { eventDayKey, formatEventTime } from "@/lib/event-time";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
@@ -213,7 +214,10 @@ export function PresenceManagement({
               const stored = (await pendingScans(ownerUserId)).find((scan) => scan.id === scanId);
               if (stored?.status === "failed") {
                 void haptic("error");
-                alert(t("presenceCouldNotDelete"), stored.lastError ?? undefined);
+                alert(
+                  t("presenceCouldNotDelete"),
+                  stored.lastError ? scanFailureText(stored.lastError, t) : undefined,
+                );
               } else {
                 void haptic("warning");
               }
@@ -972,7 +976,10 @@ function SignalEditor({
         await sync.sync();
         const stored = (await pendingScans(ownerUserId)).find((scan) => scan.id === scanId);
         if (stored?.status === "failed") {
-          alert(t("presenceCouldNotSave"), stored.lastError ?? undefined);
+          alert(
+            t("presenceCouldNotSave"),
+            stored.lastError ? scanFailureText(stored.lastError, t) : undefined,
+          );
         }
       })().catch(() => alert(t("presenceCouldNotSave")));
       await onSaved();

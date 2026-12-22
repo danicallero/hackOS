@@ -234,6 +234,25 @@ describe("H25 offline meal scan queue", () => {
     expect(item.rows[0].error).toMatchObject({ message: "Activity is not scannable" });
   });
 
+  it("records a repeat nobody could confirm and audits it", async () => {
+    const meal = await createMeal();
+    const uid = await createUser();
+    await assignBadge(uid, "OUT-REPEAT");
+    const batchId = await enqueue(meal, ["OUT-REPEAT", "OUT-REPEAT"]);
+    expect(await process(batchId)).toMatchObject({ status: "processed", processed: 2 });
+    const { pool } = await import("../../src/db/pool.js");
+    expect(
+      (await pool.query(`SELECT 1 FROM activity_logs WHERE user_id = $1`, [uid])).rowCount,
+    ).toBe(2);
+    const audits = await pool.query(
+      `SELECT after FROM audit_log WHERE action = 'repeat_override' AND entity_id = $1`,
+      [String(uid)],
+    );
+    expect(audits.rows).toEqual([
+      { after: { activityId: meal, timesEaten: 2, takenOffline: true } },
+    ]);
+  });
+
   it("deduplicates client scan ids from the same device", async () => {
     const meal = await createMeal();
     const uid = await createUser();

@@ -25,8 +25,8 @@ jest.mock("./auth-client", () => ({
 
 jest.mock("./scanner-db", () => ({
   acknowledgeScan: jest.fn(),
+  amendRejectedScan: jest.fn(),
   applyScannerSnapshot: jest.fn(),
-  correctScanTimestamp: jest.fn(),
   deleteScan: jest.fn(),
   enqueueLocalScan: jest.fn(),
   failScan: jest.fn(),
@@ -39,8 +39,8 @@ import { ApiError, apiFetch, getClockSkewMs } from "./api";
 import { authClient } from "./auth-client";
 import {
   acknowledgeScan,
+  amendRejectedScan,
   applyScannerSnapshot,
-  correctScanTimestamp,
   deleteScan,
   enqueueLocalScan,
   failScan,
@@ -57,7 +57,7 @@ const mockApplySnapshot = applyScannerSnapshot as jest.Mock;
 const mockFailScan = failScan as jest.Mock;
 const mockNoteRetryable = noteRetryableError as jest.Mock;
 const mockGetClockSkewMs = getClockSkewMs as jest.Mock;
-const mockCorrectScanTimestamp = correctScanTimestamp as jest.Mock;
+const mockAmendRejectedScan = amendRejectedScan as jest.Mock;
 const mockAcknowledgeScan = acknowledgeScan as jest.Mock;
 const mockDeleteScan = deleteScan as jest.Mock;
 const mockEnqueueLocalScan = enqueueLocalScan as jest.Mock;
@@ -90,6 +90,7 @@ function badgeRemoval(id: string): PendingScan {
     createdAt: "2026-01-01T00:00:00.000Z",
     acknowledgedAt: null,
     clockCorrected: false,
+    rejections: 0,
   };
 }
 
@@ -104,7 +105,37 @@ function presenceScan(id: string, scannedAt = "2026-01-01T00:00:00.000Z"): Pendi
     createdAt: scannedAt,
     acknowledgedAt: null,
     clockCorrected: false,
+    rejections: 0,
   };
+}
+
+function mealScan(id: string, overrides: Partial<PendingScan> = {}): PendingScan {
+  return {
+    ...presenceScan(id),
+    kind: "activity",
+    payload: {
+      kind: "activity",
+      activityId: 7,
+      badgeId: "B-1",
+      allowRepeat: false,
+      deviceId: "device-a",
+      scannedAt: "2026-01-01T00:00:00.000Z",
+    },
+    ...overrides,
+  };
+}
+
+const repeatError = () =>
+  apiError(409, "reworded", "conflict", ERROR_REASONS.SCAN_REPEAT_UNCONFIRMED);
+const emptySnapshot = { generatedAt: "t0", people: [], activities: [], activityStates: [] };
+
+function sentScans() {
+  return mockApiFetch.mock.calls
+    .filter(([path]) => path !== "/api/scanner/snapshot")
+    .map(([, init]) => ({
+      key: init.headers["idempotency-key"] as string,
+      body: JSON.parse(init.body) as Record<string, unknown>,
+    }));
 }
 
 describe("synchronizeScanner", () => {
@@ -116,7 +147,7 @@ describe("synchronizeScanner", () => {
     mockFailScan.mockReset();
     mockNoteRetryable.mockReset();
     mockGetClockSkewMs.mockReset().mockReturnValue(null);
-    mockCorrectScanTimestamp.mockReset();
+    mockAmendRejectedScan.mockReset().mockResolvedValue(undefined);
     mockAcknowledgeScan.mockReset();
     mockDeleteScan.mockReset();
     mockEnqueueLocalScan.mockReset();
@@ -450,11 +481,12 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockCorrectScanTimestamp).toHaveBeenCalledWith(
-      "scan-1",
-      OWNER_USER_ID,
-      expect.objectContaining({ scannedAt: "2026-01-01T00:00:00.000Z" }),
-    );
+    expect(mockAmendRejectedScan).toHaveBeenCalledWith("scan-1", OWNER_USER_ID, {
+      payload: expect.objectContaining({ scannedAt: "2026-01-01T00:00:00.000Z" }),
+      clockCorrected: true,
+    });
+    // The server answers the original key with the stored 400, whatever the body says.
+    expect(sentScans().map(({ key }) => key)).toEqual(["scan-1", "scan-1:1"]);
     expect(mockFailScan).not.toHaveBeenCalled();
     expect(mockAcknowledgeScan).toHaveBeenCalled();
   });
@@ -470,7 +502,7 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockCorrectScanTimestamp).toHaveBeenCalledTimes(1);
+    expect(mockAmendRejectedScan).toHaveBeenCalledTimes(1);
     expect(mockFailScan).toHaveBeenCalledWith("scan-terminal", "http_409", OWNER_USER_ID);
     expect(mockNoteRetryable).not.toHaveBeenCalled();
   });
@@ -519,8 +551,86 @@ describe("synchronizeScanner", () => {
 
     await synchronizeScanner(OWNER_USER_ID);
 
-    expect(mockCorrectScanTimestamp).not.toHaveBeenCalled();
+    expect(mockAmendRejectedScan).not.toHaveBeenCalled();
     expect(mockFailScan).toHaveBeenCalledWith("scan-1", "scan_timestamp_in_future", OWNER_USER_ID);
+  });
+
+  it("records a serving given offline that another device had already registered (H25)", async () => {
+    mockPendingScans.mockResolvedValue([mealScan("scan-1"), mealScan("scan-2")]);
+    mockApiFetch
+      .mockRejectedValueOnce(repeatError())
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(sentScans()).toMatchObject([
+      { key: "scan-1", body: { allowRepeat: false, clientScanId: "scan-1", deviceId: "device-a" } },
+      { key: "scan-1:1", body: { takenOffline: true, clientScanId: "scan-1" } },
+      { key: "scan-2" },
+    ]);
+    expect(sentScans()[0]?.body).not.toHaveProperty("takenOffline");
+    expect(mockAcknowledgeScan).toHaveBeenCalledTimes(2);
+    expect(mockFailScan).not.toHaveBeenCalled();
+  });
+
+  it("leaves a repeat found while the person is at the counter to the operator (H25)", async () => {
+    mockPendingScans.mockResolvedValue([
+      mealScan("scan-1", { createdAt: new Date(NOW - 1_000).toISOString() }),
+    ]);
+    mockApiFetch.mockRejectedValueOnce(repeatError()).mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(mockFailScan).toHaveBeenCalledWith("scan-1", "scan_repeat_unconfirmed", OWNER_USER_ID);
+    expect(mockAmendRejectedScan).not.toHaveBeenCalled();
+  });
+
+  it("records a recent repeat whose first attempt never got an answer", async () => {
+    mockPendingScans.mockResolvedValue([
+      mealScan("scan-1", { attempts: 1, createdAt: new Date(NOW - 1_000).toISOString() }),
+    ]);
+    mockApiFetch
+      .mockRejectedValueOnce(repeatError())
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(mockAcknowledgeScan).toHaveBeenCalledTimes(1);
+  });
+
+  it("corrects the clock and then records the repeat of the same scan", async () => {
+    mockGetClockSkewMs.mockReturnValue(-5 * 60_000);
+    mockPendingScans.mockResolvedValue([mealScan("scan-1")]);
+    mockApiFetch
+      .mockRejectedValueOnce(futureTimestampError())
+      .mockRejectedValueOnce(repeatError())
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(sentScans()[2]).toMatchObject({
+      key: "scan-1:2",
+      body: { takenOffline: true, scannedAt: "2025-12-31T23:55:00.000Z" },
+    });
+    expect(mockAcknowledgeScan).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the amended scan queued when the connection drops again", async () => {
+    mockPendingScans.mockResolvedValue([mealScan("scan-1"), mealScan("scan-2")]);
+    mockApiFetch
+      .mockRejectedValueOnce(repeatError())
+      .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockResolvedValueOnce(emptySnapshot);
+
+    await synchronizeScanner(OWNER_USER_ID);
+
+    expect(mockAmendRejectedScan).toHaveBeenCalledTimes(1);
+    expect(mockNoteRetryable).toHaveBeenCalledWith("scan-1", "network", OWNER_USER_ID);
+    expect(sentScans().map(({ key }) => key)).toEqual(["scan-1", "scan-1:1"]);
   });
 
   it("clears the in-flight lock after a failed sync so the next call retries the network", async () => {

@@ -1,10 +1,12 @@
 let mockLegacyRosterExists = true;
+let mockQueueHasRejections = true;
 const mockExecStatements: string[] = [];
 const mockRunStatements: Array<{ sql: string; args: unknown[] }> = [];
 
 class FakeDatabase {
   async execAsync(sql: string): Promise<void> {
     mockExecStatements.push(sql);
+    if (sql.includes("ADD COLUMN rejections")) mockQueueHasRejections = true;
   }
 
   async runAsync(sql: string, ...args: unknown[]): Promise<{ changes: number }> {
@@ -41,6 +43,7 @@ class FakeDatabase {
         "created_at",
         "acknowledged_at",
         "clock_corrected",
+        ...(mockQueueHasRejections ? ["rejections"] : []),
       ],
       scanner_sync_errors: [
         "id",
@@ -309,4 +312,17 @@ it.each([
   expect(mockLegacyRosterExists).toBe(false);
   expect(mockExecStatements.some((sql) => sql.includes("DELETE FROM scanner_people"))).toBe(true);
   expect(mockExecStatements.some((sql) => sql.includes("DELETE FROM pending_scans"))).toBe(true);
+});
+
+it("keeps the queue of an install from before rejections were counted (H25)", async () => {
+  mockQueueHasRejections = false;
+  mockExecStatements.length = 0;
+  mockRunStatements.length = 0;
+  await jest.isolateModulesAsync(async () => {
+    const scanner = jest.requireActual<typeof import("./scanner-db.native")>("./scanner-db.native");
+    await scanner.failScan("scan-1", "http_409", 7);
+  });
+  expect(mockExecStatements.filter((sql) => sql.includes("ADD COLUMN rejections"))).toHaveLength(1);
+  expect(mockExecStatements.some((sql) => /DROP|DELETE/.test(sql))).toBe(false);
+  expect(mockRunStatements[0]?.sql).toContain("rejections = rejections + 1");
 });

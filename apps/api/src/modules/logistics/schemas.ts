@@ -252,10 +252,17 @@ export const activityScanBody = z
     /** H54 */
     expectedUserId: z.number().int().positive().optional(),
     allowRepeat: z.boolean().default(false),
+    /** No default: it would change the idempotency hash of scans sent by installed apps. */
+    takenOffline: z.boolean().optional(),
     scannedAt: z.coerce.date().optional(),
+    deviceId: z.string().min(1).max(100).optional(),
+    clientScanId: z.string().min(1).max(100).optional(),
   })
   .refine((body) => (body.badgeId != null) !== (body.ticketToken != null), {
     message: "Provide either badgeId or ticketToken",
+  })
+  .refine((body) => (body.deviceId == null) === (body.clientScanId == null), {
+    message: "Provide deviceId and clientScanId together",
   });
 
 export const mealScanBatchBody = z.object({

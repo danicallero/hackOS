@@ -1,6 +1,6 @@
 import {
   acknowledgeScan,
-  correctScanTimestamp,
+  amendRejectedScan,
   deleteScan,
   enqueueLocalScan,
   failScan,
@@ -38,7 +38,10 @@ describe("web scanner queue ownership", () => {
     await acknowledgeScan(id, payload, OTHER_USER_ID);
     await failScan(id, "wrong owner", OTHER_USER_ID);
     await noteRetryableError(id, "wrong owner", OTHER_USER_ID);
-    await correctScanTimestamp(id, OTHER_USER_ID, correctedPayload);
+    await amendRejectedScan(id, OTHER_USER_ID, {
+      payload: correctedPayload,
+      clockCorrected: true,
+    });
     await deleteScan(id, OTHER_USER_ID);
 
     expect(await pendingScans(OWNER_USER_ID)).toEqual([
@@ -49,6 +52,7 @@ describe("web scanner queue ownership", () => {
         attempts: 0,
         lastError: null,
         clockCorrected: false,
+        rejections: 0,
       }),
     ]);
   });
@@ -62,6 +66,18 @@ describe("web scanner queue ownership", () => {
     expect(await pendingScans(OWNER_USER_ID)).toEqual([
       expect.objectContaining({ id, status: "failed", lastError: "business rejection" }),
     ]);
+  });
+
+  it("counts every final rejection, so a retry is not answered with the old one", async () => {
+    const id = await enqueueLocalScan(payload, OWNER_USER_ID);
+    await amendRejectedScan(id, OWNER_USER_ID, { payload, clockCorrected: true });
+    await failScan(id, "http_409", OWNER_USER_ID);
+    await retryScan(id, OWNER_USER_ID);
+    expect(await pendingScans(OWNER_USER_ID, true)).toContainEqual(
+      expect.objectContaining({ id, clockCorrected: true, rejections: 2 }),
+    );
+    await deleteScan(id, OWNER_USER_ID);
+    await wipeOfflineScanQueue(OWNER_USER_ID);
   });
 
   it("keeps a deduplicated error history until the operator wipes the queue", async () => {

@@ -33,7 +33,7 @@ import { TopEdgeBlur } from "@/components/top-edge-blur";
 import { useColorScheme } from "@/components/useColorScheme";
 import { alert } from "@/lib/alert";
 import { ApiError } from "@/lib/api";
-import { errorText } from "@/lib/api-error-reason";
+import { errorText, scanFailureText } from "@/lib/api-error-reason";
 import { haptic } from "@/lib/haptics";
 import { useLocale } from "@/lib/i18n";
 import { mascotBackgroundRgb } from "@/lib/mascot-avatar";
@@ -568,7 +568,10 @@ export function PersonOperationsScreen({
       const stored = (await pendingScans(ownerUserId)).find((scan) => scan.id === scanId);
       if (stored?.status === "failed") {
         void scanOutcomeHaptic("rejected");
-        alert(t("presenceScanRejectedTitle"), stored.lastError ?? t("presenceScanRejectedBody"));
+        alert(
+          t("presenceScanRejectedTitle"),
+          stored.lastError ? scanFailureText(stored.lastError, t) : t("presenceScanRejectedBody"),
+        );
       } else if (stored?.status === "acknowledged") {
         void scanOutcomeHaptic("accepted");
       } else {

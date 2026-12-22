@@ -239,6 +239,7 @@ async function processBatchItem(
     const result = await activityScan(submittedBy, row.activity_id, {
       badgeId: row.badge_id,
       allowRepeat: row.allow_repeat,
+      takenOffline: true,
       scannedAt: row.scanned_at ?? undefined,
       sourceDeviceId: row.device_id,
       sourceScanId: row.client_scan_id,

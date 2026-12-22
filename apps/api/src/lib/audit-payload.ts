@@ -59,6 +59,7 @@ const NOT_RETAINED = Symbol("not-retained");
 type Retention = unknown | typeof NOT_RETAINED;
 
 const SAFE_BOOLEAN_KEYS: ReadonlySet<string> = new Set([
+  "takenOffline",
   "hasPhoto",
   "hadHeadline",
   "hadLocationNote",
