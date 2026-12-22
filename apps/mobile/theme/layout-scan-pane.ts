@@ -24,12 +24,12 @@ export function profileHeroMargins(
   headerWidth: number,
   padding: number,
   leading: boolean,
-  sideInsets: { left: number; right: number } = { left: 0, right: 0 },
+  { left = 0, right = 0 }: { left?: number; right?: number } = {},
 ) {
   const extra = Math.max(0, viewportWidth - headerWidth - padding * 2);
   // An asymmetric side column shifts the centered content. Keep its full-width hero centered
   // on the display instead of on the narrower content area.
-  const centerOffset = (sideInsets.left - sideInsets.right) / 2;
+  const centerOffset = (left - right) / 2;
   return {
     marginStart: -padding - (leading ? 0 : extra / 2) - (leading ? 0 : centerOffset),
     marginEnd: -padding - (leading ? extra : extra / 2) + (leading ? 0 : centerOffset),

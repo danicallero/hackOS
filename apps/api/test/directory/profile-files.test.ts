@@ -2,6 +2,7 @@ import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
+import { requestAnonymization } from "../exports/fixtures.js";
 import {
   asUser,
   createRole,
@@ -800,20 +801,7 @@ describe("account removal and export (H54)", () => {
       cv_filename: "cv.pdf",
     });
 
-    await pool.query(`UPDATE users SET badge_id = 'B-FILES-ANON' WHERE id = $1`, [me]);
-    await pool.query(
-      `INSERT INTO check_in_logs (user_id, badge_id, staff_id) VALUES ($1, 'B-FILES-ANON', $2)`,
-      [me, admin],
-    );
-    const created = await app.inject({
-      method: "POST",
-      url: "/api/exports/requests",
-      headers: asUser(admin),
-      payload: { subjectUserId: me, type: "deletion" },
-    });
-    expect(created.statusCode).toBe(201);
-    const { processDataSubjectRequest } = await import("../../src/modules/exports/worker.js");
-    await processDataSubjectRequest(created.json().id);
+    await requestAnonymization(app, admin, me);
     expect(await stored(photo)).toBe(false);
     expect(await stored(cv)).toBe(false);
     const { rows } = await pool.query(`SELECT photo_key FROM users WHERE id = $1`, [me]);

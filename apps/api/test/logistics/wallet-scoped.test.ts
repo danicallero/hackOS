@@ -1,31 +1,19 @@
 import { lastGoogleObject, stubGoogleProvider } from "./google-provider-fixtures.js";
 import "./env.js";
 import "./wallet-fixtures.js";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
-import { asUser, buildTestApp, createUser, truncateAll } from "../helpers.js";
+import { asUser, createUser, useTestApp } from "../helpers.js";
 import { assignBadge, issueTicket } from "./fixtures.js";
 
 /** #369 */
 
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
+  app = await getApp();
   stubGoogleProvider();
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  const { pool } = await import("../../src/db/pool.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
 });
 
 async function mintToken(userId: number, purpose: "ticket" | "badge" = "ticket"): Promise<string> {

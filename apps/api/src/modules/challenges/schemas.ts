@@ -18,26 +18,30 @@ const prizeSchema = z.object({
 /** Editable after reveal because notes are never public. */
 const notes = z.string().max(5000);
 
+const challengeFields = {
+  title: z.string().min(1).optional(),
+  titleI18n: i18nTextSchema.optional(),
+  description: z.string().optional(),
+  descriptionI18n: i18nTextSchema.nullish(),
+  criteria: z.string().nullable().optional(),
+  criteriaI18n: i18nTextSchema.nullish(),
+  prizes: z.array(prizeSchema).nullable().optional(),
+  observations: notes.optional(),
+  judgingPanelCriteria: questionnaireSchema.optional(),
+  targetSeconds: z.number().int().min(30).max(7200).nullable().optional(),
+  maxInWaitingArea: z.number().int().min(0).nullable().optional(),
+  mandatory: z.boolean().optional(),
+  availableFrom: z.coerce.date().nullish(),
+};
+
 /**
  * The panel is validated against the shared question catalog and locked after the first submitted
  * evaluation or completed queue entry.
  */
 export const updateChallengeBody = z
   .object({
-    title: z.string().min(1).optional(),
-    titleI18n: i18nTextSchema.optional(),
-    description: z.string().optional(),
-    descriptionI18n: i18nTextSchema.nullish(),
-    criteria: z.string().nullable().optional(),
-    criteriaI18n: i18nTextSchema.nullish(),
-    prizes: z.array(prizeSchema).nullable().optional(),
-    observations: notes.optional(),
-    judgingPanelCriteria: questionnaireSchema.optional(),
-    targetSeconds: z.number().int().min(30).max(7200).nullable().optional(),
-    maxInWaitingArea: z.number().int().min(0).nullable().optional(),
-    mandatory: z.boolean().optional(),
+    ...challengeFields,
     visibility: visibilityEnum.optional(),
-    availableFrom: z.coerce.date().nullish(),
   })
   .strict()
   .refine((b) => Object.keys(b).length > 0, { message: "no fields to update" });
@@ -65,20 +69,8 @@ export const CHALLENGE_GENERAL_FIELDS = [
 export const createChallengeBody = z
   .object({
     enterpriseId: z.number().int().positive(),
-    // H44: omitted means named after the enterprise, for its representatives to rename.
-    title: z.string().min(1).optional(),
-    titleI18n: i18nTextSchema.optional(),
-    description: z.string().optional(),
-    descriptionI18n: i18nTextSchema.nullish(),
-    criteria: z.string().nullable().optional(),
-    criteriaI18n: i18nTextSchema.nullish(),
-    prizes: z.array(prizeSchema).nullable().optional(),
-    observations: notes.optional(),
-    judgingPanelCriteria: questionnaireSchema.optional(),
-    targetSeconds: z.number().int().min(30).max(7200).nullable().optional(),
-    maxInWaitingArea: z.number().int().min(0).nullable().optional(),
-    mandatory: z.boolean().optional(),
-    availableFrom: z.coerce.date().nullish(),
+    // H44: without a title it is named after the enterprise, for its representatives to rename.
+    ...challengeFields,
   })
   .strict();
 

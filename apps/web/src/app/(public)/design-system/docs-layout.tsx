@@ -8,7 +8,7 @@ import { SearchField } from "@/components/common/search-field";
 import { ShellBanner } from "@/components/layout/shell-banner";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
-import { type ComponentDoc, MatrixRow, Preview } from "./doc-kit";
+import { type ComponentDoc, MatrixRow, Preview, requiredProp, textGuideline } from "./doc-kit";
 import { SAMPLE_PEOPLE } from "./samples";
 
 function ToolbarDemo() {
@@ -31,7 +31,7 @@ export const PAGE_TOOLBAR_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "label", type: "string", description: "dsPropPageToolbarLabel", required: true },
+    requiredProp("label", "string", "dsPropPageToolbarLabel"),
     { name: "className", type: "string", description: "dsPropClassName" },
   ],
   related: ["search-field", "filter-menu", "segmented-control"],
@@ -88,7 +88,7 @@ export const PAGE_LAYOUT_DOC: ComponentDoc = {
     },
     { name: "className", type: "string", description: "dsPropClassName" },
   ],
-  guidelines: [{ do: { text: "dsDocPageLayoutDo1" }, dont: { text: "dsDocPageLayoutDont1" } }],
+  guidelines: [textGuideline("dsDocPageLayoutDo1", "dsDocPageLayoutDont1")],
   related: ["page-section", "surface", "page-toolbar"],
 };
 
@@ -115,13 +115,8 @@ export const LIMITED_SECTION_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    { name: "title", type: "string", description: "dsPropLimitedSectionTitle", required: true },
-    {
-      name: "children",
-      type: "ReactNode[]",
-      description: "dsPropLimitedSectionChildren",
-      required: true,
-    },
+    requiredProp("title", "string", "dsPropLimitedSectionTitle"),
+    requiredProp("children", "ReactNode[]", "dsPropLimitedSectionChildren"),
   ],
   related: ["page-section", "modal"],
 };
@@ -149,19 +144,9 @@ export const SHELL_BANNER_DOC: ComponentDoc = {
     </Preview>
   ),
   props: [
-    {
-      name: "tone",
-      type: '"warning" | "info"',
-      description: "dsPropShellBannerTone",
-      required: true,
-    },
-    {
-      name: "icon / action",
-      type: "ReactNode",
-      description: "dsPropShellBannerSlots",
-      required: true,
-    },
-    { name: "children", type: "ReactNode", description: "dsPropChildren", required: true },
+    requiredProp("tone", '"warning" | "info"', "dsPropShellBannerTone"),
+    requiredProp("icon / action", "ReactNode", "dsPropShellBannerSlots"),
+    requiredProp("children", "ReactNode", "dsPropChildren"),
   ],
   related: ["alert", "toast"],
 };

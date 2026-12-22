@@ -81,7 +81,7 @@ function PermissionsPageContent() {
   const data = useRoles();
   const { roles, templates, loading, loadError, load } = data;
   const [createOpen, setCreateOpen] = useState(false);
-  const { tab, hrefFor } = useUrlTab({
+  const { tab, navItem } = useUrlTab({
     values: ["roles", "rules", "deleted"] as const,
     defaultValue: "roles",
   });
@@ -200,13 +200,11 @@ function PermissionsPageContent() {
         nav={
           <UnderlineNav
             label={t("rolesTitle")}
-            items={(
-              [
-                ["roles", t("rolesTitle")],
-                ["rules", t("grantRulesTitle")],
-                ["deleted", t("deletedRolesView")],
-              ] as const
-            ).map(([value, label]) => ({ href: hrefFor(value), label, current: tab === value }))}
+            items={[
+              navItem("roles", t("rolesTitle")),
+              navItem("rules", t("grantRulesTitle")),
+              navItem("deleted", t("deletedRolesView")),
+            ]}
           />
         }
       />

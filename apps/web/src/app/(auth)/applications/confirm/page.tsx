@@ -20,6 +20,7 @@ import { forPerson, hasPendingOnboarding, ONBOARDING_PATH, readOnboarding } from
 import { withReturnPath } from "@/lib/return-path";
 import { useSessionContext } from "@/lib/session";
 import { isConfirmExpiredError, useTokenAction } from "../lib";
+import { ExpiredLinkCard, FailedLinkCard } from "../link-problem-cards";
 
 interface ConfirmResult {
   status: string;
@@ -258,28 +259,15 @@ function ConfirmInner() {
     return <ConfirmLoadingCard />;
   }
 
-  if (state === "expired") {
-    return (
-      <AuthCard title={t("confirmationExpiredTitle")} contentClassName="flex flex-col gap-3">
-        <ContextualError message={t("confirmationExpiredDesc")} />
-        <Button asChild className="w-full">
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
-      </AuthCard>
-    );
-  }
+  if (state === "expired") return <ExpiredLinkCard />;
 
   if (state === "error") {
     return (
-      <AuthCard
+      <FailedLinkCard
         title={linkInvalid ? t("confirmationLinkInvalidTitle") : t("confirmationFailed")}
-        contentClassName="flex flex-col gap-3"
-      >
-        <ContextualError message={errorMsg} onRetry={retryable ? () => void submit() : undefined} />
-        <Button asChild className="w-full">
-          <Link href="/my-applications">{t("goToApplications")}</Link>
-        </Button>
-      </AuthCard>
+        message={errorMsg}
+        onRetry={retryable ? () => void submit() : undefined}
+      />
     );
   }
 

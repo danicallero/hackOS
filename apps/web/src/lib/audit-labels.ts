@@ -1,7 +1,7 @@
 // H53.
 
 import { formatEventDate } from "@/lib/datetime";
-import type { Translate } from "@/lib/i18n";
+import type { MessageKey, Translate } from "@/lib/i18n";
 import type { AuditRow } from "@/lib/notifications";
 import type { Language } from "@/lib/types";
 import { applicationStatusLabel } from "./application-workflow";
@@ -78,36 +78,30 @@ export function getAuditActorLabel(row: AuditRow, t: Translate): string {
   return t("auditActorUnknown");
 }
 
+const ACTION_SUMMARY_KEYS = new Map<string, MessageKey>([
+  ["review_scored", "auditSummaryReviewEdited"],
+  ["queue_regenerate", "auditSummaryQueueRegenerate"],
+  ["queue_group.clear", "auditSummaryQueueGroupClear"],
+  ["accept", "auditSummaryAccept"],
+  ["manual_time_log", "auditSummaryManualTimeLog"],
+  ["assign", "auditSummaryAssign"],
+  ["create", "auditSummaryCreate"],
+  ["delete_time_log", "auditSummaryDeleteTimeLog"],
+]);
+
 export function getAuditSummary(
   row: Pick<AuditRow, "action" | "entity_type" | "entity_id" | "entity_label" | "after">,
   actorLabel: string,
   t: Translate,
 ): string {
   const entity = entityRef(row, t);
-  switch (row.action) {
-    case "review_scored":
-      return t("auditSummaryReviewEdited", { actor: actorLabel, entity });
-    case "queue_regenerate":
-      return t("auditSummaryQueueRegenerate", { actor: actorLabel, entity });
-    case "queue_group.clear":
-      return t("auditSummaryQueueGroupClear", { actor: actorLabel, entity });
-    case "accept":
-      return t("auditSummaryAccept", { actor: actorLabel, entity });
-    case "manual_time_log":
-      return t("auditSummaryManualTimeLog", { actor: actorLabel, entity });
-    case "assign":
-      return t("auditSummaryAssign", { actor: actorLabel, entity });
-    case "create":
-      return t("auditSummaryCreate", { actor: actorLabel, entity });
-    case "delete_time_log":
-      return t("auditSummaryDeleteTimeLog", { actor: actorLabel, entity });
-    default:
-      return t("auditSummaryGeneric", {
-        actor: actorLabel,
-        action: getActionLabel(row.action, t).toLowerCase(),
-        entity,
-      });
-  }
+  const summaryKey = ACTION_SUMMARY_KEYS.get(row.action);
+  if (summaryKey) return t(summaryKey, { actor: actorLabel, entity });
+  return t("auditSummaryGeneric", {
+    actor: actorLabel,
+    action: getActionLabel(row.action, t).toLowerCase(),
+    entity,
+  });
 }
 
 export function auditActorLabel(

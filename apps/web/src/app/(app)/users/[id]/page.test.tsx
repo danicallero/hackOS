@@ -1,10 +1,7 @@
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setupReactRoot } from "@/test/react-root";
 import UserProfilePage from "./page";
-
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
-  true;
 
 const state = vi.hoisted(() => ({ capabilities: new Set<string>(), requests: [] as string[] }));
 
@@ -84,74 +81,63 @@ vi.mock("@/components/certificates/certificates-panel", () => ({
 }));
 
 describe("person record for scanning volunteers (H8, H22, H25)", () => {
-  let container: HTMLDivElement;
-  let root: Root;
+  const dom = setupReactRoot();
 
   beforeEach(() => {
     state.requests = [];
-    container = document.createElement("div");
-    document.body.append(container);
-    root = createRoot(container);
   });
 
-  afterEach(() => {
-    act(() => root.unmount());
-    container.remove();
-  });
-
-  async function render() {
-    await act(async () => root.render(<UserProfilePage />));
+  async function openAs(...capabilities: string[]) {
+    state.capabilities = new Set(capabilities);
+    await act(async () => dom.root.render(<UserProfilePage />));
     await act(async () => {});
   }
 
+  function expectPerson({ shown, hidden }: { shown: string[]; hidden: string[] }) {
+    expect(dom.container.querySelector("h1")?.textContent).toBe("Grace Hopper");
+    for (const text of shown) expect(dom.container.textContent).toContain(text);
+    for (const text of hidden) expect(dom.container.textContent).not.toContain(text);
+  }
+
   it("shows a meal volunteer the desk card, with no badge actions or private fields", async () => {
-    state.capabilities = new Set(["activity:scan"]);
-    await render();
-    expect(container.querySelector("h1")?.textContent).toBe("Grace Hopper");
-    expect(container.textContent).toContain("B-042");
-    expect(container.textContent).toContain("Participant");
-    expect(container.textContent).not.toContain("presenceDeniedDesc");
-    expect(container.textContent).not.toContain("assignBadgeAction");
-    expect(container.textContent).not.toContain("12345678Z");
+    await openAs("activity:scan");
+    expectPerson({
+      shown: ["B-042", "Participant"],
+      hidden: ["presenceDeniedDesc", "assignBadgeAction", "12345678Z"],
+    });
     expect(state.requests).toEqual(["/api/users/24/card"]);
   });
 
   it("gives the accreditation desk the badge action and what it checks", async () => {
-    state.capabilities = new Set(["accredit:scan"]);
-    await render();
-    expect(container.querySelector("h1")?.textContent).toBe("Grace Hopper");
+    await openAs("accredit:scan");
+    expectPerson({ shown: ["12345678Z"], hidden: [] });
     expect(
-      [...container.querySelectorAll("button")].some(
+      [...dom.container.querySelectorAll("button")].some(
         (button) => button.textContent === "assignBadgeAction",
       ),
     ).toBe(true);
-    expect(container.textContent).toContain("12345678Z");
     expect(state.requests).toContain("lookup");
   });
 
   it("refuses a person without a read or scan capability", async () => {
-    state.capabilities = new Set();
-    await render();
-    expect(container.textContent).toContain("presenceDeniedDesc");
+    await openAs();
+    expect(dom.container.textContent).toContain("presenceDeniedDesc");
     expect(state.requests).toEqual([]);
   });
 
   it("opens the certificates review of a person for presence:manage alone (#1083)", async () => {
-    state.capabilities = new Set(["presence:manage"]);
-    await render();
-    expect(container.querySelector("h1")?.textContent).toBe("Grace Hopper");
-    expect(container.textContent).toContain("evidence-timeline");
-    expect(container.textContent).toContain("certificates-24");
-    expect(container.textContent).not.toContain("presence-section");
-    expect(container.textContent).not.toContain("presenceDeniedDesc");
+    await openAs("presence:manage");
+    expectPerson({
+      shown: ["evidence-timeline", "certificates-24"],
+      hidden: ["presence-section", "presenceDeniedDesc"],
+    });
     expect(state.requests).toEqual(["/api/users/24/certificate-evidence"]);
   });
 
   it("keeps the presence section next to certificates when presence is readable", async () => {
-    state.capabilities = new Set(["presence:manage", "presence:scan"]);
-    await render();
-    expect(container.textContent).toContain("presence-section");
-    expect(container.textContent).toContain("certificates-24");
+    await openAs("presence:manage", "presence:scan");
+    expect(dom.container.textContent).toContain("presence-section");
+    expect(dom.container.textContent).toContain("certificates-24");
     expect(state.requests).not.toContain("/api/users/24/certificate-evidence");
   });
 });

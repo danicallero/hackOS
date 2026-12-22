@@ -2,59 +2,18 @@ import "./env.js";
 import { sponsorShareKey } from "@hackos/shared/applications";
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import { parse } from "csv-parse/sync";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import yauzl from "yauzl";
+import { beforeEach, describe, expect, it } from "vitest";
 import type { App } from "../../src/app.js";
 import { pool } from "../../src/db/pool.js";
 import { createApplication, createResponse } from "../applications/fixtures.js";
-import {
-  asUser,
-  buildTestApp,
-  createUser,
-  createUserWithCapabilities,
-  truncateAll,
-} from "../helpers.js";
-import { readZipMethods } from "../zip-methods.js";
+import { asUser, createUser, createUserWithCapabilities, useTestApp } from "../helpers.js";
+import { readZipEntries, readZipMethods } from "../zip-methods.js";
 
-function readZipEntries(buf: Buffer): Promise<Record<string, Buffer>> {
-  return new Promise((resolve, reject) => {
-    const entries: Record<string, Buffer> = {};
-    yauzl.fromBuffer(buf, { lazyEntries: true }, (err, zip) => {
-      if (err || !zip) return reject(err);
-      zip.readEntry();
-      zip.on("entry", (entry) => {
-        zip.openReadStream(entry, (streamErr, stream) => {
-          if (streamErr || !stream) return reject(streamErr);
-          const chunks: Buffer[] = [];
-          stream.on("data", (chunk) => chunks.push(chunk));
-          stream.on("end", () => {
-            entries[entry.fileName] = Buffer.concat(chunks);
-            zip.readEntry();
-          });
-        });
-      });
-      zip.on("end", () => resolve(entries));
-      zip.on("error", reject);
-    });
-  });
-}
-
+const getApp = useTestApp();
 let app: App;
 
 beforeEach(async () => {
-  await truncateAll();
-  const { valkey } = await import("../../src/lib/valkey.js");
-  await valkey.flushdb();
-  app ??= await buildTestApp();
-});
-
-afterAll(async () => {
-  await app?.close();
-  const { stopQueues } = await import("../../src/lib/queues.js");
-  const { closeValkey } = await import("../../src/lib/valkey.js");
-  await stopQueues();
-  await closeValkey();
-  await pool.end();
+  app = await getApp();
 });
 
 const fileTemplate = [

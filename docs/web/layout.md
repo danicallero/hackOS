@@ -50,8 +50,8 @@ role tree/editor layout.
 Tabs that select client-rendered panels on the same route use `useUrlTab`.
 It updates `?tab=` through the browser History API, which Next synchronizes
 with `useSearchParams` without fetching a new server component payload.
-`UnderlineNav` links to a view of the same route (`hrefFor` from `useUrlTab`,
-an object's `?view=`) switch the same way, with `replace`: the title, the view
+`UnderlineNav` links to a view of the same route (`navItem(value, label)`
+from `useUrlTab`, or its `hrefFor` alone; an object's `?view=`) switch the same way, with `replace`: the title, the view
 row and the record stay mounted instead of falling back to the route's loading
 state. Links to another route navigate normally; modified clicks open a tab.
 

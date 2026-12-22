@@ -1,5 +1,6 @@
 import { CAPABILITIES } from "@hackos/shared/capabilities";
 import type { Question } from "@hackos/shared/questions";
+import type { ReviewDetail } from "@hackos/shared/review-detail";
 import { pool, type Queryable, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
 import { type AuthorizationContext, userHasCapability } from "../../lib/capabilities.js";
@@ -551,41 +552,6 @@ export async function assertEntryInScope(
     throw new ForbiddenError("Not allowed to view this challenge's reviews", { challengeId });
   }
   return { challengeId, repoId: rows[0].repo_id };
-}
-
-export interface ReviewDetail {
-  entryId: number;
-  status: string;
-  calledAt: string | null;
-  presentationStartedAt: string | null;
-  completedAt: string | null;
-  challenge: {
-    id: number;
-    title: string;
-    appliedChallenges: Array<{ id: number; title: string }>;
-    criteria: Question[];
-  };
-  room: { id: number; name: string; location: string | null } | null;
-  project: {
-    id: number;
-    name: string;
-    description: string;
-    githubUrl: string | null;
-    demoUrl: string | null;
-    members: Array<{ id: number | null; name: string; email: string | null }>;
-  };
-  review: {
-    status: "draft" | "submitted" | null;
-    scores: Record<string, unknown>;
-    notes: string | null;
-    updatedAt: string | null;
-  };
-  versions: Array<{
-    id: number;
-    authorName: string;
-    changedFields: string[];
-    createdAt: string;
-  }>;
 }
 
 const isoOrNull = (value: Date | null | undefined) => value?.toISOString() ?? null;

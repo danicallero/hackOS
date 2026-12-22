@@ -45,11 +45,7 @@ import type {
   UserRemovalRow,
 } from "./types.js";
 
-/** Admin-only at the route boundary; refuses real accounts. */
-export async function purgeReviewFixtureAccount(
-  client: pg.PoolClient,
-  userId: number,
-): Promise<void> {
+async function lockReviewFixture(client: pg.PoolClient, userId: number): Promise<UserRemovalRow> {
   await withClosedEditionWrites(client, async () => undefined);
   await lockRoleGraph(client);
   const user = await loadUserForRemoval(client, userId);
@@ -58,7 +54,13 @@ export async function purgeReviewFixtureAccount(
       code: "review_fixture_required",
     });
   }
+  return user;
+}
 
+async function scrubReviewFixture(
+  client: pg.PoolClient,
+  user: UserRemovalRow,
+): Promise<{ wasWildcardHolder: boolean }> {
   await purgeReviewFixtureQueuesForUser(client, user.id);
 
   // Run external cleanup before the database scrub commits. If storage is
@@ -77,6 +79,17 @@ export async function purgeReviewFixtureAccount(
   const wasWildcardHolder = await userHasWildcardRegardlessOfState(client, user.id);
   if (wasWildcardHolder) await assertActiveWildcardHolder(client, user.id);
   await scrubRelationships(client, user);
+  return { wasWildcardHolder };
+}
+
+/** Admin-only at the route boundary; refuses real accounts. */
+export async function purgeReviewFixtureAccount(
+  client: pg.PoolClient,
+  userId: number,
+): Promise<void> {
+  const user = await lockReviewFixture(client, userId);
+
+  const { wasWildcardHolder } = await scrubReviewFixture(client, user);
   // H54: an unavailable fixture must not retain a stale address-use signal.
   await clearReviewFixtureAuthentication(client, user.id);
   await client.query(`DELETE FROM users WHERE id = $1`, [user.id]);
@@ -88,30 +101,10 @@ export async function resetReviewFixtureAccount(
   userId: number,
   fixture: { email: string; name: string; surname: string; password: string },
 ): Promise<void> {
-  await withClosedEditionWrites(client, async () => undefined);
-  await lockRoleGraph(client);
-  const user = await loadUserForRemoval(client, userId);
-  if (!user.is_test_account) {
-    throw new ConflictError("Only synthetic review fixture accounts can be regenerated.", {
-      code: "review_fixture_required",
-    });
-  }
+  const user = await lockReviewFixture(client, userId);
 
   const passwordHash = await hashPassword(fixture.password);
-  await purgeReviewFixtureQueuesForUser(client, user.id);
-  await deleteExternalArtifacts({
-    targetId: user.id,
-    action: "delete",
-    uploadPrefixes: await collectUploadPrefixes(client, user.id),
-    exportPrefixes: await collectExportPrefixes(client, user.id),
-    storageKeys: await collectStorageKeys(client, user.id),
-    ...(await collectWalletArtifacts(client, user.id)),
-    requiresVenueExit: false,
-  });
-
-  const wasWildcardHolder = await userHasWildcardRegardlessOfState(client, user.id);
-  if (wasWildcardHolder) await assertActiveWildcardHolder(client, user.id);
-  await scrubRelationships(client, user);
+  const { wasWildcardHolder } = await scrubReviewFixture(client, user);
   await client.query(`DELETE FROM user_roles WHERE user_id = $1`, [user.id]);
   await client.query(`DELETE FROM user_email_history WHERE user_id = $1`, [user.id]);
   await client.query(`DELETE FROM activity_rsvps WHERE user_id = $1`, [user.id]);

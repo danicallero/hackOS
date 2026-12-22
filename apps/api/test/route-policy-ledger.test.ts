@@ -13,15 +13,15 @@ describe("final route-policy ledger", () => {
   it("has the exact allowlists and sole Better Auth exemption", async () => {
     app = await buildTestApp();
     const rows = app.routePolicyLedger.filter((row) => row.method !== "HEAD");
+    const routesOfKind = (kind: "public" | "token") =>
+      rows
+        .filter((row) => row.policy.kind === kind)
+        .map((row) => `${row.method} ${row.url}`)
+        .sort();
     expect(app.routePolicyExemptions).toEqual([
       { url: "/api/auth/*", exemption: "better-auth-generated" },
     ]);
-    expect(
-      rows
-        .filter((row) => row.policy.kind === "public")
-        .map((row) => `${row.method} ${row.url}`)
-        .sort(),
-    ).toEqual([
+    expect(routesOfKind("public")).toEqual([
       "GET /api/announcements/public",
       "GET /api/content/stream",
       "GET /api/public/activities",
@@ -57,12 +57,7 @@ describe("final route-policy ledger", () => {
       "GET /readyz",
       "POST /api/telemetry/refetch-storm",
     ]);
-    expect(
-      rows
-        .filter((row) => row.policy.kind === "token")
-        .map((row) => `${row.method} ${row.url}`)
-        .sort(),
-    ).toEqual([
+    expect(routesOfKind("token")).toEqual([
       "DELETE /api/wallet/apple/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
       "GET /api/invites/lookup",
       "GET /api/unverified-account-removal",
