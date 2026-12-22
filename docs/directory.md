@@ -202,6 +202,11 @@ authenticated route `/api/users/<id>/photo?v=<op prefix>`; the web prefixes it
 with the API origin (`apiAssetUrl` in `apps/web/src/lib/directory.ts`) so the
 session cookie travels with the image request.
 
+Lists of people (company members, RSVPs, dietary entries, the logistics people
+finder, speaker pickers) attach it with `withPhotoUrls` / `readablePhotoUrls`
+(`directory/photo-links.ts`). They return `null` for a photo this reader could
+not open, so a list never reveals that a private photo exists.
+
 Besides the owner, staff and readers who saved the person, any signed-in user may read a
 shared photo (`show_photo` on a visible profile) while the person speaks at a shown,
 participant-visible schedule item or represents a visible company (H44, H48): that is

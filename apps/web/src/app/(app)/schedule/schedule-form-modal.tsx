@@ -469,7 +469,7 @@ export function ScheduleFormModal({
       ...Object.fromEntries(
         content.speakers.map((speaker) => [
           speaker.userId,
-          picked[speaker.userId] ?? { name: speaker.name, avatarUrl: null },
+          picked[speaker.userId] ?? { name: speaker.name, avatarUrl: speaker.photoUrl },
         ]),
       ),
     }));

@@ -4,6 +4,7 @@ export const rsvpMember = z.object({
   userId: z.number(),
   name: z.string().nullable(),
   surname: z.string().nullable(),
+  photoUrl: z.string().nullable(),
   items: z.array(
     z.object({
       activityId: z.number(),

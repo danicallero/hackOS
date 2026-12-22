@@ -3,8 +3,10 @@ import type { Language } from "@hackos/shared/locale";
 import type { PoolClient } from "pg";
 import { pool, withTransaction } from "../../db/pool.js";
 import { audit } from "../../lib/audit.js";
+import type { AuthorizationContext } from "../../lib/capabilities.js";
 import type { LocalizedContentSource } from "../../lib/localized-content.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../runtime/errors.js";
+import { readablePhotoUrls } from "../directory/photo-links.js";
 import {
   applyScheduleUpdate,
   authoredContent,
@@ -575,7 +577,7 @@ export async function releaseSlot(
 
 type SlotContent = Parameters<typeof writeSlotContent>[2];
 
-export async function assignmentOptions(scheduleId: number) {
+export async function assignmentOptions(scheduleId: number, context: AuthorizationContext) {
   const { rows: slots } = await pool.query<{ slot_template: { content?: SlotContent } | null }>(
     `SELECT slot_template FROM schedule WHERE id = $1 AND sponsor_slot AND event_key = current_edition()`,
     [scheduleId],
@@ -599,12 +601,20 @@ export async function assignmentOptions(scheduleId: number) {
     ),
   ]);
   const empty = slots[0].slot_template?.content ?? null;
-  const names = await speakerNames([
+  const speakerIds = [
     ...activities.flatMap((row) => row.speaker_user_ids),
     ...(empty?.speakerUserIds ?? []),
+  ];
+  const [names, photoUrls] = await Promise.all([
+    speakerNames(speakerIds),
+    readablePhotoUrls(context, speakerIds),
   ]);
   const speakers = (ids: number[]) =>
-    ids.map((userId) => ({ userId, name: names.get(userId) ?? String(userId) }));
+    ids.map((userId) => ({
+      userId,
+      name: names.get(userId) ?? String(userId),
+      photoUrl: photoUrls.get(userId) ?? null,
+    }));
   return {
     companies: companies.map((company) => ({
       ...company,

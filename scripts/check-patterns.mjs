@@ -326,6 +326,14 @@ function scan(file) {
       const attrs = node.attributes.properties;
       const has = (name) =>
         attrs.some((a) => ts.isJsxAttribute(a) && a.name.getText(source) === name);
+      // docs/web/components.md § Avatars: an account's photo comes from its API row.
+      if (
+        tag === "UserAvatar" &&
+        !file.startsWith(docSite) &&
+        has("userId") &&
+        /\bimage=\{(?:null|undefined)\}/.test(node.attributes.getText(source))
+      )
+        report(node, "account photo discarded (pass the row's photoUrl to UserAvatar)");
       if (
         tag === "input" &&
         !radioOwners.includes(file) &&
